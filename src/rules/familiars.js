@@ -7,7 +7,7 @@
 //
 // Whoever has the Find Familiar spell can start a fight with one too, when the setup says which form
 // it has. It was cast as a Ritual on an earlier day, so it takes no spell slot. It rolls its own
-// Initiative and can't attack (page 134).
+// Initiative and can't attack (page 130).
 
 import * as engine from '../../engine/dist/index.js';
 import { parseSquare } from '../core/grid.js';

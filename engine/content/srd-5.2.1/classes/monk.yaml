@@ -72,6 +72,12 @@ features:
         damage, and for Grapple and Shove DCs.'
     - name: Unarmored Defense
       text: While you wear no armor and wield no Shield, your base AC is 10 + Dex + Wis.
+    actions:
+    - id: martial-arts
+      name: Martial Arts
+      economy: bonus_action
+      unarmored: true
+      attacks: {attack: Unarmed Strike, count: 1}
   '2':
     traits:
     - name: Monk's Focus
@@ -116,6 +122,19 @@ features:
       economy: bonus_action
       uses: focus-points
       also: [disengage, dash]
+      doubles_jump: true
+    - id: uncanny-metabolism
+      name: Uncanny Metabolism
+      economy: initiative
+      uses: uncanny-metabolism
+      restores: {resource: focus-points}
+      heal:
+        dice: 1d6
+        scaling:
+        - {level: 5, dice: 1d8}
+        - {level: 11, dice: 1d10}
+        - {level: 17, dice: 1d12}
+        bonus: class_level
     resources:
     - id: focus-points
       name: Focus Points
@@ -175,6 +194,7 @@ features:
     - name: Slow Fall
       text: You can take a Reaction when you fall to reduce any damage you take from the fall by an amount
         equal to five times your Monk level.
+    rules: [slow_fall]
     choices:
     - id: feat
       label: Ability Score Improvement or feat
@@ -200,6 +220,7 @@ features:
       uses: focus-points
       target: other
       after_hit: true
+      after_hit_with: monk
       once_per_turn: true
       save:
         ability: con
@@ -211,6 +232,7 @@ features:
     - name: Empowered Strikes
       text: Whenever you deal damage with your Unarmed Strike, it can deal your choice of Force damage
         or its normal damage type.
+    rules: [empowered_strikes]
     effects:
     - {target: speed, value: 5, when: unarmored}
   '7':
@@ -232,6 +254,10 @@ features:
     - name: Acrobatic Movement
       text: While you aren't wearing armor or wielding a Shield, you gain the ability to move along vertical
         surfaces and across liquids on your turn without falling during the movement.
+    # On the grid, moving along walls and over water at its own Speed.
+    effects:
+    - {target: speed.climb, value: 0, when: unarmored}
+    - {target: speed.swim, value: 0, when: unarmored}
   '10':
     traits:
     - name: Heightened Focus
@@ -248,6 +274,33 @@ features:
         Through sheer force of will, you can remove one of the following conditions from yourself at the end of each of your turns: Charmed, Frightened, or Poisoned.
 
         In addition, forgoing food and drink doesn't give you levels of Exhaustion.
+    rules: [self_restoration]
+    # Heightened Focus: these take the place of the level 2 ones.
+    actions:
+    - id: flurry-of-blows
+      name: Flurry of Blows
+      economy: bonus_action
+      uses: focus-points
+      attacks: {attack: Unarmed Strike, count: 3}
+    - id: patient-defense
+      name: Patient Defense
+      economy: bonus_action
+      uses: focus-points
+      also: [disengage, dodge]
+      temp_hp:
+        dice: 2d8
+        scaling:
+        - {level: 11, dice: 2d10}
+        - {level: 17, dice: 2d12}
+    - id: step-of-the-wind
+      name: Step of the Wind
+      economy: bonus_action
+      uses: focus-points
+      also: [disengage, dash]
+      doubles_jump: true
+      target: creature
+      range: 5
+      carries: true
     effects:
     - {target: speed, value: 5, when: unarmored}
   '11':
@@ -264,6 +317,16 @@ features:
     - name: Deflect Energy
       text: You can now use your Deflect Attacks feature against attacks that deal any damage type, not
         just Bludgeoning, Piercing, or Slashing.
+    # It takes the place of the level 3 one; no types: any of them.
+    actions:
+    - id: deflect-attacks
+      name: Deflect Attacks
+      economy: reaction
+      reduces_attack_damage:
+        dice: 1d10
+        abilities: [dex]
+        class_level: true
+        types: []
   '14':
     traits:
     - name: Disciplined Survivor
@@ -274,11 +337,17 @@ features:
     effects:
     - {target: speed, value: 5, when: unarmored}
     saving_throws: [str, dex, con, int, wis, cha]
+    rules: [disciplined_survivor]
   '15':
     traits:
     - name: Perfect Focus
       text: When you roll Initiative and don't use Uncanny Metabolism, you regain expended Focus Points
         until you have 4 if you have 3 or fewer.
+    actions:
+    - id: perfect-focus
+      name: Perfect Focus
+      economy: initiative
+      restores: {resource: focus-points, up_to: 4}
   '16':
     choices:
     - id: feat
@@ -294,6 +363,22 @@ features:
       text: At the start of your turn, you can expend 3 Focus Points to bolster yourself against harm
         for 1 minute or until you have the Incapacitated condition. During that time, you have Resistance
         to all damage except Force damage.
+    toggles:
+    - id: superior-defense
+      name: Superior Defense
+      ends_on: [incapacitated]
+      rounds: 10
+      grants:
+        resistances: [acid, bludgeoning, cold, fire, lightning, necrotic, piercing, poison, psychic, radiant,
+          slashing, thunder]
+    actions:
+    - id: superior-defense
+      name: Superior Defense
+      economy: free
+      uses: focus-points
+      cost: 3
+      turn_start: true
+      activates: superior-defense
     effects:
     - {target: speed, value: 5, when: unarmored}
   '19':

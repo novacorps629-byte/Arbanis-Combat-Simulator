@@ -111,6 +111,8 @@ export interface CallerGrid {
     placement: AreaPlacement,
     walls: readonly Wall[],
   ): { squares: AreaSquares; from: GridPoint };
+  /** The brightest light in any square of a space (our addition; Boon of the Night Spirit). */
+  light?(at: GridPoint, size: number): "bright" | "dim" | "dark";
   look(
     viewer: GridSpace,
     senses: Senses,

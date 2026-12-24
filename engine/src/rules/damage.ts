@@ -37,6 +37,8 @@ export interface RolledDamagePart extends DamagePart {
   readonly rolls: readonly number[];
   /** Dice + bonus, never below 0. */
   readonly total: number;
+  /** What counting low dice as more added to it (Great Weapon Fighting; our addition). */
+  readonly raised?: number;
 }
 
 export interface RolledDamage {
@@ -68,11 +70,14 @@ export function rollDamage(
     critical = false,
     rng = mathRng,
     bursts = 0,
+    least = 1,
   }: {
     critical?: boolean;
     rng?: Rng;
     /** Dice more, at most, that the first part's highest rolls add (Sorcerous Burst; ours). */
     bursts?: number;
+    /** No die counts as less than this (Great Weapon Fighting: 3; our addition). */
+    least?: number;
   } = {},
 ): RolledDamage {
   const rolled = parts.map((part, i): RolledDamagePart => {
@@ -83,8 +88,13 @@ export function rollDamage(
     // `rolls` grows as it's walked, so an added die can add another.
     let left = i === 0 ? bursts : 0;
     for (const die of rolls) if (die === sides && left-- > 0) rolls.push(rng.int(1, sides));
-    const total = rolls.reduce((n, die) => n + die, 0) + part.bonus;
-    return { ...part, rolls, total: Math.max(0, total) };
+    const raised = rolls.reduce((n, d) => n + Math.max(0, least - d), 0);
+    return {
+      ...part,
+      rolls,
+      total: Math.max(0, rolls.reduce((n, die) => n + die, 0) + raised + part.bonus),
+      ...(raised ? { raised } : {}),
+    };
   });
   const whole = { parts: rolled, total: rolled.reduce((n, p) => n + p.total, 0), critical };
   const result = rng.damage?.(whole) ?? whole;
@@ -99,13 +109,17 @@ export function rollDamage(
 export function rollDamageTwice(
   parts: readonly DamagePart[],
   count: number,
-  { critical = false, rng = mathRng }: { critical?: boolean; rng?: Rng } = {},
+  {
+    critical = false,
+    rng = mathRng,
+    least = 1,
+  }: { critical?: boolean; rng?: Rng; least?: number } = {},
 ): RolledDamage {
   const quiet: Rng = { int: (min, max) => rng.int(min, max) };
   const own = parts.slice(0, count);
-  const one = rollDamage(own, { critical, rng: quiet });
-  const two = rollDamage(own, { critical, rng: quiet });
-  const rest = rollDamage(parts.slice(count), { critical, rng: quiet });
+  const one = rollDamage(own, { critical, rng: quiet, least });
+  const two = rollDamage(own, { critical, rng: quiet, least });
+  const rest = rollDamage(parts.slice(count), { critical, rng: quiet, least });
   const [used, left] = two.total > one.total ? [two, one] : [one, two];
   const unused = left.parts.flatMap((p) => p.rolls);
   const whole = {
@@ -124,6 +138,8 @@ export function rollDamageTwice(
 export interface DamageInstance {
   readonly amount: number;
   readonly type?: string | null;
+  /** Resistance doesn't lessen it (Overcome Defenses; our addition). */
+  readonly ignores_resistance?: boolean;
 }
 
 /**
@@ -157,7 +173,7 @@ export function adjustDamage(
   let amount = base;
   const applied: DefenseKind[] = [];
   const messages: Message[] = [];
-  if (has(defenses.resistances)) {
+  if (has(defenses.resistances) && !instance.ignores_resistance) {
     amount = Math.floor(amount / 2);
     applied.push("resistance");
     messages.push(message("damage.resistance", { type: label, amount: base, after: amount }));

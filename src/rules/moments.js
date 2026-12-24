@@ -17,6 +17,16 @@ import { currentCombatant } from '../../engine/dist/index.js';
 
 const reactions = [];
 const tasks = new Map();
+const afterwards = [];
+
+/**
+ * Adds something to look at after every action on the engine, such as a free move that comes with
+ * it. What it asks about last is asked first.
+ * @param {(work, done: { action: object, events: object[], before: object }) => void} step `before`
+ *   is the state from before the action
+ */
+export const addAfter = (step) => afterwards.push(step);
+export const lookAfter = (work, done) => { for (const step of afterwards) step(work, done); };
 
 /**
  * Adds something a creature can do at a moment.
@@ -80,6 +90,12 @@ function queueFor(state, moment) {
  */
 export function ask(work, moment, then) {
   work.state.asking = [...work.state.asking, { moment, queue: queueFor(work.state, moment), then }];
+}
+
+/** Changes the moment that is being asked about: a Reaction notes there that it has been used. */
+export function noteOnMoment(work, more) {
+  const top = work.state.asking.at(-1);
+  replaceTop(work.state, { ...top, moment: { ...top.moment, ...more } });
 }
 
 /** Does `then` once everything added to the stack after it is done. */

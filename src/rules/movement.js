@@ -20,6 +20,7 @@ import { addReaction, addTask, ask, doNext, wouldAsk } from './moments.js';
 import { around, context, engineCheck, follow, isDown, memberOf, monsterOf, RefusedOption, viewOf } from './fight.js';
 import { canReact, canSee, isCharmedBy, isHiddenFrom, mayStrikeAway } from './senses.js';
 import { holdsWeapon } from './hands.js';
+import { always } from './more-options.js';
 
 const placeOf = ({ position, altitude }) => ({ ...position, ...(altitude ? { altitude } : {}) });
 const samePlace = (a, b) => a.x === b.x && a.y === b.y && (a.altitude ?? 0) === (b.altitude ?? 0);
@@ -93,7 +94,7 @@ function opportunities(state, who, moment) {
   const choices = [
     ...[...new Set(attacks.map((line) => line.name))].map((attack) => ({
       id: attack, label: `Opportunity Attack: ${attack} at ${name}`,
-      action: { type: 'attack', id: who, attack, target: mover, opportunity: true },
+      action: { type: 'attack', id: who, attack, target: mover, opportunity: true, ...always(state, who, attack) },
     })),
     ...(feet > 5 ? [] : UNARMED).filter(({ action }) => holdsWeapon(state, who, { ...action, opportunity: true })).map(({ id, label, action }) => ({
       id, label: `Opportunity Attack: ${label} ${name}`,
@@ -214,6 +215,10 @@ addTask('move', (work, { kind, id, from, path, came, asked, prone, apart, drags 
 /** How high above the ground the options go. A path given by hand can go higher. */
 const HEIGHTS = [0, 5, 10];
 
+/** Someone Dazed "can do only one of the following: move or take an action or a Bonus Action" (page 63). */
+const hasChosen = ({ encounter }, { id, used }) => (used.action || used.bonus_action)
+  && encounter.marks.some(({ kind, on, ends }) => kind === 'dazed' && on === id && !ends?.skip_current);
+
 /**
  * Every place a creature can move to, with the safest way there. When a cheaper way is more
  * dangerous, that is an option too. Danger is leaving the reach of an enemy that would get an
@@ -227,6 +232,7 @@ const HEIGHTS = [0, 5, 10];
 export function moveOptions(state, me, extra = null, { apart = false, drags } = {}) {
   const ctx = context(state);
   if (me.leap?.up) return [];
+  if (extra === null && !apart && hasChosen(state, me)) return [];
   const mover = engine.moverOf(state.encounter, ctx, me, { ...(extra === null && !apart ? {} : { extra: 0 }), ...(drags ? { drags } : {}) });
   const spent = apart ? 0 : extra === null ? mover.spent : mover.budgets.walk - extra;
   const speeds = Object.values(mover.budgets).filter((feet) => feet > spent);
@@ -417,18 +423,21 @@ const QUICK = ['dash', 'disengage', 'hide'];
 
 /**
  * Which of Dash, Disengage and Hide a creature can take as a Bonus Action: what its stat block's
- * Bonus Actions say ("takes the Disengage or Hide action"), or its class's features. The Monk's
- * are features of their own, so they aren't here.
+ * Bonus Actions say ("takes the Disengage or Hide action"), or its class's features. What the
+ * Monk does with a Focus Point on top of that is a feature of its own.
  */
 export function quickActions(state, id) {
   const { catalog } = around(state);
   const c = memberOf(state, id);
   const { monster, character } = c;
+  // The Monk's Focus: "You can take the Dash action as a Bonus Action" (page 50).
+  const plain = monster !== null ? [] : traitsOf(state.characters[character], catalog)
+    .flatMap(({ text }) => [...text.matchAll(/You can take the (\w+) action as a\s+Bonus Action\./g)].map((found) => found[1]));
   const texts = monster !== null
     ? monsterOf(state, c).bonus_actions.map(({ text }) => /^The [\w -]+ takes the ([\w, ]+ or [\w]+|\w+) action\.$/.exec(text)?.[1])
     : traitsOf(state.characters[character], catalog)
       .map(({ text }) => /one of the following actions as a Bonus Action: ([\w, ]+)\./.exec(text)?.[1]);
-  const named = texts.filter(Boolean).join(' ').toLowerCase();
+  const named = [...texts, ...plain].filter(Boolean).join(' ').toLowerCase();
   // Expeditious Retreat: "until the spell ends, you can take that action again as a Bonus Action".
   const dashes = state.encounter.marks.some(({ on, modifier }) => on === id && modifier?.dashes);
   return QUICK.filter((type) => (dashes && type === 'dash') || new RegExp(`\\b${type}\\b`).test(named));

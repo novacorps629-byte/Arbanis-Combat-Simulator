@@ -144,6 +144,8 @@ const EFFECT_TARGET_NAMES = [
   "attacks",
   "checks",
   "darkvision",
+  /** Our addition (Boon of Truesight). */
+  "truesight",
   "hp_per_class_level",
   "hp_per_level",
   "initiative",
@@ -332,6 +334,34 @@ export const FEATURE_RULES = [
   "critical_move",
   // Its jumps go by Dexterity (Second-Story Work).
   "dexterity_jump",
+  // Our additions, for the martial classes (P21). The caller offers the ones that are a choice.
+  "primal_knowledge",
+  "instinctive_pounce",
+  "retaliation",
+  "indomitable_might",
+  "tactical_mind",
+  "tactical_shift",
+  "tactical_master",
+  "studied_attacks",
+  "heroic_warrior",
+  "slow_fall",
+  "empowered_strikes",
+  "self_restoration",
+  "disciplined_survivor",
+  "fleet_step",
+  "supreme_sneak",
+  "fast_hands",
+  "elusive",
+  "thiefs_reflexes",
+  "stroke_of_luck",
+  // Fighting Style feats and Epic Boons.
+  "great_weapon_fighting",
+  "peerless_aim",
+  "blink_steps",
+  "improve_fate",
+  "overcome_defenses",
+  "overwhelming_strike",
+  "merge_with_shadows",
 ] as const;
 export type FeatureRule = (typeof FEATURE_RULES)[number];
 
@@ -461,6 +491,7 @@ export const FeatureActionSchema = z.strictObject({
   /** `attack` (our addition): in place of one attack of the Attack action (Breath Weapon). */
   /** `spell` (our addition): what the casting time of its `cast` spell takes. */
   /** `before_fight` (our addition): only before the first turn (Familiar Bond). */
+  /** `initiative` (our addition): when Initiative is rolled (Uncanny Metabolism). */
   economy: z.enum([
     "action",
     "bonus_action",
@@ -469,7 +500,42 @@ export const FeatureActionSchema = z.strictObject({
     "attack",
     "spell",
     "before_fight",
+    "initiative",
   ]),
+  // Our additions, for the martial classes (P21).
+  /** It switches on this toggle of the same source, which spends the toggle's own use (Rage). */
+  activates: z.string().optional(),
+  /** Only while this toggle of the same source is active (extending a Rage). */
+  while_active: z.string().optional(),
+  /** Only at the first attack roll of the turn, before it is made (Reckless Attack). */
+  first_attack: z.boolean().optional(),
+  /** Only at the start of the turn, before anything else is done on it (Superior Defense). */
+  turn_start: z.boolean().optional(),
+  /** All expended uses of this resource of the same source come back, or up to `up_to` of them. */
+  restores: z.strictObject({ resource: z.string(), up_to: z.int().optional() }).optional(),
+  /** Temporary Hit Points for its user (Patient Defense). */
+  temp_hp: z
+    .strictObject({
+      dice: Dice,
+      scaling: z.array(z.strictObject({ level: z.int(), dice: Dice })).default([]),
+    })
+    .optional(),
+  /** Its user's jumps are twice as far this turn (Step of the Wind). */
+  doubles_jump: z.boolean().optional(),
+  /** `target`, a willing creature within `range`, moves along with its user until the turn ends. */
+  carries: z.boolean().optional(),
+  /** Advantage on the next attack roll of the turn, for a Speed of 0 (Steady Aim). */
+  steadies: z.boolean().optional(),
+  /** `sets` lethal vibrations in a creature hit with an Unarmed Strike, or `ends` them (Quivering Palm). */
+  vibrations: z.enum(["sets", "ends"]).optional(),
+  /** The hit it follows was with an Unarmed Strike, or with one or a Monk weapon (`after_hit`). */
+  after_hit_with: z.enum(["unarmed", "monk"]).optional(),
+  /** It teleports its user up to this far, to a space they can see, right after an Attack or Magic action. */
+  teleports: z.int().optional(),
+  /** Invisible until just after its user's next action, Bonus Action or Reaction, from Dim Light or Darkness. */
+  vanishes: z.boolean().optional(),
+  /** Only while unarmored and without a Shield (Martial Arts). */
+  unarmored: z.boolean().optional(),
   /** The resource (of the same source) it spends. */
   uses: z.string().nullable().default(null),
   cost: z.int().min(1).default(1),
@@ -550,6 +616,8 @@ export const FeatureActionSchema = z.strictObject({
       curse: z.boolean().optional(),
       /** The conditions last until the start of the target's next turn (Knotted Cord; our addition). */
       until_its_turn: z.boolean().optional(),
+      /** The target repeats the save at the end of each of its turns (Intimidating Presence). */
+      repeats: z.boolean().optional(),
     })
     .nullable()
     .default(null),
@@ -615,6 +683,8 @@ export const FeatureActionSchema = z.strictObject({
       against: z.enum(["any", "you", "ally"]).default("any"),
       sees: z.boolean().default(true),
       die: z.strictObject({ progression: z.string() }).nullable().default(null),
+      /** Dice that don't come from a class table (Improve Fate: 2d4; our addition). */
+      dice: z.strictObject({ count: z.int().min(1), sides: z.int().min(2) }).optional(),
       bonus: z
         .union([z.int(), z.enum(ABILITIES)])
         .nullable()

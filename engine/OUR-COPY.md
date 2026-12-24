@@ -243,6 +243,23 @@ The code is in `src/services/encounter.ts`, `src/services/options.ts`, `src/serv
 
 These are in `src/services/encounter.ts`, `src/services/lifetimes.ts`, `src/rules/combatant.ts`, `src/rules/casting.ts`, `src/rules/sheet.ts`, `src/models/encounter.ts` and `src/messages/en.ts`. `schemas/` is regenerated. The tests are in `test/rules/p06-corrections.rules.js`, outside the engine.
 
+### The Barbarian, Fighter, Monk and Rogue (P21, 2026-12-24)
+
+Many features of these four classes and their SRD subclasses were only text, or worked only in part. `content/srd-5.2.1` now has data for them in `classes`, `subclasses.yaml` and `feats.yaml`, and the code reads it. The pages are in the comments.
+
+- **Features in the data.** A feature's action can start or need an active effect (`activates`, `while_active`), be only for the first attack roll or the start of a turn (`first_attack`, `turn_start`), give uses back (`restores`), give Temporary Hit Points (`temp_hp`), double jumps, take a friend along, need a hit with an Unarmed Strike or Monk weapon (`after_hit_with`), teleport, make Invisible, or have a save that is repeated. The economy `initiative` is for what happens when Initiative is rolled. Of two features with the same key, the one from the higher level counts, so Flurry of Blows changes at level 10.
+- **Rage** is entered and extended with actions of its own. Only an attack roll against an enemy, a save forced on an enemy, or that Bonus Action extends it. Before, any Bonus Action did. Persistent Rage needs none of them.
+- **Rolls.** Primal Knowledge, Indomitable Might, Tactical Mind, Disciplined Survivor, Stroke of Luck (a 20 on an attack roll is a Critical Hit), Peerless Aim and Slow Fall are asked about, or count, as the roll is made. Elusive takes Advantage away.
+- **Damage.** Great Weapon Fighting counts a 1 or 2 as a 3, Overwhelming Strike adds its score on a 20, and `ignores_resistance` gets past Resistance.
+- **Attacks.** Tactical Master, Studied Attacks, Steady Aim, Empowered Strikes, and which hits were made with an Unarmed Strike or a Monk weapon. A Brutal Strike is one a turn. A Monk's Grapple and Shove use the better of Strength and Dexterity. Uncanny Dodge needs an attacker that is seen.
+- **Turns.** Heroic Warrior, Fleet Step, Blink Steps, Supreme Sneak (looked at as the turn ends), Quivering Palm's vibrations as a mark, and Thief's Reflexes: the Rogue is twice in `order` in the first round.
+- **Moves on a map.** With `positions: required`, the engine no longer adds Withdraw and Forceful Blow to a creature's movement. Whoever runs the fight makes those moves right after the attack.
+- **Boons.** Combat Prowess, Dimensional Travel, Fate, Irresistible Offense, the Night Spirit and Truesight. A caller's `grid` can say how bright a space is, in `light`, for the Night Spirit.
+
+The code is in `src/models`, `src/rules/combatant.ts`, `src/rules/damage.ts`, `src/rules/sheet.ts`, `src/rules/grid.ts`, `src/services` (`encounter.ts`, `play.ts`, `events.ts`, `options.ts`, `by-hand.ts`, `lifetimes.ts`) and `src/messages/en.ts`. `schemas/` is regenerated with `npm run content`. The tests are in `test/rules/martial-classes.rules.js`, outside the engine.
+
+`tests/json-schemas.test.ts` compiles each schema once, and in a test of its own. It compiled the same one again for every action, which took more than the 5 seconds a test gets on Windows once the schemas grew.
+
 ### Corrections after the review of P05 (2026-12-24)
 
 - Hide needs cover or Heavily Obscured ground from every enemy that isn't Unconscious, also from those Paralyzed or Stunned, who still see (p. 183). When all enemies are Unconscious, it needs that from one of them all the same.
@@ -255,10 +272,31 @@ These are in `src/services/encounter.ts`, `src/services/lifetimes.ts`, `src/rule
 
 These are in `src/services/encounter.ts`, `src/models/encounter.ts` and `src/rules/grid.ts`. `schemas/` is regenerated. The tests are in `test/rules/p05-corrections.rules.js`, outside the engine.
 
+### Wizard and Sorcerer spells up to level 2 (P23, 2026-12-24)
+
+As in P20, each of these is a field in a spell's mechanics, so that a later spell only needs data. The data is in `content/srd/patches.json`.
+
+- **Dice that burst.** Sorcerous Burst rolls another die for each 8, up to the spellcasting modifier (p. 163). `rollDamageParts` has the option `bursts`.
+- **A weapon attack as a spell.** `weapon_attack` lets a cast make one attack with a weapon, with the spellcasting ability and a choice of damage type (True Strike, p. 171). The cast has `weapon` and `two_handed`.
+- **Leaps.** Chromatic Orb asks a decision of the new kind `leap` when two dice show the same (pp. 115 and 116).
+- **Falls.** Feather Fall is a decision of the new kind `feather_fall`, asked before a fall does its damage (p. 130). The note is of the new kind `catches`.
+- **Shield against Magic Missile.** It is asked when the darts are aimed, and takes none of them (p. 161).
+- **Images and phantasms.** An image is a zone that blocks the sight of whoever takes it for real. The new action `study` is an Intelligence (Investigation) check against the save DC, and touching the image finds it out as well (Minor Illusion, Silent Image and Phantasmal Force, pp. 149, 162 and 151).
+- **Spells that go on giving actions.** The new action `wield` uses a spell that is already there: the breath of Dragon's Breath, the blade of Flame Blade, the other form of Alter Self (pp. 126, 132 and 107).
+- **Duplicates.** Mirror Image rolls a d6 for each duplicate when an attack hits, and a hit can go to one of them (p. 150). The note is of the new kind `duplicates`. An attack that hit one has `decoy`.
+- **Zones that act on the map.** Flaming Sphere rolls into a creature (`ram`), Gust of Wind can be turned, slows and pushes, and blows fog away, and Darkness ends light of level 2 or lower (pp. 132, 138 and 122).
+- **Charmed people.** Charm Person gives Advantage on the save in a fight, spares the caster's whole side and ends when that side hurts the target. Whoever Suggestion sends away only leaves, until that side hurts it (pp. 115 and 166).
+- **Smaller fields.** Damage at the end of the target's next turn (Acid Arrow), no healing (Chill Touch), damage that is lower or higher by a die (Ray of Enfeeblement, Enlarge/Reduce), a Dash as a Bonus Action (Expeditious Retreat), one long jump a turn (Jump), and seeing the Invisible (See Invisibility).
+- **Familiars.** A familiar delivers a touch spell of its caster with its Reaction, within 100 feet (p. 130).
+- **Spells on oneself.** A spell with the range Self goes to its caster when no target is named.
+- **Settings.** `images` and `wind` in the encounter's settings hold the two readings that Rulings asks Allen about (Q49 and Q50).
+- `boundsOf` is a new public name: our layer uses it to find where a jump can go.
+
+The code is in `src/services/encounter.ts`, `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/damage.ts`, `src/rules/grid.ts`, `src/rules/rng.ts`, `src/models` and `src/messages/en.ts`. The schemas are regenerated, and the saved list of public names has `boundsOf`. The tests are in `test/rules/arcane-spells.rules.js`, `test/rules/arcane-level-2.rules.js` and `test/ai/arcane-spells.rules.js`, outside the engine.
+
 ## Problems found in the engine, not fixed
 
-- Shield isn't offered against Magic Missile. No enemy in stage 1 casts it.
-- Feather Fall is only text. It is in the comparison Wizard's spellbook, but not prepared.
+- Darkness can't be cast on an object that is then carried around, only on a place.
 - A wall that can be broken is only hurt by attack rolls with a weapon or an Unarmed Strike, not by spells or areas.
 - Only Moonbeam has the `height` of its Cylinder. The other spells with a Cylinder still have no top.
 - Spells with `lasts` work only on characters, not on monsters.

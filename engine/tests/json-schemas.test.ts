@@ -43,8 +43,9 @@ const errors = (name: string, doc: unknown) => {
 };
 
 describe("JSON Schemas", () => {
-  it("every schema compiles", () => {
-    const files = readdirSync(dir).filter((f) => f.endsWith(".schema.json"));
+  const files = readdirSync(dir).filter((f) => f.endsWith(".schema.json"));
+
+  it("the schemas of the documents are there", () => {
     expect(files).toEqual(
       expect.arrayContaining([
         "state.schema.json",
@@ -53,7 +54,10 @@ describe("JSON Schemas", () => {
         "encounter-action.schema.json",
       ]),
     );
-    for (const f of files) expect(() => validator(f), f).not.toThrow();
+  });
+
+  it.each(files)("%s compiles", (f) => {
+    expect(() => validator(f)).not.toThrow();
   });
 
   it("the bundled SRD matches its content schemas", () => {

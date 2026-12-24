@@ -1,0 +1,194 @@
+// The tactics of the Barbarian, Fighter, Monk and Rogue (SRD 5.2.1 pages 28 to 30, 47 to 52 and 62
+// to 64): in which of its ways an attack is best made, and what is worth doing before the attacks
+// and after them. The numbers come from effects.js. How much a small gain counts is judged here.
+
+import { distance } from '../core/grid.js';
+import { dangerAt, harm, price, TURNS, worth, worthOn } from './score.js';
+
+const D6 = 3.5;
+const BRUTAL_DIE = 5.5;
+
+/** What a Cunning Strike costs in Sneak Attack dice, and what it does (pages 62 to 64). */
+const CUNNING = {
+  poison: { dice: 1, conditions: [{ condition: 'poisoned', repeat_save: true }] },
+  trip: { dice: 1, conditions: [{ condition: 'prone' }], largest: 2 },
+  daze: { dice: 2, stops: 0.35 },
+  obscure: { dice: 3, conditions: [{ condition: 'blinded', until: 'next turn' }] },
+  knock_out: { dice: 6, conditions: [{ condition: 'unconscious', repeat_save: true, ends_on_damage: true }] },
+};
+
+const pairsOf = (list) => list.flatMap((one, i) => list.slice(i + 1).map((two) => [one, two]));
+/** A creature's size is in squares: 1 for Medium, 2 for Large. */
+const fits = (x, { largest = Infinity }) => x.size <= largest;
+
+/** A friend who could strike this target on its next turn. */
+const helper = ({ friends, me, grid }, x) =>
+  friends.some((y) => y !== me && !y.down && y.space && distance(grid, y.space, x.space) <= 35 && y.power >= 3);
+
+/**
+ * The best way to make an attack with Advantage (1), Disadvantage (-1) or neither (0): with a Sneak
+ * Attack and Cunning Strikes, a Brutal Strike, the Open Hand Technique, another mastery property.
+ * @returns {{ does: object, change?: object }} the attack as it then is, and what to ask for
+ */
+export function formsOf(scene, does, x, mode, attacks) {
+  const beside = (y) => y.space && x.space && distance(scene.grid, y.space, x.space) <= 5;
+  const usable = (does.riders ?? []).filter(({ needs }) =>
+    needs === null || (needs === 'target_damaged' ? x.damage > 0
+      : mode > 0 || (mode === 0 && scene.friends.some((y) => y !== scene.me && !y.down && beside(y)))));
+  const { choose, usual } = does;
+  const change = {
+    ...usual,
+    ...(usable.length ? { riders: usable.map(({ id, type }) => ({ rider: id, ...(type ? { type } : {}) })) } : {}),
+    ...(does.twoHanded ? { two_handed: true } : {}),
+  };
+  const damage = { ...does.damage, ...does.twoHanded };
+  if (change.force_damage) damage.types = ['force'];
+  const extra = usable.reduce((sum, r) => sum + r.damage, 0);
+  const rest = { ...does, damage };
+  const usualForm = { does: extra ? { ...rest, damage: { ...damage, dice: damage.dice + extra }, rest } : rest, ...(Object.keys(change).length ? { change } : {}) };
+  if (!choose || x.friend || scene.profile.cunning < 0.25) return usualForm;
+
+  const forms = [usualForm];
+  const add = (dice, also, more, others = {}) => {
+    const { does: base } = usualForm;
+    forms.push({ does: { ...base, ...others, damage: { ...base.damage, dice: base.damage.dice + dice }, also, rest }, change: { ...change, ...more } });
+  };
+  const { dc } = choose;
+  if (choose.cunning && usable.some(({ needs }) => needs === 'advantage_or_ally')) {
+    const single = choose.cunning.filter((id) => CUNNING[id] && fits(x, CUNNING[id]));
+    for (const ids of [...single.map((id) => [id]), ...(choose.cunningCount > 1 ? pairsOf(single) : [])]) {
+      const dice = ids.reduce((sum, id) => sum + CUNNING[id].dice, 0) * D6;
+      if (dice <= usable.find(({ needs }) => needs === 'advantage_or_ally').damage) add(-dice, ids.map((id) => ({ id, dc, ...CUNNING[id] })), { cunning: ids });
+    }
+    // Getting away from someone at its throat, when the Bonus Action is gone.
+    const near = scene.standing.filter((y) => y.near <= 5);
+    if (choose.cunning.includes('withdraw') && scene.me.used.bonusAction && near.length) {
+      add(-D6, [{ id: 'withdraw', stops: 0 }], { cunning: ['withdraw'] }, { gains: 0.5 * harm(scene, dangerAt(scene, scene.me, scene.me.space)) });
+    }
+    if (choose.cunning.includes('stealth_attack') && scene.me.isHidden && isTucked(scene)) {
+      add(-D6, [], { cunning: ['stealth_attack'] }, { gains: 0.1 * worth(scene.me) + 0.3 * harm(scene, dangerAt(scene, scene.me, scene.me.space)) });
+    }
+  }
+  if (choose.brutal && mode > 0) {
+    // Sundering Blow is for the next attack of someone else, and Hamstring for whoever walks.
+    const effects = { sundering: helper(scene, x) ? 0.15 : 0, staggering: 0.08, hamstring: 0.06, forceful: 0 };
+    const ids = choose.brutal.toSorted((a, b) => effects[b] - effects[a]).slice(0, choose.brutalCount);
+    add(BRUTAL_DIE * choose.brutalCount, ids.map((id) => ({ id, stops: effects[id] })), { brutal: ids }, { forgoes: true });
+  }
+  if (choose.technique) {
+    if (!x.conditions.includes('prone')) add(0, [{ id: 'topple', dc, conditions: [{ condition: 'prone' }] }], { technique: 'topple' });
+    add(0, [{ id: 'addle', stops: 0.02 }], { technique: 'addle' });
+  }
+  // Sap in place of a property that does less: Disadvantage on its next attack roll.
+  if (choose.mastery && !['sap', 'topple', 'vex'].includes(does.mastery) && !scene.me.sapped.includes(x.id)) {
+    add(0, [{ id: 'sap', stops: x.power >= 7 ? 0.13 : 0.25 }], { mastery: 'sap' }, { onMiss: 0 });
+  }
+  if (forms.length === 1) return usualForm;
+  const value = ({ does: way }) => worthOn(scene, way, x, { mode, attacks });
+  return forms.reduce((best, form) => (form !== best && value(form) > value(best) ? form : best));
+}
+
+/** Whether everyone standing would have to shoot past Three-Quarters Cover here (page 64). */
+const isTucked = ({ standing, tucked }) => standing.length > 0 && tucked === true;
+
+/**
+ * What to do before anything else in a turn, or once the attacks are made.
+ * @param {object} turn what decide.js has found out so far
+ * @param {object[]} turn.options what it can do now, other than moving
+ * @param {(space: object, sure: boolean) => number} turn.strikes the best attack from here, as it
+ *   is, or with Advantage
+ * @param {number} turn.elsewhere the worth of the best turn from any place
+ * @returns {{ first?: boolean, value: number, option: object, why: string }[]} with `first`, `value`
+ *   is what it adds to everything after it
+ */
+export function martialSteps(scene, { options, strikes, elsewhere, acted, reached, stay }) {
+  const { me, standing, profile } = scene;
+  const steps = [];
+  if (!standing.length) return steps;
+  const find = (name) => options.find(({ action }) => action.feature === name);
+  const threat = harm(scene, dangerAt(scene, me, me.space));
+  const nearest = Math.min(...standing.map(({ near }) => near));
+
+  // A Rage comes first when there is someone to use it on: its damage and its Resistance count all fight.
+  const rage = find('barbarian:rage');
+  if (rage && nearest <= 2 * Math.max(me.speed, 30)) steps.push({ first: true, value: 0.25 * worth({ power: Math.max(me.power, 4) }), option: rage, why: 'to hit harder and to be hurt less' });
+  // It ends without an attack or a Bonus Action.
+  const extend = find('barbarian:extend-rage');
+  if (extend && me.raging && !me.rageGoesOn && !reached) steps.push({ value: 0.3, option: extend, why: 'to keep raging' });
+
+  const reckless = find('barbarian:reckless-attack');
+  if (reckless) {
+    // Attacks against it have Advantage too: about a quarter more of them hit, and a Rage halves that.
+    const cost = 0.35 * threat * (me.raging ? 0.5 : 1);
+    const gain = strikes({ reckless: true }) - strikes() - cost;
+    if (gain > 0) steps.push({ first: true, value: gain, option: reckless, why: 'to attack with Advantage' });
+  }
+
+  const aim = find('rogue:steady-aim');
+  if (aim && !acted) {
+    // It can't move afterwards, so all of the turn has to be worth it from here.
+    const steady = strikes({ steady: true });
+    const gain = steady + stay - elsewhere;
+    if (steady > strikes() && gain > 0) steps.push({ first: true, value: gain, option: aim, why: 'to attack with Advantage' });
+  }
+
+  const superior = find('monk:superior-defense');
+  if (superior) {
+    const gain = 0.4 * threat * TURNS - 3 * price(scene, { limited: true, share: 1 / Math.max(1, me.focus?.left) });
+    if (gain > 0) steps.push({ first: true, value: gain, option: superior, why: 'to be hurt less' });
+  }
+  // Quivering Palm: the vibrations are set for 4 Focus Points, and another attack ends them.
+  for (const x of standing) {
+    const palm = options.find(({ action, target }) => action.feature === 'monk:quivering-palm' && target === x.id);
+    if (!palm || me.vibrates.length) continue;
+    const does = { roll: 'save', ability: 'con', dc: 8 + Math.max(...me.strikes.map(({ bonus }) => bonus)), half: true, damage: { dice: 65, flat: 0, types: ['force'] } };
+    const gain = worthOn(scene, does, x) - worthOn(scene, { ...does, damage: { dice: 12, flat: 0, types: [] } }, x) - price(scene, { limited: true, share: 4 / Math.max(4, me.focus?.left) });
+    if (gain > 0) steps.push({ value: gain, option: palm, why: 'to end the vibrations with its next attack' });
+  }
+
+  // When the attacks are made, and the Bonus Action is left.
+  if (acted && !me.dodging) {
+    const patient = find('monk:patient-defense');
+    if (patient) steps.push({ value: 0.4 * threat - price(scene, { limited: true, share: 1 / Math.max(1, me.focus?.left) }), option: patient, why: 'to be hard to hit' });
+  }
+  const merge = find('fighter:merge-with-shadows') ?? options.find(({ action }) => action.feature?.endsWith(':merge-with-shadows'));
+  if (merge && acted && profile.cunning >= 0.25) steps.push({ value: 0.1 * worth(me) + 0.3 * threat, option: merge, why: 'to be hard to see' });
+  return steps;
+}
+
+const TROUBLE = { frightened: 3, poisoned: 2, charmed: 1 };
+
+/**
+ * What a martial class answers to a question of its own: what to regain as Initiative is rolled,
+ * which condition Self-Restoration ends, and at whom to redirect an attack.
+ * @returns {object | null | undefined} the option, null for none of them, undefined for a question that isn't one of these
+ */
+export function martialAnswer(scene, ways) {
+  const { me, foes } = scene;
+  const [first] = ways;
+  if (first.id.startsWith('at-initiative:')) {
+    return ways.find(({ id }) => {
+      // Once per Long Rest each, so not for a single use or a few points.
+      if (id.endsWith('persistent-rage')) return me.rages.left === 0 || me.rages.max - me.rages.left >= 2;
+      if (id.endsWith('uncanny-metabolism')) return me.focus.left <= me.focus.max / 2 || (me.focus.left < me.focus.max && me.left <= me.max / 2);
+      return true;
+    }) ?? null;
+  }
+  if (first.id.startsWith('self-restoration:')) {
+    const worst = ({ id }) => TROUBLE[id.split(':').at(-1)] ?? 0;
+    return ways.reduce((best, way) => (worst(way) > worst(best) ? way : best));
+  }
+  if (first.id.startsWith('redirect:')) {
+    const bonus = Math.max(...me.strikes.map((s) => s.bonus));
+    const does = { roll: 'save', ability: 'dex', dc: 8 + bonus, damage: { dice: 2 * me.martialDie, flat: 5, types: [] } };
+    const cost = price(scene, { limited: true, share: 1 / Math.max(1, me.focus.left) });
+    let best = null;
+    for (const option of ways) {
+      const target = foes.find(({ id }) => id === option.target);
+      const value = target && !target.down ? worthOn(scene, does, target) - cost : 0;
+      if (value > 0 && !(best?.value >= value)) best = { option, value };
+    }
+    return best?.option ?? null;
+  }
+  return undefined;
+}

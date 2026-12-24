@@ -1,0 +1,130 @@
+// What in a fight doesn't work yet, by name, so that no result is called accurate when it isn't.
+//
+// For characters this comes from the coverage list (content/srd/coverage.json), and is as good as
+// that list. There is no such list for creatures, so theirs comes from the stat blocks themselves:
+// an ability that is only text does nothing in a fight.
+
+import * as engine from '../../engine/dist/index.js';
+import { readMultiattack } from '../rules/multiattack.js';
+import { listing } from './names.js';
+
+/** The stat blocks that were compared with the SRD, number by number (test/content). The others come with P29. */
+export const CHECKED = [
+  'tough', 'bandit', 'bandit-captain', 'warrior-veteran', 'berserker', 'animated-armor', 'goblin-warrior', 'goblin-boss',
+  'cultist', 'cultist-fanatic', 'skeleton', 'zombie', 'raven',
+];
+
+/** Parts of an ability's entry that fights act on. */
+const WORKING = ['attack', 'save', 'casts', 'aura', 'save_advantage', 'attack_advantage', 'no_opportunity_attacks', 'absorbs', 'no_healing',
+  'advantage_aura', 'regeneration', 'fortitude', 'parry', 'redirect', 'uses', 'pack_tactics', 'once_per_round'];
+/** Text that changes nothing in a fight on these maps, or that is handled without data. */
+const NOTHING_LOST = /^(?:Amphibious|Limited Amphibiousness|Hold Breath|Water Breathing|Illumination|Mimicry|Legendary Resistance|Evasion|Beast of Burden|Compression|Treasure Sense|Sense Magic|Iron Scent|Ethereal Sight|Telepathic Bond|Probing Telepathy|Shark Telepathy|Shielded Mind|Divine Awareness|Speak with Beasts and Plants|Siege Monster|Soul Bag|Spirit Jar|Wishes|Troll Spawn|Training|Draconic Origin|Vampiric Connection|Forbiddance|Tunneler|Web Walker|Spider Climb|Ice Walk|Standing Leap|Running Leap|Jumper|Heart Sight|Inscrutable|.* Restoration)(?: \(.*)?$/;
+/** "The goblin takes the Disengage or Hide action.", which movement.js reads. */
+const QUICK_ACTION = /^The [\w -]+ takes the [\w, ]+ action\.$/;
+/** What an attack's text says after its damage. The goblins' extra damage is in the data. */
+const DAMAGE = /^.*?_Hit(?: or Miss)?:_\s*/s;
+const DEALT = /^(?:,? ?(?:plus|or)? ?\d+(?: \([^)]*\))? \w+ damage(?: (?:if|when) the attack roll had Advantage)?)*/;
+
+/**
+ * Everything in a setup that doesn't work, or not fully.
+ * @param {object} setup
+ * @param {object} content from loadContent, with the setup's own characters
+ * @returns {{ missing: { who: string, what: string, note?: string }[], simplified: { who, what, note }[],
+ *   unlisted: { who, what }[], unchecked: string[] }} `unlisted` is what the coverage list doesn't
+ *   judge, and `unchecked` the creatures whose numbers nobody has compared with the SRD yet
+ */
+export function unfinishedIn(setup, content) {
+  const found = { missing: [], simplified: [], unlisted: [], unchecked: [] };
+  const uses = [...new Set(setup.sides.flatMap(({ members }) => members.map(({ use }) => use)))];
+  const same = new Map();
+  for (const use of uses) {
+    const build = content.characters.get(use);
+    if (build) {
+      // Three Fighters who are the same are spoken of once.
+      const kind = JSON.stringify({ ...build, name: '' });
+      if (same.has(kind)) continue;
+      same.set(kind, use);
+    }
+    const monster = content.catalog.monsters[use];
+    if (build) {
+      const carry = setup.sides.flatMap(({ members }) => members).filter((m) => m.use === use).flatMap((m) => Object.keys(m.carry ?? {}));
+      ofCharacter(build, setup.characters?.[use] ? calledIn(setup, use, content) : build.name, carry, content, found);
+    } else if (monster) {
+      ofCreature(monster, content, found);
+    }
+  }
+  return found;
+}
+
+/** "the Fighter", or "Fighter 1" when there is another who isn't the same. */
+function calledIn({ characters }, use, { catalog }) {
+  const { class: id, build } = characters[use];
+  const kind = (x) => JSON.stringify({ ...x, name: '' });
+  const others = Object.values(characters).filter((x) => x.class === id && kind(x.build) !== kind(build));
+  return others.length ? build.name : `the ${catalog.classes[id].name}`;
+}
+
+function ofCharacter(build, who, carry, { catalog, coverage }, found) {
+  const sheet = engine.computeSheet(build, catalog);
+  const level = build.levels.length + 1;
+  const chosen = new Set(Object.values(build.choices).flat());
+  const judge = (entry, what, name) => {
+    if (!entry) found.unlisted.push({ who, what: name });
+    else if (entry.mark === 'missing') found.missing.push({ who, what, ...(entry.note ? { note: entry.note } : {}) });
+    else if (entry.mark === 'simplified') found.simplified.push({ who, what, ...(entry.simple ? { note: entry.simple } : {}) });
+  };
+  const own = [build.class_id, ...Object.keys(catalog.subclasses).filter((id) => chosen.has(id))];
+  for (const id of own) {
+    const features = Object.entries(coverage.features).filter(([key]) => key.startsWith(`${id}:`));
+    if (!features.length) found.unlisted.push({ who, what: `the ${(catalog.classes[id] ?? catalog.subclasses[id]).name}` });
+    for (const [key, entry] of features) {
+      const [, from, feature] = key.split(':');
+      if (Number(from) > level || !matters(feature, { sheet, chosen, level, catalog })) continue;
+      judge(entry, entry.name, entry.name);
+    }
+  }
+  for (const [id, entry] of Object.entries(coverage.options)) if (chosen.has(id)) judge(entry, catalog.features[id].name);
+  for (const { id } of sheet.spells) judge(coverage.spells[id], `the spell ${catalog.spells[id].name}`, `the spell ${catalog.spells[id].name}`);
+  const species = catalog.species[build.species_id];
+  if (species && species.id !== 'human') found.unlisted.push({ who, what: `the ${species.name}'s traits` });
+  for (const item of carry) if (catalog.magic_items[item] && catalog.magic_items[item].category !== 'potion') found.unlisted.push({ who, what: catalog.magic_items[item].name });
+}
+
+/** Some features are only unfinished for those who made a certain choice. Their notes on the list say which. */
+function matters(feature, { sheet, chosen, level, catalog }) {
+  if (/fighting-style$/.test(feature)) return [...chosen].some((id) => ['great-weapon-fighting', 'two-weapon-fighting', 'blessed-warrior', 'druidic-warrior'].includes(id));
+  if (feature === 'weapon-mastery') return sheet.weapon_masteries.some((id) => catalog.weapons[id]?.mastery === 'nick');
+  if (feature === 'action-surge') return level >= 17;
+  // These are judged by the options that were chosen.
+  return !['eldritch-invocations', 'metamagic'].includes(feature);
+}
+
+function ofCreature(monster, { coverage, catalog }, found) {
+  const who = `the ${monster.name}`;
+  const add = (what, note) => found.missing.push({ who, what, ...(note ? { note } : {}) });
+  const clean = (name) => name.replace(/ \(.*\)$/, '');
+  const attacks = monster.actions.filter(({ attack }) => attack).map(({ name }) => clean(name));
+  for (const section of ['traits', 'actions', 'bonus_actions', 'reactions']) {
+    for (const entry of monster[section]) {
+      const name = clean(entry.name);
+      if (entry.attack) {
+        const rest = entry.text.replace(DAMAGE, '').replace(DEALT, '').replace(/^[\s.,]+/, '');
+        if (rest) add(`what ${name} does besides damage`, rest);
+        continue;
+      }
+      if (WORKING.some((key) => (Array.isArray(entry[key]) ? entry[key].length : entry[key])) || entry.attacks?.length) continue;
+      if (NOTHING_LOST.test(entry.name) || QUICK_ACTION.test(entry.text)) continue;
+      if (name === 'Multiattack') {
+        if (!readMultiattack(entry.text, attacks)) add('Multiattack', entry.text);
+        continue;
+      }
+      add(name);
+    }
+  }
+  if (monster.legendary_actions.length) add('Legendary Actions', listing(monster.legendary_actions.map(({ name }) => clean(name))));
+  for (const spell of new Set(engine.monsterSpells(monster).map((line) => line.spell))) {
+    const entry = coverage.spells[spell];
+    if (entry?.mark === 'missing') add(`the spell ${catalog.spells[spell].name}`, entry.note);
+  }
+  if (!CHECKED.includes(monster.id)) found.unchecked.push(monster.name);
+}

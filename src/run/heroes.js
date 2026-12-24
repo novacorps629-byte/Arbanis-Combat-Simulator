@@ -34,6 +34,7 @@ const CLASSES = {
 };
 /** For someone asked for with a bow or a light blade whose class would otherwise rely on Strength. */
 const ARCHER = { main: 'dex', then: 'con', background: 'soldier', back: true, equipment: 'b', wants: ['archery', 'longbow', 'shortsword', 'scimitar'] };
+const PREPARES = ['cleric', 'druid', 'paladin', 'ranger', 'wizard'];
 export const HERO_CLASSES = Object.keys(CLASSES);
 
 /** Spells in the order they are taken, among those that work. */
@@ -66,10 +67,11 @@ function taste({ class: id, wants = [], gear = {} }, catalog) {
  * @param {object} recipe
  * @param {object} catalog
  * @param {object} marks coverage.json
+ * @param {string} [name] what the character is called: its class unless told otherwise
  * @returns {{ recipe: object, build: object, carry: object, bought: string[] }} the recipe with everything
  *   filled in, and what the character carries besides its starting equipment
  */
-export function makeHero(recipe, catalog, marks) {
+export function makeHero(recipe, catalog, marks, name = catalog.classes[recipe.class]?.name) {
   const { class: classId, level, wants = [], gear = {} } = recipe;
   const likes = taste(recipe, catalog);
   if (!Number.isInteger(level) || level < 1 || level > 20) throw new Error(`A character's level is a whole number from 1 to 20, not "${level}".`);
@@ -78,7 +80,7 @@ export function makeHero(recipe, catalog, marks) {
     species: recipe.species ?? 'human',
     background: recipe.background ?? likes.background,
   };
-  const name = catalog.classes[classId].name;
+  const className = catalog.classes[classId].name;
   let build = builder.setClass(engine.createBuild(), catalog, classId).build;
   build = builder.setSpecies(build, catalog, full.species).build;
   build = builder.setBackground(build, catalog, full.background).build;
@@ -89,22 +91,25 @@ export function makeHero(recipe, catalog, marks) {
   const order = [...Object.keys(gear), ...wants, likes.equipment ?? 'a', ...(recipe.subclass ? [recipe.subclass] : []), ...(likes.wants ?? [])];
   build = complete(build, { order, likes, catalog, marks });
   for (let i = 2; i <= level; i++) build = complete(builder.levelUp(build, catalog, classId).build, { order, likes, catalog, marks });
+  // These prepare their spells anew after every Long Rest, so the best of all they have by now.
+  if (PREPARES.includes(classId) && level > 1) {
+    build = complete(builder.setChoice(build, catalog, `class:${classId}#prepared`, []).build, { order, likes, catalog, marks });
+  }
 
   const taken = new Set(Object.values(build.choices).flat());
   const missed = wants.filter((want) => !taken.has(want));
   if (missed.length) {
-    throw new Error(`A level ${level} ${name} can't have ${missed.map((id) => nameOf(id, catalog)).join(' or ')}.`);
+    throw new Error(`A level ${level} ${className} can't have ${missed.map((id) => nameOf(id, catalog)).join(' or ')}.`);
   }
   if (recipe.subclass && !taken.has(recipe.subclass)) {
     const from = catalog.classes[classId].subclass_level;
-    throw new Error(level < from ? `A ${name} has a subclass from level ${from}, not at level ${level}.` : `${nameOf(recipe.subclass, catalog)} isn't a subclass of the ${name}.`);
+    throw new Error(level < from ? `A ${className} has a subclass from level ${from}, not at level ${level}.` : `${nameOf(recipe.subclass, catalog)} isn't a subclass of the ${className}.`);
   }
   const subclass = Object.keys(catalog.subclasses).find((id) => taken.has(id) && catalog.subclasses[id].class === classId);
   if (subclass) full.subclass = subclass;
   const bought = shopping(build, gear, catalog);
-  const carry = { ...bought };
-  for (const [item, qty] of Object.entries(gear)) carry[item] = (carry[item] ?? 0) + qty;
-  for (const item in carry) if (!(carry[item] > 0) || gear[item] === 0) delete carry[item];
+  // What was asked for goes before what was bought, down to none at all.
+  const carry = Object.fromEntries(Object.entries({ ...bought, ...gear }).filter(([, qty]) => qty > 0));
   return { recipe: full, build, carry, bought: Object.keys(bought).filter((item) => carry[item]) };
 }
 
@@ -187,7 +192,7 @@ function shopping(build, gear, catalog) {
   const sheet = engine.computePlaySheet(build, start, catalog);
   const armorClass = (carry) => engine.computePlaySheet(build, withGear(build, start, catalog, carry), catalog).armor_class.total;
   const price = ({ cost }) => (/ GP$/.test(cost) ? Number(cost.replace(/[^\d]/g, '')) : 0);
-  const hasArmor = Object.keys(gear).some((id) => catalog.armor[id] && catalog.armor[id].category !== 'shield');
+  const hasArmor = Object.keys(gear).some((id) => gear[id] > 0 && catalog.armor[id] && catalog.armor[id].category !== 'shield');
   if (!hasArmor) {
     let best = armorClass({});
     for (const armor of Object.values(catalog.armor)) {

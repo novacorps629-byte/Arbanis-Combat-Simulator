@@ -586,6 +586,7 @@ export const MESSAGES_EN = {
   "refusal.follows_hit_ranged_attack": "{spell} follows a hit with a ranged attack",
   "refusal.character_wasnt_given": "{name}: the character '{character}' wasn't given",
   "refusal.no_one_left_take": "No one is left to take a turn",
+  "refusal.charmed_by": "{target} has charmed {name}",
   "refusal.already_defeated": "{name} is already defeated",
   "refusal.dead_healing_cant_help": "{name} is dead: healing can't help",
   "refusal.unknown_condition": "Unknown condition '{condition}'",

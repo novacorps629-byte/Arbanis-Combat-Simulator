@@ -18,6 +18,7 @@ import { createGrid, key, parseSquare, segmentsMeet, spaceForSize, squareName } 
 import { createStreams, rollDie } from '../core/rng.js';
 import { credit, describeAction } from '../log/events.js';
 import { abilitiesOf, cursersOf, effectOf, kindOf, looksOf, ownPart } from './effects.js';
+import { isCharmedBy } from './senses.js';
 import { addTask, answer, ask, carryOn, doNext, question, wouldAsk } from './moments.js';
 import { addFeature, addMore, castWays, cubesBeside, forcePoints, isHelpful } from './more-options.js';
 import { addBatters, addLifts, offerSpell } from './spell-options.js';
@@ -305,6 +306,8 @@ export const context = (state, rng) => ({
     redirect: state.settings['redirect.timing'],
     counterspell: state.settings['counterspell.knows'],
     dispel: state.settings['dispel.ends'],
+    fear: state.settings['frightened.sight'],
+    blindsight: state.settings['blindsight.blinded'],
   },
   empty_handed: state.dropped ?? [],
   ...(rng ? { rng } : {}),
@@ -495,7 +498,7 @@ function refusal(state, action) {
   }
   if (action.type === 'move' && !(Array.isArray(action.path) && action.path.length)) return 'A move needs a "path" of squares.';
   if (action.type === 'help' && action.stabilize) {
-    // Q39: the SRD gives no distance for first aid (page 18).
+    // D65: the SRD gives no distance for first aid (page 18).
     const feet = feetBetween(state, spaceOf(state, who), spaceOf(state, action.target));
     if (feet > state.settings['firstAid.feet']) return `${memberOf(state, action.target).name} is ${feet} feet away, too far for first aid.`;
   }
@@ -517,13 +520,13 @@ export function targetRefusal(state, who, action) {
   const me = memberOf(state, who);
   const attacks = ['attack', 'unarmed', 'batter'].includes(action.type);
   const { mechanics } = (['cast', 'lift'].includes(action.type) && around(state).catalog.spells[action.spell]) || {};
-  const harms = attacks || ['save_action', 'strike'].includes(action.type) || mechanics?.damage?.length > 0 || Boolean(mechanics?.save || mechanics?.attack);
+  const harms = attacks || ['save_action', 'strike'].includes(action.type) || mechanics?.damage?.length > 0 || Boolean(mechanics?.save || mechanics?.attack || mechanics?.mark);
   for (const id of [action.target, ...(action.targets ?? [])]) {
     if (id === undefined) continue;
     const target = memberOf(state, id);
     if (!target) return `There is no creature called "${id}".`;
     // Charmed (page 178): it can't attack the charmer, or aim damage or magical effects at it.
-    if (harms && state.encounter.effects.some((x) => x.condition === 'charmed' && x.target === who && x.source === id)) {
+    if ((harms || (action.type === 'feature' && target.side !== me.side)) && isCharmedBy(state, who, id)) {
       return `${target.name} has charmed ${me.name}.`;
     }
     if (target.side === me.side) {

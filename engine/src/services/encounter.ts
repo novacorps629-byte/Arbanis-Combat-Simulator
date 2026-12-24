@@ -437,7 +437,8 @@ function withModifiers(e: Encounter, c: EncounterCombatant, view: Combatant): Co
 
 /**
  * Frightened (SRD p. 182) hinders attack rolls and checks only "while the source of fear is within
- * line of sight": nothing when every source is known and out of it.
+ * line of sight": nothing when every source is known and out of it. The setting `fear` says whether
+ * that means seeing the source, or only that nothing on the map is in the way.
  */
 function fearOutOfSight(ctx: EncounterContext, e: Encounter, c: EncounterCombatant): boolean {
   const fears = e.effects.filter((x) => x.target === c.id && x.condition === "frightened");
@@ -445,7 +446,8 @@ function fearOutOfSight(ctx: EncounterContext, e: Encounter, c: EncounterCombata
     fears.length > 0 &&
     fears.every(({ source }) => {
       const by = e.combatants.find((x) => x.id === source);
-      return by !== undefined && !seesSpace(e, ctx, c, by);
+      if (by === undefined) return false;
+      return ctx.settings?.fear === "line" ? !seesSpace(e, ctx, c, by) : !canSee(e, ctx, c, by);
     })
   );
 }
@@ -2484,7 +2486,9 @@ function run(
   /**
    * Two views without what the Invisible condition gives against a creature that sees through it
    * (SRD p. 184: "If a creature can somehow see you, you don't gain this benefit against that
-   * creature").
+   * creature"), and Dodge against an attacker the target can't see (p. 181: "if you can see the
+   * attacker"). The setting `blindsight` says whether the Blinded condition still counts for
+   * someone who sees the other all the same.
    */
   const seenThrough = (
     c: EncounterCombatant,
@@ -2492,10 +2496,21 @@ function run(
     attacker: Combatant,
     target: Combatant,
   ): [Combatant, Combatant] => {
-    const plain = (view: Combatant, by: EncounterCombatant, who: EncounterCombatant) =>
-      view.conditions.includes("invisible") && canSee(e, ctx, by, who)
-        ? { ...view, condition_rolls: withoutCondition(view.condition_rolls, "invisible") }
+    const plain = (view: Combatant, by: EncounterCombatant, who: EncounterCombatant) => {
+      const gone: string[] = [];
+      if (view.conditions.includes("invisible") && canSee(e, ctx, by, who)) gone.push("invisible");
+      if (
+        settings.blindsight === "ignores_blinded" &&
+        view.conditions.includes("blinded") &&
+        canSee(e, ctx, who, by)
+      ) {
+        gone.push("blinded");
+      }
+      if (who === t && who.dodging && !canSee(e, ctx, who, by)) gone.push("dodging");
+      return gone.length
+        ? { ...view, condition_rolls: gone.reduce(withoutCondition, view.condition_rolls) }
         : view;
+    };
     return [plain(attacker, t, c), plain(target, c, t)];
   };
   /**
@@ -2621,6 +2636,17 @@ function run(
     }
     return cover;
   };
+  /**
+   * Charmed (SRD p. 178): it can't "target the charmer with damaging abilities or magical effects".
+   * Whoever an effect forces to make a save is its target (p. 190), so an area counts too.
+   */
+  const spareCharmer = (c: EncounterCombatant, ids: readonly string[]): void => {
+    const charm = e.effects.find(
+      (x) => x.condition === "charmed" && x.target === c.id && x.source && ids.includes(x.source),
+    );
+    if (!charm?.source) return;
+    refuse(message("refusal.charmed_by", { name: c.name, target: find(charm.source).name }));
+  };
   /** Targets of a saving throw effect: from its area, or given (checked against its range). */
   const saveTargets = (
     c: EncounterCombatant,
@@ -2633,6 +2659,7 @@ function run(
       if (given?.length) fail(message("refusal.give_targets_area_not"));
       const ids = areaTargets(c, line.area, placement, line.range ?? null, line.name);
       notes.push(areaNote(line.name, line.area, ids));
+      spareCharmer(c, ids);
       return ids;
     }
     for (const id of given ?? []) {
@@ -2671,12 +2698,14 @@ function run(
     notes.push(areaNote(spell.name, area, ids));
     // Entangle spares its caster and creatures in the air; Sleep, those its caster doesn't choose.
     const { spares, grounded } = spell.mechanics?.save ?? {};
-    return ids.filter(
+    const reached = ids.filter(
       (id) =>
         !(spares === "caster" && id === c.id) &&
         !(spares === "chosen" && unaffected.includes(id)) &&
         !(grounded && find(id).altitude > 0),
     );
+    if (spell.mechanics?.save || spell.mechanics?.damage.length) spareCharmer(c, reached);
+    return reached;
   };
   /** A force attacks "a creature within 5 feet" of it (Spiritual Weapon). */
   const checkForce = (at: GridPoint, t: EncounterCombatant): void => {
@@ -6858,6 +6887,11 @@ function run(
               fail(message("refusal.affects_several_creatures_give", { feature: f.name }))
             ).map(find)
           : [t];
+      if (f.save)
+        spareCharmer(
+          c,
+          targets.map(({ id }) => id),
+        );
       for (const x of targets) {
         if (f.many && x === c)
           fail(message("refusal.doesnt_affect", { feature: f.name, name: c.name }));
@@ -7715,6 +7749,13 @@ function skipToActive(
   return fail(message("refusal.no_one_left_take"));
 }
 
+/** A monster's Concentration ends when it's Incapacitated or dies (SRD p. 179), without a save. */
+function stopConcentrating(c: EncounterCombatant, why: Message): Message[] {
+  const spell = c.concentration;
+  c.concentration = null;
+  return spell ? [message("concentration.ends_because", { spell, why })] : [];
+}
+
 /** A play action applied to a monster in the encounter. */
 function monsterEffect(
   ctx: EncounterContext,
@@ -7771,6 +7812,7 @@ function monsterEffect(
         c.defeated = true;
         notes.push(message("monster.dies", { name: c.name }));
       }
+      if (result.hp === 0) notes.push(...stopConcentrating(c, message("why.down_to_zero")));
       if (absorbed > 0 && !c.defeated) {
         const before = c.hp ?? def.hit_points;
         c.hp = Math.min(def.hit_points, before + absorbed);
@@ -7806,7 +7848,9 @@ function monsterEffect(
         return [message("monster.immune", { name: c.name, condition: condition.name })];
       }
       if (!c.conditions.includes(condition.id)) c.conditions.push(condition.id);
-      return [];
+      return conditionsOf(ctx, c).has("incapacitated")
+        ? stopConcentrating(c, message("why.condition", { condition: condition.name }))
+        : [];
     }
     case "remove_condition": {
       if (!c.conditions.includes(a.condition))

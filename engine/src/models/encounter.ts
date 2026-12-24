@@ -683,6 +683,16 @@ export const EncounterSettingsSchema = z
     counterspell: z.enum(["unknown", "known"]).optional(),
     /** Whether Dispel Magic ends a spell on its target alone, as when left out, or everywhere (our addition). */
     dispel: z.enum(["target", "everywhere"]).optional(),
+    /**
+     * Frightened counts "while the source of fear is within line of sight": while it's `seen` (the
+     * default), or in a straight `line` that nothing on the map blocks, though it's Invisible.
+     */
+    fear: z.enum(["seen", "line"]).optional(),
+    /**
+     * Whether the Blinded condition changes attack rolls when Blindsight sees the other creature:
+     * it `counts` (the default), or Blindsight `ignores_blinded`.
+     */
+    blindsight: z.enum(["counts", "ignores_blinded"]).optional(),
   })
   .meta({ id: "EncounterSettings" });
 export type EncounterSettings = z.infer<typeof EncounterSettingsSchema>;

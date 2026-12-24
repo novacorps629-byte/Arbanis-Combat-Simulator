@@ -227,9 +227,21 @@ Each is a field in a spell's mechanics, so that a later spell only needs data. T
 - **Death and revival.** `wards` catches a drop to 0 Hit Points or an instant death once (Death Ward). `revives` brings back whoever died in the last minute (Revivify). A costly component is used up, through `consumes`.
 - **Items that expire.** An item in a character's state can have `expires`. A Long Rest takes it away (Goodberry).
 - **Walls.** A wall can be a ring or a dome as well as straight, can hurt on one side of it, can push whoever it goes through to a side, and can consist of sections with an Armor Class and Hit Points. The new action `batter` attacks one. A creature shut in can have a save to slip out.
-- **Settings.** `counterspell` and `dispel` in the encounter's settings hold the two readings that Rulings asks Allen about (Q43 and Q44).
+- **Settings.** `counterspell` and `dispel` in the encounter's settings hold the two readings that Rulings asks Allen about (Q46 and Q47).
 
 The code is in `src/services/encounter.ts`, `src/services/options.ts`, `src/services/play.ts`, `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/rng.ts`, `src/models` and `src/messages/en.ts`. The schemas are regenerated, and the saved list of public names has `extraAction`. The tests are in `test/rules/shared-spells.rules.js` and `test/ai/shared-spells.rules.js`, outside the engine.
+
+### Corrections after the review of P06 (2026-12-24)
+
+- A monster's Concentration ends when it is Incapacitated or drops to 0 Hit Points, without a save (p. 179). Before, only a character's did.
+- A grapple ends when the grappler dies (p. 182), also when it is a monster or a character killed outright.
+- Dodge doesn't hinder an attacker that the dodging creature can't see (p. 181).
+- Someone Charmed can't catch the charmer in an area that deals damage or forces a save, or aim a feature with a save at it (pp. 178 and 190). The rest of the condition is in our `src/rules`.
+- A Petrified character can't be Poisoned (p. 186). The section "Petrified monsters" above says characters had this already, but they didn't.
+- An attack that is redirected once it is known to hit is a Critical Hit if the new target is Paralyzed or Unconscious and within 5 feet (p. 290).
+- Two new settings for what the SRD leaves open: `fear` (whether Frightened needs the source to be seen) and `blindsight` (whether Blinded still changes the attack rolls of someone with Blindsight).
+
+These are in `src/services/encounter.ts`, `src/services/lifetimes.ts`, `src/rules/combatant.ts`, `src/rules/casting.ts`, `src/rules/sheet.ts`, `src/models/encounter.ts` and `src/messages/en.ts`. `schemas/` is regenerated. The tests are in `test/rules/p06-corrections.rules.js`, outside the engine.
 
 ## Problems found in the engine, not fixed
 

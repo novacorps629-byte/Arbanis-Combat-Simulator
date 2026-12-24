@@ -203,6 +203,10 @@ addTask('move', (work, { kind, id, from, path, came, asked, prone, apart, drags 
 /** How high above the ground the options go. A path given by hand can go higher. */
 const HEIGHTS = [0, 5, 10];
 
+/** Someone Dazed "can do only one of the following: move or take an action or a Bonus Action" (page 63). */
+const hasChosen = ({ encounter }, { id, used }) => (used.action || used.bonus_action)
+  && encounter.marks.some(({ kind, on, ends }) => kind === 'dazed' && on === id && !ends?.skip_current);
+
 /**
  * Every place a creature can move to, with the safest way there. When a cheaper way is more
  * dangerous, that is an option too. Danger is leaving the reach of an enemy that would get an
@@ -216,6 +220,7 @@ const HEIGHTS = [0, 5, 10];
 export function moveOptions(state, me, extra = null, { apart = false, drags } = {}) {
   const ctx = context(state);
   if (me.leap?.up) return [];
+  if (extra === null && !apart && hasChosen(state, me)) return [];
   const mover = engine.moverOf(state.encounter, ctx, me, { ...(extra === null && !apart ? {} : { extra: 0 }), ...(drags ? { drags } : {}) });
   const spent = apart ? 0 : extra === null ? mover.spent : mover.budgets.walk - extra;
   const speeds = Object.values(mover.budgets).filter((feet) => feet > spent);

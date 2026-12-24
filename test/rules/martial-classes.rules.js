@@ -309,6 +309,19 @@ test('Fighting Style: Great Weapon Fighting counts a 1 or 2 on a damage die as a
   assert.equal(usual.total ?? usual.parts.reduce((sum, { total }) => sum + total, 0), 3 + viewOf(other, plain).modifiers.str);
 });
 
+test('Fighting Style: Two-Weapon Fighting adds the ability modifier to the extra attack of the Light property', () => {
+  const extra = (style) => {
+    const me = hero('fighter', 1, { wanted: [style, 'shortsword', 'dagger', 'scimitar'], name: `fighter-${style}` });
+    const { attacks, modifiers } = viewOf(scene([`${me} C3`], ['ogre D3'], me), me);
+    const line = attacks.find((one) => one.light_extra_damage_parts);
+    return [line.light_extra_damage_parts.reduce((sum, { bonus = 0 }) => sum + bonus, 0), modifiers[line.ability]];
+  };
+  const [added, modifier] = extra('two-weapon-fighting');
+  assert.ok(modifier > 0);
+  assert.equal(added, modifier);
+  assert.equal(extra('archery')[0], 0);
+});
+
 test('Action Surge: one more action, never a Magic action, and once a turn also with two uses at level 17', () => {
   const me = fighter(17);
   const start = scene([`${me} C3`], ['ogre D3'], me);
@@ -694,6 +707,12 @@ test('Devious Strikes: Daze, Knock Out and Obscure at level 14', () => {
   const fails = [[20, 15], [4, 2], ...Array(5).fill([6, 1])];
   const dazed = strike(start, 'Dagger', 'berserker', [...fails, [20, 1]], { ...sneak, cunning: ['daze'] }).state;
   assert.ok(dazed.encounter.marks.some(({ kind, on }) => kind === 'dazed' && on === 'berserker'));
+  // On its next turn it moves, or acts: what it could still do after either isn't offered.
+  const itsTurn = later(endTurn(dazed).state, 'berserker');
+  const struck = applyOption(itsTurn, listed(itsTurn).find(({ kind, target }) => kind === 'attack' && target === rogue(14))).state;
+  const calm = struck.asking.length || struck.encounter.pending ? answer(struck, false).state : struck;
+  assert.ok(!legalOptions(calm).some(({ to }) => to), 'no move after an attack');
+  assert.ok(legalOptions(itsTurn).some(({ to }) => to), 'or a move first');
   const out = strike(start, 'Dagger', 'berserker', [[20, 15], [4, 2], [6, 1], [20, 1]], { ...sneak, cunning: ['knock_out'] });
   assert.ok(has(out.state, 'berserker', 'unconscious'));
   assert.ok(rolled(out.events).some((part) => part.startsWith('1d6')), 'six of seven dice are gone');
@@ -875,4 +894,64 @@ test('Epic Boon: the Night Spirit hides in Dim Light and Darkness, and Truesight
   const day = scene([`${me} C3`], ['ogre M9'], me);
   assert.equal(feature(day, 'Merge with Shadows'), undefined);
   assert.ok(!viewOf(day, me).defenses.resistances.includes('fire'));
+});
+
+// --- where they must not work ----------------------------------------------------------------------
+
+/** Someone with this much of a feature with a limit used up. */
+const spent = (id, uses) => (copy) => { copy.characters[id].state.uses_spent = uses; };
+
+test('nothing is offered once its uses are gone', () => {
+  const none = (id, uses, label, more = () => {}) => {
+    const change = (copy, get) => { more(copy, get); spent(id, uses)(copy); };
+    const at = scene([`${id} C3`], ['ogre D3'], id, change);
+    assert.equal(named(at, label), undefined, `${id}: ${label}`);
+    return at;
+  };
+  none(barbarian(1), { 'barbarian:rage': 2 }, 'Rage');
+  none(fighter(5), { 'fighter:second-wind': 3 }, 'Second Wind', (copy) => { copy.characters[fighter(5)].state.hp.current = 5; });
+  none(fighter(5), { 'fighter:action-surge': 1 }, 'Action Surge');
+  for (const label of ['Flurry of Blows', 'Patient Defense', 'Step of the Wind']) none(monk(5), { 'monk:focus-points': 5 }, label);
+  none(monk(18), { 'monk:focus-points': 16 }, 'Superior Defense');
+  const poor = none(monk(17), { 'monk:focus-points': 14 }, 'Martial Arts and nothing else');
+  const { state } = strike(poor, 'Unarmed Strike', 'ogre', [[20, 19]]);
+  assert.equal(named(state, 'Quivering Palm on Ogre'), undefined, 'it takes 4 Focus Points');
+  assert.ok(named(state, 'Stunning Strike on Ogre'), 'and Stunning Strike only 1');
+});
+
+test('nobody reacts twice in a round: Retaliation, Uncanny Dodge and Deflect Attacks', () => {
+  for (const [me, from] of [[barbarian(10), 'hurt'], [rogue(5), 'uncanny_dodge'], [monk(3), 'deflect_attacks']]) {
+    const start = scene([`${me} C3`], ['ogre D3'], 'ogre');
+    assert.equal(asks(strike(start, 'Greatclub', me, [[20, 19]]).state), from);
+    const used = onTurnOf(start, 'ogre', (copy, get) => { get(me).used.reaction = true; });
+    assert.equal(asks(strike(used, 'Greatclub', me, [[20, 19]]).state), null, me);
+  }
+});
+
+test('a Shield: 2 more AC with a Barbarian’s Unarmored Defense, and no Martial Arts for a Monk', () => {
+  const shield = (id) => (copy) => {
+    const { inventory } = copy.characters[id].state;
+    inventory.push({ ...inventory[0], id: 'shield', item: 'shield', qty: 1, equipped: true });
+  };
+  const ac = (id, change) => viewOf(scene([`${id} C3`], ['ogre D3'], id, change), id).armor_class;
+  assert.equal(ac(barbarian(1), shield(barbarian(1))), ac(barbarian(1)) + 2);
+  const me = monk(1);
+  const start = scene([`${me} C3`], ['ogre D3'], me, shield(me));
+  assert.equal(named(start, 'Martial Arts'), undefined);
+  assert.equal(sheetOf(start, me).speed.total, 30);
+});
+
+test('a Cunning Strike needs its dice, and a Rogue without Advantage or a friend has none', () => {
+  const me = rogue(5);
+  const alone = scene([`${me} C3`], ['berserker D3'], me);
+  assert.ok(refused(alone, 'Dagger', 'berserker', { ...sneak, cunning: ['trip'] }).length);
+  const spentIt = strike(ambush(5), 'Dagger', 'berserker', [[20, 15]], sneak).state;
+  assert.ok(refused(later(spentIt, me, (copy, get) => { get(me).riders_used = ['sneak-attack']; }), 'Dagger', 'berserker', { ...sneak, cunning: ['trip'] }).length, 'once a turn');
+});
+
+test('Relentless Rage: a failed save leaves it at 0', () => {
+  const me = barbarian(11);
+  const start = scene([`${me} C3`], ['ogre D3'], 'ogre', (copy) => { raging(me)(copy); copy.characters[me].state.hp.current = 2; });
+  const { state } = strike(start, 'Greatclub', me, [[20, 19]]);
+  assert.equal(hp(answer(state, true, [[20, 1]]).state, me), 0);
 });

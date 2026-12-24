@@ -20,6 +20,7 @@ import { addReaction, addTask, ask, doNext, wouldAsk } from './moments.js';
 import { around, context, engineCheck, follow, isDown, memberOf, monsterOf, RefusedOption, viewOf } from './fight.js';
 import { canReact, canSee, isCharmedBy } from './senses.js';
 import { holdsWeapon } from './hands.js';
+import { always } from './more-options.js';
 
 const placeOf = ({ position, altitude }) => ({ ...position, ...(altitude ? { altitude } : {}) });
 const samePlace = (a, b) => a.x === b.x && a.y === b.y && (a.altitude ?? 0) === (b.altitude ?? 0);
@@ -87,7 +88,7 @@ function opportunities(state, who, moment) {
   const choices = [
     ...[...new Set(attacks.map((line) => line.name))].map((attack) => ({
       id: attack, label: `Opportunity Attack: ${attack} at ${name}`,
-      action: { type: 'attack', id: who, attack, target: mover, opportunity: true },
+      action: { type: 'attack', id: who, attack, target: mover, opportunity: true, ...always(state, who, attack) },
     })),
     ...(feet > 5 ? [] : UNARMED).filter(({ action }) => holdsWeapon(state, who, { ...action, opportunity: true })).map(({ id, label, action }) => ({
       id, label: `Opportunity Attack: ${label} ${name}`,

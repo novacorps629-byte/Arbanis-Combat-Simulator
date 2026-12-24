@@ -201,6 +201,13 @@ export function attackChoices(state, me, { attack, granted }) {
   return { ...(Object.keys(choose).length ? { choose: { choose } } : {}), usual };
 }
 
+/**
+ * What goes with any hit, also in a Reaction: Force damage for a Monk's Unarmed Strike (page 51).
+ * Frenzy is only for its own turn.
+ */
+export const always = (state, id, attack) =>
+  (attack === 'Unarmed Strike' && viewOf(state, id).rules?.includes('empowered_strikes') ? { force_damage: true } : {});
+
 /** Everyone alive on a side who has a place on the map, the creature itself too. */
 const sideOf = (state, me, ally) => [...(ally ? [me] : []), ...others(state, me, { ally })];
 

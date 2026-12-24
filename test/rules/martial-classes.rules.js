@@ -523,6 +523,11 @@ test('Empowered Strikes: an Unarmed Strike does Force damage, or its own type', 
   assert.deepEqual(rolled(strike(start, 'Unarmed Strike', 'ogre', [[20, 15]]).events), ['1d8 force']);
   assert.deepEqual(rolled(strike(start, 'Unarmed Strike', 'ogre', [[20, 15]], { force_damage: false }).events), ['1d8 bludgeoning']);
   assert.deepEqual(rolled(strike(scene([`${monk(5)} C3`], ['ogre D3'], monk(5)), 'Unarmed Strike', 'ogre', [[20, 15]]).events), ['1d8 bludgeoning']);
+  // Also as an Opportunity Attack.
+  const leaving = scene([`${me} C3`], ['bandit D3'], 'bandit');
+  const { state } = applyOption(leaving, legalOptions(leaving).find(({ to }) => to === 'F3'));
+  const kick = legalOptions(state).find(({ label }) => label === 'Opportunity Attack: Unarmed Strike at Bandit');
+  assert.deepEqual(rolled(applyOption(withDice(state, [20, 15]), kick).events), ['1d8 force']);
 });
 
 test('Acrobatic Movement: up walls and over water at full Speed, without armor', () => {

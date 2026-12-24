@@ -350,7 +350,7 @@ export function ownPart(state, id) {
     warded: c.character !== null && (state.characters[c.character].state.lasting ?? []).some(({ spell }) => around(state).catalog.spells[spell]?.mechanics?.lasts?.wards),
     ...martialPart(state, c),
     disengaged: c.disengaged,
-    // A familiar can't attack, but it can take the Help action (page 134).
+    // A familiar can't attack, but it can take the Help action (page 130).
     helper: Boolean(c.summon?.cannot_attack),
     // The spells that are on it already.
     under: [...new Set(state.encounter.marks.filter(({ on, modifier }) => on === id && modifier).map(({ label }) => label))],

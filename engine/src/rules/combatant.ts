@@ -183,15 +183,15 @@ export interface Decision {
     | "parry"
     | "redirect"
     | "heroic_inspiration"
+    | "feather_fall"
+    | "leap"
     // Our additions, for the martial classes (P21).
     | "tactical_mind"
     | "disciplined_survivor"
     | "stroke_of_luck"
     | "peerless_aim"
     | "slow_fall"
-    | "counterspell"
-    | "feather_fall"
-    | "leap";
+    | "counterspell";
   /** Who decides. */
   readonly combatant: Combatant;
   /** The question for the table, with the roll: "Brakka: Dexterity saving throw 7 vs 15…". */
@@ -918,10 +918,10 @@ export interface AttackResult {
   readonly reroll?: HitReroll;
   /** AC added by a reaction after the hit (Parry); `target_ac` includes it. */
   readonly parry?: { readonly feature: string; readonly bonus: number };
-  /** Peerless Aim made this miss a hit (our addition). */
-  readonly peerless_aim?: boolean;
   /** It would have hit, but a duplicate took the hit instead (Mirror Image). */
   readonly decoy?: true;
+  /** Peerless Aim made this miss a hit (our addition). */
+  readonly peerless_aim?: boolean;
   /** The damage rolled on a hit. */
   readonly damage: RolledDamage | null;
   /** Names of the riders added to the damage. */
@@ -1345,8 +1345,8 @@ export function makeAttack(
     ...(heroic ? { heroic: { from: heroic.from, again: heroic.again } } : {}),
     ...(reroll ? { reroll } : {}),
     ...(parry ? { parry } : {}),
-    ...(aimed_true ? { peerless_aim: true } : {}),
     ...(decoy ? { decoy } : {}),
+    ...(aimed_true ? { peerless_aim: true } : {}),
   };
   const dice = [...first, ...(heroic ? [heroic.again] : []), ...(reroll ? [reroll.again] : [])];
   rng.note?.({ kind: "attack", by: attacker.id, target: target.id, dice, result: base });

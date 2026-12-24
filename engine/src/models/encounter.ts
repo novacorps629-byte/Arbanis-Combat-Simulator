@@ -189,9 +189,17 @@ export const EncounterCombatantSchema = z.object({
   blinks: z.boolean().optional(),
   /** Hidden, it attacked with Supreme Sneak: it stays hidden if its turn ends behind enough cover. */
   sneaking: z.boolean().optional(),
-  /** Its last hit this turn: a melee attack, a Critical Hit (Divine Smite rides it). */
+  /**
+   * The hit it has just made, until it does something else: a melee attack, a Critical Hit (Divine
+   * Smite rides it), and whether it was with a weapon (Ensnaring Strike needs that; our addition).
+   */
   last_hit: z
-    .object({ target: z.string(), melee: z.boolean(), critical: z.boolean() })
+    .object({
+      target: z.string(),
+      melee: z.boolean(),
+      critical: z.boolean(),
+      weapon: z.boolean().optional(),
+    })
     .nullable()
     .default(null),
   /** Once-per-turn features used this turn. */
@@ -1498,6 +1506,7 @@ export const EncounterActionSchema = z
           /** Another attack of the same Multiattack. */
           attack: z.string().optional(),
           thrown: z.boolean().optional(),
+          riders: z.array(z.object({ rider: z.string(), type: z.string().optional() })).optional(),
         })
         .optional(),
       /** More attacks of the same Reaction can follow: a readied Multiattack (our addition). */

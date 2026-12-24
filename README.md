@@ -64,7 +64,7 @@ Results are saved in `results`, which isn't part of the repository. Each has `su
 
 The saved fights have Ailsa with 2 Healing Draughts and 1 Smoke Pot. The long day without Draughts is `sim day the-long-day --set ailsa-kit.carry.healing-draught=0 --set ailsa-kit.carry.sleep-dust=1 --set ailsa-kit.carry.vigor-broth=1`.
 
-`node bin/sim.js coverage` lists every spell and class feature of the SRD with one mark: works, simplified, no combat use or missing. Add `--json` for the same as data.
+`node bin/sim.js coverage` lists every spell, class feature and ability of a monster in the SRD with one mark: works, simplified, no combat use or missing. What is missing from a monster names the piece of the Build Plan it waits for. Add `--json` for the same as data.
 
 ## Any party against any enemies
 
@@ -95,9 +95,9 @@ What the computer fills in, in `src/run`:
 | `heroes.js` | Ability scores, background and feats as the SRD advises (pages 19 to 21), and spells that work before ones that don't. From level 5, armor and Potions of Healing for the money on SRD page 24. No magic items unless asked for |
 | `places.js` | The sides face each other, front line first, those who fight from a distance behind |
 | `quick.js` | Tactics: `front-line`, `archer`, `careful-caster` or `careful-healer` by class, and one of the ready profiles for each kind of creature |
-| `unfinished.js` | What doesn't work yet: for characters from the coverage list, for creatures every ability that is only text in the stat block |
+| `unfinished.js` | What doesn't work yet, from the coverage lists. For a creature that isn't in the SRD, every ability that is only text in its stat block |
 
-Every result of such a fight says that it is provisional until the replays are approved (P13). When someone in it has an ability that doesn't work yet, it says that it isn't accurate yet and names the ability. An ability of a creature that works only in part can be missed, so results also name the creatures whose numbers haven't been compared with the SRD (P29).
+Every result of such a fight says that it is provisional until the replays are approved (P13). When someone in it has an ability that doesn't work yet, it says that it isn't accurate yet and names the ability. Results also name the creatures that aren't in the SRD, because their numbers can't be compared with it.
 
 The saved file holds each character's full build under `characters`, so the fight stays the same when the way characters are made changes. In a cloud session, commit new files in `setups` and `profiles`, or they are lost with the session.
 
@@ -105,6 +105,8 @@ The saved file holds each character's full build under `characters`, so the figh
 
 - `content/srd` holds corrections to the engine's SRD data, as a list of changes in `patches.json`. The SRD creatures and spells themselves are in the engine.
 - `content/srd/coverage.json` is the coverage list, one line per spell or feature. Each "works" and "simplified" names the tests that prove it, by file and exact name, so `sim coverage` fails when such a test is renamed or skipped. After building a spell or feature, write its test and change its mark. `src/run/coverage.js` explains every field.
+- `content/srd/coverage-monsters.json` is the same for every trait, action, Bonus Action, Reaction and Legendary Action of the 330 SRD monsters, such as `troll:traits:regeneration`. Its proofs in `test/rules/monsters.rules.js` fight with every monster that names them, so a changed mark is tested at once.
+- All 330 SRD stat blocks are compared with the PDF, word for word and number for number, by `test/content/monsters.content.js`. The PDF's text is in `test/content/srd-monsters.txt`. `sim check` compares the numbers a fight uses with that text, for our own creatures too: attack bonus, reach, range, damage, saves, areas and the number of attacks in a Multiattack.
 - `content/arbanis` is Allen's material, in the engine's formats ([engine/docs/CONTENT.md](engine/docs/CONTENT.md)), written as JSON with one file per entry: `monsters/goblin.json`, `spells/...`, `characters/...`. The file has the same name as the `id` inside it.
 - `content/arbanis/characters` has Karzith, Thalion, Halvard and Ailsa (`ailsa-kit`) as builds: the choices made at each level. The engine works out every number from those, and `test/rules/party.rules.js` and `test/rules/witch.rules.js` compare them with the character sheets. `comparison-cleric`, `comparison-druid` and `comparison-wizard` are the three who take the witch's seat for comparison, and `test/rules/comparison.rules.js` checks their numbers, features and spells.
 - The witch is in `classes/witch.json` and `subclasses/seer.json`, from the build kit rules V4, up to level 3. Her familiar Crann is in `summons/crann.json`, and her brews are in `magic-items`. In a setup, `carry` gives a member its bottles, and `"familiar": { "at": "D8", "profile": "crann" }` says where Crann starts and how he fights. Both parts can be left out.
@@ -145,7 +147,9 @@ The same file offers jumps and dragging. An option with `jumps: true` is a leap,
 
 `src/rules/spell-options.js` offers the spells that need more than a target: a place for Misty Step, someone to lift or carry, a spell for Dispel Magic to end, and where a wall goes. It also offers moving what is already lifted, and breaking a wall. Counterspell is asked as a Reaction, like Shield. The tactics don't cast Wall of Force, Wall of Stone or Goodberry by themselves.
 
-`src/rules/familiars.js` puts a witch's familiar on the map before the fight starts.
+`src/rules/arcane-options.js` does the same for spells of the Wizard and Sorcerer: a weapon for True Strike, a place for an image or a Flaming Sphere, the breath of Dragon's Breath, the blade of Flame Blade, a Study action to see through an image, and touch spells that a familiar delivers. The tactics don't cast Darkness, Darkvision, Spider Climb or Jump by themselves.
+
+`src/rules/familiars.js` puts a familiar on the map before the fight starts: a witch's, or that of a character who knows Find Familiar. For the second, a setup says `"familiar": { "form": "owl", "type": "fey", "at": "D8" }`.
 
 `src/handlers` holds the few rules that data can't describe. `knotted-cord.js` is the witch's charm. `command.js` carries out the word of a Command at the start of the target's turn, and `critical-move.js` offers the Champion's move after a Critical Hit. The Barbarian, Fighter, Monk and Rogue have `free-moves.js` (moves that come with something else, such as Tactical Shift), `retaliation.js`, `monk.js` (Deflect Attacks' redirect and Self-Restoration) and `initiative.js` (what comes back when Initiative is rolled). A creature that dropped its weapons picks them up again as `src/rules/hands.js` says.
 

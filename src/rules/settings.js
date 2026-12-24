@@ -41,9 +41,9 @@ const SETTINGS = {
   'counterspell.knows': { value: 'unknown', isRight: (value) => ['unknown', 'known'].includes(value) },
   // Q47: whether Dispel Magic ends a spell on its target alone, or on everyone it is on.
   'dispel.ends': { value: 'target', isRight: (value) => ['target', 'everywhere'].includes(value) },
-  // Q48: whether whoever casts an image, such as Silent Image, sees through it from the start.
+  // Q49: whether whoever casts an image, such as Silent Image, sees through it from the start.
   'images.caster': { value: 'knows', isRight: (value) => ['knows', 'fooled'].includes(value) },
-  // Q49: a Gust of Wind that is turned makes those it now blows on save at the end of their turn, or
+  // Q50: a Gust of Wind that is turned makes those it now blows on save at the end of their turn, or
   // 'at_once' as well.
   'wind.turned': { value: 'end_of_turn', isRight: (value) => ['end_of_turn', 'at_once'].includes(value) },
   // D38: whether the tactics can tell roughly how dangerous an enemy is by looking at it.

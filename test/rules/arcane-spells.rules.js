@@ -151,6 +151,23 @@ test('Charm Person ends when the caster\'s side hurts its target', () => {
   assert.ok(legalOptions(later(hurt, 'bandit')).some(({ kind }) => kind === 'attack'));
 });
 
+test('Charm Person ends when a friend breathes on its target, or a Flaming Sphere burns it', () => {
+  mage(3, 'charm-person', 'dragons-breath', 'flaming-sphere');
+  const state = scene(['mage C3', 'fighter D4'], ['bandit E4'], 'mage', tough('bandit'));
+  const { state: charmed } = take(state, 'spell:charm-person:bandit', { dice: [FAIL, FAIL] });
+  const given = take(later(charmed, 'mage'), 'spell:dragons-breath:acid:fighter').state;
+  assert.ok(has(given, 'bandit', 'charmed'));
+  const breath = take(later(given, 'fighter'), 'spell:wield:dragons-breath');
+  assert.equal(only(breath.events, 'save').length, 1);
+  assert.ok(!has(breath.state, 'bandit', 'charmed'));
+
+  const lit = take(later(charmed, 'mage'), 'spell:flaming-sphere:bandit', { change: { area: { point: { x: 4, y: 4 } } } }).state;
+  assert.ok(has(lit, 'bandit', 'charmed'));
+  const burnt = take(later(lit, 'bandit'), 'end-turn');
+  assert.equal(only(burnt.events, 'save').length, 1);
+  assert.ok(!has(burnt.state, 'bandit', 'charmed'));
+});
+
 test('Charm Person takes one more creature for each slot level above 1', () => {
   mage(3, 'charm-person');
   const state = scene(['mage C3'], ['bandit D3', 'bandit E3'], 'mage');

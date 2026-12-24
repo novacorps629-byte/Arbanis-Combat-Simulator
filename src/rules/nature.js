@@ -81,7 +81,7 @@ addTask('arrives', (work, { by, spell, to }) => {
     if (!at) continue;
     work.act({ type: 'place', id, x: at.x, y: at.y });
     work.events.push({ type: 'arrives', who: id, creature: introduce(work.state, memberOf(work.state, id)) });
-    // A familiar "rolls its own Initiative and acts on its own turn" (page 134).
+    // A familiar "rolls its own Initiative and acts on its own turn" (page 130).
     if (summon.turn !== 'own') continue;
     work.act({ type: 'roll_initiative', ids: [id] });
     work.events.push({ type: 'order', order: [...work.state.encounter.order] });

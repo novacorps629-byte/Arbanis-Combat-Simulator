@@ -272,17 +272,47 @@ The code is in `src/models`, `src/rules/combatant.ts`, `src/rules/damage.ts`, `s
 
 These are in `src/services/encounter.ts`, `src/models/encounter.ts` and `src/rules/grid.ts`. `schemas/` is regenerated. The tests are in `test/rules/p05-corrections.rules.js`, outside the engine.
 
+### Corrections after the review of P07 (2026-12-24)
+
+- Divine Spark needs to see its target (p. 37). A feature can say so with the new field `needs_sight`.
+- A feature that takes an action can't be used with the action of Action Surge, because each of them is a Magic action (p. 48).
+- `last_hit` also says whether the hit was with a weapon, and it is gone as soon as its creature does anything else. So Ensnaring Strike follows a hit with a weapon and no Unarmed Strike (p. 128), and it and the smites come immediately after the hit. A hit on someone else's turn doesn't count on one's own.
+- The extra damage of Hunter's Mark and Hex also comes with an attack roll made with a spell (p. 141): `extraOnHit` in `castSpell`.
+- Magic Weapon can be cast on one of several identical weapons, such as Javelins. It counts for one weapon (pp. 146-147): that one is thrown first, and the bonus goes with it.
+- A `release` can add riders, such as Colossus Slayer, to a readied attack.
+
+These are in `src/services/encounter.ts`, `src/rules/casting.ts`, `src/rules/sheet.ts`, `src/models/` and `content/srd-5.2.1/classes/cleric.yaml`. `schemas/` and the bundled content are regenerated. The tests are in `test/rules/p07-corrections.rules.js`, outside the engine.
+
+### Wizard and Sorcerer spells up to level 2 (P23, 2026-12-24)
+
+As in P20, each of these is a field in a spell's mechanics, so that a later spell only needs data. The data is in `content/srd/patches.json`.
+
+- **Dice that burst.** Sorcerous Burst rolls another die for each 8, up to the spellcasting modifier (p. 163). `rollDamageParts` has the option `bursts`.
+- **A weapon attack as a spell.** `weapon_attack` lets a cast make one attack with a weapon, with the spellcasting ability and a choice of damage type (True Strike, p. 171). The cast has `weapon` and `two_handed`.
+- **Leaps.** Chromatic Orb asks a decision of the new kind `leap` when two dice show the same (pp. 115 and 116).
+- **Falls.** Feather Fall is a decision of the new kind `feather_fall`, asked before a fall does its damage (p. 130). The note is of the new kind `catches`.
+- **Shield against Magic Missile.** It is asked when the darts are aimed, and takes none of them (p. 161).
+- **Images and phantasms.** An image is a zone that blocks the sight of whoever takes it for real. The new action `study` is an Intelligence (Investigation) check against the save DC, and touching the image finds it out as well (Minor Illusion, Silent Image and Phantasmal Force, pp. 149, 162 and 151).
+- **Spells that go on giving actions.** The new action `wield` uses a spell that is already there: the breath of Dragon's Breath, the blade of Flame Blade, the other form of Alter Self (pp. 126, 132 and 107).
+- **Duplicates.** Mirror Image rolls a d6 for each duplicate when an attack hits, and a hit can go to one of them (p. 150). The note is of the new kind `duplicates`. An attack that hit one has `decoy`.
+- **Zones that act on the map.** Flaming Sphere rolls into a creature (`ram`), Gust of Wind can be turned, slows and pushes, and blows fog away, and Darkness ends light of level 2 or lower (pp. 132, 138 and 122).
+- **Charmed people.** Charm Person gives Advantage on the save in a fight, spares the caster's whole side and ends when that side hurts the target, also with an area that lasts. Whoever Suggestion sends away only leaves, until that side hurts it (pp. 115 and 166).
+- **Smaller fields.** Damage at the end of the target's next turn (Acid Arrow), no healing (Chill Touch), damage that is lower or higher by a die (Ray of Enfeeblement, Enlarge/Reduce), a Dash as a Bonus Action (Expeditious Retreat), one long jump a turn (Jump), and seeing the Invisible (See Invisibility).
+- **Familiars.** A familiar delivers a touch spell of its caster with its Reaction, within 100 feet (p. 130).
+- **Spells on oneself.** A spell with the range Self goes to its caster when no target is named.
+- **Settings.** `images` and `wind` in the encounter's settings hold the two readings that Rulings asks Allen about (Q49 and Q50).
+- `boundsOf` is a new public name: our layer uses it to find where a jump can go.
+
+The code is in `src/services/encounter.ts`, `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/damage.ts`, `src/rules/grid.ts`, `src/rules/rng.ts`, `src/models` and `src/messages/en.ts`. The schemas are regenerated, and the saved list of public names has `boundsOf`. The tests are in `test/rules/arcane-spells.rules.js`, `test/rules/arcane-level-2.rules.js` and `test/ai/arcane-spells.rules.js`, outside the engine.
+
 ## Problems found in the engine, not fixed
 
-- Shield isn't offered against Magic Missile. No enemy in stage 1 casts it.
-- Feather Fall is only text. It is in the comparison Wizard's spellbook, but not prepared.
+- Darkness can't be cast on an object that is then carried around, only on a place.
 - A wall that can be broken is only hurt by attack rolls with a weapon or an Unarmed Strike, not by spells or areas.
 - Only Moonbeam has the `height` of its Cylinder. The other spells with a Cylinder still have no top.
 - Spells with `lasts` work only on characters, not on monsters.
 - Heroic Inspiration isn't offered for a Death Saving Throw, a check or a damage roll.
 - Arrows and other ammunition aren't counted down. The engine doesn't enforce the Loading rule or changing weapons between attacks. Our `src/rules/hands.js` does, for characters.
-- Magic Weapon on one of several identical weapons, such as Javelins, counts for all of them.
-
 - A monster can't have Exhaustion. Only characters can.
 - A few spells in stat blocks are only text, because the importer doesn't read "casts the _..._ spell" and some other wordings. The Cultist Fanatic's Spiritual Weapon is corrected in `content/srd/patches.json`. Still to do, none of them in stage 1: Cloaker, Cloud Giant (Misty Step), Dust Mephit, Ghost, Pit Fiend, Stone Golem, Succubus, Unicorn and the hags' Coven Magic.
 - The number of attacks in a Multiattack is wrong for a few creatures, none of them in stage 1. It adds up alternatives for the Barbed Devil, Clay Golem and Medusa, which is corrected in `content/srd/patches.json`. The Clay Golem has 2, because its Hasten is only text: when Hasten works, it needs 3 in the turns it uses it. It is missing for five more. The Oni and Vampire have theirs, 2, in the same file. The Dryad, Hydra and Mummy Lord are left to P29. For the Dryad and Mummy Lord that makes no difference, but the Hydra makes one attack instead of one for each head.

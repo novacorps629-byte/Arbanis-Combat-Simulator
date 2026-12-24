@@ -1632,6 +1632,9 @@
               "marks_fate": {
                 "type": "boolean"
               },
+              "needs_sight": {
+                "type": "boolean"
+              },
               "fate": {
                 "type": "string"
               },

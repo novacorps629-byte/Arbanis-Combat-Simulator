@@ -484,6 +484,7 @@ export {
 } from "./services/by-hand";
 export {
   applyEncounterAction,
+  boundsOf,
   type CharacterRef,
   type Cover,
   canReact,
@@ -498,7 +499,6 @@ export {
   type EncounterResult,
   encounterCombatant,
   extraAction,
-  boundsOf,
   jumpLimit,
   type MapCover,
   mapCover,

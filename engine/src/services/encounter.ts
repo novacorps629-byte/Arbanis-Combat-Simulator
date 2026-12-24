@@ -2035,10 +2035,75 @@ function run(
         has.has("incapacitated") || has.has("prone") || speedOf(ctx, c, e, "fly") === 0;
       const hovers = c.monster !== null && monsterDef(ctx, c).hover;
       if (!gone && (!stopped || hovers)) continue;
+      // At the top of a High Jump, or held up by whoever has Grappled it.
+      if (!gone && c.leap?.up && !has.has("incapacitated") && !has.has("prone")) continue;
+      const held = e.effects.some(
+        (x) =>
+          x.target === c.id && x.condition === "grappled" && x.source && find(x.source).altitude,
+      );
+      if (held) continue;
       const feet = c.altitude;
       c.altitude = 0;
       if (!gone) fall(c, feet);
     }
+  };
+  /**
+   * The end of a leap: down from a High Jump, or off a ledge. "If you land in Difficult Terrain, you
+   * must succeed on a DC 10 Dexterity (Acrobatics) check or have the Prone condition" (p. 185).
+   */
+  const land = (c: EncounterCombatant): void => {
+    const { from, up } = c.leap ?? GROUNDED;
+    if (!from) return;
+    c.leap = undefined;
+    if (up) {
+      c.altitude = 0;
+      return;
+    }
+    if (!c.position) return;
+    const size = spaceOf(ctx, c);
+    const drop = ctx.grid?.drop?.(from, c.position, size) ?? 0;
+    if (drop >= 10) fall(c, drop);
+    if (outOfFight(ctx, c) || conditionsOf(ctx, c).has("prone")) return;
+    const { difficult } = terrainOf(e, ctx, c);
+    const { x, y } = c.position;
+    let rough = ctx.grid?.difficult?.(c.position, size) ?? false;
+    for (let dx = 0; dx < size; dx++)
+      for (let dy = 0; dy < size; dy++) rough ||= difficult.has(`${x + dx},${y + dy}`);
+    if (!rough || checkRoll(c, { skill: "acrobatics" }, 10).success) return;
+    notes.push(message("move.lands_badly", { name: c.name }));
+    applyTo(c, [{ type: "add_condition", condition: "prone" }]);
+  };
+  /**
+   * SRD "Grappled" (p. 182): "The grappler can drag or carry you when it moves". `x` keeps its place
+   * beside `c`, which has just stepped there from `left`; else it comes into the space `c` left, or
+   * the nearest one within reach. It isn't its own movement, so nothing is provoked.
+   */
+  const follow = (x: EncounterCombatant, c: EncounterCombatant, left: AirPoint): boolean => {
+    const [at, to] = [x.position, c.position];
+    if (!at || !to) return false;
+    const size = spaceOf(ctx, x);
+    const { altitude } = c;
+    const beside = { x: at.x + to.x - left.x, y: at.y + to.y - left.y };
+    const around = [-1, 0, 1].flatMap((dx) =>
+      [-1, 0, 1].map((dy) => ({ x: at.x + dx, y: at.y + dy })),
+    );
+    const ground = terrainOf(e, ctx, x, altitude);
+    const start = { ...at, altitude };
+    const reach = Math.max(5, meleeReach(ctx, e, c) ?? 5);
+    const fits = (p: GridPoint) => {
+      const next = { ...p, altitude };
+      const stays = p.x === at.x && p.y === at.y;
+      if (!stays && stepBlocked(ground, start, next, size)) return false;
+      if (spaceTaken(x, next)) return false;
+      return (feetApart(ctx, c, { ...x, position: p, altitude }) ?? 0) <= reach;
+    };
+    const adjacent = (p: GridPoint) => Math.max(Math.abs(p.x - at.x), Math.abs(p.y - at.y)) <= 1;
+    const place = [beside, { x: left.x, y: left.y }, { x: at.x, y: at.y }, ...around]
+      .filter(adjacent)
+      .find(fits);
+    if (!place) return false;
+    putAt(x, { ...place, altitude });
+    return place.x !== at.x || place.y !== at.y;
   };
   /**
    * The hidden points a character (not a monster) notices where it stands now, by its Passive
@@ -4501,6 +4566,16 @@ function run(
       const apart = action.apart ?? null;
       if (extra === null && apart === null) onTurn(c, "move");
       if (c.defeated) fail(message("refusal.defeated", { name: c.name }));
+      // Moving on from a High Jump starts on the ground again.
+      if (c.leap?.up && !action.path?.[0]?.jump) land(c);
+      const dragged = (action.drags ?? []).map((id) => {
+        const x = find(id);
+        const holds = (h: EncounterEffect) =>
+          h.condition === "grappled" && h.target === id && h.source === c.id;
+        if (!e.effects.some(holds))
+          fail(message("refusal.not_grappling", { name: c.name, target: x.name }));
+        return x;
+      });
       const from = c.position;
       if ((action.to || action.path) && !from)
         fail(message("refusal.no_position_place", { name: c.name }));
@@ -4543,10 +4618,31 @@ function run(
       const leftReach: EncounterCombatant[] = [];
       let zonesBefore = zoneOccupants();
       const zoneSteps = new Map<string, number>();
+      const dragSteps = new Map(dragged.map((x) => [x, new Map<string, number>()]));
       let walked = 0;
       for (const [i, square] of path.entries()) {
-        if (i === path.length - 1 && !action.onward) occupy(c, square);
+        const at = { ...(c.position as GridPoint), altitude: c.altitude };
+        if (!square.jump && c.leap?.from) {
+          land(c);
+          if (outOfFight(ctx, c) || conditionsOf(ctx, c).has("prone")) {
+            notes.push(message("move.stops", { name: c.name, x: at.x, y: at.y }));
+            break;
+          }
+        }
+        const last = i === path.length - 1 && !action.onward;
+        // Those it drags make room before anyone looks whether it can stop there.
+        if (last && !dragged.length) occupy(c, square);
         else putAt(c, square);
+        c.leap = planned?.leaps[i];
+        for (const x of dragged) {
+          if (!follow(x, c, at)) continue;
+          const steps = dragSteps.get(x) as Map<string, number>;
+          for (const z of e.zones) {
+            if (z.triggers.includes("move") && inZoneNow(z, zoneSquares(z), x))
+              steps.set(z.id, (steps.get(z.id) ?? 0) + 1);
+          }
+        }
+        if (last && dragged.length) occupy(c, square);
         walked += steps[i] ?? 5;
         for (const [x, reach] of reachOf) {
           const now = inReach(x, reach);
@@ -4576,6 +4672,9 @@ function run(
       }
       if (!released) c.moved += walked;
       zoneMoveDamage(c, zoneSteps);
+      for (const [x, steps] of dragSteps) zoneMoveDamage(x, steps);
+      for (const x of dragged) notes.push(message("move.drags", { name: c.name, target: x.name }));
+      if (!action.onward && !c.leap?.up) land(c);
       // Enemies whose reach it left can make an Opportunity Attack (not after Disengage).
       for (const x of reachOf.keys()) {
         if (leftReach.includes(x) && !c.disengaged && !x.used.reaction) {
@@ -4684,6 +4783,9 @@ function run(
       );
       break;
     }
+    case "land":
+      land(find(action.id));
+      break;
     case "disengage": {
       const c = find(action.id);
       takeAction(c, "Disengage", action.bonus_action);
@@ -6082,6 +6184,13 @@ function run(
       if (!lookup(ctx.catalog.spells, action.spell)?.concentration) stopHolding(c, action.spell);
     }
   }
+  // A High Jump lasts until its jumper does something else, and only a move counts as a run-up.
+  for (const c of e.combatants) {
+    if (!c.leap) continue;
+    const acts = "id" in action && action.id === c.id && action.type !== "move";
+    if (c.leap.up && (acts || current()?.id !== c.id)) land(c);
+    if (acts && c.leap && !c.leap.from) c.leap = undefined;
+  }
   // Dark One's Blessing: "When you reduce an enemy to 0 Hit Points … You also gain this benefit
   // if someone else reduces an enemy within 10 feet of you to 0 Hit Points."
   const dropped = e.combatants.filter((x) => upBefore.has(x.id) && !standing(x));
@@ -6261,8 +6370,8 @@ export function conditionsOf(ctx: EncounterContext, c: EncounterCombatant): Set<
   return out;
 }
 
-/** One of a creature's speeds. Characters only have the walking one here. */
-export type SpeedKind = "walk" | "climb" | "fly";
+/** One of a creature's speeds. */
+export type SpeedKind = "walk" | "climb" | "fly" | "swim";
 
 /**
  * A Speed now, walking unless told otherwise (0 while a condition sets it to 0: Grappled,
@@ -6274,16 +6383,23 @@ export function speedOf(
   e: Encounter,
   kind: SpeedKind = "walk",
 ): number {
-  if (kind !== "walk" && c.monster === null) return 0;
-  let speed: number;
+  let own: (kind: SpeedKind) => number;
   if (c.monster === null) {
     const ref = characterRef(ctx, c);
-    speed = computePlaySheet(ref.build, ref.state, ctx.catalog).speed.total;
+    const sheet = computePlaySheet(ref.build, ref.state, ctx.catalog);
+    own = (which) => (which === "walk" ? sheet.speed.total : sheet.special_speeds[which]);
   } else {
     const stopped = [...conditionsOf(ctx, c)].some(
       (id) => lookup(ctx.catalog.conditions, id)?.speed_zero,
     );
-    speed = stopped ? 0 : (monsterDef(ctx, c).speed[kind] ?? 0);
+    own = (which) => (stopped ? 0 : (monsterDef(ctx, c).speed[which] ?? 0));
+  }
+  let speed = own(kind);
+  if (kind !== "walk") {
+    // A special speed for a while (Fly), if anything lets it move at all.
+    const walk = own("walk");
+    const lent = modifiersOn(e, c.id).map(({ modifier: m }) => m.speeds?.[kind] ?? 0);
+    if (walk > 0) speed = Math.max(speed, ...lent.map((x) => (x === "speed" ? walk : x)));
   }
   // Slow: −10 feet, however many times it was hit by Slow weapons; Ray of Frost: −10 feet too.
   const slowed = e.masteries.some((m) => m.mastery === "slow" && m.on === c.id);
@@ -6324,6 +6440,7 @@ function resetTurn(c: EncounterCombatant): void {
   c.used = { action: false, bonus_action: false, reaction: false };
   c.moved = 0;
   c.extra_movement = 0;
+  delete c.leap;
   delete c.attacked;
 }
 
@@ -6893,7 +7010,70 @@ export function terrainOf(
 
 /** Whether any of its speeds lets it move at all. */
 export const canMove = (ctx: EncounterContext, c: EncounterCombatant, e: Encounter): boolean =>
-  (["walk", "climb", "fly"] as const).some((kind) => speedOf(ctx, c, e, kind) > 0);
+  (["walk", "climb", "fly", "swim"] as const).some((kind) => speedOf(ctx, c, e, kind) > 0);
+
+type Leap = NonNullable<EncounterCombatant["leap"]>;
+const GROUNDED: Leap = { run: 0, feet: 0, from: null, up: false };
+
+/**
+ * Feet it can jump. SRD "Long Jump" (p. 184): "up to your Strength score if you move at least 10
+ * feet immediately before the jump". "High Jump" (p. 183): "3 plus your Strength modifier (minimum
+ * of 0 feet) if you move at least 10 feet on foot immediately before". Half of it standing.
+ */
+export function jumpLimit(
+  ctx: EncounterContext,
+  c: EncounterCombatant,
+  { run, up }: { run: number; up: boolean },
+): number {
+  let score: number;
+  if (c.character !== null) {
+    const ref = characterRef(ctx, c);
+    const { scores, rules } = computePlaySheet(ref.build, ref.state, ctx.catalog);
+    score = rules.includes("dexterity_jump") ? scores.dex : scores.str;
+  } else score = monsterDef(ctx, c).abilities.str;
+  const whole = up ? Math.max(0, 3 + Math.floor((score - 10) / 2)) : score;
+  return Math.floor(run >= 10 ? whole : whole / 2);
+}
+
+/** Its jump after a step, or why it can't make that step: too far, or too high to land on. */
+function leapAfter(
+  ctx: EncounterContext,
+  c: EncounterCombatant,
+  leap: Leap,
+  from: AirPoint,
+  to: AirPoint,
+  kind: SpeedKind,
+): Leap {
+  if (!to.jump) {
+    const walked = kind !== "fly" && !to.altitude;
+    return { ...GROUNDED, run: walked ? (leap.from ? 0 : leap.run) + 5 : 0 };
+  }
+  const { name } = c;
+  if (conditionsOf(ctx, c).has("prone")) fail(message("refusal.jump_prone", { name }));
+  const up = from.x === to.x && from.y === to.y;
+  const height = (at: AirPoint) => at.altitude ?? 0;
+  const goesOn = leap.from !== null && leap.up === up;
+  if (up ? height(to) <= height(from) : height(to) > 0 || height(from) > 0) {
+    fail(message("refusal.jump_ground", { name }));
+  }
+  if (!goesOn && (height(from) > 0 || leap.from)) fail(message("refusal.jump_ground", { name }));
+  const start = goesOn && leap.from ? leap.from : { x: from.x, y: from.y };
+  const feet = (goesOn ? leap.feet : 0) + Math.max(5, height(to) - height(from));
+  const limit = jumpLimit(ctx, c, { run: leap.run, up });
+  if (feet > limit) fail(message("refusal.jump_far", { name, limit, up }));
+  // Where it jumped from is as high as it gets in a Long Jump.
+  if (!up && (ctx.grid?.drop?.(to, start, spaceOf(ctx, c)) ?? 0) > 0) {
+    fail(message("refusal.jump_high", { name, x: to.x, y: to.y }));
+  }
+  return { run: leap.run, feet, from: start, up };
+}
+
+/** The creatures it takes along whose weight costs it: "1 extra foot" for each foot (p. 182). */
+function dragCost(ctx: EncounterContext, c: EncounterCombatant, dragged: EncounterCombatant[]) {
+  const rank = (x: EncounterCombatant) => SIZES.indexOf(sizeOf(ctx, x) ?? "medium");
+  // "unless you are Tiny or two or more sizes smaller than it"
+  return dragged.filter((x) => sizeOf(ctx, x) !== "tiny" && rank(c) - rank(x) < 2).length;
+}
 
 /** What one step takes: its cost and the speed it uses, or why it can't be made. */
 export type Step = { cost: number; kind: SpeedKind; over: boolean } | { why: string };
@@ -6908,7 +7088,10 @@ export function moverOf(
   e: Encounter,
   ctx: EncounterContext,
   c: EncounterCombatant,
-  { extra = c.extra_movement }: { extra?: number } = {},
+  {
+    extra = c.extra_movement,
+    drags = [],
+  }: { extra?: number /** Ids of creatures it takes along. */; drags?: readonly string[] } = {},
 ): {
   size: number;
   spent: number;
@@ -6926,7 +7109,10 @@ export function moverOf(
     walk: budget("walk"),
     climb: prone ? 0 : budget("climb"),
     fly: prone ? 0 : budget("fly"),
+    swim: prone ? 0 : budget("swim"),
   };
+  const dragged = e.combatants.filter((x) => drags.includes(x.id));
+  const weight = drags.length ? dragCost(ctx, c, dragged) : 0;
   // Flyby only helps while flying, so it flies when that costs the same.
   const flyby =
     c.monster !== null &&
@@ -6962,6 +7148,12 @@ export function moverOf(
           why: message("refusal.frightened_closer", { name: c.name, source: feared.name }).text,
         };
       }
+      const rise = Math.abs((to.altitude ?? 0) - (from.altitude ?? 0));
+      // "each foot you jump costs a foot of movement", whatever is on the ground.
+      if (to.jump) {
+        const cost = Math.max(5, rise);
+        return { cost, kind: "walk", over: spent + cost > budgets.walk };
+      }
       const ways: { cost: number; kind: SpeedKind }[] = [];
       if (!from.altitude && !to.altitude) {
         const cost = stepCost(ground, from, to, size);
@@ -6969,6 +7161,10 @@ export function moverOf(
         if (budgets.climb) {
           const climbed = stepCost({ ...ground, way: { climbs: true } }, from, to, size);
           if (climbed < cost) ways.push({ cost: climbed, kind: "climb" });
+        }
+        if (budgets.swim) {
+          const swum = stepCost({ ...ground, way: { swims: true } }, from, to, size);
+          if (swum < cost) ways.push({ cost: swum, kind: "swim" });
         }
       }
       if (budgets.fly) {
@@ -6978,6 +7174,7 @@ export function moverOf(
         });
       }
       if (!ways.length) return { why: `${c.name} can't fly` };
+      for (const way of ways) way.cost += weight * Math.max(5, rise);
       ways.sort(
         (a, b) =>
           a.cost - b.cost || (flyby ? Number(b.kind === "fly") - Number(a.kind === "fly") : 0),
@@ -7066,25 +7263,28 @@ export function planMove(
   e: Encounter,
   ctx: EncounterContext,
   c: EncounterCombatant,
-  move: { to?: GridPoint; path?: readonly AirPoint[] },
+  move: { to?: GridPoint; path?: readonly AirPoint[]; drags?: readonly string[] },
   /** The movement it has (default: what's left this turn); `fresh`: none of it spent yet. */
   {
     left = Math.max(0, speedOf(ctx, c, e) + c.extra_movement - c.moved),
     fresh = false,
     spent: before = fresh ? 0 : c.moved,
   }: { left?: number; fresh?: boolean; spent?: number } = {},
-): { path: AirPoint[]; steps: number[]; kinds: SpeedKind[]; over: boolean } {
+): { path: AirPoint[]; steps: number[]; kinds: SpeedKind[]; leaps: Leap[]; over: boolean } {
   const from = c.position ?? fail(message("refusal.no_position_place", { name: c.name }));
   if (move.to && move.path) fail(message("refusal.give_square_move_path"));
   const size = spaceOf(ctx, c);
   const terrain = terrainOf(e, ctx, c);
-  const mover = moverOf(e, ctx, c, fresh ? { extra: 0 } : {});
+  const { drags } = move;
+  const mover = moverOf(e, ctx, c, { ...(fresh ? { extra: 0 } : {}), ...(drags ? { drags } : {}) });
   const costs = (path: AirPoint[]) => {
     let at: AirPoint = { ...from, altitude: c.altitude };
     let spent = before;
     let over = false;
     const steps: number[] = [];
     const kinds: SpeedKind[] = [];
+    const leaps: Leap[] = [];
+    let leap = c.leap ?? GROUNDED;
     for (const square of path) {
       const step = mover.step(at, square, spent);
       if ("why" in step) {
@@ -7093,11 +7293,14 @@ export function planMove(
       }
       steps.push(step.cost);
       kinds.push(step.kind);
+      if (square.jump && drags) fail(message("refusal.jump_drags", { name: c.name }));
+      leap = leapAfter(ctx, c, leap, at, square, step.kind);
+      leaps.push(leap);
       over ||= step.over;
       spent += step.cost;
       at = square;
     }
-    return { path, steps, kinds, over };
+    return { path, steps, kinds, leaps, over };
   };
   if (move.path) return costs(checkedPath({ ...from, altitude: c.altitude }, move.path));
   const to = move.to ?? fail(message("refusal.give_square_move_path_2"));

@@ -539,6 +539,9 @@
                   "saves",
                   "skill.unproficient",
                   "speed",
+                  "speed.climb",
+                  "speed.fly",
+                  "speed.swim",
                   "spell.save_dc",
                   "attack.weapon",
                   "attunement",
@@ -940,7 +943,8 @@
               "supreme_healing",
               "savage_attacker",
               "sleepless",
-              "critical_move"
+              "critical_move",
+              "dexterity_jump"
             ]
           }
         },

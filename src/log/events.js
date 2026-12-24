@@ -268,7 +268,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
       }
       continue;
     }
-    if (change.type === 'moved' && placed.has(change.id)) continue;
+    if (change.type === 'moved' && (placed.has(change.id) || (action.type === 'move' && change.id === actor))) continue;
     writeChange(change, add, nameOf, changes, cause);
   }
 
@@ -307,9 +307,11 @@ function causeOf(action, nameOf) {
     case 'strike': return nameOf('zone', action.zone);
     case 'move_zone': return `Move ${nameOf('zone', action.zone)}`;
     case 'wake': return 'Shake awake';
+    case 'move': return action.drags ? 'Dragging' : 'Move';
     case 'move_mark': return `Move ${action.spell ?? 'the mark'}`;
     case 'effects':
     case 'use':
+    case 'land':
     case 'next_turn': return undefined;
     case 'ready': return `Ready: ${causeOf(action.action, nameOf)}`;
     default: return action.type[0].toUpperCase() + action.type.slice(1);
@@ -337,13 +339,15 @@ function openingEvent(action, changes, nameOf) {
       who,
       ...places(moved),
       path: action.path?.map(squareName),
+      ...(action.path?.some(({ jump }) => jump) ? { jumps: true } : {}),
+      ...(action.drags ? { drags: action.drags } : {}),
       // A move that a feature gives uses none of its movement.
       ...(action.extra === undefined ? { feet: moved.feet } : { free: true }),
       // A readied move is counted apart from its turn's movement.
       ...(action.apart === undefined ? {} : { feet: action.feet, readied: true }),
     };
   }
-  if (['attack', 'effects', 'use', 'next_turn', 'remove', 'roll_initiative', 'start'].includes(type)) return null;
+  if (['attack', 'effects', 'use', 'land', 'next_turn', 'remove', 'roll_initiative', 'start'].includes(type)) return null;
   return {
     type: 'action',
     who,

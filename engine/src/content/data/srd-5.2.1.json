@@ -12377,6 +12377,20 @@
                             "value": 10,
                             "min": null,
                             "when": "not_wearing_heavy_armor"
+                        },
+                        {
+                            "target": "speed.climb",
+                            "op": "add",
+                            "value": 0,
+                            "min": null,
+                            "when": null
+                        },
+                        {
+                            "target": "speed.swim",
+                            "op": "add",
+                            "value": 0,
+                            "min": null,
+                            "when": null
                         }
                     ],
                     "damage_riders": [],
@@ -42245,11 +42259,21 @@
                     "ability_bonuses": [],
                     "resources": [],
                     "on_long_rest": [],
-                    "effects": [],
+                    "effects": [
+                        {
+                            "target": "speed.climb",
+                            "op": "add",
+                            "value": 0,
+                            "min": null,
+                            "when": null
+                        }
+                    ],
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "dexterity_jump"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -45210,7 +45234,15 @@
                 "ability_bonuses": [],
                 "resources": [],
                 "on_long_rest": [],
-                "effects": [],
+                "effects": [
+                    {
+                        "target": "speed.swim",
+                        "op": "add",
+                        "value": 0,
+                        "min": null,
+                        "when": null
+                    }
+                ],
                 "damage_riders": [],
                 "condition_immunities": [],
                 "advantages": [],

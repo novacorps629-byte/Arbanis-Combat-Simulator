@@ -60,7 +60,7 @@ export function readableLog(events) {
       const way = `${e.from}${up(e.fromUp)} to ${e.to}${up(e.toUp)}`.replace(/,$/, '');
       if (e.cause === 'Falling') return `${name(e.who)} falls from ${way}`;
       // Being pushed uses none of its movement, so there are no feet to give.
-      return e.cause ? `${e.cause} moves ${name(e.who)} ${way}` : `moves ${way} (${e.free ? 'free, without provoking' : `${e.feet} feet${e.readied ? ' of a readied move' : ''}`})`;
+      return e.cause ? `${e.cause} moves ${name(e.who)} ${way}` : `${e.jumps ? 'jumps' : 'moves'} ${way} (${e.free ? 'free, without provoking' : `${e.feet} feet${e.readied ? ' of a readied move' : ''}`})${e.drags ? `, dragging ${listing(e.drags.map(name))}` : ''}`;
     },
     left: (e) => `${name(e.who)} leaves the map from ${e.from}`,
     stopped: (e) => `${name(e.who)} stops at ${e.at} on the way to ${e.short}`,

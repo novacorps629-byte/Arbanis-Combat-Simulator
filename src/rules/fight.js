@@ -20,7 +20,7 @@ import { describeAction } from '../log/events.js';
 import { abilitiesOf, cursersOf, effectOf, kindOf, looksOf, ownPart } from './effects.js';
 import { addTask, answer, ask, carryOn, doNext, question, wouldAsk } from './moments.js';
 import { addFeature, addMore, castWays, forcePoints, isHelpful } from './more-options.js';
-import { moveOptions, quickActions, startMove } from './movement.js';
+import { moveOptions, quickActions, specialMoves, startMove } from './movement.js';
 import { carriesShield, dropWeapons, holdsWeapon, useWeapon } from './hands.js';
 import { fitsMultiattack, readMultiattack } from './multiattack.js';
 import { bringFamiliars } from './familiars.js';
@@ -387,7 +387,8 @@ const ALLOWED = {
   cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'unaffected', 'summon', 'weapon', 'word'],
   feature: null,
   save_action: ['ability', 'targets', 'area'],
-  move: ['path'],
+  move: ['path', 'drags'],
+  land: [],
   help: ['target'],
   escape: ['effect', 'target'],
   wake: ['target'],
@@ -665,10 +666,10 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     for (const entry of payable(listed.spells)) addAimed(entry, 'spell');
     for (const entry of payable(listed.save_actions)) addAimed(entry, 'ability');
 
-    /** A Dash with a Climb or Fly Speed, when that is more than its Speed (page 179). */
+    /** A Dash with a Climb, Fly or Swim Speed, when that is more than its Speed (page 179). */
     function addDashes(how, cost, label) {
       const { budgets } = engine.moverOf(state.encounter, context(state), me, { extra: 0 });
-      for (const speed of ['climb', 'fly']) {
+      for (const speed of ['climb', 'fly', 'swim']) {
         if (budgets[speed] <= budgets.walk) continue;
         add({ kind: 'action', cost, label: `Dash with its ${capital(speed)} Speed${label}`, action: { type: 'dash', id: who, speed, ...how } });
       }
@@ -720,7 +721,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
 
     if (economy.action && !me.readied) addReadied(state, me, listed, add);
 
-    if (moves) options.push(...moveOptions(state, me));
+    if (moves) options.push(...moveOptions(state, me), ...specialMoves(state, me));
     add({ kind: 'move', cost: 'movement', label: 'Leave the map', action: { type: 'leave', id: who } });
   }
   options.push({ id: 'end-turn', who, kind: 'end-turn', cost: 'none', label: 'End the turn', action: { type: 'next_turn' } });

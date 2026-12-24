@@ -51,11 +51,14 @@ export interface Way {
   readonly crawls?: boolean;
   readonly climbs?: boolean;
   readonly flies?: boolean;
+  readonly swims?: boolean;
 }
 
 /** A square on a path, and how many feet above its ground when flying. */
 export interface AirPoint extends GridPoint {
   readonly altitude?: number;
+  /** It gets there in a leap. */
+  readonly jump?: true;
 }
 
 /** Special senses (SRD "Special Senses"): their ranges in feet, 0 without one. */
@@ -88,6 +91,8 @@ export interface CallerGrid {
   pushBlocked?(from: AirPoint, to: AirPoint, size: number): boolean;
   /** Feet the ground falls away between two squares, for someone moved without climbing down. */
   drop?(from: GridPoint, to: GridPoint, size: number): number;
+  /** Whether any of a space is Difficult Terrain, for someone who lands there. */
+  difficult?(at: GridPoint, size: number): boolean;
   /** From a creature's space, or from the point an area came from (`area`'s `from`). */
   cover(
     from: GridSpace | GridPoint,

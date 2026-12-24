@@ -151,6 +151,10 @@ const EFFECT_TARGET_NAMES = [
   "saves",
   "skill.unproficient",
   "speed",
+  /** Special speeds (our addition): `add` for "equal to your Speed" plus the value, else feet. */
+  "speed.climb",
+  "speed.fly",
+  "speed.swim",
   "spell.save_dc",
   "attack.weapon",
   /** How many magic items the character can attune to (3; `max` raises it). */
@@ -326,6 +330,8 @@ export const FEATURE_RULES = [
   "savage_attacker",
   "sleepless",
   "critical_move",
+  // Its jumps go by Dexterity (Second-Story Work).
+  "dexterity_jump",
 ] as const;
 export type FeatureRule = (typeof FEATURE_RULES)[number];
 
@@ -1242,6 +1248,10 @@ export const ModifierSchema = z.object({
   ac_min: z.int().nullable().default(null),
   /** Feet added to its Speed; negative to take away. */
   speed: z.int().default(0),
+  /** Special speeds it has meanwhile: feet, or `speed` for "equal to its Speed" (Fly). */
+  speeds: z
+    .partialRecord(z.enum(["climb", "fly", "swim"]), z.union([z.int().min(0), z.literal("speed")]))
+    .optional(),
   /** Only attack rolls by creatures of these types (Protection from Evil and Good). */
   from_types: z.array(z.string()).optional(),
   /** Conditions it can't be given by creatures of `from_types`. */

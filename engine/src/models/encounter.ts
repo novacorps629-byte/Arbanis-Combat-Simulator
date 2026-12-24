@@ -65,6 +65,19 @@ export const EncounterCombatantSchema = z.object({
   /** Feet moved this turn, and extra movement from Dash. */
   moved: z.int().min(0).default(0),
   extra_movement: z.int().min(0).default(0),
+  /**
+   * Its jump (our addition). `run`: feet it has just moved on foot. While it's in a leap, `from` is
+   * where that started, `feet` how far it has come, and `up` that it's a High Jump, which lasts
+   * until it does something else.
+   */
+  leap: z
+    .object({
+      run: z.int().min(0),
+      feet: z.int().min(0),
+      from: z.object({ x: z.int(), y: z.int() }).nullable(),
+      up: z.boolean(),
+    })
+    .optional(),
   /** Attacks left in this turn's Attack action (Extra Attack). */
   attacks_left: z.int().min(0).default(0),
   /** Once-per-turn riders already used this turn (Sneak Attack), reset at every turn's start. */
@@ -867,9 +880,19 @@ const MoveActionSchema = z.object({
    * ground; the same square again with another `altitude` is straight up or down.
    */
   path: z
-    .array(z.object({ x: n, y: n, altitude: n.min(0).optional() }))
+    .array(
+      z.object({
+        x: n,
+        y: n,
+        altitude: n.min(0).optional(),
+        /** It's in the middle of a leap, or at its end: a Long Jump, or a High Jump straight up. */
+        jump: z.literal(true).optional(),
+      }),
+    )
     .min(1)
     .optional(),
+  /** Creatures it has Grappled that it takes along (our addition). Others are let go of. */
+  drags: z.array(z.string()).min(1).optional(),
   /** The path is only the first part of a longer move: it can end in another creature's space. */
   onward: z.boolean().optional(),
   /**
@@ -1051,9 +1074,11 @@ export const EncounterActionSchema = z
       force,
       id: z.string(),
       /** Which of its speeds it adds (default: its Speed). */
-      speed: z.enum(["walk", "climb", "fly"]).optional(),
+      speed: z.enum(["walk", "climb", "fly", "swim"]).optional(),
       bonus_action: z.boolean().optional(),
     }),
+    /** It comes down from a leap that was cut short, or from a High Jump (our addition). */
+    z.object({ type: z.literal("land"), id: z.string() }),
     /** The Disengage action: its movement doesn't provoke Opportunity Attacks this turn. */
     z.object({
       type: z.literal("disengage"),

@@ -15,6 +15,7 @@ const barn = () => ({
   squares: {
     wall: ['A1'],
     difficult: ['C4', 'C5'],
+    water: ['D8', 'D9'],
     raised: { H1: 5 },
     obscured: { B2: 'heavy' },
     cover: { F4: 'three-quarters' },
@@ -99,6 +100,7 @@ test('each mistake in a map is named in plain words', () => {
     [(m) => { m.squares.difficult[1] = 'c5'; }, '"difficult" of "squares", number 2, should be a square, such as "C7", but it is the text "c5".'],
     [(m) => { m.squares.difficult[1] = 'C4'; }, 'C4 is listed twice in "difficult".'],
     [(m) => { m.squares.difficult[1] = 'C21'; }, 'C21 in "difficult" is off the map, which is 30 by 20 squares.'],
+    [(m) => { m.squares.water = 'D8'; }, '"water" of "squares" should be a list, but it is the text "D8".'],
     [(m) => { m.squares.cover.A1 = 'half'; }, 'A1 is both a wall and in "cover". Nobody can be inside a wall.'],
     [(m) => { m.squares.cover.F4 = 'most'; }, 'F4 in "cover" of "squares" should be "half", "three-quarters" or "total", but it is the text "most".'],
     [(m) => { m.squares.raised.H1 = '5'; }, 'H1 in "raised" of "squares" should be a number from 1 to 1000, but it is the text "5".'],

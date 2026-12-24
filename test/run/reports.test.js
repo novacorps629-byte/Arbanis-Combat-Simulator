@@ -70,6 +70,21 @@ test('every use of Hagstone, the Knotted Cord, the Smoke Pot and an omen, and wh
   assert.equal(tallyFight(wasted).uses.find(({ ability }) => ability === 'hagstone').changed, false);
 });
 
+test('a Reaction that the log tells twice is one use, and catching an ally is told apart', () => {
+  const save = (who, success) => ({ type: 'save', who, ability: 'str', dice: [9], d20: 9, mods: [], total: 9, dc: 13, success, cause: 'Knotted Cord' });
+  const { uses: [use, ...others] } = tallyFight(numbered([
+    { type: 'fight', creatures: structuredClone(creatures) },
+    { type: 'turn', round: 1, who: 'tough-1' },
+    { type: 'reaction', who: 'ailsa', moment: 'leaves_reach', used: 'knotted-cord-out:reaction', label: 'Knotted Cord on Tough 1' },
+    { type: 'action', who: 'ailsa', does: 'Knotted Cord', target: 'tough-1' },
+    save('tough-1', false),
+    save('halvard', false),
+    { type: 'end', winner: null, reason: 'rounds', rounds: 1 },
+  ]));
+  assert.deepEqual(others, []);
+  assert.deepEqual([use.name, use.target, use.changed, use.did], ['Knotted Cord', 'tough-1', true, { failed: 1, ownFailed: 1 }]);
+});
+
 test('every topic answers with a sentence that can be read aloud', async () => {
   const sentences = {
     rounds: 'A fight lasted 5 rounds on average.',

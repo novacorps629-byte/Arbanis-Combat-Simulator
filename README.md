@@ -48,7 +48,7 @@ A fight, day or result can be called by its name, its id or the words in its `sa
 `run` and `day` can change things for one time. The saved files stay as they are, and the first sentence says what was changed. Each can be used more than once:
 
 - `--set halvard.profile=eager-raiders` gives someone other tactics. The first part can be a creature (`tough-1`), every creature of a kind (`tough`) or a side (`enemies`)
-- `--set halvard.aggression=0.9` changes one part of the tactics: a dial, a priority such as `kill`, `target`, `preferredRange`, `retreat.whenHpBelow`, or `heal-first=off`
+- `--set halvard.aggression=0.9` changes one part of the tactics: a dial, a priority such as `kill`, `target`, `preferredRange` (written `5-30`), `retreat.whenHpBelow`, or `heal-first=off`
 - `--set halvard.at=C5`, `--set tough.use=bandit` and `--set halvard.carry.potion-of-healing=2` change where someone starts, who they are and what they carry
 - `--set limits.maxRounds=10` changes a setting of `src/rules/settings.js`, and `--set map=old-barn` the map
 - `--add enemies:tough@Q6` adds someone, and `--without P3` leaves out whoever starts there

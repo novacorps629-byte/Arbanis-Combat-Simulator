@@ -29,8 +29,8 @@ export const BREWS = ['healing-draught', 'fortifying-tonic', 'vigor-broth', 'smo
 /** What gives back Hit Points between fights, all by itself. */
 export const RESTING = ['Hit Dice', 'Time'];
 /** What only gives another attack or move, or adds to damage: whether it changed anything can't be told. */
-const INDIRECT = ['action-surge', 'war-priest', 'critical-move', 'hunters-mark', 'move-hunters-mark'];
-const REACTIONS = { opportunity: 'Opportunity Attack', 'critical-move': 'Move after a Critical Hit' };
+const INDIRECT = ['action-surge', 'war-priest', 'marked-fate', 'critical-move', 'hunters-mark', 'move-hunters-mark'];
+const REACTIONS = { opportunity: 'Opportunity Attack', 'critical-move': 'Move after a Critical Hit', 'knotted-cord-in': 'Knotted Cord', 'knotted-cord-out': 'Knotted Cord' };
 
 const plain = (name) => String(name).replace(/ \([^)]*\)$/, '');
 const title = (id) => {
@@ -71,6 +71,7 @@ export function tallyFight(events) {
   // --- uses of abilities ---
   const lastBy = new Map(); // ability -> who used it last
   let actor = null; // whoever acted last
+  let reacted = null; // the Reaction that was just told
   let saidYes = null; // whoever last agreed to use something in the middle of a roll
   let round = 0;
   const used = (who, name, more = {}) => {
@@ -227,6 +228,7 @@ export function tallyFight(events) {
         const id = String(e.used).split(':')[0];
         const use = used(e.who, REACTIONS[id] ?? title(id), { n: e.n });
         if (INDIRECT.includes(id)) Object.assign(use, { ability: id, changed: null });
+        reacted = use;
         break;
       }
       case 'action': {
@@ -237,7 +239,11 @@ export function tallyFight(events) {
         }
         actor = e.who;
         const id = slug(plain(e.does));
-        if (!IDLE.includes(id)) {
+        // Some Reactions are told twice: as the Reaction, and then as what it does.
+        const same = reacted?.who === e.who && reacted.ability === id;
+        if (same && e.target) reacted.target = e.target;
+        reacted = null;
+        if (!same && !IDLE.includes(id)) {
           if (turn?.who === e.who) turn.acted = true;
           used(e.who, e.does, { n: e.n, target: e.target ?? e.targets?.[0] });
         }
@@ -300,7 +306,7 @@ export function tallyFight(events) {
           break;
         }
         const by = [...on(conditions, e.who).values()].find(({ cause }) => cause === e.cause)?.by ?? lastBy.get(slug(plain(e.cause ?? '')));
-        if (by && e.cause !== 'Concentration') did(e.cause, by, e.success ? 'saved' : 'failed', 1);
+        if (by && e.cause !== 'Concentration') did(e.cause, by, e.success ? 'saved' : isFoe(by, e.who) ? 'failed' : 'ownFailed', 1);
         // A save that succeeded changed nothing by itself.
         if (by && e.success) {
           const use = useOf(e.cause, by);

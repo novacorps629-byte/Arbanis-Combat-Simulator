@@ -165,6 +165,7 @@ const DID = {
   madeMiss: ['hit turned into a miss', 'hits turned into misses'], madeHit: ['miss turned into a hit', 'misses turned into hits'],
   madeSave: ['save made', 'saves made'], madeFail: ['save spoiled', 'saves spoiled'],
   failed: ['save failed by its target', 'saves failed by its targets'], saved: ['save made against it', 'saves made against it'],
+  ownFailed: ['save failed by its own side', 'saves failed by its own side'],
   turns: ['turn lost', 'turns lost'], conditions: ['condition given', 'conditions given'],
   hits: ['hit', 'hits'], misses: ['miss', 'misses'], criticals: ['Critical Hit', 'Critical Hits'], rolls: ['roll touched', 'rolls touched'],
 };

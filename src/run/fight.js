@@ -197,7 +197,7 @@ function tuned(profile, field, value, text) {
   if (PRIORITIES.includes(field)) return { ...profile, priorities: { ...profile.priorities, [field]: value } };
   if (group === 'priorities' || group === 'retreat') return { ...profile, [group]: { ...profile[group], [name]: value } };
   if (field === 'target') return { ...profile, target: String(value).split(',') };
-  if (field === 'preferredRange') return { ...profile, preferredRange: String(value).split('-').map(Number) };
+  if (field === 'preferredRange') return { ...profile, preferredRange: String(value).split(/[-,]/).map(Number) };
   if (DIALS.includes(field)) return { ...profile, [field]: value };
   if (field === 'heal-first') {
     if (typeof value !== 'boolean') throw new Error(`"--set ${text}" should be on or off.`);

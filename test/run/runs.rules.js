@@ -101,9 +101,10 @@ test('--set changes one run and never the saved files, and the first sentence sa
 });
 
 test('members can be added, left out and moved for one run', () => {
-  const plan = preparePlan(content, 'the-crowd', { without: ['P3'], add: ['enemies:tough@Q6'], set: ['halvard.at=F6'] });
+  const plan = preparePlan(content, 'the-crowd', { without: ['P3'], add: ['enemies:tough@Q6'], set: ['halvard.at=F6', 'halvard.preferredRange=5-30'] });
   const [party, enemies] = plan.parts[0].setup.sides;
   assert.equal(party.members[0].at, 'F6');
+  assert.deepEqual(plan.profiles[party.members[0].profile].preferredRange, [5, 30]);
   assert.equal(enemies.members.length, 9);
   assert.ok(!enemies.members.some(({ at }) => at === 'P3'));
   assert.ok(enemies.members.some(({ use, at }) => use === 'tough' && at === 'Q6'));

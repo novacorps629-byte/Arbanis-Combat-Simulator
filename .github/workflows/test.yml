@@ -39,4 +39,6 @@ jobs:
       - run: npm run engine:build
       - run: npm run test:content
       - run: npm run test:rules
+      - run: npm run mcp:install
+      - run: npm run test:mcp
       - run: npm run trial

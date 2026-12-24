@@ -1,0 +1,530 @@
+{
+  "id": "four-heroes-against-two-trolls",
+  "name": "Four heroes against two trolls",
+  "type": "setup",
+  "source": "quick fight",
+  "request": "four level 5 characters against two trolls",
+  "map": "open-field-20x12",
+  "sides": [
+    {
+      "name": "party",
+      "members": [
+        {
+          "use": "fighter",
+          "profile": "front-line",
+          "carry": {
+            "splint-armor": 1,
+            "potion-of-healing": 2
+          },
+          "at": "F6"
+        },
+        {
+          "use": "cleric",
+          "profile": "careful-healer",
+          "carry": {
+            "chain-mail": 1,
+            "potion-of-healing": 2
+          },
+          "at": "F8"
+        },
+        {
+          "use": "wizard",
+          "profile": "careful-caster",
+          "carry": {
+            "potion-of-healing": 2
+          },
+          "at": "D6"
+        },
+        {
+          "use": "rogue",
+          "profile": "archer",
+          "carry": {
+            "studded-leather-armor": 1,
+            "potion-of-healing": 2
+          },
+          "at": "D8"
+        }
+      ]
+    },
+    {
+      "name": "enemies",
+      "members": [
+        {
+          "use": "troll",
+          "profile": "eager-raiders",
+          "at": "O5"
+        },
+        {
+          "use": "troll",
+          "profile": "eager-raiders",
+          "at": "O8"
+        }
+      ]
+    }
+  ],
+  "limits": {
+    "maxRounds": 30
+  },
+  "options": {
+    "attackDowned": false
+  },
+  "characters": {
+    "fighter": {
+      "class": "fighter",
+      "level": 5,
+      "wants": [],
+      "gear": {},
+      "species": "human",
+      "background": "soldier",
+      "subclass": "champion",
+      "build": {
+        "version": 2,
+        "name": "Fighter",
+        "alignment": null,
+        "class_id": "fighter",
+        "species_id": "human",
+        "background_id": "soldier",
+        "ability_method": "standard_array",
+        "rolled_pool": [],
+        "base_scores": {
+          "str": 15,
+          "dex": 14,
+          "con": 13,
+          "int": 8,
+          "wis": 10,
+          "cha": 12
+        },
+        "background_bonus": {
+          "str": 2,
+          "con": 1
+        },
+        "choices": {
+          "creation#languages": [
+            "common-sign-language",
+            "draconic"
+          ],
+          "class:fighter#skills": [
+            "acrobatics",
+            "animal-handling"
+          ],
+          "class:fighter#equipment": [
+            "a"
+          ],
+          "class:fighter#fighting_style": [
+            "defense"
+          ],
+          "class:fighter#weapon_mastery": [
+            "greatsword",
+            "flail",
+            "javelin",
+            "club"
+          ],
+          "species:human#size": [
+            "medium"
+          ],
+          "species:human#skillful": [
+            "arcana"
+          ],
+          "species:human#versatile": [
+            "alert"
+          ],
+          "background:soldier#tool": [
+            "dice-set"
+          ],
+          "background:soldier#equipment": [
+            "a"
+          ],
+          "class:fighter:3#subclass": [
+            "champion"
+          ],
+          "class:fighter:4#feat": [
+            "ability-score-improvement"
+          ],
+          "feat:ability-score-improvement@class:fighter:4#feat#increase": [
+            "str",
+            "str"
+          ]
+        },
+        "levels": [
+          {
+            "class_id": "fighter",
+            "hp": null
+          },
+          {
+            "class_id": "fighter",
+            "hp": null
+          },
+          {
+            "class_id": "fighter",
+            "hp": null
+          },
+          {
+            "class_id": "fighter",
+            "hp": null
+          }
+        ]
+      }
+    },
+    "cleric": {
+      "class": "cleric",
+      "level": 5,
+      "wants": [],
+      "gear": {},
+      "species": "human",
+      "background": "sage",
+      "subclass": "life-domain",
+      "build": {
+        "version": 2,
+        "name": "Cleric",
+        "alignment": null,
+        "class_id": "cleric",
+        "species_id": "human",
+        "background_id": "sage",
+        "ability_method": "standard_array",
+        "rolled_pool": [],
+        "base_scores": {
+          "str": 14,
+          "dex": 8,
+          "con": 13,
+          "int": 10,
+          "wis": 15,
+          "cha": 12
+        },
+        "background_bonus": {
+          "wis": 2,
+          "con": 1
+        },
+        "choices": {
+          "creation#languages": [
+            "common-sign-language",
+            "draconic"
+          ],
+          "class:cleric#skills": [
+            "insight",
+            "medicine"
+          ],
+          "class:cleric#equipment": [
+            "a"
+          ],
+          "class:cleric#divine_order": [
+            "protector"
+          ],
+          "class:cleric#cantrips": [
+            "sacred-flame",
+            "spare-the-dying",
+            "guidance"
+          ],
+          "class:cleric#prepared": [
+            "healing-word",
+            "spiritual-weapon",
+            "hold-person",
+            "guiding-bolt",
+            "command",
+            "bane",
+            "shield-of-faith",
+            "inflict-wounds",
+            "protection-from-evil-and-good"
+          ],
+          "species:human#size": [
+            "medium"
+          ],
+          "species:human#skillful": [
+            "acrobatics"
+          ],
+          "species:human#versatile": [
+            "alert"
+          ],
+          "feat:magic-initiate@background:sage#spellcasting_ability": [
+            "int"
+          ],
+          "feat:magic-initiate@background:sage#cantrips": [
+            "fire-bolt",
+            "ray-of-frost"
+          ],
+          "feat:magic-initiate@background:sage#spell": [
+            "magic-missile"
+          ],
+          "background:sage#equipment": [
+            "a"
+          ],
+          "class:cleric:3#subclass": [
+            "life-domain"
+          ],
+          "class:cleric:4#feat": [
+            "ability-score-improvement"
+          ],
+          "feat:ability-score-improvement@class:cleric:4#feat#increase": [
+            "wis",
+            "wis"
+          ],
+          "class:cleric:4#cantrips": [
+            "light"
+          ]
+        },
+        "levels": [
+          {
+            "class_id": "cleric",
+            "hp": null
+          },
+          {
+            "class_id": "cleric",
+            "hp": null
+          },
+          {
+            "class_id": "cleric",
+            "hp": null
+          },
+          {
+            "class_id": "cleric",
+            "hp": null
+          }
+        ]
+      }
+    },
+    "wizard": {
+      "class": "wizard",
+      "level": 5,
+      "wants": [],
+      "gear": {},
+      "species": "human",
+      "background": "sage",
+      "subclass": "evoker",
+      "build": {
+        "version": 2,
+        "name": "Wizard",
+        "alignment": null,
+        "class_id": "wizard",
+        "species_id": "human",
+        "background_id": "sage",
+        "ability_method": "standard_array",
+        "rolled_pool": [],
+        "base_scores": {
+          "str": 8,
+          "dex": 12,
+          "con": 13,
+          "int": 15,
+          "wis": 14,
+          "cha": 10
+        },
+        "background_bonus": {
+          "int": 2,
+          "con": 1
+        },
+        "choices": {
+          "creation#languages": [
+            "common-sign-language",
+            "draconic"
+          ],
+          "class:wizard#skills": [
+            "insight",
+            "investigation"
+          ],
+          "class:wizard#equipment": [
+            "a"
+          ],
+          "class:wizard#cantrips": [
+            "fire-bolt",
+            "ray-of-frost",
+            "shocking-grasp",
+            "dancing-lights"
+          ],
+          "class:wizard#spellbook": [
+            "magic-missile",
+            "mage-armor",
+            "sleep",
+            "hideous-laughter",
+            "burning-hands",
+            "ice-knife"
+          ],
+          "class:wizard#prepared": [
+            "fireball",
+            "magic-missile",
+            "hold-person",
+            "scorching-ray",
+            "mage-armor",
+            "shatter",
+            "web",
+            "sleep",
+            "lightning-bolt"
+          ],
+          "species:human#size": [
+            "medium"
+          ],
+          "species:human#skillful": [
+            "acrobatics"
+          ],
+          "species:human#versatile": [
+            "alert"
+          ],
+          "feat:magic-initiate@background:sage#spellcasting_ability": [
+            "int"
+          ],
+          "feat:magic-initiate@background:sage#cantrips": [
+            "poison-spray",
+            "acid-splash"
+          ],
+          "feat:magic-initiate@background:sage#spell": [
+            "ray-of-sickness"
+          ],
+          "background:sage#equipment": [
+            "a"
+          ],
+          "class:wizard:2#spellbook": [
+            "color-spray",
+            "protection-from-evil-and-good"
+          ],
+          "class:wizard:2#expertise": [
+            "arcana"
+          ],
+          "class:wizard:3#subclass": [
+            "evoker"
+          ],
+          "class:wizard:3#spellbook": [
+            "hold-person",
+            "scorching-ray"
+          ],
+          "subclass:evoker:3#evocation_savant": [
+            "shatter",
+            "thunderwave"
+          ],
+          "class:wizard:4#feat": [
+            "ability-score-improvement"
+          ],
+          "feat:ability-score-improvement@class:wizard:4#feat#increase": [
+            "int",
+            "int"
+          ],
+          "class:wizard:4#spellbook": [
+            "web",
+            "magic-weapon"
+          ],
+          "class:wizard:5#spellbook": [
+            "fireball",
+            "lightning-bolt"
+          ],
+          "subclass:evoker:5#evocation_savant": [
+            "continual-flame"
+          ]
+        },
+        "levels": [
+          {
+            "class_id": "wizard",
+            "hp": null
+          },
+          {
+            "class_id": "wizard",
+            "hp": null
+          },
+          {
+            "class_id": "wizard",
+            "hp": null
+          },
+          {
+            "class_id": "wizard",
+            "hp": null
+          }
+        ]
+      }
+    },
+    "rogue": {
+      "class": "rogue",
+      "level": 5,
+      "wants": [],
+      "gear": {},
+      "species": "human",
+      "background": "soldier",
+      "subclass": "thief",
+      "build": {
+        "version": 2,
+        "name": "Rogue",
+        "alignment": null,
+        "class_id": "rogue",
+        "species_id": "human",
+        "background_id": "soldier",
+        "ability_method": "standard_array",
+        "rolled_pool": [],
+        "base_scores": {
+          "str": 12,
+          "dex": 15,
+          "con": 13,
+          "int": 14,
+          "wis": 10,
+          "cha": 8
+        },
+        "background_bonus": {
+          "dex": 2,
+          "con": 1
+        },
+        "choices": {
+          "creation#languages": [
+            "common-sign-language",
+            "draconic"
+          ],
+          "class:rogue#skills": [
+            "acrobatics",
+            "deception",
+            "insight",
+            "investigation"
+          ],
+          "class:rogue#equipment": [
+            "a"
+          ],
+          "class:rogue#expertise": [
+            "acrobatics",
+            "athletics"
+          ],
+          "class:rogue#language": [
+            "dwarvish"
+          ],
+          "class:rogue#weapon_mastery": [
+            "shortbow",
+            "shortsword"
+          ],
+          "species:human#size": [
+            "medium"
+          ],
+          "species:human#skillful": [
+            "animal-handling"
+          ],
+          "species:human#versatile": [
+            "alert"
+          ],
+          "background:soldier#tool": [
+            "dice-set"
+          ],
+          "background:soldier#equipment": [
+            "a"
+          ],
+          "class:rogue:3#subclass": [
+            "thief"
+          ],
+          "class:rogue:4#feat": [
+            "ability-score-improvement"
+          ],
+          "feat:ability-score-improvement@class:rogue:4#feat#increase": [
+            "dex",
+            "dex"
+          ]
+        },
+        "levels": [
+          {
+            "class_id": "rogue",
+            "hp": null
+          },
+          {
+            "class_id": "rogue",
+            "hp": null
+          },
+          {
+            "class_id": "rogue",
+            "hp": null
+          },
+          {
+            "class_id": "rogue",
+            "hp": null
+          }
+        ]
+      }
+    }
+  }
+}

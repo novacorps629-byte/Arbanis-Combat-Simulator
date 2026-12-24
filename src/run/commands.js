@@ -30,8 +30,9 @@ export const isCommand = (name) => Object.hasOwn(COMMANDS, name);
 /**
  * @param {string} name
  * @param {string[]} args what was typed after it
- * @param {{ onProgress?: (done: number, all: number) => void, contentRoot?: string }} [how] `contentRoot` is the
- *   folder with the content and saved fights, when it isn't this one
+ * @param {{ onProgress?: (done: number, all: number) => void, contentRoot?: string, root?: string, signal?: AbortSignal }} [how] `contentRoot` is the
+ *   folder with the content and saved fights, when it isn't this one, `root` the one with the results, and
+ *   `signal` stops a run
  * @returns {Promise<{ sentence: string, lines: string[], data: object, json: boolean }>}
  */
 export async function runCommand(name, args, how = {}) {
@@ -164,7 +165,7 @@ async function playSaved(setup, chosen, saved, { fights, seed, tactics, cores },
 /** A sentence, and after it what everyone should know about a quick fight. */
 const withCaution = (sentence, plan) => [sentence, caution(plan)].filter(Boolean).join(' ');
 
-async function run([said], options, { root, onProgress, contentRoot }, kind) {
+async function run([said], options, { root, onProgress, contentRoot, signal }, kind) {
   const fights = whole(options.fights, 'fights', 100);
   const cores = whole(options.cores, 'cores');
   const { seed: given = '1' } = options;
@@ -175,7 +176,7 @@ async function run([said], options, { root, onProgress, contentRoot }, kind) {
   const [{ preparePlan }, { runBatch }, content] = await Promise.all([import('./fight.js'), import('./batch.js'), readContent(contentRoot)]);
   const plan = preparePlan(content, said, { ...options, kind });
   const { name, folder, summary, seconds, cores: used } = await runBatch(plan, {
-    fights, seed, tactics, cores, root, contentRoot, name: options.name, onProgress: onProgress && ((done) => onProgress(done, fights)),
+    fights, seed, tactics, cores, root, contentRoot, name: options.name, onProgress: onProgress && ((done) => onProgress(done, fights)), signal,
   });
   const each = plan.kind === 'day' ? 'day' : 'fight';
   return {

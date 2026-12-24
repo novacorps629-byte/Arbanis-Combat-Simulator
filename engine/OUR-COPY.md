@@ -212,10 +212,30 @@ The code is in `src/services/encounter.ts`, `src/rules/damage.ts`, `src/rules/sh
 
 These are in `src/services/encounter.ts`, `src/services/options.ts`, `src/services/play.ts`, `src/rules/combatant.ts`, `src/rules/sheet.ts`, `src/rules/damage.ts`, `src/rules/rng.ts` and `src/models/encounter.ts`. `src/messages/en.ts` has the lines, and `schemas/` is regenerated with `npm run content`. Four expectations in `tests/monsters.test.ts`, `tests/options.test.ts` and `tests/summons.test.ts` list the Unarmed Strike now. The new tests are in `test/rules/p04-corrections.rules.js`, outside the engine.
 
+### Effects that many spells share (P20, 2026-12-24)
+
+Each is a field in a spell's mechanics, so that a later spell only needs data. The spells named are the ones that use it now, in `content/srd/patches.json`.
+
+- **More actions and other Speeds.** A modifier can have `speed_times`, an `extra_action` with what it may be spent on (Haste), `no_reactions`, `action_or_bonus` and `one_attack` (Slow). `extraAction` is a new public name. The engine spends the extra action by itself where the turn's own action is gone or can be spared.
+- **What an ending brings.** A modifier can leave something behind when it ends, in `after`: Haste leaves its target Incapacitated with Speed 0 until the end of its next turn.
+- **Spells that fail.** `spell_fails` is a chance in a hundred: Slow makes a spell with a Somatic component fail one time in four. The note is of kind `chance`. The slot is spent.
+- **Teleports.** `teleports` moves the caster without walking (Misty Step). It leaves reach without provoking and ends a Grapple. A cast has `to`.
+- **Stopping a spell.** A spell with `counters` is a decision of the new kind `counterspell`, asked when a spell with a component is cast, before anything of it happens. Whoever fails the save loses the action and keeps the slot. A readied spell is stopped when it is readied. Counterspell can be stopped in the same way. To know whether a cast is allowed at all, it is tried out first on a copy, and nobody is asked in that trial.
+- **Ending a spell.** `dispels` ends the spells on a target (Dispel Magic). Marks and conditions from spells remember the `level` they were cast at. `undispellable` is for a spell that it can't end.
+- **Lifting and carrying.** `levitates` raises a creature and `carries` moves it any way, and both hold it there (Levitate and Telekinesis). The new action `lift` moves it again. It floats down or falls when the effect ends.
+- **Conditions without a save.** `grants` gives a willing creature a condition, which can end when it acts (Invisibility).
+- **Death and revival.** `wards` catches a drop to 0 Hit Points or an instant death once (Death Ward). `revives` brings back whoever died in the last minute (Revivify). A costly component is used up, through `consumes`.
+- **Items that expire.** An item in a character's state can have `expires`. A Long Rest takes it away (Goodberry).
+- **Walls.** A wall can be a ring or a dome as well as straight, can hurt on one side of it, can push whoever it goes through to a side, and can consist of sections with an Armor Class and Hit Points. The new action `batter` attacks one. A creature shut in can have a save to slip out.
+- **Settings.** `counterspell` and `dispel` in the encounter's settings hold the two readings that Rulings asks Allen about (Q43 and Q44).
+
+The code is in `src/services/encounter.ts`, `src/services/options.ts`, `src/services/play.ts`, `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/rng.ts`, `src/models` and `src/messages/en.ts`. The schemas are regenerated. The tests are in `test/rules/shared-spells.rules.js` and `test/ai/shared-spells.rules.js`, outside the engine.
+
 ## Problems found in the engine, not fixed
 
 - Shield isn't offered against Magic Missile. No enemy in stage 1 casts it.
-- Misty Step and Feather Fall are only text. They are in the comparison Wizard's spellbook, but not prepared.
+- Feather Fall is only text. It is in the comparison Wizard's spellbook, but not prepared.
+- A wall that can be broken is only hurt by attack rolls with a weapon or an Unarmed Strike, not by spells or areas.
 - Only Moonbeam has the `height` of its Cylinder. The other spells with a Cylinder still have no top.
 - Spells with `lasts` work only on characters, not on monsters.
 - Heroic Inspiration isn't offered for a Death Saving Throw, a check or a damage roll.

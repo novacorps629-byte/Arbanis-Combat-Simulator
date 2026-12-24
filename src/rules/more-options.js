@@ -52,7 +52,7 @@ function forceDoes(state, me, spell, zone) {
 /** Whether a spell only does its targets good, so that it's offered for one's own side alone. */
 export const isHelpful = (mechanics) =>
   Boolean(mechanics) && !mechanics.save && !mechanics.attack &&
-  Boolean(mechanics.heal || mechanics.lasts || mechanics.modifiers?.length || mechanics.removes || mechanics.weapon_bonus || mechanics.stabilizes);
+  Boolean(mechanics.heal || mechanics.lasts || mechanics.modifiers?.length || mechanics.removes || mechanics.weapon_bonus || mechanics.stabilizes || mechanics.grants || mechanics.revives);
 
 /**
  * The ways to cast a spell on one target: the word of a Command, the weapon of Magic Weapon, the
@@ -369,9 +369,13 @@ export function addMore(state, me, { add, canPay }) {
   }
   if (canPay.action) {
     moveAreas(state, me, add);
+  }
+  if (canPay.utilize) {
     for (const item of usable((id) => catalog.gear[id]?.stabilizes)) {
       for (const x of allies) use(item, 'action', `Use a ${nameOf(item)} on ${x.name}`, x.id, { heal: 0, stabilizes: true, range: 5, limited: true });
     }
+  }
+  if (canPay.action) {
     // The Help action can stabilize too, on a DC 10 Medicine check (page 18).
     const { skills, ability_checks: checks } = viewOf(state, me.id);
     const chance = Math.min(1, Math.max(0, (11 + (skills.medicine ?? checks.wis)) / 20));

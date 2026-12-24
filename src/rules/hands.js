@@ -75,13 +75,13 @@ export function holdsWeapon(state, who, action) {
  * changed what is asked here.
  */
 export function useWeapon(state, action, before) {
-  if (action.type !== 'attack' && action.type !== 'unarmed') return;
+  if (!['attack', 'unarmed', 'batter'].includes(action.type)) return;
   if (isCharacter(before, action.id)) {
     const after = grip(before, action.id, action);
     if (after) setHands(state, action.id, after);
     return;
   }
-  const regained = action.type === 'attack' && state.regained?.[action.id];
+  const regained = action.type !== 'unarmed' && state.regained?.[action.id];
   if (!regained || regained.weapons.includes(action.attack) || !isWeapon(state, action.id, action.attack)) return;
   state.regained = { ...state.regained, [action.id]: { weapons: [...regained.weapons, action.attack], free: false } };
 }

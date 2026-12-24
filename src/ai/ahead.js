@@ -22,7 +22,7 @@ const ROUNDS = 2;
 const HELPLESS = ['paralyzed', 'stunned', 'unconscious', 'petrified', 'incapacitated'];
 const OPEN = ['blinded', 'paralyzed', 'petrified', 'restrained', 'stunned', 'unconscious'];
 const HINDERED = ['blinded', 'frightened', 'poisoned', 'prone', 'restrained'];
-const STUCK = ['grappled', 'restrained', 'paralyzed', 'stunned', 'unconscious', 'petrified', 'knotted'];
+const STUCK = ['aloft', 'grappled', 'restrained', 'paralyzed', 'stunned', 'unconscious', 'petrified', 'knotted'];
 
 // --- the board --------------------------------------------------------------------------------------
 
@@ -59,7 +59,7 @@ function habitsOf(scene, x) {
 export function boardOf(scene) {
   const { me, profile, view } = scene;
   const { priorities, teamwork } = profile;
-  const here = [...scene.friends, ...scene.foes].filter((x) => x.space && !x.dead);
+  const here = [...scene.friends, ...scene.foes, ...scene.fallen].filter((x) => x.space && (!x.dead || scene.fallen.includes(x)));
   const liked = new Map(scene.standing.map((x) => [x.id, wanted(scene, x)]));
   const usual = [...liked.values()].reduce((sum, w) => sum + w, 0) / Math.max(1, liked.size);
   const pieces = here.map((x) => ({
@@ -223,6 +223,7 @@ function lay(board, me, p, does, only) {
     p.mods.push({
       by, rolls: m.rolls ?? [], ac: m.ac ?? 0, against: Boolean(m.against), from_types: m.from_types, once: Boolean(m.once),
       shift: ((m.dice ? averageOf(m.dice) : 0) + (m.bonus ?? 0)) * (m.sign === 'subtract' ? -1 : 1),
+      quick: Boolean(m.extra_action) ? 1 : m.one_attack ? -1 : 0,
       mode: m.mode === 'advantage' ? 1 : m.mode === 'disadvantage' ? -1 : 0,
       turns: m.until ? 2 : 9,
     });
@@ -252,6 +253,7 @@ function carryOut(board, dice, me, { use, target, targets, caught }) {
         if (p.left <= 0) p.holds = p.holds.filter(({ condition }) => condition === 'prone');
         p.left = Math.min(p.max, p.left + dice.about(does.heal));
       }
+      if (does.revives) p.left = Math.max(p.left, does.revives);
       if (does.temporary) p.left += does.temporary;
       if (does.removes) p.holds = p.holds.filter(({ condition }) => !does.removes.includes(condition));
       if (does.weaponBonus) {
@@ -333,7 +335,9 @@ function quickTurn(board, dice, p) {
     }
     if (reached) {
       const damage = melee || shoots ? p.damage : p.damage * p.afar;
-      for (let i = 0; i < p.attacks && q.left > 0; i++) strike(board, dice, p, q, { bonus: p.bonus, damage, melee });
+      const quick = p.mods.reduce((sum, m) => sum + m.quick, 0);
+      const attacks = quick < 0 ? 1 : p.attacks + quick;
+      for (let i = 0; i < attacks && q.left > 0; i++) strike(board, dice, p, q, { bonus: p.bonus, damage, melee });
     } else p.lost += 0.5;
   }
   // What lasts gets another save at the end of the turn, or runs out.

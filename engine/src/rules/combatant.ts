@@ -185,7 +185,8 @@ export interface Decision {
     | "disciplined_survivor"
     | "stroke_of_luck"
     | "peerless_aim"
-    | "slow_fall";
+    | "slow_fall"
+    | "counterspell";
   /** Who decides. */
   readonly combatant: Combatant;
   /** The question for the table, with the roll: "Brakka: Dexterity saving throw 7 vs 15…". */
@@ -219,7 +220,8 @@ export interface DecisionAbout {
     | "check_declared"
     | "check_rolled"
     | "damage_rolled"
-    | "damage";
+    | "damage"
+    | "spell_cast";
   readonly by: string | null;
   readonly target: string | null;
   readonly feature: string;
@@ -227,6 +229,9 @@ export interface DecisionAbout {
   readonly total?: number;
   readonly amount?: number;
   readonly die?: boolean;
+  /** The spell being cast and its level, when the one who reacts may know them (our addition). */
+  readonly spell?: string;
+  readonly level?: number;
 }
 
 /** A decision asking `message` (its text is the `question`). */
@@ -298,7 +303,8 @@ export interface ParryReaction {
   readonly bonus: number;
   /** The AC stays for later attacks (Shield). */
   readonly lasts?: boolean;
-  readonly used: () => void;
+  /** Pays for it. `false`: it came to nothing (a Shield that is countered). */
+  readonly used: () => unknown;
 }
 
 /**
@@ -579,7 +585,7 @@ export function parryHit(
   } as const;
   const wise = total < target.armor_class + parry.bonus;
   if (!decide(decision("parry", target, question, wise, { about }))) return null;
-  parry.used();
+  if (parry.used() === false) return null;
   return { feature: parry.name, bonus: parry.bonus };
 }
 
@@ -1334,7 +1340,10 @@ export function makeAttack(
   // a 3 … The weapon must have the Two-Handed or Versatile property".
   const both = line.properties.includes("two-handed") || two_handed;
   const great =
-    attacker.rules.includes("great_weapon_fighting") && line.weapon && line.kind === "melee" && both;
+    attacker.rules.includes("great_weapon_fighting") &&
+    line.weapon &&
+    line.kind === "melee" &&
+    both;
   const least = great && !options.thrown ? 3 : 1;
   const damage = options.savage
     ? rollDamageTwice(parts, base_parts.length, { critical: critical_hit, rng, least })
@@ -1562,9 +1571,7 @@ export function rollSavingThrow(
   total += inspiration ?? 0;
   total += othersReact({ kind: "save", roller: combatant, total, target: dc }, what, decide, rng);
   const luck =
-    total < dc
-      ? lucky(combatant, roll, { kind: "save", total, target: dc }, what, decide)
-      : null;
+    total < dc ? lucky(combatant, roll, { kind: "save", total, target: dc }, what, decide) : null;
   if (luck) ({ roll, total } = luck);
   const legendary = total < dc && resist(total);
   const saved: SaveResult = {

@@ -829,7 +829,8 @@ export function computeSheet(
   for (const src of res.sources) size = src.grants.size ?? size;
 
   const irresistible = res.sources.find((src) => src.grants.rules.includes("overwhelming_strike"));
-  const overwhelming = irresistible && (res.resolveRef(irresistible, "$increase") as Ability | null);
+  const overwhelming =
+    irresistible && (res.resolveRef(irresistible, "$increase") as Ability | null);
 
   const traits: TraitLine[] = res.sources
     .filter((src) => src.feat === null && src.key !== "creation")
@@ -896,164 +897,165 @@ export function computeSheet(
     // A later one of the same key takes the place of an earlier one (Flurry of Blows at level 10).
     actions: latest(
       res.sources.flatMap((src) =>
-      src.grants.actions.flatMap((a): (FeatureActionLine & { src: ActiveSource })[] => {
-        // Martial Arts: "while you are … not wearing armor or wielding a Shield".
-        if (a.unarmored && (armor !== null || shield !== null)) return [];
-        const casts = a.cast && res.resolveRef(src, a.cast.spell);
-        // Its spell hasn't been picked yet.
-        if (a.cast && !casts) return [];
-        const scope = usesScope(src);
-        const classLevel = src.class_id ? (classLevels.get(src.class_id) ?? 0) : level;
-        const column = (name: string) =>
-          lookup(catalog.classes, src.class_id ?? "")?.progression[name]?.[classLevel - 1];
-        /** Dice at this class level: the last `scaling` step reached. */
-        const scaled = (dice: string, steps: readonly { level: number; dice: string }[]) =>
-          steps.filter((x) => x.level <= classLevel).at(-1)?.dice ?? dice;
-        const heal = a.heal && {
-          dice: a.heal.dice === null ? null : scaled(a.heal.dice, a.heal.scaling),
-          bonus:
-            a.heal.bonus === "class_level"
-              ? classLevel
-              : typeof a.heal.bonus === "number"
-                ? a.heal.bonus
-                : mod[a.heal.bonus],
-          pooled: a.heal.pooled,
-        };
-        const die = a.inspiration
-          ? /(\d+)$/.exec(String(column(a.inspiration.progression)))?.[1]
-          : null;
-        const line: FeatureActionLine = {
-          key: `${scope}:${a.id}`,
-          activates: a.activates ? `${scope}:${a.activates}` : null,
-          while_active: a.while_active ? `${scope}:${a.while_active}` : null,
-          first_attack: a.first_attack ?? false,
-          turn_start: a.turn_start ?? false,
-          restores: a.restores
-            ? { key: `${scope}:${a.restores.resource}`, up_to: a.restores.up_to ?? null }
-            : null,
-          temp_hp: a.temp_hp ? scaled(a.temp_hp.dice, a.temp_hp.scaling) : null,
-          doubles_jump: a.doubles_jump ?? false,
-          carries: a.carries ?? false,
-          steadies: a.steadies ?? false,
-          vibrations: a.vibrations ?? null,
-          after_hit_with: a.after_hit_with ?? null,
-          teleports: a.teleports ?? null,
-          vanishes: a.vanishes ?? false,
-          // Magic Initiate's action is named after the spell that was picked.
-          name: a.cast?.spell.startsWith("$")
-            ? `${lookup(catalog.spells, casts)?.name ?? casts} (${a.name})`
-            : a.name,
-          economy:
-            a.economy === "spell"
-              ? spellEconomy(lookup(catalog.spells, casts)?.casting_time)
-              : a.economy,
-          uses: a.uses === null ? null : `${scope}:${a.uses}`,
-          cost: a.cost,
-          pool: a.pool,
-          slot_exchange: a.slot_exchange && {
-            direction: a.slot_exchange.direction,
-            costs: a.slot_exchange.costs.map((cost, i) =>
-              classLevel >= (a.slot_exchange?.min_levels[i] ?? 0) ? cost : null,
-            ),
-          },
-          target: a.target,
-          heal,
-          shares: a.shares ? a.shares.per_level * classLevel : null,
-          extra_action: a.extra_action,
-          also: a.also,
-          attacks: a.attacks,
-          after_hit: a.after_hit,
-          after_damage_reduced: a.after_damage_reduced,
-          once_per_turn: a.once_per_turn,
-          save: a.save && {
-            ability: a.save.ability,
-            dc:
-              a.save.dc_ability === "spell"
-                ? spellDc(src.class_id)
-                : 8 + mod[a.save.dc_ability] + pb,
-            conditions: a.save.conditions,
-            rounds: a.save.rounds,
-            ends_on: a.save.ends_on,
-            damage: a.save.damage && {
-              dice: scaled(a.save.damage.dice, a.save.damage.scaling),
-              bonus:
-                typeof a.save.damage.bonus === "number"
-                  ? a.save.damage.bonus
-                  : mod[a.save.damage.bonus],
-              types: a.save.damage.types,
-              half: a.save.damage.half,
-            },
-            on_success: a.save.on_success,
-            curse: a.save.curse ?? false,
-            until_its_turn: a.save.until_its_turn ?? false,
-            repeats: a.save.repeats ?? false,
-          },
-          marks_fate: a.marks_fate ?? false,
-          fate: a.fate ? `${scope}:${a.fate}` : null,
-          range: a.range,
-          area: a.area ?? null,
-          many: a.many,
-          creature_types: a.creature_types,
-          removes: a.removes,
-          reduces_attack_damage: a.reduces_attack_damage && {
-            dice: a.reduces_attack_damage.dice,
+        src.grants.actions.flatMap((a): (FeatureActionLine & { src: ActiveSource })[] => {
+          // Martial Arts: "while you are … not wearing armor or wielding a Shield".
+          if (a.unarmored && (armor !== null || shield !== null)) return [];
+          const casts = a.cast && res.resolveRef(src, a.cast.spell);
+          // Its spell hasn't been picked yet.
+          if (a.cast && !casts) return [];
+          const scope = usesScope(src);
+          const classLevel = src.class_id ? (classLevels.get(src.class_id) ?? 0) : level;
+          const column = (name: string) =>
+            lookup(catalog.classes, src.class_id ?? "")?.progression[name]?.[classLevel - 1];
+          /** Dice at this class level: the last `scaling` step reached. */
+          const scaled = (dice: string, steps: readonly { level: number; dice: string }[]) =>
+            steps.filter((x) => x.level <= classLevel).at(-1)?.dice ?? dice;
+          const heal = a.heal && {
+            dice: a.heal.dice === null ? null : scaled(a.heal.dice, a.heal.scaling),
             bonus:
-              a.reduces_attack_damage.abilities.reduce((t, ab) => t + mod[ab], 0) +
-              (a.reduces_attack_damage.class_level ? classLevel : 0),
-            types: a.reduces_attack_damage.types,
-          },
-          inspiration_die: die ? Number(die) : null,
-          halves_attack_damage: a.halves_attack_damage,
-          cast: a.cast && casts ? { spell: casts, summon: a.cast.summon ?? null } : null,
-          modifies_roll: a.modifies_roll && {
-            rolls: a.modifies_roll.rolls,
-            when: a.modifies_roll.when,
-            sign:
-              ({ add: 1, subtract: -1, reroll: -1 } as const)[a.modifies_roll.sign as "add"] ?? 0,
-            mode:
-              a.modifies_roll.sign === "advantage" || a.modifies_roll.sign === "disadvantage"
-                ? a.modifies_roll.sign
-                : null,
-            replaces: a.modifies_roll.sign === "replace",
-            against: a.modifies_roll.against,
-            sees: a.modifies_roll.sees,
-            reroll: a.modifies_roll.sign === "reroll",
-            die: (() => {
-              const p = a.modifies_roll.die?.progression;
-              const d = p ? /(\d+)$/.exec(String(column(p)))?.[1] : null;
-              return d ? Number(d) : (a.modifies_roll.dice?.sides ?? null);
-            })(),
-            dice: a.modifies_roll.dice?.count ?? 1,
-            bonus: Math.max(
-              a.modifies_roll.min,
-              typeof a.modifies_roll.bonus === "number"
-                ? a.modifies_roll.bonus
-                : a.modifies_roll.bonus
-                  ? mod[a.modifies_roll.bonus]
-                  : 0,
-            ),
-            who: a.modifies_roll.who,
-            own_roll_free: a.modifies_roll.own_roll_free ?? false,
-          },
-          summon: a.summon && {
-            spec: a.summon,
-            vars: (() => {
-              // The class's spellcasting, when it has one (a companion's attack and DC).
-              const sc = magic.spellcasting[casting.findIndex((x) => x.class_id === src.class_id)];
-              return {
-                spell_level: 0,
-                class_level: classLevel,
-                pb,
-                spell_attack: sc?.attack_bonus ?? pb,
-                spell_dc: sc?.save_dc ?? 8 + pb,
-                ability_mod: sc?.ability ? mod[sc.ability] : 0,
-              };
-            })(),
-          },
-        };
-        return [{ ...line, src }];
-      }),
-    ),
+              a.heal.bonus === "class_level"
+                ? classLevel
+                : typeof a.heal.bonus === "number"
+                  ? a.heal.bonus
+                  : mod[a.heal.bonus],
+            pooled: a.heal.pooled,
+          };
+          const die = a.inspiration
+            ? /(\d+)$/.exec(String(column(a.inspiration.progression)))?.[1]
+            : null;
+          const line: FeatureActionLine = {
+            key: `${scope}:${a.id}`,
+            activates: a.activates ? `${scope}:${a.activates}` : null,
+            while_active: a.while_active ? `${scope}:${a.while_active}` : null,
+            first_attack: a.first_attack ?? false,
+            turn_start: a.turn_start ?? false,
+            restores: a.restores
+              ? { key: `${scope}:${a.restores.resource}`, up_to: a.restores.up_to ?? null }
+              : null,
+            temp_hp: a.temp_hp ? scaled(a.temp_hp.dice, a.temp_hp.scaling) : null,
+            doubles_jump: a.doubles_jump ?? false,
+            carries: a.carries ?? false,
+            steadies: a.steadies ?? false,
+            vibrations: a.vibrations ?? null,
+            after_hit_with: a.after_hit_with ?? null,
+            teleports: a.teleports ?? null,
+            vanishes: a.vanishes ?? false,
+            // Magic Initiate's action is named after the spell that was picked.
+            name: a.cast?.spell.startsWith("$")
+              ? `${lookup(catalog.spells, casts)?.name ?? casts} (${a.name})`
+              : a.name,
+            economy:
+              a.economy === "spell"
+                ? spellEconomy(lookup(catalog.spells, casts)?.casting_time)
+                : a.economy,
+            uses: a.uses === null ? null : `${scope}:${a.uses}`,
+            cost: a.cost,
+            pool: a.pool,
+            slot_exchange: a.slot_exchange && {
+              direction: a.slot_exchange.direction,
+              costs: a.slot_exchange.costs.map((cost, i) =>
+                classLevel >= (a.slot_exchange?.min_levels[i] ?? 0) ? cost : null,
+              ),
+            },
+            target: a.target,
+            heal,
+            shares: a.shares ? a.shares.per_level * classLevel : null,
+            extra_action: a.extra_action,
+            also: a.also,
+            attacks: a.attacks,
+            after_hit: a.after_hit,
+            after_damage_reduced: a.after_damage_reduced,
+            once_per_turn: a.once_per_turn,
+            save: a.save && {
+              ability: a.save.ability,
+              dc:
+                a.save.dc_ability === "spell"
+                  ? spellDc(src.class_id)
+                  : 8 + mod[a.save.dc_ability] + pb,
+              conditions: a.save.conditions,
+              rounds: a.save.rounds,
+              ends_on: a.save.ends_on,
+              damage: a.save.damage && {
+                dice: scaled(a.save.damage.dice, a.save.damage.scaling),
+                bonus:
+                  typeof a.save.damage.bonus === "number"
+                    ? a.save.damage.bonus
+                    : mod[a.save.damage.bonus],
+                types: a.save.damage.types,
+                half: a.save.damage.half,
+              },
+              on_success: a.save.on_success,
+              curse: a.save.curse ?? false,
+              until_its_turn: a.save.until_its_turn ?? false,
+              repeats: a.save.repeats ?? false,
+            },
+            marks_fate: a.marks_fate ?? false,
+            fate: a.fate ? `${scope}:${a.fate}` : null,
+            range: a.range,
+            area: a.area ?? null,
+            many: a.many,
+            creature_types: a.creature_types,
+            removes: a.removes,
+            reduces_attack_damage: a.reduces_attack_damage && {
+              dice: a.reduces_attack_damage.dice,
+              bonus:
+                a.reduces_attack_damage.abilities.reduce((t, ab) => t + mod[ab], 0) +
+                (a.reduces_attack_damage.class_level ? classLevel : 0),
+              types: a.reduces_attack_damage.types,
+            },
+            inspiration_die: die ? Number(die) : null,
+            halves_attack_damage: a.halves_attack_damage,
+            cast: a.cast && casts ? { spell: casts, summon: a.cast.summon ?? null } : null,
+            modifies_roll: a.modifies_roll && {
+              rolls: a.modifies_roll.rolls,
+              when: a.modifies_roll.when,
+              sign:
+                ({ add: 1, subtract: -1, reroll: -1 } as const)[a.modifies_roll.sign as "add"] ?? 0,
+              mode:
+                a.modifies_roll.sign === "advantage" || a.modifies_roll.sign === "disadvantage"
+                  ? a.modifies_roll.sign
+                  : null,
+              replaces: a.modifies_roll.sign === "replace",
+              against: a.modifies_roll.against,
+              sees: a.modifies_roll.sees,
+              reroll: a.modifies_roll.sign === "reroll",
+              die: (() => {
+                const p = a.modifies_roll.die?.progression;
+                const d = p ? /(\d+)$/.exec(String(column(p)))?.[1] : null;
+                return d ? Number(d) : (a.modifies_roll.dice?.sides ?? null);
+              })(),
+              dice: a.modifies_roll.dice?.count ?? 1,
+              bonus: Math.max(
+                a.modifies_roll.min,
+                typeof a.modifies_roll.bonus === "number"
+                  ? a.modifies_roll.bonus
+                  : a.modifies_roll.bonus
+                    ? mod[a.modifies_roll.bonus]
+                    : 0,
+              ),
+              who: a.modifies_roll.who,
+              own_roll_free: a.modifies_roll.own_roll_free ?? false,
+            },
+            summon: a.summon && {
+              spec: a.summon,
+              vars: (() => {
+                // The class's spellcasting, when it has one (a companion's attack and DC).
+                const sc =
+                  magic.spellcasting[casting.findIndex((x) => x.class_id === src.class_id)];
+                return {
+                  spell_level: 0,
+                  class_level: classLevel,
+                  pb,
+                  spell_attack: sc?.attack_bonus ?? pb,
+                  spell_dc: sc?.save_dc ?? 8 + pb,
+                  ability_mod: sc?.ability ? mod[sc.ability] : 0,
+                };
+              })(),
+            },
+          };
+          return [{ ...line, src }];
+        }),
+      ),
     ).map(({ src: _, ...line }) => line),
     spell_damage: [...res.sources, ...itemSources].flatMap((src) =>
       src.grants.spell_damage.map((d) => ({

@@ -11,7 +11,7 @@
 // again, so a miss, a Reaction or a friend falling changes the plan.
 
 import { legalOptions, observe, whoDecides, whyNot } from '../rules/fight.js';
-import { distance } from '../core/grid.js';
+import { distance, parseSquare } from '../core/grid.js';
 import { coverFrom } from '../core/sight.js';
 import { fullProfile } from './profile.js';
 import { martialSteps } from './martial.js';
@@ -128,6 +128,21 @@ function takeTurn(state, scene, ahead) {
     const patient = first > LITTLE && first >= there - LITTLE;
     if (gain > LITTLE) add(patient ? Math.min(gain, first / 2) : gain + first, best.place.move, `${describe(best)}`);
   }
+
+  // Misty Step: a better place without walking there, or without being struck at on the way.
+  const step = others.find(({ action, choose }) => action.type === 'cast' && choose?.to?.squares);
+  if (step && scene.standing.length && !runs) {
+    const spots = [places[0], ...step.choose.to.squares.map((name) => ({ space: { position: parseSquare(name), size: me.size, altitude: 0 }, move: null, feet: 0 }))];
+    const without = uses.filter(({ slot, entry }) => slot !== 'bonus' && !(entry.kind === 'spell' && entry.does.level > 0));
+    const { plans: there } = plansFor(scene, without, spots, worthOf);
+    const { plans: afoot } = plansFor(scene, without, places, worthOf);
+    const [to] = there;
+    const gain = to.value - afoot[0].value - price(scene, { level: step.action.slot_level ?? 2 });
+    if (to.place !== places[0]) add(gain, { ...step, action: { ...step.action, to: { ...to.place.space.position } } }, 'to be somewhere better at once');
+  }
+  // Shut in by a wall that can be broken, it breaks it.
+  const batter = others.find(({ action }) => action.type === 'batter');
+  if (batter && scene.standing.length && mainBest <= LITTLE) add(0.5 * worth(me) / 12 + 0.1, batter, 'to break out');
 
   if (scene.standing.length) {
     const reached = mainBest > LITTLE;

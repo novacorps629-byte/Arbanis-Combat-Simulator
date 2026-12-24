@@ -22,6 +22,8 @@ export const ItemInstanceSchema = z.object({
   equipped: z.boolean().default(false),
   attuned: z.boolean().default(false),
   charges_spent: z.int().min(0).default(0),
+  /** A spell made it, and it disappears with the next Long Rest (Goodberry; our addition). */
+  expires: z.boolean().optional(),
   notes: z.string().default(""),
 });
 export type ItemInstance = z.infer<typeof ItemInstanceSchema>;
@@ -192,6 +194,8 @@ export const PlayActionSchema = z
     /** A spell that lasts for hours starts or ends on you (Mage Armor, Aid; our addition). */
     z.object({ type: z.literal("add_lasting"), spell: id, slot_level: n.min(1).max(9) }),
     z.object({ type: z.literal("remove_lasting"), spell: id }),
+    /** A dead character is alive again, with this many Hit Points (Revivify; our addition). */
+    z.object({ type: z.literal("revive"), hp: n.min(1) }),
     /** Switch a toggle on (spending its use) or off: `barbarian:rage`. */
     z.object({ type: z.literal("activate"), key: z.string() }),
     z.object({ type: z.literal("deactivate"), key: z.string() }),
@@ -202,6 +206,8 @@ export const PlayActionSchema = z
     z.object({
       type: z.literal("add_item"),
       item: id,
+      /** It disappears with the next Long Rest (our addition). */
+      expires: z.boolean().optional(),
       qty: n.min(1).optional(),
       base: id.optional(),
       variant: id.optional(),

@@ -126,6 +126,8 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via }) {
   const casting = view.spellcasting.find((line) => line.source === source) ?? view.spellcasting[0] ?? {};
   const level = slot ?? spell.level;
   const above = Math.max(0, level - spell.level);
+  // What needs a place, or a spell to end, comes with its options (spell-options.js).
+  if (m.wall || m.teleports || m.dispels || m.revives) return null;
   const cantrip = spell.level === 0 && m.cantrip_scaling ? 1 + [5, 11, 17].filter((at) => view.level >= at).length : 1;
 
   // Potent Cantrip: a cantrip that misses, or is saved against, still does half its damage.
@@ -137,7 +139,7 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via }) {
   const heal = m.heal && average(m.heal.dice).dice + above * average(m.upcast?.heal).dice + (m.heal.add_modifier ? casting.modifier ?? 0 : 0) + disciple;
   const mark = m.mark && average(m.mark.dice).dice;
   const works = damage.dice + damage.flat > 0 || heal || mark || m.conditions.length || m.modifiers?.length || m.zone || m.on_hit.length || m.on_failed_save.length || m.projectiles
-    || m.commands || m.weapon_bonus || m.removes;
+    || m.commands || m.weapon_bonus || m.removes || m.grants || m.lasts?.wards || m.carries;
   if (!works) return null;
   // "Choose a Humanoid that you can see within range."
   const only = /^(?:Choose|You attempt to \w+) (?:a|one) (Humanoid|Beast|Undead|Construct)\b/.exec(spell.description)?.[1];
@@ -155,6 +157,10 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via }) {
     ...(heal ? { heal } : {}),
     ...(mark ? { mark } : {}),
     ...(m.conditions.length ? { conditions: m.conditions } : {}),
+    ...(m.levitates ? { conditions: [{ condition: 'aloft' }] } : {}),
+    ...(m.carries ? { conditions: [{ condition: 'restrained', until: true }] } : {}),
+    ...(m.grants?.condition === 'invisible' ? { hides: true } : {}),
+    ...(m.lasts?.wards ? { wards: true } : {}),
     ...(m.modifiers?.length ? { modifiers: m.modifiers } : {}),
     ...(m.on_hit.length || m.on_failed_save.length ? { marks: [...m.on_hit, ...m.on_failed_save] } : {}),
     ...(m.targets ? { count: m.targets + above * (m.upcast?.targets ?? 0) } : {}),
@@ -267,7 +273,7 @@ export const kindOf = (state, id) => engine.creatureTypeOf(context(state), membe
  */
 export function abilitiesOf(state, who, listed, idOf) {
   const { economy } = listed;
-  const pays = { action: economy.action, bonus_action: economy.bonus_action, attack: economy.action || economy.attacks_left > 0, free: true };
+  const pays = { action: economy.action, bonus_action: economy.bonus_action, attack: economy.action || economy.attacks_left > 0 || economy.extra_action.includes('attack'), free: true };
   const attacks = listed.attacks.filter(({ action }) => holdsWeapon(state, who, action));
   const groups = [['attack', attacks], ['spell', listed.spells], ['feature', listed.features], ['ability', listed.save_actions],
     ['feature', brewsToThrow(state, memberOf(state, who)).map((brew) => ({ ...brew, targets: { kind: 'area' } }))]];
@@ -302,7 +308,10 @@ export function ownPart(state, id) {
     speed: Math.max(...Object.values(budgets)),
     moved: spent,
     used: { action: c.used.action, bonusAction: c.used.bonus_action, reaction: c.used.reaction },
-    attacksLeft: c.attacks_left,
+    // With Haste, one more after the action is spent.
+    attacksLeft: c.attacks_left || (c.used.action && engine.extraAction(state.encounter, c).includes('attack') ? 1 : 0),
+    // Whether Death Ward still waits for the blow that would drop it.
+    warded: c.character !== null && (state.characters[c.character].state.lasting ?? []).some(({ spell }) => around(state).catalog.spells[spell]?.mechanics?.lasts?.wards),
     ...martialPart(state, c),
     disengaged: c.disengaged,
     packTactics: traits.some((trait) => trait.pack_tactics),

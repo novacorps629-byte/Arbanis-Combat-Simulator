@@ -9,7 +9,8 @@ import * as engine from '../../engine/dist/index.js';
 import { applyOption, createFight, legalOptions, RefusedOption, viewOf, whyNot } from '../../src/rules/fight.js';
 import { createGrid } from '../../src/core/grid.js';
 import { coverFrom } from '../../src/core/sight.js';
-import { attack, content, fight, onTurnOf, withDice } from './arena.js';
+import { attack, changed, content, fight, onTurnOf, withDice } from './arena.js';
+import './casters.js';
 import { hero } from './heroes.js';
 
 const field = content.maps.get('open-field-20x12');
@@ -959,4 +960,74 @@ test('Relentless Rage: a failed save leaves it at 0', () => {
   const start = scene([`${me} C3`], ['ogre D3'], 'ogre', (copy) => { raging(me)(copy); copy.characters[me].state.hp.current = 2; });
   const { state } = strike(start, 'Greatclub', me, [[20, 19]]);
   assert.equal(hp(answer(state, true, [[20, 1]]).state, me), 0);
+});
+
+// --- With the shared spell effects of P20: Haste (p. 139) and Slow (p. 163) --------------------------
+
+/** After the Mage's spell, on this creature's turn. Its enemy is too tough to fall. */
+const under = (spell, who, enemies = ['zombie E3']) => {
+  const own = spell === 'haste' ? [['mage9 C3', `${who} D3`], enemies] : [[`${who} D3`], ['mage9b C6', ...enemies]];
+  const caster = spell === 'haste' ? 'mage9' : 'mage9b';
+  const before = scene(own[0], own[1], caster, (copy) => { for (const c of copy.encounter.combatants) if (c.id !== caster) c.used.reaction = true; });
+  let { state } = spell === 'haste' ? take(before, `spell:haste:${who}`) : take(before, 'spell:slow', [[20, 1], [20, 1], [20, 1]]);
+  while (state.encounter.pending) state = applyOption(state, listed(state).find((o) => o.id === 'decline')).state;
+  return later(state, who, (copy, get) => { get(enemies[0].split(' ')[0]).hp = 500; });
+};
+const swings = (state, name, target) => {
+  let count = 0;
+  for (; count < 20; count++) {
+    const option = listed(state).find((o) => o.action.type === 'attack' && !o.action.granted && !o.action.light_extra && !o.action.cleave && o.action.attack === name && o.target === target && o.cost === 'attack');
+    if (!option) break;
+    state = applyOption(withDice(state, [20, 2]), option).state;
+    while (state.encounter.pending) state = applyOption(state, listed(state).find((o) => o.id === 'decline')).state;
+  }
+  return { count, state };
+};
+
+test('Haste gives a Fighter one attack more, and Action Surge still gives a whole action', () => {
+  const start = under('haste', fighter(11));
+  const { name } = listed(start).filter((o) => o.action.type === 'attack').map((o) => ({ name: o.action.attack }))[0];
+  const first = swings(start, name, 'zombie');
+  assert.equal(first.count, 4);
+  const again = swings(take(first.state, 'Action Surge').state, name, 'zombie');
+  assert.equal(again.count, 3);
+});
+
+test("Haste's attack can end Quivering Palm's vibrations, and Slow leaves a Monk one attack or a Bonus Action", () => {
+  const start = under('haste', monk(17));
+  let { state } = strike(start, 'Unarmed Strike', 'zombie', [[20, 19]]);
+  while (state.encounter.pending) state = applyOption(state, listed(state).find((o) => o.id === 'decline')).state;
+  state = take(state, 'Quivering Palm on Zombie').state;
+  const spent = swings(state, 'Unarmed Strike', 'zombie');
+  assert.equal(spent.count, 2, 'Extra Attack and the one of Haste');
+  assert.equal(named(spent.state, 'Quivering Palm: End the Vibrations on Zombie'), undefined);
+  const ready = changed(spent.state, (copy, get) => { delete get(monk(17)).extra_used; });
+  const { events } = take(ready, 'Quivering Palm: End the Vibrations on Zombie', [[20, 1]]);
+  assert.ok(only(events, 'damage').length);
+
+  const slow = under('slow', monk(17));
+  assert.ok(named(slow, 'Flurry of Blows'));
+  const hit = swings(slow, 'Unarmed Strike', 'zombie');
+  assert.equal(hit.count, 1);
+  assert.equal(named(hit.state, 'Flurry of Blows'), undefined);
+});
+
+test("Slow keeps a Barbarian from raging and attacking on one turn, and Haste's attack can be Reckless", () => {
+  const slow = under('slow', barbarian(9));
+  const raging = take(slow, 'Rage').state;
+  assert.ok(!listed(raging).some((o) => o.action.type === 'attack'));
+  const fast = under('haste', barbarian(9));
+  const reckless = take(fast, 'Reckless Attack').state;
+  const weapon = listed(reckless).find((o) => o.action.type === 'attack').action.attack;
+  assert.equal(swings(reckless, weapon, 'zombie').count, 3);
+});
+
+test("Dimensional Travel also follows Haste's Attack action", () => {
+  let state = under('haste', booned('boon-of-dimensional-travel'));
+  for (let i = 0; i < 3; i++) ({ state } = strike(state, 'Greatsword', 'zombie', [[20, 2]]));
+  assert.equal(asks(state), 'blink');
+  state = applyOption(state, listed(state).find(({ to }) => !to)).state;
+  assert.equal(asks(state), null);
+  ({ state } = strike(state, 'Greatsword', 'zombie', [[20, 2]]));
+  assert.equal(asks(state), 'blink');
 });

@@ -358,6 +358,7 @@ export const MESSAGES_EN = {
   "reason.cant_see": "{name} can't see {target}",
   "reason.within_5ft": "{name} is within 5 ft",
   "reason.too_heavy": "{attack} is Heavy, and {name}'s {ability} is below 13",
+  "reason.untrained_armor": "{name} isn't trained with {armor}",
   "reason.help": "{name} Helps",
   "reason.help_against": "{name} Helps against {target}",
   "reason.vex": "Vex ({name}'s last hit on {target})",

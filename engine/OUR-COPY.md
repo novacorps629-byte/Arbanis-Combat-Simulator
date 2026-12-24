@@ -243,6 +243,14 @@ The code is in `src/services/encounter.ts`, `src/services/options.ts`, `src/serv
 
 These are in `src/services/encounter.ts`, `src/services/lifetimes.ts`, `src/rules/combatant.ts`, `src/rules/casting.ts`, `src/rules/sheet.ts`, `src/models/encounter.ts` and `src/messages/en.ts`. `schemas/` is regenerated. The tests are in `test/rules/p06-corrections.rules.js`, outside the engine.
 
+### Corrections after the review of the quick fights (2026-12-24)
+
+- Agonizing Blast, taken again, needs a different cantrip (p. 72). The builder no longer offers the same one, or the invocation when no other cantrip is left, and a build that has it twice anyway adds Charisma once.
+- Armor worn without training (pp. 92 and 177) gives Disadvantage on attack rolls, saves, checks and Initiative with Strength or Dexterity, and the wearer can't cast spells. Before, it was only a warning on the sheet.
+- A Shield adds to AC only for someone trained with it (p. 92).
+
+These are in `src/rules/build-resolution.ts`, `src/rules/sheet.ts`, `src/rules/combatant.ts`, `src/services/play.ts`, `src/services/encounter.ts` and `src/messages/en.ts`. The tests are in `test/run/quick-corrections.rules.js`, outside the engine.
+
 ### The Barbarian, Fighter, Monk and Rogue (P21, 2026-12-24)
 
 Many features of these four classes and their SRD subclasses were only text, or worked only in part. `content/srd-5.2.1` now has data for them in `classes`, `subclasses.yaml` and `feats.yaml`, and the code reads it. The pages are in the comments.
@@ -300,7 +308,7 @@ As in P20, each of these is a field in a spell's mechanics, so that a later spel
 - **Smaller fields.** Damage at the end of the target's next turn (Acid Arrow), no healing (Chill Touch), damage that is lower or higher by a die (Ray of Enfeeblement, Enlarge/Reduce), a Dash as a Bonus Action (Expeditious Retreat), one long jump a turn (Jump), and seeing the Invisible (See Invisibility).
 - **Familiars.** A familiar delivers a touch spell of its caster with its Reaction, within 100 feet (p. 130).
 - **Spells on oneself.** A spell with the range Self goes to its caster when no target is named.
-- **Settings.** `images` and `wind` in the encounter's settings hold the two readings that Rulings asks Allen about (Q49 and Q50).
+- **Settings.** `images` and `wind` in the encounter's settings hold two readings that Allen decided (D90 and D91).
 - `boundsOf` is a new public name: our layer uses it to find where a jump can go.
 
 The code is in `src/services/encounter.ts`, `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/damage.ts`, `src/rules/grid.ts`, `src/rules/rng.ts`, `src/models` and `src/messages/en.ts`. The schemas are regenerated, and the saved list of public names has `boundsOf`. The tests are in `test/rules/arcane-spells.rules.js`, `test/rules/arcane-level-2.rules.js` and `test/ai/arcane-spells.rules.js`, outside the engine.

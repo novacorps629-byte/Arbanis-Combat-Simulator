@@ -507,7 +507,8 @@ export function combatantFromCharacter(
     critical_hit_on: sheet.critical_hit_on,
     attacks_per_action: sheet.attacks_per_action,
     advantages: sheet.advantages.map((a) => a.target),
-    no_spells: sheet.toggles.some((t) => t.active && t.no_spells),
+    no_spells: sheet.untrained_armor !== null || sheet.toggles.some((t) => t.active && t.no_spells),
+    untrained_armor: sheet.untrained_armor,
     condition_immunities: sheet.condition_immunities,
     // The saving throw effects of a form it has (a Giant Spider's Web).
     save_actions: sheet.form ? combatantFromMonster(sheet.form).save_actions : [],

@@ -477,9 +477,13 @@ export function castSpell(
   if (m.attack) {
     const bonus = line?.attack_bonus ?? 0;
     const shots = new Map<number, number>();
+    /** AC that a target's own Reaction added, which counts for the next beams too (Shield). */
+    const raised = new Map<number, number>();
     for (const [beam, aim] of aimed.entries()) {
       let index = redirect?.(aim, null) ?? aim;
       let target = targets[index] as Combatant;
+      const more = raised.get(index);
+      if (more) target = { ...target, armor_class: target.armor_class + more };
       const what = message("roll.spell_attack_with", { spell: spell.name });
       const before = reactBefore({ kind: "attack", roller: caster, at: target }, what, decide);
       const shot = shots.get(index) ?? 0;
@@ -546,9 +550,10 @@ export function castSpell(
         critical_miss = roll.d20 === 1;
         hit = lands();
       }
-      const canParry = m.attack === "melee" && hit ? parryFor?.(index) : null;
+      const canParry = hit ? parryFor?.(index) : null;
       const parry = parryHit(caster, target, { d20: roll.d20, total }, what, canParry, decide);
       if (parry) {
+        if (canParry?.lasts) raised.set(index, parry.bonus);
         target = { ...target, armor_class: target.armor_class + parry.bonus };
         hit = lands();
       }

@@ -618,6 +618,51 @@
     ]
   },
   {
+    "target": "spells/aid",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 3,
+      "lasts": {
+        "hit_points": 5,
+        "upcast": 5
+      }
+    }
+  },
+  {
+    "target": "spells/mage-armor",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "lasts": {
+        "unarmored_ac": 13
+      }
+    }
+  },
+  {
+    "target": "spells/moonbeam",
+    "op": "set",
+    "path": "mechanics.zone.moves",
+    "value": 60
+  },
+  {
+    "target": "spells/shatter",
+    "op": "set",
+    "path": "mechanics.save.disadvantage_types",
+    "value": [
+      "Construct"
+    ]
+  },
+  {
+    "target": "spells/shield",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "shields": 5
+    }
+  },
+  {
     "target": "gear/healers-kit",
     "op": "set",
     "path": "stabilizes",
@@ -646,6 +691,77 @@
     "path": "features.3.rules",
     "value": [
       "critical_move"
+    ]
+  },
+  {
+    "target": "subclasses/circle-of-the-land",
+    "op": "set",
+    "path": "features.3.actions",
+    "value": [
+      {
+        "id": "lands-aid",
+        "name": "Land's Aid",
+        "economy": "action",
+        "uses": "wild-shape",
+        "target": "creature",
+        "range": 60,
+        "area": {
+          "shape": "sphere",
+          "size": 10
+        },
+        "save": {
+          "ability": "con",
+          "dc_ability": "spell",
+          "damage": {
+            "dice": "2d6",
+            "scaling": [
+              {
+                "level": 10,
+                "dice": "3d6"
+              },
+              {
+                "level": 14,
+                "dice": "4d6"
+              }
+            ],
+            "types": [
+              "necrotic"
+            ],
+            "half": true
+          }
+        },
+        "heal": {
+          "dice": "2d6",
+          "scaling": [
+            {
+              "level": 10,
+              "dice": "3d6"
+            },
+            {
+              "level": 14,
+              "dice": "4d6"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "target": "subclasses/life-domain",
+    "op": "set",
+    "path": "features.3.actions",
+    "value": [
+      {
+        "id": "preserve-life",
+        "name": "Preserve Life",
+        "economy": "action",
+        "uses": "channel-divinity",
+        "target": "creature",
+        "range": 30,
+        "shares": {
+          "per_level": 5
+        }
+      }
     ]
   },
   {

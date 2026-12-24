@@ -257,8 +257,10 @@ function playedSheet(build: CharacterBuild, state: CharacterState, catalog: Cata
     if (fixed) frozenStates.set(state, { build, catalog, played });
     return played;
   };
-  const { choices, inventory, conditions, exhaustion, active } = state;
-  const key = keep ? JSON.stringify([choices, inventory, conditions, exhaustion, active]) : "";
+  const { choices, inventory, conditions, exhaustion, active, lasting = [] } = state;
+  const key = keep
+    ? JSON.stringify([choices, inventory, conditions, exhaustion, active, lasting])
+    : "";
   const known = keep ? playedSheets.get(build)?.get(catalog)?.get(key) : undefined;
   if (known) return remember(known);
   const played = playBuild(build, state, catalog);
@@ -271,6 +273,7 @@ function playedSheet(build: CharacterBuild, state: CharacterState, catalog: Cata
     conditions: new Set(activeConditions(state, catalog).keys()),
     exhaustion,
     active: new Set(active),
+    lasting: lasting.map((x) => ({ ...x })),
   };
   const sheet = computeSheet(played, catalog, res, context);
   const made = { sheet, items, restKeys: restChoiceKeys(res) };
@@ -921,6 +924,35 @@ export function applyAction(
       if (current === 0 && action.current > 0) regainConsciousness(s, notes);
       break;
     }
+    case "add_lasting": {
+      const spell =
+        lookup(catalog.spells, action.spell) ??
+        fail(message("refusal.unknown_spell", { spell: action.spell }));
+      const lasts =
+        spell.mechanics?.lasts ?? fail(message("refusal.doesnt_last", { spell: spell.name }));
+      if (s.dead) fail(message("refusal.character_dead"));
+      const old = s.lasting?.find((x) => x.spell === spell.id);
+      // The same spell twice doesn't add up: the stronger one counts.
+      const slot_level = Math.max(action.slot_level, old?.slot_level ?? 0);
+      const more = (slot: number) =>
+        lasts.hit_points ? lasts.hit_points + (lasts.upcast ?? 0) * (slot - spell.level) : 0;
+      const gained = more(slot_level) - (old ? more(old.slot_level) : 0);
+      s.lasting = [...(s.lasting ?? []).filter((x) => x !== old), { spell: spell.id, slot_level }];
+      if (gained > 0) {
+        // Aid: "Each target's Hit Point maximum and current Hit Points increase".
+        s.hp.current = current >= p.hp.max ? null : current + gained;
+        if (current === 0) regainConsciousness(s, notes);
+      }
+      break;
+    }
+    case "remove_lasting": {
+      s.lasting = (s.lasting ?? []).filter((x) => x.spell !== action.spell);
+      if (s.hp.current !== null) {
+        const { max } = computePlaySheet(build, s, catalog).play.hp;
+        if (s.hp.current >= max) s.hp.current = null;
+      }
+      break;
+    }
     case "set_temp_hp": {
       const amount = Math.max(0, Math.floor(action.amount));
       if (action.replace || amount > s.hp.temp) s.hp.temp = amount;
@@ -1000,12 +1032,14 @@ export function applyAction(
           s.uses_spent[u.key] = Math.max(0, spent - u.short_rest_regain);
       }
       s.pact_slots_spent = 0;
+      if (action.recover_slots?.length) recoverSlots(action.recover_slots, s, sheet, notes);
       notes.push(message("rest.short"));
       break;
     }
     case "long_rest": {
       if (s.dead || current < 1) fail(message("refusal.you_need_least_hit_2"));
       endToggles(s, sheet, notes, message("why.rest"));
+      s.lasting = [];
       s.hp = { current: null, temp: 0 };
       s.hit_dice_spent = {};
       s.death_saves = { successes: 0, failures: 0 };
@@ -1285,6 +1319,12 @@ export function applyAction(
         catalog,
         carriedItems(s, catalog).find((c) => c.id === item.id)?.base ?? null,
       );
+      // Mage Armor: "The spell ends early if the target dons armor."
+      if (action.equipped && kind === "armor") {
+        s.lasting = (s.lasting ?? []).filter(
+          (x) => !lookup(catalog.spells, x.spell)?.mechanics?.lasts?.unarmored_ac,
+        );
+      }
       if (action.equipped && kind) {
         // One suit of armor and one Shield at a time: take the other one off.
         const carried = carriedItems(s, catalog);
@@ -1503,6 +1543,33 @@ function exchangeSlot(
   s.spell_slots_created[i] = (s.spell_slots_created[i] ?? 0) + 1;
   for (let k = 0; k < s.spell_slots_created.length; k++) s.spell_slots_created[k] ??= 0;
   notes.push(message("play.uses_to_slot", { feature: feature.name, level, uses: use.name, cost }));
+}
+
+/**
+ * Arcane Recovery: "you can choose expended spell slots to recover … a combined level equal to no
+ * more than half your Wizard level (round up), and none of the slots can be level 6 or higher",
+ * once per Long Rest.
+ */
+function recoverSlots(
+  levels: readonly number[],
+  s: CharacterState,
+  sheet: PlaySheet,
+  notes: Message[],
+): void {
+  const use = sheet.play.uses.find((u) => u.key.endsWith(":arcane-recovery"));
+  if (!use || use.spent >= use.max)
+    throw new PlayError([message("refusal.no_uses", { feature: "Arcane Recovery" })]);
+  const wizard = sheet.classes.find((c) => c.class_id === "wizard")?.level ?? 0;
+  const most = Math.ceil(wizard / 2);
+  if (levels.reduce((sum, level) => sum + level, 0) > most || levels.some((level) => level > 5))
+    throw new PlayError([message("refusal.recover_too_much", { most })]);
+  for (const level of levels) {
+    const spent = s.spell_slots_spent[level - 1] ?? 0;
+    if (!spent) throw new PlayError([message("refusal.no_spent_level_slot", { level })]);
+    s.spell_slots_spent[level - 1] = spent - 1;
+  }
+  s.uses_spent[use.key] = use.spent + 1;
+  notes.push(message("rest.arcane_recovery", { levels: levels.map(String) }));
 }
 
 /** Every active toggle ends (a rest lasts longer than Rage's 10 minutes). */

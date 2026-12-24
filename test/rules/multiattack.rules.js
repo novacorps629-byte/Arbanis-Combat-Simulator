@@ -27,24 +27,19 @@ test('every SRD Multiattack is read, and gives as many attacks as the engine cou
   for (const { id, actions, multiattack } of Object.values(content.catalog.monsters)) {
     const text = actions.find(({ name }) => name.startsWith('Multiattack'))?.text;
     if (!text) continue;
-    const ways = readMultiattack(text, actions.filter((a) => a.attack).map((a) => plain(a.name)));
+    const ways = readMultiattack(text, actions.filter((a) => a.attack).map((a) => plain(a.name)), 'same', multiattack);
     const most = ways && Math.max(...ways.map((way) => way.length));
     if (most !== multiattack) different[id] = [multiattack, most];
   }
-  // The Clay Golem's third attack needs Hasten (page 274), which is only text so far. The engine
-  // misses the other two (P29). None of these is a stage 1 creature.
-  assert.deepEqual(different, {
-    'clay-golem': [2, 3],
-    dryad: [null, 1],
-    'mummy-lord': [null, 1],
-  });
+  // The Clay Golem's third attack needs Hasten (page 274), which is only text so far.
+  assert.deepEqual(different, { 'clay-golem': [2, 3] });
 });
 
 /** Every order in which a creature can attack someone beside it, until it has no attack left. */
-function attackTurns(id, beside) {
+function attackTurns(id, beside, target = 'zombie') {
   const turns = new Set();
-  const start = onTurnOf(fight([`${id} C3`], [`zombie ${beside}`]), id, (_, get) => {
-    get('zombie').hp = 500;
+  const start = onTurnOf(fight([`${id} C3`], [`${target} ${beside}`]), id, (_, get) => {
+    get(target).hp = 500;
   });
   const go = (state, made) => {
     const attacks = legalOptions(state).filter(({ kind, action }) => kind === 'attack' && action.type === 'attack' && action.attack !== 'Unarmed Strike');
@@ -67,8 +62,16 @@ test('the Oni and the Vampire attack twice (pages 312 and 335)', () => {
   assert.deepEqual(attackTurns('vampire', 'D3'), ['Grave Strike (Vampire Form Only), Grave Strike (Vampire Form Only)']);
 });
 
+test('the Hydra bites once for each of its five heads, the Dryad and the Mummy Lord attack once (pages 282, 300 and 309)', () => {
+  assert.deepEqual(attackTurns('hydra', 'F3', 'stone-golem'), ['Bite, Bite, Bite, Bite, Bite']);
+  assert.deepEqual(attackTurns('dryad', 'D3'), ['Thorn Burst', 'Vine Lash']);
+  assert.deepEqual(attackTurns('mummy-lord', 'D3'), ['Channel Negative Energy', 'Rotting Fist']);
+  // Without a number of heads its text says nothing about how many.
+  assert.equal(read('The hydra makes as many Bite attacks as it has heads.', 'Bite'), null);
+});
+
 test('the tactics count as many attacks as the text gives', () => {
-  for (const [id, attacks] of [['barbed-devil', 2], ['clay-golem', 2], ['medusa', 3], ['oni', 2], ['vampire', 2]]) {
+  for (const [id, attacks] of [['barbed-devil', 2], ['clay-golem', 2], ['medusa', 3], ['oni', 2], ['vampire', 2], ['hydra', 5]]) {
     const state = fight([`${id} C3`], ['zombie H8']);
     assert.equal(observe(state, 'left').creatures.find((x) => x.id === id).attacksPerAction, attacks, id);
   }

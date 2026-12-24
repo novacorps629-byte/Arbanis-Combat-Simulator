@@ -243,18 +243,6 @@ The code is in `src/services/encounter.ts`, `src/services/options.ts`, `src/serv
 
 These are in `src/services/encounter.ts`, `src/services/lifetimes.ts`, `src/rules/combatant.ts`, `src/rules/casting.ts`, `src/rules/sheet.ts`, `src/models/encounter.ts` and `src/messages/en.ts`. `schemas/` is regenerated. The tests are in `test/rules/p06-corrections.rules.js`, outside the engine.
 
-### Corrections after the review of P05 (2026-12-24)
-
-- Hide needs cover or Heavily Obscured ground from every enemy that isn't Unconscious, also from those Paralyzed or Stunned, who still see (p. 183). When all enemies are Unconscious, it needs that from one of them all the same.
-- An attack roll made with a spell ends hiding, also when the spell has no Verbal component, such as Ice Knife (p. 183).
-- A dead character no longer takes up its space (p. 191). Someone at 0 Hit Points who is alive still does.
-- A push or pull through the air goes over low furniture, as flying does.
-- Whoever falls Prone in the middle of a move stops there, with the movement it has left (p. 186).
-- A grapple made with an Unarmed Strike has a range of 5 feet, whatever the grappler's weapons reach (pp. 182 and 190). An effect can say so with the new field `range`.
-- Two settings for what the SRD leaves open: `dash` (whether a Dash with a Fly, Climb or Swim Speed adds to every kind of movement or only to its own), and the grid can now tell a pull, which goes uphill (D67), from a push, which does not (`pushBlocked`).
-
-These are in `src/services/encounter.ts`, `src/models/encounter.ts` and `src/rules/grid.ts`. `schemas/` is regenerated. The tests are in `test/rules/p05-corrections.rules.js`, outside the engine.
-
 ### The Barbarian, Fighter, Monk and Rogue (P21, 2026-12-24)
 
 Many features of these four classes and their SRD subclasses were only text, or worked only in part. `content/srd-5.2.1` now has data for them in `classes`, `subclasses.yaml` and `feats.yaml`, and the code reads it. The pages are in the comments.
@@ -271,6 +259,18 @@ Many features of these four classes and their SRD subclasses were only text, or 
 The code is in `src/models`, `src/rules/combatant.ts`, `src/rules/damage.ts`, `src/rules/sheet.ts`, `src/rules/grid.ts`, `src/services` (`encounter.ts`, `play.ts`, `events.ts`, `options.ts`, `by-hand.ts`, `lifetimes.ts`) and `src/messages/en.ts`. `schemas/` is regenerated with `npm run content`. The tests are in `test/rules/martial-classes.rules.js`, outside the engine.
 
 `tests/json-schemas.test.ts` compiles each schema once, and in a test of its own. It compiled the same one again for every action, which took more than the 5 seconds a test gets on Windows once the schemas grew.
+
+### Corrections after the review of P05 (2026-12-24)
+
+- Hide needs cover or Heavily Obscured ground from every enemy that isn't Unconscious, also from those Paralyzed or Stunned, who still see (p. 183). When all enemies are Unconscious, it needs that from one of them all the same.
+- An attack roll made with a spell ends hiding, also when the spell has no Verbal component, such as Ice Knife (p. 183).
+- A dead character no longer takes up its space (p. 191). Someone at 0 Hit Points who is alive still does.
+- A push or pull through the air goes over low furniture, as flying does.
+- Whoever falls Prone in the middle of a move stops there, with the movement it has left (p. 186).
+- A grapple made with an Unarmed Strike has a range of 5 feet, whatever the grappler's weapons reach (pp. 182 and 190). An effect can say so with the new field `range`.
+- Two settings for what the SRD leaves open: `dash` (whether a Dash with a Fly, Climb or Swim Speed adds to every kind of movement or only to its own), and the grid can now tell a pull, which goes uphill (D67), from a push, which does not (`pushBlocked`).
+
+These are in `src/services/encounter.ts`, `src/models/encounter.ts` and `src/rules/grid.ts`. `schemas/` is regenerated. The tests are in `test/rules/p05-corrections.rules.js`, outside the engine.
 
 ## Problems found in the engine, not fixed
 

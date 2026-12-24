@@ -302,7 +302,7 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
     }
     if (does.dispels) sum += dispelWorth(scene, does, (side) => side !== me.side) * (0.5 + teamwork);
     // Flame Blade, Dragon's Breath: what it does with that on its turns, over what it does anyway.
-    if (does.arms && !target.down) sum += 0.6 * (priorities.kill / 3) * Math.max(0, does.arms - target.power) * TURNS;
+    if (does.arms && !target.down && !target.under?.includes(does.lays)) sum += 0.6 * (priorities.kill / 3) * Math.max(0, does.arms - target.power) * TURNS;
     // An image between it and the enemy: whoever can't see it attacks with Disadvantage.
     if (does.veils && !target.down) sum += ((target === me ? priorities.survive : priorities.protect) / 3) * 0.2 * 1.6 * does.veils * dangerAt(scene, target, target.space);
     if (does.weaponBonus && !target.down) {
@@ -310,7 +310,8 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
       sum += (priorities.kill / 3) * does.weaponBonus * (0.05 * damage + 0.6) * (damage ? target.attacksPerAction * TURNS : 0);
     }
     const helps = (does.modifiers ?? []).filter(({ on = 'target' }) => on === 'target');
-    if (helps.length && !target.down && does.roll === 'none') {
+    // Casting it once more on someone it is on changes nothing.
+    if (helps.length && !target.down && does.roll === 'none' && !target.under?.includes(does.lays)) {
       const guard = (target === me ? priorities.survive : priorities.protect * (0.5 + teamwork)) / 3;
       sum += guard * modifierWorth(target, helps, dangerAt(scene, target, target.space) * 1.5, scene.standing);
     }

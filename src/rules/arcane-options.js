@@ -103,6 +103,37 @@ function veiled(state, me, point, side) {
   return all ? crossed.length / all : 0;
 }
 
+/** Flaming Sphere: in a free space beside each enemy, and not beside one's own side when there is a choice. */
+function spheres(state, me, spell, slot, offer) {
+  const { mechanics: m, range, level } = spell;
+  const { save_dc: dc } = viewOf(state, me.id).spellcasting[0] ?? {};
+  const each = m.damage.reduce((sum, part) => sum + averageOf(part.dice), 0) + (slot - level) * (m.upcast?.damage ?? []).reduce((sum, part) => sum + averageOf(part.dice), 0);
+  // It burns whoever stays beside it, and can be rolled at someone on every later turn.
+  const does = {
+    roll: 'save', ability: m.save.ability, dc, half: m.save.on_success === 'half', range: Number.parseInt(range, 10), level: slot, concentration: true,
+    damage: { dice: 2.5 * each, flat: 0, types: m.damage.map(({ type }) => type) }, ...(slot > level ? { above: slot - level } : {}),
+  };
+  const standing = state.encounter.combatants.filter((x) => x.position && !isDead(state, x)).map((x) => ({ x, space: spaceOf(state, x.id) }));
+  const { map } = around(state);
+  const feet = (at, space) => distance(map, { position: at, size: 1, altitude: 0 }, space);
+  const choose = { area: { ...m.area, point: true, range: does.range } };
+  for (const enemy of enemiesOf(state, me)) {
+    const { position: { x, y }, size } = spaceOf(state, enemy.id);
+    const spots = [];
+    for (let dx = -1; dx <= size; dx++) for (let dy = -1; dy <= size; dy++) {
+      const at = { x: x + dx, y: y + dy };
+      if (at.x < 0 || at.y < 0 || at.x >= map.width || at.y >= map.height || map.wallSquares.has(key(at.x, at.y))) continue;
+      const near = standing.map((one) => ({ ...one, feet: feet(at, one.space) }));
+      if (near.some((one) => one.feet === 0)) continue;
+      const beside = near.filter((one) => one.feet <= 5);
+      const score = beside.reduce((sum, one) => sum + (one.x.side === me.side ? -2 : 1), 0);
+      spots.push({ at, score });
+    }
+    spots.sort((a, b) => b.score - a.score);
+    spots.some(({ at }) => offer(enemy.id, { targets: [], area: { point: at } }, { does, choose }));
+  }
+}
+
 /** Enlarge for one's own side, and Reduce for the other. The option can be changed to the other word. */
 function sizes(state, me, spell, targets, slot, offer) {
   const { save_dc: dc } = viewOf(state, me.id).spellcasting[0] ?? {};
@@ -111,7 +142,7 @@ function sizes(state, me, spell, targets, slot, offer) {
     if (!own && isHiddenFrom(state, me.id, id)) continue;
     const word = own ? 'enlarge' : 'reduce';
     const does = {
-      roll: own ? 'none' : 'save', ...(own ? {} : { ability: 'con', dc }), damage: nothing, range: Number.parseInt(spell.range, 10), level: slot, concentration: true,
+      roll: own ? 'none' : 'save', ...(own ? {} : { ability: 'con', dc }), damage: nothing, range: Number.parseInt(spell.range, 10), level: slot, concentration: true, lays: spell.name,
       modifiers: spell.mechanics.forms[word].map((m) => ({ ...m, on: own ? 'target' : 'failed_save', rolls: [] })),
     };
     offer(id, { targets: [id], word }, { way: word, does, choose: { word: Object.keys(spell.mechanics.forms) } });
@@ -129,6 +160,7 @@ export function offerArcane(state, me, { action, targets }, offer) {
   if (m.catches) return true; // only as someone falls
   if (m.weapon_attack) trueStrikes(state, me, spell, offer);
   else if (m.zone?.image) images(state, me, spell, slot, offer);
+  else if (m.zone?.ram) spheres(state, me, spell, slot, offer);
   else if (m.forms && m.save) sizes(state, me, spell, targets, slot, offer);
   else if (m.reforms) {
     for (const word of Object.keys(m.forms)) offer(undefined, { targets: [me.id], word }, { way: word });

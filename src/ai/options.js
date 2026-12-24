@@ -25,9 +25,11 @@ const isHelp = (does) => Boolean(does.heal || does.temporary || does.removes || 
 export function extrasOf({ view, me }, options) {
   const extras = new Map();
   for (const option of options) {
-    const { id: name, kind, does, cost, target = me.id, action, label } = option;
+    const { id: name, kind, does, cost, action, label } = option;
+    // Something for several at once is one use of its own, whoever it is named after.
+    const target = does?.parts ? me.id : option.target ?? me.id;
     if (!does || does.stabilizes || view.can.some(({ id }) => name.startsWith(id))) continue;
-    const id = option.target ? name.slice(0, -target.length - 1) : name;
+    const id = option.target && !does.parts ? name.slice(0, -target.length - 1) : name;
     if (!extras.has(id)) extras.set(id, { id, kind, cost, label, aim: 'creature', does, action, ways: new Map() });
     extras.get(id).ways.set(target, option);
   }
@@ -61,7 +63,7 @@ function chosenFor(scene, { does }, x) {
 }
 
 /** The Help action, for a familiar: against an enemy within 5 feet of it (page 183). */
-const HELP = { id: 'action:help', kind: 'action', cost: 'action', label: 'Help against', aim: 'creature', does: { roll: 'none', aids: true, range: 5, damage: { dice: 0, flat: 0, types: [] } } };
+const HELP = { id: 'action:help', kind: 'action', cost: 'action', label: 'Help', aim: 'creature', does: { roll: 'none', aids: true, range: 5, damage: { dice: 0, flat: 0, types: [] } } };
 
 /**
  * The uses worth thinking about, each with what it would be worth on each target. The same weapon
@@ -87,7 +89,7 @@ export function usesOf(scene, extras = []) {
       : does.dispels ? [...friends, ...foes].filter((x) => x.space && entry.ways?.has(x.id))
       : helps
       ? friends.filter((x) => x.space && (!entry.ways || entry.ways.has(x.id)) && (entry.aim !== 'self' || x === me))
-      : foes.filter((x) => !x.down || (kind === 'attack' && scene.profile.ruthless));
+      : foes.filter((x) => (!entry.ways || entry.ways.has(x.id)) && (!x.down || (kind === 'attack' && scene.profile.ruthless)));
     for (const x of consider) {
       const extra = riders(scene, entry, x);
       const fits = extra.does ?? does;

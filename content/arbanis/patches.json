@@ -84,6 +84,104 @@
     }
   },
   {
+    "target": "classes/cleric",
+    "op": "append",
+    "path": "grants.choices.equipment.options",
+    "value": {
+      "id": "comparison-cleric",
+      "name": "The comparison Cleric's gear",
+      "description": "The combat gear on the character's sheet.",
+      "grants": {
+        "items": [
+          {
+            "item": "chain-shirt",
+            "qty": 1
+          },
+          {
+            "item": "shield",
+            "qty": 1
+          },
+          {
+            "item": "mace",
+            "qty": 1
+          },
+          {
+            "item": "holy-symbol",
+            "qty": 1
+          },
+          {
+            "item": "potion-of-healing",
+            "qty": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "target": "classes/druid",
+    "op": "append",
+    "path": "grants.choices.equipment.options",
+    "value": {
+      "id": "comparison-druid",
+      "name": "The comparison Druid's gear",
+      "description": "The combat gear on the character's sheet.",
+      "grants": {
+        "items": [
+          {
+            "item": "leather-armor",
+            "qty": 1
+          },
+          {
+            "item": "shield",
+            "qty": 1
+          },
+          {
+            "item": "quarterstaff",
+            "qty": 1
+          },
+          {
+            "item": "druidic-focus-mistletoe",
+            "qty": 1
+          },
+          {
+            "item": "potion-of-healing",
+            "qty": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "target": "classes/wizard",
+    "op": "append",
+    "path": "grants.choices.equipment.options",
+    "value": {
+      "id": "comparison-wizard",
+      "name": "The comparison Wizard's gear",
+      "description": "The combat gear on the character's sheet.",
+      "grants": {
+        "items": [
+          {
+            "item": "quarterstaff",
+            "qty": 1
+          },
+          {
+            "item": "dagger",
+            "qty": 2
+          },
+          {
+            "item": "spellbook",
+            "qty": 1
+          },
+          {
+            "item": "potion-of-healing",
+            "qty": 1
+          }
+        ]
+      }
+    }
+  },
+  {
     "target": "spells/chill-touch",
     "op": "append",
     "path": "lists",

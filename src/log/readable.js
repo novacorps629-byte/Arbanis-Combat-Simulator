@@ -125,6 +125,8 @@ export function readableLog(events) {
 
   const starts = events.filter(({ type }) => type === 'initiative');
   if (starts.length) lines.push(`- Initiative: ${starts.map((e) => tell.initiative(e)).join('; ')}.`);
+  const early = events.filter(({ type, round: when }) => when === 0 && type === 'action');
+  if (early.length) lines.push(`- Before the fight: ${early.map((e) => tell.action(e, null)).join('; ')}.`);
   const order = events.find(({ type }) => type === 'order');
   if (order) lines.push(`- Order: ${order.order.map(name).join(', ')}.`);
 

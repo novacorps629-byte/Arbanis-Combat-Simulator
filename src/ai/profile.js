@@ -30,6 +30,8 @@ export const TARGETS = {
 /** When a rule holds. The ones about an ally also say who the rule is for. */
 export const CONDITIONS = {
   always: () => true,
+  // For spells that last for hours, such as Mage Armor. createFight casts them, never a turn.
+  'before-fight': () => false,
   'first-round': ({ round }) => round === 1,
   'ally-down': (_, target) => Boolean(target?.friend && target.down),
   'ally-hp-at-or-below-half': (_, target) => Boolean(target?.friend && target.left <= target.max / 2),

@@ -1,0 +1,117 @@
+{
+  "version": 2,
+  "name": "Comparison Wizard",
+  "alignment": null,
+  "class_id": "wizard",
+  "species_id": "human",
+  "background_id": "sage",
+  "ability_method": "roll",
+  "rolled_pool": [
+    9,
+    12,
+    13,
+    15,
+    11,
+    11
+  ],
+  "base_scores": {
+    "str": 9,
+    "dex": 12,
+    "con": 13,
+    "int": 15,
+    "wis": 11,
+    "cha": 11
+  },
+  "background_bonus": {
+    "con": 1,
+    "int": 2
+  },
+  "choices": {
+    "creation#languages": [
+      "dwarvish",
+      "elvish"
+    ],
+    "class:wizard#skills": [
+      "insight",
+      "investigation"
+    ],
+    "class:wizard#cantrips": [
+      "fire-bolt",
+      "ray-of-frost",
+      "shocking-grasp"
+    ],
+    "class:wizard#spellbook": [
+      "burning-hands",
+      "feather-fall",
+      "mage-armor",
+      "magic-missile",
+      "shield",
+      "sleep"
+    ],
+    "class:wizard:2#spellbook": [
+      "grease",
+      "thunderwave"
+    ],
+    "class:wizard:2#expertise": [
+      "arcana"
+    ],
+    "class:wizard:3#spellbook": [
+      "hold-person",
+      "misty-step"
+    ],
+    "subclass:evoker:3#evocation_savant": [
+      "scorching-ray",
+      "shatter"
+    ],
+    "class:wizard#prepared": [
+      "hold-person",
+      "mage-armor",
+      "magic-missile",
+      "shatter",
+      "shield",
+      "sleep"
+    ],
+    "class:wizard:3#subclass": [
+      "evoker"
+    ],
+    "class:wizard#equipment": [
+      "comparison-wizard"
+    ],
+    "species:human#size": [
+      "medium"
+    ],
+    "species:human#skillful": [
+      "perception"
+    ],
+    "species:human#versatile": [
+      "tough"
+    ],
+    "feat:magic-initiate@background:sage#spellcasting_ability": [
+      "int"
+    ],
+    "feat:magic-initiate@background:sage#cantrips": [
+      "light",
+      "mage-hand"
+    ],
+    "feat:magic-initiate@background:sage#spell": [
+      "detect-magic"
+    ],
+    "background:sage#equipment": [
+      "b"
+    ]
+  },
+  "levels": [
+    {
+      "class_id": "wizard",
+      "hp": 4
+    },
+    {
+      "class_id": "wizard",
+      "hp": 4
+    }
+  ],
+  "packs": [
+    "srd-corrections",
+    "arbanis"
+  ]
+}

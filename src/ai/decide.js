@@ -15,6 +15,7 @@ import { distance, parseSquare } from '../core/grid.js';
 import { coverFrom } from '../core/sight.js';
 import { fullProfile } from './profile.js';
 import { martialSteps } from './martial.js';
+import { wildSteps } from './wild.js';
 import { answerFor } from './react.js';
 import { inOrder, playForward } from './ahead.js';
 import { bestFrom, extrasOf, feetOut, goalOf, likedRange, placesOf, placeWorth, plansFor, turnsFor, usesOf, wayHarm, waysOut } from './options.js';
@@ -213,7 +214,10 @@ function takeTurn(state, scene, ahead) {
       return bestFrom({ ...scene, me: mine, friends: scene.friends.map((y) => (y === me ? mine : y)) }, attacksOnly, me.space, true).main?.value ?? 0;
     };
     const top = Math.max(0, best.value, ...steps.map(({ value }) => value), ...compared.map(({ value }) => value));
-    for (const { first, value, option, why } of martialSteps(scene, { options: others, strikes, elsewhere: best.value, stay: here.stand, acted, reached: mainHere > LITTLE })) {
+    for (const { first, value, option, why } of [
+      ...martialSteps(scene, { options: others, strikes, elsewhere: best.value, stay: here.stand, acted, reached: mainHere > LITTLE }),
+      ...wildSteps(scene, { options: others, elsewhere: mainBest, acted }),
+    ]) {
       add(first && value > LITTLE ? top + value : value, option, why);
     }
   }

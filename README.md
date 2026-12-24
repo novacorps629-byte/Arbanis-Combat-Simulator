@@ -1,6 +1,6 @@
 # Arbanis Combat Simulator
 
-Runs Dungeons & Dragons fights on a grid under the 2024 rules (SRD 5.2.1). It plays saved fights and whole days hundreds of times, keeps every roll, and answers questions about what happened. It is being built in pieces, and looking ahead before choosing (P12) isn't in it yet.
+Runs Dungeons & Dragons fights on a grid under the 2024 rules (SRD 5.2.1). It plays saved fights and whole days hundreds of times, keeps every roll, and answers questions about what happened. It is being built in pieces.
 
 ## Install
 
@@ -40,6 +40,8 @@ Each command first says one sentence that can be read aloud, then the details. A
 | `sim run the-crowd --fights 1000 --seed 7` | Plays a fight many times: 100 times with seed 1 unless told otherwise |
 | `sim day the-long-day --fights 1000` | Plays a day, with its Short Rests |
 | `sim replay latest --fight 12` | The readable log of one fight or day |
+| `sim page latest --out replay.html` | One file that shows fights on the map, step by step, in any browser |
+| `sim marks marks.txt` | Saves the turns marked on that page as tests |
 | `sim ask latest` | The result again, and what can be asked about it with `--about` |
 | `sim ask latest --about damage --who halvard` | One question, here for one creature |
 | `sim ask latest --count second-wind --where changed-result` | Counts the uses of an ability, or events of a kind such as `attack` |
@@ -63,6 +65,15 @@ Results are saved in `results`, which isn't part of the repository. Each has `su
 `src/run/tally.js` says exactly how a lost turn, an empty turn, a miss that someone caused and a changed result are counted. `src/rules/rest.js` says what happens in a rest. In a day the party stops at the first fight it doesn't win, and the dead stay behind. Between fights a familiar is called back unhurt, but what it has cast stays spent.
 
 The saved fights have Ailsa with 2 Healing Draughts and 1 Smoke Pot. The long day without Draughts is `sim day the-long-day --set ailsa-kit.carry.healing-draught=0 --set ailsa-kit.carry.sleep-dust=1 --set ailsa-kit.carry.vigor-broth=1`.
+
+## Watching fights and marking turns
+
+`sim page <result>` puts four fights of a result on one page: a typical one, a close one, a loss and one where Ailsa mattered most (`--who` names someone else). It says when the result has no such fight. Name fights yourself with `--fight 12`, or after the result: `sim page the-crowd-100-seed-1:typical two-blades-100-seed-1:4,17`. The page needs no internet and no other file. The buttons or the arrow keys go through it, and with Shift a whole turn at a time.
+
+- The map is worked out from the log alone (`web/frames.js`), and `test/run/page.rules.js` compares it with the real fight after every choice. A map's picture is drawn under the grid.
+- "Why" gives the tactics' own reasons from the log's `decision` events, with the next two best.
+- "Mark this turn" keeps a mark in that browser. "Copy my marks" gives them as text. Save that text in a file and run `sim marks <file>` with the same version of the code: it plays the fight again, checks that it goes the same way, and saves each marked moment in `test/ai/marks`.
+- Then write in each new file's `expect` how a test can tell that the turn goes right. `test/ai/marks.rules.js` lists the words it may use, plays every marked turn again, and fails while an `expect` is missing.
 
 `node bin/sim.js coverage` lists every spell, class feature and ability of a monster in the SRD with one mark: works, simplified, no combat use or missing. What is missing from a monster names the piece of the Build Plan it waits for. Add `--json` for the same as data.
 
@@ -111,6 +122,7 @@ The saved file holds each character's full build under `characters`, so the figh
 - `content/arbanis/characters` has Karzith, Thalion, Halvard and Ailsa (`ailsa-kit`) as builds: the choices made at each level. The engine works out every number from those, and `test/rules/party.rules.js` and `test/rules/witch.rules.js` compare them with the character sheets. `comparison-cleric`, `comparison-druid` and `comparison-wizard` are the three who take the witch's seat for comparison, and `test/rules/comparison.rules.js` checks their numbers, features and spells.
 - The witch is in `classes/witch.json` and `subclasses/seer.json`, from the build kit rules V4, up to level 3. Her familiar Crann is in `summons/crann.json`, and her brews are in `magic-items`. In a setup, `carry` gives a member its bottles, and `"familiar": { "at": "D8", "profile": "crann" }` says where Crann starts and how he fights. Both parts can be left out.
 - A map's `squares` can have `water`, a list of squares deep enough to swim in. Moving through them costs 1 extra foot for each foot, except with a Swim Speed. No map has any yet.
+- A map's `squares` can also have `trees`, a list of the squares with living trees, and `plants`, a list of the squares where plants grow, or `"all"`. They change nothing by themselves. Tree Stride, Plant Growth and Speak with Plants go by them. The Forest Road, the Light Woodland and the Open Field have them.
 - `content/maps`, `setups` and `profiles` hold maps, saved fights and tactics profiles, in the Build Plan's formats. `src/run/formats.js` has the exact rules.
 - The version in each `pack.json` is the rules version of everything in that folder. Raise it whenever a number or a wording changes.
 

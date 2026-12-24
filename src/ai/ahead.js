@@ -229,7 +229,7 @@ function lay(board, me, p, does, only) {
   for (const m of does.modifiers ?? []) {
     if (m.on === 'saved') continue;
     // Someone charmed leaves the fight alone until it is hurt.
-    if (m.charmed) p.holds.push({ condition: 'tamed', dc: does.dc, by, repeats: false, fragile: true, onDamage: false, turns: 9, first: false, worsens: null });
+    if (m.charmed && m.charmed !== 'charmer') p.holds.push({ condition: 'tamed', dc: does.dc, by, repeats: false, fragile: true, onDamage: false, turns: 9, first: false, worsens: null });
     p.mods.push({
       copies: m.duplicates ?? 0,
       adds: m.weapon_dice ? averageOf(m.weapon_dice.dice) * (m.weapon_dice.sign === 'subtract' ? -1 : 1) : m.weaker ? -averageOf(m.weaker) : 0,
@@ -253,6 +253,14 @@ function carryOut(board, dice, me, { use, target, targets, caught }) {
   if (does.concentration) {
     if (me.concentrates) letGo(board, me.id);
     me.concentrates = true;
+  }
+  if (does.keeps && !me.keeps) {
+    // What it does again on later turns: instead of its attacks, or as well (Call Lightning, Heat Metal).
+    const usual = does.roll === 'none' ? 1 : does.half ? 0.75 : 0.5;
+    const again = (usual * (does.damage.dice + does.damage.flat)) / 0.65;
+    const own = me.attacks * me.damage;
+    me.keeps = true;
+    if (does.keeps === 'free' || again > own) Object.assign(me, { attacks: 1, damage: again + (does.keeps === 'free' ? own : 0) });
   }
   const by = does.concentration ? me.id : null;
   const ids = caught ?? (targets?.length ? targets : [target.x.id]);

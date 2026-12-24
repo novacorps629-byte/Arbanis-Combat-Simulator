@@ -146,6 +146,8 @@ const EFFECT_TARGET_NAMES = [
   "darkvision",
   /** Our addition (Boon of Truesight). */
   "truesight",
+  /** Our addition (Feral Senses). */
+  "blindsight",
   "hp_per_class_level",
   "hp_per_level",
   "initiative",
@@ -285,6 +287,8 @@ export const DamageRiderSchema = z.strictObject({
       weapon: z.boolean().default(false),
       /** Any of these weapon properties or kinds (`finesse`, `ranged`). */
       any_of: z.array(z.string()).default([]),
+      /** The attacks of a Wild Shape form too, whatever the others say (Primal Strike). */
+      beast_form: z.boolean().optional(),
     })
     .prefault({}),
   automatic: z.boolean().default(false),
@@ -334,6 +338,19 @@ export const FEATURE_RULES = [
   "critical_move",
   // Its jumps go by Dexterity (Second-Story Work).
   "dexterity_jump",
+  // It can cast most of its spells in a Wild Shape form (Beast Spells).
+  "beast_spells",
+  // Our additions, for the Druid and the Ranger (P25).
+  "far_cantrips",
+  "tireless",
+  "relentless_hunter",
+  "precise_hunter",
+  "foe_slayer",
+  "hunters_lore",
+  "horde_breaker",
+  "escape_the_horde",
+  "multiattack_defense",
+  "superior_hunters_defense",
   // Our additions, for the martial classes (P21). The caller offers the ones that are a choice.
   "primal_knowledge",
   "instinctive_pounce",
@@ -512,12 +529,22 @@ export const FeatureActionSchema = z.strictObject({
   /** Only at the start of the turn, before anything else is done on it (Superior Defense). */
   turn_start: z.boolean().optional(),
   /** All expended uses of this resource of the same source come back, or up to `up_to` of them. */
-  restores: z.strictObject({ resource: z.string(), up_to: z.int().optional() }).optional(),
+  restores: z
+    .strictObject({
+      resource: z.string(),
+      up_to: z.int().optional(),
+      /** For a spell slot, whose level its user gives (Wild Resurgence). */
+      for_slot: z.boolean().optional(),
+    })
+    .optional(),
   /** Temporary Hit Points for its user (Patient Defense). */
   temp_hp: z
     .strictObject({
       dice: Dice,
       scaling: z.array(z.strictObject({ level: z.int(), dice: Dice })).default([]),
+      /** An ability modifier added to the dice, and the least it gives (Tireless). */
+      bonus: z.enum(ABILITIES).optional(),
+      min: z.int().optional(),
     })
     .optional(),
   /** Its user's jumps are twice as far this turn (Step of the Wind). */
@@ -534,6 +561,18 @@ export const FeatureActionSchema = z.strictObject({
   teleports: z.int().optional(),
   /** Invisible until just after its user's next action, Bonus Action or Reaction, from Dim Light or Darkness. */
   vanishes: z.boolean().optional(),
+  // Our additions, for the Druid and the Ranger (P25).
+  /** Another resource of the same source, of which it spends one use as well (Nature Magician). */
+  limited_by: z.string().optional(),
+  /** Invisible until the end of its user's next turn (Nature's Veil). */
+  veils: z.boolean().optional(),
+  /** The damage of Hunter's Mark for a creature within 30 feet of the one just hurt by it. */
+  spreads_mark: z.boolean().optional(),
+  /**
+   * A Cube of this `size` on the ground within `range`: Half Cover for its user's side, and for its
+   * allies the Resistance of its user's Nature's Ward. A Bonus Action moves it this many feet.
+   */
+  shelters: z.strictObject({ size: z.int(), moves: z.int() }).optional(),
   /** Only while unarmored and without a Shield (Martial Arts). */
   unarmored: z.boolean().optional(),
   /** The resource (of the same source) it spends. */
@@ -1343,7 +1382,14 @@ export const ModifierSchema = z.object({
   /** Used up by the next roll it changes (Vicious Mockery). */
   once: z.boolean().optional(),
   /** Only this attack line, whose attack and damage rolls get this bonus (Magic Weapon). */
-  weapon: z.strictObject({ attack: z.string(), bonus: z.int() }).optional(),
+  weapon: z
+    .strictObject({
+      attack: z.string(),
+      bonus: z.int(),
+      /** Its melee attacks use another ability, this much better, and other dice (Shillelagh). */
+      imbued: z.strictObject({ better: z.int(), dice: Dice, type: z.enum(DAMAGE_TYPES) }).optional(),
+    })
+    .optional(),
   /** Its Speed is doubled or halved (Haste: 2, Slow: 0.5). */
   speed_times: z.number().positive().optional(),
   /** Its Speed is 0 (the end of Haste). */
@@ -1384,9 +1430,10 @@ export const ModifierSchema = z.object({
   bounds: z.int().min(5).optional(),
   /**
    * While Charmed it attacks nobody on its caster's side (`friend`), or leaves the fight too
-   * (`leaves`), until that side damages it (Charm Person, Suggestion).
+   * (`leaves`), until that side damages it (Charm Person, Suggestion). `charmer`: it spares only
+   * its caster, as anyone Charmed, but such damage ends the whole spell (Animal Friendship).
    */
-  charmed: z.enum(["friend", "leaves"]).optional(),
+  charmed: z.enum(["friend", "leaves", "charmer"]).optional(),
   /** Spells whose damage it doesn't take, by id (Shield: Magic Missile). */
   spared_by: z.array(z.string()).optional(),
   /** Its Unarmed Strike: this die, with its caster's modifier and attack bonus (Alter Self). */
@@ -1563,6 +1610,8 @@ export const SpellMechanicsSchema = z
      * action that whoever has it can take later (Flame Blade, Dragon's Breath).
      */
     wielded: z.boolean().optional(),
+    /** What it gives is used at this range in feet, instead of within 5 feet (Produce Flame). */
+    hurls: z.int().min(5).optional(),
     /**
      * One attack with a weapon of the caster's (`weapon`), with its spellcasting ability, for the
      * weapon's damage type or `type`; `extra` dice of `type` for each cantrip upgrade (True Strike).
@@ -1673,6 +1722,43 @@ export const SpellMechanicsSchema = z
      * up to `moves` feet first (Spiritual Weapon; our addition).
      */
     force: z.strictObject({ moves: z.int().min(5) }).optional(),
+    /**
+     * On a failed save its target takes the form of a Beast, picked with `form`, of its Challenge
+     * Rating or level at most, for as long as the spell lasts (Polymorph; our addition).
+     */
+    shapes: z.boolean().optional(),
+    // Our additions, for the Druid's and the Ranger's spells.
+    /**
+     * While its caster concentrates, it does the same again on later turns with this. `around`: at
+     * a point within this many feet of where its caster stood (Call Lightning's cloud).
+     */
+    again: z
+      .strictObject({
+        economy: z.enum(["action", "bonus_action"]),
+        around: z.int().min(5).optional(),
+      })
+      .optional(),
+    /** Its target holds or wears metal, which burns it and may be dropped (Heat Metal). */
+    heats_metal: z.boolean().optional(),
+    /** The caster's side has this bonus on Stealth checks within `size` feet of the caster. */
+    conceals: z.strictObject({ size: z.int().min(5), bonus: z.int().min(1) }).optional(),
+    /**
+     * A weapon in the caster's hands, picked with `weapon`, uses the spellcasting ability instead
+     * of Strength, and these dice at character levels 1, 5, 11 and 17 (Shillelagh).
+     */
+    imbues: z
+      .strictObject({
+        weapons: z.array(z.string()).min(1),
+        dice: z.array(Dice).length(4),
+        type: z.enum(DAMAGE_TYPES),
+      })
+      .optional(),
+    /** While it lasts, its caster can do these as a Bonus Action (Conjure Woodland Beings). */
+    quick: z.array(z.enum(["dash", "disengage", "hide"])).optional(),
+    /** Once on each of its turns, its caster moves from tree to tree this far (Tree Stride). */
+    strides: z.int().min(5).optional(),
+    /** Plants in its area clear the way or close it, picked with `word` (Speak with Plants). */
+    tends_plants: z.boolean().optional(),
     /** One-word commands to pick from with `word`; the caller carries them out (Command). */
     commands: z.array(z.string()).optional(),
     /** Listed so that nobody looks for more: it does nothing in a fight (Light; our addition). */
@@ -1764,6 +1850,19 @@ export const SpellMechanicsSchema = z
         speed_halved: z.boolean().default(false),
         /** Its caster can take a Magic action to move it this many feet (Moonbeam; our addition). */
         moves: z.int().min(5).optional(),
+        /** Its caster can move it this far on a turn it moves itself, free (Conjure Animals). */
+        moves_along: z.int().min(5).optional(),
+        /** Its caster has Advantage on these saves within 5 feet of it (Conjure Animals). */
+        braces: z.array(z.enum(ABILITIES)).optional(),
+        /** Only squares of the caller's `grid` where plants grow (Plant Growth). */
+        plants: z.boolean().optional(),
+        /** Feet of movement per foot moved in it (Plant Growth: 4). */
+        cost: z.int().min(2).optional(),
+        /**
+         * Creatures pass or reach neither in nor out, except these types (Antilife Shell). It ends
+         * when its caster moves so that one would have to.
+         */
+        bars_except: z.array(z.string()).optional(),
         /** Moving or turning it is a Bonus Action instead (Flaming Sphere, Gust of Wind). */
         quick: z.boolean().optional(),
         /** It can be put anywhere in the spell's range, instead of so many feet away. */
@@ -1829,6 +1928,8 @@ export const SpellMechanicsSchema = z
         // Our additions.
         /** It can close on itself, as a ring or a dome of up to this radius in feet. */
         round: z.int().min(5).optional(),
+        /** Ordinary projectiles miss across it, and Small creatures can't fly through (Wind Wall). */
+        windy: z.boolean().optional(),
         /** It stops sight, although not movement (Wall of Fire). */
         opaque: z.boolean().optional(),
         /** Every 10 feet of it can be broken, with this AC and as many Hit Points. */

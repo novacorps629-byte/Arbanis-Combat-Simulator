@@ -193,6 +193,14 @@ features:
         _Temporary Hit Points._ As a Magic action, you can give yourself a number of Temporary Hit Points equal to 1d8 plus your Wisdom modifier (minimum of 1). You can use this action a number of times equal to your Wisdom modifier (minimum of once), and you regain all expended uses when you finish a Long Rest.
 
         _Decrease Exhaustion._ Whenever you finish a Short Rest, your Exhaustion level, if any, decreases by 1.
+    rules: [tireless]
+    actions:
+    - {id: tireless, name: Tireless, economy: action, uses: tireless, temp_hp: {dice: 1d8, bonus: wis, min: 1}}
+    resources:
+    - id: tireless
+      name: Tireless
+      max: {ability: wis, min: 1}
+      recharge: long
   '12':
     choices:
     - id: feat
@@ -203,6 +211,7 @@ features:
     traits:
     - name: Relentless Hunter
       text: Taking damage can't break your Concentration on _Hunter's Mark_.
+    rules: [relentless_hunter]
   '14':
     traits:
     - name: Nature's Veil
@@ -210,6 +219,13 @@ features:
         the Invisible condition until the end of your next turn. You can use this feature a number of
         times equal to your Wisdom modifier (minimum of once), and you regain all expended uses when you
         finish a Long Rest.
+    actions:
+    - {id: natures-veil, name: Nature's Veil, economy: bonus_action, uses: natures-veil, veils: true}
+    resources:
+    - id: natures-veil
+      name: Nature's Veil
+      max: {ability: wis, min: 1}
+      recharge: long
   '16':
     choices:
     - id: feat
@@ -221,10 +237,13 @@ features:
     - name: Precise Hunter
       text: You have Advantage on attack rolls against the creature currently marked by your _Hunter's
         Mark_.
+    rules: [precise_hunter]
   '18':
     traits:
     - name: Feral Senses
       text: Your connection to the forces of nature grants you Blindsight with a range of 30 feet.
+    effects:
+    - {target: blindsight, op: max, value: 30}
   '19':
     traits:
     - name: Epic Boon
@@ -240,3 +259,4 @@ features:
     traits:
     - name: Foe Slayer
       text: The damage die of your _Hunter's Mark_ is a d10 rather than a d6.
+    rules: [foe_slayer]

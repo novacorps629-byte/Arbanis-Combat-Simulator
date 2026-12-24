@@ -433,6 +433,10 @@
         name: Natural Recovery
         max: {value: 1}
         recharge: long
+      - id: natural-recovery-spell
+        name: Natural Recovery (spell)
+        max: {value: 1}
+        recharge: long
     '10':
       traits:
       - name: Nature's Ward
@@ -465,6 +469,8 @@
               </tr>
             </tbody>
           </table>
+      condition_immunities:
+      - {condition: poisoned}
     '14':
       traits:
       - name: Nature's Sanctuary
@@ -472,6 +478,13 @@
           As a Magic action, you can expend a use of your Wild Shape and cause spectral trees and vines to appear in a 15-foot Cube on the ground within 120 feet of yourself. They last there for 1 minute or until you have the Incapacitated condition or die. You and your allies have Half Cover while in that area, and your allies gain the current Resistance of your Nature's Ward while there.
 
           As a Bonus Action, you can move the Cube up to 60 feet to ground within 120 feet of yourself.
+      actions:
+      - id: natures-sanctuary
+        name: Nature's Sanctuary
+        economy: action
+        uses: wild-shape
+        range: 120
+        shelters: {size: 15, moves: 60}
 - id: champion
   name: Champion
   class: fighter
@@ -717,6 +730,7 @@
           _Colossus Slayer._ Your tenacity can wear down even the most resilient foes. When you hit a creature with a weapon, the weapon deals an extra 1d8 damage to the target if it's missing any of its Hit Points. You can deal this extra damage only once per turn.
 
           _Horde Breaker._ Once on each of your turns when you make an attack with a weapon, you can make another attack with the same weapon against a different creature that is within 5 feet of the original target, that is within the weapon's range, and that you haven't attacked this turn.
+      rules: [hunters_lore]
       choices:
       - id: hunters_prey
         label: Hunter's Prey
@@ -738,6 +752,8 @@
           name: Horde Breaker
           description: Once per turn, attack another creature within 5 ft of the first target and within
             reach.
+          grants:
+            rules: [horde_breaker]
     '7':
       traits:
       - name: Defensive Tactics
@@ -756,21 +772,28 @@
         - id: escape-the-horde
           name: Escape the Horde
           description: Opportunity Attacks have Disadvantage against you.
+          grants:
+            rules: [escape_the_horde]
         - id: multiattack-defense
           name: Multiattack Defense
           description: After a creature hits you, it has Disadvantage on its other attacks against you
             this turn.
+          grants:
+            rules: [multiattack_defense]
     '11':
       traits:
       - name: Superior Hunter's Prey
         text: Once per turn when you deal damage to a creature marked by your _Hunter's Mark_, you can
           also deal that spell's extra damage to a different creature that you can see within 30 feet
           of the first creature.
+      actions:
+      - {id: superior-hunters-prey, name: Superior Hunter's Prey, economy: free, target: other, spreads_mark: true}
     '15':
       traits:
       - name: Superior Hunter's Defense
         text: When you take damage, you can take a Reaction to give yourself Resistance to that damage
           and any other damage of the same type until the end of the current turn.
+      rules: [superior_hunters_defense]
 - id: thief
   name: Thief
   class: rogue

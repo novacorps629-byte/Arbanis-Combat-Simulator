@@ -548,6 +548,7 @@
                   "checks",
                   "darkvision",
                   "truesight",
+                  "blindsight",
                   "hp_per_class_level",
                   "hp_per_level",
                   "initiative",
@@ -793,6 +794,9 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "beast_form": {
+                    "type": "boolean"
                   }
                 },
                 "additionalProperties": false
@@ -961,6 +965,17 @@
               "sleepless",
               "critical_move",
               "dexterity_jump",
+              "beast_spells",
+              "far_cantrips",
+              "tireless",
+              "relentless_hunter",
+              "precise_hunter",
+              "foe_slayer",
+              "hunters_lore",
+              "horde_breaker",
+              "escape_the_horde",
+              "multiattack_defense",
+              "superior_hunters_defense",
               "primal_knowledge",
               "instinctive_pounce",
               "retaliation",
@@ -1139,6 +1154,9 @@
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991
+                  },
+                  "for_slot": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -1175,6 +1193,22 @@
                       ],
                       "additionalProperties": false
                     }
+                  },
+                  "bonus": {
+                    "type": "string",
+                    "enum": [
+                      "str",
+                      "dex",
+                      "con",
+                      "int",
+                      "wis",
+                      "cha"
+                    ]
+                  },
+                  "min": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
                   }
                 },
                 "required": [
@@ -1212,6 +1246,35 @@
               },
               "vanishes": {
                 "type": "boolean"
+              },
+              "limited_by": {
+                "type": "string"
+              },
+              "veils": {
+                "type": "boolean"
+              },
+              "spreads_mark": {
+                "type": "boolean"
+              },
+              "shelters": {
+                "type": "object",
+                "properties": {
+                  "size": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "moves": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "size",
+                  "moves"
+                ],
+                "additionalProperties": false
               },
               "unarmored": {
                 "type": "boolean"

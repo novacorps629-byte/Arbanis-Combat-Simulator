@@ -221,6 +221,9 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         if (change) add({ type: 'move', who: id, ...places(change), feet: 0, cause: why });
       }
     },
+    // A Beast's form, or its own again when there is no `form`.
+    drops: ({ who, why }) => add({ type: 'drops', who, cause: why }),
+    shape: ({ who, form, why }) => add({ type: 'shape', who, form, cause: why }),
     reacts: ({ by, target, why }) => add({ type: 'reaction', who: by, moment: 'casts', used: why, target, label: `${why} at ${view(target).name}'s spell` }),
     duplicates: (note) => {
       duplicates = note;
@@ -356,8 +359,11 @@ function causeOf(action, nameOf) {
     case 'use_item': return nameOf('item', action.item);
     case 'strike': return nameOf('zone', action.zone);
     case 'move_zone': return `Move ${nameOf('zone', action.zone)}`;
+    case 'again':
     case 'lift': return nameOf('spell', action.spell);
+    case 'stride': return 'Tree Stride';
     case 'batter': return action.attack;
+    case 'shift': return 'Wild Shape';
     case 'wake': return 'Shake awake';
     case 'wield': return nameOf('spell', action.spell);
     case 'help': return action.stabilize ? 'First aid' : 'Help';
@@ -401,7 +407,7 @@ function openingEvent(action, changes, nameOf) {
       ...(action.apart === undefined ? {} : { feet: action.feet, readied: true }),
     };
   }
-  if (['attack', 'batter', 'effects', 'use', 'land', 'next_turn', 'remove', 'roll_initiative', 'start'].includes(type)) return null;
+  if (['attack', 'batter', 'effects', 'use', 'land', 'next_turn', 'place', 'remove', 'roll_initiative', 'start'].includes(type)) return null;
   return {
     type: 'action',
     who,
@@ -448,7 +454,8 @@ function writeChange(change, add, nameOf, changes, cause) {
       break;
     case 'moved':
       // The mover's own move is told already; this is someone being moved.
-      if (cause !== 'Move') add({ type: 'move', who: change.id, ...places(change), feet: change.feet, cause });
+      // Somebody new comes from nowhere: the event "arrives" says where it stands.
+      if (cause !== 'Move' && change.from) add({ type: 'move', who: change.id, ...places(change), feet: change.feet, cause });
       break;
     default:
   }

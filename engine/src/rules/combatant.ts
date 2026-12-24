@@ -155,6 +155,8 @@ export interface SpellDamageBonus {
   readonly dice?: string | null;
   readonly cantrip: boolean;
   readonly list: string | null;
+  /** Spells of other lists that count for it too: a Druid's Circle Spells (our addition). */
+  readonly also?: readonly string[];
   readonly school: string | null;
   readonly damage_type: string | null;
   readonly one_roll: boolean;
@@ -173,6 +175,7 @@ export interface Decision {
     | "inspiration"
     | "legendary_resistance"
     | "uncanny_dodge"
+    | "hunters_defense"
     | "zone_force"
     | "indomitable"
     | "deflect_attacks"

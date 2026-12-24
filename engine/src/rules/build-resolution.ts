@@ -183,6 +183,12 @@ export class Resolution {
     private readonly ledger: SwapLedger = new SwapLedger([]),
   ) {}
 
+  /** The same without some of its sources (what a species gives, in Wild Shape; our addition). */
+  without(gone: (src: ActiveSource) => boolean): Resolution {
+    const sources = this.sources.filter((src) => !gone(src));
+    return new Resolution(this.build, this.catalog, sources, this.choices, this.levels, this.ledger);
+  }
+
   // --- effective picks (after replacements) -----------------------------------------------
 
   /**

@@ -20,6 +20,7 @@ In the repository's folder:
 ```
 node bin/sim.js --help
 node bin/sim.js run the-crowd
+node bin/sim.js fight "four level 5 characters against two trolls"
 node bin/sim.js check
 node bin/sim.js coverage
 npm test
@@ -63,6 +64,41 @@ Results are saved in `results`, which isn't part of the repository. Each has `su
 The saved fights have Ailsa with 2 Healing Draughts and 1 Smoke Pot. The long day without Draughts is `sim day the-long-day --set ailsa-kit.carry.healing-draught=0 --set ailsa-kit.carry.sleep-dust=1 --set ailsa-kit.carry.vigor-broth=1`.
 
 `node bin/sim.js coverage` lists every spell and class feature of the SRD with one mark: works, simplified, no combat use or missing. Add `--json` for the same as data.
+
+## Any party against any enemies
+
+```
+node bin/sim.js fight "four level 5 characters against two trolls"
+```
+
+This makes the whole fight, says what it chose, saves it in `setups` and plays it 100 times. `--map stone-yard` picks a map, `--name "Troll bridge"` a name, `--fights 0` only saves it.
+
+- **Who**: classes with a level (`a level 5 dwarf life cleric`), characters with a sheet (`Halvard`, `the party`) and any creature (`six goblins and a goblin boss`), on either side. `four characters` are a Fighter, a Cleric, a Wizard and a Rogue. A level goes on to those named after it
+- **With what**: `a wizard with fireball and web`, `a fighter with a plus one longsword and two potions of healing`
+- **Where**: `... on the forest road`. Without a map it is the Open Field
+
+Something it can't place is an error that names the word. It never guesses in silence.
+
+`sim change` changes a fight that was made this way and plays it again. It takes the same `--set`, `--add` and `--without` as `run`, and keeps the change:
+
+- `--set wizard.level=7`, and also `class`, `subclass`, `species`, `background`, `with` and `without`: the character is made again with that. `--set party.level=7` is for everyone
+- `--set fighter.profile=eager-raiders`, `--set fighter.aggression=0.9`, `--set troll-2.at=P4`, as above
+- `--add "enemies:three wolves"` finds them a place. `run` can do this too
+- `--map stone-yard` gives everyone new places
+- `--as "Yard fight"` saves the changed fight beside the old one. The playtest fights can only be changed this way
+
+What the computer fills in, in `src/run`:
+
+| File | What it decides |
+| --- | --- |
+| `heroes.js` | Ability scores, background and feats as the SRD advises (pages 19 to 21), and spells that work before ones that don't. From level 5, armor and Potions of Healing for the money on SRD page 24. No magic items unless asked for |
+| `places.js` | The sides face each other, front line first, those who fight from a distance behind |
+| `quick.js` | Tactics: `front-line`, `archer`, `careful-caster` or `careful-healer` by class, and one of the ready profiles for each kind of creature |
+| `unfinished.js` | What doesn't work yet: for characters from the coverage list, for creatures every ability that is only text in the stat block |
+
+Every result of such a fight says that it is provisional until the replays are approved (P13). When someone in it has an ability that doesn't work yet, it says that it isn't accurate yet and names the ability. An ability of a creature that works only in part can be missed, so results also name the creatures whose numbers haven't been compared with the SRD (P29).
+
+The saved file holds each character's full build under `characters`, so the fight stays the same when the way characters are made changes. In a cloud session, commit new files in `setups` and `profiles`, or they are lost with the session.
 
 ## Content
 
@@ -124,6 +160,7 @@ A profile says how a creature likes to fight. Name one in a setup for a side or 
 | `eager-raiders` | Charge the nearest and gang up |
 | `veteran-duelist`, `raging-berserker`, `walking-armor`, `hit-and-run-goblins`, `road-ambushers`, `road-toughs` | The enemies of the playtest fights |
 | `careful-party`, `careful-halvard`, `careful-thalion`, `careful-karzith`, `careful-ailsa` | The party, as the tactics notes say |
+| `front-line`, `archer`, `careful-caster`, `careful-healer` | Ready-made characters, by class |
 | `crann` | Goes for whoever is under a witch's curse. Crann has it unless a setup says otherwise |
 | `careful-comparison-cleric`, `careful-comparison-druid`, `careful-comparison-wizard` | The three comparison characters, with careful play like the witch's |
 

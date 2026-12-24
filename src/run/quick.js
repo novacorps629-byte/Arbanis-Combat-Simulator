@@ -266,11 +266,11 @@ export function nameOf(setup, content) {
 export function choices(setup, content) {
   const { catalog, profiles, maps, coverage } = content;
   const lines = [];
-  for (const { name, members } of setup.sides) {
+  for (const { name, members, profile: shared } of setup.sides) {
     lines.push(`${name[0].toUpperCase()}${name.slice(1)}:`);
     const groups = Map.groupBy(members, ({ use, profile }) => (setup.characters?.[use] ? use : `${use} ${profile}`));
     for (const group of groups.values()) {
-      const [{ use, profile, carry = {} }] = group;
+      const [{ use, profile = shared, carry = {} }] = group;
       const fights = `${profiles.get(profile)?.name ?? profile ?? 'ordinary'} (${profile ?? 'no profile'})`;
       const starts = `Start${group.length === 1 ? 's' : ''} at ${listing(group.map(({ at }) => at))}.`;
       const hero = setup.characters?.[use];
@@ -293,7 +293,7 @@ export function choices(setup, content) {
   lines.push(`Map: ${maps.get(setup.map).name}.`);
   return lines;
 }
-const itemName = (id, catalog) => ['weapons', 'armor', 'gear', 'magic_items'].map((table) => catalog[table][id]?.name).find(Boolean) ?? id;
+const itemName = (id, catalog) => ['weapons', 'armor', 'gear', 'magic_items'].map((table) => catalog[table][id]?.name).find(Boolean)?.replace(/^(.*), (\+\d)$/, '$2 $1') ?? id;
 
 // --- saving ----------------------------------------------------------------------------------
 

@@ -96,7 +96,8 @@ export function makeHero(recipe, catalog, marks, name = catalog.classes[recipe.c
     build = complete(builder.setChoice(build, catalog, `class:${classId}#prepared`, []).build, { order, likes, catalog, marks });
   }
 
-  const taken = new Set(Object.values(build.choices).flat());
+  // Some spells come with a subclass, without a choice.
+  const taken = new Set([...Object.values(build.choices).flat(), ...engine.computeSheet(build, catalog).spells.map(({ id }) => id)]);
   const missed = wants.filter((want) => !taken.has(want));
   if (missed.length) {
     throw new Error(`A level ${level} ${className} can't have ${missed.map((id) => nameOf(id, catalog)).join(' or ')}.`);

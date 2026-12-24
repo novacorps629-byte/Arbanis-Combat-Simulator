@@ -212,6 +212,18 @@ The code is in `src/services/encounter.ts`, `src/rules/damage.ts`, `src/rules/sh
 
 These are in `src/services/encounter.ts`, `src/services/options.ts`, `src/services/play.ts`, `src/rules/combatant.ts`, `src/rules/sheet.ts`, `src/rules/damage.ts`, `src/rules/rng.ts` and `src/models/encounter.ts`. `src/messages/en.ts` has the lines, and `schemas/` is regenerated with `npm run content`. Four expectations in `tests/monsters.test.ts`, `tests/options.test.ts` and `tests/summons.test.ts` list the Unarmed Strike now. The new tests are in `test/rules/p04-corrections.rules.js`, outside the engine.
 
+### Corrections after the review of P06 (2026-12-24)
+
+- A monster's Concentration ends when it is Incapacitated or drops to 0 Hit Points, without a save (p. 179). Before, only a character's did.
+- A grapple ends when the grappler dies (p. 182), also when it is a monster or a character killed outright.
+- Dodge doesn't hinder an attacker that the dodging creature can't see (p. 181).
+- Someone Charmed can't catch the charmer in an area that deals damage or forces a save, or aim a feature with a save at it (pp. 178 and 190). The rest of the condition is in our `src/rules`.
+- A Petrified character can't be Poisoned (p. 186). The section "Petrified monsters" above says characters had this already, but they didn't.
+- An attack that is redirected once it is known to hit is a Critical Hit if the new target is Paralyzed or Unconscious and within 5 feet (p. 290).
+- Two new settings for what the SRD leaves open: `fear` (whether Frightened needs the source to be seen) and `blindsight` (whether Blinded still changes the attack rolls of someone with Blindsight).
+
+These are in `src/services/encounter.ts`, `src/services/lifetimes.ts`, `src/rules/combatant.ts`, `src/rules/casting.ts`, `src/rules/sheet.ts`, `src/models/encounter.ts` and `src/messages/en.ts`. `schemas/` is regenerated. The tests are in `test/rules/p06-corrections.rules.js`, outside the engine.
+
 ## Problems found in the engine, not fixed
 
 - Shield isn't offered against Magic Missile. No enemy in stage 1 casts it.

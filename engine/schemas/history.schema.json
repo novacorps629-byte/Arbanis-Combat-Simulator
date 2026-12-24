@@ -7500,6 +7500,20 @@
             "before_roll",
             "after_hit"
           ]
+        },
+        "fear": {
+          "type": "string",
+          "enum": [
+            "seen",
+            "line"
+          ]
+        },
+        "blindsight": {
+          "type": "string",
+          "enum": [
+            "counts",
+            "ignores_blinded"
+          ]
         }
       }
     }

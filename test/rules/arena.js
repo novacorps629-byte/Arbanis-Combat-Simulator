@@ -1,5 +1,8 @@
 // Small fights for the tests of the rules and the log, and dice that show chosen faces.
 
+import { readFileSync } from 'node:fs';
+import { createCatalog } from '../../engine/dist/index.js';
+import { srdPack } from '../../engine/dist/srd.js';
 import { createRng, rollDie } from '../../src/core/rng.js';
 import { applyOption, createFight, isOver, legalOptions, restoreFight } from '../../src/rules/fight.js';
 import { loadContent } from '../../src/run/content.js';
@@ -46,10 +49,12 @@ function loaded(dice) {
   }
   return { ...sequences.get(wanted) };
 }
-export const withDice = (state, ...dice) =>
+export const withDice = (state, ...dice) => withDiceIn(content, state, ...dice);
+/** The same for a fight with other content. */
+export const withDiceIn = (from, state, ...dice) =>
   changed(state, (copy) => {
     copy.rng.fight = loaded(dice);
-  });
+  }, from);
 
 /** The option for an attack with this name at this creature. */
 export function attack(state, name, target) {
@@ -96,4 +101,22 @@ export function frozen(value) {
     Object.values(value).forEach(frozen);
   }
   return value;
+}
+
+/**
+ * The content with rules made up for one test: `features` everyone among the characters has, and
+ * `spells` whose mechanics are given here because the engine has only their text.
+ */
+export function homebrew({ features = [], spells = {} }) {
+  const read = (name) => JSON.parse(readFileSync(new URL(`../../content/srd/${name}.json`, import.meta.url)));
+  const patches = [
+    ...(features.length ? [{ target: 'species/human', op: 'set', path: 'grants.actions', value: features }] : []),
+    ...Object.entries(spells).map(([id, value]) => ({ target: `spells/${id}`, op: 'set', path: 'mechanics', value })),
+  ];
+  const catalog = createCatalog(
+    srdPack,
+    { name: 'srd', manifest: read('pack'), patches: read('patches') },
+    { name: 'test', manifest: { id: 'test', version: '1', requires: ['srd-5.2.1'] }, patches },
+  );
+  return { ...content, catalog };
 }

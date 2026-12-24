@@ -5368,7 +5368,9 @@ function monsterEffect(
       const condition =
         lookup(ctx.catalog.conditions, a.condition) ??
         fail(message("refusal.unknown_condition", { condition: a.condition }));
-      if (def.condition_immunities.includes(condition.id)) {
+      // Petrified: "You have Immunity to the Poisoned condition."
+      const stone = condition.id === "poisoned" && c.conditions.includes("petrified");
+      if (stone || def.condition_immunities.includes(condition.id)) {
         return [message("monster.immune", { name: c.name, condition: condition.name })];
       }
       if (!c.conditions.includes(condition.id)) c.conditions.push(condition.id);

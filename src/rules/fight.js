@@ -14,7 +14,7 @@
 
 import * as engine from '../../engine/dist/index.js';
 import { engineGrid } from '../core/engine-grid.js';
-import { createGrid, parseSquare, squareName } from '../core/grid.js';
+import { createGrid, key, parseSquare, squareName } from '../core/grid.js';
 import { createStreams, rollDie } from '../core/rng.js';
 import { describeAction } from '../log/events.js';
 import { addTask, answer, ask, carryOn, question, wouldAsk } from './moments.js';
@@ -249,7 +249,7 @@ function keep(state, { result, dice }) {
 /** Puts the smoke, fog and Darkness of lasting spells on the map, and takes away what has ended. */
 function spreadClouds(state) {
   const clouds = state.encounter.zones.filter(({ obscures }) => obscures).map(({ id, obscures }) => ({
-    squares: engine.zoneSquares(state.encounter, id, context(state)).squares.map(squareName),
+    squares: engine.zoneSquares(state.encounter, id, context(state)).map(({ x, y }) => key(x, y)),
     level: obscures === 'light' ? 'light' : 'heavy',
     magical: obscures === 'darkness',
   }));

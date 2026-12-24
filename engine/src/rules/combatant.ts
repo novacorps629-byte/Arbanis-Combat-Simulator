@@ -1816,6 +1816,7 @@ export function combatantFromMonster(
       ? 0
       : Math.max(0, resistanceUses - (state.legendary_resistance_used ?? 0));
   const hp = Math.min(state.hp ?? monster.hit_points, monster.hit_points);
+  const petrified = !!state.conditions?.includes("petrified");
   return {
     name: monster.name,
     // Cantrip Upgrade doesn't apply to monsters (their spells are text).
@@ -1831,7 +1832,8 @@ export function combatantFromMonster(
     ability_checks: modifiers,
     skills: monster.skills,
     defenses: {
-      resistances: monster.resistances,
+      // Petrified: "You have Resistance to all damage."
+      resistances: petrified ? [...monster.resistances, "all"] : monster.resistances,
       vulnerabilities: monster.vulnerabilities,
       immunities: monster.immunities,
     },
@@ -1848,7 +1850,9 @@ export function combatantFromMonster(
         ? ABILITIES.map((a) => `save.${a}` as const)
         : [],
     no_spells: false,
-    condition_immunities: monster.condition_immunities,
+    condition_immunities: petrified
+      ? [...monster.condition_immunities, "poisoned"]
+      : monster.condition_immunities,
     magic_resistance: monster.traits.some((t) => t.save_advantage === "magic"),
     save_actions: saveActions,
     condition_rolls: table ? conditionRolls(state.conditions ?? [], table) : NO_CONDITION_ROLLS,

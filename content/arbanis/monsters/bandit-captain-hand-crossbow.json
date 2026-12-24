@@ -84,7 +84,8 @@
   "reactions": [
     {
       "name": "Parry",
-      "text": "_Trigger:_ The bandit is hit by a melee attack roll while holding a weapon. _Response:_ The bandit adds 2 to its AC against that attack, possibly causing it to miss."
+      "text": "_Trigger:_ The bandit is hit by a melee attack roll while holding a weapon. _Response:_ The bandit adds 2 to its AC against that attack, possibly causing it to miss.",
+      "parry": 2
     }
   ]
 }

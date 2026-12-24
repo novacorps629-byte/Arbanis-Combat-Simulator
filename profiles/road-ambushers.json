@@ -1,0 +1,17 @@
+{
+  "id": "road-ambushers",
+  "name": "Ambushers who shoot from cover",
+  "type": "profile",
+  "source": "Playtest fights, enemy tactics",
+  "sayAs": ["road ambushers"],
+  "priorities": { "control": 2, "protect": 2, "heal": 2, "survive": 4, "kill": 4 },
+  "focusFire": 0.5,
+  "target": ["weakest"],
+  "aggression": 0.2,
+  "preferredRange": [30, 80],
+  "retreat": { "whenHpBelow": 0, "whenLeaderFalls": false },
+  "spending": 0.7,
+  "teamwork": 0.5,
+  "cunning": 0.7,
+  "rules": []
+}

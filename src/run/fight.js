@@ -1,0 +1,246 @@
+// Getting a saved fight or day ready to be run, with any one-off changes, and playing it once.
+//
+// A plan is plain JSON, so that it can be sent to another processor core and saved with the
+// results:
+//
+//   { id, name, kind: 'fight' | 'day', parts: [{ setup } | { rest }], healers, profiles, settings, changes }
+//
+// `profiles` holds every tactics profile the plan uses, as it is used.
+
+import { decide } from '../ai/decide.js';
+import { applyOption, createFight } from '../rules/fight.js';
+import { fightSettings } from '../rules/settings.js';
+import { checkDay, checkProfile, checkSetup } from './formats.js';
+import { idsIn } from './members.js';
+import { findNamed, listing, plainly } from './names.js';
+
+/** The side that the results are about: the one called "party", or else the first. */
+export const ourSide = ({ sides }) => (sides.find(({ name }) => name === 'party') ?? sides[0]).name;
+
+const DIALS = ['focusFire', 'aggression', 'spending', 'teamwork', 'cunning', 'ruthless', 'target', 'preferredRange'];
+const PRIORITIES = ['kill', 'control', 'heal', 'protect', 'survive'];
+const HEAL_FIRST = 'ally-hp-at-or-below-half';
+/** A fight that hasn't ended after this many choices is stuck. */
+const TOO_MANY = 50_000;
+
+/**
+ * A saved fight or day by name, with one-off changes. The saved files are never touched.
+ * @param {object} content from loadContent
+ * @param {string} said its id, its name or what it is spoken as
+ * @param {object} [how]
+ * @param {string[]} [how.set] changes such as "halvard.profile=eager-raiders" (see README)
+ * @param {string[]} [how.add] members to add, such as "party:wizard@C7:careful-party"
+ * @param {string[]} [how.without] members to leave out, by square, id or kind
+ * @param {'fight'|'day'} [how.kind] to look only among those
+ */
+export function preparePlan(content, said, { set = [], add = [], without = [], kind } = {}) {
+  const among = new Map([...(kind === 'day' ? [] : content.setups), ...(kind === 'fight' ? [] : content.days)]);
+  const saved = structuredClone(findNamed(among, said, kind === 'day' ? 'saved day' : 'saved fight'));
+  const isDay = saved.type === 'day';
+  const plan = {
+    id: saved.id,
+    name: saved.name ?? saved.id,
+    sayAs: saved.sayAs ?? [],
+    kind: isDay ? 'day' : 'fight',
+    parts: isDay
+      ? saved.parts.map(({ fight, without: left = [], rest }) => (rest ? { rest } : { setup: leaveOut(structuredClone(content.setups.get(fight)), left) }))
+      : [{ setup: saved }],
+    healers: saved.healers ?? [],
+    profiles: {},
+    settings: {},
+    changes: [],
+  };
+  const setups = plan.parts.flatMap(({ setup }) => setup ?? []);
+  const profiles = new Map(content.profiles);
+
+  for (const text of add) addMember(content, plan, setups, text);
+  for (const text of without) {
+    const before = setups.map(({ sides }) => sides.map(({ members }) => members.length).join());
+    setups.forEach((setup) => leaveOut(setup, [text]));
+    if (setups.every(({ sides }, i) => sides.map(({ members }) => members.length).join() === before[i])) throw new Error(`Nobody called "${text}" is in ${plan.name}, so nobody can be left out.`);
+    plan.changes.push({ change: `without ${text}`, say: `without ${plainly(text)}` });
+  }
+  for (const text of set) applySet(content, plan, setups, profiles, text);
+
+  const problems = [];
+  const sizes = new Map([...Object.values(content.catalog.monsters).map(({ id, size }) => [id, size]), ...[...content.characters.keys()].map((id) => [id, 'Medium'])]);
+  const items = new Set(['weapons', 'armor', 'gear', 'tools', 'magic_items'].flatMap((name) => Object.keys(content.catalog[name])));
+  for (const setup of setups) problems.push(...checkSetup(setup, { maps: content.maps, profiles, sizes, items }));
+  if (isDay) problems.push(...checkDay({ ...saved, parts: saved.parts.map(({ without: _, ...part }) => part) }, content));
+  if (problems.length) throw new Error([`${plan.name} can't be run like this:`, ...new Set(problems)].join('\n'));
+  for (const setup of setups) {
+    for (const side of setup.sides) for (const member of side.members) {
+      const names = [member.profile ?? side.profile, member.familiar?.profile];
+      // A familiar has the profile with its own name unless the setup gives it another.
+      if (content.characters.has(member.use)) names.push(...Object.keys(content.catalog.summons).filter((id) => profiles.has(id)));
+      for (const name of names) if (name !== undefined) plan.profiles[name] = profiles.get(name);
+    }
+  }
+  return plan;
+}
+
+function leaveOut(setup, names) {
+  for (const side of setup.sides) {
+    const ids = idsIn(setup);
+    side.members = side.members.filter((member) => !names.some((name) => name === member.at || name === member.use || name === ids.get(member)));
+  }
+  return setup;
+}
+
+function addMember(content, plan, setups, text) {
+  const match = /^(?:([^:@]+):)?([a-z0-9-]+)@([A-Z]{1,2}\d+)(?::([a-z0-9-]+))?$/.exec(text);
+  if (!match) throw new Error(`"--add ${text}" isn't clear. Write it like "party:wizard@C7:careful-party".`);
+  const [, sideName, use, at, profile] = match;
+  for (const setup of setups) {
+    const name = sideName ?? ourSide(setup);
+    const side = setup.sides.find((x) => x.name === name);
+    if (!side) throw new Error(`${setup.name ?? setup.id} has no side called "${name}".`);
+    side.members.push({ use, at, ...(profile ? { profile } : {}) });
+  }
+  const known = content.characters.get(use)?.name ?? content.catalog.monsters[use]?.name ?? use;
+  plan.changes.push({ change: `add ${text}`, say: `with ${known} added` });
+}
+
+/** One change, "what=value". */
+function applySet(content, plan, setups, profiles, text) {
+  const cut = text.indexOf('=');
+  if (cut < 1) throw new Error(`"--set ${text}" needs a name and a value, such as "halvard.profile=eager-raiders".`);
+  const what = text.slice(0, cut).trim();
+  const written = text.slice(cut + 1).trim();
+  const value = valueOf(written);
+  const done = (say) => plan.changes.push({ change: `${what}=${written}`, say });
+
+  if (what === 'map') {
+    for (const setup of setups) setup.map = findNamed(content.maps, written, 'map').id;
+    return done(`on the map ${plainly(written)}`);
+  }
+  if (isSetting(what)) {
+    fightSettings({ ...plan.settings, [what]: value }); // Refuses a value it can't have.
+    plan.settings[what] = value;
+    return done(`with ${what} set to ${written}`);
+  }
+
+  const dot = what.indexOf('.');
+  const who = what.slice(0, dot < 0 ? undefined : dot);
+  const field = dot < 0 ? '' : what.slice(dot + 1);
+  const chosen = setups.flatMap((setup) => {
+    const ids = idsIn(setup);
+    return setup.sides.flatMap((side) => side.members.filter((m) => [side.name, m.use, ids.get(m)].includes(who)).map((member) => ({ side, member })));
+  });
+  if (!chosen.length) {
+    const names = [...new Set(setups.flatMap((setup) => [...setup.sides.map(({ name }) => name), ...idsIn(setup).values()]))];
+    throw new Error(`There is nothing called "${who}" to change in ${plan.name}. You can change ${listing(names)}, a setting such as limits.maxRounds, or the map.`);
+  }
+  const everyone = [...new Set(chosen.map(({ side, member }) => (side.name === who ? `the ${who}` : content.characters.get(member.use)?.name ?? content.catalog.monsters[member.use]?.name ?? who)))];
+  const whose = listing(everyone);
+  const its = whose.endsWith('s') ? `${whose}'` : `${whose}'s`;
+
+  if (field === 'profile') {
+    const profile = findNamed(profiles, written, 'tactics profile');
+    for (const { member } of chosen) member.profile = profile.id;
+    return done(`with ${its} tactics set to ${profile.name ?? profile.id}`);
+  }
+  if (field === 'use') {
+    // What was carried and the tactics belong to whoever had this place, so the newcomer brings its own.
+    for (const { member } of chosen) {
+      member.use = written;
+      delete member.carry;
+      if (profiles.has(`careful-${written}`)) member.profile = `careful-${written}`;
+    }
+    return done(`with ${content.characters.get(written)?.name ?? content.catalog.monsters[written]?.name ?? written} in place of ${whose}`);
+  }
+  if (field === 'at') {
+    if (chosen.length > setups.length) throw new Error(`"${who}" is more than one creature, and they can't all start at ${written}.`);
+    for (const { member } of chosen) member.at = written;
+    return done(`with ${whose} starting at ${written}`);
+  }
+  if (field.startsWith('carry.')) {
+    const item = field.slice(6);
+    for (const { member } of chosen) {
+      member.carry = { ...member.carry, [item]: value };
+      if (value === 0) delete member.carry[item];
+    }
+    return done(`with ${whose} carrying ${written} ${plainly(item)}`);
+  }
+
+  // Anything else is a part of the tactics profile, changed in a copy of it.
+  for (const { side, member } of chosen) {
+    const name = member.profile ?? side.profile;
+    const old = profiles.get(name) ?? { id: 'ordinary', name: 'Ordinary' };
+    const changed = tuned(structuredClone(old), field, value, text);
+    const [plain, , before = ''] = /^(.*?)(-with-(.*))?$/.exec(old.id);
+    const id = `${plain}-with-${[before, `${field}-${written}`].filter(Boolean).join('-')}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, '');
+    const profile = { ...changed, id };
+    delete profile.sayAs;
+    const problems = checkProfile(profile);
+    if (problems.length) throw new Error(`"--set ${text}" can't be done. ${problems.join(' ')}`);
+    profiles.set(id, profile);
+    member.profile = id;
+  }
+  const said = field === 'heal-first' ? 'healing rule' : field;
+  return done(`with ${its} ${said} set to ${written}`);
+}
+
+const isSetting = (name) => {
+  try {
+    fightSettings({ [name]: undefined });
+    return true;
+  } catch (error) {
+    // The name is known, and only the missing value isn't right.
+    return !/There is no|isn't a|unknown/i.test(error.message);
+  }
+};
+
+const WORDS = { on: true, true: true, yes: true, off: false, false: false, no: false };
+function valueOf(text) {
+  if (Object.hasOwn(WORDS, text)) return WORDS[text];
+  if (text !== '' && Number.isFinite(Number(text))) return Number(text);
+  return text;
+}
+
+/** A profile with one dial, priority or rule changed. */
+function tuned(profile, field, value, text) {
+  const [group, name] = [field.split('.')[0], field.split('.').slice(1).join('.')];
+  if (PRIORITIES.includes(field)) return { ...profile, priorities: { ...profile.priorities, [field]: value } };
+  if (group === 'priorities' || group === 'retreat') return { ...profile, [group]: { ...profile[group], [name]: value } };
+  if (field === 'target') return { ...profile, target: String(value).split(',') };
+  if (field === 'preferredRange') return { ...profile, preferredRange: String(value).split(/[-,]/).map(Number) };
+  if (DIALS.includes(field)) return { ...profile, [field]: value };
+  if (field === 'heal-first') {
+    if (typeof value !== 'boolean') throw new Error(`"--set ${text}" should be on or off.`);
+    const others = (profile.rules ?? []).filter((rule) => rule.if !== HEAL_FIRST || rule.do !== 'heal');
+    return { ...profile, rules: [{ if: HEAL_FIRST, do: 'heal', strength: 'always', on: value }, ...others] };
+  }
+  if (group === 'rule') {
+    const rules = profile.rules ?? [];
+    if (!rules.some((rule) => rule.if === name || rule.do === name)) {
+      throw new Error(`The profile ${profile.id} has no rule about "${name}".${rules.length ? ` Its rules are about ${listing(rules.map((rule) => rule.if))}.` : ''}`);
+    }
+    return { ...profile, rules: rules.map((rule) => (rule.if === name || rule.do === name ? { ...rule, on: value } : rule)) };
+  }
+  throw new Error(`"${field}" can't be changed. Use profile, use, at, carry.<item>, heal-first, rule.<name>, ${listing([...DIALS, ...PRIORITIES, 'retreat.whenHpBelow'], 'or')}.`);
+}
+
+/** The content a plan is played with: the saved content, and the plan's own profiles. */
+export const contentFor = (content, plan) => ({ ...content, profiles: new Map(Object.entries(plan.profiles)) });
+
+/** Plays one fight to its end. */
+export function playFight(setup, content, seed, settings = {}, carried = {}) {
+  let state = createFight(setup, content, seed, settings, carried);
+  const events = [...state.opening];
+  for (let choices = 0; !state.over; choices++) {
+    if (choices === TOO_MANY) throw new Error(`The fight didn't end after ${TOO_MANY} choices. It was in round ${state.encounter.round}.`);
+    const done = applyOption(state, decide(state, content.profiles));
+    state = done.state;
+    events.push(...done.events);
+  }
+  return { state, events };
+}
+
+/** The seed of one fight of a batch. It doesn't depend on which core plays it, or on the others. */
+export const seedOf = (seed, number) => `${seed}-${number}`;
+
+/** Which tactics a batch uses (D9). Looking ahead comes with P12, so for now it is always the fast ones. */
+export function tacticsFor(fights) {
+  return { wanted: fights > 100 ? 'fast' : 'full', used: 'fast' };
+}

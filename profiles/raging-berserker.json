@@ -1,0 +1,16 @@
+{
+  "id": "raging-berserker",
+  "name": "A berserker who goes for whoever hurt it last",
+  "type": "profile",
+  "source": "Playtest fights, enemy tactics",
+  "sayAs": ["raging berserker"],
+  "priorities": { "control": 1, "protect": 1, "heal": 1, "survive": 1, "kill": 5 },
+  "focusFire": 0.8,
+  "target": ["last-attacker", "nearest"],
+  "aggression": 1,
+  "retreat": { "whenHpBelow": 0, "whenLeaderFalls": false },
+  "spending": 0.8,
+  "teamwork": 0.1,
+  "cunning": 0.3,
+  "rules": []
+}

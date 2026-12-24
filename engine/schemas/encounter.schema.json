@@ -516,6 +516,49 @@
               "type": "string"
             }
           },
+          "horde": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "attack": {
+                  "type": "string"
+                },
+                "thrown": {
+                  "type": "boolean"
+                },
+                "target": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "attack",
+                "thrown",
+                "target"
+              ]
+            }
+          },
+          "attacked_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "prey": {
+            "type": "string"
+          },
+          "hit_by": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "braced": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "position": {
             "default": null,
             "anyOf": [
@@ -636,6 +679,9 @@
                             "type": "boolean"
                           },
                           "cleave": {
+                            "type": "boolean"
+                          },
+                          "horde": {
                             "type": "boolean"
                           },
                           "mastery": {
@@ -848,6 +894,9 @@
                             "maximum": 9
                           },
                           "pact": {
+                            "type": "boolean"
+                          },
+                          "recovery": {
                             "type": "boolean"
                           },
                           "except": {
@@ -2621,6 +2670,32 @@
             "minimum": 1,
             "maximum": 9007199254740991
           },
+          "shelters": {
+            "type": "object",
+            "properties": {
+              "resistance": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "moves": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "range": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "resistance",
+              "moves",
+              "range"
+            ]
+          },
           "clears": {
             "type": "boolean"
           },
@@ -2874,6 +2949,7 @@
                 "inspiration",
                 "legendary_resistance",
                 "uncanny_dodge",
+                "hunters_defense",
                 "zone_force",
                 "indomitable",
                 "deflect_attacks",
@@ -4730,6 +4806,9 @@
                     "cleave": {
                       "type": "boolean"
                     },
+                    "horde": {
+                      "type": "boolean"
+                    },
                     "mastery": {
                       "anyOf": [
                         {
@@ -4940,6 +5019,9 @@
                       "maximum": 9
                     },
                     "pact": {
+                      "type": "boolean"
+                    },
+                    "recovery": {
                       "type": "boolean"
                     },
                     "except": {
@@ -5983,6 +6065,9 @@
             "cleave": {
               "type": "boolean"
             },
+            "horde": {
+              "type": "boolean"
+            },
             "mastery": {
               "anyOf": [
                 {
@@ -6380,6 +6465,9 @@
               "maximum": 9
             },
             "pact": {
+              "type": "boolean"
+            },
+            "recovery": {
               "type": "boolean"
             },
             "except": {

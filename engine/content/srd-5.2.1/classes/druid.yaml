@@ -226,6 +226,23 @@ features:
         Once on each of your turns, if you have no uses of Wild Shape left, you can give yourself one use by expending a spell slot (no action required).
 
         In addition, you can expend one use of Wild Shape (no action required) to give yourself a level 1 spell slot, but you can't do so again until you finish a Long Rest.
+    actions:
+    - id: wild-resurgence
+      name: Wild Resurgence
+      economy: free
+      once_per_turn: true
+      restores: {resource: wild-shape, up_to: 1, for_slot: true}
+    - id: wild-resurgence-slot
+      name: Wild Resurgence (spell slot)
+      economy: free
+      uses: wild-shape
+      limited_by: wild-resurgence
+      slot_exchange: {direction: to_slot, costs: [1]}
+    resources:
+    - id: wild-resurgence
+      name: Wild Resurgence (spell slot)
+      max: {value: 1}
+      recharge: long
   '7':
     traits:
     - name: Elemental Fury
@@ -246,6 +263,10 @@ features:
         grants:
           spell_damage:
           - {name: Potent Spellcasting, ability: wis, cantrip: true, list: druid}
+          at_class_level:
+          - level: 15
+            grants:
+              rules: [far_cantrips]
       - id: primal-strike
         name: Primal Strike
         description: Once per turn, a weapon or Beast-form hit deals an extra 1d8 Cold, Fire, Lightning,
@@ -333,3 +354,20 @@ features:
         _Nature Magician._ You can convert uses of Wild Shape into a spell slot (no action required). Choose a number of your unexpended uses of Wild Shape and convert them into a single spell slot, with each use contributing 2 spell levels. For example, if you convert two uses of Wild Shape, you produce a level 4 spell slot. Once you use this benefit, you can't do so again until you finish a Long Rest.
 
         _Longevity._ The primal magic that you wield causes you to age more slowly. For every ten years that pass, your body ages only one year.
+    actions:
+    - {id: evergreen-wild-shape, name: Evergreen Wild Shape, economy: initiative, restores: {resource: wild-shape, up_to: 1}}
+    - id: nature-magician
+      name: Nature Magician
+      economy: free
+      uses: wild-shape
+      limited_by: nature-magician
+      # Two spell levels for each use: only slots of an even level.
+      slot_exchange:
+        direction: to_slot
+        costs: [1, 1, 1, 2, 1, 3, 1, 4]
+        min_levels: [21, 20, 21, 20, 21, 20, 21, 20]
+    resources:
+    - id: nature-magician
+      name: Nature Magician
+      max: {value: 1}
+      recharge: long

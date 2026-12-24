@@ -137,8 +137,12 @@ export interface FeatureActionLine {
   readonly while_active: string | null;
   readonly first_attack: boolean;
   readonly turn_start: boolean;
-  readonly restores: { readonly key: string; readonly up_to: number | null } | null;
-  readonly temp_hp: string | null;
+  readonly restores: {
+    readonly key: string;
+    readonly up_to: number | null;
+    readonly for_slot: boolean;
+  } | null;
+  readonly temp_hp: { readonly dice: string; readonly bonus: number; readonly min: number } | null;
   readonly doubles_jump: boolean;
   readonly carries: boolean;
   readonly steadies: boolean;
@@ -146,6 +150,11 @@ export interface FeatureActionLine {
   readonly after_hit_with: "unarmed" | "monk" | null;
   readonly teleports: number | null;
   readonly vanishes: boolean;
+  // Our additions, for the Druid and the Ranger.
+  readonly limited_by: string | null;
+  readonly veils: boolean;
+  readonly spreads_mark: boolean;
+  readonly shelters: { readonly size: number; readonly moves: number } | null;
   /** The limited use it spends (`fighter:second-wind`), if any. */
   readonly uses: string | null;
   readonly cost: number;
@@ -358,6 +367,10 @@ export interface DerivedSheet {
   readonly darkvision: number;
   /** Feet of Truesight, 0 without it (Boon of Truesight; our addition). */
   readonly truesight: number;
+  /** Our addition (Feral Senses); a form's own comes from its stat block. */
+  readonly blindsight: number;
+  /** Level 1+ spells that Natural Recovery can cast without a slot, while it can (our addition). */
+  readonly recovery_spells: readonly string[];
   /**
    * Overwhelming Strike: "extra damage … equal to the ability score increased by this feat", when a
    * 20 is rolled for an attack (our addition); `null` without the feat.
@@ -913,6 +926,8 @@ export function computeSheet(
     overwhelming_strike: overwhelming ? scores[overwhelming] : null,
     darkvision,
     truesight,
+    blindsight: Math.max(0, ...effects("blindsight").map(([, v]) => v)),
+    recovery_spells: classLevels.get("druid") ? landSpells(res) : [],
     attunement_max: attunement,
     saving_throws: savingThrows,
     ability_checks: mapAbilities((a) => mod[a] + checks + d20Penalty),
@@ -987,9 +1002,15 @@ export function computeSheet(
             first_attack: a.first_attack ?? false,
             turn_start: a.turn_start ?? false,
             restores: a.restores
-              ? { key: `${scope}:${a.restores.resource}`, up_to: a.restores.up_to ?? null }
+              ? { key: `${scope}:${a.restores.resource}`, up_to: a.restores.up_to ?? null, for_slot: a.restores.for_slot ?? false }
               : null,
-            temp_hp: a.temp_hp ? scaled(a.temp_hp.dice, a.temp_hp.scaling) : null,
+            temp_hp: a.temp_hp
+              ? {
+                  dice: scaled(a.temp_hp.dice, a.temp_hp.scaling),
+                  bonus: a.temp_hp.bonus ? mod[a.temp_hp.bonus] : 0,
+                  min: a.temp_hp.min ?? 0,
+                }
+              : null,
             doubles_jump: a.doubles_jump ?? false,
             carries: a.carries ?? false,
             steadies: a.steadies ?? false,
@@ -997,6 +1018,10 @@ export function computeSheet(
             after_hit_with: a.after_hit_with ?? null,
             teleports: a.teleports ?? null,
             vanishes: a.vanishes ?? false,
+            limited_by: a.limited_by ? `${scope}:${a.limited_by}` : null,
+            veils: a.veils ?? false,
+            spreads_mark: a.spreads_mark ?? false,
+            shelters: a.shelters ?? null,
             // Magic Initiate's action is named after the spell that was picked.
             name: a.cast?.spell.startsWith("$")
               ? `${lookup(catalog.spells, casts)?.name ?? casts} (${a.name})`
@@ -1375,6 +1400,13 @@ function wornArmorClass(
     }
   }
   return best as ArmorClassOption;
+}
+
+/** The spells of the Circle of the Land that a Druid has now (Natural Recovery; our addition). */
+export function landSpells(res: Resolution): string[] {
+  return res.sources
+    .filter((s) => /^subclass:.*#land=/.test(s.key))
+    .flatMap((s) => s.grants.spells);
 }
 
 /** Limited-use features with their maximum now; a later definition of the same key wins. */

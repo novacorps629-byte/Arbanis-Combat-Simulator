@@ -1544,6 +1544,9 @@
                     "cleave": {
                       "type": "boolean"
                     },
+                    "horde": {
+                      "type": "boolean"
+                    },
                     "mastery": {
                       "anyOf": [
                         {
@@ -1754,6 +1757,9 @@
                       "maximum": 9
                     },
                     "pact": {
+                      "type": "boolean"
+                    },
+                    "recovery": {
                       "type": "boolean"
                     },
                     "except": {
@@ -2797,6 +2803,9 @@
             "cleave": {
               "type": "boolean"
             },
+            "horde": {
+              "type": "boolean"
+            },
             "mastery": {
               "anyOf": [
                 {
@@ -3194,6 +3203,9 @@
               "maximum": 9
             },
             "pact": {
+              "type": "boolean"
+            },
+            "recovery": {
               "type": "boolean"
             },
             "except": {

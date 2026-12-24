@@ -6,7 +6,7 @@ import * as engine from '../../engine/dist/index.js';
 import { parseDice } from '../core/dice.js';
 import { around, blockOf, context, memberOf, monsterOf, viewOf } from './fight.js';
 import { holdsWeapon } from './hands.js';
-import { attackChoices, brewsToThrow } from './more-options.js';
+import { attackChoices, brewsToThrow, recoverable } from './more-options.js';
 import { formOf } from './shapes.js';
 
 /** The average of dice text such as "2d6+3": the dice alone, and what is added to them. */
@@ -187,7 +187,7 @@ function featureEffect(state, me, { feature }) {
   const f = sheetOf(state, me.character).actions.find(({ key }) => key === feature);
   if (!f) return null;
   // The options for these say what they do themselves, with whom they are for (more-options.js).
-  if (f.shares || f.area?.shape === 'sphere') return null;
+  if (f.shares || f.shelters || f.area?.shape === 'sphere') return null;
   // Deflect Attacks' redirect is asked about when its chance comes (handlers/monk.js).
   if (f.after_damage_reduced) return null;
   // A spell without its slot, such as the Ranger's free Hunter's Mark.
@@ -197,6 +197,10 @@ function featureEffect(state, me, { feature }) {
   }
   const heal = f.heal && !f.heal.pooled ? average(f.heal.dice).dice + f.heal.bonus : 0;
   const { save } = f;
+  // Tireless and Nature's Veil (page 59).
+  if (f.veils || (f.temp_hp && f.economy === 'action')) {
+    return { roll: 'none', damage: { ...NOTHING }, range: 0, limited: true, ...(f.veils ? { hides: true } : { temporary: average(f.temp_hp.dice).dice + f.temp_hp.bonus }) };
+  }
   if (!heal && !save && !f.extra_action && !f.attacks && !f.marks_fate) return null;
   // What needs a hit first (Stunning Strike), or vibrations in someone (Quivering Palm).
   const only = f.vibrations === 'ends' ? vibrating(state, me.id) : f.after_hit_with ? (me.monk_hits ?? []).filter(({ unarmed }) => unarmed || f.after_hit_with === 'monk').map(({ on }) => on) : null;
@@ -282,7 +286,7 @@ export function abilitiesOf(state, who, listed, idOf) {
   const { economy } = listed;
   const pays = { action: economy.action, bonus_action: economy.bonus_action, attack: economy.action || economy.attacks_left > 0 || economy.extra_action.includes('attack'), free: true };
   const attacks = listed.attacks.filter(({ action }) => holdsWeapon(state, who, action));
-  const groups = [['attack', attacks], ['spell', listed.spells], ['feature', listed.features], ['ability', listed.save_actions],
+  const groups = [['attack', attacks], ['spell', [...listed.spells, ...recoverable(state, memberOf(state, who), listed.spells)]], ['feature', listed.features], ['ability', listed.save_actions],
     ['feature', brewsToThrow(state, memberOf(state, who)).map((brew) => ({ ...brew, targets: { kind: 'area' } }))]];
   return groups.flatMap(([kind, entries]) =>
     entries.filter(({ cost }) => pays[cost]).flatMap(({ action, cost, label, targets, slot_levels: levels = [], uses }) => {

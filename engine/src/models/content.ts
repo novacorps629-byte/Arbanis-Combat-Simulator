@@ -146,6 +146,8 @@ const EFFECT_TARGET_NAMES = [
   "darkvision",
   /** Our addition (Boon of Truesight). */
   "truesight",
+  /** Our addition (Feral Senses). */
+  "blindsight",
   "hp_per_class_level",
   "hp_per_level",
   "initiative",
@@ -338,6 +340,17 @@ export const FEATURE_RULES = [
   "dexterity_jump",
   // It can cast most of its spells in a Wild Shape form (Beast Spells).
   "beast_spells",
+  // Our additions, for the Druid and the Ranger (P25).
+  "far_cantrips",
+  "tireless",
+  "relentless_hunter",
+  "precise_hunter",
+  "foe_slayer",
+  "hunters_lore",
+  "horde_breaker",
+  "escape_the_horde",
+  "multiattack_defense",
+  "superior_hunters_defense",
   // Our additions, for the martial classes (P21). The caller offers the ones that are a choice.
   "primal_knowledge",
   "instinctive_pounce",
@@ -514,12 +527,22 @@ export const FeatureActionSchema = z.strictObject({
   /** Only at the start of the turn, before anything else is done on it (Superior Defense). */
   turn_start: z.boolean().optional(),
   /** All expended uses of this resource of the same source come back, or up to `up_to` of them. */
-  restores: z.strictObject({ resource: z.string(), up_to: z.int().optional() }).optional(),
+  restores: z
+    .strictObject({
+      resource: z.string(),
+      up_to: z.int().optional(),
+      /** For a spell slot, whose level its user gives (Wild Resurgence). */
+      for_slot: z.boolean().optional(),
+    })
+    .optional(),
   /** Temporary Hit Points for its user (Patient Defense). */
   temp_hp: z
     .strictObject({
       dice: Dice,
       scaling: z.array(z.strictObject({ level: z.int(), dice: Dice })).default([]),
+      /** An ability modifier added to the dice, and the least it gives (Tireless). */
+      bonus: z.enum(ABILITIES).optional(),
+      min: z.int().optional(),
     })
     .optional(),
   /** Its user's jumps are twice as far this turn (Step of the Wind). */
@@ -536,6 +559,18 @@ export const FeatureActionSchema = z.strictObject({
   teleports: z.int().optional(),
   /** Invisible until just after its user's next action, Bonus Action or Reaction, from Dim Light or Darkness. */
   vanishes: z.boolean().optional(),
+  // Our additions, for the Druid and the Ranger (P25).
+  /** Another resource of the same source, of which it spends one use as well (Nature Magician). */
+  limited_by: z.string().optional(),
+  /** Invisible until the end of its user's next turn (Nature's Veil). */
+  veils: z.boolean().optional(),
+  /** The damage of Hunter's Mark for a creature within 30 feet of the one just hurt by it. */
+  spreads_mark: z.boolean().optional(),
+  /**
+   * A Cube of this `size` on the ground within `range`: Half Cover for its user's side, and for its
+   * allies the Resistance of its user's Nature's Ward. A Bonus Action moves it this many feet.
+   */
+  shelters: z.strictObject({ size: z.int(), moves: z.int() }).optional(),
   /** Only while unarmored and without a Shield (Martial Arts). */
   unarmored: z.boolean().optional(),
   /** The resource (of the same source) it spends. */

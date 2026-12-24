@@ -1089,6 +1089,9 @@ export function applyAction(
           s.uses_spent[u.key] = Math.max(0, spent - u.short_rest_regain);
       }
       s.pact_slots_spent = 0;
+      // Tireless (Ranger, SRD p. 59; our addition): "Whenever you finish a Short Rest, your
+      // Exhaustion level, if any, decreases by 1."
+      if (sheet.rules.includes("tireless") && s.exhaustion > 0) s.exhaustion -= 1;
       if (action.recover_slots?.length) recoverSlots(action.recover_slots, s, sheet, notes);
       notes.push(message("rest.short"));
       break;
@@ -1161,6 +1164,13 @@ export function applyAction(
       if (feature.pool && action.amount === undefined)
         fail(message("refusal.how_much_amount", { feature: feature.name }));
       const amount = feature.pool ? (action.amount as number) : feature.cost;
+      if (feature.limited_by) {
+        // "you can't do so again until you finish a Long Rest" (our addition).
+        const limit = p.uses.find((u) => u.key === feature.limited_by);
+        if (!limit || limit.spent >= limit.max)
+          fail(message("refusal.no_uses", { feature: feature.name }));
+        else s.uses_spent[limit.key] = limit.spent + 1;
+      }
       if (feature.slot_exchange) {
         exchangeSlot(feature, action.level, s, p, notes);
         break;
@@ -1620,11 +1630,13 @@ function recoverSlots(
   sheet: PlaySheet,
   notes: Message[],
 ): void {
-  const use = sheet.play.uses.find((u) => u.key.endsWith(":arcane-recovery"));
-  if (!use || use.spent >= use.max)
-    throw new PlayError([message("refusal.no_uses", { feature: "Arcane Recovery" })]);
-  const wizard = sheet.classes.find((c) => c.class_id === "wizard")?.level ?? 0;
-  const most = Math.ceil(wizard / 2);
+  const use = sheet.play.uses.find(
+    (u) => /:(arcane|natural)-recovery$/.test(u.key) && u.spent < u.max,
+  );
+  if (!use) throw new PlayError([message("refusal.no_uses", { feature: "Arcane Recovery" })]);
+  // Natural Recovery (Circle of the Land, SRD p. 46) is the same for a Druid (our addition).
+  const from = use.key.split(":")[0];
+  const most = Math.ceil((sheet.classes.find((c) => c.class_id === from)?.level ?? 0) / 2);
   if (levels.reduce((sum, level) => sum + level, 0) > most || levels.some((level) => level > 5))
     throw new PlayError([message("refusal.recover_too_much", { most })]);
   for (const level of levels) {
@@ -1633,7 +1645,7 @@ function recoverSlots(
     s.spell_slots_spent[level - 1] = spent - 1;
   }
   s.uses_spent[use.key] = use.spent + 1;
-  notes.push(message("rest.arcane_recovery", { levels: levels.map(String) }));
+  notes.push(message("rest.arcane_recovery", { name: use.name, levels: levels.map(String) }));
 }
 
 /** Every active toggle ends (a rest lasts longer than Rage's 10 minutes). */

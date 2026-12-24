@@ -160,7 +160,7 @@ export function straightPath(from: GridPoint, to: GridPoint): GridPoint[] {
 }
 
 /** The squares of a `size`-wide space at `p`. */
-function spaceSquares(p: GridPoint, size: number): GridPoint[] {
+export function spaceSquares(p: GridPoint, size: number): GridPoint[] {
   const out: GridPoint[] = [];
   for (let dx = 0; dx < size; dx++)
     for (let dy = 0; dy < size; dy++) {

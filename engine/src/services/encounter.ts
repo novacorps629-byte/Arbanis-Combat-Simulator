@@ -42,6 +42,7 @@ import {
   type SpellMark,
   type SummonRequest,
   type Zone,
+  ZoneSchema,
 } from "../models/encounter";
 import { type EncounterEvent, FORCEABLE_REFUSALS, type RefusalCode } from "../models/events";
 import type { Message } from "../models/messages";
@@ -54,6 +55,7 @@ import {
   type GridSpace,
   inArea,
 } from "../rules/areas";
+import { resolve } from "../rules/build-resolution";
 import {
   cantripTier,
   castSpell,
@@ -121,6 +123,7 @@ import {
   segmentsMeet,
   spaceCorners,
   spaceForSize,
+  spaceSquares,
   key as squareKey,
   stepBlocked,
   stepCost,
@@ -311,7 +314,11 @@ export function encounterCombatant(
   const ready = c.expended.length
     ? { save_actions: base.save_actions.filter((a) => !c.expended.includes(a.name)) }
     : {};
-  const shadowy = shadowyForm(ctx, c, base.rules);
+  const shadowy = [
+    ...shadowyForm(ctx, c, base.rules),
+    ...(c.braced ?? []),
+    ...shelteredBy(ctx, encounter, c),
+  ];
   return withDodge(ctx, encounter, c, {
     ...base,
     ...ready,
@@ -329,6 +336,22 @@ export function encounterCombatant(
         }
       : {}),
   });
+}
+
+/** The Nature's Sanctuary of its side that a creature stands in, if any (SRD p. 46). */
+function shelterOf(ctx: EncounterContext, e: Encounter, c: EncounterCombatant): Zone | undefined {
+  if (!c.position || !e.zones.some((z) => z.shelters)) return undefined;
+  const own = spaceSquares(c.position, spaceOf(ctx, c)).map(squareKey);
+  return e.zones.find((z) => {
+    if (!z.shelters || !alliesOf(e, z.by, c)) return false;
+    const squares = zoneArea(e, ctx, z);
+    return !!squares && own.some((x) => squares.has(x));
+  });
+}
+/** "your allies gain the current Resistance of your Nature's Ward while there". */
+function shelteredBy(ctx: EncounterContext, e: Encounter, c: EncounterCombatant): string[] {
+  const shelter = shelterOf(ctx, e, c);
+  return shelter?.shelters?.resistance && shelter.by !== c.id ? [shelter.shelters.resistance] : [];
 }
 
 /** What the spell of a lasting area does. */
@@ -1414,8 +1437,12 @@ function run(
         const t = encounterCombatant(e, c.id, ctx);
         const instances = a.instances ?? [{ amount: a.amount ?? 0, type: a.damage_type ?? null }];
         const vitals = { hp: t.hp, temp: t.temp_hp, max: t.max_hp };
-        if (c.character !== null && before.rules.includes("merge_with_shadows"))
-          shadowy = shadowyForm(ctx, c, before.rules);
+        if (c.character !== null) {
+          huntersDefense(c, before, instances);
+          if (before.rules.includes("merge_with_shadows"))
+            shadowy = shadowyForm(ctx, c, before.rules);
+          shadowy = [...shadowy, ...(c.braced ?? []), ...shelteredBy(ctx, e, c)];
+        }
         const defenses = shadowy.length
           ? { ...t.defenses, resistances: [...(t.defenses.resistances ?? []), ...shadowy] }
           : t.defenses;
@@ -1487,7 +1514,11 @@ function run(
         }
       }
       const spell = concentrationOf(c);
-      if (dc !== null && spell) {
+      const hunts = c.character !== null && before.rules.includes("relentless_hunter");
+      if (dc !== null && spell && hunts && spell === "Hunter's Mark") {
+        // "Taking damage can't break your Concentration on Hunter's Mark" (Ranger, SRD p. 59).
+        notes.push(message("concentration.unbroken", { name: c.name, spell }));
+      } else if (dc !== null && spell) {
         // Extended Spell: "you have Advantage on any saving throw you make to maintain that
         // Concentration".
         const mode = c.extended_spell === spell ? "advantage" : "normal";
@@ -1508,6 +1539,29 @@ function run(
         }
       }
     }
+  };
+  /**
+   * Superior Hunter's Defense (SRD p. 61; our addition): "When you take damage, you can take a
+   * Reaction to give yourself Resistance to that damage and any other damage of the same type until
+   * the end of the current turn." Of several types, it is for the one it takes the most of.
+   */
+  const huntersDefense = (
+    c: EncounterCombatant,
+    view: Combatant,
+    instances: readonly { amount: number; type?: string | null }[],
+  ): void => {
+    if (!view.rules.includes("superior_hunters_defense") || !hasReaction(c) || view.hp < 1) return;
+    const safe = [...(view.defenses.resistances ?? []), ...(view.defenses.immunities ?? [])];
+    const [worst] = instances
+      .filter((d) => d.amount > 1 && d.type && !safe.includes(d.type) && !safe.includes("all"))
+      .sort((a, b) => b.amount - a.amount);
+    if (!worst?.type) return;
+    const told = { name: c.name, type: worst.type };
+    if (!decide(decision("hunters_defense", view, message("decision.hunters_defense", told), true)))
+      return;
+    c.used.reaction = true;
+    c.braced = [...(c.braced ?? []), worst.type];
+    notes.push(message("reaction.hunters_defense", told));
   };
   /**
    * SRD "Death Ward" (p. 122): "The first time the target would drop to 0 Hit Points before the
@@ -2335,6 +2389,12 @@ function run(
     }
     for (const x of e.combatants) {
       x.riders_used = [];
+      // What the Hunter's features remember of one turn.
+      delete x.horde;
+      delete x.attacked_ids;
+      delete x.prey;
+      delete x.hit_by;
+      delete x.braced;
       x.cast_this_turn = { slot: false, leveled: false, quickened: false };
     }
     // "Only once per turn": every creature's turn is a new one.
@@ -2861,6 +2921,8 @@ function run(
     else if (c.position && t.position && c.id !== t.id) {
       found = coverBetween(e, ctx, c, t);
     }
+    if ((!found || found.degree === "none") && shelterOf(ctx, e, t))
+      found = { degree: "half", by: "Nature's Sanctuary" };
     if (!found || found.degree === "none") return undefined;
     const cover = found.degree;
     if (relevant && cover !== "total") {
@@ -2984,7 +3046,8 @@ function run(
         );
       }
     }
-    const limit = spellTargetRange(spell, encounterCombatant(e, c.id, ctx).level);
+    const { level, rules } = encounterCombatant(e, c.id, ctx);
+    const limit = spellTargetRange(spell, level, rules.includes("far_cantrips"));
     if (limit === null) return;
     for (const t of targets) {
       const d = checkedFeet(c, t);
@@ -3191,6 +3254,18 @@ function run(
       modes.push(modeReason("advantage", outlinedReason(m)));
     }
     modes.push(...guardModes(c, t));
+    // Our additions, for the Ranger (SRD pp. 59 and 61).
+    if (
+      attacker.rules.includes("precise_hunter") &&
+      e.marks.some(
+        (m) => m.kind === "quarry" && m.by === c.id && m.on === t.id && m.label === "Hunter's Mark",
+      )
+    )
+      modes.push(modeReason("advantage", message("reason.precise_hunter")));
+    if (options.opportunity && target.rules.includes("escape_the_horde"))
+      modes.push(modeReason("disadvantage", message("reason.escape_the_horde")));
+    if (t.hit_by?.includes(c.id) && target.rules.includes("multiattack_defense"))
+      modes.push(modeReason("disadvantage", message("reason.multiattack_defense")));
     // Vicious Mockery: Disadvantage on c's next attack roll.
     const once = onceMarks(c);
     modes.push(...once.map((m) => onceReason(c, m)));
@@ -3255,6 +3330,12 @@ function run(
     }
     extendRage(c, t); // "Make an attack roll against an enemy" (SRD p. 28)
     if (current()?.id === c.id) c.attacked = true;
+    c.attacked_ids = [...(c.attacked_ids ?? []), t.id];
+    if (attacker.rules.includes("horde_breaker") && line?.weapon && current()?.id === c.id) {
+      const from = { attack: attackName, thrown: !!options.thrown, target: t.id };
+      c.horde = [...(c.horde ?? []), from];
+    }
+    if (hit.hit) t.hit_by = [...(t.hit_by ?? []), c.id];
     if (steady) c.steady = { advantage: false };
     if (hit.peerless_aim) c.aimed = true;
     if (options.brutal?.length) c.riders_used.push("brutal-strike");
@@ -3361,6 +3442,8 @@ function run(
         }
       }
       applyTo(t, [{ type: "damage", instances, critical: hit.critical_hit }]);
+      // Superior Hunter's Prey: "when you deal damage to a creature marked by your Hunter's Mark".
+      if (quarry.some((m) => m.label === "Hunter's Mark")) c.prey = t.id;
     }
     if (line?.mastery && options.mastery !== false) {
       applyMastery(c, t, attacker, line, hit, options.cleave ?? false);
@@ -4643,7 +4726,12 @@ function run(
           by: c.id,
           on: t.id,
           ends: null,
-          damage: { ...marking },
+          // Foe Slayer (Ranger, SRD p. 59; our addition): "a d10 rather than a d6".
+          damage:
+            spell.id === "hunters-mark" &&
+            encounterCombatant(e, c.id, ctx).rules.includes("foe_slayer")
+              ? { ...marking, dice: "1d10" }
+              : { ...marking },
         });
         notes.push(
           message("spell.mark", {
@@ -5708,6 +5796,12 @@ function run(
     const over = e.marks.filter((_, i) => !outcome.marks.includes(i));
     e.marks = outcome.marks.map((i) => e.marks[i] as SpellMark);
     modifiersEnd(over);
+    // Nature's Sanctuary lasts "until you have the Incapacitated condition or die".
+    for (const z of e.zones.filter((x) => x.shelters)) {
+      const by = e.combatants.find((x) => x.id === z.by);
+      if (!by || outOfFight(ctx, by) || conditionsOf(ctx, by).has("incapacitated"))
+        endZone(z, message("why.ended"));
+    }
     for (const z of outcome.zones) {
       const zone = e.zones.find((x) => x.id === z.id);
       if (zone) endZone(zone, sweepWhy(z.reason));
@@ -5943,11 +6037,12 @@ function run(
     t: EncounterCombatant,
     f: FeatureActionLine,
     to: GridPoint | undefined,
+    level: number | undefined,
   ): void => {
     if (f.while_active) c.extended = true; // "Take a Bonus Action to extend your Rage" (SRD p. 28)
     if (f.activates) applyTo(c, [{ type: "activate", key: f.activates }]);
     if (f.restores) {
-      const { key, up_to } = f.restores;
+      const { key, up_to, for_slot } = f.restores;
       const ref = characterRef(ctx, c);
       const use = computePlaySheet(ref.build, ref.state, ctx.catalog).play.uses.find(
         (u) => u.key === key,
@@ -5955,12 +6050,16 @@ function run(
       const spent = use?.spent ?? 0;
       const amount = up_to === null ? spent : Math.min(spent, up_to - ((use?.max ?? 0) - spent));
       if (amount <= 0) fail(message("refusal.nothing_to_restore", { feature: f.name }));
+      // Wild Resurgence and Evergreen Wild Shape: only with no uses left.
+      if (up_to !== null && for_slot && level === undefined)
+        fail(message("refusal.slot_level_needed", { feature: f.name }));
+      if (for_slot) play(c, { type: "spend_slot", level: level as number });
       play(c, { type: "restore_use", key, amount });
       notes.push(message("feature.restores", { name: c.name, amount, uses: use?.name ?? key }));
     }
     if (f.temp_hp) {
-      const part = [{ dice: f.temp_hp, bonus: 0, type: "healing" }];
-      const amount = rollDamage(part, { rng }).total;
+      const part = [{ dice: f.temp_hp.dice, bonus: f.temp_hp.bonus, type: "healing" }];
+      const amount = Math.max(f.temp_hp.min, rollDamage(part, { rng }).total);
       applyTo(c, [{ type: "set_temp_hp", amount }]);
       notes.push(message("feature.temp_hp", { name: c.name, amount }));
     }
@@ -5996,6 +6095,88 @@ function run(
       const label = MERGED;
       addEffects(c, ["invisible"], { source: c.id, label, concentration: false, ends: null });
     }
+    // Nature's Veil (Ranger, SRD p. 59; our addition): "until the end of your next turn".
+    if (f.veils) {
+      applyTo(c, [{ type: "add_condition", condition: "invisible" }]);
+      const ends = { at: "end" as const, of: c.id, count: 1, skip_current: current()?.id === c.id };
+      addEffects(c, ["invisible"], { source: c.id, label: f.name, concentration: false, ends });
+    }
+    if (f.spreads_mark) spreadMark(c, t, f);
+    if (f.shelters) shelter(c, f, to);
+  };
+  /**
+   * Superior Hunter's Prey (SRD p. 61; our addition): "Once per turn when you deal damage to a
+   * creature marked by your Hunter's Mark, you can also deal that spell's extra damage to a different
+   * creature that you can see within 30 feet of the first creature."
+   */
+  const spreadMark = (
+    c: EncounterCombatant,
+    t: EncounterCombatant,
+    f: FeatureActionLine,
+  ): void => {
+    const from = c.prey && e.combatants.find((x) => x.id === c.prey);
+    const mark = e.marks.find(
+      (m) => m.kind === "quarry" && m.by === c.id && m.label === "Hunter's Mark",
+    );
+    if (!from || !mark?.damage || c.riders_used.includes(f.key) || from.id === t.id) {
+      fail(message("refusal.no_prey", { name: c.name }));
+      return;
+    }
+    const d = feetApart(ctx, from, t);
+    if (d !== null && d > 30) {
+      const told = { other: t.name, d, feature: f.name, range: 30 };
+      refuse(message("refusal.feet_away_out_range_3", told));
+    }
+    if (!canSee(e, ctx, c, t))
+      refuse(message("refusal.cant_see_target", { name: c.name, target: t.name, what: f.name }));
+    delete c.prey;
+    c.riders_used.push(f.key);
+    notes.push(message("feature.spreads_mark", { feature: f.name, target: t.name, label: mark.label }));
+    const damage = [{ dice: mark.damage.dice, bonus: 0, type: mark.damage.type }];
+    const instances = rollDamage(damage, { rng }).parts.map((p) => ({ amount: p.total, type: p.type }));
+    applyTo(t, [{ type: "damage", instances }]);
+  };
+  /** Nature's Sanctuary (Circle of the Land, SRD p. 46; our addition). */
+  const shelter = (
+    c: EncounterCombatant,
+    f: FeatureActionLine,
+    to: GridPoint | undefined,
+  ): void => {
+    const at = to ?? fail(message("refusal.give_square_move_path"));
+    const { size, moves } = f.shelters as { size: number; moves: number };
+    const range = f.range ?? 120;
+    checkShelter(c, f.name, at, size, range);
+    const ref = characterRef(ctx, c);
+    const land = resolve(ref.build, ctx.catalog).sources.filter((x) => /#land=/.test(x.key));
+    for (const old of e.zones.filter((z) => z.shelters && z.by === c.id))
+      endZone(old, message("why.replaced"));
+    e.zones.push({
+      ...ZoneSchema.parse({
+        id: `zone-${e.next_effect++}`,
+        spell: "natures-sanctuary",
+        label: f.name,
+        by: c.id,
+        area: { shape: "cube", size, width: 5 },
+        point: { x: at.x, y: at.y },
+        save: null,
+        triggers: [],
+        ends: { at: "start", of: c.id, count: 10, skip_current: false },
+      }),
+      shelters: { resistance: land.flatMap((x) => x.grants.resistances)[0] ?? null, moves, range },
+    });
+    notes.push(message("feature.shelters", { name: f.name, x: at.x, y: at.y }));
+  };
+  const checkShelter = (
+    c: EncounterCombatant,
+    name: string,
+    at: GridPoint,
+    size: number,
+    range: number,
+  ): void => {
+    if (!c.position) return;
+    const d = gridDistance(at, size / 5, c.position, spaceOf(ctx, c));
+    if (d > range)
+      refuse(message("refusal.feet_away_out_range_2", { x: at.x, y: at.y, d, spell: name }));
   };
 
   // Daze (Devious Strikes): moving, an action and a Bonus Action used on its turn, counted.
@@ -6011,6 +6192,7 @@ function run(
   const upBefore = new Set(e.combatants.filter(standing).map((x) => x.id));
   const turnOf = current()?.id ?? null;
   const windows = e.combatants.filter((x) => x.deflected !== null).map((x) => x.id);
+  const preyBefore = e.combatants.flatMap(({ id, prey }) => (prey ? [{ id, prey }] : []));
   const usesBefore = turnOf ? turnUses(find(turnOf)) : 0;
   const spentBefore = new Map(
     e.combatants.map((x) => [x.id, { ...x.used, extra: x.extra_used === true }]),
@@ -7256,6 +7438,20 @@ function run(
         fail(message("refusal.doesnt_make_creature_save", { label: z.label }));
       if (action.id !== undefined) {
         const c = find(action.id);
+        if (z.shelters) {
+          // Nature's Sanctuary: "As a Bonus Action, you can move the Cube up to 60 feet to ground
+          // within 120 feet of yourself."
+          if (z.by !== c.id) fail(message("refusal.cant_move_zone", { label: z.label }));
+          const [a, b] = [z.point as GridPoint, action.point];
+          const far = 5 * Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+          if (far > z.shelters.moves)
+            refuse(message("refusal.zone_too_far", { label: z.label, feet: z.shelters.moves }));
+          checkShelter(c, z.label, b, z.area.size, z.shelters.range);
+          takeAction(c, `move ${z.label}`, true);
+          z.point = { ...b };
+          notes.push(message("zone.moves", { label: z.label, x: b.x, y: b.y }));
+          break;
+        }
         const spec = spellOf(ctx, z)?.zone;
         const along = spec?.moves_along;
         const feet = along ?? spec?.moves;
@@ -7391,6 +7587,26 @@ function run(
         if (from.target === t.id) fail(message("refusal.cleave_attack_against_second"));
         c.cleave = null;
         c.cleave_used = true;
+      } else if (action.horde) {
+        // Horde Breaker (Hunter, SRD p. 61; our addition): "Once on each of your turns when you make
+        // an attack with a weapon, you can make another attack with the same weapon against a
+        // different creature that is within 5 feet of the original target, that is within the
+        // weapon's range, and that you haven't attacked this turn."
+        onTurn(c, "attack");
+        const told = { name: c.name, attack: action.attack };
+        if (!attacker.rules.includes("horde_breaker"))
+          fail(message("refusal.no_horde_breaker", { name: c.name }));
+        const same = (c.horde ?? []).filter(
+          (x) => x.attack === action.attack && x.thrown === !!action.thrown,
+        );
+        if (!same.length || c.features_used.includes("horde-breaker"))
+          fail(message("refusal.no_horde", told));
+        const near = same.some((x) => {
+          const first = e.combatants.find((y) => y.id === x.target);
+          return first && first.id !== t.id && (feetApart(ctx, first, t) ?? 0) <= 5;
+        });
+        if (!near || c.attacked_ids?.includes(t.id)) fail(message("refusal.horde_target"));
+        c.features_used.push("horde-breaker");
       } else if (action.light_extra) {
         // SRD "Light": after attacking with a Light weapon in the Attack action, one extra attack
         // as a Bonus Action with a different Light weapon.
@@ -7664,6 +7880,11 @@ function run(
       const begun = c.used.action || c.used.bonus_action || c.attacked || c.moved > 0 || c.surged;
       if (f.turn_start && begun)
         refuse(message("refusal.turn_start_only", { name: c.name, feature: f.name }));
+      if (f.restores?.for_slot || (f.restores && f.uses === null && f.economy === "initiative")) {
+        const left = whole.play.uses.find((u) => u.key === f.restores?.key);
+        if (f.restores.up_to === 1 && left && left.spent < left.max)
+          fail(message("refusal.none_left_to_need", { feature: f.name }));
+      }
       if (f.steadies && c.moved > 0)
         refuse(message("refusal.steady_after_move", { name: c.name, feature: f.name }));
       if (f.teleports && !c.blinks)
@@ -7784,7 +8005,12 @@ function run(
       } else if (f.economy === "free") {
         // A redirect follows the reaction, on the attacker's turn; converting a spell slot needs
         // no action at all (Font of Magic).
-        if (!f.after_damage_reduced && f.slot_exchange?.direction !== "to_uses") {
+        // Superior Hunter's Prey is "once per turn", also after an Opportunity Attack.
+        if (
+          !f.after_damage_reduced &&
+          !f.spreads_mark &&
+          f.slot_exchange?.direction !== "to_uses"
+        ) {
           onTurn(c, `use ${f.name}`);
         }
         canAct(c);
@@ -7819,7 +8045,7 @@ function run(
       );
       play(c, { type: "use_feature", key: f.key, amount: action.amount, level: action.level });
       if (f.once_per_turn) c.features_used.push(f.key);
-      martialFeature(c, t, f, action.area?.point);
+      martialFeature(c, t, f, action.area?.point, action.level);
       // A spell cast through the feature, its uses spent instead of a slot (Wild Companion).
       if (f.cast) {
         const spell =
@@ -8042,7 +8268,20 @@ function run(
         what = "bonus_action";
       }
       // One spell slot per turn; Quickened Spell and level 1+ spells.
-      const slotted = c.character !== null && spell.level > 0 && !(released && releasing?.held);
+      const recovery = action.recovery === true;
+      if (recovery) {
+        // Natural Recovery (Circle of the Land, SRD p. 46; our addition): "one of the level 1+ spells
+        // that you have prepared from your Circle Spells feature without expending a spell slot".
+        const ref = c.character !== null ? characterRef(ctx, c) : null;
+        const sheet = ref && computePlaySheet(ref.build, ref.state, ctx.catalog);
+        const fits = sheet?.recovery_spells.includes(spell.id) && spell.level > 0;
+        const own = slot_level === undefined || slot_level === spell.level;
+        if (!fits || !own || action.pact)
+          fail(message("refusal.no_recovery", { name: c.name, spell: spell.name }));
+        play(c, { type: "use", key: "druid:natural-recovery-spell" });
+      }
+      const slotted =
+        c.character !== null && spell.level > 0 && !recovery && !(released && releasing?.held);
       const thisCast = { level: spell.level, slotted, quickened };
       if (!outside) {
         for (const why of castTurnRefusals(c.name, c.cast_this_turn, thisCast)) refuse(why);
@@ -8185,6 +8424,7 @@ function run(
         // A Critical Hit doubles a smite's extra damage, not a saving throw's.
         critical: spell.mechanics?.save ? undefined : smite?.critical,
         slot_level,
+        ...(recovery ? { no_slot: true } : {}),
         pact: action.pact,
         mode: action.mode,
         spellcasting,
@@ -8312,6 +8552,13 @@ function run(
   for (const id of windows) {
     const x = e.combatants.find((y) => y.id === id);
     if (x) x.deflected = null;
+  }
+  // So does the chance for Superior Hunter's Prey.
+  for (const { id, prey } of preyBefore) {
+    const x = e.combatants.find((y) => y.id === id);
+    if (x?.prey === prey && !x.riders_used.some((y) => y.endsWith(":superior-hunters-prey"))) {
+      if (action.type !== "attack" || !("id" in action) || action.id !== id) delete x.prey;
+    }
   }
   // Daze: on its turn, only one of moving, an action and a Bonus Action.
   const turnNow = turnOf ? e.combatants.find((x) => x.id === turnOf) : undefined;
@@ -8909,8 +9156,12 @@ export function spellRangeFeet(spell: SpellDef): number | null {
 }
 
 /** How far a spell's target can be: its range in feet, 5 for Touch, else `null` (unchecked). */
-export function spellTargetRange(spell: SpellDef, level: number): number | null {
-  const range = spell.range === "Touch" ? 5 : spellRangeFeet(spell);
+export function spellTargetRange(spell: SpellDef, level: number, far = false): number | null {
+  let range = spell.range === "Touch" ? 5 : spellRangeFeet(spell);
+  // Improved Elemental Fury (Druid, SRD p. 43; our addition): "When you cast a Druid cantrip with a
+  // range of 10 feet or greater, the spell's range increases by 300 feet."
+  if (far && range !== null && range >= 10 && spell.level === 0 && spell.lists.includes("druid"))
+    range += 300;
   // Spare the Dying: "The range doubles when you reach levels 5 …, 11 …, and 17".
   return range !== null && spell.mechanics?.range_doubles
     ? range * 2 ** (cantripTier(level) - 1)
@@ -8944,8 +9195,10 @@ function sensesOf(ctx: EncounterContext, c: EncounterCombatant): Senses {
   };
   if (c.monster !== null) return senses;
   const ref = characterRef(ctx, c);
-  const { darkvision, truesight } = computePlaySheet(ref.build, ref.state, ctx.catalog);
-  return { ...senses, darkvision, truesight };
+  const sheet = computePlaySheet(ref.build, ref.state, ctx.catalog);
+  const { darkvision, truesight } = sheet;
+  const blindsight = Math.max(senses.blindsight, sheet.blindsight);
+  return { blindsight, darkvision, truesight };
 }
 
 /**

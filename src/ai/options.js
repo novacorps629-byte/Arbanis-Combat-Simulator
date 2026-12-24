@@ -69,7 +69,8 @@ export function usesOf(scene, extras = []) {
   const uses = [];
   for (const entry of [...view.can, ...extras]) {
     const { does, kind } = entry;
-    if (does.extraAction || does.grants) continue;
+    // Another shape is weighed against all of a turn (wild.js).
+    if (does.extraAction || does.grants || does.shape) continue;
     if (does.parts) {
       const targets = shared(scene, entry);
       if (targets.length) uses.push({ entry, slot: slotOf(entry), targets, reach: 0 });

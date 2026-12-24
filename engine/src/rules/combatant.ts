@@ -171,6 +171,7 @@ export interface Decision {
     | "inspiration"
     | "legendary_resistance"
     | "uncanny_dodge"
+    | "hunters_defense"
     | "zone_force"
     | "indomitable"
     | "deflect_attacks"

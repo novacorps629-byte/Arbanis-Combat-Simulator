@@ -44,7 +44,7 @@ export function estimate(x, { round, cunning }) {
 }
 
 /** The damage to expect from a turn of attacks, whoever they are at. */
-const struck = ({ bonus, damage }, attacks) => clamp(0.05, (8 + bonus) / 20, 0.95) * damage * attacks;
+export const struck = ({ bonus, damage }, attacks) => clamp(0.05, (8 + bonus) / 20, 0.95) * damage * attacks;
 
 /** The best its own attacks do in a turn, or what someone of its level should do. */
 function ownPower(x) {
@@ -147,6 +147,8 @@ export function shareLost(damage, left, max) {
 /** What a creature will still do in the fight. */
 export const worth = (x) => x.power * TURNS;
 
+const isHarmless = (x) => !x.friend && x.shape?.source === 'polymorph' && x.looks !== null && x.looks <= 1;
+
 /** How much a profile wants this target, from about half to several times the usual. */
 export function wanted(scene, x) {
   const { profile, me, standing, friends } = scene;
@@ -173,6 +175,8 @@ export function wanted(scene, x) {
     if (fits[word]) factor += fits[word]() ? weight[i] ?? 0.25 : 0;
     else if (x.id === word || x.id.replace(/-\d+$/, '') === word) factor += 6;
   });
+  // Hurting a friend's Polymorph would only bring the enemy back. When nobody else is left, it has to.
+  if (cunning >= 0.25 && isHarmless(x) && !standing.every(isHarmless)) return 0.1;
   if (cunning >= 0.6 && x.concentrating) factor += 0.3;
   return Math.max(0.1, factor);
 }
@@ -184,6 +188,8 @@ const HOLDS = {
   'evil-eye': 0.35, 'heavy-limbs': 0.25, aloft: 0.6,
   // In the thick of Plant Growth, a creature hardly gets anywhere.
   mired: 0.25,
+  // Polymorph makes a harmless Beast of it, until that Beast's Hit Points are gone.
+  shaped: 1.3,
 };
 
 function conditionWorth(target, conditions, chance) {
@@ -241,12 +247,15 @@ export function price(scene, { level = 0, above = 0, limited = false, concentrat
 const CONSTRUCT = { damage: ['poison', 'psychic'], conditions: ['charmed', 'frightened', 'paralyzed', 'petrified', 'poisoned'] };
 const noticesKind = ({ profile }) => profile.cunning >= 0.25;
 /** Whether a creature is taken to be safe from what a save would do to it, by its kind. */
-export const looksImmune = (scene, does, { kind, friend }) =>
+export const looksImmune = (scene, does, { kind, friend, immuneTo }) =>
+  // Hunter's Lore tells for sure.
+  (!friend && immuneTo?.length > 0 && does.conditions?.length > 0 && does.conditions.every(({ condition }) => immuneTo.includes(condition))) ||
   !friend && noticesKind(scene) && Boolean(does.sleepless ? kind.startsWith('construct') || kind.startsWith('undead')
     : does.conditions?.length && kind.startsWith('construct') && does.conditions.every(({ condition }) => CONSTRUCT.conditions.includes(condition)));
 /** How much of the damage gets through, from what has been seen and what is known of its kind. */
 export function getsThrough(scene, { damage: { types } }, target) {
   const knows = (type) => target.shrugs?.includes(type) || (noticesKind(scene) && target.kind.startsWith('construct') && CONSTRUCT.damage.includes(type));
+  if (types.some((type) => target.weakTo?.includes(type))) return 2;
   return types.length > 0 && types.every(knows) ? 0.3 : 1;
 }
 
@@ -317,6 +326,11 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
     if (does.weaponBonus && !target.down) {
       const { damage = 0 } = bestWeapon(target) ?? {};
       sum += (priorities.kill / 3) * does.weaponBonus * (0.05 * damage + 0.6) * (damage ? target.attacksPerAction * TURNS : 0);
+    }
+    // Nature's Sanctuary: Half Cover.
+    if (does.shelters && !target.down) {
+      const guard = (target === me ? priorities.survive : priorities.protect * (0.5 + teamwork)) / 3;
+      sum += guard * modifierWorth(target, [{ ac: 2 }], dangerAt(scene, target, target.space) * 1.5);
     }
     // Shillelagh: what the better weapon adds to its turns.
     if (does.strike) sum += (priorities.kill / 3) * Math.max(0, struck(does.strike, target.attacksPerAction) - ownPower(target)) * TURNS * 0.8;

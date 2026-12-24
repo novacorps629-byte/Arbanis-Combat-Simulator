@@ -20,7 +20,7 @@ import { credit, describeAction } from '../log/events.js';
 import { abilitiesOf, cursersOf, effectOf, isReckless, kindOf, looksOf, ownPart } from './effects.js';
 import { isCharmedBy } from './senses.js';
 import { addTask, answer, ask, carryOn, doNext, lookAfter, question, wouldAsk } from './moments.js';
-import { addFeature, addMore, attackChoices, castWays, featureRefusal, cubesBeside, forcePoints, isHelpful } from './more-options.js';
+import { addFeature, addMore, recoverable, attackChoices, castWays, featureRefusal, cubesBeside, forcePoints, isHelpful } from './more-options.js';
 import { addNature, arrivalRefusal, offerNature, treeRefusal } from './nature.js';
 import { addBatters, addLifts, offerSpell } from './spell-options.js';
 import { addShapes, shapeOf, shapeRefusal } from './shapes.js';
@@ -36,6 +36,7 @@ import '../handlers/command.js';
 import '../handlers/knotted-cord.js';
 import { afterCritical } from '../handlers/critical-move.js';
 import '../handlers/free-moves.js';
+import '../handlers/hunters-prey.js';
 import '../handlers/monk.js';
 import '../handlers/retaliation.js';
 import { atInitiative } from '../handlers/initiative.js';
@@ -459,9 +460,9 @@ const isConscious = (state, c) => !isDown(state, c) && !viewOf(state, c.id).cond
 // The settings an option may carry, by type. The engine takes more, such as an attack's own
 // "mode", "cover" or "force", which would let a creature overrule the dice or the map.
 const ALLOWED = {
-  attack: ['target', 'attack', 'two_handed', 'riders', 'light_extra', 'cleave', 'granted', 'thrown', 'mastery', 'cunning', 'brutal', 'technique', 'force_damage'],
+  attack: ['target', 'attack', 'two_handed', 'riders', 'light_extra', 'cleave', 'granted', 'thrown', 'mastery', 'cunning', 'brutal', 'technique', 'force_damage', 'horde'],
   unarmed: ['target', 'option', 'shove', 'granted'],
-  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'form', 'except'],
+  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'form', 'except', 'recovery'],
   again: ['spell', 'area'],
   stride: ['from', 'to'],
   shift: ['form'],
@@ -776,7 +777,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     addBatters(state, me, { add, canPay });
     addShapes(state, me, { add, canPay });
     addNature(state, me, { add, canPay });
-    for (const entry of payable(listed.spells)) addAimed(entry, 'spell');
+    for (const entry of payable([...listed.spells, ...recoverable(state, me, listed.spells)])) addAimed(entry, 'spell');
     for (const entry of payable(listed.save_actions)) addAimed(entry, 'ability');
 
     /** A Dash with a Climb, Fly or Swim Speed, when that is more than its Speed (page 179). */
@@ -864,7 +865,7 @@ function listedFor(state, who) {
 
 const optionId = ({ kind, target, action }) =>
   [kind, NAMED_BY_TYPE.includes(action.type) ? action.type : action.attack ?? action.spell ?? action.feature ?? action.ability ?? action.item ?? action.shove ?? action.option ?? action.type,
-    ...['thrown', 'two_handed', 'light_extra', 'cleave', 'granted'].filter((key) => action[key]),
+    ...['thrown', 'two_handed', 'light_extra', 'cleave', 'horde', 'granted', 'recovery'].filter((key) => action[key]),
     action.wall && (action.wall.center ? `around-${squareName(action.wall.center)}` : ['straight', action.wall.side].filter(Boolean).join('-')), action.word, action.weapon, action.summon?.forms[0], action.condition, action.damage_type, action.zone, action.effect, action.via, action.level, action.speed, action.bonus_action && 'bonus', target].filter((part) => part !== undefined && part !== false).join(':');
 
 // --- taking an option ---------------------------------------------------------------------------
@@ -984,9 +985,9 @@ function emptyHands(state) {
 }
 
 /** The attack an action counts as for Multiattack: its name, or null for an Unarmed Strike. */
-function attackMade(state, { type, attack, id, granted, cleave, light_extra: light, opportunity, reaction }) {
+function attackMade(state, { type, attack, id, granted, cleave, horde, light_extra: light, opportunity, reaction }) {
   const me = memberOf(state, id);
-  if (!me || !blockOf(state, me) || opportunity || reaction || granted || cleave || light) return [];
+  if (!me || !blockOf(state, me) || opportunity || reaction || granted || cleave || horde || light) return [];
   return type === 'attack' || type === 'batter' ? [plain(attack)] : type === 'unarmed' ? [null] : [];
 }
 
@@ -1074,6 +1075,19 @@ function learn(state, events, action) {
  * anyone could see, and what the side has worked out from its own attacks, but never their HP,
  * AC, features or dice still to come.
  */
+/**
+ * Hunter's Lore (page 61): "While a creature is marked by your Hunter's Mark, you know whether that
+ * creature has any Immunities, Resistances, or Vulnerabilities", and what they are.
+ */
+function loreOf(state, side, c, learnt = UNKNOWN) {
+  const { encounter } = state;
+  const knows = (id) => memberOf(state, id)?.side === side && viewOf(state, id).rules?.includes('hunters_lore');
+  if (!encounter.marks.some(({ kind, on, by, label }) => kind === 'quarry' && on === c.id && label === "Hunter's Mark" && knows(by))) return {};
+  const { defenses, condition_immunities: immune } = viewOf(state, c.id);
+  const { resistances = [], immunities = [], vulnerabilities = [] } = defenses;
+  return { shrugs: [...new Set([...learnt.shrugs, ...resistances, ...immunities])], weakTo: [...vulnerabilities], immuneTo: [...immune] };
+}
+
 export function observe(state, side) {
   const { encounter } = state;
   if (!encounter.combatants.some((c) => c.side === side)) throw new Error(`There is no side called "${side}".`);
@@ -1112,7 +1126,7 @@ export function observe(state, side) {
     if (c.side === side) {
       return { ...shared, own: true, hp: view.hp, max: view.max_hp, temporary: view.temp_hp, ac: view.armor_class, hurtBy: state.hurtBy[c.id] ?? null, ...ownPart(state, c.id) };
     }
-    const known = state.learnt[side][c.id] ?? UNKNOWN;
+    const known = { ...(state.learnt[side][c.id] ?? UNKNOWN), ...loreOf(state, side, c, state.learnt[side][c.id]) };
     // Being Invisible from hiding would say more than the side knows.
     if (c.hidden !== null) shared.conditions = [];
     return { ...shared, own: false, seen: sees(c), ...known };

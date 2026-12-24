@@ -188,6 +188,17 @@ export const EncounterCombatantSchema = z.object({
     .default(null),
   /** Once-per-turn features used this turn. */
   features_used: z.array(z.string()).default([]),
+  // Our additions, for the Hunter (P25). Attacks with a weapon this turn, for Horde Breaker, and
+  // everyone it attacked; whom it has just hurt with Hunter's Mark (Superior Hunter's Prey, until
+  // the next action); who has hit it this turn (Multiattack Defense); what it resists until the
+  // turn ends (Superior Hunter's Defense).
+  horde: z
+    .array(z.object({ attack: z.string(), thrown: z.boolean(), target: z.string() }))
+    .optional(),
+  attacked_ids: z.array(z.string()).optional(),
+  prey: z.string().optional(),
+  hit_by: z.array(z.string()).optional(),
+  braced: z.array(z.string()).optional(),
   /**
    * Its square on a 5-foot grid (the top-left one, for a creature larger than Medium), or `null`
    * when positions aren't used: then the caller says what's within 5 feet or in range.
@@ -499,6 +510,11 @@ export const ZoneSchema = z.object({
   cover: z.enum(["three_quarters", "total"]).nullable().default(null),
   /** Feet of movement per foot moved in its squares (Wall of Thorns: 4). */
   cost: z.int().min(1).default(1),
+  /**
+   * The trees and vines of Nature's Sanctuary (our addition): Half Cover in it for its caster's
+   * side, and this Resistance for the caster's allies. `moves`: feet, for a Bonus Action.
+   */
+  shelters: z.object({ resistance: z.string().nullable(), moves: z.int(), range: z.int() }).optional(),
   /** Its plants part: none of its squares are Difficult Terrain (Speak with Plants; ours). */
   clears: z.boolean().optional(),
   /** Other creatures' Speed is halved in it (Spirit Guardians). */
@@ -558,6 +574,8 @@ export const PendingSchema = z.object({
     "inspiration",
     "legendary_resistance",
     "uncanny_dodge",
+    // Our addition: Resistance to the damage being taken (Superior Hunter's Defense).
+    "hunters_defense",
     "zone_force",
     "indomitable",
     "deflect_attacks",
@@ -873,6 +891,8 @@ const AttackActionSchema = z.object({
   opportunity: z.boolean().optional(),
   light_extra: z.boolean().optional(),
   cleave: z.boolean().optional(),
+  /** Horde Breaker's attack (our addition). */
+  horde: z.boolean().optional(),
   /** `false` leaves it out; another property takes its place with Tactical Master (our addition). */
   mastery: z.union([z.boolean(), z.enum(["push", "sap", "slow"])]).optional(),
   /** Empowered Strikes: Force damage instead of the Unarmed Strike's own (our addition). */
@@ -938,6 +958,8 @@ const CastActionSchema = z.object({
   cover: z.record(z.string(), z.enum(["half", "three_quarters", "total"])).optional(),
   slot_level: n.min(1).max(9).optional(),
   pact: z.boolean().optional(),
+  /** Our addition: with Natural Recovery, at its own level and without a slot. */
+  recovery: z.boolean().optional(),
   /** Our addition: squares its caster keeps out of its area (Plant Growth). */
   except: z.array(z.object({ x: n, y: n })).optional(),
   /**

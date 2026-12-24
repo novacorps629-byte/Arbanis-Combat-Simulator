@@ -105,9 +105,9 @@ const setHands = (state, who, hands) => {
 };
 
 /** Whether an attack is part of the Attack action, on its turn or readied. */
-function inAttackAction(state, who, { opportunity, granted, cleave, light_extra: light }, line) {
+function inAttackAction(state, who, { opportunity, granted, cleave, horde, light_extra: light }, line) {
   if (light) return line?.mastery === 'Nick' && !memberOf(state, who).nick_used;
-  return !opportunity && !granted && !cleave;
+  return !opportunity && !granted && !cleave && !horde;
 }
 
 /** The hands that don't hold a weapon: a Shield's, and one for each creature it has Grappled. */

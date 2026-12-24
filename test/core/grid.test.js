@@ -137,14 +137,38 @@ test('a flyer pays for neither climbing nor the rough ground below it, but does 
   assert.equal(cost(up('A1', 0), up('A1', 5)), 5);
 });
 
-test('a push stops where the ground rises, and furniture stops flyers, unless the settings differ', () => {
+test('D33: a push stops where the ground rises, unless the setting differs', () => {
   const [low, high] = ['B1', 'B2'].map((name) => at(name).position);
   const map = drawnMap('...\n.^~\n...');
   assert.equal(pushBlocked(createGrid(map), low, high), true);
   assert.equal(pushBlocked(createGrid(map, { settings: { 'push.uphill': 'moved' } }), low, high), false);
   assert.equal(pushBlocked(createGrid(map), high, low), false);
   assert.equal(drop(createGrid(map), high, low), 5);
-  const [from, to] = ['F3', 'F4'].map((name) => ({ ...at(name).position, altitude: 10 }));
-  assert.ok(stepBlocked(createGrid(forestRoad()), from, to));
-  assert.equal(stepBlocked(createGrid(forestRoad(), { settings: { 'barriers.flyOver': '10-feet' } }), from, to), null);
+});
+
+test('D34: a creature 10 feet up passes over the wagon, but nobody comes down into it', () => {
+  const up = (name, altitude) => ({ ...at(name).position, altitude });
+  const grid = createGrid(forestRoad());
+  assert.equal(stepBlocked(grid, up('F3', 10), up('F4', 10)), null);
+  assert.equal(stepBlocked(grid, up('F4', 10), up('F5', 10)), null);
+  assert.equal(stepBlocked(grid, up('E3', 10), up('F4', 10), 2), null, 'a Large one too, half over it');
+  assert.ok(stepBlocked(grid, up('F3', 5), up('F4', 5)));
+  assert.ok(stepBlocked(grid, up('F3', 5), up('F4', 10)), 'it has to be high enough before it crosses');
+  assert.match(stepBlocked(grid, up('F4', 10), up('F4', 5)), /stands on F4/);
+  assert.equal(stepBlocked(grid, up('F3', 10), up('F3', 5)), null, 'beside it is fine');
+  // Someone who falls onto it can get down again, and nobody can climb in.
+  assert.equal(stepBlocked(grid, up('F4', 0), up('F5', 0)), null);
+  assert.ok(stepBlocked(grid, up('F5', 0), up('F4', 0)));
+  assert.ok(stepBlocked(createGrid(forestRoad(), { settings: { 'barriers.flyOver': 'never' } }), up('F3', 10), up('F4', 10)));
+});
+
+test('D34: walls still stop flyers, and a room with a window is not furniture', () => {
+  const box = (last) => [[[1, 1], [3, 1]], [[3, 1], [3, 3]], [[3, 3], [1, 3]], [[1, 3], [1, 1], last]]
+    .map(([from, to, blocks]) => ({ from, to, blocks: blocks ?? ['move', 'sight'] }));
+  const grid = createGrid(drawnMap(open(4, 4), { walls: box(['move']) }));
+  const up = (name, altitude) => ({ ...at(name).position, altitude });
+  assert.ok(stepBlocked(grid, up('B1', 10), up('B2', 10)));
+  assert.equal(stepBlocked(grid, up('B2', 10), up('B2', 5)), null);
+  assert.equal(grid.furniture.size, 0);
+  assert.deepEqual([...createGrid(forestRoad()).furniture], ['5,3', '6,3']);
 });

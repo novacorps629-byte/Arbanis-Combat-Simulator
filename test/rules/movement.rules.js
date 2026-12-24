@@ -297,6 +297,13 @@ test('a flyer can go up, and is out of reach there', () => {
   assert.ok(!legalOptions(onTurnOf(fight(['bandit C3'], ['zombie H3']), 'bandit')).some((o) => o.altitude));
 });
 
+test('D34: a flyer goes over the wagon in Fight 5 and is not offered a landing in it', () => {
+  const state = onTurnOf(fight(['hawk F3'], ['zombie A8'], { map: 'forest-road-12x8' }), 'hawk');
+  assert.ok(has(state, 'move:F4:10-up') && has(state, 'move:F5'));
+  assert.ok(!has(state, 'move:F4') && !has(state, 'move:F4:5-up'));
+  assert.equal(at(take(state, 'move:F4:10-up').state, 'hawk'), 'F4');
+});
+
 test('Flyby provokes nothing in the air, and does on foot', () => {
   const state = onTurnOf(fight(['hippogriff C3'], ['zombie E3']), 'hippogriff');
   assert.equal(whoDecides(applyOption(state, along('hippogriff', 'B3^5', 'A3^5')).state), 'hippogriff');

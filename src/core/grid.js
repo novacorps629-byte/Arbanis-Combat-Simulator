@@ -17,8 +17,8 @@ const CHOICES = {
   'height.down': ['drop-5-feet', 'climb'], // stepping down 5 feet is free, or is climbing
   'walls.method': ['centres'], // Q15
   'barriers.cover': ['half', 'none', 'three-quarters'], // Q16
-  'barriers.flyOver': ['never', '10-feet'], // furniture and windows stop flyers too, or not
-  'push.uphill': ['blocked', 'moved'], // a push stops where the ground rises, or goes up it
+  'barriers.flyOver': ['10-feet', 'never'], // D34: how high up a creature passes over furniture
+  'push.uphill': ['blocked', 'moved'], // D33: a push stops where the ground rises, or goes up it
 };
 
 /** The settings in full: the suggested answers, with any changes given. */
@@ -131,7 +131,7 @@ export function createGrid(map, { doors = {}, clouds = [], settings = {} } = {})
   ];
   const curtains = walls.filter((w) => !blocks(w, 'move') && blocks(w, 'sight'));
 
-  return {
+  const grid = {
     settings: gridSettings(settings),
     width,
     height,
@@ -155,6 +155,43 @@ export function createGrid(map, { doors = {}, clouds = [], settings = {} } = {})
     murkEdges: edgesOf(new Set([...opaque, ...magicalDark])),
     smokeEdges: edgesOf(opaque),
   };
+  grid.furniture = furnitureSquares(grid);
+  return grid;
+}
+
+const isBarrier = (wall) => !wall.blocks.includes('sight');
+
+/** The squares that furniture stands on: those shut in by walls that stop only movement. */
+function furnitureSquares(grid) {
+  const furniture = new Set();
+  if (!grid.barriers.length) return furniture;
+  const sides = [[0, -1], [-1, 0], [1, 0], [0, 1]];
+  const seen = new Set();
+  for (let y = 0; y < grid.height; y++) {
+    for (let x = 0; x < grid.width; x++) {
+      if (seen.has(key(x, y)) || grid.wallSquares.has(key(x, y))) continue;
+      // Everything that can be walked to from here, and what stops it going further.
+      const area = [{ x, y }];
+      let shutIn = true;
+      seen.add(key(x, y));
+      for (const at of area) {
+        for (const [dx, dy] of sides) {
+          const next = { x: at.x + dx, y: at.y + dy };
+          const walls = wallsBetween(grid, at, next);
+          if (walls.length) {
+            shutIn &&= walls.every(isBarrier);
+          } else if (next.x < 0 || next.y < 0 || next.x >= grid.width || next.y >= grid.height || grid.wallSquares.has(key(next.x, next.y))) {
+            shutIn = false;
+          } else if (!seen.has(key(next.x, next.y))) {
+            seen.add(key(next.x, next.y));
+            area.push(next);
+          }
+        }
+      }
+      if (shutIn) for (const at of area) furniture.add(key(at.x, at.y));
+    }
+  }
+  return furniture;
 }
 
 /** The edges around a group of squares, without those between two of its squares. */
@@ -211,15 +248,14 @@ export function distance(grid, a, b) {
   return Math.max(flat, roundUpTo5(Math.abs(heightOf(grid, a) - heightOf(grid, b))));
 }
 
-/**
- * Whether a thin wall touches the line between the centres of two squares (Q15). `altitude` is how
- * far up a flyer is.
- */
-function thinWallBetween(grid, one, two, altitude = 0) {
-  const over = altitude >= 10 && grid.settings['barriers.flyOver'] === '10-feet';
+/** Whether a creature this many feet up passes over what stops only movement (D34). */
+const passesOver = (grid, altitude) => altitude >= 10 && grid.settings['barriers.flyOver'] === '10-feet';
+
+/** The thin walls that touch the line between the centres of two squares (D27). */
+function wallsBetween(grid, one, two) {
   const a = { x: one.x + 0.5, y: one.y + 0.5 };
   const b = { x: two.x + 0.5, y: two.y + 0.5 };
-  return grid.moveWalls.some((w) => segmentsMeet(a, b, w.from, w.to) && !(over && !w.blocks.includes('sight')));
+  return grid.moveWalls.filter((w) => segmentsMeet(a, b, w.from, w.to));
 }
 
 /** Why a creature can't be at a square, or null when it can. */
@@ -234,7 +270,7 @@ export function standBlocked(grid, position, size = 1, altitude = position.altit
   for (const { x, y } of size > 1 ? spaceSquares({ position, size }) : []) {
     for (const next of [{ x: x + 1, y }, { x, y: y + 1 }]) {
       if (next.x === position.x + size || next.y === position.y + size) continue;
-      if (thinWallBetween(grid, { x, y }, next, altitude)) return `a wall is between ${squareName({ x, y })} and ${squareName(next)}`;
+      if (wallsBetween(grid, { x, y }, next).some((w) => !(isBarrier(w) && passesOver(grid, altitude)))) return `a wall is between ${squareName({ x, y })} and ${squareName(next)}`;
     }
   }
   return null;
@@ -249,13 +285,19 @@ export function stepBlocked(grid, from, to, size = 1) {
   const dy = to.y - from.y;
   const blocked = standBlocked(grid, to, size);
   if (blocked) return blocked;
+  const up = to.altitude ?? 0;
+  const over = passesOver(grid, Math.min(from.altitude ?? 0, up));
+  const landing = spaceSquares({ position: to, size }).find(({ x, y }) => grid.furniture.has(key(x, y)));
+  if (landing && up < (from.altitude ?? 0) && !passesOver(grid, up)) return `something stands on ${squareName(landing)}`;
   for (const { x, y } of spaceSquares({ position: from, size })) {
     const next = { x: x + dx, y: y + dy };
     // "Diagonal movement can't cross the corner of a wall" (page 13).
     if (dx && dy && (grid.wallSquares.has(key(next.x, y)) || grid.wallSquares.has(key(x, next.y)))) {
       return `the way from ${squareName({ x, y })} to ${squareName(next)} cuts a wall's corner`;
     }
-    if (thinWallBetween(grid, { x, y }, next, Math.min(from.altitude ?? 0, to.altitude ?? 0))) {
+    // Someone who fell onto furniture can get off it again.
+    const passes = over || grid.furniture.has(key(x, y));
+    if (wallsBetween(grid, { x, y }, next).some((w) => !(isBarrier(w) && passes))) {
       return `a wall is between ${squareName({ x, y })} and ${squareName(next)}`;
     }
   }

@@ -106,6 +106,8 @@ export interface CastOptions {
   saveModesFor?: (target: number) => readonly ModeReason[];
   /** Targets (by index) that succeed on the save without a roll, and why (Sleep: Trance). */
   succeed?: ReadonlyMap<number, string>;
+  /** More damage when an attack roll hits `targets[target]` (Hunter's Mark; our addition). */
+  extraOnHit?: (target: number) => readonly DamagePart[];
   /** Targets (by index) that don't resist: no save, as if it failed (Levitate; our addition). */
   willing?: ReadonlySet<number>;
   /** Concentration already goes on for this spell (Spiritual Weapon's later attacks). */
@@ -257,6 +259,7 @@ export function castSpell(
     condition,
     saveModesFor,
     succeed,
+    extraOnHit,
     willing,
     keeps_concentration = false,
   }: CastOptions = {},
@@ -581,9 +584,10 @@ export function castSpell(
       const names = { attacker: caster.name, target: target.name, attack: spell.name };
       const result = { ...names, attack_bonus: bonus, target_ac: target.armor_class, ...attack };
       rng.note?.({ kind: "attack", by: caster.id, target: target.id, dice, result });
+      const more_on_hit = hit ? (extraOnHit?.(index) ?? []) : [];
       const rolled =
-        (hit || potent) && parts.length
-          ? rollDamage(partsFor(beam === 0), { critical: critical_hit, rng })
+        (hit || potent) && (parts.length || more_on_hit.length)
+          ? rollDamage([...partsFor(beam === 0), ...more_on_hit], { critical: critical_hit, rng })
           : null;
       let instances = rolled ? toInstances(rolled) : [];
       if (!hit) instances = instances.map((d) => ({ ...d, amount: Math.floor(d.amount / 2) }));

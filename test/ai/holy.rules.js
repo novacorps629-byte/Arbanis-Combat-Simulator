@@ -73,7 +73,7 @@ test('a Cleric ends a curse on a friend, and casts nothing without one', () => {
   const curse = (copy) => {
     copy.encounter.marks.push({ kind: 'modifier', label: 'Bestow Curse', by: 'ogre', on: 'fighter', ends: null, damage: null, modifier: { rolls: ['attack'], abilities: [], dice: null, bonus: 0, sign: 'add', mode: 'disadvantage', against: false, ac: 0, ac_min: null, speed: 0, curse: true } });
   };
-  const blessed = (change) => holding(position(cleric(5), ['E5', 'fighter G6'], ['ogre I6'], { spells, change, profile: { ...steady, spending: 0.9 } }), cleric(5), 'bless', ['fighter', cleric(5)]);
+  const blessed = (change) => holding(position(cleric(5), ['E5', 'fighter E6'], ['ogre H6'], { spells, change, profile: { ...steady, spending: 0.9 } }), cleric(5), 'bless', ['fighter', cleric(5)]);
   wants(blessed(curse), 'spell:remove-curse:fighter');
   wants(blessed(), 'spell:remove-curse', false);
 });

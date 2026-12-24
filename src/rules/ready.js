@@ -33,7 +33,7 @@ import { around, engineCheck, isDead, isDown, goesWith, memberOf, plain, targetR
 import { carriesShield } from './hands.js';
 import { addReaction, addTask, ask, doNext, wouldAsk } from './moments.js';
 import { castWays, cubesBeside, isHelpful } from './more-options.js';
-import { crosses, feetBetween, moveOptions, spaceOf, startMove, withPlace } from './movement.js';
+import { crosses, feetBetween, moveOptions, ridersFor, spaceOf, startMove, withPlace } from './movement.js';
 import { canReact, canSee, isHiddenFrom } from './senses.js';
 
 /** What a readied action may say. The rest is chosen at the trigger. */
@@ -165,8 +165,7 @@ function waysAt(state, who, action, target) {
     !targetRefusal(state, who, { ...action, ...change, reaction: true }) &&
     !engineCheck(state, { type: 'release', id: who, with: change }).length;
   if (action.type === 'attack' || action.type === 'unarmed') {
-    const change = { target };
-    return allowed(change) ? [{ change }] : [];
+    return allowed({ target }) ? [{ change: { target, ...withRiders(state, who, action, { target }) } }] : [];
   }
   const mechanics = action.type === 'cast' ? around(state).catalog.spells[action.spell].mechanics : null;
   const line = mechanics ?? viewOf(state, who).save_actions.find(({ name }) => name === action.ability);
@@ -187,6 +186,14 @@ function waysAt(state, who, action, target) {
   ];
   const area = places.find((place) => allowed({ targets: [], area: place }));
   return area ? [{ change: { targets: [], area } }] : [];
+}
+
+/** The extra damage a readied attack can have, for the engine's `with`. */
+function withRiders(state, who, action, change) {
+  if (action.type !== 'attack' || action.riders) return {};
+  const riders = ridersFor(state, who, change.attack ?? action.attack, (list) =>
+    !engineCheck(state, { type: 'release', id: who, with: { ...change, riders: list } }).length);
+  return riders.length ? { riders } : {};
 }
 
 /** Every way to take what is readied, the creature that set it off first. */
@@ -259,6 +266,7 @@ function attacksAfter(state, who, made) {
       const change = ways.find((way) =>
         !targetRefusal(state, who, { ...me.readied.action, ...way, reaction: true }) &&
         !engineCheck(state, { type: 'release', id: who, with: way }).length);
+      if (change) Object.assign(change, withRiders(state, who, me.readied.action, change));
       return change ? [{ id: `${x.id}:${attack}`, label: `Multiattack: ${attack}${change.thrown ? ' (thrown)' : ''} at ${x.name}`, target: x.id, change }] : [];
     }));
 }

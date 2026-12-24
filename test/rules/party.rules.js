@@ -248,6 +248,12 @@ test('Sacred Flame ignores Half and Three-Quarters Cover', () => {
   // His body does give Half Cover from what doesn't ignore it.
   const { events } = strike(scene(['thalion C3', 'halvard F3'], ['bandit H3'], 'thalion'), 'Longbow', 'bandit');
   assert.equal(only(events, 'attack')[0].cover.degree, 'half');
+  // The same for someone behind the wagon, which gives Three-Quarters Cover from an arrow.
+  const behind = (id) => scene([`${id} C4`], ['bandit H4'], id, undefined, { map: 'forest-road-12x8' });
+  const shot = strike(behind('thalion'), 'Longbow', 'bandit');
+  assert.equal(only(shot.events, 'attack')[0].cover.degree, 'three_quarters');
+  const [again] = only(take(withDice(behind('karzith'), [20, 10]), 'spell:sacred-flame:bandit').events, 'save');
+  assert.deepEqual(again.mods.map(({ value }) => value), [1]);
 });
 
 // --- features and items -----------------------------------------------------------------------------

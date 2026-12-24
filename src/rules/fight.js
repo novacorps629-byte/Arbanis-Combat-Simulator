@@ -32,6 +32,7 @@ import { fightSettings } from './settings.js';
 import { addReadied, describeTrigger, readyRefusal, releasedAction } from './ready.js';
 import { endTurn } from './turns.js';
 import '../handlers/command.js';
+import '../handlers/turn-undead.js';
 import '../handlers/knotted-cord.js';
 import { afterCritical } from '../handlers/critical-move.js';
 import '../handlers/free-moves.js';

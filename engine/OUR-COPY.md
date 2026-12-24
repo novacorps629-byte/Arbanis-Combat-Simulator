@@ -272,6 +272,17 @@ The code is in `src/models`, `src/rules/combatant.ts`, `src/rules/damage.ts`, `s
 
 These are in `src/services/encounter.ts`, `src/models/encounter.ts` and `src/rules/grid.ts`. `schemas/` is regenerated. The tests are in `test/rules/p05-corrections.rules.js`, outside the engine.
 
+### Corrections after the review of P07 (2026-12-24)
+
+- Divine Spark needs to see its target (p. 37). A feature can say so with the new field `needs_sight`.
+- A feature that takes an action can't be used with the action of Action Surge, because each of them is a Magic action (p. 48).
+- `last_hit` also says whether the hit was with a weapon, and it is gone as soon as its creature does anything else. So Ensnaring Strike follows a hit with a weapon and no Unarmed Strike (p. 128), and it and the smites come immediately after the hit. A hit on someone else's turn doesn't count on one's own.
+- The extra damage of Hunter's Mark and Hex also comes with an attack roll made with a spell (p. 141): `extraOnHit` in `castSpell`.
+- Magic Weapon can be cast on one of several identical weapons, such as Javelins. It counts for one weapon (pp. 146-147): that one is thrown first, and the bonus goes with it.
+- A `release` can add riders, such as Colossus Slayer, to a readied attack.
+
+These are in `src/services/encounter.ts`, `src/rules/casting.ts`, `src/rules/sheet.ts`, `src/models/` and `content/srd-5.2.1/classes/cleric.yaml`. `schemas/` and the bundled content are regenerated. The tests are in `test/rules/p07-corrections.rules.js`, outside the engine.
+
 ## Problems found in the engine, not fixed
 
 - Shield isn't offered against Magic Missile. No enemy in stage 1 casts it.
@@ -281,8 +292,6 @@ These are in `src/services/encounter.ts`, `src/models/encounter.ts` and `src/rul
 - Spells with `lasts` work only on characters, not on monsters.
 - Heroic Inspiration isn't offered for a Death Saving Throw, a check or a damage roll.
 - Arrows and other ammunition aren't counted down. The engine doesn't enforce the Loading rule or changing weapons between attacks. Our `src/rules/hands.js` does, for characters.
-- Magic Weapon on one of several identical weapons, such as Javelins, counts for all of them.
-
 - A monster can't have Exhaustion. Only characters can.
 - A few spells in stat blocks are only text, because the importer doesn't read "casts the _..._ spell" and some other wordings. The Cultist Fanatic's Spiritual Weapon is corrected in `content/srd/patches.json`. Still to do, none of them in stage 1: Cloaker, Cloud Giant (Misty Step), Dust Mephit, Ghost, Pit Fiend, Stone Golem, Succubus, Unicorn and the hags' Coven Magic.
 - The number of attacks in a Multiattack is wrong for a few creatures, none of them in stage 1. It adds up alternatives for the Barbed Devil, Clay Golem and Medusa, which is corrected in `content/srd/patches.json`. The Clay Golem has 2, because its Hasten is only text: when Hasten works, it needs 3 in the turns it uses it. It is missing for five more. The Oni and Vampire have theirs, 2, in the same file. The Dryad, Hydra and Mummy Lord are left to P29. For the Dryad and Mummy Lord that makes no difference, but the Hydra makes one attack instead of one for each head.

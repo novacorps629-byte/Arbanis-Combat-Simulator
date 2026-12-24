@@ -127,6 +127,7 @@ features:
       uses: channel-divinity
       target: other
       range: 30
+      needs_sight: true
       heal:
         dice: 1d8
         bonus: wis
@@ -140,6 +141,7 @@ features:
       uses: channel-divinity
       target: other
       range: 30
+      needs_sight: true
       save:
         ability: con
         dc_ability: spell

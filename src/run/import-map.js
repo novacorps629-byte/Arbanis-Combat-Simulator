@@ -7,18 +7,29 @@
 // Lights: range is in squares (confirmed from UVTT docs), converted to feet.
 // Difficult Terrain, cover and height are not recorded; the importer says so.
 // The picture is saved as its own file and never goes into the fight state or the log.
+// The picture already starts at map_origin, so its offset is [0, 0].
 
 import { createGrid, stepBlocked } from '../core/grid.js';
 import { checkMap } from './formats.js';
 
 const FEET_PER_SQUARE = 5;
 
-/** Turn a list of [x, y] points into line segments, origin subtracted. */
-function segments(points, origin) {
+/** Read a point that may be [x, y] or {x, y}. */
+function point(p) {
+  if (Array.isArray(p)) return { x: Number(p[0]), y: Number(p[1]) };
+  if (p && typeof p === 'object') return { x: Number(p.x), y: Number(p.y) };
+  return { x: 0, y: 0 };
+}
+
+/** Turn a list of points into line segments, origin subtracted, clamped to the map. */
+function segments(points, origin, size) {
   const segs = [];
+  const clamp = (n, max) => Math.max(0, Math.min(max, n));
   for (let i = 0; i < points.length - 1; i += 1) {
-    const from = [points[i][0] - origin.x, points[i][1] - origin.y];
-    const to = [points[i + 1][0] - origin.x, points[i + 1][1] - origin.y];
+    const a = point(points[i]);
+    const b = point(points[i + 1]);
+    const from = [clamp(a.x - origin.x, size[0]), clamp(a.y - origin.y, size[1])];
+    const to = [clamp(b.x - origin.x, size[0]), clamp(b.y - origin.y, size[1])];
     if (from[0] !== to[0] || from[1] !== to[1]) segs.push({ from, to });
   }
   return segs;
@@ -44,20 +55,28 @@ export function fromUvtt(uvtt, name, imageFile = `${name}.png`) {
   const doors = [];
 
   for (const line of uvtt.line_of_sight ?? []) {
-    for (const seg of segments(line, origin)) {
+    for (const seg of segments(line, origin, size)) {
       walls.push({ ...seg, blocks: ['move', 'sight'] });
     }
   }
   for (const line of uvtt.objects_line_of_sight ?? []) {
-    for (const seg of segments(line, origin)) {
+    for (const seg of segments(line, origin, size)) {
       walls.push({ ...seg, blocks: ['move'] });
     }
   }
   for (const portal of uvtt.portals ?? []) {
     const bounds = portal.bounds ?? [];
     if (bounds.length < 2) continue;
-    const from = [bounds[0].x - origin.x, bounds[0].y - origin.y];
-    const to = [bounds[1].x - origin.x, bounds[1].y - origin.y];
+    const a = point(bounds[0]);
+    const b = point(bounds[1]);
+    const from = [a.x - origin.x, a.y - origin.y];
+    const to = [b.x - origin.x, b.y - origin.y];
+    // Clamp portal ends too
+    from[0] = Math.max(0, Math.min(size[0], from[0]));
+    from[1] = Math.max(0, Math.min(size[1], from[1]));
+    to[0] = Math.max(0, Math.min(size[0], to[0]));
+    to[1] = Math.max(0, Math.min(size[1], to[1]));
+    if (from[0] === to[0] && from[1] === to[1]) continue;
     if (portal.closed === true) {
       doors.push({ from, to, state: 'closed' });
     } else {
@@ -67,8 +86,12 @@ export function fromUvtt(uvtt, name, imageFile = `${name}.png`) {
 
   const lights = (uvtt.lights ?? []).map((light) => {
     const rangeFeet = Math.round((light.range ?? 0) * FEET_PER_SQUARE);
+    const at = [
+      Math.max(0, Math.min(size[0], (light.position?.x ?? 0) - origin.x)),
+      Math.max(0, Math.min(size[1], (light.position?.y ?? 0) - origin.y)),
+    ];
     return {
-      at: [light.position.x - origin.x, light.position.y - origin.y],
+      at,
       bright: Math.round(rangeFeet / 2),
       dim: rangeFeet,
     };
@@ -88,7 +111,7 @@ export function fromUvtt(uvtt, name, imageFile = `${name}.png`) {
     picture: {
       file: imageFile,
       pixelsPerSquare: res.pixels_per_grid,
-      offset: [-(origin.x * res.pixels_per_grid), -(origin.y * res.pixels_per_grid)],
+      offset: [0, 0], // picture already starts at map_origin
     },
   };
 
@@ -99,7 +122,7 @@ export function fromUvtt(uvtt, name, imageFile = `${name}.png`) {
     map,
     notes: [
       'Universal VTT files do not record Difficult Terrain, cover or height. Add those by hand in the JSON until the marking page (P42) exists.',
-      'Light range is in squares; bright is half the range in feet, dim the full range.',
+      'Light range is in squares; bright is half the range in feet (a guess), dim the full range.',
     ],
   };
 }

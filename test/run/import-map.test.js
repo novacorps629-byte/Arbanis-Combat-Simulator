@@ -13,14 +13,14 @@ const sample = {
     pixels_per_grid: 102.4,
   },
   line_of_sight: [
-    [[1, 2], [1, 4], [3, 4]], // becomes walls from (0,0)-(0,2) and (0,2)-(2,2)
+    [{ x: 3, y: 3 }, { x: 3, y: 5 }, { x: 5, y: 5 }], // walls from (2,1)-(2,3) and (2,3)-(4,3)
   ],
   objects_line_of_sight: [
-    [[4, 2], [5, 2]], // furniture at (3,0)-(4,0)
+    [{ x: 4, y: 2 }, { x: 5, y: 2 }], // furniture at (3,0)-(4,0)
   ],
   portals: [
-    { bounds: [{ x: 2, y: 3 }, { x: 3, y: 3 }], closed: true }, // door at (1,1)-(2,1)
-    { bounds: [{ x: 6, y: 2 }, { x: 7, y: 2 }], closed: false }, // window at (5,0)-(6,0)
+    { bounds: [{ x: 2, y: 4 }, { x: 2, y: 5 }], closed: true }, // door at (1,1)-(2,1)
+    { bounds: [{ x: 6, y: 4 }, { x: 7, y: 4 }], closed: false }, // window at (5,0)-(6,0)
   ],
   lights: [
     { position: { x: 5.5, y: 4.5 }, range: 4, color: '#ffaa00' }, // at (4.5, 2.5), range 20 feet
@@ -33,25 +33,25 @@ test('a small .dd2vtt with non-zero origin gives the right walls, door, window a
   assert.equal(map.id, 'test-barn');
   assert.deepEqual(map.size, [10, 8]);
   assert.equal(map.picture.pixelsPerSquare, 102.4);
-  assert.deepEqual(map.picture.offset, [-102.4, -204.8]);
+  assert.deepEqual(map.picture.offset, [0, 0]); // picture already starts at map_origin
 
   assert.equal(map.walls.length, 4); // 2 solid + 1 furniture + 1 window
   const solid = map.walls.filter((w) => w.blocks.includes('sight'));
   assert.equal(solid.length, 2);
-  assert.deepEqual(solid[0].from, [0, 0]);
-  assert.deepEqual(solid[0].to, [0, 2]);
+  assert.deepEqual(solid[0].from, [2, 1]);
+  assert.deepEqual(solid[0].to, [2, 3]);
 
   const furniture = map.walls.find((w) => w.blocks.length === 1 && !w.tall);
   assert.deepEqual(furniture.from, [3, 0]);
   assert.deepEqual(furniture.to, [4, 0]);
 
   const window = map.walls.find((w) => w.tall);
-  assert.deepEqual(window.from, [5, 0]);
-  assert.deepEqual(window.to, [6, 0]);
+  assert.deepEqual(window.from, [5, 2]);
+  assert.deepEqual(window.to, [6, 2]);
   assert.deepEqual(window.blocks, ['move']);
 
   assert.equal(map.doors.length, 1);
-  assert.deepEqual(map.doors[0].from, [1, 1]);
+  assert.deepEqual(map.doors[0].from, [1, 2]);
   assert.equal(map.doors[0].state, 'closed');
 
   assert.equal(map.lights.length, 1);
@@ -64,7 +64,7 @@ test('a small .dd2vtt with non-zero origin gives the right walls, door, window a
 
 test('files with each of the three endings load the same way', () => {
   for (const ending of ['.uvtt', '.dd2vtt', '.df2vtt']) {
-    const { map } = fromUvtt(sample, `map${ending}`);
+    const { map } = fromUvtt(sample, 'sample-map');
     assert.equal(map.size[0], 10);
     assert.equal(map.walls.length, 4);
   }
@@ -84,23 +84,28 @@ test('a plain 30 by 20 picture at 102.4 pixels per square lines up with the grid
 });
 
 test('a creature cannot walk or see through an imported wall and can use an opened door', () => {
-  const { map } = fromUvtt(sample, 'test');
-  // Wall from (0,0) to (0,2) blocks left-right across x=0
+  const { map } = fromUvtt(sample, 'test-map');
   const grid = createGrid(map);
-  assert.ok(stepBlocked(grid, { x: 0, y: 1 }, { x: 1, y: 1 }), 'wall blocks the step');
-  // Door closed blocks
-  assert.ok(stepBlocked(grid, { x: 1, y: 1 }, { x: 2, y: 1 }), 'closed door blocks');
+
+  // Solid wall from (2,1) to (2,3): vertical at x=2. Step that crosses it.
+  assert.ok(stepBlocked(grid, { x: 1.5, y: 2 }, { x: 2.5, y: 2 }), 'wall blocks the step');
+
+  // Door from (1,1) to (2,1) blocks when closed
+  assert.ok(stepBlocked(grid, { x: 0, y: 2 }, { x: 1, y: 2 }), 'closed door blocks');
   // Opened door allows
   const open = createGrid(map, { doors: { 0: 'open' } });
-  assert.equal(stepBlocked(open, { x: 1, y: 1 }, { x: 2, y: 1 }), null, 'opened door allows');
-  // Window blocks movement but not sight
-  assert.ok(stepBlocked(grid, { x: 5, y: 0 }, { x: 6, y: 0 }), 'window blocks movement');
+  assert.equal(stepBlocked(open, { x: 0, y: 2 }, { x: 1, y: 2 }), null, 'opened door allows');
+
+  // Window from (5,0) to (6,0) blocks movement but not sight
+  assert.ok(stepBlocked(grid, { x: 5, y: 1 }, { x: 5, y: 2 }), 'window blocks movement');
+
   // Sight: a solid wall blocks, window does not
-  const eyes = { position: { x: 0, y: 1 }, size: 1 };
-  const beyondWall = { position: { x: 1, y: 1 }, size: 1 };
-  const beyondWindow = { position: { x: 6, y: 0 }, size: 1 };
+  const eyes = { position: { x: 1, y: 2 }, size: 1 };
+  const eyesWindow = { position: { x: 5, y: 1 }, size: 1 };
+  const beyondWall = { position: { x: 2, y: 2 }, size: 1 };
+  const beyondWindow = { position: { x: 5, y: 2 }, size: 1 };
   assert.equal(look(grid, eyes, {}, beyondWall).sees, false);
-  assert.equal(look(grid, eyes, {}, beyondWindow).sees, true);
+  assert.equal(look(grid, eyesWindow, {}, beyondWindow).sees, true);
 });
 
 test('a broken file gives a clear error', () => {

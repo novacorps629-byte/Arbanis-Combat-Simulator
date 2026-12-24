@@ -15,7 +15,7 @@ const COVER = { none: 0, half: 2, 'three-quarters': 5 };
 const slotOf = ({ cost }) => (cost === 'bonus_action' ? 'bonus' : cost === 'free' ? 'free' : 'main');
 
 /** Whether something only does good, so that it is for one's own side. */
-const isHelp = (does) => Boolean(does.heal || does.temporary || does.removes || does.weaponBonus || (does.roll === 'none' && does.modifiers?.length));
+const isHelp = (does) => Boolean(does.heal || does.temporary || does.removes || does.weaponBonus || does.hides || does.wards || does.revives || (does.roll === 'none' && does.modifiers?.length));
 
 /**
  * What other files add to the list, as uses like any other: a potion to drink or hand over, moving
@@ -77,7 +77,9 @@ export function usesOf(scene, extras = []) {
     const cost = price(scene, does);
     const attacks = kind === 'attack' && entry.cost === 'attack' ? me.attacksLeft || me.attacksPerAction : 1;
     const targets = [];
-    const consider = helps
+    const consider = does.revives ? scene.fallen.filter((x) => entry.ways?.has(x.id))
+      : does.dispels ? [...friends, ...foes].filter((x) => x.space && entry.ways?.has(x.id))
+      : helps
       ? friends.filter((x) => x.space && (!entry.ways || entry.ways.has(x.id)) && (entry.aim !== 'self' || x === me))
       : foes.filter((x) => !x.down || (kind === 'attack' && scene.profile.ruthless));
     for (const x of consider) {
@@ -86,7 +88,7 @@ export function usesOf(scene, extras = []) {
       const how = (mode) => worthOn(scene, fits, x, { mode, attacks });
       const rule = ruleWorth(scene, entry, x);
       const usual = how(0);
-      if (usual <= 0 && !(rule > 0 && (does.heal ? x.left < x.max : usual === 0 && !x.down))) continue;
+      if (usual <= 0 && (does.dispels || !(rule > 0 && (does.heal ? x.left < x.max : usual === 0 && !x.down)))) continue;
       const by = fits.roll === 'attack' ? [how(-1), usual, how(1)] : [usual, usual, usual];
       const chosen = chosenFor(scene, entry, x);
       targets.push({

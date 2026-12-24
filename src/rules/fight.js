@@ -21,6 +21,7 @@ import { abilitiesOf, cursersOf, effectOf, kindOf, looksOf, ownPart } from './ef
 import { isCharmedBy, isHiddenFrom } from './senses.js';
 import { addTask, answer, ask, carryOn, doNext, question, wouldAsk } from './moments.js';
 import { addFeature, addMore, castWays, cubesBeside, forcePoints, isHelpful } from './more-options.js';
+import { addBatters, addLifts, offerSpell } from './spell-options.js';
 import { feetBetween, moveOptions, quickActions, spaceOf, specialMoves, startMove } from './movement.js';
 import { carriesShield, dropWeapons, holdsWeapon, useWeapon } from './hands.js';
 import { fitsMultiattack, readMultiattack } from './multiattack.js';
@@ -303,6 +304,8 @@ export const context = (state, rng) => ({
     auto_death_saves: true,
     positions: 'required',
     redirect: state.settings['redirect.timing'],
+    counterspell: state.settings['counterspell.knows'],
+    dispel: state.settings['dispel.ends'],
     fear: state.settings['frightened.sight'],
     blindsight: state.settings['blindsight.blinded'],
     dash: state.settings['dash.special'],
@@ -438,7 +441,9 @@ const isConscious = (state, c) => !isDown(state, c) && !viewOf(state, c.id).cond
 const ALLOWED = {
   attack: ['target', 'attack', 'two_handed', 'riders', 'light_extra', 'cleave', 'granted', 'thrown', 'mastery', 'cunning', 'brutal', 'technique'],
   unarmed: ['target', 'option', 'shove', 'granted'],
-  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'unaffected', 'summon', 'weapon', 'word'],
+  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone'],
+  lift: ['spell', 'target', 'to'],
+  batter: ['zone', 'section', 'attack'],
   feature: null,
   save_action: ['ability', 'targets', 'area'],
   move: ['path', 'drags'],
@@ -508,14 +513,15 @@ function refusal(state, action) {
   const { shape } = mechanics?.area ?? {};
   const { point } = action.area ?? {};
   if (shape === 'cube' && point && !(Number.isInteger(point.x) && Number.isInteger(point.y))) return 'A Cube is placed by a square, not by a point inside one.';
-  return action.type === 'attack' || action.type === 'unarmed' ? multiattackRefusal(state, me, action) : null;
+  if (action.to && ![action.to.x, action.to.y, action.to.altitude ?? 0].every((n) => Number.isInteger(n))) return 'A place to go to needs whole numbers: "x", "y" and, in the air, "altitude".';
+  return ['attack', 'unarmed', 'batter'].includes(action.type) ? multiattackRefusal(state, me, action) : null;
 }
 
 /** Why a creature can't aim this at whom it is aimed at, or with what it holds, or null. */
 export function targetRefusal(state, who, action) {
   const me = memberOf(state, who);
-  const attacks = action.type === 'attack' || action.type === 'unarmed';
-  const { mechanics } = (action.type === 'cast' && around(state).catalog.spells[action.spell]) || {};
+  const attacks = ['attack', 'unarmed', 'batter'].includes(action.type);
+  const { mechanics } = (['cast', 'lift'].includes(action.type) && around(state).catalog.spells[action.spell]) || {};
   const harms = attacks || ['save_action', 'strike'].includes(action.type) || mechanics?.damage?.length > 0 || Boolean(mechanics?.save || mechanics?.attack || mechanics?.mark);
   for (const id of [action.target, ...(action.targets ?? [])]) {
     if (id === undefined) continue;
@@ -573,7 +579,7 @@ function leavingRefusal(state, me) {
 /** Multiattack: the attacks after the first must be ones its own text allows. */
 function multiattackRefusal(state, me, action) {
   if (me.monster === null || !me.attacks_left) return null;
-  const next = action.type === 'attack' ? plain(action.attack) : null;
+  const next = action.type !== 'unarmed' ? plain(action.attack) : null;
   if (goesWith(state, me, state.attacks, next)) return null;
   return `${me.name}'s Multiattack doesn't allow ${next ?? 'that'} after ${state.attacks.map((x) => x ?? 'an Unarmed Strike').join(' and ')}.`;
 }
@@ -674,14 +680,17 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
   if (isConscious(state, me)) {
     const listed = listedFor(state, who);
     const { economy } = listed;
+    // Haste's own action is for a few things only (page 139).
+    const { extra_action: extra } = economy;
     const canPay = {
       action: economy.action,
       bonus_action: economy.bonus_action,
-      attack: economy.action || economy.attacks_left > 0,
+      attack: economy.action || economy.attacks_left > 0 || extra.includes('attack'),
+      utilize: economy.action || extra.includes('utilize'),
       free: true,
       movement: true,
     };
-    const payable = (entries) => entries.filter(({ cost }) => canPay[cost]);
+    const payable = (entries) => entries.filter(({ cost, action }) => canPay[cost] || (cost === 'action' && extra.includes(action.type)));
     const name = (id) => memberOf(state, id).name;
     const canAimAt = (id) => {
       const x = memberOf(state, id);
@@ -716,7 +725,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
         add({ kind, cost, label: entry.label, action });
       }
     }
-    if (canPay.action) addDashes({}, 'action', '');
+    if (canPay.action || extra.includes('dash')) addDashes({}, 'action', '');
     if (canPay.bonus_action) {
       for (const type of quickActions(state, who)) {
         const label = `${capital(type)} as a Bonus Action`;
@@ -729,6 +738,8 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     }
     for (const entry of payable(listed.features)) addFeature(state, me, entry, { add, canAimAt });
     addMore(state, me, { add, canPay });
+    addLifts(state, me, { add, canPay });
+    addBatters(state, me, { add, canPay });
     for (const entry of payable(listed.spells)) addAimed(entry, 'spell');
     for (const entry of payable(listed.save_actions)) addAimed(entry, 'ability');
 
@@ -757,6 +768,8 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
           ...(Object.keys(choose).length ? { choose } : {}),
           action: { ...action, ...change },
         });
+      const special = (target, change, { way, choose = {}, does } = {}) => offer(target, change, { ...more, ...choose }, way, does);
+      if (kind === 'spell' && offerSpell(state, me, { action, targets }, special)) return;
       if (mechanics?.no_combat_effect) offer(undefined, { targets: [] }, {}, 'no combat effect');
       else if (mechanics?.force) {
         // Shown with its force beside each enemy it can attack at once.
@@ -816,7 +829,7 @@ function listedFor(state, who) {
 const optionId = ({ kind, target, action }) =>
   [kind, NAMED_BY_TYPE.includes(action.type) ? action.type : action.attack ?? action.spell ?? action.feature ?? action.ability ?? action.item ?? action.shove ?? action.option ?? action.type,
     ...['thrown', 'two_handed', 'light_extra', 'cleave', 'granted'].filter((key) => action[key]),
-    action.word, action.weapon, action.condition, action.damage_type, action.zone, action.effect, action.via, action.level, action.speed, action.bonus_action && 'bonus', target].filter((part) => part !== undefined && part !== false).join(':');
+    action.wall && (action.wall.center ? `around-${squareName(action.wall.center)}` : ['straight', action.wall.side].filter(Boolean).join('-')), action.word, action.weapon, action.condition, action.damage_type, action.zone, action.effect, action.via, action.level, action.speed, action.bonus_action && 'bonus', target].filter((part) => part !== undefined && part !== false).join(':');
 
 // --- taking an option ---------------------------------------------------------------------------
 
@@ -894,7 +907,7 @@ function workOn(from) {
     events.push(...done.events);
     if (encounter.pending) return;
     // And to an attack or a spell, once all of it is done.
-    const attacks = ['attack', 'unarmed'].includes(started.type) || done.events.some(({ type, who }) => type === 'attack' && who === started.id);
+    const attacks = ['attack', 'unarmed', 'batter'].includes(started.type) || done.events.some(({ type, who }) => type === 'attack' && who === started.id);
     const acted = { kind: 'acted', who: started.id, attacks, casts: started.type === 'cast' };
     if ((attacks || acted.casts) && wouldAsk(state, acted)) ask(work, acted, { kind: 'after-acting' });
     // Someone may react to a creature falling to 0 Hit Points before the fight is called over.
@@ -929,7 +942,7 @@ function emptyHands(state) {
 /** The attack an action counts as for Multiattack: its name, or null for an Unarmed Strike. */
 function attackMade(state, { type, attack, id, granted, cleave, light_extra: light, opportunity, reaction }) {
   if (memberOf(state, id)?.monster == null || opportunity || reaction || granted || cleave || light) return [];
-  return type === 'attack' ? [plain(attack)] : type === 'unarmed' ? [null] : [];
+  return type === 'attack' || type === 'batter' ? [plain(attack)] : type === 'unarmed' ? [null] : [];
 }
 
 // --- the end ------------------------------------------------------------------------------------

@@ -218,6 +218,9 @@
             "minimum": 0,
             "maximum": 9007199254740991
           },
+          "expires": {
+            "type": "boolean"
+          },
           "notes": {
             "default": "",
             "type": "string"

@@ -37,6 +37,10 @@ const SETTINGS = {
   'opportunity.reach': { value: 'longest', isRight: (value) => ['longest', 'each'].includes(value) },
   // D22: a witch's familiar acts right after her, or on its own Initiative.
   'familiar.initiative': { value: 'after_witch', isRight: (value) => ['after_witch', 'own'].includes(value) },
+  // Q46: whether someone who could cast Counterspell knows which spell it would stop.
+  'counterspell.knows': { value: 'unknown', isRight: (value) => ['unknown', 'known'].includes(value) },
+  // Q47: whether Dispel Magic ends a spell on its target alone, or on everyone it is on.
+  'dispel.ends': { value: 'target', isRight: (value) => ['target', 'everywhere'].includes(value) },
   // D38: whether the tactics can tell roughly how dangerous an enemy is by looking at it.
   'tactics.looks': { value: 'rough', isRight: (value) => ['rough', 'nothing'].includes(value) },
   // D9: a run of at most this many fights looks ahead, and a larger one uses the fast tactics.

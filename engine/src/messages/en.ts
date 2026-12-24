@@ -973,6 +973,8 @@ export const MESSAGES_EN = {
   "option.known_from": "already known from {source}",
   "option.proficient_from": "already proficient from {source}",
   // Build validation issues (`Issue.detail`).
+  "issue.form": "{name} isn't a form that a level {level} Druid can take with Wild Shape",
+  "issue.forms_many": "A level {level} Druid knows {count} forms for Wild Shape",
   "issue.pack_missing": "Needs content pack '{pack}', which isn't loaded",
   "issue.choose_first": "Choose your {missing} first",
   "issue.unsupported": "{name}: {text}",

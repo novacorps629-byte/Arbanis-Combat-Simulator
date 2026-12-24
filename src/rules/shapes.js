@@ -55,6 +55,13 @@ const powerOf = (form) => {
   return attacks * Math.max(0, ...strikes.map(({ bonus, damage }) => (Math.min(19, 8 + bonus) / 20) * damage));
 };
 
+/** The forms a Druid of this level does best to know: those that fight well on land, the strongest first. */
+export const bestForms = (catalog, level) => Object.values(catalog.monsters)
+  .filter((form) => engine.formProblem(catalog, form.id, level) === null && (form.speed.walk ?? 0) >= 30)
+  .sort((a, b) => powerOf(b) * (10 + b.armor_class) - powerOf(a) * (10 + a.armor_class) || (a.id < b.id ? -1 : 1))
+  .slice(0, engine.formsKnown(level))
+  .map(({ id }) => id);
+
 /** Wild Shape: each form it knows, and its own again. */
 export function addShapes(state, me, { add, canPay }) {
   if (!canPay.bonus_action || me.character === null) return;

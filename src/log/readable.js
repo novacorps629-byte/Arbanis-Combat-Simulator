@@ -134,7 +134,8 @@ export function readableLog(events) {
     'unexplained-dice': (e) => `also rolled ${listing(e.dice)}, and the engine didn't say why`,
   };
 
-  const starts = events.filter(({ type }) => type === 'initiative');
+  // Whoever is called in the middle of a fight rolls later, in its round.
+  const starts = events.filter(({ type, round }) => type === 'initiative' && !round);
   if (starts.length) lines.push(`- Initiative: ${starts.map((e) => tell.initiative(e)).join('; ')}.`);
   const early = events.filter(({ type, round: when }) => when === 0 && type === 'action');
   if (early.length) lines.push(`- Before the fight: ${early.map((e) => tell.action(e, null)).join('; ')}.`);

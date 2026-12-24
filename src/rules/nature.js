@@ -81,6 +81,10 @@ addTask('arrives', (work, { by, spell, to }) => {
     if (!at) continue;
     work.act({ type: 'place', id, x: at.x, y: at.y });
     work.events.push({ type: 'arrives', who: id, creature: introduce(work.state, memberOf(work.state, id)) });
+    // A familiar "rolls its own Initiative and acts on its own turn" (page 134).
+    if (summon.turn !== 'own') continue;
+    work.act({ type: 'roll_initiative', ids: [id] });
+    work.events.push({ type: 'order', order: [...work.state.encounter.order] });
   }
 });
 
@@ -246,7 +250,7 @@ export function addNature(state, me, { add, canPay }) {
     const { again, strides, heats_metal: metal } = spell.mechanics;
     if (strides) addStrides(state, me, { spell, feet: strides }, add);
     if (!again || !canPay[again.economy]) continue;
-    const does = { ...effectOf(state, { type: 'cast', id: me.id, spell: spell.id, slot_level: kept.slot_level }), level: 0, above: 0, concentration: false };
+    const does = { ...effectOf(state, { type: 'cast', id: me.id, spell: spell.id, slot_level: kept.slot_level }), level: 0, above: 0, concentration: false, keeps: undefined };
     const option = (x, more, change = {}) => ({
       id: `spell:again:${spell.id}:${x.id}`, kind: 'spell', cost: again.economy, label: `${label} again at ${x.name}`, target: x.id, ...more,
       action: { type: 'again', id: me.id, spell: spell.id, ...change },

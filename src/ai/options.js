@@ -27,9 +27,11 @@ const isHelp = (does) => Boolean(does.heal || does.temporary || does.removes || 
 export function extrasOf({ view, me }, options) {
   const extras = new Map();
   for (const option of options) {
-    const { id: name, kind, does, cost, target = me.id, action, label } = option;
+    const { id: name, kind, does, cost, action, label } = option;
+    // What says itself whom it catches (`parts`) is an entry of its own for each place.
+    const target = does?.parts ? me.id : option.target ?? me.id;
     if (!does || does.stabilizes || view.can.some(({ id }) => name.startsWith(id))) continue;
-    const id = option.target ? name.slice(0, -target.length - 1) : name;
+    const id = option.target && !does.parts ? name.slice(0, -target.length - 1) : name;
     if (!extras.has(id)) extras.set(id, { id, kind, cost, label, aim: 'creature', does, action, ways: new Map() });
     extras.get(id).ways.set(target, option);
   }

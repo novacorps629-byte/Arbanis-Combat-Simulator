@@ -400,6 +400,8 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
     expected = full(does.damage) * (chance + (does.half ? (1 - chance) / 2 : 0));
   } else expected = full(does.damage);
   expected *= attacks * (does.times ?? 1) * dulls;
+  // Call Lightning, Heat Metal, Conjure Animals: again on later turns, instead of an attack or with it.
+  if (does.keeps) expected += 0.6 * (TURNS - 1) * (does.keeps === 'action' ? Math.max(0, expected - me.power) : expected);
 
   const { left, max } = target;
   let sum = (priorities.kill / 3) * shareLost(expected, left, max) * worth(target);

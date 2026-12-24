@@ -254,6 +254,14 @@ function carryOut(board, dice, me, { use, target, targets, caught }) {
     if (me.concentrates) letGo(board, me.id);
     me.concentrates = true;
   }
+  if (does.keeps && !me.keeps) {
+    // What it does again on later turns: instead of its attacks, or as well (Call Lightning, Heat Metal).
+    const usual = does.roll === 'none' ? 1 : does.half ? 0.75 : 0.5;
+    const again = (usual * (does.damage.dice + does.damage.flat)) / 0.65;
+    const own = me.attacks * me.damage;
+    me.keeps = true;
+    if (does.keeps === 'free' || again > own) Object.assign(me, { attacks: 1, damage: again + (does.keeps === 'free' ? own : 0) });
+  }
   const by = does.concentration ? me.id : null;
   const ids = caught ?? (targets?.length ? targets : [target.x.id]);
   const aimed = ids.map((id) => board.pieces[board.at.get(id)]).filter(Boolean);

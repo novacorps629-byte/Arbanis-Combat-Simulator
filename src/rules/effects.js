@@ -176,6 +176,7 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via }) {
     level,
     ...(above ? { above } : {}),
     concentration: spell.concentration,
+    ...(m.again || m.zone?.moves_along || m.quick ? { keeps: m.again?.economy === 'action' ? 'action' : 'free' } : {}),
     sight: /you can see/.test(spell.description),
     ...(heal ? { heal } : {}),
     ...(temporary ? { temporary } : {}),

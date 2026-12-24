@@ -58,9 +58,9 @@ export function wildSteps(scene, { options, elsewhere, acted }) {
   const left = Math.max(0, ...view.can.filter(({ kind }) => kind === 'spell').map(({ does }) => does.level ?? 0));
   if (!acted && !me.shape) {
     const trades = options.filter(({ action }) => action.feature === 'druid:nature-magician').sort((a, b) => b.action.level - a.action.level);
-    if (trades.length && left < Math.min(5, trades[0].action.level)) steps.push({ first: true, value: 1, option: trades[0], why: 'for one more strong spell' });
+    if (trades.length && left < Math.min(5, trades[0].action.level)) steps.push({ first: true, value: 1, option: trades[0], why: 'to have one more strong spell' });
     const small = options.find(({ action }) => action.feature === 'druid:wild-resurgence-slot');
-    if (small && left === 0) steps.push({ first: true, value: 0.5, option: small, why: 'for one more spell' });
+    if (small && left === 0) steps.push({ first: true, value: 0.5, option: small, why: 'to have one more spell' });
   }
   return steps;
 }

@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyOption, legalOptions, observe, resourcesOf, viewOf } from '../../src/rules/fight.js';
+import { applyOption, createFight, legalOptions, observe, resourcesOf, viewOf } from '../../src/rules/fight.js';
 import { afterFight, shortRest } from '../../src/rules/rest.js';
 import { calmly, changed, content, endTurn, fight, onTurnOf, strike, withDice } from './arena.js';
 import { hero } from './heroes.js';
@@ -81,6 +81,11 @@ test('Archdruid: a use of Wild Shape with Initiative, and uses traded for one sl
   assert.equal(left(traded, who, WILD), max - 2);
   assert.equal(left(traded, who, 'spell_slot:4'), left(state, who, 'spell_slot:4'));
   assert.ok(!ids(traded).some((id) => id.startsWith('feature:druid:nature-magician')), 'until a Long Rest');
+  // "Whenever you roll Initiative and have no uses of Wild Shape left, you regain one expended use of it."
+  const setup = { id: 'test', map: 'open-field-20x12', sides: [{ name: 'left', members: [{ use: who, at: 'C3' }] }, { name: 'right', members: [{ use: 'ogre', at: 'M9' }] }] };
+  const begin = (used) => createFight(setup, content, 1, {}, { [who]: { ...state.characters[who].state, uses_spent: { 'druid:wild-shape': used } } });
+  assert.equal(left(begin(max), who, WILD), 1);
+  assert.equal(left(begin(max - 1), who, WILD), 1, 'only when none is left');
 });
 
 test('Natural Recovery: a Circle Spell without a slot, and slots back in a Short Rest', () => {

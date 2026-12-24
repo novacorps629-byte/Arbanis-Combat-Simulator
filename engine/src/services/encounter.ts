@@ -66,6 +66,7 @@ import {
 } from "../rules/casting";
 import {
   type AttackResult,
+  armorModes,
   attackMode,
   type BeforeReaction,
   type CheckResult,
@@ -6777,6 +6778,7 @@ function run(
           if (view.advantages.includes("initiative")) {
             reasons.push(modeReason("advantage", message("reason.features", { name: c.name })));
           }
+          reasons.push(...armorModes(view, "dex"));
           if (surprised.has(c.id)) {
             reasons.push(modeReason("disadvantage", message("reason.surprised")));
           }

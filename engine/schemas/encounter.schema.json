@@ -361,6 +361,9 @@
               "type": "string"
             }
           },
+          "attacked": {
+            "type": "boolean"
+          },
           "last_hit": {
             "default": null,
             "anyOf": [
@@ -888,6 +891,13 @@
                               },
                               "creature_type": {
                                 "type": "string"
+                              },
+                              "turn": {
+                                "type": "string",
+                                "enum": [
+                                  "after_caster",
+                                  "own"
+                                ]
                               }
                             }
                           }
@@ -1294,6 +1304,9 @@
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991
+                  },
+                  "too_soon": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -1499,7 +1512,9 @@
               "outlined",
               "dazed",
               "modifier",
-              "commanded"
+              "commanded",
+              "curse_resisted",
+              "fated"
             ]
           },
           "word": {
@@ -3463,6 +3478,28 @@
             },
             "target": {
               "type": "string"
+            },
+            "area": {
+              "type": "object",
+              "properties": {
+                "point": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "number",
+                      "multipleOf": 0.5
+                    },
+                    "y": {
+                      "type": "number",
+                      "multipleOf": 0.5
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y"
+                  ]
+                }
+              }
             }
           },
           "required": [
@@ -4159,6 +4196,13 @@
                         },
                         "creature_type": {
                           "type": "string"
+                        },
+                        "turn": {
+                          "type": "string",
+                          "enum": [
+                            "after_caster",
+                            "own"
+                          ]
                         }
                       }
                     }
@@ -4845,8 +4889,18 @@
                 },
                 "creature_type": {
                   "type": "string"
+                },
+                "turn": {
+                  "type": "string",
+                  "enum": [
+                    "after_caster",
+                    "own"
+                  ]
                 }
               }
+            },
+            "fate": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -5200,6 +5254,13 @@
                 },
                 "creature_type": {
                   "type": "string"
+                },
+                "turn": {
+                  "type": "string",
+                  "enum": [
+                    "after_caster",
+                    "own"
+                  ]
                 }
               }
             }

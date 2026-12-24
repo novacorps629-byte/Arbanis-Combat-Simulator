@@ -1,0 +1,9 @@
+{
+  "id": "evil-eye",
+  "name": "cursed with Evil Eye",
+  "source": "arbanis",
+  "description": "A witch's curse. The first attack roll the creature makes on each of its turns has Disadvantage (D23 in Rulings).",
+  "attack_rolls": "disadvantage",
+  "first_attack_only": true,
+  "curse": true
+}

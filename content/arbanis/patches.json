@@ -180,5 +180,197 @@
         ]
       }
     }
+  },
+  {
+    "target": "spells/chill-touch",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/poison-spray",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/spare-the-dying",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/vicious-mockery",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/animal-friendship",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/bane",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/charm-person",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/command",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/disguise-self",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/dissonant-whispers",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/entangle",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/expeditious-retreat",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/faerie-fire",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/fog-cloud",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/grease",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/hideous-laughter",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/inflict-wounds",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/sleep",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/speak-with-animals",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/blindness-deafness",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/calm-emotions",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/darkness",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/detect-thoughts",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/enthrall",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/hold-person",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/invisibility",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/moonbeam",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/pass-without-trace",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/phantasmal-force",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/ray-of-enfeeblement",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/spike-growth",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/web",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
   }
 ]

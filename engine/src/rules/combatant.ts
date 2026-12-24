@@ -883,6 +883,8 @@ export interface AttackOptions {
    * against the target". The higher counts.
    */
   savage?: boolean;
+  /** The target is under a curse the attack hunts, so parts with `when: cursed` count. */
+  cursed?: boolean;
 }
 
 /**
@@ -1188,7 +1190,7 @@ export function makeAttack(
   else if (cleave && line.cleave_damage_parts) base_parts = line.cleave_damage_parts;
   else if (two_handed && line.two_handed_damage_parts) base_parts = line.two_handed_damage_parts;
   const parts = [...base_parts, ...extra].filter(
-    (p) => p.when !== "advantage" || roll.mode === "advantage",
+    (p) => !p.when || (p.when === "cursed" ? options.cursed : roll.mode === "advantage"),
   );
   const damage = options.savage
     ? rollDamageTwice(parts, base_parts.length, { critical: critical_hit, rng })
@@ -1894,6 +1896,7 @@ export function combatantFromMonster(
         notes,
         reach: a.kind === "ranged" ? null : (a.reach ?? 5),
         range: parseRange(a.range),
+        ...(a.hunts_cursed ? { hunts_cursed: true } : {}),
       },
     ];
   });

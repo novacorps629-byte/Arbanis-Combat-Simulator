@@ -24,6 +24,7 @@ export const TARGETS = {
   'last-attacker': 'whoever hurt it last',
   spellcaster: 'whoever has been seen casting, or is concentrating',
   'same-as-allies': 'whoever its allies stand next to',
+  cursed: "whoever is under a witch's curse",
 };
 
 /** When a rule holds. The ones about an ally also say who the rule is for. */

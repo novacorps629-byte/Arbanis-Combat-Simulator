@@ -17,15 +17,17 @@ import { engineGrid } from '../core/engine-grid.js';
 import { createGrid, key, parseSquare, segmentsMeet, spaceForSize, squareName } from '../core/grid.js';
 import { createStreams, rollDie } from '../core/rng.js';
 import { describeAction } from '../log/events.js';
-import { abilitiesOf, effectOf, kindOf, looksOf, ownPart } from './effects.js';
+import { abilitiesOf, cursersOf, effectOf, kindOf, looksOf, ownPart } from './effects.js';
 import { addTask, answer, ask, carryOn, doNext, question, wouldAsk } from './moments.js';
 import { addFeature, addMore, castWays, forcePoints, isHelpful } from './more-options.js';
 import { moveOptions, quickActions, startMove } from './movement.js';
 import { holdsWeapon, useWeapon } from './hands.js';
 import { fitsMultiattack, readMultiattack } from './multiattack.js';
+import { bringFamiliars } from './familiars.js';
 import { fightSettings } from './settings.js';
 import { endTurn } from './turns.js';
 import '../handlers/command.js';
+import '../handlers/knotted-cord.js';
 import { afterCritical } from '../handlers/critical-move.js';
 
 /** Thrown when an option can't be taken. `reasons` says why, in plain words. */
@@ -107,9 +109,10 @@ export function createFight(setup, content, seed, changes = {}) {
 
   const uses = setup.sides.flatMap(({ members }) => members.map(({ use }) => use));
   const count = {};
+  const keepers = [];
   for (const side of setup.sides) {
     state.learnt[side.name] = {};
-    for (const { use, at, carry = {}, profile = side.profile } of side.members) {
+    for (const { use, at, carry = {}, profile = side.profile, familiar } of side.members) {
       count[use] = (count[use] ?? 0) + 1;
       const several = uses.filter((x) => x === use).length > 1;
       const id = several ? `${use}-${count[use]}` : use;
@@ -137,9 +140,12 @@ export function createFight(setup, content, seed, changes = {}) {
       }
       setUp(state, { type: 'place', id, ...parseSquare(at) });
       if (profile !== undefined) state.profiles[id] = profile;
-      if (content.profiles?.get(profile)?.ruthless) state.ruthless.push(id);
+      if (build) keepers.push({ id, familiar });
     }
   }
+  // Once everyone has a place, so that a familiar doesn't take someone else's.
+  bringFamiliars(state, keepers, (action) => setUp(state, action));
+  for (const id in state.profiles) if (content.profiles?.get(state.profiles[id])?.ruthless) state.ruthless.push(id);
 
   const prepared = setup.sides.flatMap(({ name }) => prepare(state, name));
   const events = [
@@ -251,6 +257,9 @@ export const context = (state, rng) => ({
 });
 
 export const memberOf = (state, id) => state.encounter.combatants.find((c) => c.id === id);
+
+/** The stat block of a creature that isn't a character, a witch's familiar's too. */
+export const monsterOf = (state, c) => engine.monsterDef(context(state), c);
 
 /** The views of an encounter. It never changes: every action makes a new one. */
 const views = new WeakMap();
@@ -380,7 +389,7 @@ const ALLOWED = {
   help: ['target'],
   escape: ['effect', 'target'],
   wake: ['target'],
-  use_item: ['item', 'target'],
+  use_item: ['item', 'target', 'area'],
   strike: ['zone', 'target', 'point'],
   move_mark: ['target', 'spell'],
   move_zone: ['zone', 'point'],
@@ -492,7 +501,7 @@ function leavingRefusal(state, me) {
 /** Multiattack: the attacks after the first must be ones its own text allows. */
 function multiattackRefusal(state, me, action) {
   if (me.monster === null || !me.attacks_left) return null;
-  const allowed = multiattackOf(state, me.monster);
+  const allowed = multiattackOf(state, me);
   const next = action.type === 'attack' ? plain(action.attack) : null;
   if (!allowed) return null;
   const made = [...state.attacks, next];
@@ -503,8 +512,8 @@ function multiattackRefusal(state, me, action) {
 /** "Bite (Wolf or Hybrid Form Only)" is called "Bite" in a Multiattack. */
 const plain = (name) => name.replace(/ \(.*\)$/, '');
 
-function multiattackOf(state, monster) {
-  const def = around(state).catalog.monsters[monster];
+function multiattackOf(state, me) {
+  const def = monsterOf(state, me);
   const text = def.actions.find(({ name }) => name.startsWith('Multiattack'))?.text;
   if (!text) return null;
   const attacks = def.actions.filter(({ attack }) => attack).map(({ name }) => plain(name));
@@ -916,6 +925,7 @@ export function observe(state, side) {
       side: c.side,
       size: spaceForSize(view.size ?? 'medium'),
       kind: kindOf(state, c.id),
+      cursedBy: cursersOf(state, c.id),
       looks: state.settings['tactics.looks'] === 'rough' ? looksOf(state, c.id) : null,
       dodging: c.dodging,
       // Magic that everyone can see: the next attack on it has Advantage, as after Guiding Bolt.

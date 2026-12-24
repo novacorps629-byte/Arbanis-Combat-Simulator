@@ -1,0 +1,561 @@
+{
+  "id": "witch",
+  "name": "Witch",
+  "source": "arbanis",
+  "description": "Allen's witch, from the build kit (witch_build_kit_rules.md V4, 24 December 2026), at levels 1 to 3. The table goes to level 12, where the class stops, and repeats that level after it. Not written yet: the curses Witch's Brand, Stolen Voice and Ill Omen, the charms Blackthorn and Evil-Eye Bead, the other recipes, spells above level 2 and those outside the SRD.",
+  "primary_abilities": [
+    "wis"
+  ],
+  "hit_die": 8,
+  "complexity": "High",
+  "standard_array": {
+    "str": 8,
+    "dex": 13,
+    "con": 14,
+    "int": 10,
+    "wis": 15,
+    "cha": 12
+  },
+  "subclass_level": 2,
+  "progression": {
+    "Curse Points": [
+      2,
+      2,
+      2,
+      2,
+      3,
+      3,
+      3,
+      3,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4
+    ],
+    "Brews": [
+      2,
+      2,
+      3,
+      3,
+      4,
+      4,
+      4,
+      4,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5
+    ]
+  },
+  "grants": {
+    "saving_throws": [
+      "wis",
+      "cha"
+    ],
+    "weapon_proficiencies": [
+      "club",
+      "dagger",
+      "quarterstaff",
+      "sickle"
+    ],
+    "armor_training": [
+      "light"
+    ],
+    "choices": [
+      {
+        "id": "skills",
+        "label": "Witch skills",
+        "kind": "skill",
+        "count": 2,
+        "allowed": [
+          "arcana",
+          "deception",
+          "insight",
+          "intimidation",
+          "medicine",
+          "nature",
+          "perception"
+        ]
+      },
+      {
+        "id": "equipment",
+        "label": "Witch equipment",
+        "kind": "option",
+        "step": "equipment",
+        "options": [
+          {
+            "id": "ailsa",
+            "name": "Ailsa's gear",
+            "description": "The combat gear on the character's sheet. Her brews come from the setup.",
+            "grants": {
+              "items": [
+                {
+                  "item": "leather-armor"
+                },
+                {
+                  "item": "quarterstaff"
+                },
+                {
+                  "item": "sickle"
+                },
+                {
+                  "item": "component-pouch"
+                },
+                {
+                  "item": "potion-of-healing"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "multiclass": {
+    "armor_training": [
+      "light"
+    ]
+  },
+  "features": {
+    "1": {
+      "spellcasting": {
+        "list": "witch",
+        "ability": "wis",
+        "progression": "own",
+        "own_slots": [
+          [
+            2
+          ],
+          [
+            3
+          ],
+          [
+            3,
+            2
+          ],
+          [
+            3,
+            2
+          ],
+          [
+            4,
+            2
+          ],
+          [
+            4,
+            2,
+            2
+          ],
+          [
+            4,
+            3,
+            2
+          ],
+          [
+            4,
+            3,
+            2
+          ],
+          [
+            4,
+            3,
+            2,
+            1
+          ],
+          [
+            4,
+            3,
+            3,
+            1
+          ],
+          [
+            4,
+            3,
+            3,
+            2
+          ],
+          [
+            4,
+            3,
+            3,
+            2
+          ],
+          [
+            4,
+            3,
+            3,
+            2
+          ],
+          [
+            4,
+            3,
+            3,
+            2
+          ],
+          [
+            4,
+            3,
+            3,
+            2
+          ],
+          [
+            4,
+            3,
+            3,
+            2
+          ],
+          [
+            4,
+            3,
+            3,
+            2
+          ],
+          [
+            4,
+            3,
+            3,
+            2
+          ],
+          [
+            4,
+            3,
+            3,
+            2
+          ],
+          [
+            4,
+            3,
+            3,
+            2
+          ]
+        ]
+      },
+      "resources": [
+        {
+          "id": "curse-points",
+          "name": "Curse Points",
+          "max": {
+            "proficiency": true
+          },
+          "recharge": "short"
+        }
+      ],
+      "actions": [
+        {
+          "id": "familiar-bond",
+          "name": "Familiar Bond",
+          "economy": "before_fight",
+          "summon": {
+            "forms": [
+              {
+                "id": "raven",
+                "name": "Raven",
+                "summon": "crann"
+              }
+            ],
+            "turn": "after_caster",
+            "ends": [],
+            "unique": true
+          }
+        }
+      ],
+      "choices": [
+        {
+          "id": "cantrips",
+          "label": "Witch cantrips",
+          "kind": "spell",
+          "count": 2,
+          "spell_level": 0,
+          "spell_list": "witch",
+          "tag": "witch-cantrips",
+          "swap": "class_level"
+        },
+        {
+          "id": "prepared",
+          "label": "Witch prepared spells",
+          "kind": "spell",
+          "count": 4,
+          "spell_list": "witch",
+          "hint": "As many as your Wisdom modifier plus your witch level. The numbers here are for a Wisdom modifier of +3.",
+          "scaling": {
+            "count": [
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              15,
+              15,
+              15,
+              15,
+              15,
+              15,
+              15,
+              15
+            ],
+            "max_spell_level": [
+              1,
+              1,
+              2,
+              2,
+              2,
+              3,
+              3,
+              3,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4,
+              4
+            ]
+          },
+          "rest_change": "long"
+        },
+        {
+          "id": "curses",
+          "label": "Curses",
+          "kind": "option",
+          "step": "features",
+          "count": 2,
+          "options": [
+            {
+              "id": "evil-eye",
+              "name": "Evil Eye",
+              "description": "The first attack roll the creature makes on each of its turns has Disadvantage.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "evil-eye",
+                    "name": "Evil Eye",
+                    "economy": "bonus_action",
+                    "uses": "curse-points",
+                    "target": "other",
+                    "range": 60,
+                    "save": {
+                      "ability": "cha",
+                      "dc_ability": "spell",
+                      "conditions": [
+                        "evil-eye"
+                      ],
+                      "rounds": 10,
+                      "curse": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "heavy-limbs",
+              "name": "Heavy Limbs",
+              "description": "The creature's Speed is halved and it can't take Reactions.",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "heavy-limbs",
+                    "name": "Heavy Limbs",
+                    "economy": "bonus_action",
+                    "uses": "curse-points",
+                    "target": "other",
+                    "range": 60,
+                    "save": {
+                      "ability": "cha",
+                      "dc_ability": "spell",
+                      "conditions": [
+                        "heavy-limbs"
+                      ],
+                      "rounds": 10,
+                      "curse": true
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "recipes",
+          "label": "Recipes",
+          "kind": "option",
+          "step": "features",
+          "count": 3,
+          "options": [
+            {
+              "id": "healing-draught",
+              "name": "Healing Draught"
+            },
+            {
+              "id": "smoke-pot",
+              "name": "Smoke Pot"
+            },
+            {
+              "id": "sleep-dust",
+              "name": "Sleep Dust"
+            },
+            {
+              "id": "vigor-broth",
+              "name": "Vigor Broth"
+            }
+          ]
+        }
+      ],
+      "traits": [
+        {
+          "name": "Curses",
+          "text": "As a Bonus Action you spend a Curse Point to curse a creature you can see within 60 feet. It makes a Charisma saving throw against your spell save DC. On a success you get the point back, and it can't be affected by that curse again until it finishes a Short or Long Rest. On a failure it is cursed for up to 1 minute, without Concentration. It repeats the save at the end of each of its turns, but the save at the end of its first turn can't end the curse. A creature carries only one of your curses at a time."
+        },
+        {
+          "name": "Familiar Bond",
+          "text": "A familiar spirit acts on its own turn, right after yours (D22 in Rulings)."
+        },
+        {
+          "name": "Brewing",
+          "text": "When you finish a Long Rest you turn your brews into bottles of the recipes you know. Anyone can drink or throw them."
+        }
+      ]
+    },
+    "2": {
+      "choices": [
+        {
+          "id": "subclass",
+          "label": "Witch tradition",
+          "kind": "subclass"
+        },
+        {
+          "id": "charms",
+          "label": "Charms",
+          "kind": "option",
+          "step": "features",
+          "count": 2,
+          "options": [
+            {
+              "id": "hagstone",
+              "name": "Hagstone",
+              "description": "When an attack roll would hit you or an ally you can see within 60 feet, the attacker rolls the d20 again and uses the lower roll (D19 in Rulings).",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "hagstone",
+                    "name": "Hagstone",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "fate": "marked-fate",
+                    "range": 60,
+                    "modifies_roll": {
+                      "rolls": [
+                        "attack"
+                      ],
+                      "when": "success",
+                      "sign": "reroll",
+                      "who": "enemy"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "knotted-cord",
+              "name": "Knotted Cord",
+              "description": "When an enemy moves into or out of your reach of 5 feet, it makes a Strength saving throw, or its Speed is 0 until the start of its next turn (D20 in Rulings).",
+              "grants": {
+                "actions": [
+                  {
+                    "id": "knotted-cord",
+                    "name": "Knotted Cord",
+                    "economy": "reaction",
+                    "uses": "charm-charges",
+                    "fate": "marked-fate",
+                    "target": "other",
+                    "range": 5,
+                    "save": {
+                      "ability": "str",
+                      "dc_ability": "spell",
+                      "conditions": [
+                        "knotted"
+                      ],
+                      "until_its_turn": true
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "resources": [
+        {
+          "id": "charm-charges",
+          "name": "Charm Charges",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Charms",
+          "text": "Each use of a charm costs your Reaction and a charm charge. You gain a charge when you finish a Long Rest, and keep unused ones up to a cap of 1."
+        }
+      ]
+    },
+    "3": {
+      "choices": [
+        {
+          "id": "recipe_3",
+          "label": "Another recipe",
+          "kind": "option",
+          "step": "features",
+          "count": 1,
+          "options": [
+            {
+              "id": "healing-draught",
+              "name": "Healing Draught"
+            },
+            {
+              "id": "smoke-pot",
+              "name": "Smoke Pot"
+            },
+            {
+              "id": "sleep-dust",
+              "name": "Sleep Dust"
+            },
+            {
+              "id": "vigor-broth",
+              "name": "Vigor Broth"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

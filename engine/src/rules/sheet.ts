@@ -109,13 +109,15 @@ export interface AttackLine {
   readonly reach: number | null;
   /** Normal and long range in feet: a ranged or thrown weapon, a monster's ranged attack. */
   readonly range: { readonly normal: number; readonly long: number } | null;
+  /** Advantage, and more damage, against creatures its summoner has cursed (Ill-Wishing). */
+  readonly hunts_cursed?: boolean;
 }
 
 /** A feature used in a turn, with its numbers worked out for the character. */
 export interface FeatureActionLine {
   readonly key: string;
   readonly name: string;
-  readonly economy: "action" | "bonus_action" | "reaction" | "free" | "attack";
+  readonly economy: "action" | "bonus_action" | "reaction" | "free" | "attack" | "before_fight";
   /** The limited use it spends (`fighter:second-wind`), if any. */
   readonly uses: string | null;
   readonly cost: number;
@@ -157,7 +159,14 @@ export interface FeatureActionLine {
       readonly half: boolean;
     } | null;
     readonly on_success: readonly ("speed_halved" | "advantage_against")[];
+    /** A witch's curse: `FeatureActionSchema` says what that means. */
+    readonly curse: boolean;
+    readonly until_its_turn: boolean;
   } | null;
+  /** It marks its target for `fate` (Marked Fate). */
+  readonly marks_fate: boolean;
+  /** The limited use it can spend instead of the Reaction, against a creature so marked. */
+  readonly fate: string | null;
   readonly range: number | null;
   /** The area its save falls on, starting at its user (Breath Weapon). */
   readonly area: SpellArea | null;
@@ -402,7 +411,7 @@ export interface SpellcastingLine {
   readonly save_dc: number | null;
   readonly attack_bonus: number | null;
   /** How the class's levels count toward spell slots (`full`, `half`, `pact`), if at all. */
-  readonly progression: "full" | "half" | "third" | "pact" | null;
+  readonly progression: "full" | "half" | "third" | "pact" | "own" | null;
 }
 
 export interface SpellLine {
@@ -892,7 +901,11 @@ export function computeSheet(
               half: a.save.damage.half,
             },
             on_success: a.save.on_success,
+            curse: a.save.curse ?? false,
+            until_its_turn: a.save.until_its_turn ?? false,
           },
+          marks_fate: a.marks_fate ?? false,
+          fate: a.fate ? `${scope}:${a.fate}` : null,
           range: a.range,
           area: a.area ?? null,
           many: a.many,
@@ -1261,6 +1274,7 @@ function spellcastingSummary(
   const spellcasting: SpellcastingLine[] = [];
   let casterLevel = 0;
   let pact: DerivedSheet["pact_magic"] = null;
+  let own: { level: number; slots: readonly number[] } | null = null;
   for (const src of res.sources) {
     const sc = src.grants.spellcasting;
     if (!sc) continue;
@@ -1278,14 +1292,28 @@ function spellcastingSummary(
     else if (sc.progression === "half") casterLevel += Math.ceil(classLevel / 2);
     // A third, rounded up: what the one-third casters' own slot tables give at every level.
     else if (sc.progression === "third") casterLevel += Math.ceil(classLevel / 3);
-    else if (sc.progression === "pact") {
+    else if (sc.progression === "own") {
+      own = { level: classLevel, slots: sc.own_slots?.[classLevel - 1] ?? [] };
+    } else if (sc.progression === "pact") {
       const row = sc.pact_slots[classLevel - 1];
       if (row) pact = { slots: row.count, slot_level: row.level };
     }
   }
+  // The witch's own table. With another class's slots, her levels count as two-thirds of a full
+  // caster's instead.
+  if (own && casterLevel > 0) casterLevel += Math.floor((own.level * 2) / 3);
+  else if (own) return { spellcasting, slots: [...own.slots], pact, ...spellLines(res, catalog) };
   const slots =
     casterLevel > 0 ? [...(catalog.creation.spell_slots[Math.min(casterLevel, 20) - 1] ?? [])] : [];
 
+  return { spellcasting, slots, pact, ...spellLines(res, catalog) };
+}
+
+/** The spells a character knows or has prepared, and those in its spellbook. */
+function spellLines(
+  res: Resolution,
+  catalog: Catalog,
+): { spells: SpellLine[]; spellbook: string[] } {
   const spells = new Map<string, SpellLine>();
   const add = (id: string, source: string, always: boolean) => {
     const spell = lookup(catalog.spells, id);
@@ -1309,7 +1337,7 @@ function spellcastingSummary(
     }
   }
   const sorted = [...spells.values()].sort((a, b) => a.level - b.level);
-  return { spellcasting, slots, pact, spells: sorted, spellbook };
+  return { spells: sorted, spellbook };
 }
 
 interface AttackContext {

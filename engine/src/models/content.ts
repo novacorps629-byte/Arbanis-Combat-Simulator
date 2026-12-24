@@ -452,7 +452,16 @@ export const FeatureActionSchema = z.strictObject({
   /** `free`: no action, on your turn (Action Surge, Stunning Strike). */
   /** `attack` (our addition): in place of one attack of the Attack action (Breath Weapon). */
   /** `spell` (our addition): what the casting time of its `cast` spell takes. */
-  economy: z.enum(["action", "bonus_action", "reaction", "free", "attack", "spell"]),
+  /** `before_fight` (our addition): only before the first turn (Familiar Bond). */
+  economy: z.enum([
+    "action",
+    "bonus_action",
+    "reaction",
+    "free",
+    "attack",
+    "spell",
+    "before_fight",
+  ]),
   /** The resource (of the same source) it spends. */
   uses: z.string().nullable().default(null),
   cost: z.int().min(1).default(1),
@@ -525,9 +534,27 @@ export const FeatureActionSchema = z.strictObject({
         .nullable()
         .default(null),
       on_success: z.array(z.enum(["speed_halved", "advantage_against"])).default([]),
+      /**
+       * A witch's curse (our addition). On a success its use comes back, and that curse can't be put
+       * on the creature again. On a failure the creature repeats the save at the end of each of its
+       * turns, except that the first can't end it. The user has to see the target.
+       */
+      curse: z.boolean().optional(),
+      /** The conditions last until the start of the target's next turn (Knotted Cord; our addition). */
+      until_its_turn: z.boolean().optional(),
     })
     .nullable()
     .default(null),
+  /**
+   * It marks an enemy its user can see, until the end of that enemy's next turn (Marked Fate; our
+   * addition). Once a round, so also `once_per_turn`.
+   */
+  marks_fate: z.boolean().optional(),
+  /**
+   * Against a creature its user has marked with `marks_fate`, this Reaction can spend a use of this
+   * resource instead of the Reaction (the Seer's charms; our addition).
+   */
+  fate: z.string().optional(),
   /** How far its target can be, in feet (checked with positions). */
   range: z.int().min(0).nullable().default(null),
   /**
@@ -656,7 +683,12 @@ export const SpellcastingSchema = z.strictObject({
    * Spellcaster table in the creation rules; `pact` (Warlock Pact Magic, from `pact_slots`);
    * `null` for spells cast without class slots.
    */
-  progression: z.enum(["full", "half", "third", "pact"]).nullable().default(null),
+  progression: z.enum(["full", "half", "third", "pact", "own"]).nullable().default(null),
+  /** With `own`: the slots of each spell level, by class level (the witch; our addition). */
+  own_slots: z
+    .array(z.array(z.int().min(0)))
+    .length(20)
+    .optional(),
   /** Pact Magic by class level (20 entries): number of slots and their level. */
   pact_slots: z.array(z.strictObject({ count: z.int(), level: z.int() })).default([]),
 });
@@ -1605,6 +1637,14 @@ export const ConditionSchema = z.strictObject({
    * target other than the grappler"), when the source is known.
    */
   except_against_source: z.boolean().default(false),
+  /** `attack_rolls` counts only for the first one on each of its own turns (Evil Eye; our addition). */
+  first_attack_only: z.boolean().optional(),
+  /** Its Speed is halved (Heavy Limbs; our addition). */
+  speed_halved: z.boolean().optional(),
+  /** It can't take Reactions (Heavy Limbs; our addition). */
+  no_reactions: z.boolean().optional(),
+  /** A curse: one creature has at most one of them from the same witch (our addition). */
+  curse: z.boolean().optional(),
 });
 export type ConditionDef = z.infer<typeof ConditionSchema>;
 
@@ -1666,6 +1706,13 @@ export const MagicItemSchema = z.strictObject({
   ignores_armor_penalties: z.boolean().default(false),
   /** Hit Points regained when used (potions), as dice: `2d4+2`. */
   heal: z.string().nullable().default(null),
+  /** Temporary Hit Points gained when used (Vigor Broth; our addition). */
+  temp_hp: z.int().min(1).optional(),
+  /**
+   * Thrown with the Magic action, it does what this spell does, with this save DC whoever throws it
+   * (Smoke Pot, Sleep Dust; our addition).
+   */
+  throws: z.strictObject({ spell: z.string(), dc: z.int() }).optional(),
   /** Kinds of this item; each inventory item picks one (Ring of Resistance: the damage type). */
   variants: z
     .array(z.strictObject({ id: z.string(), name: z.string(), grants: GrantsSchema.prefault({}) }))
@@ -1680,7 +1727,7 @@ const MonsterDamageSchema = z.strictObject({
   bonus: z.int().default(0),
   type: z.enum(DAMAGE_TYPES),
   /** Only "if the attack roll had Advantage" (the goblins' extra 1d4). */
-  when: z.enum(["advantage"]).optional(),
+  when: z.enum(["advantage", "cursed"]).optional(),
 });
 export type MonsterDamage = z.infer<typeof MonsterDamageSchema>;
 
@@ -1733,6 +1780,11 @@ export const MonsterActionSchema = z.strictObject({
       range: z.string().nullable().default(null),
       /** On a hit; conditions and other riders stay in the text. */
       damage: z.array(MonsterDamageSchema).default([]),
+      /**
+       * Against a creature under a curse of its summoner it has Advantage, and the damage parts
+       * with `when: cursed` count (Ill-Wishing; our addition).
+       */
+      hunts_cursed: z.boolean().optional(),
     })
     .nullable()
     .default(null),

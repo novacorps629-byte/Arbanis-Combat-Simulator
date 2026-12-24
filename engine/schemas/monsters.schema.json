@@ -535,7 +535,8 @@
                             "when": {
                               "type": "string",
                               "enum": [
-                                "advantage"
+                                "advantage",
+                                "cursed"
                               ]
                             }
                           },
@@ -545,6 +546,9 @@
                           ],
                           "additionalProperties": false
                         }
+                      },
+                      "hunts_cursed": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -630,7 +634,8 @@
                             "when": {
                               "type": "string",
                               "enum": [
-                                "advantage"
+                                "advantage",
+                                "cursed"
                               ]
                             }
                           },
@@ -823,7 +828,8 @@
                             "when": {
                               "type": "string",
                               "enum": [
-                                "advantage"
+                                "advantage",
+                                "cursed"
                               ]
                             }
                           },
@@ -1283,7 +1289,8 @@
                             "when": {
                               "type": "string",
                               "enum": [
-                                "advantage"
+                                "advantage",
+                                "cursed"
                               ]
                             }
                           },
@@ -1293,6 +1300,9 @@
                           ],
                           "additionalProperties": false
                         }
+                      },
+                      "hunts_cursed": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -1378,7 +1388,8 @@
                             "when": {
                               "type": "string",
                               "enum": [
-                                "advantage"
+                                "advantage",
+                                "cursed"
                               ]
                             }
                           },
@@ -1571,7 +1582,8 @@
                             "when": {
                               "type": "string",
                               "enum": [
-                                "advantage"
+                                "advantage",
+                                "cursed"
                               ]
                             }
                           },
@@ -2031,7 +2043,8 @@
                             "when": {
                               "type": "string",
                               "enum": [
-                                "advantage"
+                                "advantage",
+                                "cursed"
                               ]
                             }
                           },
@@ -2041,6 +2054,9 @@
                           ],
                           "additionalProperties": false
                         }
+                      },
+                      "hunts_cursed": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -2126,7 +2142,8 @@
                             "when": {
                               "type": "string",
                               "enum": [
-                                "advantage"
+                                "advantage",
+                                "cursed"
                               ]
                             }
                           },
@@ -2319,7 +2336,8 @@
                             "when": {
                               "type": "string",
                               "enum": [
-                                "advantage"
+                                "advantage",
+                                "cursed"
                               ]
                             }
                           },
@@ -2779,7 +2797,8 @@
                             "when": {
                               "type": "string",
                               "enum": [
-                                "advantage"
+                                "advantage",
+                                "cursed"
                               ]
                             }
                           },
@@ -2789,6 +2808,9 @@
                           ],
                           "additionalProperties": false
                         }
+                      },
+                      "hunts_cursed": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -2874,7 +2896,8 @@
                             "when": {
                               "type": "string",
                               "enum": [
-                                "advantage"
+                                "advantage",
+                                "cursed"
                               ]
                             }
                           },
@@ -3067,7 +3090,8 @@
                             "when": {
                               "type": "string",
                               "enum": [
-                                "advantage"
+                                "advantage",
+                                "cursed"
                               ]
                             }
                           },
@@ -3601,7 +3625,8 @@
                             "when": {
                               "type": "string",
                               "enum": [
-                                "advantage"
+                                "advantage",
+                                "cursed"
                               ]
                             }
                           },
@@ -3611,6 +3636,9 @@
                           ],
                           "additionalProperties": false
                         }
+                      },
+                      "hunts_cursed": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -3696,7 +3724,8 @@
                             "when": {
                               "type": "string",
                               "enum": [
-                                "advantage"
+                                "advantage",
+                                "cursed"
                               ]
                             }
                           },
@@ -3889,7 +3918,8 @@
                             "when": {
                               "type": "string",
                               "enum": [
-                                "advantage"
+                                "advantage",
+                                "cursed"
                               ]
                             }
                           },
@@ -4666,7 +4696,8 @@
                               "when": {
                                 "type": "string",
                                 "enum": [
-                                  "advantage"
+                                  "advantage",
+                                  "cursed"
                                 ]
                               }
                             },
@@ -4676,6 +4707,9 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "hunts_cursed": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -4761,7 +4795,8 @@
                               "when": {
                                 "type": "string",
                                 "enum": [
-                                  "advantage"
+                                  "advantage",
+                                  "cursed"
                                 ]
                               }
                             },
@@ -4954,7 +4989,8 @@
                               "when": {
                                 "type": "string",
                                 "enum": [
-                                  "advantage"
+                                  "advantage",
+                                  "cursed"
                                 ]
                               }
                             },
@@ -5414,7 +5450,8 @@
                               "when": {
                                 "type": "string",
                                 "enum": [
-                                  "advantage"
+                                  "advantage",
+                                  "cursed"
                                 ]
                               }
                             },
@@ -5424,6 +5461,9 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "hunts_cursed": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -5509,7 +5549,8 @@
                               "when": {
                                 "type": "string",
                                 "enum": [
-                                  "advantage"
+                                  "advantage",
+                                  "cursed"
                                 ]
                               }
                             },
@@ -5702,7 +5743,8 @@
                               "when": {
                                 "type": "string",
                                 "enum": [
-                                  "advantage"
+                                  "advantage",
+                                  "cursed"
                                 ]
                               }
                             },
@@ -6162,7 +6204,8 @@
                               "when": {
                                 "type": "string",
                                 "enum": [
-                                  "advantage"
+                                  "advantage",
+                                  "cursed"
                                 ]
                               }
                             },
@@ -6172,6 +6215,9 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "hunts_cursed": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -6257,7 +6303,8 @@
                               "when": {
                                 "type": "string",
                                 "enum": [
-                                  "advantage"
+                                  "advantage",
+                                  "cursed"
                                 ]
                               }
                             },
@@ -6450,7 +6497,8 @@
                               "when": {
                                 "type": "string",
                                 "enum": [
-                                  "advantage"
+                                  "advantage",
+                                  "cursed"
                                 ]
                               }
                             },
@@ -6910,7 +6958,8 @@
                               "when": {
                                 "type": "string",
                                 "enum": [
-                                  "advantage"
+                                  "advantage",
+                                  "cursed"
                                 ]
                               }
                             },
@@ -6920,6 +6969,9 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "hunts_cursed": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -7005,7 +7057,8 @@
                               "when": {
                                 "type": "string",
                                 "enum": [
-                                  "advantage"
+                                  "advantage",
+                                  "cursed"
                                 ]
                               }
                             },
@@ -7198,7 +7251,8 @@
                               "when": {
                                 "type": "string",
                                 "enum": [
-                                  "advantage"
+                                  "advantage",
+                                  "cursed"
                                 ]
                               }
                             },
@@ -7732,7 +7786,8 @@
                               "when": {
                                 "type": "string",
                                 "enum": [
-                                  "advantage"
+                                  "advantage",
+                                  "cursed"
                                 ]
                               }
                             },
@@ -7742,6 +7797,9 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "hunts_cursed": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -7827,7 +7885,8 @@
                               "when": {
                                 "type": "string",
                                 "enum": [
-                                  "advantage"
+                                  "advantage",
+                                  "cursed"
                                 ]
                               }
                             },
@@ -8020,7 +8079,8 @@
                               "when": {
                                 "type": "string",
                                 "enum": [
-                                  "advantage"
+                                  "advantage",
+                                  "cursed"
                                 ]
                               }
                             },

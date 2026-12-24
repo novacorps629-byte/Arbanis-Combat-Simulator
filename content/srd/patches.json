@@ -2290,5 +2290,6 @@
   {"target": "spells/mirror-image", "op": "set", "path": "mechanics", "value": {"targets": 1, "modifiers": [{"duplicates": 3}]}},
   {"target": "spells/phantasmal-force", "op": "set", "path": "mechanics", "value": {"targets": 1, "save": {"ability": "int"}, "phantasm": {"dice": "2d8", "type": "psychic"}}},
   {"target": "spells/ray-of-enfeeblement", "op": "set", "path": "mechanics", "value": {"targets": 1, "save": {"ability": "con"}, "modifiers": [{"on": "failed_save", "repeat_save": true, "weaker": "1d8", "mode": "disadvantage", "rolls": ["attack", "check", "save"], "abilities": ["str"]}, {"on": "saved", "once": true, "mode": "disadvantage", "rolls": ["attack"], "until": "start_of_your_next_turn"}]}},
-  {"target": "spells/find-familiar", "op": "set", "path": "mechanics.summon.delivers", "value": 100}
+  {"target": "spells/find-familiar", "op": "set", "path": "mechanics.summon.delivers", "value": 100},
+  {"target": "spells/find-familiar", "op": "set", "path": "mechanics.summon.ends", "value": []}
 ]

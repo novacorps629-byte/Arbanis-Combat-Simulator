@@ -214,7 +214,7 @@ test('Flame Blade: a melee spell attack for 3d6 plus the modifier, 1d6 more for 
 test('Flaming Sphere: a Bonus Action rolls it up to 30 feet, into a creature that then saves', () => {
   mage(3, 'flaming-sphere');
   const state = scene(['mage C3'], ['bandit I3', 'bandit R3'], 'mage', tough('bandit-1', 'bandit-2'));
-  const { state: lit } = take(state, 'spell:flaming-sphere', { change: { area: { point: { x: 4, y: 2 } } } });
+  const { state: lit } = take(state, 'spell:flaming-sphere:bandit-1', { change: { area: { point: { x: 4, y: 2 } } } });
   const [{ id }] = lit.encounter.zones;
   const turn = later(lit, 'mage');
   const rolled = take(turn, `spell:move_zone:${id}:bandit-1`);

@@ -136,7 +136,7 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via }) {
   const level = slot ?? spell.level;
   const above = Math.max(0, level - spell.level);
   // What needs a place, or a spell to end, comes with its options (spell-options.js).
-  if (m.wall || m.teleports || m.dispels || m.revives || m.shapes || m.forms || m.weapon_attack || m.zone?.image) return null;
+  if (m.wall || m.teleports || m.dispels || m.revives || m.shapes || m.forms || m.weapon_attack || m.zone?.image || m.zone?.ram) return null;
   const cantrip = spell.level === 0 && m.cantrip_scaling ? 1 + [5, 11, 17].filter((at) => view.level >= at).length : 1;
 
   // Potent Cantrip: a cantrip that misses, or is saved against, still does half its damage.
@@ -153,7 +153,7 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via }) {
   // Flame Blade and Dragon's Breath are for whoever gets them to use, turn after turn.
   if (m.wielded) {
     const usual = m.attack ? 0.65 : m.save?.on_success === 'half' ? 1.2 : 0.6;
-    return { roll: 'none', damage: { ...NOTHING }, ...(m.damage_types?.length ? { choices: [...m.damage_types] } : {}), arms: usual * (damage.dice + damage.flat), range: spell.range === 'Touch' ? 5 : 0, level, ...(above ? { above } : {}), concentration: spell.concentration };
+    return { roll: 'none', lays: spell.name, damage: { ...NOTHING }, ...(m.damage_types?.length ? { choices: [...m.damage_types] } : {}), arms: usual * (damage.dice + damage.flat), range: spell.range === 'Touch' ? 5 : 0, level, ...(above ? { above } : {}), concentration: spell.concentration };
   }
   const disciple = level > 0 && view.rules.includes('disciple_of_life') ? 2 + level : 0;
   const heal = m.heal && average(m.heal.dice).dice + above * average(m.upcast?.heal).dice + (m.heal.add_modifier ? casting.modifier ?? 0 : 0) + disciple;
@@ -169,6 +169,7 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via }) {
   const farther = feet >= 10 && engine.reachesFar(view, spell) ? 300 : 0;
   return {
     roll: m.attack ? 'attack' : m.save ? 'save' : 'none',
+    ...(m.modifiers?.length ? { lays: spell.name } : {}),
     ...(m.attack ? { bonus: casting.attack_bonus ?? 0, critical: 20, melee: m.attack === 'melee', ...(potent ? { onMiss: (damage.dice + damage.flat) / 2 } : {}) } : {}),
     ...(m.save ? { ability: m.save.ability, dc: casting.save_dc ?? 10, half: potent || m.save.on_success === 'half' } : {}),
     range: feet + farther,
@@ -351,6 +352,8 @@ export function ownPart(state, id) {
     disengaged: c.disengaged,
     // A familiar can't attack, but it can take the Help action (page 134).
     helper: Boolean(c.summon?.cannot_attack),
+    // The spells that are on it already.
+    under: [...new Set(state.encounter.marks.filter(({ on, modifier }) => on === id && modifier).map(({ label }) => label))],
     // Told by a Suggestion to leave.
     sent: isSentAway(state, id),
     packTactics: traits.some((trait) => trait.pack_tactics),

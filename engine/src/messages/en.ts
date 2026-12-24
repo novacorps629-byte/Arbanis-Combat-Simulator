@@ -177,7 +177,8 @@ export const MESSAGES_EN = {
   "mark.burning": "{label}: {target} is burning.",
   "zone.bursts": "{name} sets off {label}.",
   "zone.cleared": "{spell} clears fog out of {label}.",
-  "spell.less_exhaustion": "{name} has {level, plural, =0 {no Exhaustion} other {Exhaustion #}} now.",
+  "spell.less_exhaustion":
+    "{name} has {level, plural, =0 {no Exhaustion} other {Exhaustion #}} now.",
   "away.gone": "{name} is gone ({spell}).",
   "away.back": "{name} is back ({spell} is over).",
   "away.forever": "{name} is gone for good ({spell}).",
@@ -522,7 +523,8 @@ export const MESSAGES_EN = {
   "refusal.not_cast_with": "{name} can't cast {spell} with {use}",
   "refusal.not_hallowed": "{name} has no Sacred Weapon on {attack}",
   "refusal.choose_melee_weapon": "Choose a Melee weapon that {name} is holding",
-  "refusal.too_many_targets": "{feature} takes {most, plural, one {# creature} other {# creatures}} at most",
+  "refusal.too_many_targets":
+    "{feature} takes {most, plural, one {# creature} other {# creatures}} at most",
   "refusal.no_restoring_touch": "{name} can't end that on {target} with Restoring Touch",
   "refusal.nothing_spent": "{feature}: no use of it is spent",
   "refusal.no_vitality": "{name} has no vitality to give with {spell}",

@@ -176,7 +176,10 @@ export function adjustDamage(
   let amount = base;
   const applied: DefenseKind[] = [];
   const messages: Message[] = [];
-  if ((has(defenses.resistances) || instance.lent === "resistance") && !instance.ignores_resistance) {
+  if (
+    (has(defenses.resistances) || instance.lent === "resistance") &&
+    !instance.ignores_resistance
+  ) {
     amount = Math.floor(amount / 2);
     applied.push("resistance");
     messages.push(message("damage.resistance", { type: label, amount: base, after: amount }));

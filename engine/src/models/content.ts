@@ -1848,7 +1848,11 @@ export const SpellMechanicsSchema = z
         enemies_only: z.boolean().optional(),
         /** Fixed damage, instead of the spell's dice, until it has dealt `pool` (Guardian of Faith). */
         flat_damage: z
-          .strictObject({ amount: z.int().min(1), type: z.enum(DAMAGE_TYPES), pool: z.int().min(1) })
+          .strictObject({
+            amount: z.int().min(1),
+            type: z.enum(DAMAGE_TYPES),
+            pool: z.int().min(1),
+          })
           .optional(),
         /** Its caster's enemies can't go through its space (Guardian of Faith). */
         solid: z.boolean().optional(),

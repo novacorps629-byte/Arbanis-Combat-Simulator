@@ -578,9 +578,7 @@ export const ZoneSchema = z.object({
   fog: z.boolean().optional(),
   bursts: z.int().optional(),
   keeps_out: z.object({ types: z.array(z.string()), inside: z.boolean() }).optional(),
-  light: z
-    .object({ bright: z.int(), dim: z.int(), sunlight: z.boolean().optional() })
-    .optional(),
+  light: z.object({ bright: z.int(), dim: z.int(), sunlight: z.boolean().optional() }).optional(),
   cleared: z.array(z.string()).optional(),
   water: z.enum(["flood", "whirlpool"]).optional(),
   ends: EffectEndSchema.nullable().default(null),

@@ -1251,7 +1251,10 @@ function run(
     const { rolls: dice, total } = roll("1d4", rng);
     rng.note?.({ kind: "item", by: c.id, dice, total, why: "Boon of Spell Recall" });
     if (total !== level) return;
-    play(c, spent.type === "spend_slot" ? { type: "restore_slot", level } : { type: "restore_pact_slot" });
+    play(
+      c,
+      spent.type === "spend_slot" ? { type: "restore_slot", level } : { type: "restore_pact_slot" },
+    );
   };
   /** A stopped spell: what it costs its caster all the same. */
   const castInVain = (c: EncounterCombatant, spell: SpellDef, components: string): void => {
@@ -1568,7 +1571,13 @@ function run(
       if (!instances.some((d) => d.type === reduces.type && d.amount > 0)) continue;
       mark.spent = true;
       const rolled = roll(reduces.dice, rng);
-      rng.note?.({ kind: "bonus_die", by: c.id, dice: rolled.rolls, total: -rolled.total, why: label });
+      rng.note?.({
+        kind: "bonus_die",
+        by: c.id,
+        dice: rolled.rolls,
+        total: -rolled.total,
+        why: label,
+      });
       let left = rolled.total;
       instances = instances.map((d) => {
         if (d.type !== reduces.type) return d;
@@ -1622,9 +1631,7 @@ function run(
   };
   /** Healing dice on `t`: every die at its highest with Beacon of Hope. */
   const healing = (t: EncounterCombatant, parts: readonly DamagePart[]): number =>
-    encounterCombatant(e, t.id, ctx).heals_most
-      ? mostOf(parts)
-      : rollDamage(parts, { rng }).total;
+    encounterCombatant(e, t.id, ctx).heals_most ? mostOf(parts) : rollDamage(parts, { rng }).total;
   /**
    * SRD "Death Ward" (p. 122): "The first time the target would drop to 0 Hit Points before the
    * spell ends, the target instead drops to 1 Hit Point, and the spell ends."
@@ -2646,11 +2653,16 @@ function run(
       if (typeof m.forced_dodge !== "number" || conditionsOf(ctx, c).has("incapacitated")) continue;
       const source = e.combatants.find((x) => x.id === by);
       const view = encounterCombatant(e, c.id, ctx);
-      const save = rollSavingThrow(source ? guarded(source, c, view) : view, "wis", m.forced_dodge, {
-        rng,
-        decide,
-        why: label,
-      });
+      const save = rollSavingThrow(
+        source ? guarded(source, c, view) : view,
+        "wis",
+        m.forced_dodge,
+        {
+          rng,
+          decide,
+          why: label,
+        },
+      );
       spendLegendaryResistance(c, save);
       notes.push(message("effect.repeat_save", { name: c.name, label, save: saveText(save) }));
       if (save.success) continue;
@@ -3496,8 +3508,13 @@ function run(
   const indifferent = (c: EncounterCombatant): boolean =>
     modifiersOn(e, c.id).some(({ modifier: m }) => m.indifferent);
   /** What `t` suffers more from a hit or a damaging spell of `c` (Bestow Curse, p. 112). */
-  const suffered = (c: EncounterCombatant, t: EncounterCombatant): { dice: string; type: string }[] =>
-    modifiersOn(e, t.id).flatMap(({ by, modifier: m }) => (m.suffers && by === c.id ? [m.suffers] : []));
+  const suffered = (
+    c: EncounterCombatant,
+    t: EncounterCombatant,
+  ): { dice: string; type: string }[] =>
+    modifiersOn(e, t.id).flatMap(({ by, modifier: m }) =>
+      m.suffers && by === c.id ? [m.suffers] : [],
+    );
   const attackOn = (
     c: EncounterCombatant,
     announced: EncounterCombatant,
@@ -4501,7 +4518,8 @@ function run(
       const squares = zoneSquares(z);
       const { inside } = z.keeps_out;
       const there = { ...c, position: { x: to.x, y: to.y } };
-      if (!squares || standsIn(squares, c) !== inside || standsIn(squares, there) === inside) continue;
+      if (!squares || standsIn(squares, c) !== inside || standsIn(squares, there) === inside)
+        continue;
       const dc = z.save?.dc ?? 10;
       const save = rollSavingThrow(encounterCombatant(e, c.id, ctx), "cha", dc, {
         rng,
@@ -4509,7 +4527,9 @@ function run(
         why: z.label,
       });
       spendLegendaryResistance(c, save);
-      notes.push(message("effect.repeat_save", { name: c.name, label: z.label, save: saveText(save) }));
+      notes.push(
+        message("effect.repeat_save", { name: c.name, label: z.label, save: saveText(save) }),
+      );
       if (!save.success) return;
     }
     c.leap = undefined;
@@ -5438,7 +5458,12 @@ function run(
   const pickedFor = (
     c: EncounterCombatant,
     spell: SpellDef,
-    x: Modifier & { chosen_ability?: boolean; chosen_type?: boolean; choice?: string; side?: string },
+    x: Modifier & {
+      chosen_ability?: boolean;
+      chosen_type?: boolean;
+      choice?: string;
+      side?: string;
+    },
     picked: { ability?: Ability; damage_type?: string },
   ): Modifier => {
     const { chosen_ability, chosen_type, choice: _choice, side: _side, ...plain } = x;
@@ -5706,9 +5731,7 @@ function run(
     // Improved Blessed Strikes (p. 38): "When you cast a Cleric cantrip and deal damage to a
     // creature with it, you can give vitality to yourself or another creature within 60 feet".
     const hurt = cast.targets.some((hit) =>
-      hit.actions.some(
-        (a) => a.type === "damage" && (a.instances ?? []).some((d) => d.amount > 0),
-      ),
+      hit.actions.some((a) => a.type === "damage" && (a.instances ?? []).some((d) => d.amount > 0)),
     );
     if (
       spell.level === 0 &&
@@ -5748,7 +5771,8 @@ function run(
   };
   /** Whether this use casts everything with a Magic action, however long it usually takes. */
   const freeCastAs = (c: EncounterCombatant, key: string | undefined): boolean =>
-    !!key && characterRestSheet(c).limited_uses.find((x) => x.key === key)?.casts?.magic_action === true;
+    !!key &&
+    characterRestSheet(c).limited_uses.find((x) => x.key === key)?.casts?.magic_action === true;
   /** The feature use that casts a spell instead of a slot, checked (P22). */
   const freeCast = (
     c: EncounterCombatant,
@@ -5997,7 +6021,12 @@ function run(
         );
         const what = { kind: "burning" as const, label: spell.name, by: c.id, on: t.id };
         // `ends`: the spell's own minute. Several smites on one creature don't add up (p. 106).
-        e.marks.push({ ...what, damage: { dice, type }, ends: whole, repeat_save: { ability, dc } });
+        e.marks.push({
+          ...what,
+          damage: { dice, type },
+          ends: whole,
+          repeat_save: { ability, dc },
+        });
         notes.push(message("mark.burning", { label: spell.name, target: t.name }));
       }
       if (m.banishes && failed && !outOfFight(ctx, t)) sendAway(c, t, spell.name);
@@ -6345,7 +6374,8 @@ function run(
       if (leash === undefined) return false;
       const by = e.combatants.find((x) => x.id === m.by);
       const on = e.combatants.find((x) => x.id === m.on);
-      if (!by || !on || outOfFight(ctx, by) || encounterCombatant(e, by.id, ctx).hp === 0) return true;
+      if (!by || !on || outOfFight(ctx, by) || encounterCombatant(e, by.id, ctx).hp === 0)
+        return true;
       return (feetApart(ctx, by, on) ?? 0) > leash;
     });
     if (parted.length) {
@@ -8469,7 +8499,9 @@ function run(
       const blade = f.hallows ? hallowable(c, action.weapon) : null;
       for (const x of targets) {
         if (f.sees && !canSee(e, ctx, c, x)) {
-          refuse(message("refusal.cant_see_target", { name: c.name, target: x.name, what: f.name }));
+          refuse(
+            message("refusal.cant_see_target", { name: c.name, target: x.name, what: f.name }),
+          );
         }
         if (f.many && x === c)
           fail(message("refusal.doesnt_affect", { feature: f.name, name: c.name }));
@@ -8972,7 +9004,8 @@ function run(
       }
       // A spell on its caster alone needs nobody named (Divine Favor).
       const onSelf = /^Self$/i.test(cast.range) && cast.mechanics?.targets === 1 && !smite;
-      const harmful = cast.mechanics?.attack || cast.mechanics?.save || cast.mechanics?.damage.length;
+      const harmful =
+        cast.mechanics?.attack || cast.mechanics?.save || cast.mechanics?.damage.length;
       const named = action.targets?.length ? action.targets : null;
       const struckAt = caught ?? named ?? (onSelf ? [c.id] : []);
       const foes = struckAt.filter((x) => x !== c.id && !alliesOf(e, x, c));
@@ -9082,7 +9115,9 @@ function run(
       afterCasting(c, spell, result as SpellCastResult, action.vitality);
       if (spell.mechanics?.summon) {
         summonCreatures(c, spell, result as SpellCastResult, action.summon);
-        const steed = e.combatants.find((x) => x.summon?.by === c.id && x.summon.source === spell.id);
+        const steed = e.combatants.find(
+          (x) => x.summon?.by === c.id && x.summon.source === spell.id,
+        );
         if (steed?.summon?.template === "otherworldly-steed") mountUp(c, steed);
       } else if (action.summon) {
         fail(message("refusal.summon_choice", { spell: spell.name, detail: "it summons nothing" }));
@@ -9400,7 +9435,10 @@ export function speedOf(
   const frosted = !proof && e.marks.some((m) => m.kind === "slowed" && m.on === c.id);
   // A longer Speed for a while doesn't help someone who can't move at all (Grappled).
   const lasting = modifiersOn(e, c.id);
-  const flat = lasting.reduce((sum, { modifier: m }) => sum + (proof ? Math.max(0, m.speed) : m.speed), 0);
+  const flat = lasting.reduce(
+    (sum, { modifier: m }) => sum + (proof ? Math.max(0, m.speed) : m.speed),
+    0,
+  );
   // Haste: "Speed is doubled", and "any special speed you have increases … by an equal amount".
   const doubled = lasting.some(({ modifier: m }) => (m.speed_times ?? 1) > 1);
   const changed = flat + (doubled ? Math.max(0, own("walk") + flat) : 0);
@@ -10130,7 +10168,8 @@ export function terrainOf(
   for (const z of e.zones) {
     if (!z.solid || !z.point || alliesOf(e, z.by, c)) continue;
     for (let dx = 0; dx < z.space; dx++)
-      for (let dy = 0; dy < z.space; dy++) creatures.set(`${z.point.x + dx},${z.point.y + dy}`, "block");
+      for (let dy = 0; dy < z.space; dy++)
+        creatures.set(`${z.point.x + dx},${z.point.y + dy}`, "block");
   }
   // Freedom of Movement: "the target's movement is unaffected by Difficult Terrain".
   const sure = modifiersOn(e, c.id).some(({ modifier: m }) => m.sure_footed);
@@ -10268,15 +10307,16 @@ export function moverOf(
     levels.set(altitude, known);
     return known;
   };
-  const fears = conditionsOf(ctx, c).has("frightened") && !shrugsOff(e, c.id, "frightened")
-    ? e.effects.flatMap((x) => {
-        const source =
-          x.target === c.id && x.condition === "frightened" && x.source
-            ? e.combatants.find((y) => y.id === x.source)
-            : undefined;
-        return source?.position ? [source] : [];
-      })
-    : [];
+  const fears =
+    conditionsOf(ctx, c).has("frightened") && !shrugsOff(e, c.id, "frightened")
+      ? e.effects.flatMap((x) => {
+          const source =
+            x.target === c.id && x.condition === "frightened" && x.source
+              ? e.combatants.find((y) => y.id === x.source)
+              : undefined;
+          return source?.position ? [source] : [];
+        })
+      : [];
   // Magic Circle (p. 145): a creature of the types picked "can't willingly enter the Cylinder by
   // nonmagical means", or can't leave it when it is turned around.
   const type = creatureTypeOf(ctx, c).toLowerCase();
@@ -10303,7 +10343,9 @@ export function moverOf(
       const ground = terrain(to.altitude ?? 0);
       const why = stepBlocked(ground, from, to, size);
       if (why) return { why };
-      const circle = circles.find((x) => x.squares.has(squareKey(to)) !== x.squares.has(squareKey(from)));
+      const circle = circles.find(
+        (x) => x.squares.has(squareKey(to)) !== x.squares.has(squareKey(from)),
+      );
       if (circle && circle.squares.has(squareKey(to)) !== circle.inside) {
         return { why: message("refusal.magic_circle", { name: c.name, label: circle.label }).text };
       }

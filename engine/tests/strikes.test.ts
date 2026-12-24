@@ -7,11 +7,11 @@ import {
   type CombatantSpellcasting,
   combatantOptions,
   computePlaySheet,
-  encounterCombatant,
   createEncounter,
   createState,
   type Encounter,
   type EncounterAction,
+  encounterCombatant,
   scriptedRng,
 } from "../src/index";
 import { autocomplete, catalog, classBuild, levelUpIn } from "./helpers";

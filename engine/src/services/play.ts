@@ -984,7 +984,9 @@ export function applyAction(
       // Defy Death (Survivor): "Advantage on Death Saving Throws … when you roll 18–20 on a Death
       // Saving Throw, you gain the benefit of rolling a 20 on it". A roll given by hand is final.
       const defy = sheet.rules.includes("defy_death");
-      const dice = action.roll ? [] : [rng.int(1, 20), ...(defy || action.advantage ? [rng.int(1, 20)] : [])];
+      const dice = action.roll
+        ? []
+        : [rng.int(1, 20), ...(defy || action.advantage ? [rng.int(1, 20)] : [])];
       const d20 = action.roll ?? Math.max(...dice);
       // A Death Saving Throw is a D20 Test, which Exhaustion reduces by 2 per level (p. 180-181).
       const tired = s.exhaustion ? -2 * s.exhaustion : 0;
@@ -1122,8 +1124,7 @@ export function applyAction(
       if (use.spent + amount > use.max)
         fail(message("refusal.uses_left_count", { name: use.name, left: use.max - use.spent }));
       s.uses_spent[use.key] = use.spent + amount;
-      if (action.long_rests)
-        s.uses_owed = { ...s.uses_owed, [use.key]: action.long_rests };
+      if (action.long_rests) s.uses_owed = { ...s.uses_owed, [use.key]: action.long_rests };
       break;
     }
     case "prayed_for":

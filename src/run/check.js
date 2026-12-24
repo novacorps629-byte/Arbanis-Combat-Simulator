@@ -6,7 +6,7 @@ const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** Checks the content in a folder. The first sentence is short enough to be read aloud. */
 export async function check(root) {
-  const { catalog, maps, setups, profiles, characters, problems } = await loadContent(root);
+  const { catalog, maps, setups, days, profiles, characters, problems } = await loadContent(root);
   if (problems.length) {
     const files = new Set(problems.map(({ file }) => file)).size;
     const sentence = `The check found ${count(problems.length, 'problem')} in ${count(files, 'file')}.`;
@@ -18,6 +18,7 @@ export async function check(root) {
     maps: maps.size,
     characters: characters.size,
     setups: setups.size,
+    days: days.size,
     profiles: profiles.size,
   };
   const { creatures, spells } = counts;
@@ -30,6 +31,6 @@ export function describe({ ok, sentence, counts, packs, problems }) {
   if (!ok) {
     return [sentence, '', ...problems.map(({ file, message }) => `${file}\n  ${message}`)].join('\n');
   }
-  const others = ['characters', 'setups', 'profiles'].map((name) => `${counts[name]} ${name}`).join(', ');
+  const others = ['character', 'setup', 'day', 'profile'].map((name) => count(counts[`${name}s`], name)).join(', ');
   return [sentence, '', `Also checked: ${others}.`, `Rules versions: ${packs.map(({ id, version }) => `${id} ${version}`).join(', ')}.`].join('\n');
 }

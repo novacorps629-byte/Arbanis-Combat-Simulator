@@ -1,0 +1,16 @@
+{
+  "id": "walking-armor",
+  "name": "Armor that walks to the nearest and keeps hitting it",
+  "type": "profile",
+  "source": "Playtest fights, enemy tactics",
+  "sayAs": ["walking armor"],
+  "priorities": { "control": 0, "protect": 0, "heal": 0, "survive": 0, "kill": 5 },
+  "focusFire": 0.9,
+  "target": ["nearest"],
+  "aggression": 1,
+  "retreat": { "whenHpBelow": 0, "whenLeaderFalls": false },
+  "spending": 1,
+  "teamwork": 0,
+  "cunning": 0,
+  "rules": []
+}

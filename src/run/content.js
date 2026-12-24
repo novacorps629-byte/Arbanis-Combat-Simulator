@@ -8,14 +8,14 @@
 //     monsters/<id>.json          one folder per kind of entry: monsters, spells, feats...
 //     characters/<id>.json        character builds
 //   content/maps/      maps, with their pictures beside them
-//   setups/, profiles/
+//   setups/, profiles/   a setup is one fight, or with "type": "day" several with rests between
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CONDITIONS, DEEDS, TARGETS } from '../ai/profile.js';
 import { checkCreature } from './creatures.js';
-import { checkMap, checkProfile, checkSetup, ID, show } from './formats.js';
+import { checkDay, checkMap, checkProfile, checkSetup, ID, show } from './formats.js';
 
 const HOME = fileURLToPath(new URL('../../', import.meta.url));
 const PACKS = ['srd', 'arbanis'];
@@ -37,7 +37,7 @@ export async function loadEngine() {
 
 /**
  * Loads all the content in a folder (this repository, unless told otherwise).
- * @returns {Promise<{ catalog: object, maps: Map, setups: Map, profiles: Map, characters: Map,
+ * @returns {Promise<{ catalog: object, maps: Map, setups: Map, days: Map, profiles: Map, characters: Map,
  *   problems: { file: string, message: string }[] }>} `catalog` holds the engine's SRD with our
  *   packs on top. When a pack has problems it is left out, so check `problems` first.
  */
@@ -194,12 +194,19 @@ export async function loadContent(root = HOME) {
     if (itemTables.includes(tableName)) items.add(id);
   }
   const brokenMaps = [...maps].filter(([, { isGood }]) => !isGood).map(([id]) => id);
-  const setups = readFolder('setups', (data) => {
+  const saved = readFolder('setups', (data) => {
+    if (data?.type === 'day') return []; // Checked below, once every fight is known.
     // The map's own mistakes come first: nothing on it can be checked until they are fixed.
     if (brokenMaps.includes(data?.map)) return [`Its map, "${data.map}", has mistakes that need fixing first.`];
     return checkSetup(data, { maps: goodOnes(maps), profiles, sizes, items });
   });
-  for (const found of [setups, profiles]) {
+  const [setups, days] = [false, true].map((isDay) => new Map([...saved].filter(([, { data }]) => (data?.type === 'day') === isDay)));
+  for (const found of days.values()) {
+    const messages = checkDay(found.data, { setups: goodOnes(setups), characters: characterFiles });
+    for (const message of messages) report(found.file, message);
+    found.isGood &&= messages.length === 0;
+  }
+  for (const found of [saved, profiles]) {
     const spoken = new Map();
     for (const { file, data, isGood } of found.values()) {
       if (!isGood) continue;
@@ -215,6 +222,7 @@ export async function loadContent(root = HOME) {
     catalog,
     maps: goodOnes(maps),
     setups: goodOnes(setups),
+    days: goodOnes(days),
     profiles: goodOnes(profiles),
     characters: goodOnes(characterFiles),
     problems,

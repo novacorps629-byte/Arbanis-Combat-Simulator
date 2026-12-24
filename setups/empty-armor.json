@@ -1,0 +1,33 @@
+{
+  "id": "empty-armor",
+  "name": "Empty armor",
+  "type": "setup",
+  "source": "Playtest fights",
+  "rulesVersion": "1.0",
+  "sayAs": ["empty armor", "fight three"],
+  "map": "walled-hall-12x8",
+  "sides": [
+    {
+      "name": "party",
+      "profile": "careful-party",
+      "members": [
+        { "use": "halvard", "at": "D4", "profile": "careful-halvard" },
+        { "use": "karzith", "at": "D6", "profile": "careful-karzith" },
+        { "use": "thalion", "at": "B7", "profile": "careful-thalion" },
+        { "use": "ailsa-kit", "at": "B5", "profile": "careful-ailsa", "carry": { "healing-draught": 2, "smoke-pot": 1 } }
+      ]
+    },
+    {
+      "name": "enemies",
+      "profile": "walking-armor",
+      "members": [
+        { "use": "animated-armor", "at": "J2" },
+        { "use": "animated-armor", "at": "J4" },
+        { "use": "animated-armor", "at": "J5" },
+        { "use": "animated-armor", "at": "J7" }
+      ]
+    }
+  ],
+  "limits": { "maxRounds": 30 },
+  "options": { "attackDowned": false }
+}

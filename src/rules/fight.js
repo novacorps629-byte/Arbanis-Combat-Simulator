@@ -26,7 +26,7 @@ import { feetBetween, moveOptions, quickActions, spaceOf, specialMoves, startMov
 import { carriesShield, dropWeapons, holdsWeapon, useWeapon } from './hands.js';
 import { fitsMultiattack, readMultiattack } from './multiattack.js';
 import { bringFamiliars } from './familiars.js';
-import { addHoly, castBefore, cursesOn, floodOf, lightsOf, offerHoly } from './holy.js';
+import { addHoly, castBefore, cursesOn, floodOf, lightsOf, offerHoly, usualPicks } from './holy.js';
 import { withGear } from './gear.js';
 import { fightSettings } from './settings.js';
 import { addReadied, describeTrigger, readyRefusal, releasedAction } from './ready.js';
@@ -818,7 +818,9 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
         }
       } else if (targets?.kind === 'area') {
         // The caster picks who sleeps, and spares its own side.
-        const spared = mechanics?.save?.spares === 'chosen' ? { unaffected: state.encounter.combatants.filter(({ side }) => side === me.side).map(({ id }) => id) } : {};
+        const picked = mechanics?.zone?.designate ? usualPicks(state, me, mechanics) : null;
+        const types = picked?.damage_type ? { damage_type: mechanics.damage_types } : {};
+        const spared = picked ?? (mechanics?.save?.spares === 'chosen' ? { unaffected: state.encounter.combatants.filter(({ side }) => side === me.side).map(({ id }) => id) } : {});
         // Shown aimed at the first enemy it can reach.
         const aims = state.encounter.combatants.filter((x) => x.side !== me.side && x.position && !isDead(state, x) && !isHiddenFrom(state, who, x.id));
         // A Cube is placed by its corner square, a Sphere by the point in its middle.
@@ -828,7 +830,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
         const beside = cube && around(state).catalog.spells[action.spell]?.range === 'Self' ? (at) => cubesBeside(state, me, targets.area.size / 5, at) : () => [];
         aims.some(({ position: { x, y } }) =>
           [...middle.map((by) => ({ point: { x: x + by.x, y: y + by.y } })), ...beside({ x, y }), { point: { x, y } }, { toward: { x, y } }, {}].some((area) =>
-            offer(undefined, { targets: [], area, ...spared }, { ...more, area: targets.area }),
+            offer(undefined, { targets: [], area, ...spared }, { ...more, ...types, area: targets.area }),
           ),
         );
       } else if (targets?.kind === 'creature') {
@@ -869,7 +871,7 @@ function listedFor(state, who) {
 const optionId = ({ kind, target, action }) =>
   [kind, NAMED_BY_TYPE.includes(action.type) ? action.type : action.attack ?? action.spell ?? action.feature ?? action.ability ?? action.item ?? action.shove ?? action.option ?? action.type,
     ...['thrown', 'two_handed', 'light_extra', 'cleave', 'granted'].filter((key) => action[key]),
-    action.wall && (action.wall.center ? `around-${squareName(action.wall.center)}` : ['straight', action.wall.side].filter(Boolean).join('-')), action.word, action.weapon, action.condition, action.type === 'cast' && action.choice, action.type === 'cast' && action.ability, action.damage_type, action.use, action.does, action.cures?.join('+'), action.slip && 'slip', action.free && 'free', action.zone, action.effect, action.via, action.level, action.speed, action.bonus_action && 'bonus', target].filter((part) => part !== undefined && part !== false).join(':');
+    action.wall && (action.wall.center ? `around-${squareName(action.wall.center)}` : ['straight', action.wall.side].filter(Boolean).join('-')), action.word, action.weapon, action.condition, action.type === 'cast' && action.choice, action.type === 'cast' && action.ability, action.unaffected && action.area ? undefined : action.damage_type, action.use, action.does, action.cures?.join('+'), action.slip && 'slip', action.free && 'free', action.zone, action.effect, action.via, action.level, action.speed, action.bonus_action && 'bonus', target].filter((part) => part !== undefined && part !== false).join(':');
 
 // --- taking an option ---------------------------------------------------------------------------
 

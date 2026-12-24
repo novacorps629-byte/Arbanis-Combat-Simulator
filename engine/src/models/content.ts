@@ -374,6 +374,7 @@ export const FEATURE_RULES = [
   "overcome_defenses",
   "overwhelming_strike",
   "merge_with_shadows",
+  "free_casting",
 ] as const;
 export type FeatureRule = (typeof FEATURE_RULES)[number];
 

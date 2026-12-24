@@ -1237,6 +1237,21 @@ function run(
     );
     return fails ? "failed" : null;
   };
+  /**
+   * Boon of Spell Recall (p. 88): "Whenever you cast a spell with a level 1–4 spell slot, roll 1d4.
+   * If the number you roll is the same as the slot's level, the slot isn't expended."
+   */
+  const recallSlot = (c: EncounterCombatant, spent: PlayAction): void => {
+    if (spent.type !== "spend_slot" && spent.type !== "spend_pact_slot") return;
+    const { pact_magic, rules } = characterRestSheet(c);
+    if (!rules.includes("free_casting")) return;
+    const level = spent.type === "spend_slot" ? spent.level : (pact_magic?.slot_level ?? 9);
+    if (level > 4) return;
+    const { rolls: dice, total } = roll("1d4", rng);
+    rng.note?.({ kind: "item", by: c.id, dice, total, why: "Boon of Spell Recall" });
+    if (total !== level) return;
+    play(c, spent.type === "spend_slot" ? { type: "restore_slot", level } : { type: "restore_pact_slot" });
+  };
   /** A stopped spell: what it costs its caster all the same. */
   const castInVain = (c: EncounterCombatant, spell: SpellDef, components: string): void => {
     acted.add(c.id);
@@ -1300,7 +1315,7 @@ function run(
     return ally;
   };
   /**
-   * Sanctuary (p. 157): "any creature who targets the warded creature with an attack roll or a
+   * Sanctuary (p. 159): "any creature who targets the warded creature with an attack roll or a
    * damaging spell must succeed on a Wisdom saving throw or either choose a new target or lose the
    * attack or spell." Returns whom `c` may aim at after all, or `null` for a lost one.
    */
@@ -1536,7 +1551,7 @@ function run(
   };
   /**
    * Damage as what lasts on `c` changes it, before its own defenses: Resistance (the cantrip,
-   * p. 156) takes 1d4 off the damage of its type "only once per turn", and the Resistance or
+   * p. 158) takes 1d4 off the damage of its type "only once per turn", and the Resistance or
    * Immunity a spell or an aura gives is marked on each part, so that it counts once with its own.
    */
   const softened = (
@@ -1577,7 +1592,7 @@ function run(
       ),
     };
   };
-  /** Warding Bond (p. 172): "each time it takes damage, you take the same amount of damage." */
+  /** Warding Bond (p. 173): "each time it takes damage, you take the same amount of damage." */
   const shareDamage = (c: EncounterCombatant, amount: number): void => {
     for (const m of e.marks.filter((x) => x.on === c.id && x.modifier?.shares_damage)) {
       const by = e.combatants.find((x) => x.id === m.by);
@@ -1591,7 +1606,7 @@ function run(
   };
   const sharing = new Set<string>();
   /**
-   * Calm Emotions (p. 117): "This indifference ends if the target takes damage or witnesses its
+   * Calm Emotions (p. 114): "This indifference ends if the target takes damage or witnesses its
    * allies taking damage."
    */
   const stirred = (c: EncounterCombatant): void => {
@@ -1774,7 +1789,7 @@ function run(
       const told = { name: c.name, label: effect.label, save: saveText(save) };
       notes.push(message(hurt ? "effect.repeat_save_hurt" : "effect.repeat_save", told));
       if (effect.tally) {
-        // Contagion (p. 118): "until it gets three successes or failures".
+        // Contagion (p. 119): "until it gets three successes or failures".
         const { tally } = effect;
         if (save.success) tally.successes += 1;
         else tally.failures += 1;
@@ -1791,7 +1806,10 @@ function run(
   /** The same against what only changes its numbers (Slow): "ending the spell on itself". */
   const repeatMarkSaves = (c: EncounterCombatant): void => {
     const done = new Set<string>();
-    for (const mark of e.marks.filter((m) => m.on === c.id && m.repeat_save)) {
+    // A fire's save comes at the start of the turn, with its damage (`burning`).
+    for (const mark of e.marks.filter(
+      (m) => m.on === c.id && m.repeat_save && m.kind !== "burning",
+    )) {
       const from = `${mark.by} ${mark.label}`;
       if (!mark.repeat_save || done.has(from)) continue;
       done.add(from);
@@ -1871,7 +1889,7 @@ function run(
     const mode = { label, mode: "advantage" as const, rolls: ["save" as const], abilities: [] };
     return { ...plain, roll_modes: [...(plain.roll_modes ?? []), { ...mode, against: false }] };
   };
-  /** The same for a spell: Freedom of Movement keeps magic from holding `t` (p. 132). */
+  /** The same for a spell: Freedom of Movement keeps magic from holding `t` (p. 134). */
   const guardedFromSpell = (
     c: EncounterCombatant | undefined,
     t: EncounterCombatant,
@@ -1898,7 +1916,7 @@ function run(
       m.modifier?.mode ?? "disadvantage",
       message("reason.lasting", { name: c.name, label: m.label }),
     );
-  /** Bestow Curse: "Disadvantage on attack rolls against you" (p. 113). */
+  /** Bestow Curse: "Disadvantage on attack rolls against you" (p. 112). */
   const curseModes = (c: EncounterCombatant, t: EncounterCombatant): ModeReason[] =>
     modifiersOn(e, c.id).flatMap(({ label, by, modifier: m }) =>
       m.only_against_source && by === t.id && m.mode && m.rolls.includes("attack")
@@ -2236,7 +2254,7 @@ function run(
     const foe = (t: EncounterCombatant) =>
       !z.enemies_only || !caster || (t.id !== caster.id && !alliesOf(e, t.id, caster));
     if (z.bursts && z.point) {
-      // Glyph of Warding (p. 135): "erupts with magical energy in a 20-foot-radius Sphere centered
+      // Glyph of Warding (p. 136): "erupts with magical energy in a 20-foot-radius Sphere centered
       // on the glyph", for everyone in it, and "Once a glyph is triggered, this spell ends".
       const set = ids.map(find).find((t) => foe(t) && !z.unaffected.includes(t.id));
       if (!set) return;
@@ -2316,7 +2334,7 @@ function run(
         else play(t, { type: "set_concentration", spell: null });
       }
     }
-    // "The guardian vanishes when it has dealt a total of 60 damage" (p. 136).
+    // "The guardian vanishes when it has dealt a total of 60 damage" (p. 137).
     if (z.pool !== undefined && z.pool <= 0) endZone(z, message("why.spent"));
   };
   /** A zone's damage without a save (Wall of Fire), rolled once, each creature once per turn. */
@@ -2592,7 +2610,7 @@ function run(
       applyTo(c, [{ type: "damage", instances }]);
       damager = before;
     }
-    // Searing Smite (p. 158): "At the start of each of its turns until the spell ends, the target
+    // Searing Smite (p. 160): "At the start of each of its turns until the spell ends, the target
     // takes 1d6 Fire damage and then makes a Constitution saving throw. … On a successful save,
     // the spell ends."
     for (const m of e.marks.filter((x) => x.kind === "burning" && x.on === c.id)) {
@@ -2617,12 +2635,12 @@ function run(
     }
     for (const { label, by, modifier: m } of modifiersOn(e, c.id)) {
       if (outOfFight(ctx, c)) return;
-      // Heroism (p. 139): "gains Temporary Hit Points … at the start of each of its turns".
+      // Heroism (p. 140): "gains Temporary Hit Points … at the start of each of its turns".
       if (typeof m.temp_hp === "number" && m.temp_hp > encounterCombatant(e, c.id, ctx).temp_hp) {
         applyTo(c, [{ type: "set_temp_hp", amount: m.temp_hp }]);
         notes.push(message("modifier.temp_hp", { label, name: c.name, amount: m.temp_hp }));
       }
-      // Bestow Curse (p. 113): a Wisdom save "at the start of each of its turns or be forced to
+      // Bestow Curse (p. 112): a Wisdom save "at the start of each of its turns or be forced to
       // take the Dodge action on that turn".
       if (typeof m.forced_dodge !== "number" || conditionsOf(ctx, c).has("incapacitated")) continue;
       const source = e.combatants.find((x) => x.id === by);
@@ -2648,7 +2666,7 @@ function run(
     for (const m of e.marks) delete m.spent;
     lendAuras();
     const lasting = modifiersOn(e, c.id);
-    // Aura of Life (p. 112): "If an ally with 0 Hit Points starts its turn in the aura, that ally
+    // Aura of Life (p. 111): "If an ally with 0 Hit Points starts its turn in the aura, that ally
     // regains 1 Hit Point."
     const back = lasting.find(({ modifier: m }) => m.revives);
     if (back && !outOfFight(ctx, c) && encounterCombatant(e, c.id, ctx).hp === 0) {
@@ -3456,7 +3474,7 @@ function run(
       if (a.type === "heal" && a.amount) applyTo(steed, [{ type: "heal", amount: a.amount }]);
     }
   };
-  /** Bestow Curse: "If you deal damage to the target with an attack roll or a spell" (p. 113). */
+  /** Bestow Curse: "If you deal damage to the target with an attack roll or a spell" (p. 112). */
   const hexed = (
     c: EncounterCombatant | undefined,
     t: EncounterCombatant,
@@ -3475,7 +3493,7 @@ function run(
   /** Calm Emotions: it harms none of its enemies while it is Indifferent about them. */
   const indifferent = (c: EncounterCombatant): boolean =>
     modifiersOn(e, c.id).some(({ modifier: m }) => m.indifferent);
-  /** What `t` suffers more from a hit or a damaging spell of `c` (Bestow Curse, p. 113). */
+  /** What `t` suffers more from a hit or a damaging spell of `c` (Bestow Curse, p. 112). */
   const suffered = (c: EncounterCombatant, t: EncounterCombatant): { dice: string; type: string }[] =>
     modifiersOn(e, t.id).flatMap(({ by, modifier: m }) => (m.suffers && by === c.id ? [m.suffers] : []));
   const attackOn = (
@@ -5031,6 +5049,7 @@ function run(
         (a) => !held || (a.type !== "spend_slot" && a.type !== "spend_pact_slot"),
       ),
     );
+    if (!held) for (const a of r.caster_actions) recallSlot(c, a);
     // "you make … or you cast a spell with a Verbal component": no longer hidden.
     if (/\bV\b/.test(spell.components)) unhide(c, message("why.cast_spell", { spell: spell.name }));
     // "you make an attack roll" ends it too, without a word spoken (Ice Knife).
@@ -5337,7 +5356,7 @@ function run(
         notes.push(message("zone.lasts_move", { spell: spell.name, id }));
       }
     }
-    // Daylight (p. 121): "If any of this spell's area overlaps with an area of Darkness created by a
+    // Daylight (p. 122): "If any of this spell's area overlaps with an area of Darkness created by a
     // spell of level 3 or lower, that other spell is dispelled."
     const lit = zone?.ends_darkness;
     const newest = lit === undefined ? undefined : e.zones.at(-1);
@@ -5380,7 +5399,7 @@ function run(
     if (!zone) return {};
     const { aura, flat_damage: flat, keeps_out: types, light, bursts } = zone;
     const kept = types?.filter((x) => picked.creature_types?.includes(x));
-    // Control Water (p. 118): the whirlpool is "up to 50 feet wide at the top"; the flood only
+    // Control Water (p. 119): the whirlpool is "up to 50 feet wide at the top"; the flood only
     // raises the water, which the caller's map must know.
     const pool = zone.water && picked.choice === "whirlpool";
     const flood = zone.water && picked.choice === "flood";
@@ -5765,7 +5784,7 @@ function run(
     return [...found.values()];
   };
   /**
-   * Whether something that ends a condition does so. Contagion (p. 118): "the target must succeed
+   * Whether something that ends a condition does so. Contagion (p. 119): "the target must succeed
    * on a Constitution saving throw, or the Poisoned condition doesn't end on it."
    */
   const cures = (t: EncounterCombatant, condition: string): boolean =>
@@ -5830,7 +5849,7 @@ function run(
       for (const t of targets) dispel(c, t, level, ability);
     }
     if (m.clears_fog && options.point && m.area) {
-      // Create or Destroy Water (p. 119): "you destroy fog in a 30-foot Cube within range".
+      // Create or Destroy Water (p. 121): "you destroy fog in a 30-foot Cube within range".
       const area = { ...m.area, size: m.area.size + (m.upcast?.area ?? 0) * (level - spell.level) };
       const squares = areaSquares(area, gridSpace(ctx, c), { point: options.point });
       for (const z of e.zones.filter((x) => x.fog)) {
@@ -6309,7 +6328,7 @@ function run(
       const zone = e.zones.find((x) => x.id === z.id);
       if (zone) endZone(zone, sweepWhy(z.reason));
     }
-    // Warding Bond (p. 172): it ends "if you and the target become separated by more than 60 feet",
+    // Warding Bond (p. 173): it ends "if you and the target become separated by more than 60 feet",
     // or if its caster drops to 0 Hit Points.
     const parted = e.marks.filter((m) => {
       const leash = m.modifier?.leash;
@@ -7274,6 +7293,9 @@ function run(
       const c = find(action.id);
       canAct(c);
       const t = find(action.target);
+      if (!alliesOf(e, t.id, c) && indifferent(c)) {
+        fail(message("refusal.indifferent", { name: c.name, target: t.name }));
+      }
       if (action.option === "shove" && !action.shove)
         fail(message("refusal.shove_pushes_knocks_prone"));
       const user = encounterCombatant(e, c.id, ctx);
@@ -7335,7 +7357,7 @@ function run(
     case "escape": {
       const c = find(action.id);
       if (action.slip) {
-        // Freedom of Movement (p. 132): "The target can also spend 5 feet of movement to
+        // Freedom of Movement (p. 134): "The target can also spend 5 feet of movement to
         // automatically escape from nonmagical restraints, such as manacles or a creature that is
         // Grappling it."
         onTurn(c, "move");
@@ -7831,6 +7853,12 @@ function run(
           if (stopped === "countered") break;
           if (spell.level > 0) {
             play(
+              c,
+              then.pact
+                ? { type: "spend_pact_slot" }
+                : { type: "spend_slot", level: then.slot_level ?? spell.level },
+            );
+            recallSlot(
               c,
               then.pact
                 ? { type: "spend_pact_slot" }
@@ -8958,6 +8986,13 @@ function run(
           break;
         }
       }
+      // The same spell again: what the first casting did ends, as with any other spell that needs
+      // Concentration (p. 179). The sweep can't tell the two apart by name afterwards.
+      const again = spell.concentration && concentrationOf(c) === spell.name;
+      if (again && !(released && releasing?.held)) {
+        stopHolding(c, spell.id);
+        sweep();
+      }
       result = castBy(c, cast, aimed, {
         ability: action.ability,
         choice: action.choice,
@@ -9138,7 +9173,7 @@ function run(
     const by = e.combatants.find((y) => y.id === x.source);
     if (by && x.concentration && !holdsSomeone(by.id, x.label)) stopConcentrating(by, x.label);
   }
-  // Sanctuary ends for the same reasons (p. 157).
+  // Sanctuary ends for the same reasons (p. 159).
   const broken = marksBefore.filter((m) => m.modifier?.sanctuary !== undefined && acted.has(m.on));
   if (broken.some((m) => e.marks.includes(m))) {
     const over = broken.filter((m) => e.marks.includes(m));
@@ -9319,7 +9354,7 @@ export function speedOf(
   if (lastingSays(e, c.id, "speed_zero")) return 0;
   // Slow: −10 feet, however many times it was hit by Slow weapons; Ray of Frost: −10 feet too.
   const slowed = e.masteries.some((m) => m.mastery === "slow" && m.on === c.id);
-  // Freedom of Movement (p. 132): "spells and other magical effects can neither reduce the
+  // Freedom of Movement (p. 134): "spells and other magical effects can neither reduce the
   // target's Speed …".
   const proof = modifiersOn(e, c.id).some(({ modifier: m }) => m.magic_proof);
   const frosted = !proof && e.marks.some((m) => m.kind === "slowed" && m.on === c.id);
@@ -10043,7 +10078,7 @@ export function terrainOf(
       }
     }
   }
-  // Guardian of Faith (p. 135): "The guardian occupies that space". Friends pass, as they do a
+  // Guardian of Faith (p. 137): "The guardian occupies that space". Friends pass, as they do a
   // friend's space.
   for (const z of e.zones) {
     if (!z.solid || !z.point || alliesOf(e, z.by, c)) continue;
@@ -10195,11 +10230,12 @@ export function moverOf(
         return source?.position ? [source] : [];
       })
     : [];
-  // Magic Circle (p. 144): a creature of the types picked "can't willingly enter the Cylinder by
+  // Magic Circle (p. 145): a creature of the types picked "can't willingly enter the Cylinder by
   // nonmagical means", or can't leave it when it is turned around.
   const type = creatureTypeOf(ctx, c).toLowerCase();
   const circles = e.zones.flatMap((z) => {
-    const squares = z.keeps_out?.types.includes(type) ? zoneArea(e, ctx, z) : null;
+    const kept = z.keeps_out?.types.some((x) => x.toLowerCase() === type);
+    const squares = kept ? zoneArea(e, ctx, z) : null;
     return squares ? [{ squares, inside: z.keeps_out?.inside === true, label: z.label }] : [];
   });
   const aloft = lastingSays(e, c.id, "aloft");

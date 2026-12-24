@@ -25,7 +25,7 @@ export const mayStrikeAway = (state, id) =>
 /** Whether a creature is Charmed by another, which it then can't attack (page 178). */
 export const isCharmedBy = (state, who, charmer) =>
   state.encounter.effects.some((x) => x.condition === 'charmed' && x.target === who && x.source === charmer)
-  // It has no effect in an Aura of Devotion (page 57).
+  // It has no effect in an Aura of Devotion (page 56).
   && !state.encounter.marks.some(({ on, modifier }) => on === who && modifier?.unaffected_by?.includes('charmed'));
 
 /** Whether a creature could take a Reaction now: it has one left, and isn't Incapacitated or dead. */

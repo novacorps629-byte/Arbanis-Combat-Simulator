@@ -69,7 +69,7 @@ export function holySteps(scene, { options, wants, unsafe }) {
 }
 
 /**
- * Whom to attack instead of someone in Sanctuary: whoever is worth the most (page 158).
+ * Whom to attack instead of someone in Sanctuary: whoever is worth the most (page 159).
  * @returns {object | null | undefined} the option, null for nobody, undefined for another question
  */
 export function holyAnswer(scene, ways) {

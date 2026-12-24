@@ -659,7 +659,7 @@ export function castSpell(
     const disciple = slotted && caster.rules.includes("disciple_of_life") ? 2 + slot : 0;
     for (const [i, target] of targets.entries()) {
       const current = results[i] ?? targetResult(i, target, {});
-      // Beacon of Hope (p. 114): it "regains the maximum number of Hit Points possible".
+      // Beacon of Hope (p. 112): it "regains the maximum number of Hit Points possible".
       const amount =
         (target.heals_most ? mostOf(healParts(m, modifier, above)) : healing) + disciple;
       const actions: PlayAction[] = [...current.actions, { type: "heal", amount }];

@@ -53,6 +53,8 @@ const picksType = (m) => Boolean(m?.damage_types && m.modifiers?.some((x) => x.c
  */
 export function usualPicks(state, me, m) {
   if (picksType(m)) return { damage_type: likelyType(state, me.side, m.damage_types).type };
+  // Spirit Guardians (page 164): Radiant "if you are good or neutral", and its own side unaffected.
+  if (m?.zone?.designate) return { ...(m.damage_types ? { damage_type: m.damage_types[0] } : {}), unaffected: state.encounter.combatants.filter(({ side }) => side === me.side).map(({ id }) => id) };
   if (m?.choose_condition) return { condition: m.conditions[0].condition };
   if (m?.choices?.includes('dodge')) return { choice: 'dodge' };
   if (m?.choose_ability && m.conditions?.some(({ tally }) => tally)) return { ability: 'con' };
@@ -111,7 +113,7 @@ const castingOf = (state, me, spell) => {
   return spellcasting.find((line) => line.source === source) ?? spellcasting[0] ?? {};
 };
 
-/** Mass Cure Wounds (page 145): the Sphere that helps the most, and the six who need it most. */
+/** Mass Cure Wounds (page 147): the Sphere that helps the most, and the six who need it most. */
 function massHealing(state, me, spell, { level, limited, ...cost }, range, offer) {
   const m = spell.mechanics;
   const hurt = friendsOf(state, me).filter((x) => viewOf(state, x.id).hp < viewOf(state, x.id).max_hp);
@@ -136,7 +138,7 @@ function massHealing(state, me, spell, { level, limited, ...cost }, range, offer
   });
 }
 
-/** Guardian of Faith (page 136): a free place within 10 feet of an enemy, out of its reach if it can. */
+/** Guardian of Faith (page 137): a free place within 10 feet of an enemy, out of its reach if it can. */
 function guardians(state, me, spell, cost, range, offer) {
   const { zone, save } = spell.mechanics;
   const { map } = around(state);
@@ -154,7 +156,8 @@ function guardians(state, me, spell, cost, range, offer) {
         const at = { position: { x: a, y: b }, size };
         if (a < 0 || b < 0 || a + size > map.width || b + size > map.height || standBlocked(map, at.position, size)) continue;
         if (spaceSquares(at).some((s) => taken.has(key(s.x, s.y))) || distance(map, spaceOf(state, me.id), at) > range) continue;
-        const caught = enemies.filter((y) => distance(map, at, spaceOf(state, y.id)) <= 10);
+        const { squares } = placeArea(map, { shape: 'emanation', size: 10 }, at);
+        const caught = enemies.filter(inSquares(state, squares));
         if (caught.includes(x)) spots.push({ x, at, caught });
       }
     }
@@ -167,7 +170,7 @@ function guardians(state, me, spell, cost, range, offer) {
   }
 }
 
-/** Control Water (page 118), on a map that has any: over the water nearest to an enemy. */
+/** Control Water (page 119), on a map that has any: over the water nearest to an enemy. */
 function waters(state, me, spell, cost, range, offer) {
   const { map } = around(state);
   if (!map.water.size) return;
@@ -206,12 +209,12 @@ export function offerHoly(state, me, { action, targets }, offer) {
   else if (m.zone?.flat_damage) guardians(state, me, spell, cost, range, offer);
   else if (m.zone?.water) waters(state, me, spell, cost, range, offer);
   else if (m.zone?.aura?.modifier?.revives) {
-    // Aura of Life (page 112): someone at 0 Hit Points in it is up again at the start of its turn.
+    // Aura of Life (page 111): someone at 0 Hit Points in it is up again at the start of its turn.
     const { squares } = placeArea(map, m.area, spaceOf(state, me.id));
     const fallen = friendsOf(state, me).filter((x) => x.character !== null && isDown(state, x)).filter(inSquares(state, squares));
     offer(undefined, { targets: [], area: {} }, { ...(fallen.length ? { does: doing({ heal: 1, ...cost, parts: fallen.map(({ id }) => ({ target: id, does: doing({ heal: 1 }) })) }) } : {}) });
   } else if (m.zone?.light) {
-    // Daylight (page 121) over the magical Darkness it ends, or else where its caster is.
+    // Daylight (page 122) over the magical Darkness it ends, or else where its caster is.
     const dark = state.encounter.zones.filter((z) => z.obscures === 'darkness' && z.point && (z.level ?? 0) <= m.zone.ends_darkness);
     for (const z of dark) {
       const side = state.encounter.combatants.find(({ id }) => id === z.by)?.side ?? null;
@@ -219,7 +222,7 @@ export function offerHoly(state, me, { action, targets }, offer) {
     }
     if (!dark.length) offer(undefined, { targets: [], area: { point: middle(me) } }, { choose: { area: { ...m.area, range } } });
   } else if (m.clears_fog) {
-    // Create or Destroy Water (page 119): a Cube over the fog, from its middle outwards.
+    // Create or Destroy Water (page 121): a Cube over the fog, from its middle outwards.
     const side = (m.area.size + (m.upcast?.area ?? 0) * (level - spell.level)) / 5;
     for (const z of state.encounter.zones.filter(({ fog }) => fog)) {
       const squares = engine.zoneSquares(state.encounter, z.id, context(state)) ?? [];
@@ -266,7 +269,7 @@ export function offerLayOnHands(state, me, feature, entry, { offer, canAimAt }) 
 /** What Restoring Touch ends, the worst first (page 56). */
 const TOUCHED = ['paralyzed', 'stunned', 'blinded', 'frightened', 'charmed', 'deafened'];
 
-/** Sacred Weapon (page 57): one option for each Melee weapon held that isn't blessed yet. */
+/** Sacred Weapon (page 56): one option for each Melee weapon held that isn't blessed yet. */
 export function offerSacredWeapon(state, me, entry, offer) {
   const { attacks, modifiers } = viewOf(state, me.id);
   const blessed = state.encounter.marks.filter(({ on, modifier }) => on === me.id && modifier?.hallowed).map(({ modifier }) => modifier.hallowed.attack);
@@ -277,7 +280,7 @@ export function offerSacredWeapon(state, me, entry, offer) {
   }
 }
 
-/** With Sacred Weapon on it, a weapon can deal Radiant damage instead of its own (page 57). */
+/** With Sacred Weapon on it, a weapon can deal Radiant damage instead of its own (page 56). */
 export const canShine = (state, id, attack) => state.encounter.marks.some(({ on, modifier }) => on === id && modifier?.hallowed?.attack === attack);
 
 const STEED = { dash: 'dashes', disengage: 'disengages', dodge: 'dodges' };
@@ -287,7 +290,7 @@ export function addHoly(state, me, { add, canPay }) {
   const { encounter } = state;
   const { catalog } = around(state);
   const marks = encounter.marks.filter(({ on }) => on === me.id);
-  // Freedom of Movement (page 132): 5 feet of movement gets it out of a grapple or a bond.
+  // Freedom of Movement (page 134): 5 feet of movement gets it out of a grapple or a bond.
   if (marks.some(({ modifier }) => modifier?.slips_free)) {
     for (const hold of encounter.effects.filter((x) => x.target === me.id && x.escape_dc != null)) {
       add({ kind: 'action', cost: 'movement', label: `Slip out of ${hold.label}`, action: { type: 'escape', id: me.id, effect: hold.id, slip: true } });
@@ -372,7 +375,7 @@ export function lightsOf(state) {
   for (const { on, label, kind, modifier } of encounter.marks) {
     const x = memberOf(state, on);
     if (!x?.position) continue;
-    // Sacred Weapon: "Bright Light in a 20-foot radius and Dim Light 20 feet beyond that" (page 57).
+    // Sacred Weapon: "Bright Light in a 20-foot radius and Dim Light 20 feet beyond that" (page 56).
     if (modifier?.hallowed) shed(from(x), 20, 20);
     if (kind === 'outlined') {
       const { sheds } = Object.values(spells).find(({ name }) => name === label)?.mechanics ?? {};
@@ -386,7 +389,7 @@ export function lightsOf(state) {
   return lights.length ? { lights } : {};
 }
 
-/** Control Water's flood: the water on the map in its area comes over the squares around it (page 118). */
+/** Control Water's flood: the water on the map in its area comes over the squares around it (page 119). */
 export function floodOf(state) {
   const flooded = new Set();
   const { map } = around(state);
@@ -396,7 +399,7 @@ export function floodOf(state) {
   return flooded.size ? { flooded: [...flooded] } : {};
 }
 
-/** A Paladin's Aura of Protection while it works (page 54): how far, how much, and with Holy Nimbus or not. */
+/** A Paladin's Aura of Protection while it works (page 55): how far, how much, and with Holy Nimbus or not. */
 export function auraOf(state, x) {
   if (x.character === null || isDown(state, x)) return null;
   const view = viewOf(state, x.id);
@@ -412,8 +415,10 @@ export function auraOf(state, x) {
 
 // --- before a fight -------------------------------------------------------------------------------------------
 
-/** What a caster can have ready before a fight, besides what lasts for hours on someone (fight.js). */
 const lastsLong = ({ duration }) => /hour|day/i.test(duration);
+/** Whether a profile's "before-fight" rule can name this spell. What only has `lasts` is cast in fight.js. */
+export const isForBefore = ({ mechanics: m, ...spell } = {}) => Boolean(m && (m.lasts || isReadied(spell, m)));
+const isReadied = (spell, m) => Boolean(m.before_fight || m.summon || (m.modifiers && lastsLong(spell) && !m.save));
 
 /**
  * Casts a spell of these before Initiative, for a profile's "before-fight" rule: creatures it brings
@@ -423,7 +428,7 @@ const lastsLong = ({ duration }) => /hour|day/i.test(duration);
  */
 export function castBefore(state, me, spell, act) {
   const m = spell.mechanics;
-  if (!m || !(m.before_fight || m.summon || (m.modifiers && lastsLong(spell) && !m.save))) return;
+  if (!m || !isReadied(spell, m)) return;
   const { encounter } = state;
   const sheet = sheetOf(state, me);
   // Dead raised for an earlier fight, or a steed, are still here.
@@ -530,6 +535,7 @@ export function holyEffect(state, me, spell, { free, above, casting }) {
     // These end all there is, so nothing has to be chosen.
     ...(m.lifts_curses ? { removes: ['curse'], picks: {} } : m.cures ? { removes: m.cures, picks: {} } : {}),
     ...(picks ? { picks } : {}),
+    ...(m.zone?.designate ? { sparesFriends: true } : {}),
     ...(modifiers?.length ? { spell: spell.name } : {}),
     ...(free ? { level: 0, limited: true } : {}),
   };

@@ -26315,7 +26315,9 @@
                 "damage_riders": [],
                 "condition_immunities": [],
                 "advantages": [],
-                "rules": [],
+                "rules": [
+                    "free_casting"
+                ],
                 "spell_damage": [],
                 "actions": [],
                 "toggles": [],

@@ -21,7 +21,7 @@ import { abilitiesOf, cursersOf, effectOf, kindOf, looksOf, ownPart } from './ef
 import { addTask, answer, ask, carryOn, doNext, question, wouldAsk } from './moments.js';
 import { addFeature, addMore, castWays, forcePoints, isHelpful } from './more-options.js';
 import { moveOptions, quickActions, startMove } from './movement.js';
-import { holdsWeapon, useWeapon } from './hands.js';
+import { carriesShield, holdsWeapon, useWeapon } from './hands.js';
 import { fitsMultiattack, readMultiattack } from './multiattack.js';
 import { bringFamiliars } from './familiars.js';
 import { fightSettings } from './settings.js';
@@ -470,15 +470,13 @@ export function targetRefusal(state, who, action) {
       return `${target.name} is at 0 Hit Points, and this fight's settings leave the fallen alone.`;
     }
   }
-  if (action.two_handed && carriesShield(state, me)) return `${me.name} has a Shield in one hand.`;
-  if (action.type === 'attack' && !holdsWeapon(state, who, action)) return `${me.name} dropped its weapons, and can't pick up the ${plain(action.attack)} yet.`;
+  if (action.two_handed && carriesShield(state, who)) return `${me.name} has a Shield in one hand.`;
+  if (attacks && !holdsWeapon(state, who, action)) {
+    if (action.type === 'unarmed') return `${me.name} has no hand free to grapple with.`;
+    if (state.dropped?.includes(who) || me.monster !== null) return `${me.name} dropped its weapons, and can't pick up the ${plain(action.attack)} yet.`;
+    return `${me.name} can't use the ${action.attack} now. It has to be in hand, with both hands for a Two-Handed weapon, and one with the Loading property fires once an action.`;
+  }
   return null;
-}
-
-function carriesShield(state, { character }) {
-  if (character === null) return false;
-  const { armor } = around(state).catalog;
-  return state.characters[character].state.inventory.some(({ item, equipped }) => equipped && armor[item]?.category === 'shield');
 }
 
 const capital = (word) => word[0].toUpperCase() + word.slice(1);
@@ -812,9 +810,10 @@ function workOn(from) {
       return;
     }
     const started = releasedAction(state, pendingOf(state)?.action ?? action);
+    const before = follow({ ...state }, state);
     const made = encounter.pending ? [] : attackMade(state, started);
     keep(state, done);
-    if (!encounter.pending) useWeapon(state, started);
+    if (!encounter.pending) useWeapon(state, started, before);
     state.attacks = started.type === 'next_turn' && !encounter.pending ? [] : [...state.attacks, ...made];
     Object.assign(state, learn(state, done.events, started));
     events.push(...done.events);

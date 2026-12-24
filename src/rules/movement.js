@@ -87,7 +87,7 @@ function opportunities(state, who, moment) {
       id: attack, label: `Opportunity Attack: ${attack} at ${name}`,
       action: { type: 'attack', id: who, attack, target: mover, opportunity: true },
     })),
-    ...(feet > 5 ? [] : UNARMED).map(({ id, label, action }) => ({
+    ...(feet > 5 ? [] : UNARMED).filter(({ action }) => holdsWeapon(state, who, { ...action, opportunity: true })).map(({ id, label, action }) => ({
       id, label: `Opportunity Attack: ${label} ${name}`,
       action: { type: 'unarmed', id: who, target: mover, ...action, reaction: true },
     })),

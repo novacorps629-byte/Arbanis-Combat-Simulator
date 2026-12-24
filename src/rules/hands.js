@@ -1,27 +1,50 @@
-// Getting a weapon back after dropping it (SRD 5.2.1). What a creature holds isn't followed
-// otherwise: any weapon it has is taken to be in hand when it is needed.
+// What a creature has in its hands (SRD 5.2.1).
 //
-// Picking up a weapon, or drawing another one, is one of these:
+// A character has two hands. A Shield takes one, and so does each creature it is grappling (page
+// 190). What else it holds is followed by the names of its weapons, in the state's `hands`:
 //
-//   - the one free interaction with an object on its own turn, as part of its move or action
-//     (pages 12 and 14)
-//   - for an attack of the Attack action, one weapon with each attack (page 177). A stat block's
-//     Multiattack is another action, so a monster has only the free interaction
+//   - a Two-Handed weapon needs both hands when it attacks (page 90), and so does a Versatile one
+//     used that way. Between attacks one hand can hold it
+//   - a one-handed weapon that fires ammunition needs the other hand free to load it (page 89)
+//   - drawing a weapon, or putting one away, is an interaction. One is free on its own turn, as
+//     part of its move or action (pages 12 and 14), and each attack of the Attack action brings
+//     one more, before or after the attack (page 177)
+//   - a Thrown weapon is drawn as part of the attack (page 90)
+//   - a weapon with the Loading property fires once in an action, a Bonus Action or a Reaction,
+//     whatever number of attacks that has (page 90)
 //
-// `state.dropped` lists who has empty hands. From the start of its next turn a creature is in
-// `state.regained` instead, with the weapons it has got back and whether its free interaction is
-// left. That lasts until the turn after, so that it counts for Opportunity Attacks too.
+// What it has to put away is worked out when it is needed, oldest first. Interactions that are left
+// over count until its next turn, because it could have ended its turn with the other weapon in
+// hand: that matters for Opportunity Attacks. The first weapon a character uses in a fight counts
+// as in hand already (Q38, the setting "hands.start").
+//
+// A stat block's creature isn't limited: it "might ignore" the rules for its equipment (page 255),
+// and D32 has it follow the words of its Multiattack. Only after it has dropped its weapons is it
+// followed too. Then it picks one up with its free interaction, because Multiattack is another
+// action than the Attack action (D41). `state.dropped` lists who has empty hands. From the start of
+// its next turn a stat block's creature is in `state.regained` instead, with the weapons it has got
+// back and whether its free interaction is left. That lasts until the turn after, so that it
+// counts for Opportunity Attacks too.
 
 import { around, memberOf, viewOf } from './fight.js';
 
+const isCharacter = (state, who) => memberOf(state, who).monster === null;
+
+/** Empties someone's hands. What it holds is on the ground until its next turn. */
 export function dropWeapons(state, who) {
   forget(state, who);
   state.dropped = [...(state.dropped ?? []), who];
+  if (isCharacter(state, who)) setHands(state, who, { ...handsOf(state, who), held: [], left: 0 });
 }
 
-/** At the start of its turn. Without a move or an action (`acts`), it picks nothing up. */
+/** At the start of its turn. Without a move or an action (`acts`), it draws and picks up nothing. */
 export function reachForWeapons(state, who, acts) {
   const empty = state.dropped?.includes(who);
+  if (isCharacter(state, who)) {
+    if (empty && acts) forget(state, who);
+    if (state.hands?.[who]) setHands(state, who, { ...state.hands[who], left: acts ? 1 : 0, fired: [] });
+    return;
+  }
   if (state.regained?.[who]) forget(state, who);
   if (!empty || !acts) return;
   forget(state, who);
@@ -33,29 +56,117 @@ function forget(state, who) {
   if (state.regained) state.regained = Object.fromEntries(Object.entries(state.regained).filter(([id]) => id !== who));
 }
 
-/** Whether a creature has the weapon of an attack in hand, or can still take it up for the attack. */
+/**
+ * Whether a creature can make this attack or Grapple with what it has in hand, or can still take
+ * up for it.
+ */
 export function holdsWeapon(state, who, action) {
+  if (isCharacter(state, who)) return grip(state, who, action) !== null;
   const empty = state.dropped?.includes(who);
   const regained = state.regained?.[who];
-  if (!(empty || regained) || !isWeapon(state, who, action.attack)) return true;
+  if (action.option || !(empty || regained) || !isWeapon(state, who, action.attack)) return true;
   if (empty) return false;
-  return regained.free || regained.weapons.includes(action.attack) || equips(state, who, action);
+  return regained.free || regained.weapons.includes(action.attack);
 }
 
-/** Remembers the weapon an attack was made with, and whether it took the free interaction. */
-export function useWeapon(state, action) {
+/**
+ * Remembers what an attack was made with. `before` is the state it was made in, since it may have
+ * changed what is asked here.
+ */
+export function useWeapon(state, action, before) {
+  if (action.type !== 'attack' && action.type !== 'unarmed') return;
+  if (isCharacter(before, action.id)) {
+    const after = grip(before, action.id, action);
+    if (after) setHands(state, action.id, after);
+    return;
+  }
   const regained = action.type === 'attack' && state.regained?.[action.id];
   if (!regained || regained.weapons.includes(action.attack) || !isWeapon(state, action.id, action.attack)) return;
-  const free = regained.free && equips(state, action.id, action);
-  state.regained = { ...state.regained, [action.id]: { weapons: [...regained.weapons, action.attack], free } };
+  state.regained = { ...state.regained, [action.id]: { weapons: [...regained.weapons, action.attack], free: false } };
 }
 
-/** Whether the attack is part of the Attack action, which lets a creature equip a weapon with it. */
-const equips = (state, who, { opportunity, granted, cleave, light_extra: light }) =>
-  memberOf(state, who).monster === null && !opportunity && !granted && !cleave && !light;
+// --- a character's hands ----------------------------------------------------------------------------
+
+/**
+ * `held` is the weapons in hand, oldest first, or null while nothing says yet. `left` is how many
+ * more times it can draw a weapon or put one away, and `fired` the Loading weapons it has fired in
+ * this Attack action.
+ */
+const handsOf = (state, who) =>
+  state.hands?.[who] ?? { held: state.settings['hands.start'] === 'empty' ? [] : null, left: 1, fired: [] };
+const setHands = (state, who, hands) => {
+  state.hands = { ...state.hands, [who]: hands };
+};
+
+/** Whether an attack is part of the Attack action, on its turn or readied. */
+function inAttackAction(state, who, { opportunity, granted, cleave, light_extra: light }, line) {
+  if (light) return line?.mastery === 'Nick' && !memberOf(state, who).nick_used;
+  return !opportunity && !granted && !cleave;
+}
+
+/** The hands that don't hold a weapon: a Shield's, and one for each creature it has Grappled. */
+function handsTaken(state, who) {
+  const grappled = state.encounter.effects.filter(({ condition, source }) => condition === 'grappled' && source === who);
+  return (carriesShield(state, who) ? 1 : 0) + grappled.length;
+}
+
+/** Whether a character wears a Shield. */
+export function carriesShield(state, who) {
+  const { character } = memberOf(state, who);
+  if (character === null) return false;
+  const { armor } = around(state).catalog;
+  return state.characters[character].state.inventory.some(({ item, equipped }) => equipped && armor[item]?.category === 'shield');
+}
+
+const count = (list, name) => list.filter((x) => x === name).length;
+
+/** A character's hands after an attack or a Grapple, or null when it can't be done. */
+function grip(state, who, action) {
+  const now = handsOf(state, who);
+  const lines = action.attack === undefined ? [] : viewOf(state, who).attacks.filter(({ name, weapon }) => weapon && name === action.attack);
+  const [line] = lines;
+  const part = inAttackAction(state, who, action, line);
+  const left = now.left + (part ? 1 : 0);
+  const taken = handsTaken(state, who);
+  /** Puts away the oldest of `others` until there is room for them. */
+  const fit = (others, room) => others.slice(Math.max(0, others.length - Math.max(0, room)));
+
+  if (action.option === 'grapple') {
+    if (taken > 1) return null;
+    const held = now.held && fit(now.held, 1 - taken);
+    const cost = held ? now.held.length - held.length : 0;
+    return cost > left ? null : { ...now, held, left: left - cost };
+  }
+  if (!line) return { ...now, left };
+  if (state.dropped?.includes(who)) return null;
+
+  const has = (property) => line.properties.includes(property);
+  // Another attack of the same Attack action, with a weapon that has to be loaded again.
+  const goesOn = part && !action.reaction && memberOf(state, who).attacks_left > 0;
+  if (has('loading') && goesOn && now.fired.includes(line.name)) return null;
+  const both = action.two_handed || has('two-handed');
+  const loads = has('ammunition') && !both;
+  const room = (both ? 1 : 2) - (both && taken ? 2 : taken) - (loads ? 1 : 0);
+  // The extra attack of the Light property needs a second weapon, which can have the same name.
+  const alike = action.light_extra && memberOf(state, who).light_attacks.every((name) => name === line.name) ? 2 : 1;
+  if (room < alike) return null;
+
+  const start = now.held ?? [line.name];
+  const drawn = Math.max(0, alike - count(start, line.name));
+  const others = [...start];
+  for (let i = 0; i < alike - drawn; i++) others.splice(others.indexOf(line.name), 1);
+  const kept = fit(others, room - alike);
+  const thrown = action.thrown || (line.kind === 'ranged' && has('thrown'));
+  const cost = (thrown ? 0 : drawn) + others.length - kept.length;
+  if (cost > left) return null;
+  return {
+    held: [...kept, ...Array(thrown ? alike - 1 : alike).fill(line.name)],
+    left: left - cost,
+    fired: part && !action.reaction ? [...(goesOn ? now.fired : []), ...(has('loading') ? [line.name] : [])] : now.fired,
+  };
+}
 
 /** A stat block names a weapon it holds as the weapons table does; claws and teeth aren't there. */
 function isWeapon(state, who, attack) {
-  if (memberOf(state, who).monster === null) return viewOf(state, who).attacks.some(({ name, weapon }) => name === attack && weapon);
   return Object.values(around(state).catalog.weapons).some(({ name }) => attack.startsWith(name));
 }

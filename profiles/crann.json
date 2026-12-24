@@ -1,0 +1,14 @@
+{
+  "id": "crann",
+  "name": "Crann, hunting the cursed",
+  "type": "profile",
+  "source": "Playtest Notes, tactics",
+  "sayAs": ["Crann's tactics"],
+  "priorities": { "kill": 3, "protect": 2, "survive": 3 },
+  "focusFire": 0.7,
+  "target": ["cursed", "wounded"],
+  "aggression": 0.4,
+  "spending": 0.7,
+  "teamwork": 0.8,
+  "cunning": 0.7
+}

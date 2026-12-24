@@ -1,0 +1,10 @@
+{
+  "id": "healing-draught",
+  "name": "Healing Draught",
+  "source": "arbanis",
+  "category": "potion",
+  "rarity": "Common",
+  "consumable": true,
+  "description": "A witch's brew. As a Bonus Action you drink it, or give it to a creature within 5 feet, which regains 2d4 + 1 Hit Points.",
+  "heal": "2d4+1"
+}

@@ -214,7 +214,12 @@ const setupFormat = group(
           members: listOf(
             group(
               { use: id, at: square },
-              { profile: id, carry: table(id, number({ min: 1, max: 1000, whole: true })) },
+              {
+                profile: id,
+                carry: table(id, number({ min: 1, max: 1000, whole: true })),
+                // Where a witch's familiar starts, and its own tactics.
+                familiar: group({}, { at: square, profile: id }),
+              },
             ),
             { min: 1 },
           ),
@@ -263,6 +268,7 @@ export function checkSetup(setup, known) {
     for (const member of side.members) {
       const who = `${member.use} at ${member.at}`;
       profile(member.profile, who);
+      profile(member.familiar?.profile, `the familiar of ${who}`);
       if (!known.sizes.has(member.use)) {
         problems.push(`There is no creature or character called "${member.use}".`);
       }

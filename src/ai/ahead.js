@@ -443,5 +443,7 @@ function average(tries, start, begin) {
 export function inOrder({ main, bonus, free }) {
   const does = bonus?.use.entry.does;
   const early = does && (does.mark || (does.modifiers && does.roll === 'none'));
+  // A smite is for the hit just made, so nothing may come before it.
+  if (does?.smites) return [bonus, free, main].filter(Boolean);
   return [free, ...(early ? [bonus, main] : [main, bonus])].filter(Boolean);
 }

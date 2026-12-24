@@ -1242,6 +1242,7 @@ function run(
    * If the number you roll is the same as the slot's level, the slot isn't expended."
    */
   const recallSlot = (c: EncounterCombatant, spent: PlayAction): void => {
+    if (c.character === null) return; // a monster has no slots
     if (spent.type !== "spend_slot" && spent.type !== "spend_pact_slot") return;
     const { pact_magic, rules } = characterRestSheet(c);
     if (!rules.includes("free_casting")) return;

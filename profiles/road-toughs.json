@@ -1,0 +1,16 @@
+{
+  "id": "road-toughs",
+  "name": "Toughs who close in on Karzith",
+  "type": "profile",
+  "source": "Playtest fights, enemy tactics",
+  "sayAs": ["road toughs"],
+  "priorities": { "control": 2, "protect": 1, "heal": 1, "survive": 2, "kill": 5 },
+  "focusFire": 0.9,
+  "target": ["karzith", "nearest"],
+  "aggression": 1,
+  "retreat": { "whenHpBelow": 0, "whenLeaderFalls": false },
+  "spending": 0.7,
+  "teamwork": 0.7,
+  "cunning": 0.4,
+  "rules": []
+}

@@ -1,0 +1,16 @@
+{
+  "id": "veteran-duelist",
+  "name": "A veteran who wants Halvard",
+  "type": "profile",
+  "source": "Playtest fights, enemy tactics",
+  "sayAs": ["veteran duelist"],
+  "priorities": { "control": 2, "protect": 2, "heal": 2, "survive": 2, "kill": 5 },
+  "focusFire": 0.9,
+  "target": ["halvard", "nearest"],
+  "aggression": 0.9,
+  "retreat": { "whenHpBelow": 0, "whenLeaderFalls": false },
+  "spending": 0.7,
+  "teamwork": 0.2,
+  "cunning": 0.6,
+  "rules": []
+}

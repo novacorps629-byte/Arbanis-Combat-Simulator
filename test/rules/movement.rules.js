@@ -336,3 +336,17 @@ test('a flyer can Dash with its Fly Speed', () => {
   assert.equal(get(take(state, 'action:dash').state, 'hippogriff').extra_movement, 40);
   assert.equal(whoDecides(endTurn(state).state), 'zombie');
 });
+
+test('a creature struck down by one Opportunity Attack provokes no more of them', () => {
+  // A Champion's critical hit brings a move, and only after that is the next one asked.
+  const state = changed(onTurnOf(fight(['halvard C3', 'karzith C4'], ['bandit D3', 'zombie M9']), 'bandit'), (copy, c) => { c('bandit').hp = 1; });
+  const leaving = applyOption(state, along('bandit', 'E2', 'F1')).state;
+  const first = legalOptions(leaving).find(({ id }) => id.startsWith('opportunity:Unarmed'));
+  assert.ok(first, 'someone is asked about an Unarmed Strike');
+  let { state: now } = applyOption(withDice(leaving, [20, 20]), first);
+  while (legalOptions(now).at(-1).kind === 'reaction') {
+    assert.ok(!legalOptions(now).some(({ id }) => id.startsWith('opportunity:')), 'the bandit is already down');
+    now = applyOption(now, legalOptions(now).at(-1)).state;
+  }
+  assert.equal(get(now, 'bandit').hp, 0);
+});

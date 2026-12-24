@@ -14,8 +14,8 @@ const ORDINALS = ['zeroth', 'first', 'second', 'third', 'fourth', 'fifth', 'sixt
   'thirteenth', 'fourteenth', 'fifteenth', 'sixteenth', 'seventeenth', 'eighteenth', 'nineteenth', 'twentieth'];
 /** The word between the two sides. "Two weapon fighting" isn't one. */
 const AGAINST = /(?<! weapon)\s(?:against|versus|vs|v|fighting|fights?|fought|facing|faces?|taking on|takes? on|battling|battles?)\s/;
-const OPENING = /^(?:(?:please|ok|okay|now|can you|could you|i want to|i would like to|lets|let us|simulate|run|play|try|set up|setup|make|do|see|test|a|the|one)\s+)*(?:fight|battle|combat|encounter|simulation)\s*(?:(?:with|of|where|for)\s+)?(?=\S)/;
-const POLITE = /^(?:please|ok|okay|now|can you|could you|i want to|i would like to|lets|let us|simulate|run|play|try|set up|setup|what if|how would|how do|how does)\s+/;
+const OPENING = /^(?:(?:please|ok|okay|now|can you|could you|i want to|i would like to|lets|let us|simulate|run|play|try|set up|setup|make|do|see|test|a|the|one)\s+)*(?:fight|battle|combat|encounter|simulation)\b\s*(?:(?:with|of|where|for)\s+)?(?=\S)/;
+const POLITE = /^(?:please|ok|okay|now|can you|could you|i want to|i would like to|lets|let us|simulate|run|play|try|set up|setup|make|do|see|test|what if|how would|how do|how does)\s+/;
 /** The party that "four characters" are, in this order. */
 const USUAL = ['fighter', 'cleric', 'wizard', 'rogue', 'ranger', 'paladin', 'bard', 'barbarian', 'druid', 'monk', 'sorcerer', 'warlock'];
 const ANYONE = /^(?:characters?|adventurers?|heroe?s?|pcs?|player characters?|players?|party members?|people)$/;
@@ -67,14 +67,18 @@ export function readMembers(said, content, isParty = true) {
 }
 
 /** What someone may be given or know, such as "fireball and a longbow". */
-export function readWants(said, content) {
-  const hero = { wants: [], gear: {} };
+/** `classId` is whose it will be, if that is known: a Wizard's shield is the spell. */
+export function readWants(said, content, classId) {
+  const hero = { class: classId, wants: [], gear: {} };
   for (const part of tidy(said, content).split(/,| and /).map((x) => x.trim()).filter(Boolean)) want(hero, part, content);
   return hero;
 }
 
 /** Small letters and single spaces. Names that hold an "and" keep it, so that they aren't cut in two. */
 function tidy(said, { catalog }) {
+  // "Level-3" is level 3, but "level -3" is nothing, and neither is "2.5 goblins".
+  const [impossible] = /(?<![^\s,])[-−–]\d+|\d+\.\d+/.exec(said) ?? [];
+  if (impossible) throw new Error(/\b(?:level|lvl)s?\s*$/i.test(String(said).split(impossible)[0]) ? `Characters have a level from 1 to 20, not ${impossible}.` : `"${impossible}" can't be a number of anyone here.`);
   let text = ` ${String(said).toLowerCase()} `
     .replace(/['’]/g, '')
     .replace(/\b(vs?)\./g, '$1')
@@ -146,6 +150,11 @@ function readSide(text, content, isParty) {
         const without = members.filter(({ hero }) => hero && hero.level === undefined);
         for (const { hero } of without) hero.level = found.level;
         level = found.level;
+        continue;
+      }
+      // "With mace and shield" goes on with the giving, though a Shield Guardian has that word too.
+      if (isGiving && found.level === undefined && isThing(words, content) && last.every((x) => x.hero)) {
+        giveAll(part);
         continue;
       }
       let more;
@@ -335,6 +344,13 @@ function editsBetween(a, b) {
   return row[b.length];
 }
 
+/** Whether these words are the whole name of an item, a spell or a feat, and of no creature. */
+function isThing(words, { catalog }) {
+  const { rest } = readCount(words);
+  if (findCreature(rest, catalog).exact) return false;
+  return singulars(rest).some((form) => [...GEAR, 'spells', 'feats'].some((table) => Object.values(catalog[table]).some(({ name }) => plain(name) === form)));
+}
+
 /** Gives a character one thing: an item, a spell, a feat or an option of its class. */
 function want(hero, said, { catalog }) {
   const { count, rest } = readCount(said.trim());
@@ -362,8 +378,12 @@ function want(hero, said, { catalog }) {
     return;
   }
   // "Two weapon fighting" isn't two of something.
-  const whole = find(said.trim(), SKILLS);
-  const found = whole ?? find(rest, [...GEAR, ...SKILLS]);
+  const whole = rest === said.trim() ? null : find(said.trim(), SKILLS);
+  let found = whole ?? find(rest, [...GEAR, ...SKILLS]);
+  // Whoever has no use for a Shield, such as a Wizard, means the spell of that name.
+  if (found?.id === 'shield' && hero.class && !catalog.classes[hero.class].grants.armor_training.includes('shield') && catalog.spells.shield.lists.includes(hero.class)) {
+    found = { id: 'shield', table: 'spells' };
+  }
   if (!found) throw new Error(`There is no item, spell or feat called "${rest}".`);
   if (GEAR.includes(found.table)) add(found.id, count);
   else if (found.table === 'subclasses') hero.subclass = found.id;

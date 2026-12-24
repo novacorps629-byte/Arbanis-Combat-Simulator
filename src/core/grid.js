@@ -17,6 +17,8 @@ const CHOICES = {
   'height.down': ['drop-5-feet', 'climb'], // stepping down 5 feet is free, or is climbing
   'walls.method': ['centres'], // Q15
   'barriers.cover': ['half', 'none', 'three-quarters'], // Q16
+  'barriers.flyOver': ['never', '10-feet'], // furniture and windows stop flyers too, or not
+  'push.uphill': ['blocked', 'moved'], // a push stops where the ground rises, or goes up it
 };
 
 /** The settings in full: the suggested answers, with any changes given. */
@@ -209,15 +211,19 @@ export function distance(grid, a, b) {
   return Math.max(flat, roundUpTo5(Math.abs(heightOf(grid, a) - heightOf(grid, b))));
 }
 
-/** Whether a thin wall touches the line between the centres of two squares (Q15). */
-function thinWallBetween(grid, one, two) {
+/**
+ * Whether a thin wall touches the line between the centres of two squares (Q15). `altitude` is how
+ * far up a flyer is.
+ */
+function thinWallBetween(grid, one, two, altitude = 0) {
+  const over = altitude >= 10 && grid.settings['barriers.flyOver'] === '10-feet';
   const a = { x: one.x + 0.5, y: one.y + 0.5 };
   const b = { x: two.x + 0.5, y: two.y + 0.5 };
-  return grid.moveWalls.some((w) => segmentsMeet(a, b, w.from, w.to));
+  return grid.moveWalls.some((w) => segmentsMeet(a, b, w.from, w.to) && !(over && !w.blocks.includes('sight')));
 }
 
 /** Why a creature can't be at a square, or null when it can. */
-export function standBlocked(grid, position, size = 1) {
+export function standBlocked(grid, position, size = 1, altitude = position.altitude ?? 0) {
   for (const square of spaceSquares({ position, size })) {
     if (square.x < 0 || square.y < 0 || square.x >= grid.width || square.y >= grid.height) {
       return 'that is off the map';
@@ -228,7 +234,7 @@ export function standBlocked(grid, position, size = 1) {
   for (const { x, y } of size > 1 ? spaceSquares({ position, size }) : []) {
     for (const next of [{ x: x + 1, y }, { x, y: y + 1 }]) {
       if (next.x === position.x + size || next.y === position.y + size) continue;
-      if (thinWallBetween(grid, { x, y }, next)) return `a wall is between ${squareName({ x, y })} and ${squareName(next)}`;
+      if (thinWallBetween(grid, { x, y }, next, altitude)) return `a wall is between ${squareName({ x, y })} and ${squareName(next)}`;
     }
   }
   return null;
@@ -249,30 +255,42 @@ export function stepBlocked(grid, from, to, size = 1) {
     if (dx && dy && (grid.wallSquares.has(key(next.x, y)) || grid.wallSquares.has(key(x, next.y)))) {
       return `the way from ${squareName({ x, y })} to ${squareName(next)} cuts a wall's corner`;
     }
-    if (thinWallBetween(grid, { x, y }, next)) {
+    if (thinWallBetween(grid, { x, y }, next, Math.min(from.altitude ?? 0, to.altitude ?? 0))) {
       return `a wall is between ${squareName({ x, y })} and ${squareName(next)}`;
     }
   }
   return null;
 }
 
+const heightAt = (grid, at, size) => heightOf(grid, { position: at, size, altitude: at.altitude });
+
+/** Whether ground between two squares is too high for someone to be pushed over it. */
+export const pushBlocked = (grid, from, to, size = 1) =>
+  grid.settings['push.uphill'] === 'blocked' && !from.altitude && heightAt(grid, to, size) > heightAt(grid, from, size);
+
+/** Feet the ground falls away between two squares. */
+export const drop = (grid, from, to, size = 1) => Math.max(0, heightAt(grid, from, size) - heightAt(grid, to, size));
+
 /**
- * Feet of movement a step costs. Difficult Terrain and climbing each cost 1 extra foot for every
- * foot (pages 14 and 178), and stepping up 5 feet counts as 5 feet moved, not 10.
+ * Feet of movement a step costs. Difficult Terrain, climbing and crawling each cost 1 extra foot
+ * for every foot (pages 14, 178 and 179), and stepping up 5 feet counts as 5 feet moved, not 10.
+ * A square with an `altitude` is that many feet above its ground, and only a flyer can be there.
  * @param {object} [mover]
  * @param {boolean} [mover.difficult] something besides the map makes it Difficult Terrain
  * @param {number} [mover.times] feet paid for each foot, when an effect sets it higher
- * @param {boolean} [mover.climbs] it has a Climb Speed, or is flying
+ * @param {boolean} [mover.climbs] it uses a Climb Speed
+ * @param {boolean} [mover.flies] it is flying. Rough ground doesn't slow it while it's above it
+ * @param {boolean} [mover.crawls] it is Prone
  */
-export function stepCost(grid, from, to, size = 1, { difficult = false, times = 1, climbs = false } = {}) {
-  const old = new Set(spaceSquares({ position: from, size }).map(({ x, y }) => key(x, y)));
-  const rough = difficult || spaceSquares({ position: to, size })
-    .some(({ x, y }) => !old.has(key(x, y)) && grid.difficult.has(key(x, y)));
-  const rise = heightOf(grid, { position: to, size }) - heightOf(grid, { position: from, size });
+export function stepCost(grid, from, to, size = 1, { difficult = false, times = 1, climbs = false, flies = false, crawls = false } = {}) {
+  const old = new Set(from.altitude ? [] : spaceSquares({ position: from, size }).map(({ x, y }) => key(x, y)));
+  const rough = difficult || (!to.altitude && spaceSquares({ position: to, size })
+    .some(({ x, y }) => !old.has(key(x, y)) && grid.difficult.has(key(x, y))));
+  const rise = heightAt(grid, to, size) - heightAt(grid, from, size);
   const easyDrop = rise < 0 && rise >= -5 && grid.settings['height.down'] === 'drop-5-feet';
-  const climbing = rise !== 0 && !easyDrop && !climbs;
+  const climbing = rise !== 0 && !easyDrop && !climbs && !flies;
   const feet = Math.max(5, Math.abs(rise));
-  return roundUpTo5(feet * (Math.max(times, rough ? 2 : 1) + (climbing ? 1 : 0)));
+  return roundUpTo5(feet * (Math.max(times, rough ? 2 : 1) + (climbing ? 1 : 0) + (crawls ? 1 : 0)));
 }
 
 /** Whether the lines a-b and c-d meet, touching included. */

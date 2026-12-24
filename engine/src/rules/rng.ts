@@ -74,6 +74,13 @@ export type RollNote =
       readonly from: number;
       readonly to: number;
     }
+  /** Not a roll: what comes next happens because of `why` (`Falling`), not the action itself. */
+  | {
+      readonly kind: "because";
+      readonly by: string;
+      readonly dice: readonly [];
+      readonly why: string;
+    }
   /** Not a roll: the turn of `by` starts; what was noted before it belongs to the last turn. */
   | { readonly kind: "turn"; readonly by: string; readonly dice: readonly [] }
   | {

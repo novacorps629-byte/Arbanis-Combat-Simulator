@@ -488,7 +488,9 @@ export {
   encounterCombatant,
   type MapCover,
   mapCover,
+  moverOf,
   seesSpace,
+  spaceTakenBy,
   zoneSquares,
 } from "./services/encounter";
 export { encounterEvents } from "./services/events";

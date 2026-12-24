@@ -296,6 +296,11 @@
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991
+                  },
+                  "altitude": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
                   }
                 },
                 "required": [
@@ -303,6 +308,9 @@
                   "y"
                 ]
               }
+            },
+            "onward": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -328,6 +336,11 @@
             "y": {
               "type": "integer",
               "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "altitude": {
+              "type": "integer",
+              "minimum": 0,
               "maximum": 9007199254740991
             }
           },
@@ -693,6 +706,14 @@
             },
             "id": {
               "type": "string"
+            },
+            "speed": {
+              "type": "string",
+              "enum": [
+                "walk",
+                "climb",
+                "fly"
+              ]
             },
             "bonus_action": {
               "type": "boolean"
@@ -1567,6 +1588,11 @@
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
+                          },
+                          "altitude": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
                           }
                         },
                         "required": [
@@ -1574,6 +1600,9 @@
                           "y"
                         ]
                       }
+                    },
+                    "onward": {
+                      "type": "boolean"
                     }
                   },
                   "required": [

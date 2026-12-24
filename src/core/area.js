@@ -21,22 +21,27 @@ const TINY = 1e-9;
  *   and is the ground there when left out.
  * @param {{ x, y }} [placement.toward] the square a Cone or Line is aimed at
  * @param {{ from, to }[]} [spellWalls] walls that spells have put up
- * @returns {{ squares: Set<string>, from: object }}
+ * @returns {{ squares: Set<string>, from: object }} the squares also have holds(space), which says
+ *   whether the area reaches a creature in the air
  */
 export function placeArea(grid, area, origin, { point, toward } = {}, spellWalls = []) {
   const reach = area.size / 5;
   const { from, covers } = shape(grid, area, origin, point, toward, reach);
   const walls = spellWalls.length ? [...grid.solidWalls, ...spellWalls] : grid.solidWalls;
+  const reaches = (x, y, feet) =>
+    !grid.wallSquares.has(key(x, y))
+    && covers(x + 0.5, y + 0.5, feet)
+    && lineClear(from, { x: x + 0.5, y: y + 0.5 }, walls)
+    && !hiddenByGround(grid, from, x, y, feet);
   const squares = new Set();
+  squares.holds = (space) => {
+    const feet = heightOf(grid, space) / 5;
+    return spaceSquares(space).some(({ x, y }) => reaches(x, y, feet));
+  };
   const spread = Math.ceil(reach) + (origin?.size ?? 0) + 1;
   for (let y = Math.max(0, Math.floor(from.y - spread)); y <= Math.min(grid.height - 1, from.y + spread); y++) {
     for (let x = Math.max(0, Math.floor(from.x - spread)); x <= Math.min(grid.width - 1, from.x + spread); x++) {
-      if (grid.wallSquares.has(key(x, y))) continue;
-      const feet = groundAt(grid, x, y) / 5;
-      if (!covers(x + 0.5, y + 0.5, feet)) continue;
-      if (!lineClear(from, { x: x + 0.5, y: y + 0.5 }, walls)) continue;
-      if (hiddenByGround(grid, from, x, y, feet)) continue;
-      squares.add(key(x, y));
+      if (reaches(x, y, groundAt(grid, x, y) / 5)) squares.add(key(x, y));
     }
   }
   // A burst on the ground meets people halfway up, as an attack does.

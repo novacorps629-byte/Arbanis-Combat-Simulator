@@ -95,6 +95,7 @@ import {
 } from "../rules/damage";
 import { parseDiceExpression, roll } from "../rules/dice";
 import {
+  type AirPoint,
   type CallerGrid,
   type CoverDegree,
   coverDegree,
@@ -944,7 +945,7 @@ function run(
     !!x.position &&
     !outOfFight(ctx, x) &&
     !(z.area.shape === "emanation" && !z.point && x.id === z.by) &&
-    inArea(squares, { position: x.position, size: spaceOf(ctx, x) });
+    inArea(squares, gridSpace(ctx, x));
   /** The positioned creatures in a zone. */
   const inZone = (z: Zone): string[] => {
     const squares = zoneSquares(z);
@@ -1235,6 +1236,14 @@ function run(
       if (save.success) endEffect(effect, message("why.saved"));
     }
     tick(c, "end");
+    // "If you somehow end a turn in a space with another creature, you have the Prone condition …
+    // unless you are Tiny or are of a larger size than the other creature."
+    const under = c.position ? spaceTaken(c, { ...c.position, altitude: c.altitude }) : undefined;
+    const rank = (x: EncounterCombatant) => SIZES.indexOf(sizeOf(ctx, x) ?? "medium");
+    if (under && rank(c) > 0 && rank(c) <= rank(under) && !conditionsOf(ctx, c).has("prone")) {
+      applyTo(c, [{ type: "add_condition", condition: "prone" }]);
+      notes.push(message("move.shares_space", { name: c.name }));
+    }
     if (c.character !== null) {
       const ref = characterRef(ctx, c);
       const sheet = computePlaySheet(ref.build, ref.state, ctx.catalog);
@@ -1379,7 +1388,7 @@ function run(
     notes.push(message("legendary_resistance.used", { name: c.name, left }));
   };
   /** Put `c` on a square; another creature's space can't be the end of a move. */
-  const occupy = (c: EncounterCombatant, to: { x: number; y: number }): void => {
+  const occupy = (c: EncounterCombatant, to: AirPoint): void => {
     const size = spaceOf(ctx, c);
     const blocked = new Set(e.map.blocked.map(squareKey));
     for (let dx = 0; dx < size; dx++) {
@@ -1392,7 +1401,99 @@ function run(
     if (why) fail(message("refusal.cant_move", { name: c.name, x: to.x, y: to.y, why }));
     const taken = spaceTaken(c, to);
     if (taken) fail(message("refusal.space", { taken: taken.name }));
-    c.position = { ...to };
+    putAt(c, to);
+  };
+  const putAt = (c: EncounterCombatant, to: AirPoint): void => {
+    c.position = { x: to.x, y: to.y };
+    c.altitude = to.altitude ?? 0;
+  };
+  /**
+   * Moves `t` up to `feet` feet straight away from `from` (or toward it), square by square, until
+   * something is in the way. It isn't its own movement: no cost, and nothing is provoked. Ground
+   * that rises stops it like a wall, unless the caller's grid says otherwise. Returns the feet.
+   */
+  const displace = (
+    t: EncounterCombatant,
+    from: EncounterCombatant,
+    feet: number,
+    way: "push" | "pull" = "push",
+  ): number | null => {
+    if (!t.position || !from.position) return null;
+    const size = spaceOf(ctx, t);
+    const start = { ...t.position };
+    const middle = (c: EncounterCombatant) => {
+      const half = spaceOf(ctx, c) / 2;
+      const { x, y } = c.position as GridPoint;
+      return { x: x + half, y: y + half };
+    };
+    const [a, b] = [middle(from), middle(t)];
+    const sign = way === "push" ? 1 : -1;
+    const [dx, dy] = [(b.x - a.x) * sign, (b.y - a.y) * sign];
+    const longest = Math.max(Math.abs(dx), Math.abs(dy));
+    if (longest === 0) return 0;
+    let moved = 0;
+    let before = zoneOccupants();
+    const zoneSteps = new Map<string, number>();
+    for (let i = 1; i <= Math.floor(feet / 5); i++) {
+      // The square on the straight line; a half rounds away from where it started.
+      const along = (d: number) => Math.sign(d) * Math.floor((Math.abs(d) * i) / longest + 0.5);
+      const at = t.position as GridPoint;
+      const to: AirPoint = { x: start.x + along(dx), y: start.y + along(dy), altitude: t.altitude };
+      const terrain = terrainOf(e, ctx, t, t.altitude);
+      if (stepBlocked(terrain, at, to, size) || spaceTaken(t, to)) break;
+      if (ctx.grid?.pushBlocked?.({ ...at, altitude: t.altitude }, to, size)) break;
+      const drop = t.altitude ? 0 : (ctx.grid?.drop?.(at, to, size) ?? 0);
+      putAt(t, to);
+      moved += 5;
+      for (const z of e.zones) {
+        if (z.triggers.includes("move") && inZoneNow(z, zoneSquares(z), t)) {
+          zoneSteps.set(z.id, (zoneSteps.get(z.id) ?? 0) + 1);
+        }
+      }
+      zoneEntries(before);
+      before = zoneOccupants();
+      if (drop > 0) {
+        fall(t, drop);
+        if (drop >= 10) break;
+      }
+      if (outOfFight(ctx, t)) break;
+    }
+    zoneMoveDamage(t, zoneSteps);
+    if (moved) {
+      notes.push(message("move.pushed", { target: t.name, name: from.name, feet: moved, way }));
+      notice(t);
+    } else notes.push(message("move.not_pushed", { target: t.name }));
+    return moved;
+  };
+  /**
+   * SRD "Falling": 1d6 Bludgeoning damage for every 10 feet, 20d6 at most, and Prone unless it
+   * takes no damage.
+   */
+  const fall = (c: EncounterCombatant, feet: number): void => {
+    const dice = Math.min(20, Math.floor(feet / 10));
+    if (!dice) return;
+    notes.push(message("move.falls", { name: c.name, feet }));
+    rng.note?.({ kind: "because", by: c.id, dice: [], why: "Falling" });
+    const { total } = rollDamage([{ dice: `${dice}d6`, bonus: 0, type: "bludgeoning" }], { rng });
+    const view = encounterCombatant(e, c.id, ctx);
+    const hurt = adjustDamage({ amount: total, type: "bludgeoning" }, view.defenses).amount > 0;
+    applyTo(c, [{ type: "damage", instances: [{ amount: total, type: "bludgeoning" }] }]);
+    if (hurt && !outOfFight(ctx, c)) applyTo(c, [{ type: "add_condition", condition: "prone" }]);
+  };
+  /** SRD "Flying": it falls when Incapacitated, Prone or without a Fly Speed, unless it hovers. */
+  const fallFromAir = (): void => {
+    for (const c of e.combatants) {
+      if (!c.altitude) continue;
+      const gone = outOfFight(ctx, c);
+      const has = conditionsOf(ctx, c);
+      const stopped =
+        has.has("incapacitated") || has.has("prone") || speedOf(ctx, c, e, "fly") === 0;
+      const hovers = c.monster !== null && monsterDef(ctx, c).hover;
+      if (!gone && (!stopped || hovers)) continue;
+      const feet = c.altitude;
+      c.altitude = 0;
+      if (!gone) fall(c, feet);
+    }
   };
   /**
    * The hidden points a character (not a monster) notices where it stands now, by its Passive
@@ -1419,7 +1520,7 @@ function run(
     return message("explore.moves", { name: c.name, feet, turns, speed, seconds: turns * 6 });
   };
   /** Another creature whose space overlaps `c`'s at `to`. */
-  const spaceTaken = (c: EncounterCombatant, to: GridPoint): EncounterCombatant | undefined =>
+  const spaceTaken = (c: EncounterCombatant, to: AirPoint): EncounterCombatant | undefined =>
     spaceTakenBy(e, ctx, c, to);
   const feetBetween = (a: EncounterCombatant, b: EncounterCombatant): number | null =>
     feetApart(ctx, a, b);
@@ -1716,12 +1817,12 @@ function run(
     return out;
   };
   /** Whether leaving an enemy's reach provokes: not for Agile, nor for Flyby with a Fly Speed. */
-  const provokes = (c: EncounterCombatant): boolean => {
+  const provokes = (c: EncounterCombatant, flying = c.altitude > 0): boolean => {
     if (c.monster === null) return true;
     const def = monsterDef(ctx, c);
     const trait = def.traits.find((x) => x.no_opportunity_attacks)?.no_opportunity_attacks;
     if (trait === "always") return false;
-    return !(trait === "flying" && (def.speed.fly ?? 0) > 0);
+    return !(trait === "flying" && (c.position ? flying : (def.speed.fly ?? 0) > 0));
   };
   const attackOn = (
     c: EncounterCombatant,
@@ -2062,6 +2163,7 @@ function run(
     for (const effect of options.brutal ?? []) {
       if (effect === "forceful") {
         notes.push(message("brutal.forceful", { target: t.name, name: c.name }));
+        displace(t, c, 15);
       } else if (effect === "hamstring") {
         mark("hamstrung", message("brutal.hamstring", { target: t.name, name: c.name }));
       } else if (effect === "staggering") {
@@ -2110,9 +2212,10 @@ function run(
     spendLegendaryResistance(t, save);
     if (save.success) return;
     // "pushed up to 15 feet away from you": the table moves it.
-    if (technique === "push")
+    if (technique === "push") {
       notes.push(message("technique.pushed", { target: t.name, name: c.name }));
-    else applyTo(t, [{ type: "add_condition", condition: "prone" }]);
+      displace(t, c, 15);
+    } else applyTo(t, [{ type: "add_condition", condition: "prone" }]);
   };
   /** The attack's weapon mastery property (SRD "Mastery Properties"), after the attack. */
   const applyMastery = (
@@ -2164,6 +2267,7 @@ function run(
       const size = encounterCombatant(e, t.id, ctx).size;
       if (!["huge", "gargantuan"].includes(size ?? "")) {
         notes.push(message("mastery.push", { name: c.name, target: t.name }));
+        displace(t, c, 10);
       }
     } else if (mastery === "cleave" && line.kind === "melee" && !cleaving && !c.cleave_used) {
       c.cleave = { attack: line.name, target: t.id };
@@ -2928,6 +3032,7 @@ function run(
       : message(`why.${reason.why}`);
   /** After every action: what ended because something changed (`sweepOutcome`, `effectEnding`). */
   const sweep = (): void => {
+    fallFromAir();
     // Summoned creatures that end disappear first: what targets them ends with them below.
     for (const x of [...e.combatants]) {
       if (!x.summon) continue;
@@ -2964,6 +3069,15 @@ function run(
     for (const z of outcome.zones) {
       const zone = e.zones.find((x) => x.id === z.id);
       if (zone) endZone(zone, sweepWhy(z.reason));
+    }
+    // SRD "Grappling": it ends when the distance between the two exceeds the grapple's range.
+    for (const hold of e.effects.filter((x) => x.condition === "grappled" && x.source)) {
+      const by = e.combatants.find((x) => x.id === hold.source);
+      const held = e.combatants.find((x) => x.id === hold.target);
+      const apart = by && held ? feetApart(ctx, by, held) : null;
+      if (by && apart !== null && apart > Math.max(5, meleeReach(ctx, e, by) ?? 5)) {
+        endEffect(hold, message("why.out_of_reach"));
+      }
     }
     // One at a time: ending one can remove a condition the next one depends on.
     for (const effect of [...e.effects]) {
@@ -3294,7 +3408,7 @@ function run(
         for (const [i, square] of planned.path.entries()) {
           const last = i === planned.path.length - 1;
           if (last) occupy(c, square);
-          else c.position = { ...square };
+          else putAt(c, square);
           walked += planned.steps[i] ?? 5;
           const found = notice(c);
           // Noticing stops it here (when the square is free); `halt` holds everyone else.
@@ -3319,14 +3433,14 @@ function run(
       const left = Math.max(0, budget - spent);
       const planned =
         from && (action.to || action.path)
-          ? planMove(e, ctx, c, action, released ? { left } : {})
+          ? planMove(e, ctx, c, action, released ? { left, fresh: true } : {})
           : null;
       const path = planned?.path ?? null;
       const steps = planned?.steps ?? [];
       const feet =
         action.feet ??
         (path ? steps.reduce((a, b) => a + b, 0) : fail(message("refusal.give_feet_moved_square")));
-      if (spent + feet > budget) {
+      if (planned ? planned.over : spent + feet > budget) {
         refuse(message("refusal.move_more_feet_turn", { name: c.name, left }));
       }
       if (!path) {
@@ -3350,12 +3464,14 @@ function run(
       const zoneSteps = new Map<string, number>();
       let walked = 0;
       for (const [i, square] of path.entries()) {
-        if (i === path.length - 1) occupy(c, square);
-        else c.position = { ...square };
+        if (i === path.length - 1 && !action.onward) occupy(c, square);
+        else putAt(c, square);
         walked += steps[i] ?? 5;
         for (const [x, reach] of reachOf) {
           const now = inReach(x, reach);
-          if (wasIn.get(x) && !now && !leftReach.includes(x)) leftReach.push(x);
+          const flies = planned?.kinds[i] === "fly";
+          if (wasIn.get(x) && !now && !leftReach.includes(x) && provokes(c, flies))
+            leftReach.push(x);
           wasIn.set(x, now);
         }
         for (const z of e.zones) {
@@ -3366,7 +3482,7 @@ function run(
         zoneEntries(zonesBefore);
         zonesBefore = zoneOccupants();
         // Held on the way (Web) or out of the fight: it stops there.
-        if (i < path.length - 1 && (outOfFight(ctx, c) || speedOf(ctx, c, e) === 0)) {
+        if (i < path.length - 1 && (outOfFight(ctx, c) || !canMove(ctx, c, e))) {
           notes.push(message("move.stops", { name: c.name, x: square.x, y: square.y }));
           break;
         }
@@ -3375,7 +3491,7 @@ function run(
       zoneMoveDamage(c, zoneSteps);
       // Enemies whose reach it left can make an Opportunity Attack (not after Disengage).
       for (const x of reachOf.keys()) {
-        if (leftReach.includes(x) && !c.disengaged && provokes(c) && !x.used.reaction) {
+        if (leftReach.includes(x) && !c.disengaged && !x.used.reaction) {
           notes.push(message("move.leaves_reach", { name: c.name, enemy: x.name }));
         }
       }
@@ -3414,7 +3530,7 @@ function run(
     }
     case "place": {
       const c = find(action.id);
-      occupy(c, { x: action.x, y: action.y });
+      occupy(c, { x: action.x, y: action.y, altitude: action.altitude });
       notice(c);
       break;
     }
@@ -3470,11 +3586,13 @@ function run(
     case "dash": {
       const c = find(action.id);
       takeAction(c, "Dash", action.bonus_action);
-      c.extra_movement += speedOf(ctx, c, e);
+      // "If you have a special speed … you can use that speed instead of your Speed".
+      const speed = speedOf(ctx, c, e, action.speed);
+      c.extra_movement += speed;
       notes.push(
         message("action.dash", {
           name: c.name,
-          feet: speedOf(ctx, c, e) + c.extra_movement - c.moved,
+          feet: Math.max(0, speed + c.extra_movement - c.moved),
         }),
       );
       break;
@@ -3577,7 +3695,9 @@ function run(
         }
       } else if (action.shove === "prone") {
         applyTo(t, [{ type: "add_condition", condition: "prone" }]);
-      } else notes.push(message("unarmed.pushed", { target: t.name, name: c.name }));
+      } else if (displace(t, c, 5) === null) {
+        notes.push(message("unarmed.pushed", { target: t.name, name: c.name }));
+      }
       break;
     }
     case "escape": {
@@ -4792,8 +4912,20 @@ export function conditionsOf(ctx: EncounterContext, c: EncounterCombatant): Set<
   return out;
 }
 
-/** Walking Speed now (0 while a condition sets it to 0: Grappled, Restrained…). */
-export function speedOf(ctx: EncounterContext, c: EncounterCombatant, e: Encounter): number {
+/** One of a creature's speeds. Characters only have the walking one here. */
+export type SpeedKind = "walk" | "climb" | "fly";
+
+/**
+ * A Speed now, walking unless told otherwise (0 while a condition sets it to 0: Grappled,
+ * Restrained…). What changes its Speed changes the special ones by as much.
+ */
+export function speedOf(
+  ctx: EncounterContext,
+  c: EncounterCombatant,
+  e: Encounter,
+  kind: SpeedKind = "walk",
+): number {
+  if (kind !== "walk" && c.monster === null) return 0;
   let speed: number;
   if (c.monster === null) {
     const ref = characterRef(ctx, c);
@@ -4802,7 +4934,7 @@ export function speedOf(ctx: EncounterContext, c: EncounterCombatant, e: Encount
     const stopped = [...conditionsOf(ctx, c)].some(
       (id) => lookup(ctx.catalog.conditions, id)?.speed_zero,
     );
-    speed = stopped ? 0 : (monsterDef(ctx, c).speed.walk ?? 0);
+    speed = stopped ? 0 : (monsterDef(ctx, c).speed[kind] ?? 0);
   }
   // Slow: −10 feet, however many times it was hit by Slow weapons; Ray of Frost: −10 feet too.
   const slowed = e.masteries.some((m) => m.mastery === "slow" && m.on === c.id);
@@ -4823,9 +4955,7 @@ function inSlowingZone(e: Encounter, ctx: EncounterContext, c: EncounterCombatan
   return e.zones.some((z) => {
     if (!z.speed_halved || z.by === c.id || z.unaffected.includes(c.id)) return false;
     const squares = zoneArea(e, ctx, z);
-    return (
-      !!squares && inArea(squares, { position: c.position as GridPoint, size: spaceOf(ctx, c) })
-    );
+    return !!squares && inArea(squares, gridSpace(ctx, c));
   });
 }
 
@@ -5087,10 +5217,12 @@ function dealtMsg(instances: readonly { amount: number; type?: string | null }[]
 }
 
 /** A given path: each square next to the one before it (diagonals included). */
-export function checkedPath(from: GridPoint, path: readonly GridPoint[]): GridPoint[] {
+export function checkedPath(from: AirPoint, path: readonly AirPoint[]): AirPoint[] {
   let at = from;
   for (const square of path) {
-    if (Math.max(Math.abs(square.x - at.x), Math.abs(square.y - at.y)) !== 1) {
+    const across = Math.max(Math.abs(square.x - at.x), Math.abs(square.y - at.y));
+    const rises = (square.altitude ?? 0) !== (at.altitude ?? 0);
+    if (across > 1 || (across === 0 && !rises)) {
       fail(
         message("refusal.path_jumps_give_every", { x: at.x, y: at.y, x2: square.x, y2: square.y }),
       );
@@ -5137,7 +5269,8 @@ export function feetApart(
 
 /** The space of a combatant that has a position. */
 function gridSpace(ctx: EncounterContext, c: EncounterCombatant): GridSpace {
-  return { position: c.position as GridPoint, size: spaceOf(ctx, c) };
+  const space = { position: c.position as GridPoint, size: spaceOf(ctx, c) };
+  return c.altitude ? { ...space, altitude: c.altitude } : space;
 }
 
 /** The senses a stat block or a sheet gives, in feet. */
@@ -5291,7 +5424,7 @@ export function spaceTakenBy(
   e: Encounter,
   ctx: EncounterContext,
   c: EncounterCombatant,
-  to: GridPoint,
+  to: AirPoint,
 ): EncounterCombatant | undefined {
   const size = spaceOf(ctx, c);
   return e.combatants.find(
@@ -5299,12 +5432,25 @@ export function spaceTakenBy(
       x.id !== c.id &&
       !x.defeated &&
       x.position &&
-      gridDistance(to, size, x.position, spaceOf(ctx, x)) === 0,
+      gridDistance(to, size, x.position, spaceOf(ctx, x)) === 0 &&
+      sameHeight(to.altitude ?? 0, size, x.altitude, spaceOf(ctx, x)),
   );
 }
 
-/** The grid as `c` moves on it: walls, blocked and difficult squares, other creatures. */
-export function terrainOf(e: Encounter, ctx: EncounterContext, c: EncounterCombatant): Terrain {
+/** Whether two creatures over the same ground touch: each is as tall as its space is wide. */
+const sameHeight = (a: number, sizeA: number, b: number, sizeB: number): boolean =>
+  a < b + 5 * sizeB && b < a + 5 * sizeA;
+
+/**
+ * The grid as `c` moves on it: walls, blocked and difficult squares, and the other creatures it
+ * meets `altitude` feet above the ground.
+ */
+export function terrainOf(
+  e: Encounter,
+  ctx: EncounterContext,
+  c: EncounterCombatant,
+  altitude = 0,
+): Terrain {
   const difficult = new Set(e.map.difficult.map(squareKey));
   const costs = new Map<string, number>();
   for (const z of e.zones) {
@@ -5318,8 +5464,9 @@ export function terrainOf(e: Encounter, ctx: EncounterContext, c: EncounterComba
   const creatures = new Map<string, Occupant>();
   for (const x of e.combatants) {
     if (x.id === c.id || !x.position || x.defeated || outOfFight(ctx, x)) continue;
-    const what = occupantFor(ctx, e, c, x);
     const size = spaceOf(ctx, x);
+    if (!sameHeight(altitude, spaceOf(ctx, c), x.altitude, size)) continue;
+    const what = occupantFor(ctx, e, c, x);
     for (let dx = 0; dx < size; dx++) {
       for (let dy = 0; dy < size; dy++) {
         const k = `${x.position.x + dx},${x.position.y + dy}`;
@@ -5336,6 +5483,104 @@ export function terrainOf(e: Encounter, ctx: EncounterContext, c: EncounterComba
     creatures,
     costs,
     grid: ctx.grid,
+    way: { crawls: conditionsOf(ctx, c).has("prone") },
+  };
+}
+
+/** Whether any of its speeds lets it move at all. */
+export const canMove = (ctx: EncounterContext, c: EncounterCombatant, e: Encounter): boolean =>
+  (["walk", "climb", "fly"] as const).some((kind) => speedOf(ctx, c, e, kind) > 0);
+
+/** What one step takes: its cost and the speed it uses, or why it can't be made. */
+export type Step = { cost: number; kind: SpeedKind; over: boolean } | { why: string };
+
+/**
+ * How `c` can move now, for whoever looks for a path: `step` says what going from one square to
+ * the next takes after `spent` feet this turn. It uses the cheapest of its speeds that still has
+ * movement left (SRD "Special Speeds": "subtract the distance already moved from the new speed"),
+ * and `over` means that none has.
+ */
+export function moverOf(
+  e: Encounter,
+  ctx: EncounterContext,
+  c: EncounterCombatant,
+  { extra = c.extra_movement }: { extra?: number } = {},
+): {
+  size: number;
+  spent: number;
+  budgets: Readonly<Record<SpeedKind, number>>;
+  step: (from: AirPoint, to: AirPoint, spent: number) => Step;
+} {
+  const size = spaceOf(ctx, c);
+  const budget = (kind: SpeedKind) => {
+    const speed = speedOf(ctx, c, e, kind);
+    return speed > 0 ? speed + extra : 0;
+  };
+  const prone = conditionsOf(ctx, c).has("prone");
+  // "Your only movement options are to crawl" or to stand up.
+  const budgets = {
+    walk: budget("walk"),
+    climb: prone ? 0 : budget("climb"),
+    fly: prone ? 0 : budget("fly"),
+  };
+  // Flyby only helps while flying, so it flies when that costs the same.
+  const flyby =
+    c.monster !== null &&
+    monsterDef(ctx, c).traits.some((x) => x.no_opportunity_attacks === "flying");
+  const levels = new Map<number, Terrain>();
+  const terrain = (altitude: number): Terrain => {
+    const known = levels.get(altitude) ?? terrainOf(e, ctx, c, altitude);
+    levels.set(altitude, known);
+    return known;
+  };
+  const fears = conditionsOf(ctx, c).has("frightened")
+    ? e.effects.flatMap((x) => {
+        const source =
+          x.target === c.id && x.condition === "frightened" && x.source
+            ? e.combatants.find((y) => y.id === x.source)
+            : undefined;
+        return source?.position ? [source] : [];
+      })
+    : [];
+  const apart = (at: AirPoint, x: EncounterCombatant) =>
+    feetApart(ctx, { ...c, position: { x: at.x, y: at.y }, altitude: at.altitude ?? 0 }, x) ?? 0;
+  return {
+    size,
+    spent: c.moved,
+    budgets,
+    step(from, to, spent) {
+      const ground = terrain(to.altitude ?? 0);
+      const why = stepBlocked(ground, from, to, size);
+      if (why) return { why };
+      const feared = fears.find((x) => apart(to, x) < apart(from, x));
+      if (feared) {
+        return {
+          why: message("refusal.frightened_closer", { name: c.name, source: feared.name }).text,
+        };
+      }
+      const ways: { cost: number; kind: SpeedKind }[] = [];
+      if (!from.altitude && !to.altitude) {
+        const cost = stepCost(ground, from, to, size);
+        ways.push({ cost, kind: "walk" });
+        if (budgets.climb) {
+          const climbed = stepCost({ ...ground, way: { climbs: true } }, from, to, size);
+          if (climbed < cost) ways.push({ cost: climbed, kind: "climb" });
+        }
+      }
+      if (budgets.fly) {
+        ways.push({
+          cost: stepCost({ ...ground, way: { flies: true } }, from, to, size),
+          kind: "fly",
+        });
+      }
+      if (!ways.length) return { why: `${c.name} can't fly` };
+      ways.sort(
+        (a, b) =>
+          a.cost - b.cost || (flyby ? Number(b.kind === "fly") - Number(a.kind === "fly") : 0),
+      );
+      const paid = ways.find(({ cost, kind }) => spent + cost <= budgets[kind]);
+      return { ...(paid ?? (ways[0] as { cost: number; kind: SpeedKind })), over: !paid };
+    },
   };
 }
 
@@ -5417,28 +5662,39 @@ export function planMove(
   e: Encounter,
   ctx: EncounterContext,
   c: EncounterCombatant,
-  move: { to?: GridPoint; path?: readonly GridPoint[] },
-  /** The movement it has (default: what's left this turn). */
-  { left = Math.max(0, speedOf(ctx, c, e) + c.extra_movement - c.moved) }: { left?: number } = {},
-): { path: GridPoint[]; steps: number[] } {
+  move: { to?: GridPoint; path?: readonly AirPoint[] },
+  /** The movement it has (default: what's left this turn); `fresh`: none of it spent yet. */
+  {
+    left = Math.max(0, speedOf(ctx, c, e) + c.extra_movement - c.moved),
+    fresh = false,
+  }: { left?: number; fresh?: boolean } = {},
+): { path: AirPoint[]; steps: number[]; kinds: SpeedKind[]; over: boolean } {
   const from = c.position ?? fail(message("refusal.no_position_place", { name: c.name }));
   if (move.to && move.path) fail(message("refusal.give_square_move_path"));
   const size = spaceOf(ctx, c);
   const terrain = terrainOf(e, ctx, c);
-  const costs = (squares: readonly GridPoint[]): number[] => {
-    let at = from;
-    return squares.map((square) => {
-      const why = stepBlocked(terrain, at, square, size);
-      if (why) fail(message("refusal.cant_move", { name: c.name, x: square.x, y: square.y, why }));
-      const cost = stepCost(terrain, at, square, size);
+  const mover = moverOf(e, ctx, c, fresh ? { extra: 0 } : {});
+  const costs = (path: AirPoint[]) => {
+    let at: AirPoint = { ...from, altitude: c.altitude };
+    let spent = fresh ? 0 : c.moved;
+    let over = false;
+    const steps: number[] = [];
+    const kinds: SpeedKind[] = [];
+    for (const square of path) {
+      const step = mover.step(at, square, spent);
+      if ("why" in step) {
+        const { why } = step;
+        fail(message("refusal.cant_move", { name: c.name, x: square.x, y: square.y, why }));
+      }
+      steps.push(step.cost);
+      kinds.push(step.kind);
+      over ||= step.over;
+      spent += step.cost;
       at = square;
-      return cost;
-    });
+    }
+    return { path, steps, kinds, over };
   };
-  if (move.path) {
-    const path = checkedPath(from, move.path);
-    return { path, steps: costs(path) };
-  }
+  if (move.path) return costs(checkedPath({ ...from, altitude: c.altitude }, move.path));
   const to = move.to ?? fail(message("refusal.give_square_move_path_2"));
   const taken = spaceTakenBy(e, ctx, c, to);
   if (taken) fail(message("refusal.space", { taken: taken.name }));
@@ -5449,10 +5705,18 @@ export function planMove(
     at = square;
     return ok;
   });
-  if (clear) return { path: straight, steps: costs(straight) };
+  const direct = clear ? costs(straight) : null;
+  // Straight at it unless that costs too much because of a creature in the way that can be
+  // crossed, such as a fallen one: then there may be a shorter way round.
+  const crosses = straight.some(
+    (square) => terrain.creatures?.get(squareKey(square)) === "difficult",
+  );
+  if (direct && (e.round === 0 || !direct.over || !crosses)) return direct;
   // Around the obstacle: the cheapest path (looking a little past the movement left, to say how
   // far it is).
   const found = findPath(terrain, from, to, { size, maxCost: left + 300 });
+  // Every way round costs too much as well.
+  if (direct && (!found || found.cost > left)) return direct;
   if (!found)
     fail(message("refusal.cant_reach_something_blocks", { name: c.name, x: to.x, y: to.y }));
   if (found.cost > left) {
@@ -5466,7 +5730,7 @@ export function planMove(
       }),
     );
   }
-  return { path: found.path, steps: costs(found.path) };
+  return costs(found.path);
 }
 
 /**
@@ -5490,7 +5754,7 @@ export function placeArea(
   total: string[];
 } {
   if (!c.position) fail(message("refusal.no_position_area_needs", { name: c.name }));
-  const origin = { position: c.position, size: spaceOf(ctx, c) };
+  const origin = gridSpace(ctx, c);
   const point = placement.point;
   if ((area.shape === "sphere" || area.shape === "cylinder") && point && range !== null) {
     const d = distanceToPoint(origin, point);
@@ -5518,7 +5782,7 @@ export function placeArea(
   const includesOrigin = area.shape === "sphere" || area.shape === "cylinder";
   const inside = e.combatants
     .filter((x) => !outOfFight(ctx, x) && x.position && (includesOrigin || x.id !== c.id))
-    .filter((x) => inArea(squares, { position: x.position as GridPoint, size: spaceOf(ctx, x) }));
+    .filter((x) => inArea(squares, gridSpace(ctx, x)));
   // Cover from the point of origin: Dexterity saves; Total Cover keeps a creature out.
   const cover = new Map<string, MapCover>();
   const ids: string[] = [];
@@ -5570,7 +5834,7 @@ export function zoneArea(e: Encounter, ctx: EncounterContext, z: Zone): Set<stri
   let origin: GridSpace | null;
   if (z.area.shape === "emanation" && !z.point) {
     const by = e.combatants.find((x) => x.id === z.by);
-    origin = by?.position ? { position: by.position, size: spaceOf(ctx, by) } : null;
+    origin = by?.position ? gridSpace(ctx, by) : null;
   } else origin = z.point ? { position: z.point, size: z.space } : null;
   if (!origin) return null;
   const placement = { point: z.point ?? undefined };

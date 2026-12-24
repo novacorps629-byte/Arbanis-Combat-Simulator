@@ -2777,6 +2777,7 @@ function run(
     if (current()?.id === c.id) c.attacked = true;
     if (steady) c.steady = { advantage: false };
     if (hit.peerless_aim) c.aimed = true;
+    if (options.brutal?.length) c.riders_used.push("brutal-strike");
     if (options.cunning?.includes("stealth_attack") && c.hidden !== null) c.sneaking = true;
     else unhide(c, message("why.attack_roll"));
     useInspiration(c, hit.inspiration);
@@ -2909,6 +2910,9 @@ function run(
     const character = ref
       ? { sheet: computePlaySheet(ref.build, ref.state, ctx.catalog), state: ref.state }
       : null;
+    // "one Strength-based attack roll of your choice on your turn" (SRD p. 29; our fix).
+    if (options.brutal?.length && c.riders_used.includes("brutal-strike"))
+      refuse(message("refusal.already_used_turn", { name: c.name, again: "Brutal Strike" }));
     // "Brutal Strike": on your turn, not with an Opportunity Attack.
     const turn = options.opportunity || current()?.id !== c.id ? false : undefined;
     try {
@@ -6556,7 +6560,9 @@ function run(
       endEffect(merged, message("why.took_action"));
     if (turnOf !== c.id || current()?.id !== c.id || !("id" in action) || action.id !== c.id)
       continue;
-    const { rules } = encounterCombatant(e, c.id, ctx);
+    if (c.character === null) continue;
+    const own = characterRef(ctx, c);
+    const { rules } = computePlaySheet(own.build, own.state, ctx.catalog);
     // Fleet Step: "When you take a Bonus Action other than Step of the Wind, you can also use Step
     // of the Wind immediately after that Bonus Action" (Open Hand, SRD p. 52).
     if (rules.includes("fleet_step")) {

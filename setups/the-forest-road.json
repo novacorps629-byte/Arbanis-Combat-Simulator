@@ -1,0 +1,35 @@
+{
+  "id": "the-forest-road",
+  "name": "The forest road",
+  "type": "setup",
+  "source": "Playtest fights",
+  "rulesVersion": "1.0",
+  "sayAs": ["the forest road", "forest road", "fight five"],
+  "map": "forest-road-12x8",
+  "sides": [
+    {
+      "name": "party",
+      "profile": "careful-party",
+      "members": [
+        { "use": "halvard", "at": "B5", "profile": "careful-halvard" },
+        { "use": "karzith", "at": "C4", "profile": "careful-karzith" },
+        { "use": "thalion", "at": "C5", "profile": "careful-thalion" }
+      ]
+    },
+    {
+      "name": "enemies",
+      "profile": "road-ambushers",
+      "members": [
+        { "use": "bandit-captain-hand-crossbow", "at": "H2" },
+        { "use": "tough", "at": "E3", "profile": "road-toughs" },
+        { "use": "tough", "at": "E6", "profile": "road-toughs" },
+        { "use": "bandit", "at": "J1" },
+        { "use": "bandit", "at": "K2" },
+        { "use": "bandit", "at": "I7" },
+        { "use": "bandit", "at": "J8" }
+      ]
+    }
+  ],
+  "limits": { "maxRounds": 30 },
+  "options": { "attackDowned": false }
+}

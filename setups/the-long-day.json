@@ -1,0 +1,16 @@
+{
+  "id": "the-long-day",
+  "name": "The long day",
+  "type": "day",
+  "source": "Playtest fights",
+  "rulesVersion": "1.0",
+  "sayAs": ["the long day", "long day"],
+  "healers": ["thalion"],
+  "parts": [
+    { "fight": "the-crowd" },
+    { "rest": "short" },
+    { "fight": "empty-armor", "without": ["J7"] },
+    { "rest": "short" },
+    { "fight": "two-blades" }
+  ]
+}

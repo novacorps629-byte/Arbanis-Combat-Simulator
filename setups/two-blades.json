@@ -1,0 +1,29 @@
+{
+  "id": "two-blades",
+  "name": "Two blades",
+  "type": "setup",
+  "source": "Playtest fights",
+  "rulesVersion": "1.0",
+  "sayAs": ["two blades", "fight two"],
+  "map": "stone-yard-16x12",
+  "sides": [
+    {
+      "name": "party",
+      "profile": "careful-party",
+      "members": [
+        { "use": "halvard", "at": "D6", "profile": "careful-halvard" },
+        { "use": "karzith", "at": "D8", "profile": "careful-karzith" },
+        { "use": "thalion", "at": "B9", "profile": "careful-thalion" }
+      ]
+    },
+    {
+      "name": "enemies",
+      "members": [
+        { "use": "warrior-veteran", "at": "M5", "profile": "veteran-duelist" },
+        { "use": "berserker", "at": "M8", "profile": "raging-berserker" }
+      ]
+    }
+  ],
+  "limits": { "maxRounds": 30 },
+  "options": { "attackDowned": false }
+}

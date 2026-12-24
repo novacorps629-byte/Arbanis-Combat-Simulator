@@ -1,0 +1,35 @@
+{
+  "id": "they-want-the-witch",
+  "name": "They want the witch",
+  "type": "setup",
+  "source": "Playtest fights",
+  "rulesVersion": "1.0",
+  "sayAs": ["they want the witch", "the goblins", "fight four"],
+  "map": "light-woodland-16x12",
+  "sides": [
+    {
+      "name": "party",
+      "profile": "careful-party",
+      "members": [
+        { "use": "halvard", "at": "E6", "profile": "careful-halvard" },
+        { "use": "karzith", "at": "D8", "profile": "careful-karzith" },
+        { "use": "thalion", "at": "C4", "profile": "careful-thalion" }
+      ]
+    },
+    {
+      "name": "enemies",
+      "profile": "hit-and-run-goblins",
+      "members": [
+        { "use": "goblin-boss", "at": "M6" },
+        { "use": "goblin-warrior", "at": "K2" },
+        { "use": "goblin-warrior", "at": "L3" },
+        { "use": "goblin-warrior", "at": "M4" },
+        { "use": "goblin-warrior", "at": "M8" },
+        { "use": "goblin-warrior", "at": "L9" },
+        { "use": "goblin-warrior", "at": "K10" }
+      ]
+    }
+  ],
+  "limits": { "maxRounds": 30 },
+  "options": { "attackDowned": false }
+}

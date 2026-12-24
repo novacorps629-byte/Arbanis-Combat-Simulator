@@ -1,0 +1,14 @@
+{
+  "id": "tough",
+  "name": "Tough",
+  "category": "origin",
+  "description": "Your Hit Point maximum increases by twice your character level, and by 2 more each time you gain a level.",
+  "grants": {
+    "effects": [
+      {
+        "target": "hp_per_level",
+        "value": 2
+      }
+    ]
+  }
+}

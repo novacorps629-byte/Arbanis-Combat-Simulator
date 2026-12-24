@@ -248,11 +248,15 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
 
   const { left, max } = target;
   let sum = (priorities.kill / 3) * shareLost(expected, left, max) * worth(target);
+  // When two ways should both be enough, the harder hit is the safer one.
+  sum += 0.01 * expected;
   const control = priorities.control / 3;
   if (does.conditions) sum += control * conditionWorth(target, does.conditions, chance);
   const hinders = (does.modifiers ?? []).filter(({ on = 'target' }) => on !== 'target' || does.roll !== 'none');
   if (hinders.length) sum += control * chance * modifierWorth(target, hinders, worth(target));
-  if (does.marks?.some((mark) => ['advantage_against', 'outlined'].includes(mark))) sum += 0.1 * chance * worth(target);
+  if (does.marks?.includes('advantage_against')) sum += 0.1 * chance * worth(target);
+  // Faerie Fire: every attack on it has Advantage, and not only the next one.
+  if (does.marks?.includes('outlined') && !target.opened) sum += 0.25 * chance * worth(target);
   // One mark is enough while whoever has it is still up.
   if (does.mark && !scene.standing.some(({ id }) => me.quarry.some(({ on }) => on === id))) {
     const hits = 0.65 * TURNS * Math.max(1, me.attacksPerAction);

@@ -2652,6 +2652,27 @@
                     "default": false,
                     "type": "boolean"
                   },
+                  "lasting": {
+                    "default": [],
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "spell": {
+                          "type": "string"
+                        },
+                        "slot_level": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9
+                        }
+                      },
+                      "required": [
+                        "spell",
+                        "slot_level"
+                      ]
+                    }
+                  },
                   "spell_slots_spent": {
                     "default": [],
                     "type": "array",
@@ -5065,6 +5086,23 @@
             "area": {
               "type": "object",
               "properties": {
+                "point": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "number",
+                      "multipleOf": 0.5
+                    },
+                    "y": {
+                      "type": "number",
+                      "multipleOf": 0.5
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y"
+                  ]
+                },
                 "toward": {
                   "type": "object",
                   "properties": {
@@ -5084,6 +5122,23 @@
                     "y"
                   ]
                 }
+              }
+            },
+            "unaffected": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "shares": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
               }
             },
             "damage_type": {
@@ -5521,6 +5576,9 @@
               "const": "move_zone"
             },
             "zone": {
+              "type": "string"
+            },
+            "id": {
               "type": "string"
             },
             "point": {
@@ -5979,6 +6037,14 @@
                   "die"
                 ]
               }
+            },
+            "recover_slots": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9
+              }
             }
           },
           "required": [
@@ -6211,6 +6277,44 @@
           "required": [
             "type",
             "value"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "add_lasting"
+            },
+            "spell": {
+              "type": "string"
+            },
+            "slot_level": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9
+            }
+          },
+          "required": [
+            "type",
+            "spell",
+            "slot_level"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "remove_lasting"
+            },
+            "spell": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "spell"
           ]
         },
         {

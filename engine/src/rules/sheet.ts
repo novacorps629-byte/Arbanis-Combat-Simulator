@@ -134,6 +134,8 @@ export interface FeatureActionLine {
     readonly bonus: number;
     readonly pooled: boolean;
   } | null;
+  /** Hit Points it divides among Bloodied creatures (Preserve Life). */
+  readonly shares: number | null;
   readonly extra_action: boolean;
   readonly also: readonly ("dash" | "disengage" | "dodge")[];
   readonly attacks: { readonly attack: string; readonly count: number } | null;
@@ -282,6 +284,8 @@ export interface PlayContext {
   /** Active condition ids, including implied ones (Unconscious → Prone, Incapacitated). */
   readonly conditions: ReadonlySet<string>;
   readonly exhaustion: number;
+  /** Spells on it that last for hours (Mage Armor, Aid). */
+  readonly lasting?: readonly { readonly spell: string; readonly slot_level: number }[];
 }
 
 export interface DerivedSheet {
@@ -561,6 +565,13 @@ export function computeSheet(
     for (const [op, value, source, from] of effects("hp_per_class_level")) {
       const classLevel = from.class_id ? (classLevels.get(from.class_id) ?? 0) : 0;
       if (op === "add") parts.push({ source, value: value * classLevel });
+    }
+    for (const { spell: id, slot_level } of play?.lasting ?? []) {
+      const spell = lookup(catalog.spells, id);
+      const lasts = spell?.mechanics?.lasts;
+      if (!spell || !lasts?.hit_points) continue;
+      const more = (lasts.upcast ?? 0) * (slot_level - spell.level);
+      parts.push({ source: spell.name, value: lasts.hit_points + more });
     }
     maxHp = stat(parts);
   }
@@ -855,6 +866,7 @@ export function computeSheet(
           },
           target: a.target,
           heal,
+          shares: a.shares ? a.shares.per_level * classLevel : null,
           extra_action: a.extra_action,
           also: a.also,
           attacks: a.attacks,
@@ -1155,6 +1167,16 @@ function wornArmorClass(
           ok: calc.shield || !shield,
         });
       }
+    }
+    for (const { spell: id } of play.lasting ?? []) {
+      const spell = lookup(catalog.spells, id);
+      const base = spell?.mechanics?.lasts?.unarmored_ac;
+      if (!spell || !base) continue;
+      const parts = [
+        { source: spell.name, value: base },
+        { source: "Dex", value: mod.dex },
+      ];
+      options.push({ parts, ok: true });
     }
   }
   const conditions = armorConditions(body?.def ?? null, shield?.def ?? null);

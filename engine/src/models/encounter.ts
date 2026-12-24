@@ -1213,7 +1213,17 @@ export const EncounterActionSchema = z
       /** The spell slot level a slot exchange expends or creates (Font of Magic). */
       level: n.min(1).max(9).optional(),
       /** The square a feature's Cone or Line is aimed toward (Breath Weapon; our addition). */
-      area: z.object({ toward: z.object({ x: n, y: n }).optional() }).optional(),
+      area: z
+        .object({
+          /** The middle of a feature's Sphere (Land's Aid). */
+          point: z.object({ x: half, y: half }).optional(),
+          toward: z.object({ x: n, y: n }).optional(),
+        })
+        .optional(),
+      /** Creatures in the Sphere that its user leaves out (Land's Aid). */
+      unaffected: z.array(z.string()).optional(),
+      /** Hit Points for each creature, by id (Preserve Life). */
+      shares: z.record(z.string(), n.min(1)).optional(),
       /** The damage type, for a feature that offers a choice (Divine Spark). */
       damage_type: z.enum(DAMAGE_TYPES).optional(),
       /** The creatures a feature brings, or the spell it casts brings (`SummonRequest`). */
@@ -1261,6 +1271,8 @@ export const EncounterActionSchema = z
     z.object({
       type: z.literal("move_zone"),
       zone: z.string(),
+      /** Its caster, who takes a Magic action for it (Moonbeam). Without one, a free correction. */
+      id: z.string().optional(),
       point: z.object({ x: half, y: half }),
       /** The creature whose space it's moved into, for a zone that rams (Flaming Sphere). */
       onto: z.string().optional(),

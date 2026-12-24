@@ -229,7 +229,7 @@ Each is a field in a spell's mechanics, so that a later spell only needs data. T
 - **Walls.** A wall can be a ring or a dome as well as straight, can hurt on one side of it, can push whoever it goes through to a side, and can consist of sections with an Armor Class and Hit Points. The new action `batter` attacks one. A creature shut in can have a save to slip out.
 - **Settings.** `counterspell` and `dispel` in the encounter's settings hold the two readings that Rulings asks Allen about (Q43 and Q44).
 
-The code is in `src/services/encounter.ts`, `src/services/options.ts`, `src/services/play.ts`, `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/rng.ts`, `src/models` and `src/messages/en.ts`. The schemas are regenerated. The tests are in `test/rules/shared-spells.rules.js` and `test/ai/shared-spells.rules.js`, outside the engine.
+The code is in `src/services/encounter.ts`, `src/services/options.ts`, `src/services/play.ts`, `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/rng.ts`, `src/models` and `src/messages/en.ts`. The schemas are regenerated, and the saved list of public names has `extraAction`. The tests are in `test/rules/shared-spells.rules.js` and `test/ai/shared-spells.rules.js`, outside the engine.
 
 ## Problems found in the engine, not fixed
 

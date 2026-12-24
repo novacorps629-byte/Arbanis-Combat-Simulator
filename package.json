@@ -1,0 +1,17 @@
+{
+  "name": "arbanis-combat-simulator",
+  "version": "0.1.0",
+  "description": "Runs D&D fights on a grid under the 2024 rules (SRD 5.2.1)",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "sim": "bin/sim.js"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.js\""
+  }
+}

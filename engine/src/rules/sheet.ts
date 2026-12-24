@@ -113,13 +113,37 @@ export interface AttackLine {
   readonly too_heavy?: Ability;
   /** Advantage, and more damage, against creatures its summoner has cursed (Ill-Wishing). */
   readonly hunts_cursed?: boolean;
+  /** A Monk weapon: Simple Melee, or Martial Melee with the Light property (p. 50). */
+  readonly monk_weapon?: boolean;
 }
 
 /** A feature used in a turn, with its numbers worked out for the character. */
 export interface FeatureActionLine {
   readonly key: string;
   readonly name: string;
-  readonly economy: "action" | "bonus_action" | "reaction" | "free" | "attack" | "before_fight";
+  readonly economy:
+    | "action"
+    | "bonus_action"
+    | "reaction"
+    | "free"
+    | "attack"
+    | "before_fight"
+    | "initiative";
+  // Our additions, for the martial classes: `FeatureActionSchema` says what they mean. Toggles and
+  // limited uses are given by their keys.
+  readonly activates: string | null;
+  readonly while_active: string | null;
+  readonly first_attack: boolean;
+  readonly turn_start: boolean;
+  readonly restores: { readonly key: string; readonly up_to: number | null } | null;
+  readonly temp_hp: string | null;
+  readonly doubles_jump: boolean;
+  readonly carries: boolean;
+  readonly steadies: boolean;
+  readonly vibrations: "sets" | "ends" | null;
+  readonly after_hit_with: "unarmed" | "monk" | null;
+  readonly teleports: number | null;
+  readonly vanishes: boolean;
   /** The limited use it spends (`fighter:second-wind`), if any. */
   readonly uses: string | null;
   readonly cost: number;
@@ -164,6 +188,7 @@ export interface FeatureActionLine {
     /** A witch's curse: `FeatureActionSchema` says what that means. */
     readonly curse: boolean;
     readonly until_its_turn: boolean;
+    readonly repeats: boolean;
   } | null;
   /** It marks its target for `fate` (Marked Fate). */
   readonly marks_fate: boolean;
@@ -211,6 +236,8 @@ export interface FeatureActionLine {
     readonly reroll: boolean;
     /** The die rolled (8 for a d8), or `null`. */
     readonly die: number | null;
+    /** How many of them (our addition). */
+    readonly dice: number;
     readonly bonus: number;
     readonly who: "any" | "ally" | "enemy";
     /** It takes no Reaction on its user's own roll (Guided Strike). */
@@ -318,6 +345,13 @@ export interface DerivedSheet {
   readonly special_speeds: Readonly<Record<"climb" | "fly" | "swim", number>>;
   readonly size: Size | null;
   readonly darkvision: number;
+  /** Feet of Truesight, 0 without it (Boon of Truesight; our addition). */
+  readonly truesight: number;
+  /**
+   * Overwhelming Strike: "extra damage … equal to the ability score increased by this feat", when a
+   * 20 is rolled for an attack (our addition); `null` without the feat.
+   */
+  readonly overwhelming_strike: number | null;
   /** How many magic items it can attune to (3, or more from a feature). */
   readonly attunement_max: number;
   readonly saving_throws: Readonly<Record<Ability, SaveLine>>;
@@ -439,8 +473,11 @@ export function computeSheet(
   const scores = { ...res.abilityScores() };
   // Active magic items act as extra sources (Ring of Protection, Gauntlets of Ogre Power…),
   // and so do active toggles (Rage).
-  const toggleDefs = res.sources.flatMap((src) =>
-    src.grants.toggles.map((toggle) => ({ key: `${usesScope(src)}:${toggle.id}`, toggle, src })),
+  // A later one of the same key takes the place of an earlier one (Persistent Rage; our addition).
+  const toggleDefs = latest(
+    res.sources.flatMap((src) =>
+      src.grants.toggles.map((toggle) => ({ key: `${usesScope(src)}:${toggle.id}`, toggle, src })),
+    ),
   );
   const itemSources: ActiveSource[] = [
     ...(play?.items ?? [])
@@ -641,6 +678,7 @@ export function computeSheet(
     );
 
   const darkvision = Math.max(0, ...effects("darkvision").map(([, v]) => v));
+  const truesight = Math.max(0, ...effects("truesight").map(([, v]) => v));
   // Attunement: three items (SRD "Attunement"), unless a feature raises it.
   let attunement = MAX_ATTUNED;
   for (const [op, value] of effects("attunement")) {
@@ -790,6 +828,9 @@ export function computeSheet(
   let size: Size | null = null;
   for (const src of res.sources) size = src.grants.size ?? size;
 
+  const irresistible = res.sources.find((src) => src.grants.rules.includes("overwhelming_strike"));
+  const overwhelming = irresistible && (res.resolveRef(irresistible, "$increase") as Ability | null);
+
   const traits: TraitLine[] = res.sources
     .filter((src) => src.feat === null && src.key !== "creation")
     .flatMap((src) => src.grants.traits.map((t) => ({ ...t, source: src.name, level: src.level })));
@@ -813,7 +854,9 @@ export function computeSheet(
       swim: specialSpeed("swim"),
     },
     size,
+    overwhelming_strike: overwhelming ? scores[overwhelming] : null,
     darkvision,
+    truesight,
     attunement_max: attunement,
     saving_throws: savingThrows,
     ability_checks: mapAbilities((a) => mod[a] + checks + d20Penalty),
@@ -848,8 +891,12 @@ export function computeSheet(
       }),
     ),
     rules: [...new Set([...res.sources, ...itemSources].flatMap((src) => src.grants.rules))],
-    actions: res.sources.flatMap((src) =>
-      src.grants.actions.flatMap((a): FeatureActionLine[] => {
+    // A later one of the same key takes the place of an earlier one (Flurry of Blows at level 10).
+    actions: latest(
+      res.sources.flatMap((src) =>
+      src.grants.actions.flatMap((a): (FeatureActionLine & { src: ActiveSource })[] => {
+        // Martial Arts: "while you are … not wearing armor or wielding a Shield".
+        if (a.unarmored && (armor !== null || shield !== null)) return [];
         const casts = a.cast && res.resolveRef(src, a.cast.spell);
         // Its spell hasn't been picked yet.
         if (a.cast && !casts) return [];
@@ -875,6 +922,21 @@ export function computeSheet(
           : null;
         const line: FeatureActionLine = {
           key: `${scope}:${a.id}`,
+          activates: a.activates ? `${scope}:${a.activates}` : null,
+          while_active: a.while_active ? `${scope}:${a.while_active}` : null,
+          first_attack: a.first_attack ?? false,
+          turn_start: a.turn_start ?? false,
+          restores: a.restores
+            ? { key: `${scope}:${a.restores.resource}`, up_to: a.restores.up_to ?? null }
+            : null,
+          temp_hp: a.temp_hp ? scaled(a.temp_hp.dice, a.temp_hp.scaling) : null,
+          doubles_jump: a.doubles_jump ?? false,
+          carries: a.carries ?? false,
+          steadies: a.steadies ?? false,
+          vibrations: a.vibrations ?? null,
+          after_hit_with: a.after_hit_with ?? null,
+          teleports: a.teleports ?? null,
+          vanishes: a.vanishes ?? false,
           // Magic Initiate's action is named after the spell that was picked.
           name: a.cast?.spell.startsWith("$")
             ? `${lookup(catalog.spells, casts)?.name ?? casts} (${a.name})`
@@ -922,6 +984,7 @@ export function computeSheet(
             on_success: a.save.on_success,
             curse: a.save.curse ?? false,
             until_its_turn: a.save.until_its_turn ?? false,
+            repeats: a.save.repeats ?? false,
           },
           marks_fate: a.marks_fate ?? false,
           fate: a.fate ? `${scope}:${a.fate}` : null,
@@ -956,8 +1019,9 @@ export function computeSheet(
             die: (() => {
               const p = a.modifies_roll.die?.progression;
               const d = p ? /(\d+)$/.exec(String(column(p)))?.[1] : null;
-              return d ? Number(d) : null;
+              return d ? Number(d) : (a.modifies_roll.dice?.sides ?? null);
             })(),
+            dice: a.modifies_roll.dice?.count ?? 1,
             bonus: Math.max(
               a.modifies_roll.min,
               typeof a.modifies_roll.bonus === "number"
@@ -985,9 +1049,10 @@ export function computeSheet(
             })(),
           },
         };
-        return [line];
+        return [{ ...line, src }];
       }),
     ),
+    ).map(({ src: _, ...line }) => line),
     spell_damage: [...res.sources, ...itemSources].flatMap((src) =>
       src.grants.spell_damage.map((d) => ({
         ...d,
@@ -1030,6 +1095,18 @@ export function computeSheet(
     gp,
     warnings,
   };
+}
+
+/** Of those with the same key, the one from the highest level, in the place of the first. */
+function latest<T extends { readonly key: string; readonly src: ActiveSource }>(
+  list: readonly T[],
+): T[] {
+  const found = new Map<string, T>();
+  for (const x of list) {
+    const known = found.get(x.key);
+    if (!known || x.src.level >= known.src.level) found.set(x.key, x);
+  }
+  return [...found.values()];
 }
 
 /** What casting a spell takes on a turn, from its casting time; long ones count as an action. */
@@ -1484,6 +1561,7 @@ function attackLine(
     // Reach adds 5 feet; a thrown or ranged weapon has a range ("20/60").
     reach: w.kind === "melee" ? (w.properties.includes("reach") ? 10 : 5) : null,
     range: parseRange(w.range),
+    ...(isMonkWeapon(w) ? { monk_weapon: true } : {}),
     ...(tooHeavy ? { too_heavy: needed } : {}),
   };
 }

@@ -259,6 +259,16 @@ export const MESSAGES_EN = {
   "mastery.nick": "Nick: {name}'s extra attack is part of the Attack action.",
   "legendary.action": "{name} takes a legendary action: {action} ({left} left this round).",
   "legendary.text_only": "{action}: its effect is in the stat block's text.",
+  "feature.used_on_roll":
+    "{name} uses {feature, select, tactical_mind {Tactical Mind (a use of Second Wind)} disciplined_survivor {Disciplined Survivor (1 Focus Point)} other {Stroke of Luck}}.",
+  "feature.heroic_warrior": "Heroic Warrior: {name} gains Heroic Inspiration.",
+  "feature.studied": "Studied Attacks: {name}'s next attack roll against {target} has Advantage.",
+  "feature.restores": "{name} regains {amount} of {uses}.",
+  "feature.temp_hp": "{name} gains {amount} Temporary Hit Points.",
+  "mark.vibrations": "{name} sets lethal vibrations in {target}.",
+  "why.took_action": "it acted",
+  "reason.studied": "Studied Attacks ({name}'s miss against {target})",
+  "reason.steady_aim": "Steady Aim",
   "feature.used": "{name} uses {feature}{count, plural, =0 {} other { on {targets}}}.",
   "feature.heals": "{name} regains {amount} Hit Points.",
   "feature.removes": "{name} is no longer {condition}.",
@@ -410,6 +420,21 @@ export const MESSAGES_EN = {
   "refusal.sculpt_count": "Sculpt Spells: up to {most} creatures for {spell}",
   "refusal.technique_flurry":
     "Open Hand Technique is used with a Flurry of Blows attack (`granted`)",
+  "refusal.no_tactical_master": "{name} can't change this attack's mastery property",
+  "refusal.no_empowered_strikes": "{name} can't deal Force damage with this attack",
+  "refusal.no_supreme_sneak": "{name} doesn't have Supreme Sneak",
+  "refusal.no_fast_hands": "{name} doesn't have Fast Hands",
+  "refusal.only_while_active": "{name} can use {feature} only while it is active",
+  "refusal.first_attack_only": "{name} decides on {feature} at the first attack roll of the turn",
+  "refusal.turn_start_only": "{name} can use {feature} only at the start of the turn",
+  "refusal.steady_after_move": "{name} has moved this turn, so can't use {feature}",
+  "refusal.blink_after_action":
+    "{name} can use {feature} only right after an Attack or Magic action",
+  "refusal.needs_shadow": "{name} isn't in Dim Light or Darkness, so can't use {feature}",
+  "refusal.at_initiative": "{feature} is used when Initiative is rolled",
+  "refusal.no_vibrations": "{name} has set no vibrations in {target}",
+  "refusal.nothing_to_restore": "{feature} has nothing to restore",
+  "refusal.cant_carry": "{name} can't take {target} along",
   "refusal.no_open_hand_technique": "{name} doesn't have Open Hand Technique",
   "technique.save":
     "Open Hand Technique ({technique, select, push {Push} other {Topple}}): {name} {success, select, true {succeeds} other {fails}} ({save}).",
@@ -775,6 +800,16 @@ export const MESSAGES_EN = {
     "{name} uses {feature}: the d20 is rolled again, {from} then {again}, and the lower counts.",
   "decision.legendary_resistance":
     "{name} fails a {ability} saving throw{rolled, select, true { ({total} vs DC {dc})} other {}}. Use Legendary Resistance ({left} left)?",
+  "decision.tactical_mind":
+    "{name} fails a {what} ({total} vs DC {dc}). Add 1d10 with Tactical Mind (a use of Second Wind if it then succeeds)?",
+  "decision.disciplined_survivor":
+    "{name} fails a {what} ({total} vs DC {dc}). Spend 1 Focus Point to reroll it (Disciplined Survivor)?",
+  "decision.stroke_of_luck":
+    "{name} fails with {what} ({total} vs {target}). Turn the roll into a 20 (Stroke of Luck)?",
+  "decision.peerless_aim":
+    "{name} misses with {what} ({total} vs AC {target}). Hit instead (Peerless Aim)?",
+  "decision.slow_fall":
+    "{name} takes {total} damage from a fall. Use a Reaction to take {less} less (Slow Fall)?",
   "decision.indomitable":
     "{name} fails a {what} ({total} vs DC {dc}). Reroll it with Indomitable (+{bonus})?",
   "decision.relentless_rage":

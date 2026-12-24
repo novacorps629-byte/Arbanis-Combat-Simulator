@@ -132,8 +132,17 @@ export const PlayActionSchema = z
       damage_type: z.string().optional(),
       /** …or several, each adjusted for its own type (a Flame Tongue hit: slashing and fire). */
       instances: z
-        .array(z.object({ amount: n.min(0), type: z.string().nullable().optional() }))
+        .array(
+          z.object({
+            amount: n.min(0),
+            type: z.string().nullable().optional(),
+            /** Overcome Defenses (our addition). */
+            ignores_resistance: z.boolean().optional(),
+          }),
+        )
         .optional(),
+      /** Resistances it has just now, besides its own (Shadowy Form; our addition). */
+      resistances: z.array(z.string()).optional(),
       critical: z.boolean().optional(),
     }),
     z.object({ type: z.literal("heal"), amount: n.min(0) }),

@@ -44,11 +44,20 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "ignores_resistance": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
                   "amount"
                 ]
+              }
+            },
+            "resistances": {
+              "type": "array",
+              "items": {
+                "type": "string"
               }
             },
             "critical": {

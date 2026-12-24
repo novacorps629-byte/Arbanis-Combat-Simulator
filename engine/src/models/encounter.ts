@@ -136,7 +136,12 @@ export const EncounterCombatantSchema = z.object({
   surged: z.boolean().default(false),
   /** Attacks a feature granted this turn (Flurry of Blows), used with `attack` `granted: true`. */
   granted_attacks: z
-    .object({ attack: z.string(), count: z.int().min(0) })
+    .object({
+      attack: z.string(),
+      count: z.int().min(0),
+      /** The feature that granted them (Open Hand Technique needs Flurry of Blows). */
+      feature: z.string().optional(),
+    })
     .nullable()
     .default(null),
   /**
@@ -151,6 +156,23 @@ export const EncounterCombatantSchema = z.object({
   hits: z.array(z.string()).default([]),
   /** It has made an attack roll on this turn of its own (Evil Eye; our addition). */
   attacked: z.boolean().optional(),
+  // Our additions, for the martial classes (P21).
+  /** Creatures it hit this turn with an Unarmed Strike or a Monk weapon (Stunning Strike). */
+  monk_hits: z.array(z.object({ on: z.string(), unarmed: z.boolean() })).optional(),
+  /** Steady Aim this turn: Advantage on its next attack roll until used, and a Speed of 0. */
+  steady: z.object({ advantage: z.boolean() }).optional(),
+  /** Its jumps are twice as far until its turn ends (Step of the Wind). */
+  long_jumps: z.boolean().optional(),
+  /** A willing creature that moves with it until its turn ends (Heightened Focus). */
+  carries: z.string().optional(),
+  /** It just took a Bonus Action, so Step of the Wind can follow (Fleet Step). */
+  fleet: z.boolean().optional(),
+  /** Peerless Aim is used up until the start of its next turn. */
+  aimed: z.boolean().optional(),
+  /** It just took the Attack or Magic action, so it can teleport (Blink Steps). */
+  blinks: z.boolean().optional(),
+  /** Hidden, it attacked with Supreme Sneak: it stays hidden if its turn ends behind enough cover. */
+  sneaking: z.boolean().optional(),
   /** Its last hit this turn: a melee attack, a Critical Hit (Divine Smite rides it). */
   last_hit: z
     .object({ target: z.string(), melee: z.boolean(), critical: z.boolean() })
@@ -268,7 +290,8 @@ export type Help = z.infer<typeof HelpSchema>;
  * `on` has Advantage), Sap (`on`'s next attack roll has Disadvantage), Slow (`on`'s Speed −10 ft).
  */
 export const MasteryMarkSchema = z.object({
-  mastery: z.enum(["vex", "sap", "slow"]),
+  /** `studied` (our addition): Studied Attacks, as Vex but after a miss. */
+  mastery: z.enum(["vex", "sap", "slow", "studied"]),
   by: z.string(),
   on: z.string(),
   ends: EffectEndSchema,
@@ -312,6 +335,8 @@ export const CUNNING_STRIKES = [
   "daze",
   "knock_out",
   "obscure",
+  // The Thief's Supreme Sneak (our addition).
+  "stealth_attack",
 ] as const;
 export type CunningStrike = (typeof CUNNING_STRIKES)[number];
 export const CUNNING_STRIKE_DICE: Readonly<Record<CunningStrike, number>> = {
@@ -321,6 +346,7 @@ export const CUNNING_STRIKE_DICE: Readonly<Record<CunningStrike, number>> = {
   daze: 2,
   knock_out: 6,
   obscure: 3,
+  stealth_attack: 1,
 };
 
 /**
@@ -360,6 +386,8 @@ export const SpellMarkSchema = z.object({
     // lasts (no rest comes in it), and `by`'s Marked Fate is on `on`.
     "curse_resisted",
     "fated",
+    // Our addition: Quivering Palm's vibrations in `on`, until `by` ends them.
+    "vibrations",
   ]),
   word: z.string().optional(),
   /** The spell's name: `Guiding Bolt`. */
@@ -482,6 +510,11 @@ export const PendingSchema = z.object({
     "parry",
     "redirect",
     "heroic_inspiration",
+    "tactical_mind",
+    "disciplined_survivor",
+    "stroke_of_luck",
+    "peerless_aim",
+    "slow_fall",
   ]),
   question: z.string(),
   /** `question` as a message (for translation); absent in documents saved before it. */
@@ -764,7 +797,10 @@ const AttackActionSchema = z.object({
   opportunity: z.boolean().optional(),
   light_extra: z.boolean().optional(),
   cleave: z.boolean().optional(),
-  mastery: z.boolean().optional(),
+  /** `false` leaves it out; another property takes its place with Tactical Master (our addition). */
+  mastery: z.union([z.boolean(), z.enum(["push", "sap", "slow"])]).optional(),
+  /** Empowered Strikes: Force damage instead of the Unarmed Strike's own (our addition). */
+  force_damage: z.boolean().optional(),
   /** One of the attacks a feature granted this turn (Flurry of Blows). */
   granted: z.boolean().optional(),
   /** Throw a melee weapon with the Thrown property: a ranged attack at its range. */
@@ -1142,6 +1178,8 @@ export const EncounterActionSchema = z
       force,
       id: z.string(),
       item: z.string(),
+      /** As a Bonus Action, with Fast Hands (our addition). */
+      bonus_action: z.boolean().optional(),
       target: z.string().optional(),
       /** Where a thrown item bursts. */
       area: z.object({ point: z.object({ x: half, y: half }).optional() }).optional(),

@@ -332,7 +332,7 @@ export function moveOptions(state, me, extra = null, { apart = false, drags } = 
     };
   };
   const leaps = extra === null && !apart && !drags && !prone && !up
-    ? findLeaps(state, me, { from, spent, mover, dangers, canStop, ways }) : [];
+    ? [...findLeaps(state, me, { from, spent, mover, dangers, canStop, ways }), ...findBounds(state, me, { from, spent, mover, dangers, canStop, ways })] : [];
   return [
     ...ways.flatMap(({ at, safest, cheapest }) => [
       option(at, safest, false),
@@ -387,6 +387,39 @@ function findLeaps(state, me, { from, spent, mover, dangers, canStop, ways }) {
   return [...best.values()];
 }
 
+/**
+ * The Jump spell: "Once on each of its turns until the spell ends, that creature can jump up to 30 feet
+ * by spending 10 feet of movement." Offered wherever that is the cheaper way, or the only one.
+ */
+function findBounds(state, me, { from, spent, mover, dangers, canStop, ways }) {
+  const far = Math.floor(engine.boundsOf(state.encounter, me) / 5);
+  const walked = new Map(ways.map(({ at, cheapest }) => [`${at.x},${at.y},${at.altitude ?? 0}`, cheapest.feet]));
+  const found = [];
+  for (let dx = -far; dx <= far; dx++) {
+    for (let dy = -far; dy <= far; dy++) {
+      const squares = Math.max(Math.abs(dx), Math.abs(dy));
+      const to = { x: from.x + dx, y: from.y + dy };
+      if (squares < 2 || !((walked.get(`${to.x},${to.y},0`) ?? Infinity) > 10) || !canStop(to)) continue;
+      const path = Array.from({ length: squares }, (_, i) => ({
+        x: from.x + Math.round((dx * (i + 1)) / squares), y: from.y + Math.round((dy * (i + 1)) / squares), jump: true, bound: i + 1,
+      }));
+      const crossed = [];
+      let at = from;
+      let feet = 0;
+      const goes = path.every((square) => {
+        const step = mover.step(at, square, spent + feet);
+        if (step.why !== undefined || step.over) return false;
+        for (const id of dangers(at, square, step)) if (!crossed.includes(id)) crossed.push(id);
+        feet += step.cost;
+        at = square;
+        return true;
+      });
+      if (goes && !engineCheck(state, { type: 'move', id: me.id, path }).length) found.push({ path, feet, dangers: crossed });
+    }
+  }
+  return found;
+}
+
 /** Moves that aren't just walking somewhere: a High Jump at a flyer, and taking the Grappled along. */
 export function specialMoves(state, me) {
   const { encounter } = state;
@@ -430,7 +463,9 @@ export function quickActions(state, id) {
     : traitsOf(state.characters[character], catalog)
       .map(({ text }) => /one of the following actions as a Bonus Action: ([\w, ]+)\./.exec(text)?.[1]);
   const named = [...texts, ...plain].filter(Boolean).join(' ').toLowerCase();
-  return QUICK.filter((type) => new RegExp(`\\b${type}\\b`).test(named));
+  // Expeditious Retreat: "until the spell ends, you can take that action again as a Bonus Action".
+  const dashes = state.encounter.marks.some(({ on, modifier }) => on === id && modifier?.dashes);
+  return QUICK.filter((type) => (dashes && type === 'dash') || new RegExp(`\\b${type}\\b`).test(named));
 }
 
 const traitsOf = ({ build, state }, catalog) => engine.computePlaySheet(build, state, catalog).traits;

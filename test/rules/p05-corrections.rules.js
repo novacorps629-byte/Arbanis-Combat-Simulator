@@ -188,7 +188,7 @@ test('D67: Thorn Whip pulls someone up onto higher ground, and a push still stop
   assert.equal(at(applyOption(withDiceIn(from, pushes, [20, 1]), pick(pushes, 'attack:push:zombie')).state, 'zombie'), 'G3');
 });
 
-test('Q43: a Dash with a Fly Speed gives that much extra movement of any kind, or only for flying', () => {
+test('D68: a Dash with a Fly Speed gives that much extra movement of any kind, or only for flying', () => {
   const goes = (changes) => {
     const state = take(onTurnOf(fight(['hawk C3'], ['zombie K9'], { changes }), 'hawk'), 'action:dash:fly').state;
     const lying = take(state, 'move:lie').state;

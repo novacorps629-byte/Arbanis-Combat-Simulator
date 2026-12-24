@@ -29,7 +29,7 @@ const SETTINGS = {
   'frightened.sight': { value: 'seen', isRight: (value) => ['seen', 'line'].includes(value) },
   // Q41: whether Blinded still changes the attack rolls of and against someone with Blindsight.
   'blindsight.blinded': { value: 'counts', isRight: (value) => ['counts', 'ignores_blinded'].includes(value) },
-  // Q43: whether the extra movement of a Dash with a Fly, Climb or Swim Speed is for 'any' movement,
+  // D68: whether the extra movement of a Dash with a Fly, Climb or Swim Speed is for 'any' movement,
   // or for its 'own' speed only.
   'dash.special': { value: 'any', isRight: (value) => ['any', 'own'].includes(value) },
   // Q44: whether someone with a weapon that reaches 10 feet can make an Opportunity Attack only when

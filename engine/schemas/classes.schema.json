@@ -674,6 +674,49 @@
                     "type": "null"
                   }
                 ]
+              },
+              "casts": {
+                "type": "object",
+                "properties": {
+                  "spells": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "list": {
+                    "type": "string"
+                  },
+                  "max_level": {
+                    "default": 9,
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9
+                  },
+                  "magic_action": {
+                    "type": "boolean"
+                  },
+                  "wish": {
+                    "type": "object",
+                    "properties": {
+                      "max_level": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 8
+                      },
+                      "long_rests": {
+                        "type": "string",
+                        "pattern": "^\\d+d\\d+$"
+                      }
+                    },
+                    "required": [
+                      "max_level",
+                      "long_rests"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
               }
             },
             "required": [
@@ -1124,6 +1167,15 @@
               "sleepless",
               "critical_move",
               "dexterity_jump",
+              "aura_of_protection",
+              "aura_of_courage",
+              "aura_of_devotion",
+              "aura_expansion",
+              "smite_of_protection",
+              "radiant_strikes",
+              "sear_undead",
+              "sustaining_cantrips",
+              "restoring_touch",
               "primal_knowledge",
               "instinctive_pounce",
               "retaliation",
@@ -1149,7 +1201,8 @@
               "improve_fate",
               "overcome_defenses",
               "overwhelming_strike",
-              "merge_with_shadows"
+              "merge_with_shadows",
+              "free_casting"
             ]
           }
         },
@@ -1724,6 +1777,9 @@
                       "curse": {
                         "type": "boolean"
                       },
+                      "dazes": {
+                        "type": "boolean"
+                      },
                       "until_its_turn": {
                         "type": "boolean"
                       },
@@ -1804,6 +1860,28 @@
               "many": {
                 "default": false,
                 "type": "boolean"
+              },
+              "most": {
+                "type": "string",
+                "enum": [
+                  "str",
+                  "dex",
+                  "con",
+                  "int",
+                  "wis",
+                  "cha"
+                ]
+              },
+              "sees": {
+                "type": "boolean"
+              },
+              "hallows": {
+                "type": "boolean"
+              },
+              "slot_restores": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9
               },
               "creature_types": {
                 "default": [],

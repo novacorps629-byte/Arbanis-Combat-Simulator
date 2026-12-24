@@ -5,8 +5,9 @@
 import { placeArea } from '../core/area.js';
 import { distance, key, parseSquare, spaceSquares } from '../core/grid.js';
 import { coverFrom, look } from '../core/sight.js';
+import { auraWorth } from './holy.js';
 import { formsOf } from './martial.js';
-import { bestWeapon, caution, dangerAt, feetLeft, feetTo, getsThrough, harm, looksImmune, modeOf, price, ruleWorth, typeFor, wanted, worth, worthOn } from './score.js';
+import { bestWeapon, caution, dangerAt, feetLeft, feetTo, getsThrough, harm, looksImmune, modeOf, price, ruleWorth, suffers, typeFor, wanted, worth, worthOn } from './score.js';
 
 /** How many places are looked at closely. */
 const CLOSER = 8;
@@ -30,9 +31,11 @@ export function extrasOf({ view, me }, options) {
     // Something for several at once is one use of its own, whoever it is named after.
     const target = does?.parts ? me.id : option.target ?? me.id;
     if (!does || does.stabilizes || view.can.some(({ id }) => name.startsWith(id))) continue;
-    const id = option.target && !does.parts ? name.slice(0, -target.length - 1) : name;
+    // What is for several at once has its targets in its parts, and is a use of its own.
+    const single = option.target && !does.parts;
+    const id = single ? name.slice(0, -target.length - 1) : name;
     if (!extras.has(id)) extras.set(id, { id, kind, cost, label, aim: 'creature', does, action, ways: new Map() });
-    extras.get(id).ways.set(target, option);
+    extras.get(id).ways.set(single ? target : me.id, option);
   }
   return [...extras.values()];
 }
@@ -57,7 +60,9 @@ function chosenFor(scene, { does }, x) {
     return does.commands.includes(word) ? { word } : { word: does.commands[0] };
   }
   if (does.weaponBonus) return { weapon: bestWeapon(x)?.name };
-  if (does.removes) return { condition: does.removes.find((id) => x.conditions.includes(id)) };
+  // The damage type, ability or curse that goes with it (holy.js in src/rules).
+  if (does.picks) return does.picks;
+  if (does.removes) return { condition: does.removes.find((id) => suffers(x, id)) };
   // Dragon's Breath is given to a friend, for the enemy who is nearest.
   if (does.choices) return { damage_type: typeFor(does, x.friend ? scene.standing.reduce((a, b) => (a && a.near <= b.near ? a : b), null) ?? {} : x) };
   return null;
@@ -165,6 +170,7 @@ export function placeWorth(scene, space, goal, range = likedRange(scene)) {
   for (const zone of view.zones) {
     if (zone.harms && !zone.spares.includes(me.id) && zone.squares.includes(key(space.position.x, space.position.y))) sum -= harm(scene, 7);
   }
+  sum += auraWorth(scene, space);
   // Someone sturdy stands between the enemy and those behind them.
   const wards = friends.filter((x) => x !== me && !x.down && x.space && x.left < me.left);
   if (wards.length && range[1] <= 10) {
@@ -287,7 +293,7 @@ export function bestArea(scene, uses, space) {
       }
       if (!caught) continue;
       for (const x of friends) {
-        if (x.down || !x.space || !isIn(x === me ? space : x.space)) continue;
+        if (use.entry.does.sparesFriends || x.down || !x.space || !isIn(x === me ? space : x.space)) continue;
         if (use.entry.does.roll !== 'none') ids.push(x.id);
         value -= (1.5 + 2 * scene.profile.teamwork) * worthOn(scene, use.entry.does, { ...x, friend: false, damage: x.max - x.left, save: 1 }) / wanted(scene, { ...x, damage: 0 });
       }
@@ -315,8 +321,10 @@ const together = (main, bonus) => !(takesSlot(main) && takesSlot(bonus)) && !(ho
 /** What it would do in one turn. Where the action and Bonus Action don't go together, only the better counts. */
 function sumOf({ main, bonus, free }) {
   const [one, two] = [main?.value ?? 0, bonus?.value ?? 0];
-  return (together(main, bonus) ? one + two : Math.max(one, two)) + (free?.value ?? 0);
+  return (together(main, bonus) ? one + two : Math.max(one, two)) + (goesWith(free, main) ? free?.value ?? 0 : 0);
 }
+/** Sacred Weapon starts the Attack action, so it is for a turn that has one (page 56). */
+export const goesWith = (free, main) => !free?.use.entry.does.attacking || main?.use.entry.kind === 'attack';
 const better = (one, two) => Object.fromEntries(['main', 'bonus', 'free'].map((slot) => [slot, (two[slot]?.value ?? -Infinity) > (one[slot]?.value ?? -Infinity) ? two[slot] : one[slot]]));
 
 /**
@@ -371,7 +379,7 @@ export function turnsFor(scene, uses, plans, most) {
     for (const main of mains.length ? mains : [null]) {
       for (const bonus of bonuses) {
         if (!together(main, bonus) || (!main && !bonus)) continue;
-        const turn = { place, stand, does: { main, bonus, free: does.free } };
+        const turn = { place, stand, does: { main, bonus, free: goesWith(does.free, main) ? does.free : null } };
         turn.value = stand + sumOf(turn.does);
         const name = `${nameOf(main)}/${nameOf(bonus)}`;
         if (!(turns.get(name)?.value >= turn.value)) turns.set(name, turn);

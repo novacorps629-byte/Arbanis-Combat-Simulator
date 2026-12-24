@@ -121,6 +121,8 @@ export function readableLog(events) {
     answer: (e) => `${name(e.who)} says ${typeof e.use === 'string' ? `yes, with ${name(e.use)}` : e.use ? 'yes' : 'no'}`,
     reaction: (e) => (e.used === null ? `${name(e.who)} doesn't react` : `${name(e.who)} reacts: ${e.label}`),
     'spell-stopped': (e) => `${name(e.who)}'s spell fails because of ${e.cause}`,
+    'aims-at': (e) => `${e.cause} makes ${name(e.who)} aim at ${name(e.target)} instead`,
+    away: (e) => (e.gone ? `${name(e.who)} is gone${e.forever ? ' for good' : ''} (${e.cause})` : `${name(e.who)} is back at ${e.at} (${e.cause})`),
     'attack-wall': (e) => `${e.with} at the ${e.label}, ${test(e, ['other effects'])} against AC ${e.ac}, ${e.critical ? 'Critical Hit' : e.hit ? 'hits' : 'misses'}`,
     'wall-damage': (e) => (e.left ? `(that section of the ${e.label} has ${e.left} HP left)` : `(that section of the ${e.label} breaks)`),
     'zone-added': (e) => `${e.label} appears`,

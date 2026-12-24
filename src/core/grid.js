@@ -83,7 +83,7 @@ export const outline = ({ x, y }) => [
  *   magical Darkness, from cloud() in area.js
  * @param {object} [now.settings] changes to the grid settings
  */
-export function createGrid(map, { doors = {}, clouds = [], settings = {} } = {}) {
+export function createGrid(map, { doors = {}, clouds = [], lights = [], flooded = [], settings = {} } = {}) {
   const [width, height] = map.size;
   const squares = map.squares ?? {};
   const inside = (name) => {
@@ -138,7 +138,7 @@ export function createGrid(map, { doors = {}, clouds = [], settings = {} } = {})
     height,
     wallSquares: listed(squares.wall),
     difficult: listed(squares.difficult),
-    water: listed(squares.water),
+    water: new Set([...listed(squares.water), ...flooded]),
     raised,
     cover: byKey(Object.entries(squares.cover ?? {})),
     moveWalls: walls.filter((w) => blocks(w, 'move')),
@@ -149,7 +149,7 @@ export function createGrid(map, { doors = {}, clouds = [], settings = {} } = {})
     /** What light and sight can't pass: those walls, and curtains, which stop nothing else. */
     sightWalls: [...solidWalls, ...curtains],
     light: map.light,
-    lights: (map.lights ?? []).map((l) => ({ at: corner(l.at), bright: l.bright, dim: l.dim })),
+    lights: [...(map.lights ?? []).map((l) => ({ at: corner(l.at), bright: l.bright, dim: l.dim })), ...lights],
     opaque,
     hazy,
     magicalDark,
@@ -335,10 +335,10 @@ export const drop = (grid, from, to, size = 1) => Math.max(0, heightAt(grid, fro
  * @param {boolean} [mover.swims] it uses a Swim Speed
  * @param {boolean} [mover.crawls] it is Prone
  */
-export function stepCost(grid, from, to, size = 1, { difficult = false, times = 1, climbs = false, flies = false, swims = false, crawls = false } = {}) {
+export function stepCost(grid, from, to, size = 1, { difficult = false, times = 1, climbs = false, flies = false, swims = false, crawls = false, sure = false } = {}) {
   const old = new Set(from.altitude ? [] : spaceSquares({ position: from, size }).map(({ x, y }) => key(x, y)));
-  const rough = difficult || (!to.altitude && spaceSquares({ position: to, size })
-    .some(({ x, y }) => !old.has(key(x, y)) && grid.difficult.has(key(x, y))));
+  const rough = !sure && (difficult || (!to.altitude && spaceSquares({ position: to, size })
+    .some(({ x, y }) => !old.has(key(x, y)) && grid.difficult.has(key(x, y)))));
   const rise = heightAt(grid, to, size) - heightAt(grid, from, size);
   const easyDrop = rise < 0 && rise >= -5 && grid.settings['height.down'] === 'drop-5-feet';
   const climbing = rise !== 0 && !easyDrop && !climbs && !flies;

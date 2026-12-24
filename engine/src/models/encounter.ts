@@ -94,6 +94,19 @@ export const EncounterCombatantSchema = z.object({
   first_action: z.string().optional(),
   /** The round it died in, for Revivify (our addition). */
   died: z.int().optional(),
+  // P22. `away`: it is gone from the map for a while, and this is where it was (Banishment).
+  // `rides`: the steed under it, which goes where it goes (Find Steed).
+  away: z
+    .object({
+      x: z.int(),
+      y: z.int(),
+      altitude: z.int(),
+      spell: z.string(),
+      by: z.string(),
+    })
+    .optional(),
+  rides: z.string().optional(),
+
   /** Attacks left in this turn's Attack action (Extra Attack). */
   attacks_left: z.int().min(0).default(0),
   /** Once-per-turn riders already used this turn (Sneak Attack), reset at every turn's start. */
@@ -300,6 +313,19 @@ export const EncounterEffectSchema = z.object({
   level: z.int().optional(),
   /** It is held in the air meanwhile (Telekinesis). */
   suspended: z.boolean().optional(),
+  // P22. `tally`: its repeated saves so far, and the save that anything else needs to end it
+  // (Contagion). `dazes`: moving, an action or a Bonus Action on its turns, only one of them
+  // (Abjure Foes).
+  tally: z
+    .object({
+      needs: z.int(),
+      successes: z.int(),
+      failures: z.int(),
+      ability: z.enum(ABILITIES),
+      dc: z.int(),
+    })
+    .optional(),
+  dazes: z.boolean().optional(),
 });
 export type EncounterEffect = z.infer<typeof EncounterEffectSchema>;
 
@@ -421,6 +447,8 @@ export const SpellMarkSchema = z.object({
     // lasts (no rest comes in it), and `by`'s Marked Fate is on `on`.
     "curse_resisted",
     "fated",
+    // P22: `on` takes `damage` at the start of each of its turns, and then saves to end it.
+    "burning",
     // Our addition: Quivering Palm's vibrations in `on`, until `by` ends them.
     "vibrations",
   ]),
@@ -439,6 +467,12 @@ export const SpellMarkSchema = z.object({
   // at the end of each of its turns to end it (Slow).
   level: z.int().optional(),
   repeat_save: z.object({ ability: z.enum(ABILITIES), dc: z.int() }).optional(),
+  // P22. `aura`: it is there because `on` stands in an area or an Aura of Protection, and is worked
+  // out again whenever someone moves. `spent`: used this turn (Resistance). `tied`: it ends with
+  // the condition from the same source.
+  aura: z.boolean().optional(),
+  spent: z.boolean().optional(),
+  tied: z.boolean().optional(),
   /** The check that sees through it (Phantasmal Force). */
   dc: z.int().optional(),
 });
@@ -554,6 +588,23 @@ export const ZoneSchema = z.object({
       ),
     })
     .optional(),
+  // P22, as in the spell's own `zone`: `pool` is the damage it can still deal, `cleared` squares
+  // that other magic took out of it, and `keeps_out` the types it keeps out, or in.
+  aura: z
+    .object({
+      who: z.enum(["allies", "enemies", "all"]),
+      entirely: z.boolean().optional(),
+      modifier: ModifierSchema,
+    })
+    .optional(),
+  enemies_only: z.boolean().optional(),
+  pool: z.int().optional(),
+  solid: z.boolean().optional(),
+  bursts: z.int().optional(),
+  keeps_out: z.object({ types: z.array(z.string()), inside: z.boolean() }).optional(),
+  light: z.object({ bright: z.int(), dim: z.int(), sunlight: z.boolean().optional() }).optional(),
+  cleared: z.array(z.string()).optional(),
+  water: z.enum(["flood", "whirlpool"]).optional(),
   ends: EffectEndSchema.nullable().default(null),
   /** Creatures that saved against it this turn. */
   saved: z.array(z.string()).default([]),
@@ -591,6 +642,7 @@ export const PendingSchema = z.object({
     "slow_fall",
     // Our addition: cast Counterspell on the spell a creature is casting.
     "counterspell",
+    "new_target",
     // Our addition: cast Feather Fall as someone falls.
     "feather_fall",
     // Our addition: the creature a spell leaps to next (Chromatic Orb).
@@ -909,6 +961,8 @@ const AttackActionSchema = z.object({
   opportunity: z.boolean().optional(),
   light_extra: z.boolean().optional(),
   cleave: z.boolean().optional(),
+  /** Radiant damage instead of the weapon's own type, with Sacred Weapon on it (P22). */
+  radiant: z.boolean().optional(),
   /** `false` leaves it out; another property takes its place with Tactical Master (our addition). */
   mastery: z.union([z.boolean(), z.enum(["push", "sap", "slow"])]).optional(),
   /** Empowered Strikes: Force damage instead of the Unarmed Strike's own (our addition). */
@@ -1045,6 +1099,14 @@ const CastActionSchema = z.object({
   weapon: z.string().optional(),
   /** The word of a Command; our addition. */
   word: z.string().optional(),
+  // P22: the ability and the effect picked (Enhance Ability, Bestow Curse), the creature types a
+  // Magic Circle is for, the feature whose use it takes instead of a spell slot (Divine
+  // Intervention), and who gets the Temporary Hit Points of Improved Blessed Strikes.
+  ability: z.enum(ABILITIES).optional(),
+  choice: z.string().optional(),
+  creature_types: z.array(z.string()).optional(),
+  free: z.string().optional(),
+  vitality: z.string().optional(),
   /** Creatures a zone doesn't affect, for a spell whose caster designates them. */
   unaffected: z.array(z.string()).optional(),
   /** A summoning spell's creatures (`mechanics.summon`). */
@@ -1343,6 +1405,26 @@ export const EncounterActionSchema = z
       effect: z.string().optional(),
       /** Another creature in reach that it frees instead (Ensnaring Strike; our addition). */
       target: z.string().optional(),
+      /** With 5 feet of movement and no check (Freedom of Movement; P22). */
+      slip: z.boolean().optional(),
+    }),
+    /** P22: a Magic action that ends the caster's own spell for something else (Dispel Evil and Good). */
+    z.object({
+      type: z.literal("invoke"),
+      force,
+      id: z.string(),
+      spell: z.string(),
+      use: z.enum(["break_enchantment", "dismissal"]),
+      target: z.string(),
+    }),
+    /** P22: what the steed under a rider does on the rider's turn (Find Steed). */
+    z.object({
+      type: z.literal("steed"),
+      force,
+      id: z.string(),
+      does: z.enum(["dash", "disengage", "dodge", "healing_touch", "fey_step", "fell_glare"]),
+      target: z.string().optional(),
+      to: z.object({ x: n, y: n }).optional(),
     }),
     /** An action that shakes a creature within 5 feet out of a spell (Sleep; our addition). */
     z.object({ type: z.literal("wake"), force, id: z.string(), target: z.string() }),
@@ -1545,6 +1627,9 @@ export const EncounterActionSchema = z
       shares: z.record(z.string(), n.min(1)).optional(),
       /** The damage type, for a feature that offers a choice (Divine Spark). */
       damage_type: z.enum(DAMAGE_TYPES).optional(),
+      /** The weapon it goes on (Sacred Weapon), and the conditions it ends (Restoring Touch; P22). */
+      weapon: z.string().optional(),
+      cures: z.array(z.string()).optional(),
       /** The creatures a feature brings, or the spell it casts brings (`SummonRequest`). */
       summon: SummonRequestSchema.optional(),
       /** It spends the feature's `fate` instead of the Reaction (our addition). */

@@ -165,7 +165,8 @@ export function offerArcane(state, me, { action, targets }, offer) {
   else if (m.reforms) {
     for (const word of Object.keys(m.forms)) offer(undefined, { targets: [me.id], word }, { way: word });
   }
-  else if (m.damage_types?.length && (m.wielded || targets?.kind === 'creature')) {
+  // A type that one is protected from is chosen in holy.js.
+  else if (m.damage_types?.length && !m.modifiers?.some((x) => x.chosen_type) && (m.wielded || targets?.kind === 'creature')) {
     // Dragon's Breath is listed by the Cone it gives, and not by whom it is for.
     const ids = m.wielded ? state.encounter.combatants.filter((x) => x.position && !isDown(state, x) && feetTo(state, me.id, x.id) <= 5).map(({ id }) => id) : targets.ids;
     for (const id of ids) {

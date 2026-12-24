@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { CONDITIONS, DEEDS, TARGETS } from '../ai/profile.js';
 import { checkCreature } from './creatures.js';
 import { checkDay, checkMap, checkProfile, checkSetup, ID, show } from './formats.js';
+import { isForBefore } from '../rules/holy.js';
 
 const HOME = fileURLToPath(new URL('../../', import.meta.url));
 const PACKS = ['srd', 'arbanis'];
@@ -237,12 +238,12 @@ export async function loadContent(root = HOME) {
   };
 }
 
-/** Rules for before a fight that aren't about a spell that lasts for hours. */
+/** Rules for before a fight that aren't about a spell that is still there when it starts. */
 function tooEarly({ rules } = {}, { spells }) {
   if (!Array.isArray(rules)) return [];
   return rules
-    .filter((rule) => rule?.if === 'before-fight' && !spells[rule.do]?.mechanics?.lasts)
-    .map((rule) => `"${rule.do}" can't be done before a fight. Only spells that last for hours can, such as "mage-armor".`);
+    .filter((rule) => rule?.if === 'before-fight' && !isForBefore(spells[rule.do]))
+    .map((rule) => `"${rule.do}" can't be done before a fight. Only spells that last for hours or that bring a creature can, such as "mage-armor" or "find-steed".`);
 }
 
 /** The ids of everything characters can do with their class, species or feats. */

@@ -37,6 +37,7 @@ import {
   type DamageInstance,
   type DamagePart,
   type DamageResult,
+  mostOf,
   type RolledDamage,
   rollDamage,
   takeDamage,
@@ -698,9 +699,10 @@ export function castSpell(
     }
     const rolled = sharedDamage();
     for (const [i, target] of targets.entries()) {
-      results.push(
-        targetResult(i, target, { instances: rolled ? toInstances(rolled) : [], critical }),
-      );
+      const instances = rolled ? toInstances(rolled) : [];
+      // Shining Smite's light, after the hit it rides on.
+      const on_hit = m.after_hit ? m.on_hit : [];
+      results.push(targetResult(i, target, { instances, critical, on_hit }));
     }
   }
 
@@ -726,7 +728,9 @@ export function castSpell(
     const disciple = slotted && caster.rules.includes("disciple_of_life") ? 2 + slot : 0;
     for (const [i, target] of targets.entries()) {
       const current = results[i] ?? targetResult(i, target, {});
-      const amount = healing + disciple;
+      // Beacon of Hope (p. 112): it "regains the maximum number of Hit Points possible".
+      const amount =
+        (target.heals_most ? mostOf(healParts(m, modifier, above)) : healing) + disciple;
       const actions: PlayAction[] = [...current.actions, { type: "heal", amount }];
       results[i] = { ...current, healing: amount, actions };
     }
@@ -778,11 +782,7 @@ function followUpParts(f: NonNullable<SpellMechanics["follow_up"]>, above: numbe
 function healRoll(parts: readonly DamagePart[], caster: Combatant, rng: Rng): number {
   if (!caster.rules.includes("supreme_healing")) return rollDamage(parts, { rng }).total;
   // "instead use the highest number possible for each die"
-  return parts.reduce((total, p) => {
-    if (!p.dice) return total + p.bonus;
-    const { count, sides } = parseDiceExpression(p.dice);
-    return total + count * sides + p.bonus;
-  }, 0);
+  return mostOf(parts);
 }
 
 /** A healing spell's parts, with the dice a higher slot adds. */

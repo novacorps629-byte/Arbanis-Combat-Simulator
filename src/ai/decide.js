@@ -143,6 +143,13 @@ function takeTurn(state, scene) {
       const value = again - price(scene, entry.does) + (again > 0 ? rule : 0);
       add(value, others.find(({ id }) => id === entry.id) ?? { id: entry.id, kind: entry.kind, cost: entry.cost, label: titleOf(entry), action: entry.action }, 'to act again');
     }
+    // An attack that a feature gives for a Bonus Action, such as War Priest's.
+    for (const entry of scene.view.can) {
+      if (!entry.does.grants || entry.cost !== 'bonus_action' || bonusAction || runs) continue;
+      const option = others.find(({ id }) => id === entry.id);
+      const extra = bestStrike(scene, places.slice(0, 1));
+      if (option && extra > 0) add(extra - price(scene, entry.does) + ruleWorth(scene, entry, null), option, 'to attack once more');
+    }
   }
   // What other files add to the list, such as drinking a potion, says what it does itself.
   for (const option of others) {
@@ -203,7 +210,8 @@ function allowed(state, option) {
   return null;
 }
 
-const titleOf = ({ does, action, kind }) => {
+const titleOf = ({ does, action, kind, label }) => {
+  if (label) return label;
   if (kind === 'attack') return `${does.attack}${action.thrown ? ' (thrown)' : ''}`;
   const words = (action.spell ?? action.ability ?? action.feature.split(':').at(-1)).replaceAll('-', ' ');
   return `${words[0].toUpperCase()}${words.slice(1)}`;

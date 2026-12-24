@@ -40,6 +40,8 @@ export interface RolledDamage {
   readonly parts: readonly RolledDamagePart[];
   readonly total: number;
   readonly critical: boolean;
+  /** The weapon's dice that Savage Attacker rolled and didn't use. */
+  readonly unused?: readonly number[];
 }
 
 /**
@@ -58,6 +60,33 @@ export function rollDamage(
   });
   const result = { parts: rolled, total: rolled.reduce((n, p) => n + p.total, 0), critical };
   rng.note?.({ kind: "damage", dice: rolled.flatMap((p) => p.rolls), rolled: result });
+  return result;
+}
+
+/**
+ * `rollDamage` with the first `count` parts (the weapon's own) rolled twice, and the higher of the
+ * two rolls used (Savage Attacker; our addition).
+ */
+export function rollDamageTwice(
+  parts: readonly DamagePart[],
+  count: number,
+  { critical = false, rng = mathRng }: { critical?: boolean; rng?: Rng } = {},
+): RolledDamage {
+  const quiet: Rng = { int: (min, max) => rng.int(min, max) };
+  const own = parts.slice(0, count);
+  const one = rollDamage(own, { critical, rng: quiet });
+  const two = rollDamage(own, { critical, rng: quiet });
+  const rest = rollDamage(parts.slice(count), { critical, rng: quiet });
+  const [used, left] = two.total > one.total ? [two, one] : [one, two];
+  const unused = left.parts.flatMap((p) => p.rolls);
+  const result = {
+    parts: [...used.parts, ...rest.parts],
+    total: used.total + rest.total,
+    critical,
+    unused,
+  };
+  const dice = [...result.parts.flatMap((p) => p.rolls), ...unused];
+  rng.note?.({ kind: "damage", dice, rolled: result });
   return result;
 }
 

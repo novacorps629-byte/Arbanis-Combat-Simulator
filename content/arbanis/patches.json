@@ -1,0 +1,86 @@
+[
+  {
+    "target": "classes/cleric",
+    "op": "append",
+    "path": "grants.choices.equipment.options",
+    "value": {
+      "id": "karzith",
+      "name": "Karzith's gear",
+      "description": "The combat gear on the character's sheet.",
+      "grants": {
+        "items": [
+          {
+            "item": "chain-shirt",
+            "qty": 1
+          },
+          {
+            "item": "shield",
+            "qty": 1
+          },
+          {
+            "item": "longsword",
+            "qty": 1
+          },
+          {
+            "item": "mace",
+            "qty": 1
+          },
+          {
+            "item": "holy-symbol",
+            "qty": 1
+          },
+          {
+            "item": "potion-of-healing",
+            "qty": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "target": "classes/ranger",
+    "op": "append",
+    "path": "grants.choices.equipment.options",
+    "value": {
+      "id": "thalion",
+      "name": "Thalion's gear",
+      "description": "The combat gear on the character's sheet.",
+      "grants": {
+        "items": [
+          {
+            "item": "studded-leather-armor",
+            "qty": 1
+          },
+          {
+            "item": "longbow",
+            "qty": 1
+          },
+          {
+            "item": "shortbow",
+            "qty": 1
+          },
+          {
+            "item": "shortsword",
+            "qty": 1
+          },
+          {
+            "item": "scimitar",
+            "qty": 1
+          },
+          {
+            "item": "arrow",
+            "qty": 36
+          },
+          {
+            "item": "quiver",
+            "qty": 1
+          },
+          {
+            "item": "druidic-focus-mistletoe",
+            "qty": 1
+          }
+        ]
+      }
+    }
+  }
+]

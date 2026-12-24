@@ -1086,6 +1086,8 @@
                   "attack.str",
                   "attack.spell",
                   "attacked",
+                  "check.athletics",
+                  "save_against.charmed",
                   "save.str",
                   "save.dex",
                   "save.con",
@@ -1110,6 +1112,8 @@
                       "attack.str",
                       "attack.spell",
                       "attacked",
+                      "check.athletics",
+                      "save_against.charmed",
                       "save.str",
                       "save.dex",
                       "save.con",
@@ -1163,7 +1167,10 @@
               "open_hand_technique",
               "disciple_of_life",
               "blessed_healer",
-              "supreme_healing"
+              "supreme_healing",
+              "savage_attacker",
+              "sleepless",
+              "critical_move"
             ]
           }
         },
@@ -1287,7 +1294,9 @@
                   "action",
                   "bonus_action",
                   "reaction",
-                  "free"
+                  "free",
+                  "attack",
+                  "spell"
                 ]
               },
               "uses": {
@@ -1643,6 +1652,38 @@
                   }
                 ]
               },
+              "area": {
+                "type": "object",
+                "properties": {
+                  "shape": {
+                    "type": "string",
+                    "enum": [
+                      "cone",
+                      "cube",
+                      "cylinder",
+                      "emanation",
+                      "line",
+                      "sphere"
+                    ]
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "width": {
+                    "default": 5,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "shape",
+                  "size"
+                ],
+                "additionalProperties": false
+              },
               "many": {
                 "default": false,
                 "type": "boolean"
@@ -1855,6 +1896,9 @@
                           "ally",
                           "enemy"
                         ]
+                      },
+                      "own_roll_free": {
+                        "type": "boolean"
                       }
                     },
                     "required": [

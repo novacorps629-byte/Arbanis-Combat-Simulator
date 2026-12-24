@@ -18,6 +18,7 @@
     { "if": "ally-hp-at-or-below-half", "do": "heal", "strength": "always", "on": true },
     { "if": "not-concentrating", "do": "shield-of-faith", "strength": "prefer", "on": true },
     { "if": "not-concentrating", "do": "bless", "strength": "prefer", "on": true },
+    { "if": "always", "do": "war-priest", "strength": "prefer", "on": true },
     { "if": "always", "do": "stay-by-front", "strength": "prefer", "on": true }
   ]
 }

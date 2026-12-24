@@ -1,5 +1,6 @@
 // Choices outside a creature's own turn: Reactions, and what to do after a roll.
 
+import { goalOf, likedRange, placesOf, placeWorth, usesOf, wayHarm } from './options.js';
 import { shareLost, wanted, worth, worthOn } from './score.js';
 
 /** @param {object[]} options from legalOptions: ways to say yes, and one to say no */
@@ -8,8 +9,21 @@ export function answerFor(scene, options) {
   const ways = options.filter((option) => option !== no);
   if (!ways.length) return no;
   const { asked } = scene.view;
+  if (ways.every(({ to }) => to)) return stepAside(scene, ways) ?? no;
   const chosen = asked ? afterRoll(scene, asked, ways) : strikeBack(scene, ways);
   return chosen ?? no;
+}
+
+/** A free move, such as the Champion's after a Critical Hit: to a better place, if there is one. */
+function stepAside(scene, ways) {
+  if (!scene.standing.length) return null;
+  const goal = goalOf(scene, usesOf(scene));
+  const range = likedRange(scene);
+  const [here, ...places] = placesOf(scene, ways).map((place) => ({
+    move: place.move, value: placeWorth(scene, place.space, goal, range) - (place.move ? wayHarm(scene, place.move, true) : 0),
+  }));
+  const best = places.reduce((a, b) => (b.value > a.value ? b : a));
+  return best.value > here.value + 0.05 ? best.move : null;
 }
 
 /** An Opportunity Attack or something like it: the way that does the most. */

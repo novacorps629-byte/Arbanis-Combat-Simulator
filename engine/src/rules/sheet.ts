@@ -25,6 +25,7 @@ import {
   SKILL_ABILITY,
   SKILLS,
   type Skill,
+  type SpellArea,
   type SpellDamage,
   type SummonOverrides,
   type SummonSpec,
@@ -114,7 +115,7 @@ export interface AttackLine {
 export interface FeatureActionLine {
   readonly key: string;
   readonly name: string;
-  readonly economy: "action" | "bonus_action" | "reaction" | "free";
+  readonly economy: "action" | "bonus_action" | "reaction" | "free" | "attack";
   /** The limited use it spends (`fighter:second-wind`), if any. */
   readonly uses: string | null;
   readonly cost: number;
@@ -156,6 +157,8 @@ export interface FeatureActionLine {
     readonly on_success: readonly ("speed_halved" | "advantage_against")[];
   } | null;
   readonly range: number | null;
+  /** The area its save falls on, starting at its user (Breath Weapon). */
+  readonly area: SpellArea | null;
   readonly many: boolean;
   readonly creature_types: readonly string[];
   readonly removes: readonly string[];
@@ -197,6 +200,8 @@ export interface FeatureActionLine {
     readonly die: number | null;
     readonly bonus: number;
     readonly who: "any" | "ally" | "enemy";
+    /** It takes no Reaction on its user's own roll (Guided Strike). */
+    readonly own_roll_free: boolean;
   } | null;
 }
 
@@ -805,7 +810,10 @@ export function computeSheet(
     ),
     rules: [...new Set([...res.sources, ...itemSources].flatMap((src) => src.grants.rules))],
     actions: res.sources.flatMap((src) =>
-      src.grants.actions.map((a): FeatureActionLine => {
+      src.grants.actions.flatMap((a): FeatureActionLine[] => {
+        const casts = a.cast && res.resolveRef(src, a.cast.spell);
+        // Its spell hasn't been picked yet.
+        if (a.cast && !casts) return [];
         const scope = usesScope(src);
         const classLevel = src.class_id ? (classLevels.get(src.class_id) ?? 0) : level;
         const column = (name: string) =>
@@ -826,10 +834,16 @@ export function computeSheet(
         const die = a.inspiration
           ? /(\d+)$/.exec(String(column(a.inspiration.progression)))?.[1]
           : null;
-        return {
+        const line: FeatureActionLine = {
           key: `${scope}:${a.id}`,
-          name: a.name,
-          economy: a.economy,
+          // Magic Initiate's action is named after the spell that was picked.
+          name: a.cast?.spell.startsWith("$")
+            ? `${lookup(catalog.spells, casts)?.name ?? casts} (${a.name})`
+            : a.name,
+          economy:
+            a.economy === "spell"
+              ? spellEconomy(lookup(catalog.spells, casts)?.casting_time)
+              : a.economy,
           uses: a.uses === null ? null : `${scope}:${a.uses}`,
           cost: a.cost,
           pool: a.pool,
@@ -868,6 +882,7 @@ export function computeSheet(
             on_success: a.save.on_success,
           },
           range: a.range,
+          area: a.area ?? null,
           many: a.many,
           creature_types: a.creature_types,
           removes: a.removes,
@@ -880,7 +895,7 @@ export function computeSheet(
           },
           inspiration_die: die ? Number(die) : null,
           halves_attack_damage: a.halves_attack_damage,
-          cast: a.cast && { spell: a.cast.spell, summon: a.cast.summon ?? null },
+          cast: a.cast && casts ? { spell: casts, summon: a.cast.summon ?? null } : null,
           modifies_roll: a.modifies_roll && {
             rolls: a.modifies_roll.rolls,
             when: a.modifies_roll.when,
@@ -908,6 +923,7 @@ export function computeSheet(
                   : 0,
             ),
             who: a.modifies_roll.who,
+            own_roll_free: a.modifies_roll.own_roll_free ?? false,
           },
           summon: a.summon && {
             spec: a.summon,
@@ -925,6 +941,7 @@ export function computeSheet(
             })(),
           },
         };
+        return [line];
       }),
     ),
     spell_damage: [...res.sources, ...itemSources].flatMap((src) =>
@@ -969,6 +986,12 @@ export function computeSheet(
     gp,
     warnings,
   };
+}
+
+/** What casting a spell takes on a turn, from its casting time; long ones count as an action. */
+function spellEconomy(castingTime = ""): "action" | "bonus_action" | "reaction" {
+  if (/^Bonus Action/i.test(castingTime)) return "bonus_action";
+  return /^Reaction/i.test(castingTime) ? "reaction" : "action";
 }
 
 /** Conditions that effects can depend on (`when`), given what the character wears. */

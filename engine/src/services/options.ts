@@ -402,7 +402,11 @@ export function combatantOptions(
         ),
       );
     }
-    if (c.granted_attacks?.attack === line.name && c.granted_attacks.count > 0) {
+    if (
+      c.granted_attacks &&
+      (c.granted_attacks.attack === line.name || c.granted_attacks.attack === "*") &&
+      c.granted_attacks.count > 0
+    ) {
       attacks.push(
         entry(
           { ...base, target: first, granted: true },

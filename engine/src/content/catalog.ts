@@ -369,7 +369,13 @@ export function validateReferences(full: Catalog): void {
       if (!lookup(table, id)) errors.push(`${where}: unknown ${what} '${id}'`);
     }
   };
-  const items = merged(view.weapons, view.armor, view.gear, view.tools);
+  // A magic item that needs no choices, such as a potion, can be given too (our addition).
+  const simpleMagic =
+    view.magic_items &&
+    Object.fromEntries(
+      Object.entries(view.magic_items).filter(([, m]) => !m.base && !m.variants.length),
+    );
+  const items = merged(view.weapons, view.armor, view.gear, view.tools, simpleMagic);
   const spellLists = view.spells
     ? new Set(Object.values(view.spells).flatMap((s) => s.lists))
     : null;
@@ -486,7 +492,10 @@ export function validateReferences(full: Catalog): void {
   );
   for (const [where, grants] of allGrants(catalog, creation)) {
     for (const action of grants.actions) {
-      if (action.cast) check([action.cast.spell], view.spells, "spell", `${where}.${action.id}`);
+      // `$spell` is whatever the source's own choice picks.
+      if (action.cast && !action.cast.spell.startsWith("$")) {
+        check([action.cast.spell], view.spells, "spell", `${where}.${action.id}`);
+      }
       if (action.summon) summoners.push([`${where}.${action.id}`, action.summon]);
     }
   }

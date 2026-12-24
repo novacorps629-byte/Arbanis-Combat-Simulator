@@ -25,13 +25,14 @@ const added = (mods, named = true) =>
     .join('');
 
 /** The d20s and what they add up to: "17 and 4 with Advantage, 17 + 3 = 20". */
-function test({ dice, mode, why, d20, mods = [], total = d20, reroll, replaced }, quiet = []) {
+function test({ dice, mode, why, d20, mods = [], total = d20, heroic, reroll, replaced }, quiet = []) {
   let text = replaced ? `${replaced} makes the d20 ${d20}, ` : '';
-  const first = reroll ? dice.slice(0, -1) : dice;
+  const first = dice.slice(0, dice.length - (heroic ? 1 : 0) - (reroll ? 1 : 0));
   if (first.length > 1) {
     const how = mode === 'advantage' ? 'Advantage' : 'Disadvantage';
     text += `rolls ${listing(first)} with ${how}${why ? ` (${why.join('; ')})` : ''}, `;
   } else if (why) text += `rolls one die, because Advantage and Disadvantage cancel out (${why.join('; ')}), `;
+  if (heroic) text += `Heroic Inspiration rolls the ${heroic.from} again, ${heroic.again}, `;
   if (reroll) text += `${reroll.cause} makes it roll again, ${reroll.from} then ${reroll.again}, `;
   const named = mods.some(({ source, dice: extra }) => extra || !quiet.includes(source));
   return `${text}${d20}${added(mods, named)}${mods.length ? ` = ${total}` : ''}`;
@@ -59,13 +60,13 @@ export function readableLog(events) {
       const way = `${e.from}${up(e.fromUp)} to ${e.to}${up(e.toUp)}`.replace(/,$/, '');
       if (e.cause === 'Falling') return `${name(e.who)} falls from ${way}`;
       // Being pushed uses none of its movement, so there are no feet to give.
-      return e.cause ? `${e.cause} moves ${name(e.who)} ${way}` : `moves ${way} (${e.feet} feet)`;
+      return e.cause ? `${e.cause} moves ${name(e.who)} ${way}` : `moves ${way} (${e.free ? 'free, without provoking' : `${e.feet} feet`})`;
     },
     left: (e) => `${name(e.who)} leaves the map from ${e.from}`,
     stopped: (e) => `${name(e.who)} stops at ${e.at} on the way to ${e.short}`,
     action: (e, turn) => {
       const at = [e.target, ...(e.targets ?? [])].filter((id) => id && id !== e.who).map(name);
-      return `${e.who === turn ? '' : `${name(e.who)}: `}${e.does}${at.length ? ` at ${listing(at)}` : ''}${e.level ? ` (level ${e.level})` : ''}`;
+      return `${e.who === turn ? '' : `${name(e.who)}: `}${e.does}${e.choice ? ` (${e.choice})` : ''}${at.length ? ` at ${listing(at)}` : ''}${e.level ? ` (level ${e.level})` : ''}`;
     },
     attack: (e, turn) => {
       const cover = e.cover ? ` with ${COVER[e.cover.degree]}${e.cover.by ? ` from ${e.cover.by}` : ''}` : '';
@@ -78,7 +79,8 @@ export function readableLog(events) {
         const rolled = dice.length ? `${doubled(formula, e.critical)} (${dice.join(', ')})${added(mods, false)} = ` : '';
         return `${rolled}${total} ${type}${because ? ` because ${because}` : ''}`;
       });
-      return `${parts.join(' plus ')}${parts.length > 1 ? `, ${e.total} damage` : ' damage'}`;
+      const unused = e.unused ? ` (Savage Attacker didn't use ${listing(e.unused)})` : '';
+      return `${parts.join(' plus ')}${parts.length > 1 ? `, ${e.total} damage` : ' damage'}${unused}`;
     },
     hp: (e) => {
       const c = creatures.get(e.who);
@@ -105,7 +107,7 @@ export function readableLog(events) {
     },
     'death-save': (e) => {
       const result = e.d20 === 20 ? 'natural 20' : e.d20 === 1 ? 'natural 1, two failures' : e.success ? 'success' : 'failure';
-      return `Death Saving Throw, ${listing(e.dice)}, ${result}`;
+      return `Death Saving Throw, ${e.mods ? test(e) : listing(e.dice)}, ${result}`;
     },
     recharge: (e) => `${e.ability} recharge, rolls ${e.total}`,
     roll: (e) => `${e.cause}, rolls ${listing(e.dice)}, ${e.total}`,

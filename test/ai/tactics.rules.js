@@ -204,7 +204,7 @@ test('Halvard: the most dangerous in reach, then Second Wind at half HP, and Act
 test("Thalion: Hunter's Mark on the toughest first, then shoots it, and stays out of reach", () => {
   const made = scene(['ranger C6', 'fighter E6'], ['ogre K6', 'bandit K3'], { profiles: ['careful-thalion', {}] });
   const { ids, state } = turn(made);
-  assert.deepEqual(ids.filter((id) => !id.startsWith('move')).slice(0, 2), ['spell:hunters-mark:ogre', 'attack:Longbow:ogre']);
+  assert.deepEqual(ids.filter((id) => !id.startsWith('move')).slice(0, 2), ['feature:ranger:hunters-mark:ogre', 'attack:Longbow:ogre'], 'a free cast before a spell slot');
   assert.ok(observe(state, 'left').creatures.find(({ id }) => id === 'ranger').at < 'F');
 });
 
@@ -213,7 +213,9 @@ test('Karzith: brings a friend back before anything else', () => {
   const state = changed(made.state, (copy) => { copy.characters.fighter.state.hp.current = 0; copy.characters.fighter.state.conditions = ['unconscious']; }, made.from);
   const first = turn({ ...made, state }).done.find(({ kind }) => kind !== 'move');
   assert.equal(first.target, 'fighter');
-  assert.match(first.id, /cure-wounds|healing-word|divine-spark-heal/);
+  // Its Magic Initiate has Cure Wounds, once without a slot.
+  assert.match(first.id, /cure-wounds|healing-word|divine-spark-heal|magic-initiate/);
+  assert.ok(first.label.includes('Cure Wounds') || !first.id.includes('magic-initiate'), first.label);
 });
 
 test('the heal-at-half rule can be switched off', () => {

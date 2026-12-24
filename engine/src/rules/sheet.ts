@@ -167,6 +167,7 @@ export interface FeatureActionLine {
   } | null;
   /** It marks its target for `fate` (Marked Fate). */
   readonly marks_fate: boolean;
+  readonly needs_sight: boolean;
   /** The limited use it can spend instead of the Reaction, against a creature so marked. */
   readonly fate: string | null;
   readonly range: number | null;
@@ -926,6 +927,7 @@ export function computeSheet(
             until_its_turn: a.save.until_its_turn ?? false,
           },
           marks_fate: a.marks_fate ?? false,
+          needs_sight: a.needs_sight ?? false,
           fate: a.fate ? `${scope}:${a.fate}` : null,
           range: a.range,
           area: a.area ?? null,

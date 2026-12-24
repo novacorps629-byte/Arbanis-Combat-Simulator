@@ -4289,6 +4289,7 @@
                             "after_damage_reduced": false,
                             "once_per_turn": false,
                             "save": null,
+                            "needs_sight": true,
                             "range": 30,
                             "many": false,
                             "creature_types": [],
@@ -4347,6 +4348,7 @@
                                 },
                                 "on_success": []
                             },
+                            "needs_sight": true,
                             "range": 30,
                             "many": false,
                             "creature_types": [],

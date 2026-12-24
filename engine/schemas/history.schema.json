@@ -467,6 +467,9 @@
                               },
                               "critical": {
                                 "type": "boolean"
+                              },
+                              "weapon": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -5114,6 +5117,23 @@
                 },
                 "thrown": {
                   "type": "boolean"
+                },
+                "riders": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "rider": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "rider"
+                    ]
+                  }
                 }
               },
               "additionalProperties": false

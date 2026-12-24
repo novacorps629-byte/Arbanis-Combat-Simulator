@@ -482,6 +482,7 @@ export {
   canSee,
   combatantPassivePerception,
   createEncounter,
+  creatureTypeOf,
   currentCombatant,
   type DeclaredResult,
   type EncounterContext,

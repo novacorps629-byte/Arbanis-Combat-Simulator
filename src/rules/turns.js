@@ -47,4 +47,16 @@ addTask('turn-opened', (work) => {
   ask(work, { kind: 'turn_starts', who: currentCombatant(encounter).id, round: encounter.round }, { kind: 'turn-goes-on' });
 });
 
-addTask('turn-goes-on', () => {});
+const steps = [];
+
+/**
+ * Adds something that happens as a creature starts to act, such as following a Command. It comes
+ * once everyone has reacted to the start of the turn.
+ * @param {(work, who: string) => void} step
+ */
+export const addTurnStep = (step) => steps.push(step);
+
+addTask('turn-goes-on', (work) => {
+  const who = currentCombatant(work.state.encounter).id;
+  for (const step of steps) step(work, who);
+});

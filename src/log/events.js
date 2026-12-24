@@ -98,6 +98,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
           from: result.reroll.from,
           again: result.reroll.again,
         },
+        heroic: result.heroic,
         d20: result.roll.d20,
         replaced: result.roll.replaced,
         mods: settle(bonus, result.roll.d20, result.total),
@@ -126,6 +127,8 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
             because: part.when === 'advantage' ? 'the attack had Advantage' : undefined,
           }),
         ),
+        // What Savage Attacker rolled and didn't use.
+        unused: rolled.unused?.length ? rolled.unused : undefined,
         total: rolled.total,
       });
     },
@@ -142,6 +145,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         dice: rolled,
         mode: result.roll.mode === 'normal' ? undefined : result.roll.mode,
         why: result.reasons.length ? result.reasons : undefined,
+        heroic: result.heroic,
         d20: made ? result.roll.d20 : undefined,
         replaced: result.roll.replaced,
         mods: made ? settle(bonus, result.roll.d20, result.total) : [],
@@ -163,6 +167,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         dice: rolled,
         mode: result.roll.mode === 'normal' ? undefined : result.roll.mode,
         why: result.reasons.length ? result.reasons : undefined,
+        heroic: result.heroic,
         d20: result.roll.d20,
         replaced: result.roll.replaced,
         mods: settle(bonusParts(view(by), result.bonus, { source, ability: result.ability }), result.roll.d20, result.total),
@@ -185,7 +190,10 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
       });
     },
     death_save({ by, dice: rolled, total }, next) {
-      add({ type: 'death-save', who: by ?? next, dice: rolled, d20: total, success: total >= 10 });
+      const mods = takeExtra();
+      const sum = mods.reduce((all, { value }) => all + value, total);
+      const success = total === 20 || (total !== 1 && sum >= 10);
+      add({ type: 'death-save', who: by ?? next, dice: rolled, d20: total, ...(mods.length ? { mods, total: sum } : {}), success });
     },
     recharge: ({ by, dice: rolled, total, why }) =>
       add({ type: 'recharge', who: by, ability: why, dice: rolled, total }),
@@ -239,7 +247,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
   };
   const started = notes.find(({ kind }) => kind === 'turn')?.by;
   for (const note of notes) {
-    if (!['bonus_die', 'attack', 'save', 'check'].includes(note.kind)) flush();
+    if (!['bonus_die', 'attack', 'save', 'check', 'death_save'].includes(note.kind)) flush();
     write[note.kind](note, started ?? actor);
   }
   flush();
@@ -292,6 +300,11 @@ function causeOf(action, nameOf) {
     case 'save_action': return action.ability;
     case 'legendary': return action.action;
     case 'unarmed': return UNARMED[action.shove ?? action.option];
+    case 'use_item': return nameOf('item', action.item);
+    case 'strike': return nameOf('zone', action.zone);
+    case 'wake': return 'Shake awake';
+    case 'move_mark': return `Move ${action.spell ?? 'the mark'}`;
+    case 'effects':
     case 'next_turn': return undefined;
     default: return action.type[0].toUpperCase() + action.type.slice(1);
   }
@@ -318,7 +331,8 @@ function openingEvent(action, changes, nameOf) {
       who,
       ...places(moved),
       path: action.path?.map(squareName),
-      feet: moved.feet,
+      // A move that a feature gives uses none of its movement.
+      ...(action.extra === undefined ? { feet: moved.feet } : { free: true }),
     };
   }
   if (['attack', 'effects', 'next_turn', 'roll_initiative', 'start'].includes(type)) return null;
@@ -326,6 +340,7 @@ function openingEvent(action, changes, nameOf) {
     type: 'action',
     who,
     does: causeOf(action, nameOf),
+    choice: action.word ?? action.weapon ?? (action.condition && nameOf('condition', action.condition)),
     target: action.target,
     targets: action.targets?.length ? action.targets : undefined,
     level: action.slot_level,

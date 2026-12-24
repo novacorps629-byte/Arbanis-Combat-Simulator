@@ -75,6 +75,7 @@ import {
   type Decision,
   decision,
   type HitReroll,
+  lastingDice,
   type ModeReason,
   makeAttack,
   modeReason,
@@ -1669,8 +1670,11 @@ function run(
         applyTo(c, [{ type: "heal", amount }]);
         notes.push(message("feature.heroic_rally", { name: c.name, amount }));
       }
-      if (play.dying && settings.auto_death_saves) applyTo(c, [{ type: "death_save" }]);
-      else if (play.dying) notes.push(message("turn.death_save", { name: c.name }));
+      if (play.dying && settings.auto_death_saves) {
+        // A Death Saving Throw is a saving throw, so Bless and Bane count (SRD "Death Saving Throws").
+        const bonus = lastingDice(encounterCombatant(e, c.id, ctx), "save", null, [], rng);
+        applyTo(c, [{ type: "death_save", ...(bonus ? { bonus } : {}) }]);
+      } else if (play.dying) notes.push(message("turn.death_save", { name: c.name }));
     }
     for (const x of e.combatants) {
       x.riders_used = [];
@@ -3499,6 +3503,10 @@ function run(
       fail(message("refusal.cant_cast", { name: c.name, spell: spell.name }));
     }
     for (const t of targets) {
+      const type = creatureTypeOf(ctx, t).toLowerCase();
+      if (m.only_types && !m.only_types.some((x) => x.toLowerCase() === type)) {
+        fail(message("refusal.not_creature_type", { name: t.name, types: m.only_types }));
+      }
       if (m.stabilizes && !dying(t)) fail(message("refusal.not_at_zero", { name: t.name }));
       if (m.weapon_bonus && plainWeapon(t, options.weapon)?.qty !== 1) {
         fail(message("refusal.choose_weapon", { spell: spell.name, name: t.name }));
@@ -4595,8 +4603,8 @@ function run(
         if (t !== c) fail(message("refusal.used_yourself", { feature: item.name }));
         takeAction(c, item.name, true);
       } else if (drinks) {
-        // SRD "Potion": "Drinking a potion or administering it to another creature requires a
-        // Bonus Action."
+        // "As a Bonus Action, you can drink it or administer it to another creature within 5 feet
+        // of yourself" (Potion of Healing, SRD p. 99).
         takeAction(c, item.name, true);
       } else fail(message("refusal.not_a_usable_item", { item: item.name }));
       const on = t === c ? "none" : t.name;
@@ -6381,7 +6389,7 @@ function sizeOf(ctx: EncounterContext, c: EncounterCombatant): string | null | u
 
 const SIZES = ["tiny", "small", "medium", "large", "huge", "gargantuan"];
 /** Its creature type (`Undead`): a monster's stat block, a character's species. */
-function creatureTypeOf(ctx: EncounterContext, c: EncounterCombatant): string {
+export function creatureTypeOf(ctx: EncounterContext, c: EncounterCombatant): string {
   if (c.monster !== null) return monsterDef(ctx, c).creature_type;
   const species = characterRef(ctx, c).build.species_id;
   return lookup(ctx.catalog.species, species)?.creature_type ?? "Humanoid";

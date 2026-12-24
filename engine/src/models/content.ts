@@ -451,7 +451,8 @@ export const FeatureActionSchema = z.strictObject({
   name: z.string(),
   /** `free`: no action, on your turn (Action Surge, Stunning Strike). */
   /** `attack` (our addition): in place of one attack of the Attack action (Breath Weapon). */
-  economy: z.enum(["action", "bonus_action", "reaction", "free", "attack"]),
+  /** `spell` (our addition): what the casting time of its `cast` spell takes. */
+  economy: z.enum(["action", "bonus_action", "reaction", "free", "attack", "spell"]),
   /** The resource (of the same source) it spends. */
   uses: z.string().nullable().default(null),
   cost: z.int().min(1).default(1),
@@ -599,7 +600,8 @@ export const FeatureActionSchema = z.strictObject({
   /**
    * It casts a spell without a spell slot, spending its `uses` instead (Wild Companion: Find
    * Familiar with a use of Wild Shape), at the spell's level; `summon` changes what the spell
-   * brings (the familiar is Fey).
+   * brings (the familiar is Fey). `$spell`: the spell picked in the source's choice of that name
+   * (Magic Initiate; our addition).
    */
   cast: z
     .strictObject({ spell: z.string(), summon: SummonOverridesSchema.optional() })
@@ -1340,6 +1342,8 @@ export const SpellMechanicsSchema = z
       .optional(),
     /** It ends, with its Concentration, once it holds nobody (Ensnaring Strike; our addition). */
     ends_when_free: z.boolean().optional(),
+    /** Only creatures of these types can be chosen (Hold Person: Humanoids; our addition). */
+    only_types: z.array(z.string()).optional(),
     /** Ends one of these conditions, picked with `condition` (Lesser Restoration; our addition). */
     removes: z.array(z.string()).optional(),
     /** Makes a creature at 0 Hit Points Stable (Spare the Dying; our addition). */

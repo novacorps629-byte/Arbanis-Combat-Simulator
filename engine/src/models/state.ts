@@ -137,8 +137,12 @@ export const PlayActionSchema = z
     z.object({ type: z.literal("heal"), amount: n.min(0) }),
     z.object({ type: z.literal("set_hp"), current: n.min(0) }),
     z.object({ type: z.literal("set_temp_hp"), amount: n.min(0), replace: z.boolean().optional() }),
-    /** Omit `roll` to roll the d20. */
-    z.object({ type: z.literal("death_save"), roll: n.min(1).max(20).optional() }),
+    /** Omit `roll` to roll the d20. `bonus`: what lasts on its saves adds (Bless, Bane). */
+    z.object({
+      type: z.literal("death_save"),
+      roll: n.min(1).max(20).optional(),
+      bonus: n.optional(),
+    }),
     z.object({ type: z.literal("stabilize") }),
     /** Hit Point Dice to spend, one entry per die; omit `roll` to roll it. */
     z.object({

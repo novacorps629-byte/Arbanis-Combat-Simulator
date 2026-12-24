@@ -1,0 +1,101 @@
+{
+  "version": 2,
+  "name": "Thalion",
+  "alignment": null,
+  "class_id": "ranger",
+  "species_id": "elf",
+  "background_id": "soldier",
+  "ability_method": "roll",
+  "rolled_pool": [
+    14,
+    17,
+    15,
+    10,
+    17,
+    9
+  ],
+  "base_scores": {
+    "str": 14,
+    "dex": 17,
+    "con": 15,
+    "int": 10,
+    "wis": 17,
+    "cha": 9
+  },
+  "background_bonus": {
+    "dex": 2,
+    "con": 1
+  },
+  "choices": {
+    "creation#languages": [
+      "dwarvish",
+      "elvish"
+    ],
+    "class:ranger#skills": [
+      "stealth",
+      "survival",
+      "nature"
+    ],
+    "class:ranger#equipment": [
+      "thalion"
+    ],
+    "class:ranger#prepared": [
+      "cure-wounds",
+      "ensnaring-strike",
+      "goodberry",
+      "speak-with-animals"
+    ],
+    "class:ranger#weapon_mastery": [
+      "longbow",
+      "shortsword"
+    ],
+    "species:elf#lineage": [
+      "wood-elf"
+    ],
+    "species:elf#spellcasting_ability": [
+      "wis"
+    ],
+    "species:elf#keen_senses": [
+      "perception"
+    ],
+    "background:soldier#tool": [
+      "dice-set"
+    ],
+    "background:soldier#equipment": [
+      "b"
+    ],
+    "class:ranger:2#expertise": [
+      "survival"
+    ],
+    "class:ranger:2#languages": [
+      "draconic",
+      "giant"
+    ],
+    "class:ranger:2#fighting_style": [
+      "feat"
+    ],
+    "class:ranger:2#fighting_style=feat#style": [
+      "archery"
+    ],
+    "class:ranger:3#subclass": [
+      "hunter"
+    ],
+    "subclass:hunter:3#hunters_prey": [
+      "colossus-slayer"
+    ]
+  },
+  "levels": [
+    {
+      "class_id": "ranger",
+      "hp": 3
+    },
+    {
+      "class_id": "ranger",
+      "hp": 4
+    }
+  ],
+  "packs": [
+    "srd-corrections",
+    "arbanis"
+  ]
+}

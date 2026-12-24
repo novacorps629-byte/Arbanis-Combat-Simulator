@@ -1,0 +1,91 @@
+{
+  "version": 2,
+  "name": "Karzith",
+  "alignment": null,
+  "class_id": "cleric",
+  "species_id": "dragonborn",
+  "background_id": "acolyte",
+  "ability_method": "roll",
+  "rolled_pool": [
+    17,
+    8,
+    13,
+    8,
+    16,
+    13
+  ],
+  "base_scores": {
+    "str": 17,
+    "dex": 8,
+    "con": 13,
+    "int": 8,
+    "wis": 16,
+    "cha": 13
+  },
+  "background_bonus": {
+    "wis": 2,
+    "cha": 1
+  },
+  "choices": {
+    "creation#languages": [
+      "dwarvish",
+      "elvish"
+    ],
+    "class:cleric#skills": [
+      "medicine",
+      "persuasion"
+    ],
+    "class:cleric#equipment": [
+      "karzith"
+    ],
+    "class:cleric#divine_order": [
+      "protector"
+    ],
+    "class:cleric#cantrips": [
+      "guidance",
+      "sacred-flame",
+      "thaumaturgy"
+    ],
+    "class:cleric#prepared": [
+      "bless",
+      "command",
+      "cure-wounds",
+      "healing-word",
+      "hold-person",
+      "lesser-restoration"
+    ],
+    "species:dragonborn#ancestry": [
+      "bronze"
+    ],
+    "feat:magic-initiate@background:acolyte#spellcasting_ability": [
+      "wis"
+    ],
+    "feat:magic-initiate@background:acolyte#cantrips": [
+      "light",
+      "spare-the-dying"
+    ],
+    "feat:magic-initiate@background:acolyte#spell": [
+      "protection-from-evil-and-good"
+    ],
+    "background:acolyte#equipment": [
+      "b"
+    ],
+    "class:cleric:3#subclass": [
+      "war-domain"
+    ]
+  },
+  "levels": [
+    {
+      "class_id": "cleric",
+      "hp": 5
+    },
+    {
+      "class_id": "cleric",
+      "hp": 6
+    }
+  ],
+  "packs": [
+    "srd-corrections",
+    "arbanis"
+  ]
+}

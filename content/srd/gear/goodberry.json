@@ -1,0 +1,7 @@
+{
+  "id": "goodberry",
+  "name": "Goodberry",
+  "source": "srd-5.2.1",
+  "description": "A berry made by the Goodberry spell. A creature can take a Bonus Action to eat one, which restores 1 Hit Point. It lasts 24 hours.",
+  "restores": 1
+}

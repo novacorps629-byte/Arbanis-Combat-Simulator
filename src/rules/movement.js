@@ -18,6 +18,7 @@ import { spaceForSize, squareName } from '../core/grid.js';
 import { addReaction, addTask, ask, doNext, wouldAsk } from './moments.js';
 import { around, context, engineCheck, follow, isDown, memberOf, RefusedOption, viewOf } from './fight.js';
 import { canReact, canSee } from './senses.js';
+import { holdsWeapon } from '../handlers/command.js';
 
 const placeOf = ({ position, altitude }) => ({ ...position, ...(altitude ? { altitude } : {}) });
 const samePlace = (a, b) => a.x === b.x && a.y === b.y && (a.altitude ?? 0) === (b.altitude ?? 0);
@@ -50,7 +51,7 @@ export function crosses(state, who, { mover, from, to }, reach) {
 
 /** Feet a creature reaches: its longest melee attack, or 5 for an Unarmed Strike (page 15). */
 export function reachOf(state, id) {
-  const melee = viewOf(state, id).attacks.filter(({ kind }) => kind === 'melee');
+  const melee = viewOf(state, id).attacks.filter(({ name, kind }) => kind === 'melee' && holdsWeapon(state, id, name));
   return Math.max(5, ...melee.map(({ reach }) => reach ?? 5));
 }
 
@@ -79,7 +80,8 @@ function opportunities(state, who, moment) {
   if (!canSee(there, who, mover)) return [];
   const feet = feetBetween(there, spaceOf(there, who), spaceOf(there, mover));
   const name = memberOf(state, mover).name;
-  const attacks = viewOf(state, who).attacks.filter(({ kind, reach }) => kind === 'melee' && feet <= (reach ?? 5));
+  const attacks = viewOf(state, who).attacks.filter(({ name: attack, kind, reach }) =>
+    kind === 'melee' && feet <= (reach ?? 5) && holdsWeapon(state, who, attack));
   const choices = [
     ...[...new Set(attacks.map((line) => line.name))].map((attack) => ({
       id: attack, label: `Opportunity Attack: ${attack} at ${name}`,
@@ -186,11 +188,14 @@ const HEIGHTS = [0, 5, 10];
  * Every place a creature can move to, with the safest way there. When a cheaper way is more
  * dangerous, that is an option too. Danger is leaving the reach of an enemy that would get an
  * Opportunity Attack, or getting into an area that harms. An enemy in hiding isn't warned about.
+ * @param {number} [extra] for a move that a feature gives: up to this many feet, whatever it has
+ *   moved already, and without provoking anyone
  */
-export function moveOptions(state, me) {
+export function moveOptions(state, me, extra = null) {
   const ctx = context(state);
-  const mover = engine.moverOf(state.encounter, ctx, me);
-  const speeds = Object.values(mover.budgets).filter((feet) => feet > mover.spent);
+  const mover = engine.moverOf(state.encounter, ctx, me, extra === null ? {} : { extra: 0 });
+  const spent = extra === null ? mover.spent : mover.budgets.walk - extra;
+  const speeds = Object.values(mover.budgets).filter((feet) => feet > spent);
   if (!speeds.length) return [];
   const from = placeOf(me);
   const up = me.altitude;
@@ -206,7 +211,7 @@ export function moveOptions(state, me) {
     };
   };
   const spaceAt = memory((at) => spaceOf(state, me.id, at));
-  const threats = state.encounter.combatants
+  const threats = extra !== null ? [] : state.encounter.combatants
     .filter((x) => x.side !== me.side && x.hidden === null && x.position && !isDown(state, x) && canReact(state, x.id))
     .map((x) => {
       const reach = reachOf(state, x.id);
@@ -227,7 +232,7 @@ export function moveOptions(state, me) {
   const [ground, air] = [false, true].map((flies) => provokes(state, me.id, flies));
   const ways = findWays({
     from,
-    spent: mover.spent,
+    spent,
     heights,
     step: mover.step,
     dangers: (a, b, { kind }) => [
@@ -259,7 +264,7 @@ export function moveOptions(state, me) {
       ...(altitude ? { altitude } : {}),
       ...(enemies.length ? { provokes: enemies } : {}),
       ...(areas.length ? { crosses: areas } : {}),
-      action: { type: 'move', id: me.id, path },
+      action: { type: 'move', id: me.id, path, ...(extra === null ? {} : { extra }) },
     };
   };
   return ways.flatMap(({ at, safest, cheapest }) => [

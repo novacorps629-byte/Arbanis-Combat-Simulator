@@ -20,6 +20,9 @@ const act = (state, action, from = content) =>
     copy.encounter = next.encounter;
     for (const id in next.states) copy.characters[id].state = next.states[id];
   }, from);
+/** Without Heroic Inspiration, which would stop a failed save to ask about it. */
+const plain = (state, from = content) =>
+  changed(state, (copy) => { for (const id in copy.characters) copy.characters[id].state.heroic_inspiration = false; }, from);
 const cast = (state, spell, targets, more = {}) =>
   applyOption(state, { action: { type: 'cast', id: 'cleric', spell, targets, ...more } });
 
@@ -58,7 +61,7 @@ test('a Concentration save after 22 damage is DC 11, and after 9 damage DC 10', 
 
 test('damage that Temporary Hit Points take completely still calls for a Concentration save (D37)', () => {
   for (const [amount, dc] of [[5, 10], [24, 12]]) {
-    const state = changed(holding(), (copy) => { copy.characters.cleric.state.hp.temp = 30; });
+    const state = changed(holding(), (copy) => { copy.characters.cleric.state.hp.temp = 30; copy.characters.cleric.state.heroic_inspiration = false; });
     const notes = [];
     const rng = { int: () => 1, note: (note) => notes.push(note) };
     const { states } = engine.applyEncounterAction(state.encounter, { type: 'effects', id: 'cleric', actions: [{ type: 'damage', amount }] }, { ...context(state), rng });
@@ -220,7 +223,7 @@ test('a die is added to attack rolls and saves while Bless lasts, and shown in t
 });
 
 test('Bane takes a die away from whoever fails the save, for ten rounds at most', () => {
-  let { state } = cast(withDiceIn(from, party(), [20, 1], [20, 20]), 'bane', ['bandit-1', 'bandit-2']);
+  let { state } = cast(withDiceIn(from, plain(party(), from), [20, 1], [20, 20]), 'bane', ['bandit-1', 'bandit-2']);
   assert.deepEqual(state.encounter.marks.map(({ on }) => on), ['bandit-1']);
   const [roll] = only(strike(withDiceIn(from, turnOf(state, 'bandit-1'), [20, 15], [4, 2]), 'Scimitar', 'cleric').events, 'attack');
   assert.equal(roll.total, 15 + 3 - 2);

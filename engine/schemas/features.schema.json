@@ -1295,7 +1295,8 @@
                   "bonus_action",
                   "reaction",
                   "free",
-                  "attack"
+                  "attack",
+                  "spell"
                 ]
               },
               "uses": {

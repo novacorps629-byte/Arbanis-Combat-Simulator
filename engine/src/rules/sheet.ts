@@ -810,7 +810,10 @@ export function computeSheet(
     ),
     rules: [...new Set([...res.sources, ...itemSources].flatMap((src) => src.grants.rules))],
     actions: res.sources.flatMap((src) =>
-      src.grants.actions.map((a): FeatureActionLine => {
+      src.grants.actions.flatMap((a): FeatureActionLine[] => {
+        const casts = a.cast && res.resolveRef(src, a.cast.spell);
+        // Its spell hasn't been picked yet.
+        if (a.cast && !casts) return [];
         const scope = usesScope(src);
         const classLevel = src.class_id ? (classLevels.get(src.class_id) ?? 0) : level;
         const column = (name: string) =>
@@ -831,10 +834,16 @@ export function computeSheet(
         const die = a.inspiration
           ? /(\d+)$/.exec(String(column(a.inspiration.progression)))?.[1]
           : null;
-        return {
+        const line: FeatureActionLine = {
           key: `${scope}:${a.id}`,
-          name: a.name,
-          economy: a.economy,
+          // Magic Initiate's action is named after the spell that was picked.
+          name: a.cast?.spell.startsWith("$")
+            ? `${lookup(catalog.spells, casts)?.name ?? casts} (${a.name})`
+            : a.name,
+          economy:
+            a.economy === "spell"
+              ? spellEconomy(lookup(catalog.spells, casts)?.casting_time)
+              : a.economy,
           uses: a.uses === null ? null : `${scope}:${a.uses}`,
           cost: a.cost,
           pool: a.pool,
@@ -886,7 +895,7 @@ export function computeSheet(
           },
           inspiration_die: die ? Number(die) : null,
           halves_attack_damage: a.halves_attack_damage,
-          cast: a.cast && { spell: a.cast.spell, summon: a.cast.summon ?? null },
+          cast: a.cast && casts ? { spell: casts, summon: a.cast.summon ?? null } : null,
           modifies_roll: a.modifies_roll && {
             rolls: a.modifies_roll.rolls,
             when: a.modifies_roll.when,
@@ -932,6 +941,7 @@ export function computeSheet(
             })(),
           },
         };
+        return [line];
       }),
     ),
     spell_damage: [...res.sources, ...itemSources].flatMap((src) =>
@@ -976,6 +986,12 @@ export function computeSheet(
     gp,
     warnings,
   };
+}
+
+/** What casting a spell takes on a turn, from its casting time; long ones count as an action. */
+function spellEconomy(castingTime = ""): "action" | "bonus_action" | "reaction" {
+  if (/^Bonus Action/i.test(castingTime)) return "bonus_action";
+  return /^Reaction/i.test(castingTime) ? "reaction" : "action";
 }
 
 /** Conditions that effects can depend on (`when`), given what the character wears. */

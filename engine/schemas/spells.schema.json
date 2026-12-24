@@ -701,6 +701,12 @@
         "ends_when_free": {
           "type": "boolean"
         },
+        "only_types": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "removes": {
           "type": "array",
           "items": {

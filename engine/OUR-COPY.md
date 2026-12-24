@@ -121,7 +121,35 @@ A spell can have `modifiers`, and the new action `modify` gives one directly. A 
 
 `src/messages/en.ts` has the lines for all of P06, and `schemas/` and `src/content/data/` are regenerated with `npm run content`.
 
+### Spells that last, change and end (P07, 2026-12-24)
+
+New fields for a spell's mechanics, all optional, so nothing changes for a spell without them. `src/models/content.ts` says what each one means, and `src/models/encounter.ts`, `src/rules/casting.ts` and `src/services/encounter.ts` carry them out.
+
+- Saves: `ignores_cover` (Sacred Flame), `advantage_sizes` (Ensnaring Strike), `sleepless_succeed` (Sleep), `grounded` (Entangle) and `spares` (who an area leaves out). A save that succeeds without a roll is now noted for the log too.
+- Conditions: `worsens_to`, `wakes` (Sleep), `repeat_on_damage`, `held` (Hideous Laughter), `escape_by_others` and `turn_damage` (Ensnaring Strike).
+- The spell: `ends_when_free` ends Concentration once nobody is affected. `only_types` limits the targets, `removes` ends a condition (Lesser Restoration), `stabilizes` and `range_doubles` are Spare the Dying, `creates` puts an item in the caster's inventory (Goodberry), `pulls` is Thorn Whip, `weapon_bonus` is Magic Weapon, `force` is Spiritual Weapon and `commands` is Command. `no_combat_effect` marks a spell that does nothing in a fight.
+- Modifiers: `from_types` and `prevents` (Protection from Evil and Good), `once` (Vicious Mockery) and `weapon`.
+- Actions: `wake`, `use_item` and `strike`, a `target` for `escape`, `weapon` and `word` for `cast`, and `extra` for a move that isn't part of the creature's own movement.
+- Bless and Bane count for Death Saving Throws (`src/services/play.ts` takes a `bonus`).
+
+The Command mark only keeps the word. `src/handlers/command.js`, outside the engine, carries it out.
+
+### Class, species and feat features (P07, 2026-12-24)
+
+- Heroic Inspiration rolls a failed attack or save again as a decision of its own, `heroic_inspiration`, and the result keeps both numbers. `set_inspiration` gives or takes it.
+- Savage Attacker rolls the weapon's dice twice, keeps the higher total and gives the other dice in `unused`.
+- A feature can have an `area` (Breath Weapon), take the place of one attack (`economy: attack`), take as long as its spell (`economy: spell`), give an attack with any weapon (`attacks: "*"`) and add to one's own roll without a Reaction (`own_roll_free`, Guided Strike).
+- A feature can cast the spell that was picked for it (`$spell`, Magic Initiate). `src/content/catalog.ts` doesn't look such a spell up, and lets a potion be starting equipment.
+- Gear can have `stabilizes` (Healer's Kit) and `restores` (Goodberry).
+- `src/rules/sheet.ts` and `src/services/options.ts` give and list all of this. `src/index.ts` exports `creatureTypeOf`, and the list of public names in `tests/__snapshots__/api.test.ts.snap` has it too.
+
+`src/messages/en.ts` has the lines for all of P07, and `schemas/` is regenerated with `npm run content`.
+
 ## Problems found in the engine, not fixed
+
+- Heroic Inspiration isn't offered for a Death Saving Throw, a check or a damage roll.
+- Arrows and other ammunition aren't counted down. The Loading rule and changing weapons between attacks aren't enforced either.
+- Magic Weapon on one of several identical weapons, such as Javelins, counts for all of them.
 
 - A monster can't have Exhaustion. Only characters can.
 - Reactions to a damage roll, such as Cutting Words on damage, aren't offered. Only the creature taking the damage can react to it.

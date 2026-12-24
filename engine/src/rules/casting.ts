@@ -817,7 +817,7 @@ function resolveSave(
     const automatic =
       metamagic.succeed?.get(i) ?? (metamagic.careful?.includes(i) ? "Careful Spell" : null);
     if (automatic) {
-      return {
+      const result: SaveResult = {
         name: t.name,
         ability: effect.ability,
         dc: effect.dc,
@@ -832,6 +832,8 @@ function resolveSave(
         reason_messages: [],
         inspiration: null,
       };
+      rng.note?.({ kind: "save", by: t.id, dice: [], result, why: undefined });
+      return result;
     }
     const modes: ModeReason[] = [...(metamagic.modesFor?.(i) ?? [])];
     // Heightened Spell: "Disadvantage on saves against the spell".

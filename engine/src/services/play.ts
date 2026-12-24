@@ -934,7 +934,7 @@ export function applyAction(
         break;
       }
       if (d20 === 1) s.death_saves.failures = Math.min(3, s.death_saves.failures + 2);
-      else if (d20 >= 10) s.death_saves.successes += 1;
+      else if (d20 + (action.bonus ?? 0) >= 10) s.death_saves.successes += 1;
       else s.death_saves.failures += 1;
       notes.push(
         message("death_save.rolled", {

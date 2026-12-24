@@ -29,7 +29,7 @@ test('Crann makes an Opportunity Attack with its Beak, never with the spell atta
   assert.ok(legalOptions(own).some(({ action }) => action.attack === 'Ill-Wishing'));
 });
 
-test("Magic Resistance helps against her spells, and not against a thrown Sleep Dust (V4, part 6; pages 184 and 185)", () => {
+test("Magic Resistance helps against her spells, and not against a thrown Sleep Dust (V4, part 6; page 185)", () => {
   const start = scene([`${witch} C3`], ['imp H3'], witch, (copy) => {
     const { inventory } = copy.characters[witch].state;
     inventory.push({ ...inventory[0], id: 'test-dust', item: 'sleep-dust', qty: 1, equipped: false });

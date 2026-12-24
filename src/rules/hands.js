@@ -100,9 +100,9 @@ const setHands = (state, who, hands) => {
 };
 
 /** Whether an attack is part of the Attack action, on its turn or readied. */
-function inAttackAction(state, who, { opportunity, granted, cleave, light_extra: light }, line) {
+function inAttackAction(state, who, { opportunity, granted, bonus, cleave, light_extra: light }, line) {
   if (light) return line?.mastery === 'Nick' && !memberOf(state, who).nick_used;
-  return !opportunity && !granted && !cleave;
+  return !opportunity && !granted && !bonus && !cleave;
 }
 
 /** The hands that don't hold a weapon: a Shield's, and one for each creature it has Grappled. */
@@ -115,8 +115,11 @@ function handsTaken(state, who) {
 export function carriesShield(state, who) {
   const { character } = memberOf(state, who);
   if (character === null) return false;
-  const { armor } = around(state).catalog;
-  return state.characters[character].state.inventory.some(({ item, equipped }) => equipped && armor[item]?.category === 'shield');
+  const { armor, magic_items: magic } = around(state).catalog;
+  const { inventory, active } = state.characters[character].state;
+  // An Animated Shield hovers beside whoever has let go of it (page 209).
+  return inventory.some(({ id, item, base, equipped }) => equipped && (armor[item] ?? armor[base])?.category === 'shield'
+    && !(magic[item]?.grants.toggles.some((toggle) => active.includes(`item:${id}:${toggle.id}`))));
 }
 
 const count = (list, name) => list.filter((x) => x === name).length;

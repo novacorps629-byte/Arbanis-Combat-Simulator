@@ -354,13 +354,15 @@ export function createCatalog(...args: unknown[]): Catalog {
  */
 function addItemPowers(tables: Record<TableName, Record<string, unknown>>): void {
   for (const item of Object.values(tables.magic_items) as MagicItemDef[]) {
+    // What an item does goes by the item's name: "Drink" would say little in a log.
+    const names = new Set((item.powers ?? []).filter((x) => x.does).map((x) => x.name));
     for (const power of item.powers ?? []) {
       if (!power.does) continue;
       const { level, range, duration, concentration, mechanics } = power.does;
       const id = `${item.id}--${power.id}`;
       tables.spells[id] = {
         id,
-        name: power.name,
+        name: names.size > 1 ? `${item.name} (${power.name})` : item.name,
         source: item.source,
         description: "",
         level,
@@ -483,6 +485,26 @@ export function validateReferences(full: Catalog): void {
     check(ids, merged(view.weapons, view.armor, view.gear), "base item", item.id);
     check(item.attunement_classes, view.classes, "class", item.id);
     if (item.throws) check([item.throws.spell], view.spells, "spell", item.id);
+    const switches = [item.grants, ...item.variants.map((v) => v.grants)].flatMap((g) =>
+      g.toggles.map((t) => t.id),
+    );
+    const kinds = item.variants.map((v) => v.id);
+    for (const power of item.powers ?? []) {
+      const where = `${item.id} (${power.id})`;
+      if (power.spell) check([power.spell], view.spells, "spell", where);
+      check(power.classes, view.classes, "class", where);
+      for (const toggle of [power.toggles, power.while_active]) {
+        if (toggle && !switches.includes(toggle))
+          errors.push(`${where}: unknown toggle '${toggle}'`);
+      }
+      for (const kind of power.variants ?? []) {
+        if (!kinds.includes(kind)) errors.push(`${where}: unknown variant '${kind}'`);
+      }
+    }
+    for (const { name, while_active: toggle } of item.on_hit ?? []) {
+      if (toggle && !switches.includes(toggle))
+        errors.push(`${item.id} (${name}): unknown toggle '${toggle}'`);
+    }
   }
   for (const condition of Object.values(catalog.conditions)) {
     check(condition.implies, view.conditions, "condition", condition.id);

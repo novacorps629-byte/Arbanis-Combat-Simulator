@@ -15,7 +15,7 @@ const COVER = { none: 0, half: 2, 'three-quarters': 5 };
 const slotOf = ({ cost }) => (cost === 'bonus_action' ? 'bonus' : cost === 'free' ? 'free' : 'main');
 
 /** Whether something only does good, so that it is for one's own side. */
-const isHelp = (does) => Boolean(does.heal || does.temporary || does.removes || does.weaponBonus || does.hides || does.wards || does.revives || (does.roll === 'none' && does.modifiers?.length));
+const isHelp = (does) => Boolean(does.heal || does.temporary || does.removes || does.weaponBonus || does.hides || does.wards || does.revives || does.cures || does.boost || does.summons || does.restores || does.flies || does.hastens || does.reveals || (does.roll === 'none' && does.modifiers?.length));
 
 /**
  * What other files add to the list, as uses like any other: a potion to drink or hand over, moving

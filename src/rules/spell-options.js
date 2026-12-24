@@ -5,7 +5,9 @@
 import * as engine from '../../engine/dist/index.js';
 import { parseDice } from '../core/dice.js';
 import { distance, key, spaceSquares, squareName, standBlocked } from '../core/grid.js';
+import { itemCasting } from './effects.js';
 import { around, context, isDead, memberOf, viewOf } from './fight.js';
+import { itemPowers } from './item-options.js';
 import { spaceOf } from './movement.js';
 
 const FEET_UP = 30;
@@ -24,10 +26,10 @@ function squaresToAppear(state, me, feet) {
     .flatMap((x) => spaceSquares(spaceOf(state, x.id)).map(({ x: a, y: b }) => key(a, b))));
   const found = [];
   const reach = feet / 5;
-  for (let x = position.x - reach; x <= position.x + reach; x++) {
-    for (let y = position.y - reach; y <= position.y + reach; y++) {
+  for (let x = Math.max(0, position.x - reach); x <= Math.min(map.width - 1, position.x + reach); x++) {
+    for (let y = Math.max(0, position.y - reach); y <= Math.min(map.height - 1, position.y + reach); y++) {
       const at = { position: { x, y }, size };
-      if (x < 0 || y < 0 || (x === position.x && y === position.y) || standBlocked(map, { x, y }, size)) continue;
+      if ((x === position.x && y === position.y) || standBlocked(map, { x, y }, size)) continue;
       if (spaceSquares(at).some((square) => taken.has(key(square.x, square.y)))) continue;
       if (distance(map, spaceOf(state, me.id), { ...at, altitude: 0 }) > feet) continue;
       if (engine.seesSpace(state.encounter, context(state), me, { ...me, position: { x, y }, altitude: 0 })) found.push({ x, y });
@@ -80,10 +82,10 @@ function dispels(state, { targets, range, level }, offer) {
 const viewSide = (state) => engine.currentCombatant(state.encounter)?.side;
 
 /** Whom a wall's damage would catch, or null when one of its own side would be among them. */
-function burnt(state, me, wall, spell, slot) {
+function burnt(state, me, wall, spell, slot, casting) {
   const { mechanics, level } = spell;
   if (!mechanics.damage.length) return undefined;
-  const { save_dc: dc } = viewOf(state, me.id).spellcasting[0] ?? {};
+  const { save_dc: dc } = casting ?? viewOf(state, me.id).spellcasting[0] ?? {};
   const away = mechanics.wall.round / 5;
   const near = (x) => spaceSquares(spaceOf(state, x.id)).some((at) =>
     Math.hypot(at.x + 0.5 - wall.center.x, at.y + 0.5 - wall.center.y) <= away + 1);
@@ -99,7 +101,7 @@ function burnt(state, me, wall, spell, slot) {
  * A wall: closed around each enemy, as far as it can close, and straight, across the way to the
  * nearest. The option can be changed to put it anywhere else.
  */
-function walls(state, me, spell, slot, offer) {
+function walls(state, me, spell, slot, offer, casting) {
   const { round, side, between, length } = spell.mechanics.wall;
   const { width, height } = around(state).map;
   const choose = { wall: { length, ...(round ? { round } : {}), between: Boolean(between), sides: Boolean(side) } };
@@ -107,7 +109,7 @@ function walls(state, me, spell, slot, offer) {
   if (round) {
     for (const x of enemies) {
       const wall = { center: { ...x.position }, radius: round, side: 'in' };
-      const does = burnt(state, me, wall, spell, slot);
+      const does = burnt(state, me, wall, spell, slot, casting);
       offer(undefined, { targets: [], wall }, { way: `around ${x.name}`, choose, ...(does ? { does } : {}) });
     }
   }
@@ -139,7 +141,9 @@ export function offerSpell(state, me, { action, targets }, offer) {
   const m = spell?.mechanics;
   if (!m) return false;
   const range = Number.parseInt(spell.range, 10) || 5;
-  const slot = action.slot_level ?? spell.level;
+  // Cast from an item, at the item's level and with its save DC.
+  const power = action.power && itemPowers(state, me.id).find((x) => x.instance.id === action.item && x.power.id === action.power).power;
+  const slot = action.slot_level ?? Math.max(spell.level, power?.level ?? 0);
   if (m.teleports) {
     const squares = squaresToAppear(state, me, m.teleports);
     const enemies = enemiesOf(state, me);
@@ -148,9 +152,9 @@ export function offerSpell(state, me, { action, targets }, offer) {
     // Shown to the place furthest from every enemy.
     squares.slice(0, 5).some((to) => offer(undefined, { targets: [me.id], to }, { choose: { to: { feet: m.teleports, squares: squares.map(squareName) } } }));
   } else if (m.dispels) dispels(state, { targets, range, level: slot }, offer);
-  else if (m.wall) walls(state, me, spell, slot, offer);
+  else if (m.wall) walls(state, me, spell, slot, offer, power && itemCasting(state, me.id, power));
   else if (m.levitates) {
-    for (const id of targets.ids.filter((x) => memberOf(state, x).side === me.side || memberOf(state, x).hidden === null)) {
+    for (const id of (targets?.ids ?? [me.id]).filter((x) => memberOf(state, x).side === me.side || memberOf(state, x).hidden === null)) {
       offer(id, { targets: [id] }, { choose: { to: { up: m.levitates } } });
     }
   } else if (m.carries) {
@@ -193,7 +197,7 @@ export function addLifts(state, me, { add, canPay }) {
     return;
   }
   if (!canPay.action) return;
-  const { save_dc: dc } = viewOf(state, me.id).spellcasting[0] ?? {};
+  const { save_dc: dc } = itemCasting(state, me.id, {});
   for (const x of nearestFirst(state, me, enemiesOf(state, me))) {
     const does = { roll: 'save', ability: m.save.ability, dc, damage: nothing, range: Number.parseInt(spell.range, 10), conditions: [{ condition: 'restrained', until: true }] };
     const option = (to) => ({ id: `spell:lift:${spell.id}:${x.id}`, kind: 'spell', cost: 'action', label: `${held} again at ${x.name}`, target: x.id, does, choose: { to: { feet: m.carries } }, action: action(x, to) });

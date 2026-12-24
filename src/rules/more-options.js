@@ -7,8 +7,9 @@ import * as engine from '../../engine/dist/index.js';
 import { placeArea } from '../core/area.js';
 import { parseDice } from '../core/dice.js';
 import { key, spaceSquares } from '../core/grid.js';
-import { effectOf } from './effects.js';
+import { effectOf, itemCasting } from './effects.js';
 import { around, context, isDead, memberOf, viewOf } from './fight.js';
+import { inventoryOf } from './item-options.js';
 import { feetBetween, spaceOf } from './movement.js';
 import { isHiddenFrom } from './senses.js';
 
@@ -37,14 +38,16 @@ const average = (dice) => averageDice(dice) + parseDice(dice).modifier;
 function forceDoes(state, me, spell, zone) {
   const known = sheetOf(state, me)?.spells.find(({ id }) => id === spell.id);
   const { spellcasting } = viewOf(state, me.id);
-  const casting = spellcasting.find(({ source }) => source === known?.source) ?? spellcasting[0];
+  const [item, power] = spell.id.split('--');
+  const casting = spell.item_power ? itemCasting(state, me.id, around(state).catalog.magic_items[item].powers.find(({ id }) => id === power))
+    : spellcasting.find(({ source }) => source === known?.source) ?? spellcasting[0];
   const { damage, upcast, attack } = spell.mechanics;
   const above = zone.force.slot_level - spell.level;
   return doing({
     roll: 'attack', bonus: casting.attack_bonus, critical: 20, melee: attack === 'melee', range: zone.force.moves + 5,
     damage: {
       dice: damage.reduce((sum, { dice }) => sum + averageDice(dice), 0) + above * (upcast?.damage ?? []).reduce((sum, { dice }) => sum + averageDice(dice), 0),
-      flat: damage.some((part) => part.add_modifier) ? casting.modifier : 0,
+      flat: damage.reduce((sum, { bonus }) => sum + (bonus ?? 0), 0) + (damage.some((part) => part.add_modifier) ? casting.modifier : 0),
       types: damage.map(({ type }) => type),
     },
   });
@@ -53,7 +56,8 @@ function forceDoes(state, me, spell, zone) {
 /** Whether a spell only does its targets good, so that it's offered for one's own side alone. */
 export const isHelpful = (mechanics) =>
   Boolean(mechanics) && !mechanics.save && !mechanics.attack &&
-  Boolean(mechanics.heal || mechanics.lasts || mechanics.modifiers?.length || mechanics.removes || mechanics.weapon_bonus || mechanics.stabilizes || mechanics.grants || mechanics.revives);
+  Boolean(mechanics.heal || mechanics.lasts || mechanics.modifiers?.length || mechanics.removes || mechanics.weapon_bonus || mechanics.stabilizes || mechanics.grants || mechanics.revives
+    || mechanics.temp_hp || mechanics.cures || mechanics.rests || mechanics.restores_slot);
 
 /**
  * The ways to cast a spell on one target: the word of a Command, the weapon of Magic Weapon, the
@@ -260,7 +264,7 @@ function moveAreas(state, me, add) {
 /** The brews a creature carries that are thrown, such as Sleep Dust, each as an action without its place. */
 export function brewsToThrow(state, me) {
   const { magic_items: brews } = around(state).catalog;
-  const carried = sheetOf(state, me)?.play.inventory.map(({ item }) => item) ?? [];
+  const carried = inventoryOf(state, me.id).map(({ item }) => item);
   return [...new Set(carried)].filter((item) => brews[item]?.throws)
     .map((item) => ({ cost: 'action', label: `Throw a ${brews[item].name}`, action: { type: 'use_item', id: me.id, item } }));
 }
@@ -274,7 +278,7 @@ export function addMore(state, me, { add, canPay }) {
 
   // A potion or a Goodberry takes a Bonus Action (page 99), a Healer's Kit the Utilize
   // action (page 97).
-  const items = sheetOf(state, me)?.play.inventory ?? [];
+  const items = inventoryOf(state, me.id);
   const usable = (kind) => [...new Set(items.filter(({ item }) => kind(item)).map(({ item }) => item))];
   for (const { action, cost, label } of canPay.action ? brewsToThrow(state, me) : []) {
     const { mechanics, range } = catalog.spells[catalog.magic_items[action.item].throws.spell];
@@ -337,6 +341,7 @@ export function addMore(state, me, { add, canPay }) {
   if (!canPay.bonus_action) return;
   for (const { label } of encounter.marks.filter(({ kind, by }) => kind === 'quarry' && by === me.id)) {
     const spell = Object.values(catalog.spells).find(({ name }) => name === label);
+    if (spell?.item_power) continue; // An Oathbow's sworn enemy stays the same.
     for (const x of enemies) {
       add({ kind: 'spell', cost: 'bonus_action', label: `Move ${label} to ${x.name}`, target: x.id, ...(spell?.mechanics?.mark ? { does: doing({ mark: averageDice(spell.mechanics.mark.dice), range: 90 }) } : {}), action: { type: 'move_mark', id: me.id, target: x.id, ...(spell ? { spell: label } : {}) } });
     }

@@ -37,6 +37,11 @@ const id = simple(
   'lower-case words joined by hyphens, such as "old-barn"',
 );
 
+const itemName = simple(
+  (v) => typeof v === 'string' && v.split(':').length < 3 && v.split(':').every((part) => ID.test(part)),
+  'an item, such as "flame-tongue", or "ring-of-resistance:fire" for one of its kinds',
+);
+
 function number({ min = -Infinity, max = Infinity, whole = false } = {}) {
   const kind = whole ? 'a whole number' : 'a number';
   let wanted = kind;
@@ -224,7 +229,7 @@ const setupFormat = group(
               { use: id, at: square },
               {
                 profile: id,
-                carry: table(id, number({ min: 1, max: 1000, whole: true })),
+                carry: table(itemName, number({ min: 1, max: 1000, whole: true })),
                 // Where a witch's familiar starts, and its own tactics.
                 familiar: group({}, { at: square, profile: id }),
               },
@@ -255,7 +260,8 @@ const spaceOf = (size = '') => ({ large: 2, huge: 3, gargantuan: 4 })[size.toLow
 
 /**
  * Checks a setup. `known` holds what it may name: `maps` and `profiles` by id, `sizes` (each
- * creature's and character's size, by id) and `items` (a set of ids). `readBuild`, when given,
+ * creature's and character's size, by id) and `items` (a set of ids), with the `kinds` of those that
+ * have several, the `magic` ones and the `creatures` with a stat block. `readBuild`, when given,
  * throws for a character build that can't be read.
  */
 export function checkSetup(setup, known) {
@@ -296,7 +302,10 @@ export function checkSetup(setup, known) {
         problems.push(`There is no creature or character called "${member.use}".`);
       }
       for (const item of Object.keys(member.carry ?? {})) {
-        if (!known.items.has(item)) problems.push(`There is no item called "${item}", carried by ${who}.`);
+        const kinds = known.kinds?.get(item.split(':')[0]);
+        if (kinds && !known.items.has(item)) problems.push(`Say which kind of "${item.split(':')[0]}" ${who} carries: ${kinds.map((kind) => `"${item.split(':')[0]}:${kind}"`).join(', ')}.`);
+        else if (!known.items.has(item)) problems.push(`There is no item called "${item}", carried by ${who}.`);
+        else if (known.creatures?.[member.use] && !known.magic[item.split(':')[0]]) problems.push(`${who} can't carry "${item}". A creature has what its stat block says, and only magic items can be given to it besides.`);
       }
       const corner = squareAt(member.at);
       const space = spaceOf(sizes.get(member.use));

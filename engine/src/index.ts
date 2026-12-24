@@ -411,6 +411,7 @@ export {
   type Terrain,
   type Wall,
 } from "./rules/grid";
+export { FIRES } from "./rules/items";
 export {
   formatMessage,
   type MessageCatalog,
@@ -516,6 +517,7 @@ export {
 } from "./services/options";
 export {
   applyAction,
+  carriedItems,
   combatantFromCharacter,
   computePlaySheet,
   createState,

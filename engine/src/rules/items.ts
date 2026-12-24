@@ -33,7 +33,7 @@ export function changedWeapon(
 }
 
 /** SRD p. 89 to 91: what each weapon fires. */
-const FIRES: Readonly<Record<string, string>> = {
+export const FIRES: Readonly<Record<string, string>> = {
   blowgun: "blowgun-needle",
   "hand-crossbow": "crossbow-bolt",
   "heavy-crossbow": "crossbow-bolt",

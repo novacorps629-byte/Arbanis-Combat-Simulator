@@ -52,6 +52,8 @@ export function readableLog(events) {
     lines.push(`- ${side}: ${members.map((c) => `${c.name} (${c.at}, AC ${c.ac}, ${c.hp}/${c.max} HP)`).join(', ')}.`);
   }
 
+  for (const { who: id, ...e } of events) if (e.type === 'joins') creatures.set(id, { id, ...e });
+
   const tell = {
     initiative: (e) => `${name(e.who)} ${test(e, ['Initiative'])}`,
     move: (e) => {
@@ -62,11 +64,12 @@ export function readableLog(events) {
       // Being pushed uses none of its movement, so there are no feet to give.
       return e.cause ? `${e.cause} moves ${name(e.who)} ${way}` : `${e.jumps ? 'jumps' : 'moves'} ${way} (${e.free ? 'free, without provoking' : `${e.feet} feet${e.readied ? ' of a readied move' : ''}`})${e.drags ? `, dragging ${listing(e.drags.map(name))}` : ''}`;
     },
+    joins: (e) => `${name(e.who)} appears at ${e.at} (AC ${e.ac}, ${e.hp}/${e.max} HP)`,
     left: (e) => `${name(e.who)} leaves the map from ${e.from}`,
     stopped: (e) => `${name(e.who)} stops at ${e.at} on the way to ${e.short}`,
     action: (e, turn) => {
       const at = [e.target, ...(e.targets ?? [])].filter((id) => id && id !== e.who).map(name);
-      return `${e.who === turn ? '' : `${name(e.who)}: `}${e.does}${e.choice ? ` (${e.choice})` : ''}${at.length ? ` at ${listing(at)}` : ''}${e.level ? ` (level ${e.level})` : ''}${e.until ? `, ${e.until}` : ''}`;
+      return `${e.who === turn ? '' : `${name(e.who)}: `}${e.does}${e.using ? ` from the ${e.using}` : ''}${e.choice ? ` (${e.choice})` : ''}${at.length ? ` at ${listing(at)}` : ''}${e.level ? ` (level ${e.level})` : ''}${e.until ? `, ${e.until}` : ''}`;
     },
     attack: (e, turn) => {
       const cover = e.cover ? ` with ${COVER[e.cover.degree]}${e.cover.by ? ` from ${e.cover.by}` : ''}` : '';

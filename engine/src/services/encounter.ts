@@ -164,6 +164,7 @@ import {
 } from "./lifetimes";
 import {
   applyAction,
+  carriedItems,
   combatantFromCharacter,
   computePlaySheet,
   PlayError,
@@ -5591,7 +5592,11 @@ function run(
     request: SummonRequest | undefined,
   ): void => {
     const first = spec.forms[0]?.id as string;
-    const rolled = () => spec.forms[rng.int(1, spec.forms.length) - 1]?.id as string;
+    const rolled = () => {
+      const die = rng.int(1, spec.forms.length);
+      rng.note?.({ kind: "item", by: c.id, dice: [die], total: die, why: origin.label });
+      return spec.forms[die - 1]?.id as string;
+    };
     const every = spec.all
       ? summonLimit(spec, origin.level, vars.spell_level, vars.ability_mod, [])
       : 1;
@@ -6607,12 +6612,16 @@ function run(
         if (!on) payPower(c, instance.id, power.id, power.cost);
         break;
       }
-      if (c.character === null) fail(message("refusal.no_class_features", { name: c.name }));
-      const { build, state } = characterRef(ctx, c);
-      const item =
-        computePlaySheet(build, state, ctx.catalog).play.inventory.find(
-          (i) => i.id === action.item || i.item === action.item,
-        ) ?? fail(message("refusal.no_item_inventory", { id: action.item }));
+      // A stat block's creature can drink a potion too (our addition).
+      const carried = carriedItems({ inventory: carrierOf(ctx, c).inventory }, ctx.catalog);
+      const held =
+        carrierOf(ctx, c).inventory.find((i) => i.id === action.item || i.item === action.item) ??
+        fail(message("refusal.no_item_inventory", { id: action.item }));
+      const item = { ...held, name: carried.find((i) => i.id === held.id)?.name ?? held.item };
+      const spend = () =>
+        c.character === null
+          ? useUp(c, item.id)
+          : play(c, { type: "use_item", id: item.id, spend_only: true });
       const potion = lookup(ctx.catalog.magic_items, item.item);
       const gear = lookup(ctx.catalog.gear, item.item);
       if (potion?.throws) {
@@ -6627,7 +6636,7 @@ function run(
         if (placed) checkZonePoint(c, spell, point);
         const targets = placed ? [] : spellArea(c, spell, { point });
         notes.push(message("item.used", { name: c.name, item: item.name, on: "none" }));
-        play(c, { type: "use_item", id: item.id, spend_only: true });
+        spend();
         const brew = potion.throws.dc;
         result = castBy(c, spell, targets, {
           no_slot: true,
@@ -6657,7 +6666,7 @@ function run(
       } else fail(message("refusal.not_a_usable_item", { item: item.name }));
       const on = t === c ? "none" : t.name;
       notes.push(message("item.used", { name: c.name, item: item.name, on }));
-      play(c, { type: "use_item", id: item.id, spend_only: true });
+      spend();
       if (gear?.stabilizes) {
         applyTo(t, [{ type: "stabilize" }]);
         notes.push(message("spell.stabilizes", { name: t.name }));
@@ -7136,7 +7145,9 @@ function run(
           m.kind === "quarry" &&
           m.by === c.id &&
           (!action.spell ||
-            m.label.toLowerCase() === action.spell.toLowerCase().replace(/-/g, " ")),
+            m.label.toLowerCase() === action.spell.toLowerCase().replace(/-/g, " ")) &&
+          // The sworn enemy of an Oathbow stays the same (our addition).
+          !Object.values(ctx.catalog.spells).some((x) => x.item_power && x.name === m.label),
       );
       const mark = marks[0] ?? fail(message("refusal.no_hunter_mark_hex", { name: c.name }));
       const old = find(mark.on);

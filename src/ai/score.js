@@ -15,7 +15,7 @@ import { CONDITIONS } from './profile.js';
 export const TURNS = 3;
 
 /** What to expect of a stranger, by how dangerous it looks: 0 is a Bandit, 3 a Warrior Veteran. */
-const STRANGERS = [
+export const STRANGERS = [
   { hp: 10, ac: 12, power: 3.5, hit: 3, save: 0 },
   { hp: 18, ac: 12, power: 5, hit: 4, save: 1 },
   { hp: 35, ac: 14, power: 8, hit: 5, save: 2 },
@@ -191,6 +191,9 @@ function conditionWorth(target, conditions, chance) {
 /** Protection from Evil and Good only helps against some kinds: the share of the enemies it counts for. */
 export const countsAgainst = ({ from_types: types }, kind) => !types?.length || types.some((type) => kind.startsWith(type.toLowerCase()));
 
+/** About two thirds of all damage is of these types. */
+const WEAPONS_DEAL = ['bludgeoning', 'piercing', 'slashing'];
+
 /** Dice and AC that change for a while: Bless on a friend, Bane on an enemy, Shield of Faith. */
 function modifierWorth(target, modifiers, danger, foes = []) {
   let sum = 0;
@@ -210,6 +213,9 @@ function modifierWorth(target, modifiers, danger, foes = []) {
     if (m.one_attack && !target.friend) sum += (target.power >= 7 ? 0.4 : 0.1) * worth(target);
     if (m.speed_times < 1 && !target.friend) sum += 0.1 * worth(target);
     if (m.ac) sum += ((target.friend ? m.ac : -m.ac) / 20) * 1.6 * danger * lasts;
+    // Resistance halves a kind of damage, and Immunity stops it all.
+    const shares = (types = []) => types.reduce((all, type) => all + (WEAPONS_DEAL.includes(type) ? 0.22 : 0.034), 0);
+    if (target.friend) sum += (0.5 * shares(m.resistances) + shares(m.immunities)) * danger * lasts;
   }
   return sum;
 }
@@ -218,12 +224,46 @@ function modifierWorth(target, modifiers, danger, foes = []) {
 export const bestWeapon = ({ strikes = [] }) =>
   strikes.filter(({ weapon }) => weapon).reduce((best, s) => (!best || (8 + s.bonus) * s.damage > (8 + best.bonus) * best.damage ? s : best), null);
 
+const strikeWorth = ({ bonus, damage }) => (clamp(1, 8 + bonus, 19) / 20) * damage;
+
+/** What the magic items of one's own do for the turns after this one (item-options.js). */
+function itemWorth(scene, does, target) {
+  const { me, standing, profile: { priorities } } = scene;
+  if (target.down || !standing.length) return 0;
+  const kill = priorities.kill / 3;
+  let sum = 0;
+  const { boost } = does;
+  if (boost && !(boost.own && target !== me)) {
+    const { weapons, hit, damage, melee, once, brief } = boost;
+    const best = (list) => Math.max(0, ...list.map(strikeWorth));
+    const able = target.strikes.filter((s) => s.weapon && (!weapons || weapons.includes(s.name)) && (!melee || s.melee));
+    const raised = best(able.map((s) => ({ bonus: s.bonus + hit, damage: s.damage + damage })));
+    // Flames on a sword only count when that sword then does more than anything else in its hands.
+    const gain = damage < 0 ? raised - best(able) : Math.max(0, raised - best(target.strikes));
+    sum += kill * gain * (once ? 1 : target.attacksPerAction * (brief ? 1 : TURNS));
+  }
+  if (target !== me) return sum;
+  const own = worth({ power: Math.max(me.power, 4) });
+  if (does.summons?.length) {
+    const comes = does.summons.reduce((all, looks) => all + STRANGERS[looks].power * TURNS * 0.6, 0);
+    sum += kill * Math.min(comes, 0.6 * standing.reduce((all, x) => all + worth(x), 0));
+  }
+  // A spell slot that comes back is worth most of what one costs.
+  if (does.restores) sum += 0.8 * price(scene, { level: does.restores });
+  const best = bestWeapon(me);
+  const near = Math.min(...standing.map((x) => x.near));
+  if (does.flies && !me.flies && best?.melee && standing.every((x) => x.space.altitude >= 10)) sum += 0.5 * own;
+  if (does.hastens && best?.melee && near > me.speed + 5) sum += 0.15 * own;
+  if (does.reveals && standing.some((x) => has(x, 'invisible') || x.seen === false)) sum += 0.25 * own;
+  return sum;
+}
+
 /** What a use of something with a limit costs. A profile that spends freely hardly minds. */
-export function price(scene, { level = 0, above = 0, limited = false, concentration = false }) {
+export function price(scene, { level = 0, above = 0, limited = false, concentration = false, backfires = 0 }) {
   const { spending } = scene.profile;
   const each = 5 * (1.1 - spending);
   // A higher slot than a spell needs could have been a better spell.
-  return (level + above) * each + (limited ? 0.6 * each : 0) + (concentration && scene.me.concentrating ? 8 : 0);
+  return (level + above) * each + (limited ? 0.6 * each : 0) + (concentration && scene.me.concentrating ? 8 : 0) + (backfires ? harm(scene, backfires) : 0);
 }
 
 /** What anyone knows of a Construct: it doesn't sleep, breathe, feel or fear. */
@@ -238,6 +278,12 @@ export function getsThrough(scene, { damage: { types } }, target) {
   const knows = (type) => target.shrugs?.includes(type) || (noticesKind(scene) && target.kind.startsWith('construct') && CONSTRUCT.damage.includes(type));
   return types.length > 0 && types.every(knows) ? 0.3 : 1;
 }
+
+/** What a weapon does more against a kind of creature, as a Dragon Slayer does. Anyone can see what it is. */
+const againstKind = (scene, { against = [] }, { kind }) => against.reduce((sum, { versus, spares, damage }) => {
+  const is = (types) => types.some((type) => kind.startsWith(type.toLowerCase()));
+  return sum + ((versus.length ? noticesKind(scene) && is(versus) : !is(spares)) ? damage : 0);
+}, 0);
 
 /** Average damage of one hit or one failed save. */
 const full = ({ dice, flat }) => dice + flat;
@@ -260,6 +306,8 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
   const { me } = scene;
   if (does.creatureTypes && !does.creatureTypes.some((type) => target.kind.startsWith(type))) return 0;
   if (target.friend) {
+    // A second Potion of Speed does nothing that the first doesn't already do.
+    if (does.name && target.under?.includes(does.name)) return 0;
     const care = (target === me ? priorities.survive : priorities.heal * (0.5 + teamwork)) / 3;
     let sum = 0;
     if (does.heal && target.left < target.max) {
@@ -274,6 +322,8 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
       const worst = Math.max(0, ...does.removes.filter((id) => has(target, id)).map((id) => HOLDS[id] ?? 0));
       sum += care * worst * 1.5 * Math.max(target.power, 4);
     }
+    if (does.cures) sum += care * Math.max(0, ...does.cures.filter((id) => has(target, id)).map((id) => HOLDS[id] ?? 0)) * 1.5 * Math.max(target.power, 4);
+    sum += itemWorth(scene, does, target);
     if (does.revives && target.dead) sum += care * 0.9 * Math.max(target.power, 4) * TURNS;
     if ((does.wards || does.hides) && !target.down) {
       // Worth more to whoever is likely to fall soon.
@@ -306,10 +356,12 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
   if (does.roll === 'attack') {
     chance = hitChance(does.bonus, target.ac + cover, mode);
     const more = (mode > 0 ? does.damage.withAdvantage ?? 0 : 0) + (hunts(me, target) ? does.damage.onCursed ?? 0 : 0);
-    expected = chance * (full(does.damage) + more) + critChance(does.critical ?? 20, mode) * (does.damage.dice + more) + chance * marked + (1 - chance) * (does.onMiss ?? 0);
+    expected = chance * (full(does.damage) + more + againstKind(scene, does.damage, target)) + critChance(does.critical ?? 20, mode) * (does.damage.dice + more) + chance * marked + (1 - chance) * (does.onMiss ?? 0);
   } else if (does.roll === 'save') {
     chance = failChance(does.dc, save + (does.ability === 'dex' ? cover : 0));
     expected = full(does.damage) * (chance + (does.half ? (1 - chance) / 2 : 0));
+    // The fissure of a talisman swallows whoever fails, and only hurts the others.
+    if (does.slays) expected = chance * target.left + (1 - chance) * full(does.damage);
   } else expected = full(does.damage);
   expected *= attacks * (does.times ?? 1) * dulls;
 

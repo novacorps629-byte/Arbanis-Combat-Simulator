@@ -572,9 +572,9 @@
         "uses": 1,
         "recharge": "never",
         "does": {
-          "range": "5 feet",
+          "range": "Self",
           "duration": "10 minutes",
-          "mechanics": { "area": { "shape": "sphere", "size": 60 }, "zone": { "triggers": [], "on_cast": false, "obscures": "heavy" } }
+          "mechanics": { "area": { "shape": "emanation", "size": 60 }, "zone": { "triggers": [], "on_cast": false, "obscures": "heavy" } }
         }
       }
     ]

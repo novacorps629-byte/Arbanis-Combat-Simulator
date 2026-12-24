@@ -190,7 +190,7 @@ export async function loadContent(root = HOME) {
   const profiles = readFolder('profiles', (data) => [...tooEarly(data, catalog), ...checkProfile(data, {
     isTarget: (word) => word in TARGETS || Boolean(engine.lookup(catalog.monsters, word)) || characterFiles.has(word),
     isCondition: (word) => word in CONDITIONS,
-    isDeed: (word) => word in DEEDS || Boolean(engine.lookup(catalog.spells, word)) || deeds.has(word),
+    isDeed: (word) => word in DEEDS || Boolean(engine.lookup(catalog.spells, word) ?? engine.lookup(catalog.magic_items, word)) || deeds.has(word),
   })]);
 
   // A file with a mistake in it is still there, so naming it isn't a second mistake.
@@ -204,7 +204,9 @@ export async function loadContent(root = HOME) {
     sizes.set(id, 'Medium');
   }
   const itemTables = ['weapons', 'armor', 'gear', 'tools', 'magic_items'];
-  const items = new Set(itemTables.flatMap((name) => Object.keys(catalog[name])));
+  // A magic item with several kinds is only an item together with its kind: "ring-of-resistance:fire".
+  const kinds = new Map(Object.values(catalog.magic_items).filter(({ variants }) => variants.length).map(({ id, variants }) => [id, variants.map((x) => x.id)]));
+  const items = new Set([...itemTables.flatMap((name) => Object.keys(catalog[name])).filter((id) => !kinds.has(id)), ...[...kinds].flatMap(([id, all]) => all.map((kind) => `${id}:${kind}`))]);
   for (const key of entryFiles.keys()) {
     const [tableName, id] = key.split('/');
     if (itemTables.includes(tableName)) items.add(id);
@@ -214,7 +216,7 @@ export async function loadContent(root = HOME) {
     if (data?.type === 'day') return []; // Checked below, once every fight is known.
     // The map's own mistakes come first: nothing on it can be checked until they are fixed.
     if (brokenMaps.includes(data?.map)) return [`Its map, "${data.map}", has mistakes that need fixing first.`];
-    return checkSetup(data, { maps: goodOnes(maps), profiles, sizes, items, readBuild: engine.parseBuild });
+    return checkSetup(data, { maps: goodOnes(maps), profiles, sizes, items, kinds, magic: catalog.magic_items, creatures: catalog.monsters, readBuild: engine.parseBuild });
   });
   const [setups, days] = [false, true].map((isDay) => new Map([...saved].filter(([, { data }]) => (data?.type === 'day') === isDay)));
   for (const found of days.values()) {

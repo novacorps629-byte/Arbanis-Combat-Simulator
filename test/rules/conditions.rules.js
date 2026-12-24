@@ -59,6 +59,13 @@ test('a Concentration save after 22 damage is DC 11, and after 9 damage DC 10', 
   }
 });
 
+/** A Cultist Fanatic that holds the Fighter with Hold Person. */
+const fanatic = () => {
+  const start = onTurnOf(plain(fight(['cultist-fanatic C3', 'bandit H8'], ['fighter D3', 'cleric C4'])), 'cultist-fanatic');
+  const hold = legalOptions(start).find(({ action, target }) => action.spell === 'hold-person' && target === 'fighter');
+  return applyOption(withDice(start, [20, 1]), hold).state;
+};
+
 test('damage that Temporary Hit Points take completely still calls for a Concentration save (D37)', () => {
   for (const [amount, dc] of [[5, 10], [24, 12]]) {
     const state = changed(holding(), (copy) => { copy.characters.cleric.state.hp.temp = 30; copy.characters.cleric.state.heroic_inspiration = false; });
@@ -71,10 +78,23 @@ test('damage that Temporary Hit Points take completely still calls for a Concent
   }
 });
 
-test('Incapacitated and 0 Hit Points end Concentration', () => {
-  const stunned = act(holding(), { type: 'effects', id: 'cleric', actions: [{ type: 'add_condition', condition: 'stunned' }] });
-  assert.equal(stunned.characters.cleric.state.concentration, null);
-  assert.deepEqual(at(stunned, 'bandit-1').conditions, []);
+test('Incapacitated and 0 Hit Points end Concentration, for a character and for a monster', () => {
+  const ends = {
+    stunned: { type: 'add_condition', condition: 'stunned' },
+    'at 0 Hit Points': { type: 'damage', amount: 200 },
+  };
+  for (const [how, action] of Object.entries(ends)) {
+    const cleric = act(holding(), { type: 'effects', id: 'cleric', actions: [action] });
+    assert.equal(cleric.characters.cleric.state.concentration, null, `the Cleric, ${how}`);
+    assert.deepEqual(at(cleric, 'bandit-1').conditions, [], `held by the Cleric, ${how}`);
+
+    const held = fanatic();
+    assert.equal(at(held, 'cultist-fanatic').concentration, 'Hold Person');
+    assert.ok(held.characters.fighter.state.conditions.includes('paralyzed'));
+    const monster = act(held, { type: 'effects', id: 'cultist-fanatic', actions: [action] });
+    assert.equal(at(monster, 'cultist-fanatic').concentration, null, `the Cultist Fanatic, ${how}`);
+    assert.ok(!monster.characters.fighter.state.conditions.includes('paralyzed'), `held by the Cultist Fanatic, ${how}`);
+  }
 });
 
 // --- one slot a turn (p. 105) ----------------------------------------------------------------------------

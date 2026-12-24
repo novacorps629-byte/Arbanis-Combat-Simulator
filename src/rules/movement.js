@@ -18,7 +18,7 @@ import { findWays } from '../core/path.js';
 import { spaceForSize, squareName } from '../core/grid.js';
 import { addReaction, addTask, ask, doNext, wouldAsk } from './moments.js';
 import { around, context, engineCheck, follow, isDown, memberOf, monsterOf, RefusedOption, viewOf } from './fight.js';
-import { canReact, canSee } from './senses.js';
+import { canReact, canSee, isCharmedBy } from './senses.js';
 import { holdsWeapon } from './hands.js';
 
 const placeOf = ({ position, altitude }) => ({ ...position, ...(altitude ? { altitude } : {}) });
@@ -75,7 +75,7 @@ function opportunities(state, who, moment) {
   const { mover, from } = moment;
   const me = memberOf(state, who);
   // Whoever moved may be down already, by the Opportunity Attack of someone asked earlier.
-  if (me.side === memberOf(state, mover).side || [me, memberOf(state, mover)].some((c) => isDown(state, c)) || !canReact(state, who)) return [];
+  if (me.side === memberOf(state, mover).side || [me, memberOf(state, mover)].some((c) => isDown(state, c)) || !canReact(state, who) || isCharmedBy(state, who, mover)) return [];
   if (!provokes(state, mover, moment.flies) || crosses(state, who, moment, reachOf(state, who)) !== 'out') return [];
   // "Right before it leaves your reach": everything is measured from the square it is leaving.
   const there = withPlace(state, mover, from);

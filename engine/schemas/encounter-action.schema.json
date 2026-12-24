@@ -1062,6 +1062,9 @@
             "item": {
               "type": "string"
             },
+            "bonus_action": {
+              "type": "boolean"
+            },
             "target": {
               "type": "string"
             },
@@ -1412,6 +1415,21 @@
                       "type": "boolean"
                     },
                     "mastery": {
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "push",
+                            "sap",
+                            "slow"
+                          ]
+                        }
+                      ]
+                    },
+                    "force_damage": {
                       "type": "boolean"
                     },
                     "granted": {
@@ -1438,7 +1456,8 @@
                           "withdraw",
                           "daze",
                           "knock_out",
-                          "obscure"
+                          "obscure",
+                          "stealth_attack"
                         ]
                       }
                     },
@@ -2603,6 +2622,21 @@
               "type": "boolean"
             },
             "mastery": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "push",
+                    "sap",
+                    "slow"
+                  ]
+                }
+              ]
+            },
+            "force_damage": {
               "type": "boolean"
             },
             "granted": {
@@ -2629,7 +2663,8 @@
                   "withdraw",
                   "daze",
                   "knock_out",
-                  "obscure"
+                  "obscure",
+                  "stealth_attack"
                 ]
               }
             },
@@ -3583,11 +3618,20 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "ignores_resistance": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
                   "amount"
                 ]
+              }
+            },
+            "resistances": {
+              "type": "array",
+              "items": {
+                "type": "string"
               }
             },
             "critical": {
@@ -4377,7 +4421,8 @@
                   "withdraw",
                   "daze",
                   "knock_out",
-                  "obscure"
+                  "obscure",
+                  "stealth_attack"
                 ]
               }
             },

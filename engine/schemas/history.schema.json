@@ -412,6 +412,9 @@
                                 "type": "integer",
                                 "minimum": 0,
                                 "maximum": 9007199254740991
+                              },
+                              "feature": {
+                                "type": "string"
                               }
                             },
                             "required": [
@@ -462,6 +465,53 @@
                         }
                       },
                       "attacked": {
+                        "type": "boolean"
+                      },
+                      "monk_hits": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "on": {
+                              "type": "string"
+                            },
+                            "unarmed": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "on",
+                            "unarmed"
+                          ]
+                        }
+                      },
+                      "steady": {
+                        "type": "object",
+                        "properties": {
+                          "advantage": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "advantage"
+                        ]
+                      },
+                      "long_jumps": {
+                        "type": "boolean"
+                      },
+                      "carries": {
+                        "type": "string"
+                      },
+                      "fleet": {
+                        "type": "boolean"
+                      },
+                      "aimed": {
+                        "type": "boolean"
+                      },
+                      "blinks": {
+                        "type": "boolean"
+                      },
+                      "sneaking": {
                         "type": "boolean"
                       },
                       "last_hit": {
@@ -624,6 +674,21 @@
                                         "type": "boolean"
                                       },
                                       "mastery": {
+                                        "anyOf": [
+                                          {
+                                            "type": "boolean"
+                                          },
+                                          {
+                                            "type": "string",
+                                            "enum": [
+                                              "push",
+                                              "sap",
+                                              "slow"
+                                            ]
+                                          }
+                                        ]
+                                      },
+                                      "force_damage": {
                                         "type": "boolean"
                                       },
                                       "granted": {
@@ -650,7 +715,8 @@
                                             "withdraw",
                                             "daze",
                                             "knock_out",
-                                            "obscure"
+                                            "obscure",
+                                            "stealth_attack"
                                           ]
                                         }
                                       },
@@ -1715,7 +1781,8 @@
                         "enum": [
                           "vex",
                           "sap",
-                          "slow"
+                          "slow",
+                          "studied"
                         ]
                       },
                       "by": {
@@ -1786,7 +1853,8 @@
                           "modifier",
                           "commanded",
                           "curse_resisted",
-                          "fated"
+                          "fated",
+                          "vibrations"
                         ]
                       },
                       "word": {
@@ -2740,6 +2808,11 @@
                             "parry",
                             "redirect",
                             "heroic_inspiration",
+                            "tactical_mind",
+                            "disciplined_survivor",
+                            "stroke_of_luck",
+                            "peerless_aim",
+                            "slow_fall",
                             "counterspell"
                           ]
                         },
@@ -4423,6 +4496,9 @@
             "item": {
               "type": "string"
             },
+            "bonus_action": {
+              "type": "boolean"
+            },
             "target": {
               "type": "string"
             },
@@ -4773,6 +4849,21 @@
                       "type": "boolean"
                     },
                     "mastery": {
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "push",
+                            "sap",
+                            "slow"
+                          ]
+                        }
+                      ]
+                    },
+                    "force_damage": {
                       "type": "boolean"
                     },
                     "granted": {
@@ -4799,7 +4890,8 @@
                           "withdraw",
                           "daze",
                           "knock_out",
-                          "obscure"
+                          "obscure",
+                          "stealth_attack"
                         ]
                       }
                     },
@@ -5964,6 +6056,21 @@
               "type": "boolean"
             },
             "mastery": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "push",
+                    "sap",
+                    "slow"
+                  ]
+                }
+              ]
+            },
+            "force_damage": {
               "type": "boolean"
             },
             "granted": {
@@ -5990,7 +6097,8 @@
                   "withdraw",
                   "daze",
                   "knock_out",
-                  "obscure"
+                  "obscure",
+                  "stealth_attack"
                 ]
               }
             },
@@ -6944,11 +7052,20 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "ignores_resistance": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
                   "amount"
                 ]
+              }
+            },
+            "resistances": {
+              "type": "array",
+              "items": {
+                "type": "string"
               }
             },
             "critical": {
@@ -7738,7 +7855,8 @@
                   "withdraw",
                   "daze",
                   "knock_out",
-                  "obscure"
+                  "obscure",
+                  "stealth_attack"
                 ]
               }
             },

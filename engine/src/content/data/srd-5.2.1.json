@@ -554,7 +554,66 @@
                     "advantages": [],
                     "rules": [],
                     "spell_damage": [],
-                    "actions": [],
+                    "actions": [
+                        {
+                            "id": "rage",
+                            "name": "Rage",
+                            "economy": "bonus_action",
+                            "activates": "rage",
+                            "uses": null,
+                            "cost": 1,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        },
+                        {
+                            "id": "extend-rage",
+                            "name": "Extend Rage",
+                            "economy": "bonus_action",
+                            "while_active": "rage",
+                            "uses": null,
+                            "cost": 1,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        }
+                    ],
                     "toggles": [
                         {
                             "id": "rage",
@@ -734,7 +793,38 @@
                     ],
                     "rules": [],
                     "spell_damage": [],
-                    "actions": [],
+                    "actions": [
+                        {
+                            "id": "reckless-attack",
+                            "name": "Reckless Attack",
+                            "economy": "free",
+                            "activates": "reckless-attack",
+                            "first_attack": true,
+                            "uses": null,
+                            "cost": 1,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        }
+                    ],
                     "toggles": [
                         {
                             "id": "reckless-attack",
@@ -822,7 +912,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "primal_knowledge"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -1051,7 +1143,9 @@
                     "advantages": [
                         "initiative"
                     ],
-                    "rules": [],
+                    "rules": [
+                        "instinctive_pounce"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -1344,7 +1438,22 @@
                     "spellcasting": null,
                     "ac_calculations": [],
                     "ability_bonuses": [],
-                    "resources": [],
+                    "resources": [
+                        {
+                            "id": "persistent-rage",
+                            "name": "Persistent Rage",
+                            "max": {
+                                "value": 1,
+                                "progression": null,
+                                "ability": null,
+                                "proficiency": false,
+                                "per_class_level": null,
+                                "min": 0
+                            },
+                            "recharge": "long",
+                            "short_rest_regain": null
+                        }
+                    ],
                     "on_long_rest": [],
                     "effects": [],
                     "damage_riders": [],
@@ -1352,8 +1461,115 @@
                     "advantages": [],
                     "rules": [],
                     "spell_damage": [],
-                    "actions": [],
-                    "toggles": [],
+                    "actions": [
+                        {
+                            "id": "persistent-rage",
+                            "name": "Persistent Rage",
+                            "economy": "initiative",
+                            "restores": {
+                                "resource": "rage"
+                            },
+                            "uses": "persistent-rage",
+                            "cost": 1,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        }
+                    ],
+                    "toggles": [
+                        {
+                            "id": "rage",
+                            "name": "Rage",
+                            "uses": "rage",
+                            "grants": {
+                                "size": null,
+                                "skills": [],
+                                "tools": [],
+                                "languages": [],
+                                "saving_throws": [],
+                                "armor_training": [],
+                                "weapon_proficiencies": [],
+                                "feats": [],
+                                "resistances": [
+                                    "bludgeoning",
+                                    "piercing",
+                                    "slashing"
+                                ],
+                                "cantrips": [],
+                                "spells": [],
+                                "expanded_spells": [],
+                                "spellcasting": null,
+                                "ac_calculations": [],
+                                "ability_bonuses": [],
+                                "resources": [],
+                                "on_long_rest": [],
+                                "effects": [],
+                                "damage_riders": [
+                                    {
+                                        "id": "rage-damage",
+                                        "name": "Rage Damage",
+                                        "damage": {
+                                            "progression": "Rage Damage"
+                                        },
+                                        "type": "weapon",
+                                        "applies_to": {
+                                            "ability": "str",
+                                            "weapon": false,
+                                            "any_of": []
+                                        },
+                                        "automatic": true,
+                                        "once_per_turn": false,
+                                        "requires": null,
+                                        "while_active": [],
+                                        "own_turn": false
+                                    }
+                                ],
+                                "condition_immunities": [],
+                                "advantages": [
+                                    "check.str",
+                                    "save.str"
+                                ],
+                                "rules": [],
+                                "spell_damage": [],
+                                "actions": [],
+                                "toggles": [],
+                                "items": [],
+                                "gp": 0,
+                                "traits": [],
+                                "choices": [],
+                                "at_class_level": [],
+                                "at_level": []
+                            },
+                            "blocked_when": [
+                                "wearing_heavy_armor"
+                            ],
+                            "ends_on": [
+                                "unconscious"
+                            ],
+                            "no_spells": true,
+                            "extends_each_turn": false,
+                            "ends_at_turn_start": false,
+                            "rounds": 100
+                        }
+                    ],
                     "items": [],
                     "gp": 0,
                     "traits": [
@@ -1487,7 +1703,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "indomitable_might"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -7396,7 +7614,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "tactical_mind"
+                    ],
                     "spell_damage": [],
                     "actions": [
                         {
@@ -7413,7 +7633,7 @@
                             "attacks": null,
                             "after_hit": false,
                             "after_damage_reduced": false,
-                            "once_per_turn": false,
+                            "once_per_turn": true,
                             "save": null,
                             "range": null,
                             "many": false,
@@ -7607,7 +7827,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "tactical_shift"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -7787,7 +8009,8 @@
                     "condition_immunities": [],
                     "advantages": [],
                     "rules": [
-                        "indomitable"
+                        "indomitable",
+                        "tactical_master"
                     ],
                     "spell_damage": [],
                     "actions": [],
@@ -7952,7 +8175,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "studied_attacks"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -8639,7 +8864,40 @@
                     "advantages": [],
                     "rules": [],
                     "spell_damage": [],
-                    "actions": [],
+                    "actions": [
+                        {
+                            "id": "martial-arts",
+                            "name": "Martial Arts",
+                            "economy": "bonus_action",
+                            "unarmored": true,
+                            "uses": null,
+                            "cost": 1,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": {
+                                "attack": "Unarmed Strike",
+                                "count": 1
+                            },
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        }
+                    ],
                     "toggles": [],
                     "items": [],
                     "gp": 0,
@@ -8785,6 +9043,7 @@
                             "id": "step-of-the-wind",
                             "name": "Step of the Wind",
                             "economy": "bonus_action",
+                            "doubles_jump": true,
                             "uses": "focus-points",
                             "cost": 1,
                             "pool": false,
@@ -8795,6 +9054,55 @@
                                 "disengage",
                                 "dash"
                             ],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        },
+                        {
+                            "id": "uncanny-metabolism",
+                            "name": "Uncanny Metabolism",
+                            "economy": "initiative",
+                            "restores": {
+                                "resource": "focus-points"
+                            },
+                            "uses": "uncanny-metabolism",
+                            "cost": 1,
+                            "pool": false,
+                            "target": "self",
+                            "heal": {
+                                "dice": "1d6",
+                                "scaling": [
+                                    {
+                                        "level": 5,
+                                        "dice": "1d8"
+                                    },
+                                    {
+                                        "level": 11,
+                                        "dice": "1d10"
+                                    },
+                                    {
+                                        "level": 17,
+                                        "dice": "1d12"
+                                    }
+                                ],
+                                "bonus": "class_level",
+                                "pooled": false
+                            },
+                            "extra_action": false,
+                            "also": [],
                             "attacks": null,
                             "after_hit": false,
                             "after_damage_reduced": false,
@@ -9035,7 +9343,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "slow_fall"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -9127,6 +9437,7 @@
                             "id": "stunning-strike",
                             "name": "Stunning Strike",
                             "economy": "free",
+                            "after_hit_with": "monk",
                             "uses": "focus-points",
                             "cost": 1,
                             "pool": false,
@@ -9212,7 +9523,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "empowered_strikes"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -9347,7 +9660,22 @@
                     "ability_bonuses": [],
                     "resources": [],
                     "on_long_rest": [],
-                    "effects": [],
+                    "effects": [
+                        {
+                            "target": "speed.climb",
+                            "op": "add",
+                            "value": 0,
+                            "min": null,
+                            "when": "unarmored"
+                        },
+                        {
+                            "target": "speed.swim",
+                            "op": "add",
+                            "value": 0,
+                            "min": null,
+                            "when": "unarmored"
+                        }
+                    ],
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
@@ -9397,9 +9725,120 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "self_restoration"
+                    ],
                     "spell_damage": [],
-                    "actions": [],
+                    "actions": [
+                        {
+                            "id": "flurry-of-blows",
+                            "name": "Flurry of Blows",
+                            "economy": "bonus_action",
+                            "uses": "focus-points",
+                            "cost": 1,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": {
+                                "attack": "Unarmed Strike",
+                                "count": 3
+                            },
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        },
+                        {
+                            "id": "patient-defense",
+                            "name": "Patient Defense",
+                            "economy": "bonus_action",
+                            "temp_hp": {
+                                "dice": "2d8",
+                                "scaling": [
+                                    {
+                                        "level": 11,
+                                        "dice": "2d10"
+                                    },
+                                    {
+                                        "level": 17,
+                                        "dice": "2d12"
+                                    }
+                                ]
+                            },
+                            "uses": "focus-points",
+                            "cost": 1,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [
+                                "disengage",
+                                "dodge"
+                            ],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        },
+                        {
+                            "id": "step-of-the-wind",
+                            "name": "Step of the Wind",
+                            "economy": "bonus_action",
+                            "doubles_jump": true,
+                            "carries": true,
+                            "uses": "focus-points",
+                            "cost": 1,
+                            "pool": false,
+                            "target": "creature",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [
+                                "disengage",
+                                "dash"
+                            ],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": 5,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        }
+                    ],
                     "toggles": [],
                     "items": [],
                     "gp": 0,
@@ -9543,7 +9982,43 @@
                     "advantages": [],
                     "rules": [],
                     "spell_damage": [],
-                    "actions": [],
+                    "actions": [
+                        {
+                            "id": "deflect-attacks",
+                            "name": "Deflect Attacks",
+                            "economy": "reaction",
+                            "uses": null,
+                            "cost": 1,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": {
+                                "dice": "1d10",
+                                "abilities": [
+                                    "dex"
+                                ],
+                                "class_level": true,
+                                "types": []
+                            },
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        }
+                    ],
                     "toggles": [],
                     "items": [],
                     "gp": 0,
@@ -9594,7 +10069,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "disciplined_survivor"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -9634,7 +10111,40 @@
                     "advantages": [],
                     "rules": [],
                     "spell_damage": [],
-                    "actions": [],
+                    "actions": [
+                        {
+                            "id": "perfect-focus",
+                            "name": "Perfect Focus",
+                            "economy": "initiative",
+                            "restores": {
+                                "resource": "focus-points",
+                                "up_to": 4
+                            },
+                            "uses": null,
+                            "cost": 1,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        }
+                    ],
                     "toggles": [],
                     "items": [],
                     "gp": 0,
@@ -9782,8 +10292,99 @@
                     "advantages": [],
                     "rules": [],
                     "spell_damage": [],
-                    "actions": [],
-                    "toggles": [],
+                    "actions": [
+                        {
+                            "id": "superior-defense",
+                            "name": "Superior Defense",
+                            "economy": "free",
+                            "activates": "superior-defense",
+                            "turn_start": true,
+                            "uses": "focus-points",
+                            "cost": 3,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        }
+                    ],
+                    "toggles": [
+                        {
+                            "id": "superior-defense",
+                            "name": "Superior Defense",
+                            "uses": null,
+                            "grants": {
+                                "size": null,
+                                "skills": [],
+                                "tools": [],
+                                "languages": [],
+                                "saving_throws": [],
+                                "armor_training": [],
+                                "weapon_proficiencies": [],
+                                "feats": [],
+                                "resistances": [
+                                    "acid",
+                                    "bludgeoning",
+                                    "cold",
+                                    "fire",
+                                    "lightning",
+                                    "necrotic",
+                                    "piercing",
+                                    "poison",
+                                    "psychic",
+                                    "radiant",
+                                    "slashing",
+                                    "thunder"
+                                ],
+                                "cantrips": [],
+                                "spells": [],
+                                "expanded_spells": [],
+                                "spellcasting": null,
+                                "ac_calculations": [],
+                                "ability_bonuses": [],
+                                "resources": [],
+                                "on_long_rest": [],
+                                "effects": [],
+                                "damage_riders": [],
+                                "condition_immunities": [],
+                                "advantages": [],
+                                "rules": [],
+                                "spell_damage": [],
+                                "actions": [],
+                                "toggles": [],
+                                "items": [],
+                                "gp": 0,
+                                "traits": [],
+                                "choices": [],
+                                "at_class_level": [],
+                                "at_level": []
+                            },
+                            "blocked_when": [],
+                            "ends_on": [
+                                "incapacitated"
+                            ],
+                            "no_spells": false,
+                            "extends_each_turn": false,
+                            "ends_at_turn_start": false,
+                            "rounds": 10
+                        }
+                    ],
                     "items": [],
                     "gp": 0,
                     "traits": [
@@ -13523,7 +14124,37 @@
                     "advantages": [],
                     "rules": [],
                     "spell_damage": [],
-                    "actions": [],
+                    "actions": [
+                        {
+                            "id": "steady-aim",
+                            "name": "Steady Aim",
+                            "economy": "bonus_action",
+                            "steadies": true,
+                            "uses": null,
+                            "cost": 1,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        }
+                    ],
                     "toggles": [],
                     "items": [],
                     "gp": 0,
@@ -14201,7 +14832,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "elusive"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -14325,7 +14958,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "stroke_of_luck"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -24898,7 +25533,9 @@
                 "damage_riders": [],
                 "condition_immunities": [],
                 "advantages": [],
-                "rules": [],
+                "rules": [
+                    "great_weapon_fighting"
+                ],
                 "spell_damage": [],
                 "actions": [],
                 "toggles": [],
@@ -25004,7 +25641,9 @@
                 "damage_riders": [],
                 "condition_immunities": [],
                 "advantages": [],
-                "rules": [],
+                "rules": [
+                    "peerless_aim"
+                ],
                 "spell_damage": [],
                 "actions": [],
                 "toggles": [],
@@ -25090,9 +25729,41 @@
                 "damage_riders": [],
                 "condition_immunities": [],
                 "advantages": [],
-                "rules": [],
+                "rules": [
+                    "blink_steps"
+                ],
                 "spell_damage": [],
-                "actions": [],
+                "actions": [
+                    {
+                        "id": "blink-steps",
+                        "name": "Blink Steps",
+                        "economy": "free",
+                        "teleports": 30,
+                        "uses": null,
+                        "cost": 1,
+                        "pool": false,
+                        "target": "self",
+                        "heal": null,
+                        "extra_action": false,
+                        "also": [],
+                        "attacks": null,
+                        "after_hit": false,
+                        "after_damage_reduced": false,
+                        "once_per_turn": false,
+                        "save": null,
+                        "range": null,
+                        "many": false,
+                        "creature_types": [],
+                        "removes": [],
+                        "reduces_attack_damage": null,
+                        "inspiration": null,
+                        "modifies_roll": null,
+                        "halves_attack_damage": false,
+                        "slot_exchange": null,
+                        "cast": null,
+                        "summon": null
+                    }
+                ],
                 "toggles": [],
                 "items": [],
                 "gp": 0,
@@ -25170,15 +25841,156 @@
                 "spellcasting": null,
                 "ac_calculations": [],
                 "ability_bonuses": [],
-                "resources": [],
+                "resources": [
+                    {
+                        "id": "improve-fate",
+                        "name": "Improve Fate",
+                        "max": {
+                            "value": 1,
+                            "progression": null,
+                            "ability": null,
+                            "proficiency": false,
+                            "per_class_level": null,
+                            "min": 0
+                        },
+                        "recharge": "short",
+                        "short_rest_regain": null
+                    }
+                ],
                 "on_long_rest": [],
                 "effects": [],
                 "damage_riders": [],
                 "condition_immunities": [],
                 "advantages": [],
-                "rules": [],
+                "rules": [
+                    "improve_fate"
+                ],
                 "spell_damage": [],
-                "actions": [],
+                "actions": [
+                    {
+                        "id": "improve-fate-bonus",
+                        "name": "Improve Fate: Bonus",
+                        "economy": "free",
+                        "uses": "improve-fate",
+                        "cost": 1,
+                        "pool": false,
+                        "target": "self",
+                        "heal": null,
+                        "extra_action": false,
+                        "also": [],
+                        "attacks": null,
+                        "after_hit": false,
+                        "after_damage_reduced": false,
+                        "once_per_turn": false,
+                        "save": null,
+                        "range": 60,
+                        "many": false,
+                        "creature_types": [],
+                        "removes": [],
+                        "reduces_attack_damage": null,
+                        "inspiration": null,
+                        "modifies_roll": {
+                            "rolls": [
+                                "attack",
+                                "save",
+                                "check"
+                            ],
+                            "when": "failure",
+                            "sign": "add",
+                            "against": "any",
+                            "sees": false,
+                            "die": null,
+                            "dice": {
+                                "count": 2,
+                                "sides": 4
+                            },
+                            "bonus": null,
+                            "min": 0,
+                            "who": "any"
+                        },
+                        "halves_attack_damage": false,
+                        "slot_exchange": null,
+                        "cast": null,
+                        "summon": null
+                    },
+                    {
+                        "id": "improve-fate-penalty",
+                        "name": "Improve Fate: Penalty",
+                        "economy": "free",
+                        "uses": "improve-fate",
+                        "cost": 1,
+                        "pool": false,
+                        "target": "self",
+                        "heal": null,
+                        "extra_action": false,
+                        "also": [],
+                        "attacks": null,
+                        "after_hit": false,
+                        "after_damage_reduced": false,
+                        "once_per_turn": false,
+                        "save": null,
+                        "range": 60,
+                        "many": false,
+                        "creature_types": [],
+                        "removes": [],
+                        "reduces_attack_damage": null,
+                        "inspiration": null,
+                        "modifies_roll": {
+                            "rolls": [
+                                "attack",
+                                "save",
+                                "check"
+                            ],
+                            "when": "success",
+                            "sign": "subtract",
+                            "against": "any",
+                            "sees": false,
+                            "die": null,
+                            "dice": {
+                                "count": 2,
+                                "sides": 4
+                            },
+                            "bonus": null,
+                            "min": 0,
+                            "who": "any"
+                        },
+                        "halves_attack_damage": false,
+                        "slot_exchange": null,
+                        "cast": null,
+                        "summon": null
+                    },
+                    {
+                        "id": "improve-fate-renewed",
+                        "name": "Improve Fate: Renewed",
+                        "economy": "initiative",
+                        "restores": {
+                            "resource": "improve-fate"
+                        },
+                        "uses": null,
+                        "cost": 1,
+                        "pool": false,
+                        "target": "self",
+                        "heal": null,
+                        "extra_action": false,
+                        "also": [],
+                        "attacks": null,
+                        "after_hit": false,
+                        "after_damage_reduced": false,
+                        "once_per_turn": false,
+                        "save": null,
+                        "range": null,
+                        "many": false,
+                        "creature_types": [],
+                        "removes": [],
+                        "reduces_attack_damage": null,
+                        "inspiration": null,
+                        "modifies_roll": null,
+                        "halves_attack_damage": false,
+                        "slot_exchange": null,
+                        "cast": null,
+                        "summon": null
+                    }
+                ],
                 "toggles": [],
                 "items": [],
                 "gp": 0,
@@ -25262,7 +26074,10 @@
                 "damage_riders": [],
                 "condition_immunities": [],
                 "advantages": [],
-                "rules": [],
+                "rules": [
+                    "overcome_defenses",
+                    "overwhelming_strike"
+                ],
                 "spell_damage": [],
                 "actions": [],
                 "toggles": [],
@@ -25441,9 +26256,41 @@
                 "damage_riders": [],
                 "condition_immunities": [],
                 "advantages": [],
-                "rules": [],
+                "rules": [
+                    "merge_with_shadows"
+                ],
                 "spell_damage": [],
-                "actions": [],
+                "actions": [
+                    {
+                        "id": "merge-with-shadows",
+                        "name": "Merge with Shadows",
+                        "economy": "bonus_action",
+                        "vanishes": true,
+                        "uses": null,
+                        "cost": 1,
+                        "pool": false,
+                        "target": "self",
+                        "heal": null,
+                        "extra_action": false,
+                        "also": [],
+                        "attacks": null,
+                        "after_hit": false,
+                        "after_damage_reduced": false,
+                        "once_per_turn": false,
+                        "save": null,
+                        "range": null,
+                        "many": false,
+                        "creature_types": [],
+                        "removes": [],
+                        "reduces_attack_damage": null,
+                        "inspiration": null,
+                        "modifies_roll": null,
+                        "halves_attack_damage": false,
+                        "slot_exchange": null,
+                        "cast": null,
+                        "summon": null
+                    }
+                ],
                 "toggles": [],
                 "items": [],
                 "gp": 0,
@@ -25523,7 +26370,15 @@
                 "ability_bonuses": [],
                 "resources": [],
                 "on_long_rest": [],
-                "effects": [],
+                "effects": [
+                    {
+                        "target": "truesight",
+                        "op": "max",
+                        "value": 60,
+                        "min": null,
+                        "when": null
+                    }
+                ],
                 "damage_riders": [],
                 "condition_immunities": [],
                 "advantages": [],
@@ -39362,7 +40217,7 @@
                                 "rage",
                                 "reckless-attack"
                             ],
-                            "own_turn": false
+                            "own_turn": true
                         }
                     ],
                     "condition_immunities": [],
@@ -39456,7 +40311,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "retaliation"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -39488,7 +40345,22 @@
                     "spellcasting": null,
                     "ac_calculations": [],
                     "ability_bonuses": [],
-                    "resources": [],
+                    "resources": [
+                        {
+                            "id": "intimidating-presence",
+                            "name": "Intimidating Presence",
+                            "max": {
+                                "value": 1,
+                                "progression": null,
+                                "ability": null,
+                                "proficiency": false,
+                                "per_class_level": null,
+                                "min": 0
+                            },
+                            "recharge": "long",
+                            "short_rest_regain": null
+                        }
+                    ],
                     "on_long_rest": [],
                     "effects": [],
                     "damage_riders": [],
@@ -39496,7 +40368,78 @@
                     "advantages": [],
                     "rules": [],
                     "spell_damage": [],
-                    "actions": [],
+                    "actions": [
+                        {
+                            "id": "intimidating-presence",
+                            "name": "Intimidating Presence",
+                            "economy": "bonus_action",
+                            "uses": "intimidating-presence",
+                            "cost": 1,
+                            "pool": false,
+                            "target": "other",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": {
+                                "ability": "wis",
+                                "dc_ability": "str",
+                                "conditions": [
+                                    "frightened"
+                                ],
+                                "rounds": 10,
+                                "ends_on": [],
+                                "damage": null,
+                                "on_success": [],
+                                "repeats": true
+                            },
+                            "range": 30,
+                            "many": true,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        },
+                        {
+                            "id": "restore-intimidating-presence",
+                            "name": "Intimidating Presence: Restore",
+                            "economy": "free",
+                            "restores": {
+                                "resource": "intimidating-presence"
+                            },
+                            "uses": "rage",
+                            "cost": 1,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        }
+                    ],
                     "toggles": [],
                     "items": [],
                     "gp": 0,
@@ -41140,7 +42083,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "heroic_warrior"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -41410,7 +42355,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "fleet_step"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -41450,7 +42397,83 @@
                     "advantages": [],
                     "rules": [],
                     "spell_damage": [],
-                    "actions": [],
+                    "actions": [
+                        {
+                            "id": "quivering-palm",
+                            "name": "Quivering Palm",
+                            "economy": "free",
+                            "vibrations": "sets",
+                            "after_hit_with": "unarmed",
+                            "uses": "focus-points",
+                            "cost": 4,
+                            "pool": false,
+                            "target": "other",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": true,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        },
+                        {
+                            "id": "quivering-palm-end",
+                            "name": "Quivering Palm: End the Vibrations",
+                            "economy": "attack",
+                            "vibrations": "ends",
+                            "uses": null,
+                            "cost": 1,
+                            "pool": false,
+                            "target": "other",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": {
+                                "ability": "con",
+                                "dc_ability": "wis",
+                                "conditions": [],
+                                "rounds": null,
+                                "ends_on": [],
+                                "damage": {
+                                    "dice": "10d12",
+                                    "scaling": [],
+                                    "bonus": 0,
+                                    "types": [
+                                        "force"
+                                    ],
+                                    "half": true
+                                },
+                                "on_success": []
+                            },
+                            "range": null,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        }
+                    ],
                     "toggles": [],
                     "items": [],
                     "gp": 0,
@@ -42274,7 +43297,8 @@
                     "condition_immunities": [],
                     "advantages": [],
                     "rules": [
-                        "dexterity_jump"
+                        "dexterity_jump",
+                        "fast_hands"
                     ],
                     "spell_damage": [],
                     "actions": [],
@@ -42317,7 +43341,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "supreme_sneak"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -42351,7 +43377,15 @@
                     "ability_bonuses": [],
                     "resources": [],
                     "on_long_rest": [],
-                    "effects": [],
+                    "effects": [
+                        {
+                            "target": "attunement",
+                            "op": "max",
+                            "value": 4,
+                            "min": null,
+                            "when": null
+                        }
+                    ],
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
@@ -42393,7 +43427,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "thiefs_reflexes"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],

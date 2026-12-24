@@ -143,6 +143,9 @@ test('D33: a push stops where the ground rises, unless the setting differs', () 
   assert.equal(pushBlocked(createGrid(map), low, high), true);
   assert.equal(pushBlocked(createGrid(map, { settings: { 'push.uphill': 'moved' } }), low, high), false);
   assert.equal(pushBlocked(createGrid(map), high, low), false);
+  // Q45: a pull has a setting of its own.
+  assert.equal(pushBlocked(createGrid(map), low, high, 1, 'pull'), true);
+  assert.equal(pushBlocked(createGrid(map, { settings: { 'pull.uphill': 'moved' } }), low, high, 1, 'pull'), false);
   assert.equal(drop(createGrid(map), high, low), 5);
 });
 

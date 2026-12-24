@@ -307,6 +307,7 @@ export const context = (state, rng) => ({
     redirect: state.settings['redirect.timing'],
     fear: state.settings['frightened.sight'],
     blindsight: state.settings['blindsight.blinded'],
+    dash: state.settings['dash.special'],
   },
   empty_handed: state.dropped ?? [],
   ...(rng ? { rng } : {}),

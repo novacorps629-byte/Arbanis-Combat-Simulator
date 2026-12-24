@@ -56,6 +56,12 @@ export function reachOf(state, id) {
   return Math.max(5, ...melee.map(({ reach }) => reach ?? 5));
 }
 
+/** The reaches that someone can leave: the longest, or with the setting `opportunity.reach` each. */
+function reachesOf(state, id) {
+  const longest = reachOf(state, id);
+  return state.settings['opportunity.reach'] === 'each' && longest > 5 ? [longest, 5] : [longest];
+}
+
 /** Whether a creature's own movement provokes: not after Disengage, nor with Agile or Flyby. */
 function provokes(state, id, flies) {
   const c = memberOf(state, id);
@@ -76,7 +82,7 @@ function opportunities(state, who, moment) {
   const me = memberOf(state, who);
   // Whoever moved may be down already, by the Opportunity Attack of someone asked earlier.
   if (me.side === memberOf(state, mover).side || [me, memberOf(state, mover)].some((c) => isDown(state, c)) || !canReact(state, who) || isCharmedBy(state, who, mover)) return [];
-  if (!provokes(state, mover, moment.flies) || crosses(state, who, moment, reachOf(state, who)) !== 'out') return [];
+  if (!provokes(state, mover, moment.flies) || !reachesOf(state, who).some((reach) => crosses(state, who, moment, reach) === 'out')) return [];
   // "Right before it leaves your reach": everything is measured from the square it is leaving.
   const there = withPlace(state, mover, from);
   if (!canSee(there, who, mover)) return [];
@@ -242,11 +248,12 @@ export function moveOptions(state, me, extra = null, { apart = false, drags } = 
   const threats = extra !== null ? [] : state.encounter.combatants
     .filter((x) => x.side !== me.side && !drags?.includes(x.id) && x.position && !isHiddenFrom(state, me.id, x.id) && !isDown(state, x) && canReact(state, x.id) && mayStrikeAway(state, x.id) && !isCharmedBy(state, x.id, me.id))
     .map((x) => {
-      const reach = reachOf(state, x.id);
+      const reaches = reachesOf(state, x.id);
       const own = spaceOf(state, x.id);
       return {
         id: x.id,
-        reaches: memory((at) => feetBetween(state, own, spaceAt(at)) <= reach),
+        // How many of its reaches a square is in: with fewer of them, one has been left.
+        reaches: memory((at) => reaches.filter((reach) => feetBetween(state, own, spaceAt(at)) <= reach).length),
         // The whole test, once for each square it could be left from.
         reacts: memory((at) => canSee(withPlace(state, me.id, at), x.id, me.id)),
       };
@@ -259,7 +266,7 @@ export function moveOptions(state, me, extra = null, { apart = false, drags } = 
     });
   const [ground, air] = [false, true].map((flies) => provokes(state, me.id, flies));
   const dangers = (a, b, { kind }) => [
-    ...((kind === 'fly' ? air : ground) ? threats.filter((x) => x.reaches(a) && !x.reaches(b) && x.reacts(a)) : []),
+    ...((kind === 'fly' ? air : ground) ? threats.filter((x) => x.reaches(a) > x.reaches(b) && x.reacts(a)) : []),
     ...zones.filter((z) => z.holds(b) && (z.always || !z.holds(a))),
   ].map(({ id }) => id);
   const canStop = (at) => !engine.spaceTakenBy(state.encounter, ctx, me, at);

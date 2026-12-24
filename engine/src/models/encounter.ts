@@ -65,6 +65,8 @@ export const EncounterCombatantSchema = z.object({
   /** Feet moved this turn, and extra movement from Dash. */
   moved: z.int().min(0).default(0),
   extra_movement: z.int().min(0).default(0),
+  /** What a Dash with a special speed added for that speed alone (the setting `dash`). */
+  extra_special: z.object({ climb: z.int(), fly: z.int(), swim: z.int() }).partial().optional(),
   /**
    * Its jump (our addition). `run`: feet it has just moved on foot. While it's in a leap, `from` is
    * where that started, `feet` how far it has come, and `up` that it's a High Jump, which lasts
@@ -649,6 +651,11 @@ export const EncounterSettingsSchema = z
      * it `counts` (the default), or Blindsight `ignores_blinded`.
      */
     blindsight: z.enum(["counts", "ignores_blinded"]).optional(),
+    /**
+     * What the extra movement of a Dash with a special speed is for: `any` movement (the default),
+     * or its `own` speed, while the others get no more than a Dash with its Speed gives.
+     */
+    dash: z.enum(["any", "own"]).optional(),
   })
   .meta({ id: "EncounterSettings" });
 export type EncounterSettings = z.infer<typeof EncounterSettingsSchema>;

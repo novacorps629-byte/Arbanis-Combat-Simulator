@@ -1997,7 +1997,7 @@ function run(
       const terrain = terrainOf(e, ctx, t, t.altitude);
       const here: AirPoint = { ...at, altitude: t.altitude };
       if (stepBlocked(terrain, here, to, size) || spaceTaken(t, to)) break;
-      if (ctx.grid?.pushBlocked?.(here, to, size)) break;
+      if (ctx.grid?.pushBlocked?.(here, to, size, way)) break;
       const drop = t.altitude ? 0 : (ctx.grid?.drop?.(at, to, size) ?? 0);
       putAt(t, to);
       moved += 5;
@@ -4837,7 +4837,13 @@ function run(
       takeAction(c, "Dash", action.bonus_action);
       // "If you have a special speed … you can use that speed instead of your Speed".
       const speed = speedOf(ctx, c, e, action.speed);
-      c.extra_movement += speed;
+      const kind = action.speed ?? "walk";
+      if (settings.dash === "own" && kind !== "walk") {
+        const plain = Math.min(speed, speedOf(ctx, c, e));
+        c.extra_movement += plain;
+        const more = (c.extra_special?.[kind] ?? 0) + speed - plain;
+        c.extra_special = { ...c.extra_special, [kind]: more };
+      } else c.extra_movement += speed;
       notes.push(
         message("action.dash", {
           name: c.name,
@@ -6530,6 +6536,7 @@ function resetTurn(c: EncounterCombatant): void {
   c.used = { action: false, bonus_action: false, reaction: false };
   c.moved = 0;
   c.extra_movement = 0;
+  delete c.extra_special;
   delete c.leap;
   delete c.attacked;
 }
@@ -7194,7 +7201,7 @@ export function moverOf(
   ctx: EncounterContext,
   c: EncounterCombatant,
   {
-    extra = c.extra_movement,
+    extra,
     drags = [],
   }: { extra?: number /** Ids of creatures it takes along. */; drags?: readonly string[] } = {},
 ): {
@@ -7206,7 +7213,9 @@ export function moverOf(
   const size = spaceOf(ctx, c);
   const budget = (kind: SpeedKind) => {
     const speed = speedOf(ctx, c, e, kind);
-    return speed > 0 ? speed + extra : 0;
+    if (speed <= 0) return 0;
+    if (extra !== undefined) return speed + extra;
+    return speed + c.extra_movement + (kind === "walk" ? 0 : (c.extra_special?.[kind] ?? 0));
   };
   const prone = conditionsOf(ctx, c).has("prone");
   // "Your only movement options are to crawl" or to stand up.

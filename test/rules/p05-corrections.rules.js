@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseSquare, squareName } from '../../src/core/grid.js';
 import { decide } from '../../src/ai/decide.js';
-import { applyOption, legalOptions, observe, viewOf, whyNot } from '../../src/rules/fight.js';
+import { applyOption, legalOptions, observe, viewOf, whoDecides, whyNot } from '../../src/rules/fight.js';
 import { readableLog } from '../../src/log/readable.js';
 import { attack, changed, content, endTurn, fight, onTurnOf, withDice, withDiceIn } from './arena.js';
 import { character } from '../engine-trial/fight.js';
@@ -170,4 +170,28 @@ test("a grapple made with an Unarmed Strike ends beyond 5 feet, whatever the gra
   const pushed = applyOption(withDice(state, [20, 1]), pick(state, 'attack:push:zombie')).state;
   assert.equal(at(pushed, 'zombie'), 'E2');
   assert.ok(!get(pushed, 'zombie').conditions.includes('grappled'));
+});
+
+// --- what the SRD leaves open ------------------------------------------------------------------------
+
+test('Q43: a Dash with a Fly Speed gives that much extra movement of any kind, or only for flying', () => {
+  const goes = (changes) => {
+    const state = take(onTurnOf(fight(['hawk C3'], ['zombie K9'], { changes }), 'hawk'), 'action:dash:fly').state;
+    const lying = take(state, 'move:lie').state;
+    // 60 and 60 feet in the air, and crawling 5 feet costs 10.
+    return [has(state, 'move:T12:5-up'), has(lying, 'move:J3'), has(lying, 'move:E3'), has(lying, 'move:F3')];
+  };
+  assert.deepEqual(goes({}), [true, true, true, true]);
+  assert.deepEqual(goes({ 'dash.special': 'own' }), [true, false, true, false]);
+});
+
+test('Q44: an Opportunity Attack for leaving the longest reach only, or also the 5 feet within it', () => {
+  const long = Object.values(content.catalog.monsters).find((m) => m.size === 'Medium' && m.actions.some(({ attack: a }) => a?.kind === 'melee' && a.reach === 10));
+  const steps = (changes, ...path) => whoDecides(applyOption(onTurnOf(fight([`${long.id} C3`], ['bandit D3'], { changes }), 'bandit'), along('bandit', ...path)).state);
+  const each = { 'opportunity.reach': 'each' };
+  assert.equal(steps({}, 'E3'), 'bandit');
+  assert.equal(steps({}, 'E3', 'F3'), long.id);
+  assert.equal(steps(each, 'E3'), long.id);
+  const { provokes } = pick(onTurnOf(fight([`${long.id} C3`], ['bandit D3'], { changes: each }), 'bandit'), 'move:E3');
+  assert.deepEqual(provokes, [long.id]);
 });

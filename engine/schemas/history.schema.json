@@ -150,6 +150,26 @@
                         "minimum": 0,
                         "maximum": 9007199254740991
                       },
+                      "extra_special": {
+                        "type": "object",
+                        "properties": {
+                          "climb": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "fly": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "swim": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        }
+                      },
                       "leap": {
                         "type": "object",
                         "properties": {
@@ -7518,6 +7538,13 @@
           "enum": [
             "counts",
             "ignores_blinded"
+          ]
+        },
+        "dash": {
+          "type": "string",
+          "enum": [
+            "any",
+            "own"
           ]
         }
       }

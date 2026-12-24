@@ -1851,7 +1851,7 @@ function run(
     !!x.position &&
     !outOfFight(ctx, x) &&
     !(z.area.shape === "emanation" && !z.point && x.id === z.by) &&
-    !(z.save?.grounded && x.altitude > 0) &&
+    !(z.save?.grounded && (x.altitude > 0 || (x.leap?.from && !x.leap.up))) &&
     inArea(squares, gridSpace(ctx, x));
   /** The positioned creatures in a zone. */
   const inZone = (z: Zone): string[] => {
@@ -2414,12 +2414,28 @@ function run(
     const dice = Math.min(20, Math.floor(feet / 10));
     if (!dice) return;
     notes.push(message("move.falls", { name: c.name, feet }));
+    // "A creature that falls into water … can use its Reaction to make a DC 15 Strength (Athletics)
+    // or Dexterity (Acrobatics) check … any damage resulting from the fall is halved" (p. 182; ours).
+    let dives = false;
+    if (c.position && ctx.grid?.water?.(c.position, spaceOf(ctx, c)) && hasReaction(c)) {
+      const faller = encounterCombatant(e, c.id, ctx);
+      const question = message("decision.fall_into_water", { name: c.name, feet });
+      if (decide(decision("fall_into_water", faller, question, true))) {
+        c.used.reaction = true;
+        const bonus = (skill: "athletics" | "acrobatics", ability: Ability) =>
+          faller.skills[skill] ?? faller.ability_checks[ability];
+        const skill =
+          bonus("acrobatics", "dex") > bonus("athletics", "str") ? "acrobatics" : "athletics";
+        dives = checkRoll(c, { skill }, 15).success === true;
+      }
+    }
     rng.note?.({ kind: "because", by: c.id, dice: [], why: "Falling" });
     // Nobody's damage roll, even when someone's push made it fall.
     const pushing = damager;
     damager = null;
     let { total } = rollDamage([{ dice: `${dice}d6`, bonus: 0, type: "bludgeoning" }], { rng });
     damager = pushing;
+    if (dives) total = Math.floor(total / 2);
     const view = encounterCombatant(e, c.id, ctx);
     // Slow Fall (Monk, SRD p. 50; our addition): "take a Reaction when you fall to reduce any
     // damage you take from the fall by an amount equal to five times your Monk level".
@@ -2489,6 +2505,12 @@ function run(
     if (!rough || checkRoll(c, { skill: "acrobatics" }, 10).success) return;
     notes.push(message("move.lands_badly", { name: c.name }));
     applyTo(c, [{ type: "add_condition", condition: "prone" }]);
+  };
+  /** The end of a Long Jump, where it enters what covers the ground (Grease) only now. */
+  const touchDown = (c: EncounterCombatant): void => {
+    const before = zoneOccupants();
+    land(c);
+    zoneEntries(before);
   };
   /** How far apart the two can be before a grapple ends (SRD "Grappling", p. 182). */
   const grappleRange = (hold: EncounterEffect | undefined, by: EncounterCombatant): number =>
@@ -5844,6 +5866,8 @@ function run(
       // turn. The creature's movement doesn't provoke Opportunity Attacks" (SRD p. 51; ours).
       const carried = c.carries ? e.combatants.find((x) => x.id === c.carries) : undefined;
       if (carried?.position && !outOfFight(ctx, carried)) dragged.push(carried);
+      // Its readied move is taken now.
+      if (apart !== null) c.readied = null;
       const from = c.position;
       if ((action.to || action.path) && !from)
         fail(message("refusal.no_position_place", { name: c.name }));
@@ -5892,7 +5916,8 @@ function run(
       for (const [i, square] of path.entries()) {
         const at = { ...(c.position as GridPoint), altitude: c.altitude };
         if (!square.jump && c.leap?.from) {
-          land(c);
+          touchDown(c);
+          zonesBefore = zoneOccupants();
           if (outOfFight(ctx, c) || conditionsOf(ctx, c).has("prone")) {
             notes.push(message("move.stops", { name: c.name, x: at.x, y: at.y }));
             break;
@@ -5945,7 +5970,7 @@ function run(
       zoneMoveDamage(c, zoneSteps);
       for (const [x, steps] of dragSteps) zoneMoveDamage(x, steps);
       for (const x of dragged) notes.push(message("move.drags", { name: c.name, target: x.name }));
-      if (!action.onward && !c.leap?.up) land(c);
+      if (!action.onward && !c.leap?.up) touchDown(c);
       // Enemies whose reach it left can make an Opportunity Attack (not after Disengage).
       for (const x of reachOf.keys()) {
         if (leftReach.includes(x) && !c.disengaged && !x.used.reaction) {
@@ -6645,6 +6670,13 @@ function run(
             }),
           );
         }
+        // "you cast it as normal": its slot is this turn's one spell slot (p. 105).
+        const thisCast = {
+          level: spell.level,
+          slotted: c.character !== null && spell.level > 0,
+          quickened: false,
+        };
+        for (const why of castTurnRefusals(c.name, c.cast_this_turn, thisCast)) refuse(why);
         takeAction(c, "Ready");
         if (c.character !== null) {
           const ref = characterRef(ctx, c);
@@ -6655,6 +6687,8 @@ function run(
           const stopped = spellStopped(c, spell, spell.components);
           slotting.delete(c.id);
           if (stopped) castInVain(c, spell, spell.components);
+          const slotted = thisCast.slotted && stopped !== "countered";
+          c.cast_this_turn = afterCast(c.cast_this_turn, { ...thisCast, slotted });
           if (stopped === "countered") break;
           if (spell.level > 0) {
             play(
@@ -6674,6 +6708,7 @@ function run(
                 x.section === "actions" &&
                 (then.via === undefined || x.action === then.via),
             ) ?? fail(message("refusal.cant_cast_action", { name: c.name, spell: spell.name }));
+          c.cast_this_turn = afterCast(c.cast_this_turn, thisCast);
           spendDaily(c, line.action, line.action_per_day, line.action);
           spendDaily(c, `${line.action}#${line.spell}`, line.per_day, spell.name);
           if (line.recharge) c.expended.push(line.action);
@@ -8744,7 +8779,7 @@ export const canMove = (ctx: EncounterContext, c: EncounterCombatant, e: Encount
   (["walk", "climb", "fly", "swim"] as const).some((kind) => speedOf(ctx, c, e, kind) > 0);
 
 type Leap = NonNullable<EncounterCombatant["leap"]>;
-const GROUNDED: Leap = { run: 0, feet: 0, from: null, up: false };
+const GROUNDED: Leap = { run: 0, on_foot: 0, feet: 0, from: null, up: false };
 
 /**
  * Feet it can jump. SRD "Long Jump" (p. 184): "up to your Strength score if you move at least 10
@@ -8777,8 +8812,11 @@ function leapAfter(
   kind: SpeedKind,
 ): Leap {
   if (!to.jump) {
-    const walked = kind !== "fly" && !to.altitude;
-    return { ...GROUNDED, run: walked ? (leap.from ? 0 : leap.run) + 5 : 0 };
+    if (kind === "fly" || to.altitude) return GROUNDED;
+    const before = leap.from ? GROUNDED : leap;
+    const swims = kind === "swim" || (ctx.grid?.water?.(to, spaceOf(ctx, c)) ?? false);
+    const on_foot = kind === "walk" && !swims ? before.on_foot + 5 : 0;
+    return { ...GROUNDED, run: before.run + 5, on_foot };
   }
   const { name } = c;
   if (conditionsOf(ctx, c).has("prone")) fail(message("refusal.jump_prone", { name }));
@@ -8791,13 +8829,14 @@ function leapAfter(
   if (!goesOn && (height(from) > 0 || leap.from)) fail(message("refusal.jump_ground", { name }));
   const start = goesOn && leap.from ? leap.from : { x: from.x, y: from.y };
   const feet = (goesOn ? leap.feet : 0) + Math.max(5, height(to) - height(from));
-  const limit = jumpLimit(ctx, c, { run: leap.run, up });
+  const limit = jumpLimit(ctx, c, { run: up ? leap.on_foot : leap.run, up });
   if (feet > limit) fail(message("refusal.jump_far", { name, limit, up }));
+  if (!up && ctx.grid?.jumpBends?.(start, to, feet)) fail(message("refusal.jump_bends", { name }));
   // Where it jumped from is as high as it gets in a Long Jump.
   if (!up && (ctx.grid?.drop?.(to, start, spaceOf(ctx, c)) ?? 0) > 0) {
     fail(message("refusal.jump_high", { name, x: to.x, y: to.y }));
   }
-  return { run: leap.run, feet, from: start, up };
+  return { run: leap.run, on_foot: leap.on_foot, feet, from: start, up };
 }
 
 /** The creatures it takes along whose weight costs it: "1 extra foot" for each foot (p. 182). */

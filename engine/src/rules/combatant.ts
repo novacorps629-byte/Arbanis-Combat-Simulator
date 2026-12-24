@@ -186,6 +186,7 @@ export interface Decision {
     | "stroke_of_luck"
     | "peerless_aim"
     | "slow_fall"
+    | "fall_into_water"
     | "counterspell";
   /** Who decides. */
   readonly combatant: Combatant;

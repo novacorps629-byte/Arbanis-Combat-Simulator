@@ -215,6 +215,7 @@ export const MESSAGES_EN = {
   "refusal.jump_ground": "{name} has to jump from the ground",
   "refusal.jump_far": "{name} can jump {limit} feet {up, select, true {up} other {far}} from here",
   "refusal.jump_high": "The ground at {x},{y} is too high for {name} to land on",
+  "refusal.jump_bends": "{name} can't turn in the middle of a jump",
   "refusal.jump_drags": "{name} can't jump with someone in its grip",
   "refusal.not_grappling": "{name} isn't grappling {target}",
   "move.not_pushed": "Something is in the way: {target} isn't moved.",
@@ -861,6 +862,8 @@ export const MESSAGES_EN = {
     "{name} fails with {what} ({total} vs {target}). Turn the roll into a 20 (Stroke of Luck)?",
   "decision.peerless_aim":
     "{name} misses with {what} ({total} vs AC {target}). Hit instead (Peerless Aim)?",
+  "decision.fall_into_water":
+    "{name} falls {feet} feet into water. Use a Reaction for a DC 15 check to halve the damage?",
   "decision.slow_fall":
     "{name} takes {total} damage from a fall. Use a Reaction to take {less} less (Slow Fall)?",
   "decision.indomitable":

@@ -1,0 +1,20 @@
+{
+  "id": "careful-caster",
+  "name": "Careful caster",
+  "type": "profile",
+  "source": "the simulator",
+  "sayAs": ["careful caster"],
+  "priorities": { "control": 4, "protect": 2, "heal": 2, "survive": 4, "kill": 5 },
+  "focusFire": 0.6,
+  "target": ["most-dangerous"],
+  "aggression": 0.3,
+  "preferredRange": [25, 60],
+  "retreat": { "whenHpBelow": 0, "whenLeaderFalls": false },
+  "spending": 0.7,
+  "teamwork": 0.8,
+  "cunning": 0.8,
+  "rules": [
+    { "if": "before-fight", "do": "mage-armor", "strength": "always", "on": true },
+    { "if": "ally-down", "do": "heal", "strength": "always", "on": true }
+  ]
+}

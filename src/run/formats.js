@@ -205,6 +205,12 @@ export function checkMap(map) {
 
 // --- setups ---------------------------------------------------------------------------------
 
+/** A character made for this setup alone (heroes.js): what was asked for, and what came out. */
+const madeCharacter = group(
+  { class: id, level: number({ min: 1, max: 20, whole: true }), build: simple(isObject, 'a character build') },
+  { species: id, background: id, subclass: id, wants: listOf(id), gear: table(id, number({ min: 0, max: 1000, whole: true })) },
+);
+
 const setupFormat = group(
   {
     id,
@@ -238,6 +244,9 @@ const setupFormat = group(
     sayAs: listOf(text),
     limits: group({}, { maxRounds: number({ min: 1, max: 1000, whole: true }) }),
     options: group({}, { attackDowned: yesNo }),
+    // For a fight that was made from a request (quick.js): the words, and its own characters.
+    request: text,
+    characters: table(id, madeCharacter),
   },
 );
 
@@ -246,12 +255,24 @@ const spaceOf = (size = '') => ({ large: 2, huge: 3, gargantuan: 4 })[size.toLow
 
 /**
  * Checks a setup. `known` holds what it may name: `maps` and `profiles` by id, `sizes` (each
- * creature's and character's size, by id) and `items` (a set of ids).
+ * creature's and character's size, by id) and `items` (a set of ids). `readBuild`, when given,
+ * throws for a character build that can't be read.
  */
 export function checkSetup(setup, known) {
   const problems = [];
   setupFormat(setup, isObject(setup) ? '' : 'The setup', problems);
   if (problems.length) return problems;
+
+  const sizes = new Map(known.sizes);
+  for (const [name, { build }] of Object.entries(setup.characters ?? {})) {
+    if (sizes.has(name)) problems.push(`Its character "${name}" has the same id as another character or creature.`);
+    sizes.set(name, 'Medium');
+    try {
+      known.readBuild?.(build);
+    } catch (error) {
+      problems.push(`Its character "${name}" can't be read by the engine: ${error.message}`);
+    }
+  }
 
   const map = known.maps.get(setup.map);
   if (!map) problems.push(`There is no map called "${setup.map}".`);
@@ -271,14 +292,14 @@ export function checkSetup(setup, known) {
       const who = `${member.use} at ${member.at}`;
       profile(member.profile, who);
       profile(member.familiar?.profile, `the familiar of ${who}`);
-      if (!known.sizes.has(member.use)) {
+      if (!sizes.has(member.use)) {
         problems.push(`There is no creature or character called "${member.use}".`);
       }
       for (const item of Object.keys(member.carry ?? {})) {
         if (!known.items.has(item)) problems.push(`There is no item called "${item}", carried by ${who}.`);
       }
       const corner = squareAt(member.at);
-      const space = spaceOf(known.sizes.get(member.use));
+      const space = spaceOf(sizes.get(member.use));
       for (let x = corner.x; x < corner.x + space; x++) {
         for (let y = corner.y; y < corner.y + space; y++) {
           const spot = `${x},${y}`;

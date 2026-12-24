@@ -20,6 +20,7 @@ In the repository's folder:
 ```
 node bin/sim.js --help
 node bin/sim.js check
+node bin/sim.js coverage
 npm test
 npm run test:content
 npm run test:rules
@@ -27,9 +28,12 @@ npm run test:rules
 
 `node bin/sim.js check` checks every content file and says what is wrong in plain words. `npm test` runs the tests that don't need the rules engine, `npm run test:content` runs the ones for the content and `npm run test:rules` the ones for the rules, the log and the tactics, which do. All of them run on Windows and Linux for each pull request.
 
+`node bin/sim.js coverage` lists every spell and class feature of the SRD with one mark: works, simplified, no combat use or missing. Add `--json` for the same as data.
+
 ## Content
 
 - `content/srd` holds corrections to the engine's SRD data, as a list of changes in `patches.json`. The SRD creatures and spells themselves are in the engine.
+- `content/srd/coverage.json` is the coverage list, one line per spell or feature. Each "works" and "simplified" names the tests that prove it, by file and exact name, so `sim coverage` fails when such a test is renamed or skipped. After building a spell or feature, write its test and change its mark. `src/run/coverage.js` explains every field.
 - `content/arbanis` is Allen's material, in the engine's formats ([engine/docs/CONTENT.md](engine/docs/CONTENT.md)), written as JSON with one file per entry: `monsters/goblin.json`, `spells/...`, `characters/...`. The file has the same name as the `id` inside it.
 - `content/arbanis/characters` has Karzith, Thalion, Halvard and Ailsa (`ailsa-kit`) as builds: the choices made at each level. The engine works out every number from those, and `test/rules/party.rules.js` and `test/rules/witch.rules.js` compare them with the character sheets. `comparison-cleric`, `comparison-druid` and `comparison-wizard` are the three who take the witch's seat for comparison, and `test/rules/comparison.rules.js` checks their numbers, features and spells.
 - The witch is in `classes/witch.json` and `subclasses/seer.json`, from the build kit rules V4, up to level 3. Her familiar Crann is in `summons/crann.json`, and her brews are in `magic-items`. In a setup, `carry` gives a member its bottles, and `"familiar": { "at": "D8", "profile": "crann" }` says where Crann starts and how he fights. Both parts can be left out.

@@ -199,10 +199,8 @@ for (const [id, [count, more]] of Object.entries(TARGETS)) {
 // --- healing --------------------------------------------------------------------------------------
 
 /** What a healing spell rolls: its dice at its own level and two levels higher, plus the modifier. */
-for (const [id, dice, higher] of [
-  ['cure-wounds', '2d8', '2d8 + 4d8'], ['healing-word', '2d4', '2d4 + 4d4'], ['mass-healing-word', '2d4', '2d4 + 2d4'],
-]) {
-  test(`${id}: ${dice} plus the spellcasting modifier`, () => {
+function heals(title, id, dice, higher) {
+  test(title, () => {
     const state = scene([`${mage(20, id)} E5`, `${hero('fighter', 20)} E6`], ['ogre F5'], 'mage', (copy) => {
       copy.characters['fighter-20'].state.hp.current = 0;
       copy.characters['fighter-20'].state.conditions = ['unconscious', 'prone'];
@@ -219,6 +217,9 @@ for (const [id, dice, higher] of [
     }
   });
 }
+heals('Cure Wounds: 2d8 plus the spellcasting modifier', 'cure-wounds', '2d8', '2d8 + 4d8');
+heals('Healing Word: 2d4 plus the spellcasting modifier', 'healing-word', '2d4', '2d4 + 4d4');
+heals('Mass Healing Word: 2d4 plus the spellcasting modifier', 'mass-healing-word', '2d4', '2d4 + 2d4');
 
 // --- what else they do ----------------------------------------------------------------------------
 

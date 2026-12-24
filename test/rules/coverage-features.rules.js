@@ -521,3 +521,11 @@ test('Bonus Proficiencies and Evocation Savant: three more skills, and two more 
   const book = (level) => sheetOf(hero('wizard', level)).spellbook.length;
   assert.equal(book(3) - book(2), 4);
 });
+test('Armor of Shadows and Lessons of the First Ones: 13 + Dexterity without armor, and an Origin feat', () => {
+  const invocations = ['armor-of-shadows', 'lessons-of-the-first-ones'];
+  const [plain, both] = [['devils-sight', 'eldritch-mind'], invocations].map((wanted, i) => sheetOf(hero('warlock', 2, { name: `warlock-invocations-${i}`, wanted })));
+  const armor = (sheet) => sheet.armor_class.parts.map(({ source, value }) => [source, value]);
+  assert.deepEqual(armor(plain), [['Leather Armor', 11], ['Dex', 2]]);
+  assert.deepEqual(armor(both), [['Mage Armor', 13], ['Dex', 2]]);
+  assert.equal(both.feats.length, plain.feats.length + 1);
+});

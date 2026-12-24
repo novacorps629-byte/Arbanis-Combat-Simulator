@@ -215,6 +215,21 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         if (change) add({ type: 'move', who: id, ...places(change), feet: 0, cause: why });
       }
     },
+    reacts: ({ by, target, why }) => add({ type: 'reaction', who: by, moment: 'casts', used: why, target, label: `${why} at ${view(target).name}'s spell` }),
+    chance: ({ by, dice: rolled, total, why }) => add({ type: 'roll', who: by, cause: `${why}, a d100 for a Somatic spell`, dice: rolled, total }),
+    fizzles: ({ by, why }) => add({ type: 'spell-stopped', who: by, cause: why }),
+    teleports({ by, from, to }) {
+      placed.add(by);
+      const change = changes.find(({ type, id }) => type === 'moved' && id === by) ?? { from, to };
+      add({ type: 'move', who: by, ...places(change), feet: 0, cause });
+    },
+    batters: ({ by, dice: rolled, why, zone, section, d20, mode, bonus, total, hit, critical, ac }) =>
+      add({
+        type: 'attack-wall', who: by, zone, section, label: nameOf('zone', zone), with: why, dice: rolled,
+        mode: mode === 'normal' ? undefined : mode, d20, mods: settle([], d20, d20 + bonus).filter(({ value }) => value),
+        total, ac, hit, critical: critical || undefined,
+      }),
+    wall_hurt: ({ by, zone, section, dealt, left }) => add({ type: 'wall-damage', who: by, zone, section, label: nameOf('zone', zone), dealt, left }),
     because({ by, why }) {
       cause = why;
       // Coming down from the air is told before what it did.
@@ -332,6 +347,8 @@ function causeOf(action, nameOf) {
     case 'use_item': return nameOf('item', action.item);
     case 'strike': return nameOf('zone', action.zone);
     case 'move_zone': return `Move ${nameOf('zone', action.zone)}`;
+    case 'lift': return nameOf('spell', action.spell);
+    case 'batter': return action.attack;
     case 'wake': return 'Shake awake';
     case 'move': return action.drags ? 'Dragging' : 'Move';
     case 'move_mark': return `Move ${action.spell ?? 'the mark'}`;
@@ -373,7 +390,7 @@ function openingEvent(action, changes, nameOf) {
       ...(action.apart === undefined ? {} : { feet: action.feet, readied: true }),
     };
   }
-  if (['attack', 'effects', 'use', 'land', 'next_turn', 'remove', 'roll_initiative', 'start'].includes(type)) return null;
+  if (['attack', 'batter', 'effects', 'use', 'land', 'next_turn', 'remove', 'roll_initiative', 'start'].includes(type)) return null;
   return {
     type: 'action',
     who,

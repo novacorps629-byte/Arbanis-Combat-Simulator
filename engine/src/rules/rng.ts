@@ -102,6 +102,64 @@ export type RollNote =
       readonly dice: readonly [];
       readonly from: number;
       readonly to: number;
+    }
+  // Our additions, for the effects that many spells share.
+  /** `by` casts Counterspell at `target`. */
+  | {
+      readonly kind: "reacts";
+      readonly by: string;
+      readonly target: string;
+      readonly dice: readonly [];
+      readonly why: string;
+    }
+  /** A roll of a d100 that can make a spell fail (Slow). */
+  | {
+      readonly kind: "chance";
+      readonly by: string;
+      readonly dice: readonly number[];
+      readonly total: number;
+      readonly why: string;
+    }
+  /** `by` is somewhere else at once (Misty Step). */
+  | {
+      readonly kind: "teleports";
+      readonly by: string;
+      readonly dice: readonly [];
+      readonly from: { readonly x: number; readonly y: number };
+      readonly to: { readonly x: number; readonly y: number };
+    }
+  /** The spell that `by` is casting comes to nothing. */
+  | {
+      readonly kind: "fizzles";
+      readonly by: string;
+      readonly dice: readonly [];
+      readonly why: string;
+    }
+  /** What an attack did to a section of a wall. */
+  | {
+      readonly kind: "wall_hurt";
+      readonly by: string;
+      readonly dice: readonly [];
+      readonly zone: string;
+      readonly section: string;
+      readonly dealt: number;
+      readonly left: number;
+    }
+  /** An attack on a section of a wall. */
+  | {
+      readonly kind: "batters";
+      readonly by: string;
+      readonly dice: readonly number[];
+      readonly zone: string;
+      readonly section: string;
+      readonly why: string;
+      readonly d20: number;
+      readonly mode: RollMode;
+      readonly bonus: number;
+      readonly total: number;
+      readonly hit: boolean;
+      readonly critical: boolean;
+      readonly ac: number;
     };
 
 /** A wrapped `Rng`'s `note`: passed on to the one it wraps. */

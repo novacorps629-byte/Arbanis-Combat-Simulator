@@ -44,7 +44,9 @@ import {
   EncounterError,
   type EncounterResult,
   encounterCombatant,
+  extraAction,
   feetApart,
+  hasOwnAction,
   monsterDef,
   outOfFight,
   speedOf,
@@ -77,7 +79,12 @@ function dryRun(
   ctx: EncounterContext,
 ): { check: ActionCheck; result: EncounterResult["result"] } {
   try {
-    const r = applyEncounterAction(encounter, action, { ...ctx, rng: middle }, { events: false });
+    const r = applyEncounterAction(
+      encounter,
+      action,
+      { ...ctx, rng: middle, trial: true },
+      { events: false },
+    );
     // `force`: what the GM overrides (each `override.applied` note carries its reason).
     const overrides = r.messages
       .filter((m) => m.code === "override.applied")
@@ -494,6 +501,17 @@ export function combatantOptions(
       return { kind: "self", count: null, range: null, ids: [c.id], area: null };
     }
     const range = spellTargetRange(spell, view.level);
+    if (m?.counters) return { kind: "self", count: null, range: null, ids: [], area: null };
+    if (m?.revives) {
+      const dead = e.combatants
+        .filter((x) => x.id !== c.id && (x.defeated || outOfFight(ctx, x)))
+        .filter((x) => !behindTotalCover(x) && (feetApart(ctx, c, x) ?? 0) <= (range ?? 5));
+      return creature(
+        range,
+        dead.map((x) => x.id),
+        1,
+      );
+    }
     const count = m?.targets ?? m?.projectiles?.count ?? (m?.attack || m?.save ? 1 : null);
     return creature(range, candidates(range, { self: true }), count);
   };
@@ -861,7 +879,8 @@ export function combatantOptions(
     name: c.name,
     turn,
     economy: {
-      action: !c.used.action,
+      action: hasOwnAction(e, c),
+      extra_action: c.used.action || !hasOwnAction(e, c) ? [...extraAction(e, c)] : [],
       bonus_action: !c.used.bonus_action,
       reaction: !c.used.reaction,
       movement,

@@ -163,6 +163,11 @@ export const CombatantOptionsSchema = z
     turn: z.boolean(),
     /** What it hasn't spent yet (the action and Bonus Action are only usable on its turn). */
     economy: z.object({
+      /**
+       * Only for these, when its own action is spent and a spell gives it another (Haste): "attack",
+       * "dash", "disengage", "hide" and "utilize". Our addition.
+       */
+      extra_action: z.array(z.string()),
       action: z.boolean(),
       bonus_action: z.boolean(),
       reaction: z.boolean(),

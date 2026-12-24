@@ -953,6 +953,14 @@ export function applyAction(
       }
       break;
     }
+    case "revive": {
+      if (!s.dead) fail(message("refusal.character_not_dead"));
+      s.dead = false;
+      s.hp.current = Math.min(action.hp, p.hp.max);
+      if (s.hp.current >= p.hp.max) s.hp.current = null;
+      regainConsciousness(s, notes);
+      break;
+    }
     case "set_temp_hp": {
       const amount = Math.max(0, Math.floor(action.amount));
       if (action.replace || amount > s.hp.temp) s.hp.temp = amount;
@@ -1040,6 +1048,7 @@ export function applyAction(
       if (s.dead || current < 1) fail(message("refusal.you_need_least_hit_2"));
       endToggles(s, sheet, notes, message("why.rest"));
       s.lasting = [];
+      s.inventory = s.inventory.filter((i) => !i.expires);
       s.hp = { current: null, temp: 0 };
       s.hit_dice_spent = {};
       s.death_saves = { successes: 0, failures: 0 };
@@ -1288,7 +1297,11 @@ export function applyAction(
           }),
         );
       }
-      const same = !magic && s.inventory.find((i) => i.item === action.item && !i.equipped);
+      const same =
+        !magic &&
+        s.inventory.find(
+          (i) => i.item === action.item && !i.equipped && !i.expires === !action.expires,
+        );
       if (same) same.qty += qty;
       else {
         s.inventory.push({
@@ -1301,6 +1314,7 @@ export function applyAction(
           attuned: false,
           charges_spent: 0,
           notes: "",
+          ...(action.expires ? { expires: true } : {}),
         });
       }
       break;

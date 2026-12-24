@@ -15,7 +15,7 @@ const SETTINGS = {
   'multiattack.either': { value: 'same', isRight: (value) => ['same', 'mixed'].includes(value) },
   // D36: whether the Goblin Boss chooses to redirect an attack before its roll, or once it hits.
   'redirect.timing': { value: 'before_roll', isRight: (value) => ['before_roll', 'after_hit'].includes(value) },
-  // Q30: whether the tactics can tell roughly how dangerous an enemy is by looking at it.
+  // D38: whether the tactics can tell roughly how dangerous an enemy is by looking at it.
   'tactics.looks': { value: 'rough', isRight: (value) => ['rough', 'nothing'].includes(value) },
 };
 

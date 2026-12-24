@@ -8,14 +8,14 @@
 //     monsters/<id>.json          one folder per kind of entry: monsters, spells, feats...
 //     characters/<id>.json        character builds
 //   content/maps/      maps, with their pictures beside them
-//   setups/, profiles/
+//   setups/, profiles/   a setup is one fight, or with "type": "day" several with rests between
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CONDITIONS, DEEDS, TARGETS } from '../ai/profile.js';
 import { checkCreature } from './creatures.js';
-import { checkMap, checkProfile, checkSetup, ID, show } from './formats.js';
+import { checkDay, checkMap, checkProfile, checkSetup, ID, show } from './formats.js';
 
 const HOME = fileURLToPath(new URL('../../', import.meta.url));
 const PACKS = ['srd', 'arbanis'];
@@ -36,7 +36,7 @@ export async function loadEngine() {
 
 /**
  * Loads all the content in a folder (this repository, unless told otherwise).
- * @returns {Promise<{ catalog: object, maps: Map, setups: Map, profiles: Map, characters: Map,
+ * @returns {Promise<{ catalog: object, maps: Map, setups: Map, days: Map, profiles: Map, characters: Map,
  *   problems: { file: string, message: string }[] }>} `catalog` holds the engine's SRD with our
  *   packs on top. When a pack has problems it is left out, so check `problems` first.
  */
@@ -168,11 +168,11 @@ export async function loadContent(root = HOME) {
     /\.(png|jpe?g|webp)$/i,
   );
   const deeds = featureIds(catalog);
-  const profiles = readFolder('profiles', (data) => checkProfile(data, {
+  const profiles = readFolder('profiles', (data) => [...tooEarly(data, catalog), ...checkProfile(data, {
     isTarget: (word) => word in TARGETS || Boolean(engine.lookup(catalog.monsters, word)) || characterFiles.has(word),
     isCondition: (word) => word in CONDITIONS,
     isDeed: (word) => word in DEEDS || Boolean(engine.lookup(catalog.spells, word)) || deeds.has(word),
-  }));
+  })]);
 
   // A file with a mistake in it is still there, so naming it isn't a second mistake.
   const sizes = new Map(Object.values(catalog.monsters).map(({ id, size }) => [id, size]));
@@ -191,12 +191,19 @@ export async function loadContent(root = HOME) {
     if (itemTables.includes(tableName)) items.add(id);
   }
   const brokenMaps = [...maps].filter(([, { isGood }]) => !isGood).map(([id]) => id);
-  const setups = readFolder('setups', (data) => {
+  const saved = readFolder('setups', (data) => {
+    if (data?.type === 'day') return []; // Checked below, once every fight is known.
     // The map's own mistakes come first: nothing on it can be checked until they are fixed.
     if (brokenMaps.includes(data?.map)) return [`Its map, "${data.map}", has mistakes that need fixing first.`];
     return checkSetup(data, { maps: goodOnes(maps), profiles, sizes, items });
   });
-  for (const found of [setups, profiles]) {
+  const [setups, days] = [false, true].map((isDay) => new Map([...saved].filter(([, { data }]) => (data?.type === 'day') === isDay)));
+  for (const found of days.values()) {
+    const messages = checkDay(found.data, { setups: goodOnes(setups), characters: characterFiles });
+    for (const message of messages) report(found.file, message);
+    found.isGood &&= messages.length === 0;
+  }
+  for (const found of [saved, profiles]) {
     const spoken = new Map();
     for (const { file, data, isGood } of found.values()) {
       if (!isGood) continue;
@@ -212,10 +219,19 @@ export async function loadContent(root = HOME) {
     catalog,
     maps: goodOnes(maps),
     setups: goodOnes(setups),
+    days: goodOnes(days),
     profiles: goodOnes(profiles),
     characters: goodOnes(characterFiles),
     problems,
   };
+}
+
+/** Rules for before a fight that aren't about a spell that lasts for hours. */
+function tooEarly({ rules } = {}, { spells }) {
+  if (!Array.isArray(rules)) return [];
+  return rules
+    .filter((rule) => rule?.if === 'before-fight' && !spells[rule.do]?.mechanics?.lasts)
+    .map((rule) => `"${rule.do}" can't be done before a fight. Only spells that last for hours can, such as "mage-armor".`);
 }
 
 /** The ids of everything characters can do with their class, species or feats. */

@@ -1,6 +1,6 @@
 # Arbanis Combat Simulator
 
-Runs Dungeons & Dragons fights on a grid under the 2024 rules (SRD 5.2.1). It is being built in pieces and can't run your fights yet. So far it has the project layout, the seeded dice, the rules engine it is built on, the creatures and maps for the first fights with a command that checks them, the grid (walls, doors, height, light and smoke), turns, attacks and damage with a log that explains every roll, movement with Opportunity Attacks, saves, conditions, Concentration and Reactions, and tactics that choose what every creature does.
+Runs Dungeons & Dragons fights on a grid under the 2024 rules (SRD 5.2.1). It plays saved fights and whole days hundreds of times, keeps every roll, and answers questions about what happened. It is being built in pieces, and looking ahead before choosing (P12) isn't in it yet.
 
 ## Install
 
@@ -19,19 +19,53 @@ In the repository's folder:
 
 ```
 node bin/sim.js --help
+node bin/sim.js run the-crowd
 node bin/sim.js check
 npm test
 npm run test:content
 npm run test:rules
 ```
 
-`node bin/sim.js check` checks every content file and says what is wrong in plain words. `npm test` runs the tests that don't need the rules engine, `npm run test:content` runs the ones for the content and `npm run test:rules` the ones for the rules, the log and the tactics, which do. All of them run on Windows and Linux for each pull request.
+`node bin/sim.js check` checks every content file and says what is wrong in plain words. `npm test` runs the tests that don't need the rules engine, `npm run test:content` runs the ones for the content and `npm run test:rules` the ones for the rules, the log, the tactics and whole batches, which do. All of them run on Windows and Linux for each pull request.
+
+## Playing fights and asking about them
+
+Each command first says one sentence that can be read aloud, then the details. Add `--json` for the same as data. `sim` here stands for `node bin/sim.js`.
+
+| Command | What it does |
+| --- | --- |
+| `sim list setups` | The saved fights and days. Also `creatures`, `spells`, `profiles`, `maps` and `results` |
+| `sim run the-crowd --fights 1000 --seed 7` | Plays a fight many times: 100 times with seed 1 unless told otherwise |
+| `sim day the-long-day --fights 1000` | Plays a day, with its Short Rests |
+| `sim replay latest --fight 12` | The readable log of one fight or day |
+| `sim ask latest` | The result again, and what can be asked about it with `--about` |
+| `sim ask latest --about damage --who halvard` | One question, here for one creature |
+| `sim ask latest --count second-wind --where changed-result` | Counts the uses of an ability, or events of a kind such as `attack` |
+| `sim compare <result> <result>` | Which was won more often, and whether that could be chance |
+
+A fight, day or result can be called by its name, its id or the words in its `sayAs`: `sim run "fight one"`. `latest` is the newest result.
+
+`run` and `day` can change things for one time. The saved files stay as they are, and the first sentence says what was changed. Each can be used more than once:
+
+- `--set halvard.profile=eager-raiders` gives someone other tactics. The first part can be a creature (`tough-1`), every creature of a kind (`tough`) or a side (`enemies`)
+- `--set halvard.aggression=0.9` changes one part of the tactics: a dial, a priority such as `kill`, `target`, `preferredRange` (written `5-30`), `retreat.whenHpBelow`, or `heal-first=off`
+- `--set halvard.at=C5`, `--set tough.use=bandit` and `--set halvard.carry.potion-of-healing=2` change where someone starts, who they are and what they carry. A newcomer has its own tactics and gear: `--set ailsa-kit.use=comparison-wizard`
+- `--set limits.maxRounds=10` changes a setting of `src/rules/settings.js`, and `--set map=old-barn` the map
+- `--add enemies:tough@Q6` adds someone, and `--without P3` leaves out whoever starts there
+
+`--where` takes `changed-result`, or a name and a value: `round=1`, `who=halvard`, `target=enemies`, `won=no`, `fight=12`, or anything in the event such as `hit=true`. `--part 3` asks about one part of a day.
+
+Results are saved in `results`, which isn't part of the repository. Each has `summary.json` with the totals, the seed, the tactics and the rules versions, and `events.jsonl.gz` with every event of every fight. The same seed gives the same files, byte for byte, on any number of cores (`--cores`).
+
+`src/run/tally.js` says exactly how a lost turn, an empty turn, a miss that someone caused and a changed result are counted. `src/rules/rest.js` says what happens in a rest. In a day the party stops at the first fight it doesn't win, and the dead stay behind. Between fights a familiar is called back unhurt, but what it has cast stays spent.
+
+The saved fights have Ailsa with 2 Healing Draughts and 1 Smoke Pot. The long day without Draughts is `sim day the-long-day --set ailsa-kit.carry.healing-draught=0 --set ailsa-kit.carry.sleep-dust=1 --set ailsa-kit.carry.vigor-broth=1`.
 
 ## Content
 
 - `content/srd` holds corrections to the engine's SRD data, as a list of changes in `patches.json`. The SRD creatures and spells themselves are in the engine.
 - `content/arbanis` is Allen's material, in the engine's formats ([engine/docs/CONTENT.md](engine/docs/CONTENT.md)), written as JSON with one file per entry: `monsters/goblin.json`, `spells/...`, `characters/...`. The file has the same name as the `id` inside it.
-- `content/arbanis/characters` has Karzith, Thalion, Halvard and Ailsa (`ailsa-kit`) as builds: the choices made at each level. The engine works out every number from those, and `test/rules/party.rules.js` and `test/rules/witch.rules.js` compare them with the character sheets.
+- `content/arbanis/characters` has Karzith, Thalion, Halvard and Ailsa (`ailsa-kit`) as builds: the choices made at each level. The engine works out every number from those, and `test/rules/party.rules.js` and `test/rules/witch.rules.js` compare them with the character sheets. `comparison-cleric`, `comparison-druid` and `comparison-wizard` are the three who take the witch's seat for comparison, and `test/rules/comparison.rules.js` checks their numbers, features and spells.
 - The witch is in `classes/witch.json` and `subclasses/seer.json`, from the build kit rules V4, up to level 3. Her familiar Crann is in `summons/crann.json`, and her brews are in `magic-items`. In a setup, `carry` gives a member its bottles, and `"familiar": { "at": "D8", "profile": "crann" }` says where Crann starts and how he fights. Both parts can be left out.
 - `content/maps`, `setups` and `profiles` hold maps, saved fights and tactics profiles, in the Build Plan's formats. `src/run/formats.js` has the exact rules.
 - The version in each `pack.json` is the rules version of everything in that folder. Raise it whenever a number or a wording changes.
@@ -72,6 +106,8 @@ The settings, with the rulings they come from, are in `src/rules/settings.js`.
 
 Everything is scored in one unit, the harm a creature would still do in the fight (`src/ai/score.js`). Hitting, healing, holding someone still and staying out of danger can then be compared. Nothing is tried out with dice, and only the few best places to stand are looked at closely.
 
+A profile's rules can also cast a spell that lasts for hours, such as Mage Armor, with `"if": "before-fight"`. `createFight` casts it before Initiative and takes the slot.
+
 A profile says how a creature likes to fight. Name one in a setup for a side or for one member. These are ready in `profiles`:
 
 | Profile | How it fights |
@@ -82,8 +118,10 @@ A profile says how a creature likes to fight. Name one in a setup for a side or 
 | `cowardly-raiders` | Keep away, and run off the map when badly hurt or when their leader falls |
 | `cunning-mastermind` | Goes for spellcasters and the most dangerous, and uses its best spells |
 | `eager-raiders` | Charge the nearest and gang up |
+| `veteran-duelist`, `raging-berserker`, `walking-armor`, `hit-and-run-goblins`, `road-ambushers`, `road-toughs` | The enemies of the playtest fights |
 | `careful-party`, `careful-halvard`, `careful-thalion`, `careful-karzith`, `careful-ailsa` | The party, as the tactics notes say |
 | `crann` | Goes for whoever is under a witch's curse. Crann has it unless a setup says otherwise |
+| `careful-comparison-cleric`, `careful-comparison-druid`, `careful-comparison-wizard` | The three comparison characters, with careful play like the witch's |
 
 A profile can leave settings out. The words that `target` and `rules` may use are in `src/ai/profile.js`, and `sim check` names any it doesn't know. `ruthless: true` lets a creature attack someone who is already down.
 

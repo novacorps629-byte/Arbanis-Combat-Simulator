@@ -480,6 +480,11 @@ export const FeatureActionSchema = z.strictObject({
     })
     .nullable()
     .default(null),
+  /**
+   * Hit Points divided among Bloodied creatures in range, this many for each class level, each
+   * restored to no more than half its maximum (Preserve Life; our addition).
+   */
+  shares: z.strictObject({ per_level: z.int().min(1) }).optional(),
   /** One additional action this turn (Action Surge), not the Magic action. */
   extra_action: z.boolean().default(false),
   /** Standard actions it takes along (Patient Defense: Disengage and Dodge). */
@@ -552,7 +557,11 @@ export const FeatureActionSchema = z.strictObject({
   fate: z.string().optional(),
   /** How far its target can be, in feet (checked with positions). */
   range: z.int().min(0).nullable().default(null),
-  /** The area its save falls on, starting at its user (Breath Weapon; our addition). */
+  /**
+   * The area its save falls on, starting at its user (Breath Weapon; our addition), or for a
+   * Sphere centered on a point within `range` (Land's Aid). There its user picks who is affected
+   * (`unaffected`), and `heal` is for one creature in it (`target`), if any.
+   */
   area: z.lazy(() => SpellAreaSchema).optional(),
   /** It affects several creatures at once (`targets`), of these creature types if any. */
   many: z.boolean().default(false),
@@ -1269,6 +1278,8 @@ export const SpellMechanicsSchema = z
         ignores_cover: z.boolean().optional(),
         /** Creatures of these sizes have Advantage (Ensnaring Strike; our addition). */
         advantage_sizes: z.array(z.string()).optional(),
+        /** Creatures of these types have Disadvantage (Shatter: Constructs; our addition). */
+        disadvantage_types: z.array(z.string()).optional(),
         /** Creatures that don't sleep, or can't be exhausted, succeed (Sleep; our addition). */
         sleepless_succeed: z.boolean().optional(),
         /** Creatures in the air aren't in the area (Entangle; our addition). */
@@ -1374,6 +1385,24 @@ export const SpellMechanicsSchema = z
       .optional(),
     /** It ends, with its Concentration, once it holds nobody (Ensnaring Strike; our addition). */
     ends_when_free: z.boolean().optional(),
+    /**
+     * What it changes on a character for hours: through fights and Short Rests, until a Long Rest
+     * (our addition). `unarmored_ac`: its base AC plus Dexterity while it wears no armor (Mage
+     * Armor). `hit_points`: added to its maximum and its current Hit Points, with `upcast` more
+     * for each slot level above the spell's (Aid).
+     */
+    lasts: z
+      .strictObject({
+        unarmored_ac: z.int().min(10).optional(),
+        hit_points: z.int().min(1).optional(),
+        upcast: z.int().min(0).optional(),
+      })
+      .optional(),
+    /**
+     * Cast as a Reaction once an attack is known to hit its caster: this much AC until the start
+     * of the caster's next turn, against that attack too (Shield; our addition).
+     */
+    shields: z.int().min(1).optional(),
     /** Only creatures of these types can be chosen (Hold Person: Humanoids; our addition). */
     only_types: z.array(z.string()).optional(),
     /** Ends one of these conditions, picked with `condition` (Lesser Restoration; our addition). */
@@ -1488,6 +1517,8 @@ export const SpellMechanicsSchema = z
         obscures: z.enum(["light", "heavy", "darkness"]).optional(),
         /** Other creatures' Speed is halved in it (Spirit Guardians). */
         speed_halved: z.boolean().default(false),
+        /** Its caster can take a Magic action to move it this many feet (Moonbeam; our addition). */
+        moves: z.int().min(5).optional(),
       })
       .nullable()
       .default(null),

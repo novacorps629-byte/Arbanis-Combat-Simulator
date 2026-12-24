@@ -177,6 +177,19 @@ export function encounterEvents(
   const [mods0, mods1] = [modified(before), modified(after)];
   for (const [k, m] of mods1) if (!mods0.has(k)) events.push({ type: "modifier_added", ...m });
   for (const [k, m] of mods0) if (!mods1.has(k)) events.push({ type: "modifier_ended", ...m });
+  // Spells that last for hours are kept with the character (Mage Armor, Aid).
+  for (const c of after.combatants) {
+    const state = c.character === null ? undefined : statesAfter[c.character];
+    if (!state) continue;
+    const labels = (list: CharacterState["lasting"] | undefined) =>
+      (list ?? []).map((x) => lookup(catalog.spells, x.spell)?.name ?? x.spell);
+    const old = labels(charactersBefore[c.character as string]?.state.lasting);
+    const now = labels(state.lasting);
+    for (const label of now)
+      if (!old.includes(label)) events.push({ type: "modifier_added", target: c.id, label });
+    for (const label of old)
+      if (!now.includes(label)) events.push({ type: "modifier_ended", target: c.id, label });
+  }
   const zones0 = new Map(before.zones.map((z) => [z.id, z]));
   const zones1 = new Set(after.zones.map((z) => z.id));
   for (const z of after.zones) {

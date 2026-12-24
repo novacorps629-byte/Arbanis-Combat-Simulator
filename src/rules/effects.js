@@ -108,10 +108,13 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via }) {
   const above = Math.max(0, level - spell.level);
   const cantrip = spell.level === 0 && m.cantrip_scaling ? 1 + [5, 11, 17].filter((at) => view.level >= at).length : 1;
 
+  // Potent Cantrip: a cantrip that misses, or is saved against, still does half its damage.
+  const potent = spell.level === 0 && view.rules.includes('potent_cantrip');
   const damage = damageOf(m.damage.map((part) => ({ ...part, bonus: part.bonus + (part.add_modifier ? casting.modifier ?? 0 : 0) })));
   if (m.cantrip_scaling === 'dice') damage.dice *= cantrip;
   for (const part of m.upcast?.damage ?? []) damage.dice += above * average(part.dice).dice;
-  const heal = m.heal && average(m.heal.dice).dice + above * average(m.upcast?.heal).dice + (m.heal.add_modifier ? casting.modifier ?? 0 : 0);
+  const disciple = level > 0 && view.rules.includes('disciple_of_life') ? 2 + level : 0;
+  const heal = m.heal && average(m.heal.dice).dice + above * average(m.upcast?.heal).dice + (m.heal.add_modifier ? casting.modifier ?? 0 : 0) + disciple;
   const mark = m.mark && average(m.mark.dice).dice;
   const works = damage.dice + damage.flat > 0 || heal || mark || m.conditions.length || m.modifiers?.length || m.zone || m.on_hit.length || m.on_failed_save.length || m.projectiles;
   if (!works) return null;
@@ -120,8 +123,8 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via }) {
   const feet = Number(/^(\d+)/.exec(spell.range)?.[1]) || (spell.range === 'Touch' ? 5 : 0);
   return {
     roll: m.attack ? 'attack' : m.save ? 'save' : 'none',
-    ...(m.attack ? { bonus: casting.attack_bonus ?? 0, critical: 20, melee: m.attack === 'melee' } : {}),
-    ...(m.save ? { ability: m.save.ability, dc: casting.save_dc ?? 10, half: m.save.on_success === 'half' } : {}),
+    ...(m.attack ? { bonus: casting.attack_bonus ?? 0, critical: 20, melee: m.attack === 'melee', ...(potent ? { onMiss: (damage.dice + damage.flat) / 2 } : {}) } : {}),
+    ...(m.save ? { ability: m.save.ability, dc: casting.save_dc ?? 10, half: potent || m.save.on_success === 'half' } : {}),
     range: feet,
     damage,
     level,
@@ -143,6 +146,8 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via }) {
 function featureEffect(state, me, { feature }) {
   const f = sheetOf(state, me.character).actions.find(({ key }) => key === feature);
   if (!f) return null;
+  // The options for these say what they do themselves, with whom they are for (more-options.js).
+  if (f.shares || f.area?.shape === 'sphere') return null;
   // A spell without its slot, such as the Ranger's free Hunter's Mark.
   if (f.cast) {
     const spell = spellEffect(state, me, { spell: f.cast.spell });
@@ -184,14 +189,7 @@ export const cursersOf = (state, id) => {
 };
 
 /** The kind of creature it is, as anyone can see: "humanoid", "undead". */
-export const kindOf = (state, id) => {
-  const { catalog } = around(state);
-  const c = memberOf(state, id);
-  const type = c.monster === null
-    ? catalog.species[state.characters[c.character].build.species_id]?.creature_type
-    : monsterOf(state, c).creature_type;
-  return (type ?? 'Humanoid').toLowerCase();
-};
+export const kindOf = (state, id) => engine.creatureTypeOf(context(state), memberOf(state, id)).toLowerCase();
 
 /**
  * What a creature could do with the action, Bonus Action and attacks it has left, wherever it

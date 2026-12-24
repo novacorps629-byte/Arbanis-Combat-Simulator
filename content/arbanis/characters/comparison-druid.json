@@ -1,0 +1,102 @@
+{
+  "version": 2,
+  "name": "Comparison Druid",
+  "alignment": null,
+  "class_id": "druid",
+  "species_id": "human",
+  "background_id": "sage",
+  "ability_method": "roll",
+  "rolled_pool": [
+    9,
+    12,
+    13,
+    11,
+    15,
+    11
+  ],
+  "base_scores": {
+    "str": 9,
+    "dex": 12,
+    "con": 13,
+    "int": 11,
+    "wis": 15,
+    "cha": 11
+  },
+  "background_bonus": {
+    "con": 1,
+    "wis": 2
+  },
+  "choices": {
+    "creation#languages": [
+      "dwarvish",
+      "elvish"
+    ],
+    "class:druid#skills": [
+      "insight",
+      "nature"
+    ],
+    "class:druid#primal_order": [
+      "magician"
+    ],
+    "class:druid#primal_order=magician#cantrip": [
+      "thorn-whip"
+    ],
+    "class:druid#cantrips": [
+      "guidance",
+      "starry-wisp"
+    ],
+    "class:druid#prepared": [
+      "cure-wounds",
+      "entangle",
+      "faerie-fire",
+      "goodberry",
+      "healing-word",
+      "moonbeam"
+    ],
+    "class:druid:3#subclass": [
+      "circle-of-the-land"
+    ],
+    "subclass:circle-of-the-land:3#land": [
+      "polar"
+    ],
+    "class:druid#equipment": [
+      "comparison-druid"
+    ],
+    "species:human#size": [
+      "medium"
+    ],
+    "species:human#skillful": [
+      "perception"
+    ],
+    "species:human#versatile": [
+      "tough"
+    ],
+    "feat:magic-initiate@background:sage#spellcasting_ability": [
+      "wis"
+    ],
+    "feat:magic-initiate@background:sage#cantrips": [
+      "light",
+      "mage-hand"
+    ],
+    "feat:magic-initiate@background:sage#spell": [
+      "detect-magic"
+    ],
+    "background:sage#equipment": [
+      "b"
+    ]
+  },
+  "levels": [
+    {
+      "class_id": "druid",
+      "hp": 5
+    },
+    {
+      "class_id": "druid",
+      "hp": 5
+    }
+  ],
+  "packs": [
+    "srd-corrections",
+    "arbanis"
+  ]
+}

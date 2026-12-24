@@ -174,6 +174,20 @@ test("a grapple made with an Unarmed Strike ends beyond 5 feet, whatever the gra
 
 // --- what the SRD leaves open ------------------------------------------------------------------------
 
+test('D67: Thorn Whip pulls someone up onto higher ground, and a push still stops there', () => {
+  const map = { ...content.maps.get('open-field-20x12'), id: 'ridge', squares: { raised: { D3: 5, E3: 5, F3: 5 } } };
+  const from = { ...content, maps: new Map([...content.maps, ['ridge', map]]) };
+  const on = (left, right, who, grid = {}) => onTurnOf(fight(left, right, { map: 'ridge', from, changes: grid }), who, () => {}, from);
+  const whipped = (grid) => {
+    const state = on(['ailsa-kit D3'], ['bandit G3'], 'ailsa-kit', grid);
+    return at(applyOption(withDiceIn(from, state, [20, 19]), legalOptions(state).find((o) => o.action.spell === 'thorn-whip')).state, 'bandit');
+  };
+  assert.equal(whipped(), 'E3');
+  assert.equal(whipped({ 'pull.uphill': 'blocked' }), 'G3');
+  const pushes = on(['bandit H3'], ['zombie G3'], 'bandit');
+  assert.equal(at(applyOption(withDiceIn(from, pushes, [20, 1]), pick(pushes, 'attack:push:zombie')).state, 'zombie'), 'G3');
+});
+
 test('Q43: a Dash with a Fly Speed gives that much extra movement of any kind, or only for flying', () => {
   const goes = (changes) => {
     const state = take(onTurnOf(fight(['hawk C3'], ['zombie K9'], { changes }), 'hawk'), 'action:dash:fly').state;

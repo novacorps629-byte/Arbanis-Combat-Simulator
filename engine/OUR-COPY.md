@@ -232,7 +232,7 @@ These are in `src/services/encounter.ts`, `src/services/lifetimes.ts`, `src/rule
 - A push or pull through the air goes over low furniture, as flying does.
 - Whoever falls Prone in the middle of a move stops there, with the movement it has left (p. 186).
 - A grapple made with an Unarmed Strike has a range of 5 feet, whatever the grappler's weapons reach (pp. 182 and 190). An effect can say so with the new field `range`.
-- Two settings for what the SRD leaves open: `dash` (whether a Dash with a Fly, Climb or Swim Speed adds to every kind of movement or only to its own), and the grid can now tell a pull from a push (`pushBlocked`).
+- Two settings for what the SRD leaves open: `dash` (whether a Dash with a Fly, Climb or Swim Speed adds to every kind of movement or only to its own), and the grid can now tell a pull, which goes uphill (D67), from a push, which does not (`pushBlocked`).
 
 These are in `src/services/encounter.ts`, `src/models/encounter.ts` and `src/rules/grid.ts`. `schemas/` is regenerated. The tests are in `test/rules/p05-corrections.rules.js`, outside the engine.
 

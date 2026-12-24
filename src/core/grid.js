@@ -19,7 +19,7 @@ const CHOICES = {
   'barriers.cover': ['half', 'none', 'three-quarters'], // Q16
   'barriers.flyOver': ['10-feet', 'never'], // D34: how high up a creature passes over furniture
   'push.uphill': ['blocked', 'moved'], // D33: a push stops where the ground rises, or goes up it
-  'pull.uphill': ['blocked', 'moved'], // Q45: the same for a pull, such as Thorn Whip's
+  'pull.uphill': ['moved', 'blocked'], // D67: a pull, such as Thorn Whip's, does bring someone up
 };
 
 /** The settings in full: the suggested answers, with any changes given. */

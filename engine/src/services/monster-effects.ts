@@ -1,0 +1,746 @@
+/**
+ * What monsters' special abilities do (P31, our addition; `MonsterEffectSchema`): what a hit or a
+ * failed save leaves on a creature, where it is meanwhile (swallowed, attached), how it ends, and
+ * what follows from the damage of a turn (letting out what it swallowed, a Hydra's heads, a Troll's
+ * limbs). `monsterEffects` gets the encounter's own tools from `applyEncounterAction`.
+ */
+
+import { lookup } from "../content/catalog";
+import type { ABILITIES, Modifier, MonsterEffect, MonsterTargets } from "../models/content";
+import type {
+  EffectEnd,
+  Encounter,
+  EncounterCombatant,
+  EncounterEffect,
+  SpellMark,
+} from "../models/encounter";
+import type { Message } from "../models/messages";
+import type { PlayAction } from "../models/state";
+import { type Combatant, type Decide, rollSavingThrow, type SaveResult } from "../rules/combatant";
+import { type DamagePart, rollDamage } from "../rules/damage";
+import { roll } from "../rules/dice";
+import type { AirPoint } from "../rules/grid";
+import { message } from "../rules/messages";
+import type { Rng } from "../rules/rng";
+import type { AttackLine } from "../rules/sheet";
+import type { EncounterContext } from "./encounter";
+
+type C = EncounterCombatant;
+
+const SIZES = ["tiny", "small", "medium", "large", "huge", "gargantuan"];
+/** Rounds in a minute, ten, an hour and a day. */
+const ROUNDS: Record<string, number> = { minute: 10, ten_minutes: 100, hour: 600, day: 14_400 };
+
+/** The effect that keeps two creatures in one place (Swallow, a stirge's bite), if one does. */
+export const placeOf = (e: Encounter, a: string, b: string): EncounterEffect | undefined =>
+  e.effects.find(
+    (x) => x.place && ((x.target === a && x.source === b) || (x.target === b && x.source === a)),
+  );
+
+/** Whose insides a creature is in, when others can't reach it there. */
+export const insideOf = (e: Encounter, id: string): string | null =>
+  e.effects.find((x) => x.target === id && x.place === "inside")?.source ?? null;
+
+/**
+ * Whether the two can't reach each other at all: one is inside something that the other isn't in
+ * (Total Cover), or on another plane.
+ */
+export function swallowedApart(e: Encounter, a: string, b: string): boolean {
+  const away = (id: string) => e.combatants.find((x) => x.id === id)?.ethereal === true;
+  if (away(a) !== away(b)) return true;
+  const [x, y] = [insideOf(e, a), insideOf(e, b)];
+  return x !== y && x !== b && y !== a;
+}
+
+/** Whether a creature hangs on to another one, whose space it shares. */
+export const attachedTo = (e: Encounter, id: string): string | null =>
+  e.effects.find((x) => x.source === id && x.place === "attached")?.target ?? null;
+
+/** The creatures of an ability (by name) that a creature holds. */
+export const heldBy = (e: Encounter, id: string, label: string): EncounterEffect[] =>
+  e.effects.filter((x) => x.source === id && x.label === label && !x.tied_to);
+
+/** Feet a creature has just moved straight toward another, by the squares it went over. */
+export function chargedFeet(
+  run: readonly { x: number; y: number }[],
+  size: number,
+  target: { x: number; y: number },
+  targetSize: number,
+): number {
+  const end = run[run.length - 1];
+  if (!end || run.length < 2) return 0;
+  const middle = (p: { x: number; y: number }, n: number) => ({ x: p.x + n / 2, y: p.y + n / 2 });
+  const [at, to] = [middle(end, size), middle(target, targetSize)];
+  let best = 0;
+  for (let i = run.length - 2; i >= 0; i--) {
+    const from = middle(run[i] as { x: number; y: number }, size);
+    const [dx, dy] = [to.x - from.x, to.y - from.y];
+    const long = Math.hypot(dx, dy);
+    if (!long) break;
+    const off = (p: { x: number; y: number }) =>
+      Math.abs(dx * (p.y - from.y) - dy * (p.x - from.x)) / long;
+    // Every square it went over lies on the line to the target, as near as squares allow, and it
+    // got nearer with each.
+    const passed = run.slice(i, -1).map((p) => middle(p, size));
+    const wide = Math.max(0.75, (size + targetSize) / 4);
+    if (off(at) > wide || passed.some((p) => off(p) > 0.75)) break;
+    const far = (p: { x: number; y: number }) =>
+      Math.max(Math.abs(to.x - p.x), Math.abs(to.y - p.y));
+    if (far(from) <= far(middle(run[i + 1] as { x: number; y: number }, size))) break;
+    best = (run.length - 1 - i) * 5;
+  }
+  return best;
+}
+
+export interface MonsterTools {
+  readonly e: Encounter;
+  readonly ctx: EncounterContext;
+  readonly rng: Rng;
+  readonly decide: Decide;
+  readonly notes: Message[];
+  find(id: string): C;
+  current(): C | null | undefined;
+  view(id: string): Combatant;
+  sizeOf(c: C): string;
+  typesOf(c: C): readonly string[];
+  spaceOf(c: C): number;
+  conditionsOf(c: C): Set<string>;
+  outOfFight(c: C): boolean;
+  canSee(a: C, b: C): boolean;
+  seesSpace(a: C, b: C): boolean;
+  feetApart(a: C, b: C): number | null;
+  applyTo(c: C, actions: readonly PlayAction[]): void;
+  play(c: C, action: PlayAction): void;
+  addEffects(
+    t: C,
+    conditions: readonly string[],
+    opts: Pick<EncounterEffect, "source" | "label" | "ends" | "concentration"> &
+      Partial<EncounterEffect>,
+  ): void;
+  addModifiers(
+    t: C,
+    by: string,
+    label: string,
+    list: readonly { modifier: Modifier; ends: EffectEnd | null }[],
+    concentration: boolean,
+  ): void;
+  endEffect(effect: EncounterEffect, why: Message): void;
+  displace(t: C, from: C, feet: number, way: "push" | "pull"): number | null;
+  putAt(c: C, to: AirPoint): void;
+  /** Why it can't stand there: a wall, or someone else. */
+  isFree(c: C, to: AirPoint): boolean;
+  spendLegendaryResistance(c: C, save: SaveResult | null): void;
+  saveText(save: SaveResult): Message;
+  dealt(parts: readonly { amount: number; type: string | null }[]): Message[];
+  abilityScore(c: C, ability: (typeof ABILITIES)[number]): number;
+  concentrate(c: C, label: string): void;
+  /** A melee attack that it makes at once against whoever is near it. */
+  lashOut(c: C): void;
+  armorOf(c: C): { id: string; name: string; base: number } | null;
+}
+
+/** What it all comes from: a hit or a save against `label`. */
+export interface EffectCause {
+  readonly label: string;
+  /** Feet that the attack or the ability reaches: how far a grapple holds. */
+  readonly reach?: number;
+  readonly advantage?: boolean;
+  readonly charged?: number;
+  /** Damage the target took from it, by type, and whether that put it at 0 Hit Points. */
+  readonly taken?: Readonly<Record<string, number>>;
+  readonly dropped?: boolean;
+  /** The save that failed. */
+  readonly save?: SaveResult | null;
+  /** The save's ability and DC, for repeats. */
+  readonly against?: { ability: (typeof ABILITIES)[number]; dc: number };
+}
+
+export function monsterEffects(tools: MonsterTools) {
+  const { e, ctx, rng, notes } = tools;
+  const conditionName = (id: string) => lookup(ctx.catalog.conditions, id)?.name ?? id;
+
+  /** Whether a creature is one of these types: a species counts ("isn't an Undead or elf"). */
+  const isOneOf = (t: C, types: readonly string[]) => {
+    const own = tools.typesOf(t).map((x) => x.toLowerCase());
+    return types.some((x) => own.includes(x.toLowerCase()));
+  };
+  const smallEnough = (t: C, most: string) =>
+    SIZES.indexOf(tools.sizeOf(t)) <= SIZES.indexOf(most.toLowerCase());
+  const immuneTo = (c: C, t: C, label: string) =>
+    e.marks.some((m) => m.kind === "immune" && m.by === c.id && m.on === t.id && m.label === label);
+
+  /** Why `t` can't be a target of `c`'s ability `label`, or `null`. */
+  const misfit = (c: C, t: C, rule: MonsterTargets | undefined, label: string): Message | null => {
+    const no = (why: Parameters<typeof message>[0]) =>
+      message(why, { name: t.name, by: c.name, label } as never) as Message;
+    if (immuneTo(c, t, label)) return no("refusal.immune_to_ability");
+    if (!rule) return null;
+    if (rule.max_size && !smallEnough(t, rule.max_size)) return no("refusal.too_large_for");
+    if (rule.types && !isOneOf(t, rule.types)) return no("refusal.wrong_type_for");
+    if (rule.not_types && isOneOf(t, rule.not_types)) return no("refusal.wrong_type_for");
+    if (rule.conditions) {
+      const has = tools.conditionsOf(t);
+      const own = (id: string) =>
+        e.effects.some((x) => x.target === t.id && x.source === c.id && x.condition === id);
+      const fits = rule.conditions.some((id) => (rule.mine ? own(id) : has.has(id)));
+      if (!fits) return no("refusal.lacks_condition_for");
+    }
+    if (rule.enemies && (t.id === c.id || t.side === c.side)) return no("refusal.enemies_only");
+    if (rule.sees && !tools.canSee(t, c)) return no("refusal.must_see_it");
+    if (rule.seen && !tools.canSee(c, t)) return no("refusal.unseen_target");
+    if (rule.down && tools.view(t.id).hp > 0) return no("refusal.must_be_down");
+    if (rule.unaffected && e.effects.some((x) => x.target === t.id && x.label === label))
+      return no("refusal.already_affected");
+    return null;
+  };
+
+  /** When something ends that `c` does to `t` now. */
+  const endOf = (c: C, t: C, until: MonsterEffect["until"]): EffectEnd | null => {
+    if (!until) return null;
+    const now = tools.current()?.id;
+    const at = (of: string, when: "start" | "end", count = 1): EffectEnd => ({
+      at: when,
+      of,
+      count,
+      skip_current: when === "end" && now === of,
+    });
+    if (until === "start_of_mine") return at(c.id, "start");
+    if (until === "end_of_mine") return at(c.id, "end");
+    if (until === "start_of_its") return at(t.id, "start");
+    if (until === "end_of_its") return at(t.id, "end");
+    if (until === "end_of_turn") {
+      return { at: "end", of: now ?? t.id, count: 1, skip_current: false };
+    }
+    return at(c.id, "start", ROUNDS[until] ?? 10);
+  };
+
+  /** Part of a maximum goes, until a Long Rest. */
+  const drain = (c: C, t: C, amount: number, label: string) => {
+    if (amount <= 0 || tools.outOfFight(t)) return;
+    if (t.monster === null) tools.play(t, { type: "drain", amount });
+    else {
+      const max = tools.view(t.id).max_hp;
+      t.max_hp_lost = (t.max_hp_lost ?? 0) + Math.min(amount, Math.max(0, max - 1));
+      if (t.hp !== null) t.hp = Math.min(t.hp, tools.view(t.id).max_hp);
+    }
+    notes.push(message("monster.drains", { name: t.name, amount, label, by: c.name }));
+  };
+  /** Its Hit Points go to 0 at once, or it dies outright. */
+  const end = (t: C, how: "zero" | "dead" | "stable") => {
+    if (tools.outOfFight(t)) return;
+    const { hp, temp_hp, max_hp } = tools.view(t.id);
+    if (how === "stable") {
+      if (t.monster === null && hp === 0) tools.applyTo(t, [{ type: "stabilize" }]);
+      return;
+    }
+    if (hp === 0 && t.monster !== null) return;
+    const amount = hp + temp_hp + (how === "dead" ? max_hp : 0);
+    if (how === "dead") notes.push(message("monster.slays", { name: t.name }));
+    if (amount) tools.applyTo(t, [{ type: "damage", amount }]);
+  };
+  const corrode = (t: C, which: "armor" | "any", label: string) => {
+    const armor = tools.armorOf(t);
+    t.corroded ??= { armor: 0, weapons: {} };
+    if (armor) {
+      t.corroded.armor += 1;
+      const left = armor.base - t.corroded.armor;
+      notes.push(message("monster.corrodes", { name: t.name, item: armor.name, label }));
+      if (left <= 10) {
+        notes.push(message("monster.destroys", { name: t.name, item: armor.name }));
+        t.corroded.armor = 0;
+        if (t.monster === null) tools.play(t, { type: "remove_item", id: armor.id });
+        else t.corroded.armor = armor.base - 10;
+      }
+      return;
+    }
+    if (which !== "any") return;
+    const weapon = tools
+      .view(t.id)
+      .attacks.find((a) => a.weapon && a.name !== "Unarmed Strike" && !/\+\d/.test(a.name));
+    if (!weapon) return;
+    const worn = (t.corroded.weapons[weapon.name] ?? 0) + 1;
+    t.corroded.weapons[weapon.name] = worn;
+    notes.push(message("monster.corrodes", { name: t.name, item: weapon.name, label }));
+    if (worn >= 5) notes.push(message("monster.destroys", { name: t.name, item: weapon.name }));
+  };
+
+  /** The nearest space to `around` that `t` fits in, within `feet` of it. */
+  const nearestSpace = (t: C, around: C, feet: number): AirPoint | null => {
+    if (!around.position) return null;
+    const [size, own] = [tools.spaceOf(around), tools.spaceOf(t)];
+    const { x, y } = around.position;
+    const n = Math.max(1, Math.floor(feet / 5));
+    const spots: { to: AirPoint; d: number }[] = [];
+    for (let dx = -n - own + 1; dx <= size - 1 + n; dx++) {
+      for (let dy = -n - own + 1; dy <= size - 1 + n; dy++) {
+        const gap = (d: number) => (d < 0 ? -d - own + 1 : d >= size ? d - size + 1 : 0);
+        const d = Math.max(gap(dx), gap(dy));
+        const near = Math.hypot(dx + own / 2 - size / 2, dy + own / 2 - size / 2);
+        spots.push({ to: { x: x + dx, y: y + dy, altitude: around.altitude }, d: d * 100 + near });
+      }
+    }
+    spots.sort((a, b) => a.d - b.d);
+    return spots.find(({ to }) => tools.isFree(t, to))?.to ?? null;
+  };
+  /** It leaves the space it shared: out of a swallower, or off its victim. */
+  const comeOut = (effect: EncounterEffect) => {
+    const t = e.combatants.find((x) => x.id === effect.target);
+    const c = e.combatants.find((x) => x.id === effect.source);
+    if (!t || !c) return;
+    const [who, from] = effect.place === "attached" ? [c, t] : [t, c];
+    if (tools.outOfFight(who) && who.monster !== null) return;
+    // A corpse is in nobody's way: what it held can stay where it is.
+    const to = nearestSpace(who, from, Math.max(5, effect.spits?.within ?? 5) + 15);
+    if (to) tools.putAt(who, to);
+    if (effect.place === "inside" && !tools.outOfFight(t))
+      tools.applyTo(t, [{ type: "add_condition", condition: "prone" }]);
+    if (effect.place !== "attached")
+      notes.push(message("monster.lets_out", { name: t.name, by: c.name }));
+  };
+
+  const harmOf = (
+    c: C,
+    t: C,
+    x: NonNullable<MonsterEffect["turn_damage"]>,
+  ): EncounterEffect["harm"] => ({
+    damage: x.damage.map((d) => ({
+      dice: d.dice,
+      bonus: d.dice === null ? d.average : d.bonus,
+      type: d.type,
+    })),
+    at: x.at,
+    of: x.of === "monster" ? c.id : t.id,
+    ...(x.loses ? { loses: true } : {}),
+    ...(x.at === "end" && tools.current()?.id === (x.of === "monster" ? c.id : t.id)
+      ? { skip: true }
+      : {}),
+  });
+
+  /** Gives one effect's conditions, with what they carry. Returns whether the first one took. */
+  const give = (c: C, t: C, x: MonsterEffect, cause: EffectCause): boolean => {
+    const [first, ...rest] = x.conditions;
+    const { label } = cause;
+    if (!first) return true;
+    const ends = endOf(c, t, x.until);
+    const loses = x.turn_damage?.loses;
+    if (loses && e.effects.some((y) => y.target === t.id && y.condition === first)) return false;
+    const old = e.effects.filter(
+      (y) => y.target === t.id && y.source === c.id && y.label === label && y.condition === first,
+    );
+    if (first === "grappled") {
+      if (old.length) return true;
+      const held = heldBy(e, c.id, label).filter((y) => y.condition === "grappled").length;
+      // A Roper's destroyed tentacles are back on its next turn.
+      const gone = e.marks.filter(
+        (m) => m.kind === "severed" && m.by === c.id && m.label === label,
+      );
+      if (x.holds && held + gone.length >= x.holds) return false;
+    }
+    tools.applyTo(t, [{ type: "add_condition", condition: first }]);
+    if (!tools.conditionsOf(t).has(first)) return false;
+    // The newest one counts: the same effect again only starts its time afresh.
+    const gone = new Set(old.map((y) => y.id));
+    e.effects = e.effects.filter((y) => !gone.has(y.id) && !gone.has(y.tied_to ?? ""));
+    const id = `effect-${e.next_effect}`;
+    const save = x.save ?? cause.against;
+    if (x.concentrates) tools.concentrate(c, label);
+    const base = {
+      source: c.id,
+      label,
+      concentration: x.concentrates === true,
+      ends: null as EffectEnd | null,
+    };
+    const on = tools.current()?.id === t.id;
+    const lasting =
+      x.marks.includes("no_healing") || (x.modifiers.length > 0 && (x.repeats || x.second));
+    tools.addEffects(t, [first], {
+      ...base,
+      ends,
+      ends_on: x.ends_on,
+      escape_dc: x.escape_dc ?? null,
+      ...(x.escape_dc ? { range: Math.max(5, cause.reach ?? 5) } : {}),
+      ...(x.slippery ? { slippery: true } : {}),
+      ...((x.repeats === "turn" || x.second) && save
+        ? {
+            repeat_save: {
+              ability: save.ability,
+              dc: save.dc,
+              ...(x.second && on ? { too_soon: true } : {}),
+            },
+          }
+        : {}),
+      ...(x.repeats === "damage" && save
+        ? {
+            repeat_save: { ...save, on_damage_only: true },
+            repeat_on_damage: true,
+            repeat_plain: true,
+          }
+        : {}),
+      ...(x.second ? { second: x.second } : {}),
+      ...(x.wakes ? { wakes: true } : {}),
+      ...(x.turn_damage ? { harm: harmOf(c, t, x.turn_damage) } : {}),
+      ...(x.undo ? { undo: x.undo } : {}),
+      ...(x.object ? { object: structuredClone(x.object) } : {}),
+      ...(x.place ? { place: x.place } : {}),
+      ...(x.spits ? { spits: x.spits } : {}),
+      ...(x.lets_out ? { lets_out: true } : {}),
+      ...(x.lures ? { lures: true } : {}),
+      ...(x.shares_damage ? { shares_damage: true } : {}),
+      ...(x.becomes ? { becomes: x.becomes } : {}),
+      ...(x.controls && t.side !== c.side ? { was_side: t.side } : {}),
+      ...(lasting ? { with_marks: true } : {}),
+    });
+    if (!e.effects.some((y) => y.id === id)) return false;
+    for (const condition of rest) {
+      tools.applyTo(t, [{ type: "add_condition", condition }]);
+      tools.addEffects(t, [condition], { ...base, tied_to: id });
+    }
+    notes.push(
+      message("monster.gives", {
+        name: t.name,
+        conditions: x.conditions.map(conditionName),
+        label,
+      }),
+    );
+    if (x.controls && t.side !== c.side) {
+      t.side = c.side;
+      notes.push(message("monster.controls", { name: t.name, by: c.name }));
+    }
+    if (x.place) {
+      if (x.place === "inside") {
+        // "which is no longer Grappled"
+        for (const y of e.effects.filter(
+          (z) => z.target === t.id && z.condition === "grappled" && z.id !== id,
+        ))
+          tools.endEffect(y, message("why.swallowed"));
+      }
+      const [who, by] = x.place === "attached" ? [c, t] : [t, c];
+      if (by.position) tools.putAt(who, { ...by.position, altitude: by.altitude });
+    }
+    return true;
+  };
+
+  const markOf = (
+    c: C,
+    t: C,
+    label: string,
+    kind: SpellMark["kind"],
+    ends: EffectEnd,
+  ): SpellMark => ({
+    kind,
+    label,
+    by: c.id,
+    on: t.id,
+    ends,
+    damage: null,
+  });
+
+  /** Everything a hit or a failed save does to `t`, one after the other. */
+  const apply = (c: C, t: C, list: readonly MonsterEffect[], cause: EffectCause): void => {
+    const { label } = cause;
+    const saves = new Map<string, SaveResult>();
+    for (const x of list) {
+      if (x.max_size && !smallEnough(t, x.max_size)) continue;
+      if (x.types && !isOneOf(t, x.types)) continue;
+      if (x.not_types && isOneOf(t, x.not_types)) continue;
+      if (x.charge && (cause.charged ?? 0) < x.charge) continue;
+      if (x.advantage && !cause.advantage) continue;
+      if (x.drops && !cause.dropped) continue;
+      // The monster's own part of it doesn't need the target.
+      if (x.own.length) {
+        const ends = endOf(c, c, x.until);
+        tools.addModifiers(
+          c,
+          c.id,
+          label,
+          x.own.map((modifier) => ({ modifier, ends })),
+          false,
+        );
+      }
+      const down = t.monster !== null && tools.outOfFight(t);
+      if (down && !x.drains) continue;
+      if (x.save) {
+        if (x.immune && immuneTo(c, t, label)) continue;
+        const key = `${x.save.ability} ${x.save.dc}`;
+        let save = saves.get(key);
+        if (!save) {
+          save = rollSavingThrow(tools.view(t.id), x.save.ability, x.save.dc, {
+            rng,
+            decide: tools.decide,
+            why: label,
+            against: x.conditions,
+          });
+          saves.set(key, save);
+          tools.spendLegendaryResistance(t, save);
+          notes.push(message("monster.save", { name: t.name, label, save: tools.saveText(save) }));
+        }
+        if (save.success) {
+          if (x.immune) immune(c, t, label);
+          continue;
+        }
+        if (x.fails_by && save.total > save.dc - x.fails_by) continue;
+      } else if (x.fails_by && (!cause.save || cause.save.total > cause.save.dc - x.fails_by))
+        continue;
+      if (x.damage.length) {
+        const parts: DamagePart[] = x.damage.map((d) => ({
+          dice: d.dice,
+          bonus: d.dice === null ? d.average : d.bonus,
+          type: d.type,
+        }));
+        const instances = rollDamage(parts, { rng }).parts.map((p) => ({
+          amount: p.total,
+          type: p.type,
+        }));
+        notes.push(
+          message("effect.turn_damage", { label, name: t.name, dealt: tools.dealt(instances) }),
+        );
+        tools.applyTo(t, [{ type: "damage", instances }]);
+      }
+      if (x.kills) {
+        end(t, x.kills);
+        if (tools.outOfFight(t)) continue;
+      }
+      if (x.drains) {
+        const taken = cause.taken ?? {};
+        const amount =
+          x.drains === "all"
+            ? Object.values(taken).reduce((a, b) => a + b, 0)
+            : (taken[x.drains] ?? 0);
+        drain(c, t, amount, label);
+        if (x.heals && amount > 0 && !tools.outOfFight(c)) {
+          tools.applyTo(c, [{ type: "heal", amount }]);
+          notes.push(message("monster.feeds", { name: c.name, amount }));
+        }
+      }
+      if (tools.outOfFight(t)) continue;
+      if (x.weakens) {
+        const amount = roll(x.weakens.dice, rng).total;
+        const { ability } = x.weakens;
+        notes.push(
+          message("monster.weakens", {
+            name: t.name,
+            ability: message(`ability.${ability}`),
+            amount,
+          }),
+        );
+        if (tools.abilityScore(t, ability) - amount <= 0) {
+          end(t, "dead");
+          continue;
+        }
+        if (t.monster === null) tools.play(t, { type: "weaken", ability, amount });
+        else
+          t.ability_lost = {
+            ...t.ability_lost,
+            [ability]: (t.ability_lost?.[ability] ?? 0) + amount,
+          };
+      }
+      if (x.babbles) {
+        // "The target rolls 1d8 to determine what it does during the current turn"
+        const [d8] = roll("1d8", rng).rolls;
+        rng.note?.({ kind: "bonus_die", by: t.id, dice: [d8 ?? 1], total: d8 ?? 1, why: label });
+        if ((d8 ?? 1) >= 7) tools.lashOut(t);
+      }
+      if (x.corrodes) corrode(t, x.corrodes, label);
+      const took = give(c, t, x, cause);
+      if (!took) continue;
+      // What changes its rolls or its Speed lasts as long as its conditions do.
+      const ends = endOf(c, t, x.until) ?? {
+        at: "start",
+        of: c.id,
+        count: 14_400,
+        skip_current: false,
+      };
+      if (x.modifiers.length) {
+        tools.addModifiers(
+          t,
+          c.id,
+          label,
+          x.modifiers.map((modifier) => ({ modifier, ends })),
+          false,
+        );
+      }
+      for (const kind of x.marks) {
+        e.marks = e.marks.filter(
+          (m) => !(m.kind === kind && m.by === c.id && m.on === t.id && m.label === label),
+        );
+        e.marks.push(markOf(c, t, label, kind, ends));
+      }
+      if (x.push) tools.displace(t, c, x.push, "push");
+      if (x.pull) tools.displace(t, c, x.pull, "pull");
+    }
+  };
+
+  const immune = (c: C, t: C, label: string) => {
+    if (immuneTo(c, t, label)) return;
+    e.marks.push({ kind: "immune", label, by: c.id, on: t.id, ends: null, damage: null });
+    notes.push(message("monster.immune_now", { name: t.name, label }));
+  };
+
+  /** An effect is over: what came with it goes too. */
+  const ended = (effect: EncounterEffect): void => {
+    for (const x of e.effects.filter((y) => y.tied_to === effect.id))
+      tools.endEffect(x, message("why.with_it"));
+    if (effect.with_marks) {
+      e.marks = e.marks.filter(
+        (m) =>
+          !(
+            m.on === effect.target &&
+            m.by === effect.source &&
+            m.label === effect.label &&
+            (m.kind === "no_healing" || m.kind === "modifier")
+          ),
+      );
+    }
+    if (effect.was_side !== undefined) {
+      const t = e.combatants.find((x) => x.id === effect.target);
+      if (t) t.side = effect.was_side ?? t.side;
+    }
+    if (effect.place) comeOut(effect);
+  };
+
+  /** A second failure: another effect instead of the first, with a time of its own. */
+  const failsAgain = (t: C, effect: EncounterEffect): boolean => {
+    const { second } = effect;
+    const c = e.combatants.find((x) => x.id === effect.source);
+    if (!second || !c) return false;
+    const save = effect.repeat_save;
+    tools.endEffect(effect, message("why.fails_again"));
+    const { repeats, ...rest } = second;
+    give(
+      c,
+      t,
+      {
+        ...EMPTY,
+        ...rest,
+        ends_on: rest.ends_on ?? [],
+        ...(repeats ? { repeats: "turn" as const } : {}),
+        ...(second.until === undefined && repeats ? { until: "minute" as const } : {}),
+      },
+      {
+        label: effect.label,
+        ...(save ? { against: { ability: save.ability, dc: save.dc } } : {}),
+      },
+    );
+    return true;
+  };
+
+  /** Damage that comes back every turn, to whoever it holds. */
+  const harmTurn = (c: C, at: "start" | "end"): void => {
+    for (const x of e.effects.filter((y) => y.harm?.at === at && y.harm.of === c.id)) {
+      const t = e.combatants.find((y) => y.id === x.target);
+      if (!x.harm || !t || tools.outOfFight(t) || !e.effects.includes(x)) continue;
+      if (x.harm.skip) {
+        x.harm = { ...x.harm, skip: false };
+        continue;
+      }
+      rng.note?.({ kind: "because", by: x.source ?? t.id, dice: [], why: x.label });
+      const rolled = rollDamage(x.harm.damage, { rng });
+      if (x.harm.loses) {
+        // "loses Hit Points": it isn't damage, so nothing resists it.
+        const { hp, temp_hp } = tools.view(t.id);
+        const amount = Math.min(hp, rolled.total);
+        notes.push(message("monster.wound", { name: t.name, amount, label: x.label }));
+        if (amount > 0) {
+          if (temp_hp) tools.applyTo(t, [{ type: "set_temp_hp", amount: 0, replace: true }]);
+          tools.applyTo(t, [{ type: "damage", amount }]);
+          if (temp_hp && !tools.outOfFight(t))
+            tools.applyTo(t, [{ type: "set_temp_hp", amount: temp_hp, replace: true }]);
+        }
+      } else {
+        const instances = rolled.parts.map((p) => ({ amount: p.total, type: p.type }));
+        notes.push(
+          message("effect.turn_damage", {
+            label: x.label,
+            name: t.name,
+            dealt: tools.dealt(instances),
+          }),
+        );
+        tools.applyTo(t, [{ type: "damage", instances }]);
+      }
+      if (x.lets_out && e.effects.some((y) => y.id === x.id))
+        tools.endEffect(x, message("why.lets_out"));
+    }
+  };
+
+  /** What the damage of the turn that has just ended leads to. */
+  const turnOver = (): void => {
+    for (const x of [...e.combatants]) {
+      const { taken } = x;
+      if (!taken) continue;
+      const inside = e.effects.filter((y) => y.source === x.id && y.spits);
+      const dealers = inside.filter((y) => (taken.by[y.target] ?? 0) >= (y.spits?.damage ?? 0));
+      const first = dealers[0]?.spits;
+      if (first && !tools.outOfFight(x)) {
+        const save = rollSavingThrow(tools.view(x.id), "con", first.dc, {
+          rng,
+          decide: tools.decide,
+          why: dealers[0]?.label,
+        });
+        tools.spendLegendaryResistance(x, save);
+        notes.push(
+          message("monster.save", {
+            name: x.name,
+            label: dealers[0]?.label ?? "",
+            save: tools.saveText(save),
+          }),
+        );
+        if (!save.success)
+          for (const y of first.all ? inside : dealers) tools.endEffect(y, message("why.spat_out"));
+      }
+    }
+  };
+
+  return {
+    apply,
+    immune,
+    immuneTo,
+    misfit,
+    smallEnough,
+    ended,
+    failsAgain,
+    harmTurn,
+    turnOver,
+    nearestSpace,
+    endOf,
+    drain,
+    corrode,
+    isOneOf,
+  };
+}
+
+/** An effect that does nothing yet. */
+const EMPTY: MonsterEffect = {
+  conditions: [],
+  ends_on: [],
+  modifiers: [],
+  own: [],
+  marks: [],
+  damage: [],
+};
+
+/** The attack line's Advantage from its stat block (`MonsterActionSchema.attack.advantage`). */
+export function lineAdvantage(
+  e: Encounter,
+  line: AttackLine,
+  c: C,
+  t: C,
+  target: Combatant,
+): boolean {
+  if (line.advantage === "grappled")
+    return e.effects.some(
+      (x) => x.condition === "grappled" && x.target === t.id && x.source === c.id,
+    );
+  if (line.advantage === "damaged") return target.hp < target.max_hp;
+  return line.advantage === "first_round" && e.round === 1;
+}
+
+/** Why an attack can't be made at someone now: its mouth is full, or it holds that very creature. */
+export function lineBusy(e: Encounter, line: AttackLine, c: C, t: C): boolean {
+  const mine = e.effects.filter((x) => x.source === c.id && !x.tied_to);
+  if (line.spares_held && mine.some((x) => x.condition === "grappled" && x.target === t.id))
+    return true;
+  const { busy } = line;
+  if (!busy) return false;
+  const held = mine.filter((x) => x.label === busy.label);
+  return busy.others ? held.some((x) => x.target !== t.id) : held.length > 0;
+}

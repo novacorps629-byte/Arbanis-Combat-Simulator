@@ -21,6 +21,7 @@ import {
   type EffectTarget,
   type FeatureRule,
   type MagicItemDef,
+  type MonsterEffect,
   type Size,
   SKILL_ABILITY,
   SKILLS,
@@ -80,6 +81,12 @@ export interface AttackRider {
 
 export interface AttackLine {
   readonly name: string;
+  // P31, our additions, from a monster's stat block (`MonsterActionSchema.attack`).
+  readonly charge?: number;
+  readonly advantage?: "grappled" | "damaged" | "first_round";
+  readonly spares_held?: boolean;
+  readonly busy?: { readonly label: string; readonly others: boolean };
+  readonly on_hit?: readonly MonsterEffect[];
   readonly kind: "melee" | "ranged";
   /** The ability the attack uses (`null` for a monster's attack, which doesn't say). */
   readonly ability: Ability | null;
@@ -323,6 +330,8 @@ export interface PlayContext {
   /** Active condition ids, including implied ones (Unconscious → Prone, Incapacitated). */
   readonly conditions: ReadonlySet<string>;
   readonly exhaustion: number;
+  /** What its ability scores lost (P31, our addition). */
+  readonly ability_lost?: Partial<Record<Ability, number>>;
   /** Spells on it that last for hours (Mage Armor, Aid). */
   readonly lasting?: readonly { readonly spell: string; readonly slot_level: number }[];
 }
@@ -506,6 +515,8 @@ export function computeSheet(
       }
     }
   }
+  // A Shadow's Draining Swipe takes some away (P31, our addition).
+  for (const a of ABILITIES) scores[a] = Math.max(0, scores[a] - (play?.ability_lost?.[a] ?? 0));
   const mod = mapAbilities((a) => abilityModifier(scores[a]));
   const classLevels = res.classLevels();
   const warnings: string[] = [];

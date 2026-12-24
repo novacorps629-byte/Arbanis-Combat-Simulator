@@ -257,9 +257,9 @@ function playedSheet(build: CharacterBuild, state: CharacterState, catalog: Cata
     if (fixed) frozenStates.set(state, { build, catalog, played });
     return played;
   };
-  const { choices, inventory, conditions, exhaustion, active, lasting = [] } = state;
+  const { choices, inventory, conditions, exhaustion, active, lasting = [], ability_lost } = state;
   const key = keep
-    ? JSON.stringify([choices, inventory, conditions, exhaustion, active, lasting])
+    ? JSON.stringify([choices, inventory, conditions, exhaustion, active, lasting, ability_lost])
     : "";
   const known = keep ? playedSheets.get(build)?.get(catalog)?.get(key) : undefined;
   if (known) return remember(known);
@@ -274,6 +274,7 @@ function playedSheet(build: CharacterBuild, state: CharacterState, catalog: Cata
     exhaustion,
     active: new Set(active),
     lasting: lasting.map((x) => ({ ...x })),
+    ...(ability_lost ? { ability_lost: { ...ability_lost } } : {}),
   };
   const sheet = computeSheet(played, catalog, res, context);
   const made = { sheet, items, restKeys: restChoiceKeys(res) };
@@ -308,7 +309,9 @@ export function computePlaySheet(
 ): PlaySheet {
   const conditions = activeConditions(state, catalog);
   const { sheet, items, restKeys } = playedSheet(build, state, catalog);
-  const max = sheet.max_hp?.total ?? 0;
+  // What is drained of it comes back with a Long Rest (P31, our addition).
+  const whole = sheet.max_hp?.total ?? 0;
+  const max = Math.max(Math.min(whole, 1), whole - (state.max_hp_lost ?? 0));
   const current = Math.min(state.hp.current ?? max, max);
   const weightOf = (id: string | null) => {
     if (!id) return null;
@@ -1064,6 +1067,10 @@ export function applyAction(
       endToggles(s, sheet, notes, message("why.rest"));
       s.lasting = [];
       s.inventory = s.inventory.filter((i) => !i.expires);
+      // "If your Hit Point maximum or any of your ability scores were reduced, they return to normal"
+      // (Long Rest; our addition).
+      delete s.max_hp_lost;
+      delete s.ability_lost;
       s.hp = { current: null, temp: 0 };
       s.hit_dice_spent = {};
       s.death_saves = { successes: 0, failures: 0 };
@@ -1187,6 +1194,16 @@ export function applyAction(
       if (!s.conditions.includes(action.condition))
         fail(message("refusal.not", { condition: action.condition }));
       s.conditions = s.conditions.filter((c) => c !== action.condition);
+      break;
+    }
+    case "drain": {
+      s.max_hp_lost = (s.max_hp_lost ?? 0) + Math.min(action.amount, Math.max(0, p.hp.max - 1));
+      s.hp.current = Math.min(current, (sheet.max_hp?.total ?? 0) - s.max_hp_lost);
+      break;
+    }
+    case "weaken": {
+      const { ability, amount } = action;
+      s.ability_lost = { ...s.ability_lost, [ability]: (s.ability_lost?.[ability] ?? 0) + amount };
       break;
     }
     case "set_exhaustion": {

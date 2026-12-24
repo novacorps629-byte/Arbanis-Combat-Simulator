@@ -66,6 +66,7 @@ export type SweepReason =
   | { readonly why: "target_left" }
   | { readonly why: "source_left" }
   | { readonly why: "source_incapacitated"; readonly name: string }
+  | { readonly why: "source_down"; readonly name: string }
   | { readonly why: "concentration_ended" }
   | { readonly why: "caster_left" };
 
@@ -123,7 +124,7 @@ export function sweepOutcome(facts: {
   // Concentration (Hunter's Mark) ends with it.
   const marks = facts.marks.flatMap((m, i) => {
     if (!present(m.on)) return [];
-    if (m.kind === "curse_resisted" || m.kind === "vibrations") return [i];
+    if (m.kind === "curse_resisted" || m.kind === "immune" || m.kind === "vibrations") return [i];
     if (m.kind !== "quarry" && m.ends !== null && !m.concentration) return [i];
     return byId.get(m.by)?.concentration === m.label ? [i] : [];
   });
@@ -163,6 +164,9 @@ export function effectEnding(
     (source.conditions.has("incapacitated") || source.out)
   ) {
     return { why: "source_incapacitated", name: source.id };
+  }
+  if (effect.ends_on.includes("source_down") && source?.out) {
+    return { why: "source_down", name: source.id };
   }
   if (effect.concentration && source && source.concentration !== effect.label) {
     return { why: "concentration_ended" };

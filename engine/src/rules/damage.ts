@@ -5,6 +5,7 @@
  * Resistance, Temporary Hit Points, dropping to 0 and death live in one place.
  */
 
+import type { DamageWhen } from "../models/content";
 import type { Message } from "../models/messages";
 import { parseDiceExpression, roll, signed } from "./dice";
 import { message, texts } from "./messages";
@@ -19,8 +20,8 @@ export interface DamagePart {
   readonly dice: string | null;
   readonly bonus: number;
   readonly type: string;
-  /** Only dealt when the attack roll had Advantage (the goblins' extra 1d4). */
-  readonly when?: "advantage" | "cursed";
+  /** Only dealt when this is so (the goblins' extra 1d4: `advantage`; our addition for the rest). */
+  readonly when?: DamageWhen;
 }
 
 /** `1d8+3`, `1d6-1`, `4` (fixed); several parts joined with ` + `: `1d8+3 + 2d6`. */

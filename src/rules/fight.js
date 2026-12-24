@@ -211,6 +211,7 @@ export const context = (state, rng) => ({
     positions: 'required',
     redirect: state.settings['redirect.timing'],
   },
+  empty_handed: state.dropped ?? [],
   ...(rng ? { rng } : {}),
 });
 

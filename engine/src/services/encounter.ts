@@ -187,6 +187,8 @@ export interface EncounterContext {
   readonly settings?: EncounterSettingsInput;
   /** A map the caller keeps, used for distances, steps, cover, areas and sight. */
   readonly grid?: CallerGrid;
+  /** Combatants that hold no weapon now, which the caller keeps track of: they can't Parry. */
+  readonly empty_handed?: readonly string[];
 }
 
 /**
@@ -809,6 +811,8 @@ function run(
   /** A monster's Parry, while it can react. */
   const parryOf = (t: EncounterCombatant): ParryReaction | null => {
     if (t.monster === null || e.round === 0) return null;
+    // "… is hit by a melee attack roll while holding a weapon".
+    if (ctx.empty_handed?.includes(t.id)) return null;
     const found = monsterDef(ctx, t).reactions.find((a) => a.parry);
     if (!found?.parry || !hasReaction(t)) return null;
     const bonus = found.parry;
@@ -6388,9 +6392,12 @@ function sizeOf(ctx: EncounterContext, c: EncounterCombatant): string | null | u
 }
 
 const SIZES = ["tiny", "small", "medium", "large", "huge", "gargantuan"];
-/** Its creature type (`Undead`): a monster's stat block, a character's species. */
+/**
+ * Its creature type (`Undead`): a monster's stat block, a character's species. Without the tags a
+ * stat block can add in parentheses: "Fey (Goblinoid)" is Fey.
+ */
 export function creatureTypeOf(ctx: EncounterContext, c: EncounterCombatant): string {
-  if (c.monster !== null) return monsterDef(ctx, c).creature_type;
+  if (c.monster !== null) return monsterDef(ctx, c).creature_type.replace(/ \(.*\)$/, "");
   const species = characterRef(ctx, c).build.species_id;
   return lookup(ctx.catalog.species, species)?.creature_type ?? "Humanoid";
 }

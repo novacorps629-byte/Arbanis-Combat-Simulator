@@ -54,8 +54,13 @@ export function useWeapon(state, action) {
 const equips = (state, who, { opportunity, granted, cleave, light_extra: light }) =>
   memberOf(state, who).monster === null && !opportunity && !granted && !cleave && !light;
 
-/** A stat block names a weapon it holds as the weapons table does; claws and teeth aren't there. */
+/**
+ * A stat block names a weapon it holds after one in the weapons table ("Ritual Sickle"), or calls
+ * it a Blade (the Cultist Fanatic's Pact Blade). Claws and teeth are neither. The Gear entry can't
+ * tell, because it leaves out equipment that is supernatural or highly specialized (page 255).
+ */
 function isWeapon(state, who, attack) {
   if (memberOf(state, who).monster === null) return viewOf(state, who).attacks.some(({ name, weapon }) => name === attack && weapon);
-  return Object.values(around(state).catalog.weapons).some(({ name }) => attack.startsWith(name));
+  const names = Object.values(around(state).catalog.weapons).map(({ name }) => name);
+  return [...names, 'Blade'].some((name) => ` ${attack} `.includes(` ${name} `));
 }

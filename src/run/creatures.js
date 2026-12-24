@@ -89,7 +89,10 @@ export function checkCreature(creature, hasSpell) {
 function checkAction(action, averageOf, hasSpell, problems) {
   const text = plainMinus(action.text);
   const mustSay = (words, what) => {
-    if (!text.includes(words)) problems.push(`${action.name}: ${what} "${words}", but its text doesn't say that.`);
+    // Whole numbers only: "+1" isn't what "+10" says.
+    const [before, after] = [/^\d/.test(words) ? '(?<!\\d)' : '', /\d$/.test(words) ? '(?!\\d)' : ''];
+    const exact = new RegExp(before + words.replace(/[^\w\s]/g, '\\$&') + after);
+    if (!exact.test(text)) problems.push(`${action.name}: ${what} "${words}", but its text doesn't say that.`);
   };
   const { attack, save, aura, casts } = action;
   if (attack) {

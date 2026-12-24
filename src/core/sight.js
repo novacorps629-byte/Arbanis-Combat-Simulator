@@ -23,6 +23,7 @@ export function lineClear(a, b, walls) {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   if (Math.abs(dx) < TINY && Math.abs(dy) < TINY) return true;
+  if ((a.home && turnsBehindWall(a, b, walls)) || (b.home && turnsBehindWall(b, a, walls))) return false;
   const touched = new Map(); // where along the line, and which sides walls reach from there
   const reaches = (t, side) => {
     if (Math.abs(side) < TINY) return false;
@@ -74,6 +75,19 @@ function wallAtAnEnd(a, b, { from, to }) {
   const sideOfA = atA ? side(a.home) : side(a);
   const sideOfB = atB ? side(b.home) : side(b);
   return sideOfA * sideOfB < 0;
+}
+
+/**
+ * Whether a line leaving a corner of a creature's space goes straight in behind thin walls that meet
+ * at that corner, such as the outside corner of a room.
+ */
+function turnsBehindWall(corner, to, walls) {
+  const near = walls.filter(({ from, to: end, edge }) => !edge && (
+    (Math.abs(from.x - corner.x) < TINY && Math.abs(from.y - corner.y) < TINY)
+    || (Math.abs(end.x - corner.x) < TINY && Math.abs(end.y - corner.y) < TINY)));
+  if (near.length < 2) return false;
+  const next = { x: corner.x + (to.x - corner.x) * 0.01, y: corner.y + (to.y - corner.y) * 0.01 };
+  return !lineClear(inward(corner), next, near);
 }
 
 /** The part of the line a-b, from 0 to 1, inside a box of squares, or null if it stays outside. */
@@ -158,13 +172,35 @@ function targetCorners(grid, space, square) {
   return corners({ position: square, size: 1 }, heights);
 }
 
+/**
+ * Whether walls seal a square off from everyone in a space. A line between two exact corners can
+ * slip past a wall where it meets another wall or the edge of the map, although there is no gap.
+ * So these lines run between points a hair to every side of the corners, leaving out those off the
+ * map or behind a wall. Looking round the free end of a wall still works.
+ */
+function sealedOff(grid, eyes, ends, walls) {
+  if (!walls.length) return false;
+  const around = (corner) => {
+    const inside = inward(corner);
+    const [dx, dy] = [inside.x - corner.x, inside.y - corner.y];
+    const others = [[-dx, dy], [dx, -dy], [-dx, -dy]]
+      .map(([x, y]) => ({ x: corner.x + x, y: corner.y + y }))
+      .filter(({ x, y }) => x > 0 && y > 0 && x < grid.width && y < grid.height)
+      .filter((point) => lineClear(inside, point, walls));
+    return [inside, ...others];
+  };
+  const goals = ends.flatMap(around);
+  return !eyes.flatMap(around).some((a) => goals.some((b) => lineClear(a, b, walls)));
+}
+
 // --- cover --------------------------------------------------------------------------------------
 
 /**
  * How much cover a target has (page 15). From the attacker's best corner, lines go to the
  * corners of the target's square. Up to half of them blocked is Half Cover, more is
- * Three-Quarters, and all is Total (Q8). A creature in the way gives Half Cover, and a line
- * through a square marked with cover gives what is marked.
+ * Three-Quarters, and all is Total (Q8). A target that walls seal off has Total Cover too,
+ * even if a line slips past where two walls meet. A creature in the way gives Half Cover, and a
+ * line through a square marked with cover gives what is marked.
  * @param {object} from the attacker's space, or a point { x, y, z } for an area of effect
  * @param {object[]} [creatures] the spaces of everyone else who might be in the way
  * @param {object} [spells]
@@ -192,6 +228,12 @@ export function coverFrom(grid, from, target, creatures = [], { walls = [], scre
   }
   for (const { position, degree } of screens) marked.push({ ...position, degree });
 
+  const sealed = new Map();
+  const isSealed = (square, ends) => {
+    const at = key(square.x, square.y);
+    if (!sealed.has(at)) sealed.set(at, sealedOff(grid, origins, ends, solid));
+    return sealed.get(at);
+  };
   let best = { degree: 'total', by: null };
   for (const origin of origins) {
     for (const square of spaceSquares(target)) {
@@ -215,7 +257,9 @@ export function coverFrom(grid, from, target, creatures = [], { walls = [], scre
           else by = null;
         }
       }
-      if (DEGREES.indexOf(degree) < DEGREES.indexOf(best.degree)) best = { degree, by };
+      if (DEGREES.indexOf(degree) >= DEGREES.indexOf(best.degree)) continue;
+      if (isCreature && isSealed(square, all)) continue;
+      best = { degree, by };
       if (best.degree === 'none') return best;
     }
   }
@@ -264,7 +308,11 @@ export function look(grid, viewer, senses, target, spellWalls = []) {
   // Blindsight needs neither light nor clear air, only no Total Cover (page 177).
   if (within('blindsight')) {
     const solid = [...grid.solidWalls, ...spellWalls];
-    if (squares.some((square) => reaches(eyes, targetCorners(grid, target, square), solid))) return { sees: true, obscured: 'none' };
+    const perceived = squares.some((square) => {
+      const ends = targetCorners(grid, target, square);
+      return reaches(eyes, ends, solid) && !sealedOff(grid, eyes, ends, solid);
+    });
+    if (perceived) return { sees: true, obscured: 'none' };
   }
 
   const pierces = within('truesight');

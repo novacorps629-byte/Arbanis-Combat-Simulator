@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  createGrid, distance, gridSettings, parseSquare, spaceForSize, squareName, stepBlocked, stepCost,
+  createGrid, distance, gridSettings, parseSquare, spaceForSize, squareName, standBlocked, stepBlocked, stepCost,
 } from '../../src/core/grid.js';
 import { at, drawnMap, forestRoad } from './drawn-map.js';
 
+const open = (rows, columns) => Array(rows).fill('.'.repeat(columns)).join('\n');
 const step = (grid, from, to, size) => stepBlocked(grid, at(from).position, at(to).position, size);
 const cost = (grid, from, to, size, mover) => stepCost(grid, at(from).position, at(to).position, size, mover);
 
@@ -62,6 +63,20 @@ test('a thin wall between two squares blocks movement across it, and an open doo
   assert.equal(step(open, 'B2', 'C2'), null);
   assert.match(step(open, 'B1', 'C1'), /a wall is between/);
   assert.match(step(open, 'B1', 'C2'), /a wall is between/, 'the door frame has corners');
+});
+
+test('a Large creature cannot stand astride a thin wall', () => {
+  const grid = createGrid(drawnMap(open(4, 5), { walls: [{ from: [2, 0], to: [2, 2] }] }));
+  assert.match(step(grid, 'B3', 'B2', 2), /a wall is between B2 and C2/);
+  assert.equal(step(grid, 'B3', 'B2'), null);
+  assert.equal(step(grid, 'A3', 'A2', 2), null, 'beside the wall');
+  assert.match(standBlocked(grid, at('B1').position, 2), /a wall is between/);
+});
+
+test('sizes are read as stat blocks write them', () => {
+  assert.equal(spaceForSize('Large'), 2);
+  assert.equal(spaceForSize('Medium or Small'), 1);
+  assert.throws(() => spaceForSize('big'), /isn't a creature size/);
 });
 
 test('a wall off the grid lines stops the steps it crosses, and those onto a centre it covers', () => {

@@ -85,7 +85,7 @@ export const positions = [
   {
     says: 'a scratch isn\'t healed while there is someone to fight',
     left: ['karzith C6', 'halvard D6'], right: ['ogre D4'], as: 'careful-karzith', change: (copy) => hp(copy, 'halvard', 30),
-    best: ({ done }) => !done.some(({ id }) => /cure|healing|heal/.test(id)) && done.some(({ cost }) => ['action', 'attack'].includes(cost)),
+    best: ({ done }) => !done.some(({ id, target }) => target === 'halvard' && /cure|heal/.test(id)) && done.some(({ cost }) => ['action', 'attack'].includes(cost)),
   },
   {
     says: 'of two Ogres in reach, Halvard finishes the one with hardly anything left',

@@ -18,18 +18,30 @@ const slotOf = ({ cost }) => (cost === 'bonus_action' ? 'bonus' : cost === 'free
 const isHelp = (does) => Boolean(does.heal || does.temporary || does.removes || does.weaponBonus || (does.roll === 'none' && does.modifiers?.length));
 
 /**
- * The bottles it can drink or hand over, as uses like any other. The list names everyone, also
- * those it would have to walk to first.
+ * What other files add to the list, as uses like any other: a potion to drink or hand over, moving
+ * Hunter's Mark, a Spiritual Weapon's next attack, Preserve Life. The list names everyone, also
+ * those it would have to walk to first. Each option says itself what it does.
  */
-export function bottlesOf(options) {
-  const byItem = new Map();
+export function extrasOf({ view, me }, options) {
+  const extras = new Map();
   for (const option of options) {
-    const { action, does, cost, target } = option;
-    if (action.type !== 'use_item' || !target || !does || !isHelp(does)) continue;
-    if (!byItem.has(action.item)) byItem.set(action.item, { id: `feature:${action.item}`, kind: 'feature', cost, label: action.item, aim: 'creature', does, action: { type: 'use_item', id: action.id, item: action.item }, ways: new Map() });
-    byItem.get(action.item).ways.set(target, option);
+    const { id: name, kind, does, cost, target = me.id, action, label } = option;
+    if (!does || does.stabilizes || view.can.some(({ id }) => name.startsWith(id))) continue;
+    const id = option.target ? name.slice(0, -target.length - 1) : name;
+    if (!extras.has(id)) extras.set(id, { id, kind, cost, label, aim: 'creature', does, action, ways: new Map() });
+    extras.get(id).ways.set(target, option);
   }
-  return [...byItem.values()];
+  return [...extras.values()];
+}
+
+/** Something for several at once, such as Preserve Life, says what it does to each of them. */
+function shared(scene, entry) {
+  const all = [...scene.friends, ...scene.foes];
+  const parts = entry.does.parts.map(({ target, does }) => ({ does, x: all.find(({ id }) => id === target) })).filter(({ x }) => x);
+  if (!parts.length) return [];
+  const extra = Math.max(...parts.map((part) => ruleWorth(scene, { ...entry, does: part.does }, part.x))) - price(scene, entry.does);
+  const value = parts.reduce((sum, part) => sum + worthOn(scene, part.does, part.x), 0) + extra;
+  return value > 0 ? [{ x: scene.me, by: [value, value, value], does: entry.does, attacks: 1, extra, parts }] : [];
 }
 
 /** What has to be chosen along with the target: a Command's word, a weapon, a condition to end. */
@@ -50,12 +62,17 @@ function chosenFor(scene, { does }, x) {
  * The uses worth thinking about, each with what it would be worth on each target. The same weapon
  * in worse hands is left out: a Flail never beats a Greatsword at the same reach.
  */
-export function usesOf(scene, bottles = []) {
+export function usesOf(scene, extras = []) {
   const { me, foes, friends, view } = scene;
   const uses = [];
-  for (const entry of [...view.can, ...bottles]) {
+  for (const entry of [...view.can, ...extras]) {
     const { does, kind } = entry;
     if (does.extraAction || does.grants) continue;
+    if (does.parts) {
+      const targets = shared(scene, entry);
+      if (targets.length) uses.push({ entry, slot: slotOf(entry), targets, reach: 0 });
+      continue;
+    }
     const helps = isHelp(does);
     const cost = price(scene, does);
     const attacks = kind === 'attack' && entry.cost === 'attack' ? me.attacksLeft || me.attacksPerAction : 1;

@@ -147,6 +147,7 @@ export function createFight(setup, content, seed, changes = {}) {
   bringFamiliars(state, keepers, (action) => setUp(state, action));
   for (const id in state.profiles) if (content.profiles?.get(state.profiles[id])?.ruthless) state.ruthless.push(id);
 
+  const prepared = setup.sides.flatMap(({ name }) => prepare(state, name));
   const events = [
     {
       type: 'fight',
@@ -159,6 +160,7 @@ export function createFight(setup, content, seed, changes = {}) {
         return { id: c.id, name: c.name, side: c.side, at: squareName(c.position), hp: view.hp, max: view.max_hp, ac: view.armor_class };
       }),
     },
+    ...prepared,
   ];
   // D16: every creature rolls its own Initiative, where the SRD (page 13) has identical
   // creatures share a roll.
@@ -173,6 +175,40 @@ export function createFight(setup, content, seed, changes = {}) {
   state.over = outcome(state);
   if (state.over) state.opening.push(...stamp(state, [{ type: 'end', ...state.over }], null));
   return state;
+}
+
+/**
+ * Spells that last for hours, such as Mage Armor, cast before Initiative by whoever has a rule with
+ * "before-fight" for them. They take a spell slot. One that is still there from an earlier fight
+ * isn't cast again, and neither is one that has no slot left.
+ */
+function prepare(state, side) {
+  const { catalog, content } = around(state);
+  const events = [];
+  for (const { id, character } of state.encounter.combatants.filter((c) => c.side === side && c.character !== null)) {
+    const rules = content.profiles?.get(state.profiles[id])?.rules ?? [];
+    for (const { do: spell } of rules.filter((rule) => rule.on && rule.if === 'before-fight')) {
+      const { level, range, mechanics } = catalog.spells[spell] ?? {};
+      if (!mechanics?.lasts) continue;
+      const { build, state: now } = state.characters[character];
+      const slot = engine.computePlaySheet(build, now, catalog).play.spell_slots.find((x) => x.level >= level && x.spent < x.total);
+      if (!slot) continue;
+      const cast = (targets) => ({ type: 'cast', id, spell, targets, slot_level: slot.level });
+      // On the caster when it is for one creature, else on those with the fewest Hit Points.
+      const wanted = range === 'Touch' || range === 'Self' ? [id] : state.encounter.combatants
+        .filter((c) => c.side === side && c.character !== null)
+        .sort((a, b) => viewOf(state, a.id).max_hp - viewOf(state, b.id).max_hp).map((c) => c.id);
+      const targets = wanted
+        .filter((x) => !state.characters[memberOf(state, x).character].state.lasting.some((y) => y.spell === spell))
+        .filter((x) => !engineCheck(state, cast([x])).length)
+        .slice(0, mechanics.targets ?? 1);
+      if (!targets.length) continue;
+      const done = run(state, cast(targets));
+      keep(state, done);
+      events.push(...done.events);
+    }
+  }
+  return events;
 }
 
 /** The version of every rule and number a fight uses, so a result can say what it came from. */
@@ -217,6 +253,7 @@ export const context = (state, rng) => ({
     positions: 'required',
     redirect: state.settings['redirect.timing'],
   },
+  empty_handed: state.dropped ?? [],
   ...(rng ? { rng } : {}),
 });
 
@@ -356,6 +393,7 @@ const ALLOWED = {
   use_item: ['item', 'target', 'area'],
   strike: ['zone', 'target', 'point'],
   move_mark: ['target', 'spell'],
+  move_zone: ['zone', 'point'],
   dash: ['bonus_action', 'speed'],
   disengage: ['bonus_action'],
   dodge: [],
@@ -671,7 +709,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
 }
 
 /** Their other details, such as the spell a mark came from, would read like another option. */
-const NAMED_BY_TYPE = ['move_mark', 'strike', 'wake', 'escape'];
+const NAMED_BY_TYPE = ['move_mark', 'move_zone', 'strike', 'wake', 'escape'];
 
 /** What the engine lists for a creature. Kept, because the tactics ask twice about each state. */
 const lists = new WeakMap();

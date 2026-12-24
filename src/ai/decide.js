@@ -15,7 +15,7 @@ import { distance } from '../core/grid.js';
 import { fullProfile } from './profile.js';
 import { answerFor } from './react.js';
 import { inOrder, playForward } from './ahead.js';
-import { bottlesOf, feetOut, goalOf, likedRange, placesOf, placeWorth, plansFor, turnsFor, usesOf, wayHarm, waysOut } from './options.js';
+import { extrasOf, feetOut, goalOf, likedRange, placesOf, placeWorth, plansFor, turnsFor, usesOf, wayHarm, waysOut } from './options.js';
 import { dangerAt, harm, lookAt, price, ruleWorth, worth, worthOn } from './score.js';
 
 /** Below this, something isn't worth doing. */
@@ -69,8 +69,7 @@ function takeTurn(state, scene, ahead) {
   // Whoever runs keeps its action for running, and not for one more attack.
   const listed = legalOptions(state, { tried: false });
   const others = listed.filter(({ to }) => !to);
-  const bottles = bottlesOf(others);
-  const uses = usesOf(scene, bottles).filter(({ slot }) => !runs || slot !== 'main');
+  const uses = usesOf(scene, extrasOf(scene, others)).filter(({ slot }) => !runs || slot !== 'main');
   const goal = scene.standing.length ? goalOf(scene, uses) : null;
   const range = likedRange(scene);
   const worthOf = runs
@@ -169,14 +168,6 @@ function takeTurn(state, scene, ahead) {
       const extra = bestStrike(scene, places.slice(0, 1));
       if (option && extra > 0) add(extra - price(scene, entry.does) + ruleWorth(scene, entry, null), option, 'to attack once more');
     }
-  }
-  // What other files add to the list, such as moving Hunter's Mark, says what it does itself.
-  for (const option of others) {
-    if (!option.does || bottles.some(({ ways }) => [...ways.values()].includes(option)) || scene.view.can.some(({ id }) => option.id.startsWith(id))) continue;
-    const target = [...scene.friends, ...scene.foes].find(({ id }) => id === (option.target ?? me.id));
-    if (!target) continue;
-    const value = worthOn(scene, option.does, target) + ruleWorth(scene, option, target) - price(scene, option.does);
-    add(value, option, 'from here');
   }
 
   steps.sort((a, b) => b.value - a.value);

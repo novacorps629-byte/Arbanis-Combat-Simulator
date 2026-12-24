@@ -232,6 +232,10 @@ function lay(board, me, p, does, only) {
 /** One use of the turn that is being compared, as decide() would do it. */
 function carryOut(board, dice, me, { use, target, targets, caught }) {
   const { entry } = use;
+  if (target.parts) {
+    for (const part of target.parts) carryOut(board, dice, me, { use, target: part });
+    return;
+  }
   const does = target.does ?? entry.does;
   if (does.concentration) {
     if (me.concentrates) letGo(board, me.id);

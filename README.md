@@ -31,7 +31,7 @@ npm run test:rules
 
 - `content/srd` holds corrections to the engine's SRD data, as a list of changes in `patches.json`. The SRD creatures and spells themselves are in the engine.
 - `content/arbanis` is Allen's material, in the engine's formats ([engine/docs/CONTENT.md](engine/docs/CONTENT.md)), written as JSON with one file per entry: `monsters/goblin.json`, `spells/...`, `characters/...`. The file has the same name as the `id` inside it.
-- `content/arbanis/characters` has Karzith, Thalion, Halvard and Ailsa (`ailsa-kit`) as builds: the choices made at each level. The engine works out every number from those, and `test/rules/party.rules.js` and `test/rules/witch.rules.js` compare them with the character sheets.
+- `content/arbanis/characters` has Karzith, Thalion, Halvard and Ailsa (`ailsa-kit`) as builds: the choices made at each level. The engine works out every number from those, and `test/rules/party.rules.js` and `test/rules/witch.rules.js` compare them with the character sheets. `comparison-cleric`, `comparison-druid` and `comparison-wizard` are the three who take the witch's seat for comparison, and `test/rules/comparison.rules.js` checks their numbers, features and spells.
 - The witch is in `classes/witch.json` and `subclasses/seer.json`, from the build kit rules V4, up to level 3. Her familiar Crann is in `summons/crann.json`, and her brews are in `magic-items`. In a setup, `carry` gives a member its bottles, and `"familiar": { "at": "D8", "profile": "crann" }` says where Crann starts and how he fights. Both parts can be left out.
 - `content/maps`, `setups` and `profiles` hold maps, saved fights and tactics profiles, in the Build Plan's formats. `src/run/formats.js` has the exact rules.
 - The version in each `pack.json` is the rules version of everything in that folder. Raise it whenever a number or a wording changes.
@@ -72,6 +72,8 @@ The settings, with the rulings they come from, are in `src/rules/settings.js`.
 
 Everything is scored in one unit, the harm a creature would still do in the fight (`src/ai/score.js`). Hitting, healing, holding someone still and staying out of danger can then be compared. Nothing is tried out with dice, and only the few best places to stand are looked at closely.
 
+A profile's rules can also cast a spell that lasts for hours, such as Mage Armor, with `"if": "before-fight"`. `createFight` casts it before Initiative and takes the slot.
+
 A profile says how a creature likes to fight. Name one in a setup for a side or for one member. These are ready in `profiles`:
 
 | Profile | How it fights |
@@ -84,6 +86,7 @@ A profile says how a creature likes to fight. Name one in a setup for a side or 
 | `eager-raiders` | Charge the nearest and gang up |
 | `careful-party`, `careful-halvard`, `careful-thalion`, `careful-karzith`, `careful-ailsa` | The party, as the tactics notes say |
 | `crann` | Goes for whoever is under a witch's curse. Crann has it unless a setup says otherwise |
+| `careful-comparison-cleric`, `careful-comparison-druid`, `careful-comparison-wizard` | The three comparison characters, with careful play like the witch's |
 
 A profile can leave settings out. The words that `target` and `rules` may use are in `src/ai/profile.js`, and `sim check` names any it doesn't know. `ruthless: true` lets a creature attack someone who is already down.
 

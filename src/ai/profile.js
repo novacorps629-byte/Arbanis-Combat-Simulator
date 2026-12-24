@@ -33,6 +33,8 @@ const isAlly = (target) => Boolean(target?.friend && !target.huntsFor);
 /** When a rule holds. The ones about an ally also say who the rule is for. */
 export const CONDITIONS = {
   always: () => true,
+  // For spells that last for hours, such as Mage Armor. createFight casts them, never a turn.
+  'before-fight': () => false,
   'first-round': ({ round }) => round === 1,
   'ally-down': (_, target) => isAlly(target) && target.down,
   'ally-hp-at-or-below-half': (_, target) => isAlly(target) && target.left <= target.max / 2,

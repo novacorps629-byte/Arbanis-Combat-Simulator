@@ -3,7 +3,7 @@
 import { distance } from '../core/grid.js';
 import { goalOf, likedRange, placesOf, placeWorth, usesOf, wayHarm } from './options.js';
 import { playFrom } from './ahead.js';
-import { hitChance, price, shareLost, wanted, worth, worthOn } from './score.js';
+import { dangerAt, failChance, hitChance, price, shareLost, wanted, worth, worthOn } from './score.js';
 
 /** @param {object[]} options from legalOptions: ways to say yes, and one to say no */
 export function answerFor(scene, options, ahead = false) {
@@ -90,7 +90,7 @@ function holdStill(scene, target, byFate) {
   return gain - 1.5 * price(scene, { limited: true }) + (byFate ? 0.5 : 0);
 }
 
-function afterRoll(scene, { kind, by, target, total, amount, die, moment }, ways, ahead) {
+function afterRoll(scene, { kind, by, target, total, amount, die, moment, feature }, ways, ahead) {
   const { me, foes, friends, profile } = scene;
   const [yes] = ways;
   const find = (id) => [...foes, ...friends].find((x) => x.id === id);
@@ -124,6 +124,25 @@ function afterRoll(scene, { kind, by, target, total, amount, die, moment }, ways
     return yes;
   }
   if (kind === 'before_roll') return profile.spending >= 0.5 ? yes : null;
+  if (kind === 'parry' && feature === 'Shield') return worthShielding(scene, find(by)) ? yes : null;
   // Parry, Uncanny Dodge, Legendary Resistance and the like cost little and are always good.
   return yes;
+}
+
+/**
+ * Shield costs a spell slot, so it is kept for a hit that matters. Whoever casts it knows that it
+ * was hit, but not by how much: the chance that 5 more AC stops the attack is worked out from how
+ * well such an enemy usually hits. The AC also counts against everyone else until its next turn.
+ */
+function worthShielding(scene, attacker) {
+  const { me } = scene;
+  if (!attacker) return true;
+  const lowest = Math.max(2, me.ac - attacker.hit);
+  const hitting = Math.max(1, 21 - lowest);
+  const stopped = Math.min(5, hitting - 1) / hitting;
+  const later = me.space ? 0.25 * dangerAt(scene, me, me.space) : 0;
+  const saved = shareLost(stopped * attacker.power + later, Math.max(1, me.left), me.max);
+  // A hit may also end what it is concentrating on: about 8, as in price().
+  const kept = me.concentrating ? stopped * failChance(10, 2) * 8 : 0;
+  return (scene.profile.priorities.survive / 3) * saved * worth({ power: Math.max(me.power, 4) }) + kept > price(scene, { level: 1 });
 }

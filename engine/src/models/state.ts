@@ -57,6 +57,8 @@ export const CharacterStateSchema = z.object({
   /** Toggles switched on (`barbarian:rage`): their grants apply while active. */
   active: z.array(z.string()).default([]),
   heroic_inspiration: z.boolean().default(false),
+  /** Spells on you that last for hours, until a Long Rest (Mage Armor, Aid; our addition). */
+  lasting: z.array(z.object({ spell: z.string(), slot_level: z.int().min(1).max(9) })).default([]),
   /** Spent spell slots per spell level: `[1, 0, 2]`. */
   spell_slots_spent: z.array(z.int().min(0)).default([]),
   /**
@@ -148,6 +150,8 @@ export const PlayActionSchema = z
     z.object({
       type: z.literal("short_rest"),
       hit_dice: z.array(z.object({ die: n, roll: n.min(1).optional() })).optional(),
+      /** The levels of the spell slots Arcane Recovery gives back (our addition). */
+      recover_slots: z.array(n.min(1).max(9)).optional(),
     }),
     z.object({ type: z.literal("long_rest") }),
     z.object({ type: z.literal("spend_slot"), level: n.min(1).max(9) }),
@@ -176,6 +180,9 @@ export const PlayActionSchema = z
     z.object({ type: z.literal("set_exhaustion"), level: n.min(0).max(6) }),
     z.object({ type: z.literal("set_concentration"), spell: z.string().nullable() }),
     z.object({ type: z.literal("set_inspiration"), value: z.boolean() }),
+    /** A spell that lasts for hours starts or ends on you (Mage Armor, Aid; our addition). */
+    z.object({ type: z.literal("add_lasting"), spell: id, slot_level: n.min(1).max(9) }),
+    z.object({ type: z.literal("remove_lasting"), spell: id }),
     /** Switch a toggle on (spending its use) or off: `barbarian:rage`. */
     z.object({ type: z.literal("activate"), key: z.string() }),
     z.object({ type: z.literal("deactivate"), key: z.string() }),

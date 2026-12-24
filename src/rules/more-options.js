@@ -4,7 +4,9 @@
 // here may still be refused. Page numbers are from the SRD 5.2.1.
 
 import * as engine from '../../engine/dist/index.js';
+import { placeArea } from '../core/area.js';
 import { parseDice } from '../core/dice.js';
+import { key, spaceSquares } from '../core/grid.js';
 import { effectOf } from './effects.js';
 import { around, context, isDead, memberOf, viewOf } from './fight.js';
 import { feetBetween, spaceOf } from './movement.js';
@@ -44,7 +46,7 @@ function forceDoes(state, me, spell, zone) {
 /** Whether a spell only does its targets good, so that it's offered for one's own side alone. */
 export const isHelpful = (mechanics) =>
   Boolean(mechanics) && !mechanics.save && !mechanics.attack &&
-  Boolean(mechanics.heal || mechanics.modifiers?.length || mechanics.removes || mechanics.weapon_bonus || mechanics.stabilizes);
+  Boolean(mechanics.heal || mechanics.lasts || mechanics.modifiers?.length || mechanics.removes || mechanics.weapon_bonus || mechanics.stabilizes);
 
 /**
  * The ways to cast a spell on one target: the word of a Command, the weapon of Magic Weapon, the
@@ -86,6 +88,14 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
   const enemies = () => others(state, me, { ally: false });
   const types = feature.save?.damage?.types ?? [];
 
+  if (feature.shares) {
+    shareOut(state, me, feature, offer);
+    return;
+  }
+  if (feature.area?.shape === 'sphere') {
+    burst(state, me, feature, entry.label, offer);
+    return;
+  }
   if (feature.area) {
     // Shown aimed at the nearest enemy it can reach, like a spell's area.
     const gap = (x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id));
@@ -113,6 +123,115 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
     for (const type of types.length > 1 ? types : [undefined]) {
       const label = `${entry.label}${type ? ` (${type})` : ''} on ${byName(state, id)}`;
       offer({ target: id, ...(type ? { damage_type: type } : {}) }, { label, target: id });
+    }
+  }
+}
+
+/** Everyone alive on a side who has a place on the map, the creature itself too. */
+const sideOf = (state, me, ally) => [...(ally ? [me] : []), ...others(state, me, { ally })];
+
+/** Who stands in an area around a point. */
+function inside(state, area, point) {
+  const { squares } = placeArea(around(state).map, area, null, { point });
+  return (x) => spaceSquares(spaceOf(state, x.id)).some(({ x: a, y: b }) => squares.has(key(a, b)));
+}
+
+/**
+ * Preserve Life: its Hit Points go to those at 0 first, then to whoever has the smallest part of
+ * theirs left, each up to half. The option can be changed to share them out differently.
+ */
+function shareOut(state, me, feature, offer) {
+  const gap = (x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id));
+  const hurt = sideOf(state, me, true)
+    .map((x) => ({ x, view: viewOf(state, x.id) }))
+    .filter(({ x, view }) => view.hp < Math.floor(view.max_hp / 2) && gap(x) <= feature.range)
+    .sort((a, b) => a.view.hp / a.view.max_hp - b.view.hp / b.view.max_hp);
+  let left = feature.shares;
+  const shares = {};
+  for (const { x, view } of hurt) {
+    const amount = Math.min(left, Math.floor(view.max_hp / 2) - view.hp);
+    if (amount > 0) shares[x.id] = amount;
+    left -= amount;
+  }
+  const parts = Object.entries(shares).map(([target, heal]) => ({ target, does: doing({ heal }) }));
+  if (!parts.length) return;
+  const label = `${feature.name} on ${parts.map(({ target, does }) => `${byName(state, target)} (${does.heal})`).join(', ')}`;
+  offer({ target: undefined, shares }, { label, does: doing({ heal: parts[0].does.heal, limited: true, parts }), choose: { shares: feature.shares } });
+}
+
+/**
+ * Land's Aid: one option for each hurt ally to heal, and one that only does damage, each with the
+ * Sphere where it catches the most enemies. It spares every ally.
+ */
+function burst(state, me, feature, name, offer) {
+  const { area, range, save, heal } = feature;
+  const allies = sideOf(state, me, true);
+  const enemies = others(state, me, { ally: false });
+  const from = spaceOf(state, me.id);
+  const spots = [];
+  const tried = new Set();
+  for (const x of [...enemies, ...allies]) {
+    const { position, size } = spaceOf(state, x.id);
+    for (const [dx, dy] of [[0, 0], [size, 0], [0, size], [size, size]]) {
+      const point = { x: position.x + dx, y: position.y + dy };
+      const at = { position: { x: Math.floor(point.x), y: Math.floor(point.y) }, size: 1 };
+      if (tried.has(key(point.x, point.y)) || feetBetween(state, from, at) > range) continue;
+      tried.add(key(point.x, point.y));
+      const isIn = inside(state, area, point);
+      spots.push({ point, caught: enemies.filter(isIn), helped: allies.filter(isIn) });
+    }
+  }
+  const harm = doing({
+    roll: 'save', ability: save.ability, dc: save.dc, half: save.damage.half,
+    damage: { dice: averageDice(save.damage.dice), flat: save.damage.bonus, types: save.damage.types },
+  });
+  const hurt = allies.filter((x) => viewOf(state, x.id).hp < viewOf(state, x.id).max_hp);
+  for (const ally of [undefined, ...hurt]) {
+    const [best] = spots.filter(({ helped }) => !ally || helped.includes(ally)).sort((a, b) => b.caught.length - a.caught.length);
+    if (!best || (!ally && !best.caught.length)) continue;
+    const healed = averageDice(heal.dice) + heal.bonus;
+    const parts = [
+      ...(ally ? [{ target: ally.id, does: doing({ heal: healed }) }] : []),
+      ...best.caught.map(({ id }) => ({ target: id, does: harm })),
+    ];
+    const caught = best.caught.map((x) => x.name).join(', ');
+    offer(
+      { target: ally?.id, area: { point: best.point }, unaffected: allies.map(({ id }) => id) },
+      {
+        label: `${name}${caught ? ` at ${caught}` : ''}${ally ? `, healing ${ally.name}` : ''}`,
+        ...(ally ? { target: ally.id } : {}),
+        does: doing({ ...(ally ? { heal: healed } : {}), limited: true, parts }),
+        choose: { area },
+      },
+    );
+  }
+}
+
+/** Moving a lasting area onto an enemy (Moonbeam), where it catches none of one's own side. */
+function moveAreas(state, me, add) {
+  const { encounter } = state;
+  const { catalog } = around(state);
+  for (const zone of encounter.zones.filter(({ by, point }) => by === me.id && point)) {
+    const feet = catalog.spells[zone.spell]?.mechanics?.zone?.moves;
+    if (!feet) continue;
+    const already = inside(state, zone.area, zone.point);
+    const { save } = zone;
+    const damage = {
+      dice: zone.damage.reduce((sum, { dice }) => sum + (dice ? averageDice(dice) : 0), 0),
+      flat: zone.damage.reduce((sum, { bonus }) => sum + bonus, 0),
+      types: zone.damage.map(({ type }) => type),
+    };
+    const does = doing({ roll: 'save', ability: save.ability, dc: save.dc, half: save.on_success === 'half', damage });
+    for (const x of others(state, me, { ally: false }).filter((y) => !already(y))) {
+      const { position, size } = spaceOf(state, x.id);
+      const point = { x: position.x + size / 2, y: position.y + size / 2 };
+      const isIn = inside(state, zone.area, point);
+      if (sideOf(state, me, true).some(isIn)) continue;
+      const parts = others(state, me, { ally: false }).filter((y) => isIn(y) && !already(y)).map(({ id }) => ({ target: id, does }));
+      add({
+        kind: 'spell', cost: 'action', label: `Move ${zone.label} to ${x.name}`, target: x.id, does: { ...does, parts },
+        choose: { area: { point: true } }, action: { type: 'move_zone', id: me.id, zone: zone.id, point },
+      });
     }
   }
 }
@@ -157,6 +276,7 @@ export function addMore(state, me, { add, canPay }) {
     for (const item of usable((id) => catalog.gear[id]?.restores)) use(item, 'bonus_action', `Eat a ${nameOf(item)}`, me.id, { heal: catalog.gear[item].restores, range: 0, limited: true });
   }
   if (canPay.action) {
+    moveAreas(state, me, add);
     for (const item of usable((id) => catalog.gear[id]?.stabilizes)) {
       for (const x of allies) use(item, 'action', `Use a ${nameOf(item)} on ${x.name}`, x.id, { heal: 0, stabilizes: true, range: 5, limited: true });
     }

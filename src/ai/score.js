@@ -209,10 +209,11 @@ export const bestWeapon = ({ strikes = [] }) =>
   strikes.filter(({ weapon }) => weapon).reduce((best, s) => (!best || (8 + s.bonus) * s.damage > (8 + best.bonus) * best.damage ? s : best), null);
 
 /** What a use of something with a limit costs. A profile that spends freely hardly minds. */
-export function price(scene, { level = 0, limited = false, concentration = false }) {
+export function price(scene, { level = 0, above = 0, limited = false, concentration = false }) {
   const { spending } = scene.profile;
   const each = 5 * (1.1 - spending);
-  return level * each + (limited ? 0.6 * each : 0) + (concentration && scene.me.concentrating ? 8 : 0);
+  // A higher slot than a spell needs could have been a better spell.
+  return (level + above) * each + (limited ? 0.6 * each : 0) + (concentration && scene.me.concentrating ? 8 : 0);
 }
 
 /** What anyone knows of a Construct: it doesn't sleep, breathe, feel or fear. */
@@ -247,7 +248,7 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
       const gained = Math.min(does.heal, target.max - target.left) / target.max;
       // Waking someone gives back all their turns, a scratch hardly matters.
       const need = target.down ? 0 : target.left <= target.max / 4 ? 1.6 : target.left <= target.max / 2 ? 1 : 0.3;
-      sum += care * Math.max(target.power, 4) * TURNS * (target.down ? 0.75 + gained : gained * need);
+      sum += care * Math.max(target.power, 4) * TURNS * (target.down ? 0.75 + 0.4 * gained : gained * need);
     }
     if (does.temporary > target.temporary && !target.down) sum += care * Math.max(target.power, 4) * TURNS * 0.3 * (does.temporary - target.temporary) / target.max;
     if (does.removes) {
@@ -286,13 +287,17 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
 
   const { left, max } = target;
   let sum = (priorities.kill / 3) * shareLost(expected, left, max) * worth(target);
+  // When two ways should both be enough, the harder hit is the safer one.
+  sum += 0.01 * expected;
   const control = priorities.control / 3;
   if (does.conditions) sum += control * conditionWorth(target, does.conditions, chance);
   // A Command takes one whole turn.
   if (does.commands) sum += control * chance * 1.1 * target.power;
   const hinders = (does.modifiers ?? []).filter(({ on = 'target' }) => on !== 'target' || does.roll !== 'none');
   if (hinders.length) sum += control * chance * modifierWorth(target, hinders, worth(target));
-  if (does.marks?.some((mark) => ['advantage_against', 'outlined'].includes(mark))) sum += 0.1 * chance * worth(target);
+  if (does.marks?.includes('advantage_against')) sum += 0.1 * chance * worth(target);
+  // Faerie Fire: every attack on it has Advantage, and not only the next one.
+  if (does.marks?.includes('outlined') && !target.opened) sum += 0.25 * chance * worth(target);
   // Marked Fate costs nothing, so it goes on whoever matters most.
   if (does.marks?.includes('fated')) sum += 0.05 * worth(target);
   // One mark is enough while whoever has it is still up.

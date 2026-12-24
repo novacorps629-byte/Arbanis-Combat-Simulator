@@ -474,6 +474,10 @@ export const ZoneSchema = z.object({
   space: z.int().min(1).default(1),
   /** Its squares are obscured: the caller's `grid` must know (Fog Cloud). */
   obscures: z.enum(["light", "heavy", "darkness"]).optional(),
+  /** Its squares are in Dim Light at least: the caller's `grid` must know (Moonbeam). */
+  light: z.enum(["dim"]).optional(),
+  /** It appeared this turn, so its caster can't move it yet (Moonbeam). */
+  fresh: z.boolean().optional(),
   /** Its squares are Difficult Terrain (Web, Spike Growth). */
   difficult: z.boolean().default(false),
   /** A wall spell's squares (instead of its area), or the grid-line segments it stands on. */

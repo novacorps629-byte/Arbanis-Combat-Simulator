@@ -544,6 +544,7 @@ export const MESSAGES_EN = {
   "refusal.only_characters": "{spell} only works on characters here, and {name} isn't one",
   "refusal.wears_armor": "{name} is wearing armor",
   "refusal.cant_move_zone": "Only its caster can move {label}, if it can be moved",
+  "refusal.zone_moves_later": "{label} can only be moved on a later turn",
   "refusal.zone_too_far": "{label} can only move {feet} feet",
   "refusal.not_in_area": "{name} isn't in the area of {feature}",
   "refusal.shares_too_much": "{feature} restores {most} Hit Points in all",

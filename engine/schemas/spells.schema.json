@@ -1334,6 +1334,12 @@
                     "darkness"
                   ]
                 },
+                "light": {
+                  "type": "string",
+                  "enum": [
+                    "dim"
+                  ]
+                },
                 "speed_halved": {
                   "default": false,
                   "type": "boolean"

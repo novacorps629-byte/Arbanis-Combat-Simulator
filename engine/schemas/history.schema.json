@@ -1793,6 +1793,11 @@
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 9007199254740991
+                          },
+                          "height": {
+                            "type": "integer",
+                            "minimum": 5,
+                            "maximum": 9007199254740991
                           }
                         },
                         "required": [
@@ -1853,6 +1858,9 @@
                                 "type": "integer",
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
+                              },
+                              "grounded": {
+                                "type": "boolean"
                               }
                             },
                             "required": [

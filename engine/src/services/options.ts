@@ -493,7 +493,7 @@ export function combatantOptions(
     if (spell.range.startsWith("Self")) {
       return { kind: "self", count: null, range: null, ids: [c.id], area: null };
     }
-    const range = spellTargetRange(spell);
+    const range = spellTargetRange(spell, view.level);
     const count = m?.targets ?? m?.projectiles?.count ?? (m?.attack || m?.save ? 1 : null);
     return creature(range, candidates(range, { self: true }), count);
   };

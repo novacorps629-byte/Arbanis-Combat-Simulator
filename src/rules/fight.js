@@ -20,7 +20,7 @@ import { describeAction } from '../log/events.js';
 import { abilitiesOf, cursersOf, effectOf, kindOf, looksOf, ownPart } from './effects.js';
 import { addTask, answer, ask, carryOn, doNext, question, wouldAsk } from './moments.js';
 import { addFeature, addMore, castWays, forcePoints, isHelpful } from './more-options.js';
-import { moveOptions, quickActions, startMove } from './movement.js';
+import { moveOptions, quickActions, spaceOf, startMove } from './movement.js';
 import { dropWeapons, holdsWeapon, useWeapon } from './hands.js';
 import { fitsMultiattack, readMultiattack } from './multiattack.js';
 import { bringFamiliars } from './familiars.js';
@@ -685,9 +685,12 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
         // Shown aimed at the first enemy it can reach.
         const aims = state.encounter.combatants.filter((x) => x.side !== me.side && !isDead(state, x) && x.hidden === null);
         // A Cube is placed by its corner square, a Sphere by the point in its middle.
-        const middle = targets.area?.shape === 'cube' ? [] : [{ x: 0.5, y: 0.5 }];
+        const cube = targets.area?.shape === 'cube';
+        const middle = cube ? [] : [{ x: 0.5, y: 0.5 }];
+        // One that starts from the caster (Thunderwave) goes beside it, over the one it is aimed at.
+        const beside = cube && around(state).catalog.spells[action.spell]?.range === 'Self' ? (at) => cubesBeside(spaceOf(state, who), targets.area.size / 5, at) : () => [];
         aims.some(({ position: { x, y } }) =>
-          [...middle.map((by) => ({ point: { x: x + by.x, y: y + by.y } })), { point: { x, y } }, { toward: { x, y } }, {}].some((area) =>
+          [...middle.map((by) => ({ point: { x: x + by.x, y: y + by.y } })), ...beside({ x, y }), { point: { x, y } }, { toward: { x, y } }, {}].some((area) =>
             offer(undefined, { targets: [], area, ...spared }, { ...more, area: targets.area }),
           ),
         );
@@ -706,6 +709,19 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
   }
   options.push({ id: 'end-turn', who, kind: 'end-turn', cost: 'none', label: 'End the turn', action: { type: 'next_turn' } });
   return options;
+}
+
+/** The places of a Cube, `side` squares wide, that touch a creature's space and cover a square, the most centred first. */
+function cubesBeside({ position, size }, side, at) {
+  const places = [];
+  for (let x = at.x - side + 1; x <= at.x; x++) {
+    for (let y = at.y - side + 1; y <= at.y; y++) {
+      const gap = Math.max(position.x - (x + side), x - (position.x + size), position.y - (y + side), y - (position.y + size));
+      if (gap === 0) places.push({ point: { x, y } });
+    }
+  }
+  const off = ({ point: { x, y } }) => Math.hypot(x + side / 2 - position.x - size / 2, y + side / 2 - position.y - size / 2);
+  return places.sort((a, b) => off(a) - off(b));
 }
 
 /** Their other details, such as the spell a mark came from, would read like another option. */

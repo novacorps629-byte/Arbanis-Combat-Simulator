@@ -90,8 +90,10 @@ export interface Combatant {
   readonly spellcasting: readonly CombatantSpellcasting[];
   /** Advantage on saving throws or checks (`save.str` while raging). */
   readonly advantages: readonly AdvantageTarget[];
-  /** Can't cast spells or concentrate (Rage). */
+  /** Can't cast spells or concentrate (Rage), or can't cast in armor it isn't trained with. */
   readonly no_spells: boolean;
+  /** Armor worn without training: Disadvantage on every Strength and Dexterity test (SRD p. 92). */
+  readonly untrained_armor?: string | null;
   /** Conditions it can't have (a monster's Immunities). */
   readonly condition_immunities: readonly string[];
   /** Advantage on saving throws against spells (Magic Resistance). */
@@ -180,6 +182,8 @@ export interface Decision {
     | "parry"
     | "redirect"
     | "heroic_inspiration"
+    | "feather_fall"
+    | "leap"
     // Our additions, for the martial classes (P21).
     | "tactical_mind"
     | "disciplined_survivor"
@@ -221,7 +225,10 @@ export interface DecisionAbout {
     | "check_rolled"
     | "damage_rolled"
     | "damage"
-    | "spell_cast";
+    | "spell_cast"
+    | "falls"
+    | "missiles"
+    | "spell_leaps";
   readonly by: string | null;
   readonly target: string | null;
   readonly feature: string;
@@ -823,7 +830,7 @@ export function attackMode(
       reasons.push(modeReason(c.mode, why));
     }
   }
-  reasons.push(...lastingModes(attacker, "attack", null));
+  reasons.push(...lastingModes(attacker, "attack", ability));
   if (target) reasons.push(...lastingModes(target, "attack", null, true));
   // Elusive (p. 63; our addition): "No attack roll can have Advantage against you unless you have
   // the Incapacitated condition."
@@ -910,6 +917,8 @@ export interface AttackResult {
   readonly reroll?: HitReroll;
   /** AC added by a reaction after the hit (Parry); `target_ac` includes it. */
   readonly parry?: { readonly feature: string; readonly bonus: number };
+  /** It would have hit, but a duplicate took the hit instead (Mirror Image). */
+  readonly decoy?: true;
   /** Peerless Aim made this miss a hit (our addition). */
   readonly peerless_aim?: boolean;
   /** The damage rolled on a hit. */
@@ -960,6 +969,8 @@ export interface AttackOptions {
   bonus?: number;
   /** The target's reaction to being hit by it (Parry). */
   parry?: ParryReaction | null;
+  /** Asked once the attack is known to hit: a duplicate takes the hit instead (Mirror Image). */
+  decoy?: () => boolean;
   /**
    * Asked once the attack is known to hit: someone else it hits instead, or `null` (Redirect
    * Attack, read as coming after the roll). The same roll counts against the new target.
@@ -1023,13 +1034,36 @@ export function rerollInspired(
   };
 }
 
-/** SRD p. 89: Disadvantage with a Heavy weapon in hands too weak for it. */
-function heavyModes({ name }: Combatant, line: AttackLine): ModeReason[] {
-  if (!line.too_heavy) return [];
+/** SRD p. 92: Disadvantage on a D20 Test with Strength or Dexterity in armor without training. */
+export function armorModes(c: Combatant, ability: Ability | null | undefined): ModeReason[] {
+  if (!c.untrained_armor || (ability !== "str" && ability !== "dex")) return [];
+  const why = message("reason.untrained_armor", { name: c.name, armor: c.untrained_armor });
+  return [modeReason("disadvantage", why)];
+}
+
+/** What the attacker's own gear does to an attack: a weapon too heavy for it, armor without training. */
+function gearModes(attacker: Combatant, line: AttackLine): ModeReason[] {
+  const untrained = armorModes(attacker, line.ability);
+  // SRD p. 89: Disadvantage with a Heavy weapon in hands too weak for it.
+  if (!line.too_heavy) return untrained;
+  const { name } = attacker;
   const ability = message(`ability.${line.too_heavy}`);
   return [
+    ...untrained,
     modeReason("disadvantage", message("reason.too_heavy", { attack: line.name, name, ability })),
   ];
+}
+
+/**
+ * The ability an attack uses. A stat block doesn't say, so it's the one its attack bonus comes
+ * from: Strength when that fits (Dexterity too, for a ranged attack), else Dexterity (ours).
+ */
+function abilityOf(attacker: Combatant, line: AttackLine): Ability | null {
+  if (line.ability !== null) return line.ability;
+  const { modifiers: m, proficiency_bonus: proficiency } = attacker;
+  const fits = (x: Ability) => line.attack_bonus === m[x] + proficiency;
+  if (fits("str") && !(line.kind === "ranged" && fits("dex"))) return "str";
+  return fits("dex") ? "dex" : null;
 }
 
 /** Check an attack and work out its mode, rider damage and extra damage, before any roll. */
@@ -1063,8 +1097,8 @@ function prepareAttack(
     mode,
     within_5ft: within_5ft ?? line.kind === "melee",
     against_source_of,
-    modes: [...modes, ...heavyModes(attacker, line)],
-    ability: line.ability,
+    modes: [...modes, ...gearModes(attacker, line)],
+    ability: abilityOf(attacker, line),
   });
   if (forgo_advantage && moded.mode === "disadvantage") {
     throw new RuleError(message("rule.attack_roll_disadvantage_advantage"));
@@ -1270,7 +1304,8 @@ export function makeAttack(
     criticalRoll = crits();
     hit = lands();
   }
-  const canParry = hit && !criticalRoll && !instead;
+  const decoy = hit && options.decoy?.() === true;
+  const canParry = hit && !decoy && !criticalRoll && !instead;
   const parry = canParry
     ? parryHit(attacker, target, { d20: roll.d20, total }, what, options.parry, decide)
     : null;
@@ -1301,7 +1336,8 @@ export function makeAttack(
       critical_miss = false;
     }
   }
-  const critical_hit = criticalRoll || (hit && critical_on_hit);
+  if (decoy) hit = false;
+  const critical_hit = !decoy && (criticalRoll || (hit && critical_on_hit));
   const base = {
     attacker: attacker.name,
     target: target.name,
@@ -1319,6 +1355,7 @@ export function makeAttack(
     ...(heroic ? { heroic: { from: heroic.from, again: heroic.again } } : {}),
     ...(reroll ? { reroll } : {}),
     ...(parry ? { parry } : {}),
+    ...(decoy ? { decoy } : {}),
     ...(aimed_true ? { peerless_aim: true } : {}),
   };
   const dice = [...first, ...(heroic ? [heroic.again] : []), ...(reroll ? [reroll.again] : [])];
@@ -1619,7 +1656,7 @@ function saveModes(combatant: Combatant, ability: Ability): ModeReason[] {
   if (combatant.advantages.includes(`save.${ability}`)) {
     reasons.push(modeReason("advantage", message("reason.features", { name: combatant.name })));
   }
-  reasons.push(...lastingModes(combatant, "save", ability));
+  reasons.push(...armorModes(combatant, ability), ...lastingModes(combatant, "save", ability));
   const hindered = combatant.condition_rolls.save_disadvantage[ability];
   if (hindered) {
     reasons.push(
@@ -1776,7 +1813,7 @@ export function rollD20Test(
   const moded = attackMode(combatant, null, {
     mode,
     within_5ft: line.kind === "melee",
-    modes: heavyModes(combatant, line),
+    modes: gearModes(combatant, line),
     ability: line.ability,
   });
   const roll = rollD20({ mode: moded.mode, rng });
@@ -1859,7 +1896,7 @@ export function rollAbilityCheck(
   ) {
     reasons.push(modeReason("advantage", message("reason.features", { name: combatant.name })));
   }
-  reasons.push(...lastingModes(combatant, "check", ability));
+  reasons.push(...armorModes(combatant, ability), ...lastingModes(combatant, "check", ability));
   for (const c of combatant.condition_rolls.ability_checks) {
     reasons.push(
       modeReason(c.mode, message("reason.is", { name: combatant.name, condition: c.condition })),

@@ -171,6 +171,8 @@ export function wanted(scene, x) {
     else if (x.id === word || x.id.replace(/-\d+$/, '') === word) factor += 6;
   });
   if (cunning >= 0.6 && x.concentrating) factor += 0.3;
+  // Hurting it would end the charm that keeps it out of the fight.
+  if (x.tamed) factor *= 0.15;
   return Math.max(0.1, factor);
 }
 
@@ -194,6 +196,11 @@ function conditionWorth(target, conditions, chance) {
 /** Protection from Evil and Good only helps against some kinds: the share of the enemies it counts for. */
 export const countsAgainst = ({ from_types: types }, kind) => !types?.length || types.some((type) => kind.startsWith(type.toLowerCase()));
 
+const diceOf = (text) => {
+  const [count, sides] = text.split('d').map(Number);
+  return ((count || 1) * (sides + 1)) / 2;
+};
+
 /** Dice and AC that change for a while: Bless on a friend, Bane on an enemy, Shield of Faith. */
 function modifierWorth(target, modifiers, danger, foes = []) {
   let sum = 0;
@@ -211,6 +218,12 @@ function modifierWorth(target, modifiers, danger, foes = []) {
     // Haste is one more attack a turn, and Slow leaves an enemy one, without its Reactions.
     if (m.extra_action && target.friend) sum += (0.8 / Math.max(1, target.attacksPerAction)) * worth(target) - 0.5 * target.power;
     if (m.one_attack && !target.friend) sum += (target.power >= 7 ? 0.4 : 0.1) * worth(target);
+    // Mirror Image takes about three hits, Enlarge adds a die to each hit, and Reduce takes one off,
+    // like Ray of Enfeeblement.
+    if (m.duplicates && target.friend) sum += 0.5 * 1.6 * danger;
+    const more = m.weapon_dice ? diceOf(m.weapon_dice.dice) * (m.weapon_dice.sign === 'subtract' ? -1 : 1) : m.weaker ? -diceOf(m.weaker) : 0;
+    if (more) sum += (target.friend ? 1 : -1) * more * 0.65 * (target.attacksPerAction ?? (target.power >= 7 ? 2 : 1)) * TURNS;
+    if (m.sees_invisible && target.friend && foes.some((x) => has(x, 'invisible') && x.seen === false)) sum += 0.4 * worth(target);
     if (m.speed_times < 1 && !target.friend) sum += 0.1 * worth(target);
     if (m.ac) sum += ((target.friend ? m.ac : -m.ac) / 20) * 1.6 * danger * lasts;
   }
@@ -220,6 +233,9 @@ function modifierWorth(target, modifiers, danger, foes = []) {
 /** The weapon someone does the most with, which Magic Weapon should go on. */
 export const bestWeapon = ({ strikes = [] }) =>
   strikes.filter(({ weapon }) => weapon).reduce((best, s) => (!best || (8 + s.bonus) * s.damage > (8 + best.bonus) * best.damage ? s : best), null);
+
+/** The part of a creature's worth that being charmed takes out of the fight. */
+const CHARMED = { leaves: 0.9, friend: 0.75 };
 
 /** What giving up any Concentration costs at the least. */
 const HELD = 8;
@@ -233,6 +249,7 @@ export function heldWorth(scene) {
   scene.held ??= Math.max(HELD, (me.keeps ?? []).reduce((sum, { on, condition, dc, modifier }) => {
     const x = [...foes, ...friends].find(({ id }) => id === on);
     if (!x || x.down) return sum;
+    if (modifier?.charmed && !x.friend) return sum + (profile.priorities.control / 3) * CHARMED[modifier.charmed] * worth(x);
     if (modifier) {
       const guard = x.friend ? (profile.priorities.protect * (0.5 + profile.teamwork)) / 3 : profile.priorities.control / 3;
       const danger = x.friend ? dangerAt(scene, x, x.space) * 1.5 : worth(x);
@@ -266,10 +283,15 @@ export const looksImmune = (scene, does, { kind, friend }) =>
   !friend && noticesKind(scene) && Boolean(does.sleepless ? kind.startsWith('construct') || kind.startsWith('undead')
     : does.conditions?.length && kind.startsWith('construct') && does.conditions.every(({ condition }) => CONSTRUCT.conditions.includes(condition)));
 /** How much of the damage gets through, from what has been seen and what is known of its kind. */
-export function getsThrough(scene, { damage: { types } }, target) {
+export function getsThrough(scene, { damage: { types }, choices }, target) {
   const knows = (type) => target.shrugs?.includes(type) || (noticesKind(scene) && target.kind.startsWith('construct') && CONSTRUCT.damage.includes(type));
+  // Whoever chooses the damage type takes one that works.
+  if (choices) return choices.every(knows) ? 0.3 : 1;
   return types.length > 0 && types.every(knows) ? 0.3 : 1;
 }
+
+/** The damage type to choose: the first that hasn't been seen to do less. */
+export const typeFor = ({ choices }, { shrugs = [] }) => choices.find((type) => !shrugs.includes(type)) ?? choices[0];
 
 /** Average damage of one hit or one failed save. */
 const full = ({ dice, flat }) => dice + flat;
@@ -306,7 +328,7 @@ function alsoWorth(scene, also, target) {
 }
 
 /** Whether a creature is under this spell already. */
-const again = ({ spell }, { under }) => spell !== undefined && Boolean(under?.includes(spell));
+const again = ({ lays }, { under }) => lays !== undefined && Boolean(under?.includes(lays));
 
 /** What ending spells is worth: those the other side cast count for it, and one's own against it. */
 function dispelWorth({ me }, { dispels, level }, counts) {
@@ -349,6 +371,10 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
       if (does.hides && !has(target, 'invisible')) sum += guard * 0.3 * risk * worth({ power: Math.max(target.power, 4) });
     }
     if (does.dispels) sum += dispelWorth(scene, does, (side) => side !== me.side) * (0.5 + teamwork);
+    // Flame Blade, Dragon's Breath: what it does with that on its turns, over what it does anyway.
+    if (does.arms && !target.down && !again(does, target)) sum += 0.6 * (priorities.kill / 3) * Math.max(0, does.arms - target.power) * TURNS;
+    // An image between it and the enemy: whoever can't see it attacks with Disadvantage.
+    if (does.veils && !target.down) sum += ((target === me ? priorities.survive : priorities.protect) / 3) * 0.2 * 1.6 * does.veils * dangerAt(scene, target, target.space);
     if (does.weaponBonus && !target.down) {
       const { damage = 0 } = bestWeapon(target) ?? {};
       sum += (priorities.kill / 3) * does.weaponBonus * (0.05 * damage + 0.6) * (damage ? target.attacksPerAction * TURNS : 0);
@@ -365,6 +391,11 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
   if (target.down) return shareLost(full(does.damage), 5, 5) * 2;
 
   if (looksImmune(scene, does, target)) return 0;
+  // A familiar's Help: Advantage on the next attack that someone makes against it.
+  if (does.aids) {
+    const strikes = scene.friends.filter((x) => x !== me && !x.down && x.space && !x.helper).map(({ power, attacksPerAction }) => power / Math.max(1, attacksPerAction));
+    return strikes.length ? 0.35 * Math.max(...strikes) * wanted(scene, target) : 0;
+  }
   const dulls = getsThrough(scene, does, target);
   const save = target.save ?? 1;
   let chance = 1;
@@ -381,6 +412,7 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
     }
   } else if (does.roll === 'save') {
     chance = failChance(does.dc, save + (does.ability === 'dex' ? cover : 0));
+    if (does.wary) chance **= 2;
     expected = full(does.damage) * (chance + (does.half ? (1 - chance) / 2 : 0));
   } else expected = full(does.damage);
   expected *= attacks * (does.times ?? 1) * dulls;
@@ -400,7 +432,15 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
   }
   // A Command takes one whole turn.
   if (does.commands) sum += control * chance * 1.1 * target.power;
-  const hinders = again(does, target) ? [] : (does.modifiers ?? []).filter(({ on = 'target' }) => on !== 'target' || does.roll !== 'none');
+  const hinders = again(does, target) ? [] : (does.modifiers ?? []).filter(({ on = 'target' }) => on !== 'saved' && (on !== 'target' || does.roll !== 'none'));
+  // Ray of Enfeeblement does something to whoever saves, too.
+  const least = again(does, target) ? [] : (does.modifiers ?? []).filter(({ on }) => on === 'saved');
+  if (least.length) sum += control * (1 - chance) * modifierWorth(target, least, worth(target));
+  // Charm Person and Suggestion take someone out of the fight, as long as nobody hurts it.
+  const charm = hinders.find(({ charmed }) => charmed);
+  if (charm && !target.tamed) sum += control * chance * CHARMED[charm.charmed] * worth(target) * (target.damage > 0 ? 0.8 : 1);
+  // Gust of Wind: whoever has to walk back loses some of its attacks.
+  if (does.pushes && target.near <= 15) sum += control * chance * (does.pushes / 50) * target.power;
   if (hinders.length) sum += control * chance * modifierWorth(target, hinders, worth(target));
   if (does.marks?.includes('advantage_against')) sum += 0.1 * chance * worth(target);
   // Faerie Fire: every attack on it has Advantage, and not only the next one.

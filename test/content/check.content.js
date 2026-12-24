@@ -67,6 +67,7 @@ test('each mistake in a creature is named in plain words, with its file', async 
     [(c) => { delete c.hit_points; }, '"hit_points" is missing.'],
     [(c) => { c.armour_class = 15; }, '"armour_class" isn\'t a setting used here.'],
     [(c) => { attack(c).damage[0].dice = '1d6+3'; }, '"dice" (actions, Scimitar, attack, damage 1) is the text "1d6+3". Write dice like "2d6".'],
+    [(c) => { attack(c).bonus = 1; c.actions[1].text = c.actions[1].text.replace('+5', '+10'); }, /Scimitar: the attack bonus is "\+1", but its text/],
     [(c) => { c.immunities = ['fyre']; }, /^"immunities 1" is the text "fyre"\. It should be one of: acid, /],
     [(c) => { c.hit_dice = '8d7+16'; }, /Can't read the dice "8d7\+16": there is no d7/],
     [(c) => { c.hit_points = 520; }, /"hit_points" is 520, but "hit_dice" 8d8\+16 averages 52/],

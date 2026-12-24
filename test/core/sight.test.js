@@ -88,6 +88,30 @@ test('a thin wall blocks sight across it, and an open door in it does not', () =
   assert.equal(cover(long, 'B1', 'B3'), 'none', 'along the wall');
 });
 
+test('nothing slips past a wall where it meets another wall or the edge of the map', () => {
+  const across = drawnMap(open(3, 5), { walls: [{ from: [2, 0], to: [2, 3] }] });
+  const filled = drawnMap('..#..\n..#..\n..#..');
+  for (const map of [across, filled]) {
+    for (const row of [1, 2, 3]) assert.equal(cover(createGrid(map), `A${row}`, `E${row}`), 'total', `row ${row}`);
+  }
+  assert.equal(cover(createGrid(across), 'B1', 'C1'), 'total');
+  // A closed room from C3 to F6. Nobody outside can be attacked from its corner, or the other way round.
+  const corners = [[2, 2], [6, 2], [6, 6], [2, 6]];
+  const room = createGrid(drawnMap(open(8, 8), { walls: corners.map((from, i) => ({ from, to: corners[(i + 1) % 4] })) }));
+  for (const outside of ['F2', 'G2', 'G3', 'H3', 'A3', 'G6']) {
+    assert.equal(cover(room, outside, 'F3'), 'total', `${outside} to F3`);
+    assert.equal(cover(room, 'F3', outside), 'total', `F3 to ${outside}`);
+    assert.equal(look(room, at(outside), { blindsight: 60 }, at('F3')).sees, false, `Blindsight from ${outside}`);
+  }
+  assert.equal(cover(createGrid(drawnMap('.#.\n#..\n...')), 'A1', 'C3'), 'total', 'between two walls that touch');
+  // The end of a wall can still be looked round.
+  const stub = createGrid(drawnMap(open(3, 5), { walls: [{ from: [2, 0], to: [2, 1] }] }));
+  assert.notEqual(cover(stub, 'B1', 'C1'), 'total');
+  // The outside corner of two walls isn't an open view.
+  const angle = createGrid(drawnMap(open(5, 5), { walls: [{ from: [1, 1], to: [2, 1] }, { from: [1, 1], to: [1, 2] }] }));
+  assert.equal(cover(angle, 'A1', 'E5'), 'three-quarters');
+});
+
 test('light: bright, dim and dark squares, and walls that stop it', () => {
   const map = drawnMap('............', { light: 'dark', lights: [{ at: [0.5, 0.5], bright: 20, dim: 40 }] });
   const grid = createGrid(map);

@@ -53,9 +53,10 @@ export function squareName({ x, y }) {
   return letters + (y + 1);
 }
 
-/** Squares on a side of a creature's space (page 14). */
+/** Squares on a side of a creature's space (page 14). Stat blocks say "Large" or "Medium or Small". */
 export function spaceForSize(size) {
-  const squares = { tiny: 1, small: 1, medium: 1, large: 2, huge: 3, gargantuan: 4 }[size];
+  const [first] = String(size).toLowerCase().split(' or ');
+  const squares = { tiny: 1, small: 1, medium: 1, large: 2, huge: 3, gargantuan: 4 }[first];
   if (!squares) throw new Error(`"${size}" isn't a creature size.`);
   return squares;
 }
@@ -208,6 +209,13 @@ export function distance(grid, a, b) {
   return Math.max(flat, roundUpTo5(Math.abs(heightOf(grid, a) - heightOf(grid, b))));
 }
 
+/** Whether a thin wall touches the line between the centres of two squares (Q15). */
+function thinWallBetween(grid, one, two) {
+  const a = { x: one.x + 0.5, y: one.y + 0.5 };
+  const b = { x: two.x + 0.5, y: two.y + 0.5 };
+  return grid.moveWalls.some((w) => segmentsMeet(a, b, w.from, w.to));
+}
+
 /** Why a creature can't be at a square, or null when it can. */
 export function standBlocked(grid, position, size = 1) {
   for (const square of spaceSquares({ position, size })) {
@@ -215,6 +223,13 @@ export function standBlocked(grid, position, size = 1) {
       return 'that is off the map';
     }
     if (grid.wallSquares.has(key(square.x, square.y))) return `${squareName(square)} is a wall`;
+  }
+  // A bigger creature can't stand astride a thin wall: none may come between two of its squares.
+  for (const { x, y } of size > 1 ? spaceSquares({ position, size }) : []) {
+    for (const next of [{ x: x + 1, y }, { x, y: y + 1 }]) {
+      if (next.x === position.x + size || next.y === position.y + size) continue;
+      if (thinWallBetween(grid, { x, y }, next)) return `a wall is between ${squareName({ x, y })} and ${squareName(next)}`;
+    }
   }
   return null;
 }
@@ -234,10 +249,7 @@ export function stepBlocked(grid, from, to, size = 1) {
     if (dx && dy && (grid.wallSquares.has(key(next.x, y)) || grid.wallSquares.has(key(x, next.y)))) {
       return `the way from ${squareName({ x, y })} to ${squareName(next)} cuts a wall's corner`;
     }
-    // A thin wall stops the step if it touches the line between the two centres (Q15).
-    const a = { x: x + 0.5, y: y + 0.5 };
-    const b = { x: next.x + 0.5, y: next.y + 0.5 };
-    if (grid.moveWalls.some((w) => segmentsMeet(a, b, w.from, w.to))) {
+    if (thinWallBetween(grid, { x, y }, next)) {
       return `a wall is between ${squareName({ x, y })} and ${squareName(next)}`;
     }
   }

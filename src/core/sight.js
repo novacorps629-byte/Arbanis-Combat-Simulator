@@ -293,7 +293,8 @@ export function lightAt(grid, x, y) {
  * @param {{ darkvision?: number, blindsight?: number, truesight?: number, blinded?: boolean,
  *   invisible?: boolean }} senses in feet, whether it has the Blinded condition, and whether what
  *   it looks at has the Invisible condition
- * @param {{ from, to }[]} [spellWalls] walls that spells have put up
+ * @param {{ from, to, veil?: boolean }[]} [spellWalls] walls that spells have put up. A `veil` only
+ *   stops sight, such as fire
  * @returns {{ sees: boolean, obscured: string }} `obscured` is "none", "light" (Disadvantage on
  *   Wisdom (Perception) checks that rely on sight) or "heavy" (it can't be seen)
  */
@@ -308,7 +309,7 @@ export function look(grid, viewer, senses, target, spellWalls = []) {
 
   // Blindsight needs neither light nor clear air, only no Total Cover (page 177).
   if (within('blindsight')) {
-    const solid = [...grid.solidWalls, ...spellWalls];
+    const solid = [...grid.solidWalls, ...spellWalls.filter(({ veil }) => !veil)];
     const perceived = squares.some((square) => {
       const ends = targetCorners(grid, target, square);
       return reaches(eyes, ends, solid) && !sealedOff(grid, eyes, ends, solid);

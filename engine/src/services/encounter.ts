@@ -1702,7 +1702,7 @@ function run(
     if (senses.blindsight || senses.truesight) return false;
     const rolls = Array.from({ length: left }, () => rng.int(1, 6));
     const total = Math.max(...rolls);
-    rng.note?.({ kind: "bonus_die", by: t.id, dice: rolls, total, why: mark.label });
+    rng.note?.({ kind: "duplicates", by: t.id, dice: rolls, why: mark.label });
     if (total < 3) return false;
     notes.push(message("mirror.hit", { name: t.name, label: mark.label, left: left - 1 }));
     if (left > 1) mark.modifier = { ...mark.modifier, duplicates: left - 1 };
@@ -2538,7 +2538,7 @@ function run(
         falling.set(x.id, spell.mechanics?.catches ?? 1);
       } else if (!more) continue;
       falling.set(x.id, (falling.get(x.id) ?? 1) - 1);
-      rng.note?.({ kind: "reacts", by: x.id, target: t.id, dice: [], why: spell.name });
+      rng.note?.({ kind: "catches", by: x.id, target: t.id, dice: [], why: spell.name });
       notes.push(message("spell.catches", { name: t.name, spell: spell.name }));
       return true;
     }
@@ -8083,7 +8083,10 @@ function run(
           break;
         }
       }
-      result = castBy(c, given, caught ?? action.targets ?? [], {
+      // Blur, Mirror Image: a spell with a range of Self is for its caster, unless it says more.
+      const { targets: one, weapon_attack: strikes } = spell.mechanics ?? {};
+      const own = spell.range === "Self" && one && !strikes && !action.targets?.length;
+      result = castBy(c, given, caught ?? (own ? [c.id] : (action.targets ?? [])), {
         toward: action.area?.toward,
         through: action.through,
         two_handed: action.two_handed,
@@ -9608,9 +9611,15 @@ export function zoneArea(e: Encounter, ctx: EncounterContext, z: Zone): Set<stri
     point: z.point ?? undefined,
     ...(z.toward ? { toward: { x: x + z.toward.x, y: y + z.toward.y } } : {}),
   };
-  if (ctx.grid) return ctx.grid.area(z.area, origin, placement, mapWalls(e)).squares;
+  // An Emanation leaves out the space it comes from, but whoever a Flaming Sphere has rolled into
+  // stands "within 5 feet of the sphere" all the same.
+  const own = z.ram && z.point ? [squareKey(z.point)] : [];
+  if (ctx.grid) {
+    return new Set([...ctx.grid.area(z.area, origin, placement, mapWalls(e)).squares, ...own]);
+  }
   const squares = areaSquares(z.area, origin, placement);
-  return inLineOfEffect(e, squares, areaOriginPoint(z.area, origin, placement));
+  const reached = inLineOfEffect(e, squares, areaOriginPoint(z.area, origin, placement));
+  return own.length ? new Set([...reached, ...own]) : reached;
 }
 
 /**

@@ -225,8 +225,9 @@ const setupFormat = group(
               {
                 profile: id,
                 carry: table(id, number({ min: 1, max: 1000, whole: true })),
-                // Where a witch's familiar starts, and its own tactics.
-                familiar: group({}, { at: square, profile: id }),
+                // Where a familiar starts, and its own tactics. One from the Find Familiar spell also
+                // has a form, such as "owl", and is a Celestial, Fey (unless said) or Fiend.
+                familiar: group({}, { at: square, profile: id, form: id, type: oneOf('celestial', 'fey', 'fiend') }),
               },
             ),
             { min: 1 },

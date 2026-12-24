@@ -490,6 +490,7 @@ export {
   type EncounterResult,
   encounterCombatant,
   extraAction,
+  boundsOf,
   jumpLimit,
   type MapCover,
   mapCover,

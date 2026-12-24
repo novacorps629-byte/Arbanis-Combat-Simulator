@@ -184,7 +184,11 @@ test('first aid is only for the dying, and only from beside them (Q39)', () => {
 test('a Heavy weapon has Disadvantage below Strength 13, or Dexterity 13 for a ranged one (p. 89)', () => {
   // Strength 9 and Dexterity 12, against the Fighter's Strength 17 and the Ranger's Dexterity 17.
   const swing = (who, weapon, name, at) => {
-    const start = onTurnOf(fight([`${who} C3`], [`berserker ${at}`]), who, (copy) => carrying(copy, who, weapon));
+    const start = onTurnOf(fight([`${who} C3`], [`berserker ${at}`]), who, (copy) => {
+      carrying(copy, who, weapon);
+      // A Two-Handed weapon needs the hand that a Shield takes.
+      for (const thing of copy.characters[who].state.inventory) if (thing.item === 'shield') thing.equipped = false;
+    });
     return one(strike(withDice(start, [20, 18], [20, 17]), name, 'berserker').events, 'attack');
   };
   const weak = swing('comparison-cleric', 'greatsword', 'Greatsword', 'D3');

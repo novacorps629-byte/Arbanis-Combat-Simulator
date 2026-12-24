@@ -529,3 +529,19 @@ test('Armor of Shadows and Lessons of the First Ones: 13 + Dexterity without arm
   assert.deepEqual(armor(both), [['Mage Armor', 13], ['Dex', 2]]);
   assert.equal(both.feats.length, plain.feats.length + 1);
 });
+test('Second-Story Work, Roving and Gift of the Depths: a Climb or Swim Speed equal to the Speed', () => {
+  const plain = content.maps.get('open-field-20x12');
+  const rows = Array.from({ length: plain.size[1] }, (_, i) => i + 1);
+  const squares = { water: ['D', 'E', 'F'].flatMap((column) => rows.map((row) => `${column}${row}`)), raised: { B3: 10 } };
+  const from = { ...content, maps: new Map([...content.maps, ['shore', { ...plain, id: 'shore', squares }]]) };
+  // 15 feet through the water, and up 10 feet: twice that without the special Speed.
+  const ways = (id) => {
+    const state = onTurnOf(fight([`${id} C3`], ['zombie P9'], { map: 'shore', from }), id, () => {}, from);
+    return ['move:F3', 'move:B3'].map((way) => legalOptions(state).find((o) => o.id === way).feet);
+  };
+  assert.deepEqual(ways(hero('fighter', 3)), [30, 20]);
+  assert.deepEqual(ways(hero('rogue', 3)), [30, 10]);
+  assert.deepEqual(ways(hero('ranger', 6)), [15, 10]);
+  assert.equal(sheetOf(hero('ranger', 6)).speed.total, sheetOf(hero('ranger', 5)).speed.total + 10);
+  assert.deepEqual(ways(hero('warlock', 5, { name: 'warlock-swims', wanted: ['gift-of-the-depths'] })), [15, 20]);
+});

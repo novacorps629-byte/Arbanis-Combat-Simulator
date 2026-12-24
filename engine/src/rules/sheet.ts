@@ -196,7 +196,7 @@ export interface FeatureActionLine {
   readonly summon: { readonly spec: SummonSpec; readonly vars: SummonVars } | null;
   /** A reaction to another creature's d20 roll (Cutting Words), at this level. */
   readonly modifies_roll: {
-    readonly rolls: readonly ("attack" | "save" | "check")[];
+    readonly rolls: readonly ("attack" | "save" | "check" | "damage")[];
     readonly when: "before" | "success" | "failure";
     /** 0: it doesn't change the total (Advantage, or a number in place of the d20). */
     readonly sign: 1 | -1 | 0;
@@ -314,6 +314,8 @@ export interface DerivedSheet {
   readonly armor_worn: string | null;
   readonly initiative: Stat;
   readonly speed: Stat;
+  /** Climb, Fly and Swim Speeds in feet; 0 without one (our addition). */
+  readonly special_speeds: Readonly<Record<"climb" | "fly" | "swim", number>>;
   readonly size: Size | null;
   readonly darkvision: number;
   /** How many magic items it can attune to (3, or more from a feature). */
@@ -627,6 +629,16 @@ export function computeSheet(
   const speedSoFar = speedParts.reduce((total, p) => total + p.value, 0);
   if (stopped) speedParts.push({ source: `${stopped.name} (Speed 0)`, value: -speedSoFar });
   else if (speedSoFar < 0) speedParts.push({ source: "minimum 0", value: -speedSoFar });
+  // SRD "Changes to Your Speeds": what lowers the Speed lowers the special speeds as much.
+  const speedNow = speedParts.reduce((total, p) => total + p.value, 0);
+  const slowed = speedParts.reduce((total, p) => total + Math.min(0, p.value), 0);
+  const specialSpeed = (kind: "climb" | "fly" | "swim"): number =>
+    Math.max(
+      0,
+      ...effects(`speed.${kind}`).map(([op, value]) =>
+        stopped ? 0 : op === "add" ? speedNow + value : value + slowed,
+      ),
+    );
 
   const darkvision = Math.max(0, ...effects("darkvision").map(([, v]) => v));
   // Attunement: three items (SRD "Attunement"), unless a feature raises it.
@@ -795,6 +807,11 @@ export function computeSheet(
     armor_worn: armor ? armor.name : null,
     initiative,
     speed: stat(speedParts),
+    special_speeds: {
+      climb: specialSpeed("climb"),
+      fly: specialSpeed("fly"),
+      swim: specialSpeed("swim"),
+    },
     size,
     darkvision,
     attunement_max: attunement,

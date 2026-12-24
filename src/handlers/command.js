@@ -74,7 +74,7 @@ function standUp(work, who) {
 
 /** Dashes with whichever of its Speeds is the fastest. */
 function dash(work, who, action) {
-  const ways = ['fly', 'climb', undefined].map((speed) => ({ ...action, ...(speed ? { speed } : {}) }));
+  const ways = ['fly', 'climb', 'swim', undefined].map((speed) => ({ ...action, ...(speed ? { speed } : {}) }));
   const { budgets } = engine.moverOf(work.state.encounter, context(work.state), memberOf(work.state, who), { extra: 0 });
   const speedOf = ({ speed = 'walk' }) => budgets[speed];
   const best = ways.filter((way) => !engineCheck(work.state, way).length).sort((a, b) => speedOf(b) - speedOf(a))[0];

@@ -209,6 +209,14 @@ export const MESSAGES_EN = {
     "{name} ends its turn in another creature's space: it has the Prone condition.",
   "move.pushed":
     "{target} is {way, select, pull {pulled} other {pushed}} {feet} feet {way, select, pull {toward} other {away from}} {name}.",
+  "move.drags": "{name} takes {target} along.",
+  "move.lands_badly": "{name} lands in Difficult Terrain and falls Prone.",
+  "refusal.jump_prone": "{name} can't jump while Prone",
+  "refusal.jump_ground": "{name} has to jump from the ground",
+  "refusal.jump_far": "{name} can jump {limit} feet {up, select, true {up} other {far}} from here",
+  "refusal.jump_high": "The ground at {x},{y} is too high for {name} to land on",
+  "refusal.jump_drags": "{name} can't jump with someone in its grip",
+  "refusal.not_grappling": "{name} isn't grappling {target}",
   "move.not_pushed": "Something is in the way: {target} isn't moved.",
   "why.out_of_reach": "too far apart",
   "refusal.frightened_closer": "{name} is Frightened and can't willingly move closer to {source}",
@@ -736,6 +744,7 @@ export const MESSAGES_EN = {
   "decision.heroic_inspiration":
     "{name}: {what} {total} vs {target}. Reroll with Heroic Inspiration?",
   "decision.roll_reaction": "{name}: use {feature} on {roller}'s {what} ({total} vs {target})?",
+  "decision.damage_reaction": "{name}: use {feature} on {roller}'s damage roll ({total} damage)?",
   "decision.before_roll": "{name}: use {feature} before {roller}'s {what}?",
   "decision.parry":
     "{name} is hit by {roller}'s {what} ({total} vs AC {ac}). Use {feature} (+{bonus} AC against it)?",

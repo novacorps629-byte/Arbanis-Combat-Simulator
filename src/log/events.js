@@ -112,6 +112,8 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
       });
     },
     damage({ rolled }) {
+      // What others' Reactions took off the roll, such as Cutting Words.
+      const less = takeExtra();
       add({
         type: 'damage',
         who: cause === FALLING ? undefined : actor,
@@ -123,12 +125,13 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
             formula: part.dice,
             dice: part.rolls,
             mods: part.bonus ? [mod(cause, part.bonus)] : [],
-            total: part.total,
+            total: less.length ? Math.max(0, part.rolls.reduce((a, b) => a + b, part.bonus)) : part.total,
             because: part.when === 'advantage' ? 'the attack had Advantage' : undefined,
           }),
         ),
         // What Savage Attacker rolled and didn't use.
         unused: rolled.unused?.length ? rolled.unused : undefined,
+        less: less.length ? less.map(({ source, value, dice: from, who }) => ({ source, value, dice: from, who })) : undefined,
         total: rolled.total,
       });
     },
@@ -247,7 +250,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
   };
   const started = notes.find(({ kind }) => kind === 'turn')?.by;
   for (const note of notes) {
-    if (!['bonus_die', 'attack', 'save', 'check', 'death_save'].includes(note.kind)) flush();
+    if (!['bonus_die', 'damage', 'attack', 'save', 'check', 'death_save'].includes(note.kind)) flush();
     write[note.kind](note, started ?? actor);
   }
   flush();
@@ -265,7 +268,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
       }
       continue;
     }
-    if (change.type === 'moved' && placed.has(change.id)) continue;
+    if (change.type === 'moved' && (placed.has(change.id) || (action.type === 'move' && change.id === actor))) continue;
     writeChange(change, add, nameOf, changes, cause);
   }
 
@@ -330,9 +333,13 @@ function causeOf(action, nameOf) {
     case 'move_zone': return `Move ${nameOf('zone', action.zone)}`;
     case 'wake': return 'Shake awake';
     case 'help': return action.stabilize ? 'First aid' : 'Help';
+    case 'move': return action.drags ? 'Dragging' : 'Move';
     case 'move_mark': return `Move ${action.spell ?? 'the mark'}`;
     case 'effects':
+    case 'use':
+    case 'land':
     case 'next_turn': return undefined;
+    case 'ready': return `Ready: ${causeOf(action.action, nameOf)}`;
     default: return action.type[0].toUpperCase() + action.type.slice(1);
   }
 }
@@ -358,11 +365,15 @@ function openingEvent(action, changes, nameOf) {
       who,
       ...places(moved),
       path: action.path?.map(squareName),
+      ...(action.path?.some(({ jump }) => jump) ? { jumps: true } : {}),
+      ...(action.drags ? { drags: action.drags } : {}),
       // A move that a feature gives uses none of its movement.
       ...(action.extra === undefined ? { feet: moved.feet } : { free: true }),
+      // A readied move is counted apart from its turn's movement.
+      ...(action.apart === undefined ? {} : { feet: action.feet, readied: true }),
     };
   }
-  if (['attack', 'effects', 'next_turn', 'remove', 'roll_initiative', 'start'].includes(type)) return null;
+  if (['attack', 'effects', 'use', 'land', 'next_turn', 'remove', 'roll_initiative', 'start'].includes(type)) return null;
   return {
     type: 'action',
     who,
@@ -370,7 +381,8 @@ function openingEvent(action, changes, nameOf) {
     choice: action.word ?? action.weapon ?? (action.condition && nameOf('condition', action.condition)),
     target: action.target,
     targets: action.targets?.length ? action.targets : undefined,
-    level: action.slot_level,
+    until: action.trigger,
+    level: action.slot_level ?? action.action?.slot_level,
   };
 }
 

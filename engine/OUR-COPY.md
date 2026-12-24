@@ -188,6 +188,17 @@ Found by comparing the spells with the SRD PDF. `test/rules/spells-srd.rules.js`
 
 These are in `src/models/content.ts`, `src/models/encounter.ts`, `src/services/encounter.ts` and `src/services/options.ts`, and `schemas/` is regenerated with `npm run content`.
 
+### Ready, Reactions to a damage roll, special Speeds, jumping and dragging (P19, 2026-12-24)
+
+- **Ready.** A readied action can wait without a target, and can be an action with a save. `release` takes `with`: the target, the targets, the area or the word, chosen when the trigger comes. A readied action with a save spends the Reaction, as an attack does. Holding a spell that needs no Concentration of its own ends when it is let go. A move with `apart` is a readied one: it has the creature's whole Speed, apart from what it moved on its turn. A `release` that is `onward` is one attack of a readied Multiattack: the Reaction is spent with the first, and `with` can name another `attack` for the next. When to ask, and about which trigger, is for our `src/rules/ready.js`.
+- **Reactions to a damage roll.** `modifies_roll` can list `damage`, and then the Reaction is asked for after the damage dice are rolled and before anyone takes the damage. Cutting Words has it (page 35). The moment is `damage_rolled`, and the generator gets a note through `damage`.
+- **Special Speeds.** A feature's effects can have the targets `speed.climb`, `speed.fly` and `speed.swim`. With `add`, the default, it is the creature's Speed plus the value, and with `set` a number of feet. A modifier can lend one for a while, in `speeds`. The sheet gives them as `special_speeds`, and `speedOf` counts them. Second-Story Work, Roving and Gift of the Depths have them. A Swim Speed is a fourth kind of Speed for moving and for Dash.
+- **Jumping.** A step of a `path` can be a `jump`. Consecutive ones are one leap, at most `jumpLimit` feet, and `leap` remembers the run-up. Straight up is a High Jump: it ends after the next action, or with the action `land`. Landing in Difficult Terrain takes the DC 10 Acrobatics check, and landing 10 feet lower is a fall. The rule `dexterity_jump` is the Thief's.
+- **Dragging.** A move can have `drags`, the creatures it has Grappled and takes along. Each costs 1 extra foot a foot, unless it is Tiny or two sizes smaller. They are not moving themselves, but they do enter areas.
+- **Difficult ground.** A caller's `grid` can say whether a square is Difficult Terrain, for landing, and is told when a creature swims.
+
+The code is in `src/services/encounter.ts`, `src/rules/damage.ts`, `src/rules/sheet.ts`, `src/rules/grid.ts`, `src/models` and `src/messages/en.ts`, and the data in `content/srd-5.2.1`. `jumpLimit` is a new public name. `tests/special-speeds.test.ts` is ours. In `tests/roll-reactions.test.ts`, the Bard who declines Cutting Words on the attack roll is now asked about the damage roll as well, and the saved text of the demo battle has two such questions more. The schemas are regenerated.
+
 ### Corrections after the review of P04 (2026-12-24)
 
 - A dead or otherwise beaten character no longer hinders ranged attacks next to it, and no longer counts as an ally for Pack Tactics or Sneak Attack (pp. 15 and 364). Massive Damage kills a character without marking the combatant as defeated, so `outOfFight` is asked instead.
@@ -208,12 +219,11 @@ These are in `src/services/encounter.ts`, `src/services/options.ts`, `src/servic
 - Only Moonbeam has the `height` of its Cylinder. The other spells with a Cylinder still have no top.
 - Spells with `lasts` work only on characters, not on monsters.
 - Heroic Inspiration isn't offered for a Death Saving Throw, a check or a damage roll.
-- Arrows and other ammunition aren't counted down. The Loading rule and changing weapons between attacks aren't enforced either.
+- Arrows and other ammunition aren't counted down. The engine doesn't enforce the Loading rule or changing weapons between attacks. Our `src/rules/hands.js` does, for characters.
 - Magic Weapon on one of several identical weapons, such as Javelins, counts for all of them.
 
 - A monster can't have Exhaustion. Only characters can.
 - A few spells in stat blocks are only text, because the importer doesn't read "casts the _..._ spell" and some other wordings. The Cultist Fanatic's Spiritual Weapon is corrected in `content/srd/patches.json`. Still to do, none of them in stage 1: Cloaker, Cloud Giant (Misty Step), Dust Mephit, Ghost, Pit Fiend, Stone Golem, Succubus, Unicorn and the hags' Coven Magic.
-- Reactions to a damage roll, such as Cutting Words on damage, aren't offered. Only the creature taking the damage can react to it.
 - The number of attacks in a Multiattack is wrong for a few creatures, none of them in stage 1. It adds up alternatives (Barbed Devil, Clay Golem, Medusa), which our own reading of the text puts right, and it is missing for the Dryad, Mummy Lord, Oni and Vampire. For the Dryad and Mummy Lord that makes no difference. The Oni and Vampire make one attack instead of two until their number is corrected.
 - A dead character still makes the save at the end of its last turn against an effect such as Hold Person. It changes nothing.
 
@@ -222,5 +232,5 @@ These are in `src/services/encounter.ts`, `src/services/options.ts`, `src/servic
 
 - Leaving the reach of someone at 0 HP still produces the note that they can make an Opportunity Attack. The attack itself must be left out by whoever runs the fight.
 - It also names enemies that can't see the mover, and it names them after the whole move. `src/rules/movement.js` sends a move in pieces and works out Opportunity Attacks itself, so none of this matters to our fights.
-- Dragging a creature that is Grappled isn't covered: a Grapple ends when the two are more than the reach apart. Characters have no Climb or Fly Speed, though a few features give one.
+- Draconic Flight and other Fly Speeds that a character turns on for a while are still only text. The effect they need, `speeds` in a modifier, is there.
 - An area that lasts can't be aimed at a point in the air. It does tell whether a creature in the air is inside it.

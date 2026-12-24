@@ -71,6 +71,7 @@ The saved fights have Ailsa with 2 Healing Draughts and 1 Smoke Pot. The long da
 - `content/arbanis` is Allen's material, in the engine's formats ([engine/docs/CONTENT.md](engine/docs/CONTENT.md)), written as JSON with one file per entry: `monsters/goblin.json`, `spells/...`, `characters/...`. The file has the same name as the `id` inside it.
 - `content/arbanis/characters` has Karzith, Thalion, Halvard and Ailsa (`ailsa-kit`) as builds: the choices made at each level. The engine works out every number from those, and `test/rules/party.rules.js` and `test/rules/witch.rules.js` compare them with the character sheets. `comparison-cleric`, `comparison-druid` and `comparison-wizard` are the three who take the witch's seat for comparison, and `test/rules/comparison.rules.js` checks their numbers, features and spells.
 - The witch is in `classes/witch.json` and `subclasses/seer.json`, from the build kit rules V4, up to level 3. Her familiar Crann is in `summons/crann.json`, and her brews are in `magic-items`. In a setup, `carry` gives a member its bottles, and `"familiar": { "at": "D8", "profile": "crann" }` says where Crann starts and how he fights. Both parts can be left out.
+- A map's `squares` can have `water`, a list of squares deep enough to swim in. Moving through them costs 1 extra foot for each foot, except with a Swim Speed. No map has any yet.
 - `content/maps`, `setups` and `profiles` hold maps, saved fights and tactics profiles, in the Build Plan's formats. `src/run/formats.js` has the exact rules.
 - The version in each `pack.json` is the rules version of everything in that folder. Raise it whenever a number or a wording changes.
 
@@ -95,6 +96,12 @@ When someone may react, the fight stops and `legalOptions` gives that creature's
 The settings, with the rulings they come from, are in `src/rules/settings.js`.
 
 `src/rules/movement.js` has everything about moving. A move stops whenever another creature may react, such as with an Opportunity Attack. `legalOptions` then gives that creature's choices, each with `kind: 'reaction'`, and always one to do nothing. The move goes on after the answer. A move option goes the safest way. When it isn't safe, `provokes` names the enemies whose reach it leaves, and a cheaper but more dangerous way is an option of its own, with an `id` that ends in `:short`. `src/rules/moments.js` explains how other rules can add Reactions.
+
+The same file offers jumps and dragging. An option with `jumps: true` is a leap, listed only where it saves movement, crosses ground that can't be walked, or brings a flyer within reach. An option with `drags` takes along the creatures it has Grappled. The tactics leave dragging alone.
+
+`src/rules/ready.js` has the Ready action. A readied attack, spell or move names its trigger, and when that comes the creature is asked, as for any Reaction. The triggers are: a creature coming within reach, attacking, casting a spell, falling to 0 Hit Points or ending its turn. A creature with Multiattack readies all of it: after each attack it is asked for the next one.
+
+`src/rules/hands.js` keeps track of what each character holds. Changing weapons takes the one free swap that comes with each attack of the Attack action, or the turn's one free interaction, and a weapon with the Loading property fires once in an action, Bonus Action or Reaction.
 
 `src/rules/more-options.js` adds what the engine doesn't list as an option by itself: potions, a Healer's Kit, Goodberries, waking or freeing someone, a feature's extra attack, moving Hunter's Mark and Spiritual Weapon's later attacks. Each of these says what it does in numbers, in `does`. A spell that does nothing in a fight has `noEffect: true`.
 

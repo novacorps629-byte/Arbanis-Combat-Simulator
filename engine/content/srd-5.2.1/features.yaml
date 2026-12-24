@@ -167,6 +167,8 @@
 
         You can also cast _Water Breathing_ once without expending a spell slot. You regain the ability to cast it in this way again when you finish a Long Rest.
     spells: [water-breathing]
+    effects:
+    - {target: speed.swim, value: 0}
 - id: gift-of-the-protectors
   name: Gift of the Protectors
   category: eldritch_invocation

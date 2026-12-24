@@ -202,6 +202,7 @@ export interface DecisionAbout {
     | "save_rolled"
     | "check_declared"
     | "check_rolled"
+    | "damage_rolled"
     | "damage";
   readonly by: string | null;
   readonly target: string | null;

@@ -104,6 +104,12 @@ describe("Cutting Words", () => {
       question: "Lute: use Cutting Words on Goblin Warrior's attack roll with Scimitar (17 vs 17)?",
     });
     s.act([5, 1], { type: "decide", use: false });
+    // Our addition (P19): the damage roll can be reduced too (SRD p. 35), so it asks again.
+    expect(s.encounter().pending).toMatchObject({
+      combatant: "lute",
+      question: expect.stringContaining("damage roll"),
+    });
+    s.act([5, 1], { type: "decide", use: false });
     expect(s.get("lute")?.used.reaction).toBe(false);
     expect((s.last()?.result as { hit: boolean } | undefined)?.hit).toBe(true);
   });

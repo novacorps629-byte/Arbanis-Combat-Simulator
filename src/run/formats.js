@@ -139,6 +139,8 @@ const mapFormat = group(
     squares: group({}, {
       wall: listOf(square),
       difficult: listOf(square),
+      // Deep enough to swim in (page 189).
+      water: listOf(square),
       raised: table(square, number({ min: 1, max: 1000 })),
       obscured: table(square, oneOf('light', 'heavy')),
       cover: table(square, oneOf('half', 'three-quarters', 'total')),

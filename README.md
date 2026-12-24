@@ -75,7 +75,7 @@ node bin/sim.js fight "four level 5 characters against two trolls"
 This makes the whole fight, says what it chose, saves it in `setups` and plays it 100 times. `--map stone-yard` picks a map, `--name "Troll bridge"` a name, `--fights 0` only saves it, and `--fights`, `--seed` and `--tactics` work as for `run`.
 
 - **Who**: classes with a level (`a level 5 dwarf life cleric`), characters with a sheet (`Halvard`, `the party`) and any creature (`six goblins and a goblin boss`), on either side. `four characters` are a Fighter, a Cleric, a Wizard and a Rogue. A level goes on to those named after it
-- **With what**: `a wizard with fireball and web`, `a fighter with a plus one longsword and two potions of healing`
+- **With what**: `a wizard with fireball and web`, `a fighter with a plus one longsword and two potions of healing`. Magic items can be given to anyone: `an ogre with a flame tongue`, `halvard with a potion of fire resistance`. In a saved fight `carry` holds them, with the kind or the weapon after a colon: `potion-of-resistance:fire`, `flame-tongue:greatsword`. A creature attunes to 3 at most, as characters do
 - **Where**: `... on the forest road`. Without a map it is the Open Field
 
 Something it can't place is an error that names the word. It never guesses in silence.
@@ -103,7 +103,7 @@ The saved file holds each character's full build under `characters`, so the figh
 
 ## Content
 
-- `content/srd` holds corrections to the engine's SRD data, as a list of changes in `patches.json`. The SRD creatures and spells themselves are in the engine.
+- `content/srd` holds corrections to the engine's SRD data, as a list of changes in `patches.json`, and what the magic items do in `magic-items.json`, each with its page. Wands, staffs, rods and scrolls come with P46. The SRD creatures and spells themselves are in the engine.
 - `content/srd/coverage.json` is the coverage list, one line per spell, feature or magic item. Each "works" and "simplified" names the tests that prove it, by file and exact name, so `sim coverage` fails when such a test is renamed or skipped. After building a spell or feature, write its test and change its mark. `src/run/coverage.js` explains every field.
 - `content/srd/coverage-monsters.json` is the same for every trait, action, Bonus Action, Reaction and Legendary Action of the 330 SRD monsters, such as `troll:traits:regeneration`. Its proofs in `test/rules/monsters.rules.js` fight with every monster that names them, so a changed mark is tested at once.
 - All 330 SRD stat blocks are compared with the PDF, word for word and number for number, by `test/content/monsters.content.js`. The PDF's text is in `test/content/srd-monsters.txt`. `sim check` compares the numbers a fight uses with that text, for our own creatures too: attack bonus, reach, range, damage, saves, areas and the number of attacks in a Multiattack.

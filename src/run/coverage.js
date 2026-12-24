@@ -6,7 +6,7 @@
 //   options    the Eldritch Invocations and Metamagic options, which are choices inside a feature
 //   items      by magic item id
 //
-// content/srd/coverage-monsters.json is a fourth, "monsters": every trait, action, Bonus Action,
+// content/srd/coverage-monsters.json is a fifth, "monsters": every trait, action, Bonus Action,
 // Reaction and Legendary Action, by monster, section and name, such as "troll:traits:regeneration".
 //
 // An entry holds:

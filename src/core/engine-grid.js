@@ -1,0 +1,24 @@
+// Our grid in the form the rules engine asks for (`grid` in its fight context). With it, the
+// engine measures, moves, aims and sees on our map instead of its own.
+
+import { placeArea } from './area.js';
+import { distance, standBlocked, stepBlocked, stepCost } from './grid.js';
+import { coverFrom, look } from './sight.js';
+
+/** @param {object} grid from createGrid */
+export function engineGrid(grid) {
+  const ours = (degree) => degree.replace('_', '-');
+  return {
+    distance: (a, b) => distance(grid, a, b),
+    standBlocked: (at, size) => standBlocked(grid, at, size),
+    stepBlocked: (from, to, size) => stepBlocked(grid, from, to, size),
+    stepCost: (from, to, size, mover) => stepCost(grid, from, to, size, mover),
+    cover(from, target, creatures, { walls, screens }) {
+      const spells = { walls, screens: screens.map((s) => ({ position: s.position, degree: ours(s.degree) })) };
+      const { degree, by } = coverFrom(grid, from, target, creatures, spells);
+      return { degree: degree.replace('-', '_'), by };
+    },
+    area: (area, origin, placement, walls) => placeArea(grid, area, origin, placement, walls),
+    look: (viewer, senses, target, walls) => look(grid, viewer, senses, target, walls),
+  };
+}

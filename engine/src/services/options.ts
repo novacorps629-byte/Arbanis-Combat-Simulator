@@ -28,7 +28,6 @@ import type {
 } from "../models/options";
 import { monsterSpells } from "../rules/combatant";
 import { type DamagePart, formatDamage } from "../rules/damage";
-import { spaceCorners } from "../rules/grid";
 import { message } from "../rules/messages";
 import { attackOdds, averageDamage, failOdds } from "../rules/odds";
 import type { Rng } from "../rules/rng";
@@ -39,16 +38,15 @@ import {
   castingEconomy,
   characterRef,
   conditionsOf,
+  coverBetween,
   currentCombatant,
   type EncounterContext,
   EncounterError,
   type EncounterResult,
   encounterCombatant,
   feetApart,
-  mapCover,
   monsterDef,
   outOfFight,
-  spaceOf,
   speedOf,
   spellRangeFeet,
   spellTargetRange,
@@ -305,8 +303,7 @@ export function combatantOptions(
     if (!c.position || !x.position) return false;
     let found = totalCover.get(x.id);
     if (found === undefined) {
-      const corners = spaceCorners({ position: c.position, size: spaceOf(ctx, c) });
-      found = mapCover(e, ctx, corners, x, [c.id]).degree === "total";
+      found = coverBetween(e, ctx, c, x).degree === "total";
       totalCover.set(x.id, found);
     }
     return found;
@@ -1044,8 +1041,7 @@ function coverBonus(
   const t = e.combatants.find((x) => x.id === target);
   let degree: string | undefined = given;
   if (!degree && c.position && t?.position) {
-    const corners = spaceCorners({ position: c.position, size: spaceOf(ctx, c) });
-    degree = mapCover(e, ctx, corners, t, [c.id]).degree;
+    degree = coverBetween(e, ctx, c, t).degree;
   }
   return degree === "half" ? 2 : degree === "three_quarters" ? 5 : 0;
 }

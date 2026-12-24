@@ -35,7 +35,20 @@ The engine worked out every character's whole sheet again each time it needed an
 
 `tests/api.test.ts` compared file names written with `/` against Windows names written with `\`, so it failed on Windows whatever the engine did (839 of 840 passed there). The names are now turned into the `/` form first. What the test checks is the same, and on Windows it now really checks it.
 
+### Our own grid can answer for the engine (P16, 2026-12-24)
+
+The engine's map has no height, light, smoke, doors, windows or marked cover. Instead of adding them here, the fight's context now takes an optional `grid`, which `src/core/engine-grid.js` makes from our maps. With it, the engine asks our grid for distances, steps and their cost, cover, the squares of an area, and who can see whom. Without it, everything works as before.
+
+- `src/rules/grid.ts`: what a `grid` must answer (`CallerGrid`, `Senses`), and asking it for steps.
+- `src/services/encounter.ts`: asking it everywhere else. Two things are new and only happen with a `grid`: attacks have Disadvantage against a target the attacker can't see and Advantage from one the target can't see, and an enemy that can't see you doesn't hinder your ranged attacks. Hiding is allowed when no enemy can see you.
+- `src/services/options.ts`: uses the same cover as the attacks.
+- `src/models/encounter.ts`, `src/rules/areas.ts`: an area's point can be the middle of a square (such as 7.5, 1.5) as well as a corner.
+- `src/index.ts`, `src/messages/en.ts`: the new types, and the line in the log.
+- `schemas/`: regenerated with `npm run content`.
+
 ## Problems found in the engine, not fixed
+
+- A thin wall gives no cover to someone right behind it: two creatures on either side of one have no cover from each other, and further back it can count as Half. Our own grid gets this right, so it only matters without a `grid`.
 
 - Told to move to a square, a creature walks straight at it and is refused when crossing a fallen creature costs too much movement, even if a way round is short enough. `previewMove` and `reachableSquares` then disagree. Until it is fixed, give the move a `path` from `findPath`.
 - Leaving the reach of someone at 0 HP still produces the note that they can make an Opportunity Attack. The attack itself must be left out by whoever runs the fight.

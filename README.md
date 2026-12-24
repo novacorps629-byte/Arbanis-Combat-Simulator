@@ -1,6 +1,6 @@
 # Arbanis Combat Simulator
 
-Runs Dungeons & Dragons fights on a grid under the 2024 rules (SRD 5.2.1). It is being built in pieces and can't run your fights yet. So far it has the project layout, the seeded dice, and a trial of the rules engine it may be built on.
+Runs Dungeons & Dragons fights on a grid under the 2024 rules (SRD 5.2.1). It is being built in pieces and can't run your fights yet. So far it has the project layout, the seeded dice, the rules engine it is built on, and the grid: maps with walls, doors, height, light and smoke.
 
 ## Install
 
@@ -22,7 +22,7 @@ npm test
 
 ## The engine trial
 
-The `engine` folder is our own copy of a public rules engine, on trial. [engine/OUR-COPY.md](engine/OUR-COPY.md) says where it came from and what we changed. To run the trial:
+The `engine` folder is our own copy of a public rules engine. [engine/OUR-COPY.md](engine/OUR-COPY.md) says where it came from and what we changed. To run the trial:
 
 ```
 npm run engine:install
@@ -33,7 +33,7 @@ npm run trial:speed
 npm run trial:options
 ```
 
-`npm run trial` checks Hagstone, the known hit and save chances, and that a seed always gives the same fight. `npm run trial:speed` plays Fight 1 1,000 times and saves the logs in `results/engine-trial`. `npm run trial:options` times lists of legal options.
+`npm run trial` checks Hagstone, the known hit and save chances, that a seed always gives the same fight, and that the engine plays on our own grid. `npm run trial:speed` plays Fight 1 1,000 times and saves the logs in `results/engine-trial`. `npm run trial:options` times lists of legal options.
 
 ## Working on it
 

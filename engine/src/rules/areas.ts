@@ -116,7 +116,8 @@ export function inArea(squares: ReadonlySet<string>, space: GridSpace): boolean 
 /** Feet from a creature's space to a grid intersection (a Sphere's point), by the grid rule. */
 export function distanceToPoint(space: GridSpace, point: GridPoint): number {
   const gap = (p: number, from: number) => Math.max(0, p - (from + space.size), from - p);
-  return Math.max(gap(point.x, space.position.x), gap(point.y, space.position.y)) * 5;
+  // A point in the middle of a square is as far as that square.
+  return Math.ceil(Math.max(gap(point.x, space.position.x), gap(point.y, space.position.y))) * 5;
 }
 
 function fail(reason: Message): never {

@@ -1,0 +1,279 @@
+// The grid: a map read into squares, walls and doors, and how creatures stand and step on it.
+//
+// Squares are { x, y } counted from the top left, so A1 is { x: 0, y: 0 } and covers the box
+// from corner (0, 0) to corner (1, 1). A creature's space is { position, size }, where size is
+// squares on a side. Heights and distances are in feet. Page numbers are from the SRD 5.2.1.
+
+/**
+ * Rules the SRD leaves open. Each is a question in Rulings, and the first value is the answer
+ * suggested there.
+ */
+const CHOICES = {
+  'cover.method': ['corners'], // Q8
+  'cover.sameSquare': ['beyond-5-feet', 'always'], // cover marked on the target's own square
+  'area.method': ['centre'], // Q9
+  'area.sphere': ['round', 'square'], // round, or counted in squares like movement
+  'height.distance': ['larger', 'flat'], // Q10
+  'height.down': ['drop-5-feet', 'climb'], // stepping down 5 feet is free, or is climbing
+  'walls.method': ['centres'], // Q15
+  'barriers.cover': ['half', 'none', 'three-quarters'], // Q16
+};
+
+/** The settings in full: the suggested answers, with any changes given. */
+export function gridSettings(changes = {}) {
+  const settings = {};
+  for (const name in CHOICES) settings[name] = CHOICES[name][0];
+  for (const [name, value] of Object.entries(changes)) {
+    if (!CHOICES[name]) throw new Error(`There is no grid setting called "${name}".`);
+    if (!CHOICES[name].includes(value)) {
+      throw new Error(`"${value}" isn't a choice for ${name}. The choices are: ${CHOICES[name].join(', ')}.`);
+    }
+    settings[name] = value;
+  }
+  return settings;
+}
+
+export const key = (x, y) => `${x},${y}`;
+
+/** "H2" as a square. After column Z come AA, AB and so on. */
+export function parseSquare(name) {
+  const [, letters, row] = /^([A-Z]+)([1-9]\d*)$/.exec(name) ?? [];
+  if (!letters) throw new Error(`"${name}" isn't a square. Squares look like H2.`);
+  let column = 0;
+  for (const letter of letters) column = column * 26 + letter.charCodeAt(0) - 64;
+  return { x: column - 1, y: Number(row) - 1 };
+}
+
+/** A square's name, such as "H2". */
+export function squareName({ x, y }) {
+  let letters = '';
+  for (let n = x + 1; n > 0; n = Math.floor((n - 1) / 26)) {
+    letters = String.fromCharCode(65 + ((n - 1) % 26)) + letters;
+  }
+  return letters + (y + 1);
+}
+
+/** Squares on a side of a creature's space (page 14). */
+export function spaceForSize(size) {
+  const squares = { tiny: 1, small: 1, medium: 1, large: 2, huge: 3, gargantuan: 4 }[size];
+  if (!squares) throw new Error(`"${size}" isn't a creature size.`);
+  return squares;
+}
+
+/** The four edges of a square, as walls. `edge` tells them from thin walls. */
+export const outline = ({ x, y }) => [
+  { from: { x, y }, to: { x: x + 1, y }, edge: true },
+  { from: { x: x + 1, y }, to: { x: x + 1, y: y + 1 }, edge: true },
+  { from: { x: x + 1, y: y + 1 }, to: { x, y: y + 1 }, edge: true },
+  { from: { x, y: y + 1 }, to: { x, y }, edge: true },
+];
+
+/**
+ * Reads a map in the Build Plan's format. The result never changes: when a door opens or smoke
+ * appears, make a new one.
+ * @param {object} map the map file's contents
+ * @param {object} [now] what has changed since the fight began, and can be saved with it
+ * @param {Object<number, string>} [now.doors] "open" or "closed" by the door's place in the
+ *   map's list, for doors that aren't as the map has them
+ * @param {{ squares: string[], level: string, magical?: boolean }[]} [now.clouds] smoke, fog and
+ *   magical Darkness, from cloud() in area.js
+ * @param {object} [now.settings] changes to the grid settings
+ */
+export function createGrid(map, { doors = {}, clouds = [], settings = {} } = {}) {
+  const [width, height] = map.size;
+  const squares = map.squares ?? {};
+  const inside = (name) => {
+    const at = parseSquare(name);
+    if (at.x >= width || at.y >= height) throw new Error(`${name} is outside the map ${map.id}.`);
+    return at;
+  };
+  const byKey = (list) => new Map(list.map(([name, value]) => {
+    const at = inside(name);
+    return [key(at.x, at.y), value];
+  }));
+  const listed = (names = []) => new Set(byKey(names.map((name) => [name, true])).keys());
+
+  const raised = byKey(Object.entries(squares.raised ?? {}));
+  for (const feet of raised.values()) {
+    if (!(feet >= 0)) throw new Error(`Raised ground must be 0 feet or more, but ${map.id} has ${feet}.`);
+  }
+
+  const corner = ([x, y]) => ({ x, y });
+  const walls = (map.walls ?? []).map((w) => ({
+    from: corner(w.from), to: corner(w.to), blocks: w.blocks ?? ['move', 'sight'],
+  }));
+  (map.doors ?? []).forEach((door, i) => {
+    if ((doors[i] ?? door.state ?? 'closed') === 'closed') {
+      walls.push({ from: corner(door.from), to: corner(door.to), blocks: ['move', 'sight'] });
+    }
+  });
+  const blocks = (wall, what) => wall.blocks.includes(what);
+
+  // Dense foliage and smoke can't be seen into or through. So can't magical Darkness, except
+  // with Truesight. Ordinary darkness is a matter of light instead: see lightAt in sight.js.
+  const opaque = new Set();
+  const hazy = new Set();
+  const magicalDark = new Set();
+  for (const [at, level] of byKey(Object.entries(squares.obscured ?? {}))) {
+    (level === 'heavy' ? opaque : hazy).add(at);
+  }
+  for (const cloud of clouds) {
+    const into = cloud.magical ? magicalDark : cloud.level === 'heavy' ? opaque : hazy;
+    for (const at of cloud.squares) into.add(at);
+  }
+
+  const solidWalls = [
+    ...walls.filter((w) => blocks(w, 'move') && blocks(w, 'sight')),
+    ...(squares.wall ?? []).flatMap((name) => outline(inside(name))),
+  ];
+  const curtains = walls.filter((w) => !blocks(w, 'move') && blocks(w, 'sight'));
+
+  return {
+    settings: gridSettings(settings),
+    width,
+    height,
+    wallSquares: listed(squares.wall),
+    difficult: listed(squares.difficult),
+    raised,
+    cover: byKey(Object.entries(squares.cover ?? {})),
+    moveWalls: walls.filter((w) => blocks(w, 'move')),
+    /** Walls nothing gets past: Total Cover. */
+    solidWalls,
+    /** Furniture and windows: they stop movement but not sight. */
+    barriers: walls.filter((w) => blocks(w, 'move') && !blocks(w, 'sight')),
+    /** What light and sight can't pass: those walls, and curtains, which stop nothing else. */
+    sightWalls: [...solidWalls, ...curtains],
+    light: map.light,
+    lights: (map.lights ?? []).map((l) => ({ at: corner(l.at), bright: l.bright, dim: l.dim })),
+    opaque,
+    hazy,
+    magicalDark,
+    /** The outside edges of what can't be seen into, for anyone and for Truesight. */
+    murkEdges: edgesOf(new Set([...opaque, ...magicalDark])),
+    smokeEdges: edgesOf(opaque),
+  };
+}
+
+/** The edges around a group of squares, without those between two of its squares. */
+function edgesOf(group) {
+  const edges = new Map();
+  for (const at of group) {
+    const [x, y] = at.split(',').map(Number);
+    for (const edge of outline({ x, y })) {
+      const name = [key(edge.from.x, edge.from.y), key(edge.to.x, edge.to.y)].sort().join(' ');
+      if (!edges.delete(name)) edges.set(name, edge);
+    }
+  }
+  return [...edges.values()];
+}
+
+/** Every square of a space. */
+export function spaceSquares({ position, size }) {
+  const squares = [];
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) squares.push({ x: position.x + x, y: position.y + y });
+  }
+  return squares;
+}
+
+/** Feet a square's ground is above the lowest ground. */
+export const groundAt = (grid, x, y) => grid.raised.get(key(x, y)) ?? 0;
+
+/**
+ * Feet above the lowest ground a creature stands at: the highest ground under it, plus its
+ * `altitude` if it is in the air.
+ */
+export function heightOf(grid, space) {
+  let height = 0;
+  if (grid.raised.size) {
+    for (const { x, y } of spaceSquares(space)) height = Math.max(height, groundAt(grid, x, y));
+  }
+  return height + (space.altitude ?? 0);
+}
+
+const roundUpTo5 = (feet) => Math.ceil(feet / 5) * 5;
+
+/**
+ * Feet between two spaces: 5 when they touch, corners included, because a diagonal costs the
+ * same as any other square (page 13). With height, the larger of the flat distance and the
+ * difference in height (Q10).
+ */
+export function distance(grid, a, b) {
+  const gap = (p, sizeP, q, sizeQ) => Math.max(0, q - (p + sizeP - 1), p - (q + sizeQ - 1));
+  const flat = 5 * Math.max(
+    gap(a.position.x, a.size, b.position.x, b.size),
+    gap(a.position.y, a.size, b.position.y, b.size),
+  );
+  if (grid.settings['height.distance'] === 'flat') return flat;
+  return Math.max(flat, roundUpTo5(Math.abs(heightOf(grid, a) - heightOf(grid, b))));
+}
+
+/** Why a creature can't be at a square, or null when it can. */
+export function standBlocked(grid, position, size = 1) {
+  for (const square of spaceSquares({ position, size })) {
+    if (square.x < 0 || square.y < 0 || square.x >= grid.width || square.y >= grid.height) {
+      return 'that is off the map';
+    }
+    if (grid.wallSquares.has(key(square.x, square.y))) return `${squareName(square)} is a wall`;
+  }
+  return null;
+}
+
+/**
+ * Why a creature can't step from one square to the next, or null when it can. Other creatures
+ * are left to the engine.
+ */
+export function stepBlocked(grid, from, to, size = 1) {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const blocked = standBlocked(grid, to, size);
+  if (blocked) return blocked;
+  for (const { x, y } of spaceSquares({ position: from, size })) {
+    const next = { x: x + dx, y: y + dy };
+    // "Diagonal movement can't cross the corner of a wall" (page 13).
+    if (dx && dy && (grid.wallSquares.has(key(next.x, y)) || grid.wallSquares.has(key(x, next.y)))) {
+      return `the way from ${squareName({ x, y })} to ${squareName(next)} cuts a wall's corner`;
+    }
+    // A thin wall stops the step if it touches the line between the two centres (Q15).
+    const a = { x: x + 0.5, y: y + 0.5 };
+    const b = { x: next.x + 0.5, y: next.y + 0.5 };
+    if (grid.moveWalls.some((w) => segmentsMeet(a, b, w.from, w.to))) {
+      return `a wall is between ${squareName({ x, y })} and ${squareName(next)}`;
+    }
+  }
+  return null;
+}
+
+/**
+ * Feet of movement a step costs. Difficult Terrain and climbing each cost 1 extra foot for every
+ * foot (pages 14 and 178), and stepping up 5 feet counts as 5 feet moved, not 10.
+ * @param {object} [mover]
+ * @param {boolean} [mover.difficult] something besides the map makes it Difficult Terrain
+ * @param {number} [mover.times] feet paid for each foot, when an effect sets it higher
+ * @param {boolean} [mover.climbs] it has a Climb Speed, or is flying
+ */
+export function stepCost(grid, from, to, size = 1, { difficult = false, times = 1, climbs = false } = {}) {
+  const old = new Set(spaceSquares({ position: from, size }).map(({ x, y }) => key(x, y)));
+  const rough = difficult || spaceSquares({ position: to, size })
+    .some(({ x, y }) => !old.has(key(x, y)) && grid.difficult.has(key(x, y)));
+  const rise = heightOf(grid, { position: to, size }) - heightOf(grid, { position: from, size });
+  const easyDrop = rise < 0 && rise >= -5 && grid.settings['height.down'] === 'drop-5-feet';
+  const climbing = rise !== 0 && !easyDrop && !climbs;
+  const feet = Math.max(5, Math.abs(rise));
+  return roundUpTo5(feet * (Math.max(times, rough ? 2 : 1) + (climbing ? 1 : 0)));
+}
+
+/** Whether the lines a-b and c-d meet, touching included. */
+export function segmentsMeet(a, b, c, d) {
+  const side = (o, p, q) => (p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x);
+  const between = (o, p, q) =>
+    Math.min(o.x, p.x) <= q.x && q.x <= Math.max(o.x, p.x)
+    && Math.min(o.y, p.y) <= q.y && q.y <= Math.max(o.y, p.y);
+  const a1 = side(c, d, a);
+  const b1 = side(c, d, b);
+  const c1 = side(a, b, c);
+  const d1 = side(a, b, d);
+  if (a1 * b1 < 0 && c1 * d1 < 0) return true;
+  return (a1 === 0 && between(c, d, a)) || (b1 === 0 && between(c, d, b))
+    || (c1 === 0 && between(a, b, c)) || (d1 === 0 && between(a, b, d));
+}

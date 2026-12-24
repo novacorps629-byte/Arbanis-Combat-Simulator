@@ -1,0 +1,105 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  createGrid, distance, gridSettings, parseSquare, spaceForSize, squareName, stepBlocked, stepCost,
+} from '../../src/core/grid.js';
+import { at, drawnMap, forestRoad } from './drawn-map.js';
+
+const step = (grid, from, to, size) => stepBlocked(grid, at(from).position, at(to).position, size);
+const cost = (grid, from, to, size, mover) => stepCost(grid, at(from).position, at(to).position, size, mover);
+
+test('square names go both ways, past column Z too', () => {
+  assert.deepEqual(parseSquare('H2'), { x: 7, y: 1 });
+  for (const name of ['A1', 'Z9', 'AA10', 'AZ1', 'BA30']) assert.equal(squareName(parseSquare(name)), name);
+  for (const bad of ['h2', 'H0', '2H', '']) assert.throws(() => parseSquare(bad), /isn't a square/);
+});
+
+test('distance counts squares, and a diagonal is 5 feet', () => {
+  const grid = createGrid(drawnMap(Array(8).fill('........').join('\n')));
+  assert.equal(distance(grid, at('A1'), at('B2')), 5);
+  assert.equal(distance(grid, at('A1'), at('E5')), 20);
+  assert.equal(distance(grid, at('A1'), at('H3')), 35);
+  assert.equal(distance(grid, at('A1'), at('A1')), 0);
+  // A Large creature is measured from its nearest square.
+  assert.equal(distance(grid, at('A1', spaceForSize('large')), at('D1')), 10);
+  assert.equal(cost(grid, 'A1', 'B2'), 5);
+});
+
+test('with height, distance is the larger of flat and up', () => {
+  const map = drawnMap('....', { squares: { raised: { B1: 20 } } });
+  assert.equal(distance(createGrid(map), at('A1'), at('B1')), 20);
+  assert.equal(distance(createGrid(map), at('B1'), at('D1')), 20);
+  assert.equal(distance(createGrid(map, { settings: { 'height.distance': 'flat' } }), at('A1'), at('B1')), 5);
+  assert.equal(distance(createGrid(map), { ...at('D1'), altitude: 30 }, at('D1')), 30);
+});
+
+test('walls, their corners and the edge of the map stop a step', () => {
+  const grid = createGrid(drawnMap(`
+    ....
+    .#..
+    ....`));
+  assert.match(step(grid, 'A2', 'B2'), /B2 is a wall/);
+  assert.match(step(grid, 'A2', 'B1'), /cuts a wall's corner/);
+  assert.match(step(grid, 'B1', 'C2'), /cuts a wall's corner/);
+  assert.equal(step(grid, 'C1', 'D2'), null);
+  assert.match(stepBlocked(grid, { x: 0, y: 0 }, { x: -1, y: 0 }), /off the map/);
+  // A Large creature needs all four squares.
+  assert.match(step(grid, 'C1', 'B1', 2), /B2 is a wall/);
+  assert.equal(step(grid, 'C1', 'C2', 2), null);
+});
+
+test('a thin wall between two squares blocks movement across it, and an open door in it does not', () => {
+  const map = drawnMap('....\n....\n....', {
+    walls: [{ from: [2, 0], to: [2, 1], blocks: ['move', 'sight'] }, { from: [2, 2], to: [2, 3] }],
+    doors: [{ from: [2, 1], to: [2, 2], state: 'closed' }],
+  });
+  const closed = createGrid(map);
+  assert.match(step(closed, 'B1', 'C1'), /a wall is between B1 and C1/);
+  assert.match(step(closed, 'B2', 'C2'), /a wall is between/);
+  assert.match(step(closed, 'B1', 'C2'), /a wall is between/);
+  assert.equal(step(closed, 'A1', 'B1'), null);
+  const open = createGrid(map, { doors: { 0: 'open' } });
+  assert.equal(step(open, 'B2', 'C2'), null);
+  assert.match(step(open, 'B1', 'C1'), /a wall is between/);
+  assert.match(step(open, 'B1', 'C2'), /a wall is between/, 'the door frame has corners');
+});
+
+test('a wall off the grid lines stops the steps it crosses, and those onto a centre it covers', () => {
+  const grid = createGrid(drawnMap('...\n...', { walls: [{ from: [1.2, 0], to: [1.8, 1] }] }));
+  assert.ok(step(grid, 'A1', 'B1'), 'it covers the centre of B1');
+  assert.ok(step(grid, 'B1', 'C1'));
+  assert.equal(step(grid, 'A2', 'B2'), null);
+});
+
+test('Difficult Terrain and climbing each cost extra', () => {
+  const grid = createGrid(drawnMap('.~^.', { squares: { raised: { D1: 15 } } }));
+  assert.equal(cost(grid, 'A1', 'B1'), 10);
+  assert.equal(cost(grid, 'B1', 'A1'), 5, 'only the square entered counts');
+  assert.equal(cost(grid, 'B1', 'C1'), 10, 'up 5 feet costs 5 extra');
+  assert.equal(cost(grid, 'B1', 'C1', 1, { difficult: true }), 15);
+  assert.equal(cost(grid, 'B1', 'C1', 1, { climbs: true }), 5);
+  assert.equal(cost(grid, 'C1', 'D1'), 20, 'up 10 feet is 10 feet of climbing');
+  assert.equal(cost(grid, 'D1', 'C1'), 20);
+  assert.equal(cost(grid, 'B1', 'A1', 1, { times: 4 }), 20);
+  assert.equal(cost(grid, 'C1', 'B1'), 10, 'down 5 feet costs nothing extra, but B1 is difficult');
+  const climbing = createGrid(drawnMap('.^'), { settings: { 'height.down': 'climb' } });
+  assert.equal(cost(climbing, 'B1', 'A1'), 10);
+});
+
+test('Fight 5: the wagon blocks movement, and the ridge costs 5 extra feet from row 3', () => {
+  const grid = createGrid(forestRoad());
+  assert.equal(cost(grid, 'H3', 'H2'), 10);
+  assert.equal(cost(grid, 'H4', 'H3'), 5);
+  assert.equal(cost(grid, 'E4', 'E3'), 10);
+  for (const [from, to] of [['E4', 'F4'], ['H4', 'G4'], ['F5', 'F4'], ['E4', 'F5']]) {
+    assert.ok(step(grid, from, to), `${from} to ${to}`);
+  }
+  assert.equal(step(grid, 'E5', 'F5'), null);
+});
+
+test('mistakes in a map or a setting are named', () => {
+  assert.throws(() => createGrid(drawnMap('..', { squares: { difficult: ['C1'] } })), /C1 is outside the map/);
+  assert.throws(() => createGrid(drawnMap('..', { squares: { raised: { A1: -5 } } })), /0 feet or more/);
+  assert.throws(() => gridSettings({ 'area.sphere': 'oval' }), /The choices are: round, square/);
+  assert.throws(() => gridSettings({ 'cover.metod': 'x' }), /no grid setting/);
+});

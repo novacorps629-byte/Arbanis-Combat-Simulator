@@ -17,7 +17,7 @@ import { engineGrid } from '../core/engine-grid.js';
 import { createGrid, key, parseSquare, segmentsMeet, spaceForSize, squareName } from '../core/grid.js';
 import { createStreams, rollDie } from '../core/rng.js';
 import { credit, describeAction } from '../log/events.js';
-import { abilitiesOf, cursersOf, effectOf, kindOf, looksOf, ownPart } from './effects.js';
+import { abilitiesOf, cursersOf, effectOf, isReckless, kindOf, looksOf, ownPart } from './effects.js';
 import { addTask, answer, ask, carryOn, doNext, lookAfter, question, wouldAsk } from './moments.js';
 import { addFeature, addMore, attackChoices, castWays, featureRefusal, cubesBeside, forcePoints, isHelpful } from './more-options.js';
 import { feetBetween, moveOptions, quickActions, spaceOf, specialMoves, startMove } from './movement.js';
@@ -1056,7 +1056,9 @@ export function observe(state, side) {
       looks: state.settings['tactics.looks'] === 'rough' ? looksOf(state, c.id) : null,
       dodging: c.dodging,
       // Magic that everyone can see: the next attack on it has Advantage, as after Guiding Bolt.
-      opened: encounter.marks.some(({ kind, on }) => on === c.id && ['advantage_against', 'outlined'].includes(kind)),
+      opened: encounter.marks.some(({ kind, on }) => on === c.id && ['advantage_against', 'outlined'].includes(kind)) || isReckless(state, c),
+      // Anyone can see that a blow would wake it, as after the Rogue's Knock Out or Sleep.
+      wakes: encounter.effects.some(({ target, condition, ends_on: ends }) => target === c.id && condition === 'unconscious' && ends.includes('damage')),
       // Unseen isn't unknown: only someone who has hidden can't be placed (page 14).
       at: c.side !== side && c.hidden !== null ? null : squareName(c.position),
       down: isDown(state, c),

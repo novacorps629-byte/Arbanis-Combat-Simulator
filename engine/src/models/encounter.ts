@@ -215,6 +215,15 @@ export const EncounterEffectSchema = z.object({
     .object({ ability: z.enum(ABILITIES), dc: z.int() })
     .nullable()
     .default(null),
+  // Our additions, from the spell's condition of the same name (`SpellMechanicsSchema`).
+  worsens_to: z.string().optional(),
+  repeat_on_damage: z.boolean().optional(),
+  held: z.boolean().optional(),
+  wakes: z.boolean().optional(),
+  escape_by_others: z.boolean().optional(),
+  turn_damage: z.object({ dice: z.string(), type: z.enum(DAMAGE_TYPES) }).optional(),
+  /** Its source stops concentrating on `label` once no creature is held by it. */
+  ends_when_free: z.boolean().optional(),
 });
 export type EncounterEffect = z.infer<typeof EncounterEffectSchema>;
 
@@ -321,7 +330,10 @@ export const SpellMarkSchema = z.object({
     "dazed",
     // Our addition: `modifier` changes `on`'s rolls, AC or Speed (Bless, Shield of Faith).
     "modifier",
+    // Our addition: on its next turn `on` follows `word` (Command); the caller carries it out.
+    "commanded",
   ]),
+  word: z.string().optional(),
   /** The spell's name: `Guiding Bolt`. */
   label: z.string(),
   by: z.string(),
@@ -408,6 +420,8 @@ export const ZoneSchema = z.object({
   unaffected: z.array(z.string()).default([]),
   /** It ends when its caster stops concentrating on `label`. */
   concentration: z.boolean().default(false),
+  /** A force that attacks (Spiritual Weapon; our addition): the slot it was cast with. */
+  force: z.object({ slot_level: z.int(), moves: z.int() }).optional(),
   ends: EffectEndSchema.nullable().default(null),
   /** Creatures that saved against it this turn. */
   saved: z.array(z.string()).default([]),
@@ -437,6 +451,7 @@ export const PendingSchema = z.object({
     "before_roll",
     "parry",
     "redirect",
+    "heroic_inspiration",
   ]),
   question: z.string(),
   /** `question` as a message (for translation); absent in documents saved before it. */
@@ -452,6 +467,10 @@ export const PendingSchema = z.object({
       by: z.string().nullable(),
       target: z.string().nullable(),
       feature: z.string(),
+      /** The roll as it stands, and what the feature would add (a die's size, with `die`). */
+      total: z.int().optional(),
+      amount: z.int().optional(),
+      die: z.boolean().optional(),
     })
     .optional(),
 });
@@ -739,6 +758,8 @@ const UnarmedActionSchema = z.object({
   shove: z.enum(["push", "prone"]).optional(),
   save: z.enum(["str", "dex"]).optional(),
   reaction: z.boolean().optional(),
+  /** The attack a feature granted this turn (War Priest; our addition). */
+  granted: z.boolean().optional(),
 });
 
 /**
@@ -812,6 +833,10 @@ const CastActionSchema = z.object({
       damage_type: z.enum(DAMAGE_TYPES).optional(),
     })
     .optional(),
+  /** The weapon (its attack line) a spell like Magic Weapon goes on; our addition. */
+  weapon: z.string().optional(),
+  /** The word of a Command; our addition. */
+  word: z.string().optional(),
   /** Creatures a zone doesn't affect, for a spell whose caster designates them. */
   unaffected: z.array(z.string()).optional(),
   /** A summoning spell's creatures (`mechanics.summon`). */
@@ -834,6 +859,11 @@ const MoveActionSchema = z.object({
     .optional(),
   /** The path is only the first part of a longer move: it can end in another creature's space. */
   onward: z.boolean().optional(),
+  /**
+   * A move of up to this many feet that a feature gives, apart from its turn's own movement and
+   * even on someone else's turn; it provokes nothing (Remarkable Athlete; our addition).
+   */
+  extra: n.min(0).optional(),
 });
 
 const HelpActionSchema = z.object({
@@ -1019,6 +1049,33 @@ export const EncounterActionSchema = z
       id: z.string(),
       skill: z.enum(["athletics", "acrobatics"]).optional(),
       effect: z.string().optional(),
+      /** Another creature in reach that it frees instead (Ensnaring Strike; our addition). */
+      target: z.string().optional(),
+    }),
+    /** An action that shakes a creature within 5 feet out of a spell (Sleep; our addition). */
+    z.object({ type: z.literal("wake"), force, id: z.string(), target: z.string() }),
+    /**
+     * Use a carried item on itself or a creature within 5 feet (our addition): a potion or a
+     * Goodberry as a Bonus Action, a Healer's Kit with the Utilize action.
+     */
+    z.object({
+      type: z.literal("use_item"),
+      force,
+      id: z.string(),
+      item: z.string(),
+      target: z.string().optional(),
+    }),
+    /**
+     * A Bonus Action: a spell's force moves to `point` and attacks `target` (Spiritual Weapon;
+     * our addition).
+     */
+    z.object({
+      type: z.literal("strike"),
+      force,
+      id: z.string(),
+      zone: z.string(),
+      target: z.string(),
+      point: z.object({ x: half, y: half }).optional(),
     }),
     /** Right itself from Prone: half its Speed in movement. */
     z.object({ type: z.literal("stand"), force, id: z.string() }),
@@ -1155,6 +1212,8 @@ export const EncounterActionSchema = z
       amount: n.min(1).optional(),
       /** The spell slot level a slot exchange expends or creates (Font of Magic). */
       level: n.min(1).max(9).optional(),
+      /** The square a feature's Cone or Line is aimed toward (Breath Weapon; our addition). */
+      area: z.object({ toward: z.object({ x: n, y: n }).optional() }).optional(),
       /** The damage type, for a feature that offers a choice (Divine Spark). */
       damage_type: z.enum(DAMAGE_TYPES).optional(),
       /** The creatures a feature brings, or the spell it casts brings (`SummonRequest`). */

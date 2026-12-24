@@ -2,9 +2,8 @@
 //
 //   node test/ai/speed.js [fights] [workers]
 //
-// Plays seeds 1 to [fights] of a fight like the playtest's first one: three characters of level 3
-// against three Toughs and six Bandits, on open ground. The characters are the tests' own until
-// the party is in. Every choice and every roll is logged, as in a real run.
+// Plays seeds 1 to [fights] of a fight like the playtest's first one: the party of level 3
+// against three Toughs and six Bandits, on open ground. Every choice and every roll is logged, as in a real run.
 
 import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
@@ -17,9 +16,9 @@ const SETUP = {
     {
       name: 'party',
       members: [
-        { use: 'fighter', at: 'E6', profile: 'careful-halvard' },
-        { use: 'cleric', at: 'E8', profile: 'careful-karzith' },
-        { use: 'ranger', at: 'C9', profile: 'careful-thalion' },
+        { use: 'halvard', at: 'E6', profile: 'careful-halvard' },
+        { use: 'karzith', at: 'E8', profile: 'careful-karzith' },
+        { use: 'thalion', at: 'C9', profile: 'careful-thalion' },
       ],
     },
     {

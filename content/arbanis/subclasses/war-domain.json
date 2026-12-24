@@ -1,0 +1,72 @@
+{
+  "id": "war-domain",
+  "name": "War Domain",
+  "source": "arbanis",
+  "class": "cleric",
+  "description": "Allen's house rules for a cleric of war (house_rules.md). Levels 6 and 17 aren't written yet.",
+  "features": {
+    "3": {
+      "spells": [
+        "guiding-bolt",
+        "magic-weapon",
+        "shield-of-faith",
+        "spiritual-weapon"
+      ],
+      "resources": [
+        {
+          "id": "war-priest",
+          "name": "War Priest",
+          "max": {
+            "ability": "wis",
+            "min": 1
+          },
+          "recharge": "short"
+        }
+      ],
+      "actions": [
+        {
+          "id": "war-priest",
+          "name": "War Priest",
+          "economy": "bonus_action",
+          "uses": "war-priest",
+          "attacks": {
+            "attack": "*",
+            "count": 1
+          }
+        },
+        {
+          "id": "guided-strike",
+          "name": "Guided Strike",
+          "economy": "reaction",
+          "uses": "channel-divinity",
+          "range": 30,
+          "modifies_roll": {
+            "rolls": [
+              "attack"
+            ],
+            "when": "failure",
+            "sign": "add",
+            "bonus": 10,
+            "who": "ally",
+            "sees": false,
+            "own_roll_free": true
+          }
+        }
+      ],
+      "traits": [
+        {
+          "name": "War Domain Spells",
+          "text": "Guiding Bolt, Magic Weapon, Shield of Faith and Spiritual Weapon are always prepared, and don't count against the number of spells you can prepare."
+        },
+        {
+          "name": "War Priest",
+          "text": "As a Bonus Action, you make one attack with a weapon or an Unarmed Strike. You can do this a number of times equal to your Wisdom modifier (minimum of once), and regain all uses on a Short or Long Rest."
+        },
+        {
+          "name": "Guided Strike",
+          "text": "When you or a creature within 30 feet of you misses with an attack roll, you can spend one use of Channel Divinity to add 10 to that roll. Using it for another creature also takes your Reaction."
+        }
+      ]
+    }
+  }
+}

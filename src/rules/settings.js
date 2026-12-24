@@ -15,6 +15,9 @@ const SETTINGS = {
   'multiattack.either': { value: 'same', isRight: (value) => ['same', 'mixed'].includes(value) },
   // D36: whether the Goblin Boss chooses to redirect an attack before its roll, or once it hits.
   'redirect.timing': { value: 'before_roll', isRight: (value) => ['before_roll', 'after_hit'].includes(value) },
+  // D41: a creature told to "Drop" by Command has empty hands until its next turn, when it picks
+  // weapons up as hands.js says. 'at_once' leaves only the end of its turn.
+  'command.drop': { value: 'next_turn', isRight: (value) => ['next_turn', 'at_once'].includes(value) },
   // D38: whether the tactics can tell roughly how dangerous an enemy is by looking at it.
   'tactics.looks': { value: 'rough', isRight: (value) => ['rough', 'nothing'].includes(value) },
 };

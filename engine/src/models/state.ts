@@ -137,8 +137,12 @@ export const PlayActionSchema = z
     z.object({ type: z.literal("heal"), amount: n.min(0) }),
     z.object({ type: z.literal("set_hp"), current: n.min(0) }),
     z.object({ type: z.literal("set_temp_hp"), amount: n.min(0), replace: z.boolean().optional() }),
-    /** Omit `roll` to roll the d20. */
-    z.object({ type: z.literal("death_save"), roll: n.min(1).max(20).optional() }),
+    /** Omit `roll` to roll the d20. `bonus`: what lasts on its saves adds (Bless, Bane). */
+    z.object({
+      type: z.literal("death_save"),
+      roll: n.min(1).max(20).optional(),
+      bonus: n.optional(),
+    }),
     z.object({ type: z.literal("stabilize") }),
     /** Hit Point Dice to spend, one entry per die; omit `roll` to roll it. */
     z.object({
@@ -195,7 +199,13 @@ export const PlayActionSchema = z
     z.object({ type: z.literal("equip"), id, equipped: z.boolean() }),
     z.object({ type: z.literal("attune"), id, attuned: z.boolean() }),
     /** Drink a potion, spend a charge… `roll` overrides the healing roll. */
-    z.object({ type: z.literal("use_item"), id, roll: n.min(0).optional() }),
+    z.object({
+      type: z.literal("use_item"),
+      id,
+      roll: n.min(0).optional(),
+      /** Only take it from the inventory: what it does is applied elsewhere (our addition). */
+      spend_only: z.boolean().optional(),
+    }),
     z.object({ type: z.literal("set_charges"), id, spent: n.min(0) }),
     /**
      * Buy an item at its price (`qty` times its bundle: 20 Arrows for 1 GP), paying from the coins

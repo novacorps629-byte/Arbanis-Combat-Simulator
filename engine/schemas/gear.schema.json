@@ -36,6 +36,16 @@
         "ammunition": {
           "default": false,
           "type": "boolean"
+        },
+        "stabilizes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "restores": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
         }
       },
       "required": [
@@ -81,6 +91,16 @@
           "ammunition": {
             "default": false,
             "type": "boolean"
+          },
+          "stabilizes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "restores": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
           }
         },
         "required": [

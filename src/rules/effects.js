@@ -5,6 +5,7 @@
 import * as engine from '../../engine/dist/index.js';
 import { parseDice } from '../core/dice.js';
 import { around, context, memberOf, viewOf } from './fight.js';
+import { holdsWeapon } from './hands.js';
 
 /** The average of dice text such as "2d6+3": the dice alone, and what is added to them. */
 function average(text) {
@@ -124,7 +125,7 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via }) {
     ...(m.on_hit.length || m.on_failed_save.length ? { marks: [...m.on_hit, ...m.on_failed_save] } : {}),
     ...(m.targets ? { count: m.targets + above * (m.upcast?.targets ?? 0) } : {}),
     ...(m.projectiles ? { times: m.projectiles.count + above * m.projectiles.upcast } : m.cantrip_scaling === 'beams' ? { times: cantrip } : {}),
-    ...(m.area ? { area: m.area } : {}),
+    ...(m.area && !m.force ? { area: m.area } : {}),
     ...(m.zone ? { zone: true } : {}),
     ...(only ? { creatureTypes: [only.toLowerCase()] } : {}),
   };
@@ -133,6 +134,11 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via }) {
 function featureEffect(state, me, { feature }) {
   const f = sheetOf(state, me.character).actions.find(({ key }) => key === feature);
   if (!f) return null;
+  // A spell without its slot, such as the Ranger's free Hunter's Mark.
+  if (f.cast) {
+    const spell = spellEffect(state, me, { spell: f.cast.spell });
+    return spell && { ...spell, level: 0, limited: true };
+  }
   const heal = f.heal && !f.heal.pooled ? average(f.heal.dice).dice + f.heal.bonus : 0;
   const { save } = f;
   if (!heal && !save && !f.extra_action && !f.attacks) return null;
@@ -144,6 +150,7 @@ function featureEffect(state, me, { feature }) {
     limited: f.uses !== null,
     ...(heal ? { heal } : {}),
     ...(save?.conditions.length ? { conditions: save.conditions.map((condition) => ({ condition, rounds: save.rounds, ends_on_damage: save.ends_on.includes('damage') })) } : {}),
+    ...(f.area ? { area: f.area } : {}),
     ...(f.extra_action ? { extraAction: true } : {}),
     ...(f.attacks ? { grants: f.attacks } : {}),
     ...(f.many ? { everyone: true } : {}),
@@ -177,15 +184,18 @@ export const kindOf = (state, id) => {
 export function abilitiesOf(state, who, listed, idOf) {
   const { economy } = listed;
   const pays = { action: economy.action, bonus_action: economy.bonus_action, attack: economy.action || economy.attacks_left > 0, free: true };
-  const groups = [['attack', listed.attacks], ['spell', listed.spells], ['feature', listed.features], ['ability', listed.save_actions]];
+  const attacks = listed.attacks.filter(({ action }) => holdsWeapon(state, who, action));
+  const groups = [['attack', attacks], ['spell', listed.spells], ['feature', listed.features], ['ability', listed.save_actions]];
   return groups.flatMap(([kind, entries]) =>
-    entries.filter(({ cost }) => pays[cost]).flatMap(({ action, cost, targets, slot_levels: levels = [], uses }) => {
+    entries.filter(({ cost }) => pays[cost]).flatMap(({ action, cost, label, targets, slot_levels: levels = [], uses }) => {
       if (uses && uses.left < 1) return [];
       if (kind === 'spell' && action.slot_level && levels.length === 0 && !uses) return [];
+      // The options for a spell's force (Spiritual Weapon) come with a place for it, and say this themselves.
+      if (kind === 'spell' && around(state).catalog.spells[action.spell].mechanics?.force) return [];
       const does = effectOf(state, action);
       if (!does) return [];
       const { target, targets: aimed, ...rest } = action;
-      return [{ id: idOf({ kind, action }), kind, cost, action: rest, aim: targets?.kind ?? 'self', does }];
+      return [{ id: idOf({ kind, action }), kind, cost, ...(kind === 'feature' ? { label } : {}), action: rest, aim: targets?.kind ?? 'self', does }];
     }),
   );
 }

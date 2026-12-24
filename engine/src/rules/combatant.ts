@@ -34,6 +34,7 @@ import {
   isBloodied,
   type RolledDamage,
   rollDamage,
+  rollDamageTwice,
   takeDamage,
 } from "./damage";
 import { abilityModifier, roll as rollDice } from "./dice";
@@ -130,6 +131,8 @@ export interface Combatant {
   readonly roll_dice?: readonly RollDie[];
   /** Advantage or Disadvantage on its rolls, or on attacks against it, for a while. */
   readonly roll_modes?: readonly RollModeEffect[];
+  /** It has Heroic Inspiration to spend (a character's; the caller takes it away). */
+  readonly heroic_inspiration?: boolean;
 }
 
 /** An ability modifier added to the damage of matching spells, worked out (`bonus`). */
@@ -165,7 +168,8 @@ export interface Decision {
     | "roll_reaction"
     | "before_roll"
     | "parry"
-    | "redirect";
+    | "redirect"
+    | "heroic_inspiration";
   /** Who decides. */
   readonly combatant: Combatant;
   /** The question for the table, with the roll: "Brakka: Dexterity saving throw 7 vs 15…". */
@@ -202,6 +206,10 @@ export interface DecisionAbout {
   readonly by: string | null;
   readonly target: string | null;
   readonly feature: string;
+  /** After a roll: its total so far, and what the feature adds (a die's size, with `die`). */
+  readonly total?: number;
+  readonly amount?: number;
+  readonly die?: boolean;
 }
 
 /** A decision asking `message` (its text is the `question`). */
@@ -435,6 +443,9 @@ export function othersReact(roll: ReactableRoll, what: Message, decide: Decide, 
       by: roll.roller.id ?? null,
       target: roll.at?.id ?? null,
       feature: r.name,
+      total,
+      amount: most,
+      ...(r.die ? { die: true } : {}),
     } as const;
     const wise = flips && r.against === r.sign < 0;
     if (!decide(decision("roll_reaction", r.by, question, wise, { about }))) {
@@ -804,6 +815,8 @@ export interface AttackResult {
   readonly reason_messages: readonly Message[];
   /** The Bardic Inspiration die rolled and added to a miss, if any. */
   readonly inspiration: number | null;
+  /** The d20 rolled again with Heroic Inspiration: the die it replaced, and the new one. */
+  readonly heroic?: { readonly from: number; readonly again: number };
   /** The d20 rolled again because of a reaction (Hagstone): `roll.d20` is the lower one. */
   readonly reroll?: HitReroll;
   /** AC added by a reaction after the hit (Parry); `target_ac` includes it. */
@@ -863,6 +876,56 @@ export interface AttackOptions {
   redirect?: (total: number) => Combatant | null;
   /** The target isn't the one the attack was announced against (Redirect Attack before the roll). */
   redirected?: boolean;
+  /**
+   * Savage Attacker (SRD p. 87): "you can roll the weapon's damage dice twice and use either roll
+   * against the target". The higher counts.
+   */
+  savage?: boolean;
+}
+
+/**
+ * Heroic Inspiration (SRD "Heroic Inspiration"): "you can expend it to reroll any die immediately
+ * after rolling it, and you must use the new roll". Offered on a failed D20 Test. With Advantage or
+ * Disadvantage only one of the two dice is rolled again: the lower. Returns the new roll and the
+ * total it gives, or `null`. Spending it is the caller's, when it answers yes.
+ */
+export function rerollInspired(
+  c: Combatant,
+  roll: D20Roll,
+  { kind, total, target, at }: Omit<ReactableRoll, "roller" | "hits">,
+  what: Message,
+  decide: Decide,
+  rng: Rng,
+): { roll: D20Roll; total: number; again: number; from: number } | null {
+  if (!c.heroic_inspiration || !roll.rolls.length) return null;
+  const low = roll.rolls.indexOf(Math.min(...roll.rolls));
+  const other = roll.rolls.find((_, i) => i !== low);
+  const counts = (d: number) =>
+    other === undefined || roll.mode === "normal"
+      ? d
+      : roll.mode === "advantage"
+        ? Math.max(d, other)
+        : Math.min(d, other);
+  const best = counts(20);
+  const wise = (kind === "attack" && best === 20) || total - roll.d20 + best >= target;
+  const question = message("decision.heroic_inspiration", { name: c.name, what, total, target });
+  const about = {
+    moment: `${kind}_rolled`,
+    by: c.id ?? null,
+    target: at?.id ?? null,
+    feature: "Heroic Inspiration",
+    total,
+  } as const;
+  if (!decide(decision("heroic_inspiration", c, question, wise, { about }))) return null;
+  const again = rng.int(1, 20);
+  const d20 = counts(again);
+  const rolls = roll.rolls.map((d, i) => (i === low ? again : d));
+  return {
+    roll: { ...roll, rolls, d20 },
+    total: total - roll.d20 + d20,
+    again,
+    from: roll.rolls[low] as number,
+  };
 }
 
 /** Check an attack and work out its mode, rider damage and extra damage, before any roll. */
@@ -1040,6 +1103,23 @@ export function makeAttack(
   let critical_miss = roll.d20 === 1;
   const crits = () => !critical_miss && roll.d20 >= Math.min(20, attacker.critical_hit_on);
   let criticalRoll = crits();
+  const first = roll.rolls;
+  const heroic =
+    critical_miss || (!criticalRoll && total < target.armor_class)
+      ? rerollInspired(
+          attacker,
+          roll,
+          { kind: "attack", total, target: target.armor_class, at: target },
+          what,
+          decide,
+          rng,
+        )
+      : null;
+  if (heroic) {
+    ({ roll, total } = heroic);
+    critical_miss = roll.d20 === 1;
+    criticalRoll = crits();
+  }
   // Bardic Inspiration on a miss (not a natural 1, which misses whatever the total).
   const inspiration =
     criticalRoll || critical_miss
@@ -1094,10 +1174,11 @@ export function makeAttack(
     reasons: effective.reasons,
     reason_messages: effective.reason_messages,
     inspiration,
+    ...(heroic ? { heroic: { from: heroic.from, again: heroic.again } } : {}),
     ...(reroll ? { reroll } : {}),
     ...(parry ? { parry } : {}),
   };
-  const dice = [...roll.rolls, ...(reroll ? [reroll.again] : [])];
+  const dice = [...first, ...(heroic ? [heroic.again] : []), ...(reroll ? [reroll.again] : [])];
   rng.note?.({ kind: "attack", by: attacker.id, target: target.id, dice, result: base });
   if (!hit) return { ...base, damage: null, riders: [], instances: [], outcome: null };
   let base_parts = line.damage_parts;
@@ -1107,7 +1188,9 @@ export function makeAttack(
   const parts = [...base_parts, ...extra].filter(
     (p) => p.when !== "advantage" || roll.mode === "advantage",
   );
-  const damage = rollDamage(parts, { critical: critical_hit, rng });
+  const damage = options.savage
+    ? rollDamageTwice(parts, base_parts.length, { critical: critical_hit, rng })
+    : rollDamage(parts, { critical: critical_hit, rng });
   const instances = damage.parts.map((p) => ({ amount: p.total, type: p.type }));
   const outcome = takeDamage(
     { hp: target.hp, temp: target.temp_hp, max: target.max_hp },
@@ -1193,6 +1276,8 @@ export interface SaveResult {
   readonly inspiration: number | null;
   /** It failed and was rerolled with Indomitable (one use spent): `roll` is the new roll. */
   readonly indomitable?: boolean;
+  /** The d20 rolled again with Heroic Inspiration: the die it replaced, and the new one. */
+  readonly heroic?: { readonly from: number; readonly again: number };
 }
 
 /**
@@ -1210,6 +1295,7 @@ export function rollSavingThrow(
     decide = recommend,
     modes = [],
     why,
+    against = [],
   }: {
     rng?: Rng;
     mode?: RollMode;
@@ -1218,6 +1304,8 @@ export function rollSavingThrow(
     modes?: readonly ModeReason[];
     /** What it's for, for `Rng.note`. */
     why?: string;
+    /** The conditions it avoids or ends (Fey Ancestry: Charmed). */
+    against?: readonly string[];
   } = {},
 ): SaveResult {
   const noted = (result: SaveResult, dice: readonly number[]): SaveResult => {
@@ -1260,6 +1348,9 @@ export function rollSavingThrow(
   const what = message("roll.save", { ability: message(`ability.${ability}`) });
   const before = reactBefore({ kind: "save", roller: combatant }, what, decide);
   const reasons = [...saveModes(combatant, ability), ...modes, ...before.modes];
+  if (against.includes("charmed") && combatant.advantages.includes("save_against.charmed")) {
+    reasons.push(modeReason("advantage", message("reason.features", { name: combatant.name })));
+  }
   const resolved = resolveMode(mode, reasons);
   let roll = d20Or(before.d20, resolved.mode, rng);
   const dice = [...roll.rolls];
@@ -1284,6 +1375,14 @@ export function rollSavingThrow(
       total = roll.d20 + bonus + reroll + lasting;
     }
   }
+  const heroic =
+    total < dc
+      ? rerollInspired(combatant, roll, { kind: "save", total, target: dc }, what, decide, rng)
+      : null;
+  if (heroic) {
+    ({ roll, total } = heroic);
+    dice.push(heroic.again);
+  }
   const inspiration = inspire(combatant, total, dc, what, decide, rng);
   total += inspiration ?? 0;
   total += othersReact({ kind: "save", roller: combatant, total, target: dc }, what, decide, rng);
@@ -1299,6 +1398,7 @@ export function rollSavingThrow(
     reasons: resolved.reasons,
     reason_messages: resolved.reason_messages,
     inspiration,
+    ...(heroic ? { heroic: { from: heroic.from, again: heroic.again } } : {}),
   };
   return noted(saved, dice);
 }
@@ -1509,6 +1609,8 @@ export interface CheckResult {
   readonly reason_messages: readonly Message[];
   /** The Bardic Inspiration die rolled and added, if any. */
   readonly inspiration: number | null;
+  /** The d20 rolled again with Heroic Inspiration: the die it replaced, and the new one. */
+  readonly heroic?: { readonly from: number; readonly again: number };
 }
 
 /**
@@ -1532,7 +1634,10 @@ export function rollAbilityCheck(
   const ability = skill ? SKILL_ABILITY[skill] : (what as { ability: Ability }).ability;
   const bonus = (skill ? combatant.skills[skill] : undefined) ?? combatant.ability_checks[ability];
   const reasons: ModeReason[] = [...modes];
-  if (combatant.advantages.includes(`check.${ability}`)) {
+  if (
+    combatant.advantages.includes(`check.${ability}`) ||
+    (skill === "athletics" && combatant.advantages.includes("check.athletics"))
+  ) {
     reasons.push(modeReason("advantage", message("reason.features", { name: combatant.name })));
   }
   reasons.push(...lastingModes(combatant, "check", ability));
@@ -1546,7 +1651,7 @@ export function rollAbilityCheck(
   const before = reactBefore({ kind: "check", roller: combatant }, rolled, decide);
   const resolved = resolveMode(mode, [...reasons, ...before.modes]);
   let roll = d20Or(before.d20, resolved.mode, rng);
-  const dice = roll.rolls;
+  const dice = [...roll.rolls];
   // Reliable Talent: "treat a d20 roll of 9 or lower as a 10" with a proficient skill.
   const reliable =
     skill !== null &&
@@ -1559,6 +1664,14 @@ export function rollAbilityCheck(
     resolved.reason_messages.push(why);
   }
   let total = roll.d20 + bonus + lastingDice(combatant, "check", ability, before.dice, rng);
+  const heroic =
+    dc !== null && total < dc
+      ? rerollInspired(combatant, roll, { kind: "check", total, target: dc }, rolled, decide, rng)
+      : null;
+  if (heroic) {
+    ({ roll, total } = heroic);
+    dice.push(heroic.again);
+  }
   const inspiration = dc === null ? null : inspire(combatant, total, dc, rolled, decide, rng);
   total += inspiration ?? 0;
   if (dc !== null) {
@@ -1581,6 +1694,7 @@ export function rollAbilityCheck(
     reasons: resolved.reasons,
     reason_messages: resolved.reason_messages,
     inspiration,
+    ...(heroic ? { heroic: { from: heroic.from, again: heroic.again } } : {}),
   };
   rng.note?.({ kind: "check", by: combatant.id, dice, result });
   return result;

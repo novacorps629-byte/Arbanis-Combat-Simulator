@@ -28,6 +28,7 @@ import {
   type RollMode,
   reactBefore,
   rerollHit,
+  rerollInspired,
   rollD20,
   rollSavingThrow,
   type SaveResult,
@@ -100,6 +101,12 @@ export interface CastOptions {
   heightened?: readonly number[];
   /** The condition picked, for a spell whose caster chooses one (`mechanics.choose_condition`). */
   condition?: string;
+  /** More reasons for Advantage or Disadvantage on `targets[target]`'s save (Ensnaring Strike). */
+  saveModesFor?: (target: number) => readonly ModeReason[];
+  /** Targets (by index) that succeed on the save without a roll, and why (Sleep: Trance). */
+  succeed?: ReadonlyMap<number, string>;
+  /** Concentration already goes on for this spell (Spiritual Weapon's later attacks). */
+  keeps_concentration?: boolean;
 }
 
 export interface SpellAttackRoll {
@@ -114,6 +121,8 @@ export interface SpellAttackRoll {
   readonly reason_messages: readonly Message[];
   /** The Bardic Inspiration die rolled and added to a miss, if any. */
   readonly inspiration: number | null;
+  /** The d20 rolled again with Heroic Inspiration: the die it replaced, and the new one. */
+  readonly heroic?: { readonly from: number; readonly again: number };
   /** The d20 rolled again because of a reaction (Hagstone): `roll.d20` is the lower one. */
   readonly reroll?: HitReroll;
   /** AC a reaction added after the hit (Parry). */
@@ -241,6 +250,9 @@ export function castSpell(
     careful = [],
     heightened = [],
     condition,
+    saveModesFor,
+    succeed,
+    keeps_concentration = false,
   }: CastOptions = {},
 ): SpellCastResult {
   if (caster.no_spells)
@@ -283,7 +295,8 @@ export function castSpell(
   if (slot !== null && !no_slot) {
     casterActions.push(pact ? { type: "spend_pact_slot" } : { type: "spend_slot", level: slot });
   }
-  if (spell.concentration) casterActions.push({ type: "set_concentration", spell: spell.name });
+  if (spell.concentration && !keeps_concentration)
+    casterActions.push({ type: "set_concentration", spell: spell.name });
   const base = { spell: spell.id, slot_level: slot, caster_actions: casterActions };
   if (!m) {
     const manual = message("spell.manual", { spell: spell.name });
@@ -486,6 +499,22 @@ export function castSpell(
       let critical_miss = roll.d20 === 1;
       let total = roll.d20 + bonus;
       total += lastingDice(caster, "attack", null, before.dice, rng);
+      const first = roll.rolls;
+      const heroic =
+        critical_miss || (roll.d20 !== 20 && total < target.armor_class)
+          ? rerollInspired(
+              caster,
+              roll,
+              { kind: "attack", total, target: target.armor_class, at: target },
+              what,
+              decide,
+              rng,
+            )
+          : null;
+      if (heroic) {
+        ({ roll, total } = heroic);
+        critical_miss = roll.d20 === 1;
+      }
       // Bardic Inspiration on a miss (not a natural 1 or 20).
       const inspiration =
         roll.d20 === 20 || critical_miss
@@ -528,10 +557,11 @@ export function castSpell(
       const attack = {
         ...{ roll, total, hit, critical_hit, critical_miss },
         ...{ reasons, reason_messages, inspiration },
+        ...(heroic ? { heroic: { from: heroic.from, again: heroic.again } } : {}),
         ...(reroll ? { reroll } : {}),
         ...(parry ? { parry } : {}),
       };
-      const dice = [...roll.rolls, ...(reroll ? [reroll.again] : [])];
+      const dice = [...first, ...(heroic ? [heroic.again] : []), ...(reroll ? [reroll.again] : [])];
       const names = { attacker: caster.name, target: target.name, attack: spell.name };
       const result = { ...names, attack_bonus: bonus, target_ac: target.armor_class, ...attack };
       rng.note?.({ kind: "attack", by: caster.id, target: target.id, dice, result });
@@ -556,6 +586,8 @@ export function castSpell(
       careful,
       heightened,
       magic: true,
+      modesFor: saveModesFor,
+      succeed,
     });
     shared = resolved.damage;
     // Faerie Fire: "Each creature in the Cube is also outlined if it fails".
@@ -776,12 +808,16 @@ function resolveSave(
     heightened?: readonly number[];
     /** A spell's save (Magic Resistance applies). */
     magic?: boolean;
+    modesFor?: CastOptions["saveModesFor"];
+    succeed?: CastOptions["succeed"];
   } = {},
 ): { damage: RolledDamage | null; targets: SpellTargetResult[] } {
   const saves = targets.map((t, i): SaveResult => {
     // Careful Spell: "A chosen creature automatically succeeds on its saving throw".
-    if (metamagic.careful?.includes(i)) {
-      return {
+    const automatic =
+      metamagic.succeed?.get(i) ?? (metamagic.careful?.includes(i) ? "Careful Spell" : null);
+    if (automatic) {
+      const result: SaveResult = {
         name: t.name,
         ability: effect.ability,
         dc: effect.dc,
@@ -790,14 +826,16 @@ function resolveSave(
         total: 0,
         success: true,
         automatic_failure: null,
-        automatic_success: "Careful Spell",
+        automatic_success: automatic,
         legendary_resistance: false,
         reasons: [],
         reason_messages: [],
         inspiration: null,
       };
+      rng.note?.({ kind: "save", by: t.id, dice: [], result, why: undefined });
+      return result;
     }
-    const modes: ModeReason[] = [];
+    const modes: ModeReason[] = [...(metamagic.modesFor?.(i) ?? [])];
     // Heightened Spell: "Disadvantage on saves against the spell".
     if (metamagic.heightened?.includes(i)) {
       modes.push(modeReason("disadvantage", message("reason.heightened")));
@@ -806,7 +844,12 @@ function resolveSave(
     if (metamagic.magic && t.magic_resistance) {
       modes.push(modeReason("advantage", message("reason.magic_resistance", { name: t.name })));
     }
-    return rollSavingThrow(t, effect.ability, effect.dc, { rng, decide, modes });
+    return rollSavingThrow(t, effect.ability, effect.dc, {
+      rng,
+      decide,
+      modes,
+      against: effect.conditions,
+    });
   });
   const damage = parts.length && targets.length ? rollDamage(parts, { rng }) : null;
   const results = targets.map((target, i) => {

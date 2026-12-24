@@ -8755,6 +8755,8 @@ function run(
         }
       } else if (f.economy === "before_fight") {
         if (e.round !== 0) fail(message("refusal.before_fight", { feature: f.name }));
+      } else if (e.round === 0 && f.cast?.summon) {
+        // Wild Companion, used before the fight (our addition): nobody has a turn yet.
       } else if (f.economy === "initiative") {
         if (e.round > 1) refuse(message("refusal.at_initiative", { feature: f.name }));
       } else if (step) {

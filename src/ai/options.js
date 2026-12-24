@@ -98,8 +98,10 @@ export function usesOf(scene, extras = []) {
       if (does.only && !does.only.includes(x.id)) continue;
       // An attack can be made in more than one way: the best with Disadvantage, without either, and with Advantage.
       const forms = kind === 'attack' ? [-1, 0, 1].map((mode) => formsOf(scene, does, x, mode, attacks)) : null;
-      const fits = forms?.[1].does ?? does;
-      const how = (mode) => worthOn(scene, forms?.[mode + 1].does ?? does, x, { mode, attacks });
+      // Which spells Dispel Magic could end is different for each creature.
+      const own = does.dispels ? entry.ways.get(x.id).does : does;
+      const fits = forms?.[1].does ?? own;
+      const how = (mode) => worthOn(scene, forms?.[mode + 1].does ?? own, x, { mode, attacks });
       const rule = ruleWorth(scene, entry, x);
       const usual = how(0);
       if (usual <= 0 && (does.dispels || !(rule > 0 && (does.heal ? x.left < x.max : usual === 0 && !x.down)))) continue;

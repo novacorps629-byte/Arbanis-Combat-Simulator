@@ -328,6 +328,9 @@ export const SpellMarkSchema = z.object({
 });
 export type SpellMark = z.infer<typeof SpellMarkSchema>;
 
+/** An area's point: a corner between squares, or the middle of one (x and y and a half). */
+const half = z.number().multipleOf(0.5);
+
 /**
  * A spell's area that lasts (Moonbeam, Spirit Guardians): creatures in it save again when they
  * enter it (or it moves onto them), or start or end their turn there (`triggers`). Its square
@@ -341,7 +344,7 @@ export const ZoneSchema = z.object({
   label: z.string(),
   by: z.string(),
   area: SpellAreaSchema,
-  point: z.object({ x: z.int(), y: z.int() }).nullable().default(null),
+  point: z.object({ x: half, y: half }).nullable().default(null),
   save: z
     .object({
       ability: z.enum(ABILITIES),
@@ -733,7 +736,7 @@ const CastActionSchema = z.object({
    * Line); its targets are the positioned creatures in it. */
   area: z
     .object({
-      point: z.object({ x: n, y: n }).optional(),
+      point: z.object({ x: half, y: half }).optional(),
       toward: z.object({ x: n, y: n }).optional(),
     })
     .optional(),
@@ -1109,7 +1112,7 @@ export const EncounterActionSchema = z
        * Line); its targets are the positioned creatures in it. */
       area: z
         .object({
-          point: z.object({ x: n, y: n }).optional(),
+          point: z.object({ x: half, y: half }).optional(),
           toward: z.object({ x: n, y: n }).optional(),
         })
         .optional(),
@@ -1140,7 +1143,7 @@ export const EncounterActionSchema = z
     z.object({
       type: z.literal("move_zone"),
       zone: z.string(),
-      point: z.object({ x: n, y: n }),
+      point: z.object({ x: half, y: half }),
       /** The creature whose space it's moved into, for a zone that rams (Flaming Sphere). */
       onto: z.string().optional(),
     }),
@@ -1199,7 +1202,7 @@ export const EncounterActionSchema = z
        * Line); its targets are the positioned creatures in it. */
       area: z
         .object({
-          point: z.object({ x: n, y: n }).optional(),
+          point: z.object({ x: half, y: half }).optional(),
           toward: z.object({ x: n, y: n }).optional(),
         })
         .optional(),

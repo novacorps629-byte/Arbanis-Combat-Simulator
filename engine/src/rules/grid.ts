@@ -17,7 +17,8 @@
  *   the step costs double when any square it enters is Difficult Terrain.
  */
 
-import type { GridPoint } from "./areas";
+import type { SpellArea } from "../models/content";
+import type { AreaPlacement, GridPoint, GridSpace } from "./areas";
 
 /** A wall between grid corners: `from` and `to` are corners, not squares. */
 export interface Wall {
@@ -39,6 +40,54 @@ export interface Terrain {
   readonly creatures?: ReadonlyMap<string, Occupant>;
   /** Squares where each foot of movement costs this many feet (Wall of Thorns: 4). */
   readonly costs?: ReadonlyMap<string, number>;
+  /** The caller's map, asked besides the walls and squares above. */
+  readonly grid?: CallerGrid;
+}
+
+/** Special senses (SRD "Special Senses"): their ranges in feet, 0 without one. */
+export interface Senses {
+  readonly blindsight: number;
+  readonly darkvision: number;
+  readonly truesight: number;
+}
+
+/**
+ * A map the caller keeps, with what `BattleMap` lacks (height, light, smoke, cover of its own):
+ * given as the context's `grid`, it answers instead of this module. `walls` are the spells' own.
+ */
+export interface CallerGrid {
+  distance(a: GridSpace, b: GridSpace): number;
+  /** Why a space can't be at `at` (a wall, off the map), or `null`. */
+  standBlocked(at: GridPoint, size: number): string | null;
+  stepBlocked(from: GridPoint, to: GridPoint, size: number): string | null;
+  stepCost(
+    from: GridPoint,
+    to: GridPoint,
+    size: number,
+    mover: { difficult: boolean; times: number },
+  ): number;
+  /** From a creature's space, or from the point an area came from (`area`'s `from`). */
+  cover(
+    from: GridSpace | GridPoint,
+    target: GridSpace,
+    creatures: readonly GridSpace[],
+    spells: {
+      walls: readonly Wall[];
+      screens: readonly { position: GridPoint; degree: CoverDegree }[];
+    },
+  ): { degree: CoverDegree; by: number | null };
+  area(
+    area: SpellArea,
+    origin: GridSpace,
+    placement: AreaPlacement,
+    walls: readonly Wall[],
+  ): { squares: Set<string>; from: GridPoint };
+  look(
+    viewer: GridSpace,
+    senses: Senses,
+    target: GridSpace,
+    walls: readonly Wall[],
+  ): { sees: boolean };
 }
 
 export const key = (p: GridPoint): string => `${p.x},${p.y}`;
@@ -121,6 +170,8 @@ export function stepBlocked(
   to: GridPoint,
   size = 1,
 ): string | null {
+  const why = terrain.grid?.stepBlocked(from, to, size);
+  if (why) return why;
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const before = new Set(spaceSquares(from, size).map(key));
@@ -158,6 +209,7 @@ export function stepCost(terrain: Terrain, from: GridPoint, to: GridPoint, size 
   );
   // A square that costs more per foot (Wall of Thorns) replaces Difficult Terrain's doubling.
   const times = Math.max(1, ...entered.map((s) => terrain.costs?.get(key(s)) ?? 1));
+  if (terrain.grid) return terrain.grid.stepCost(from, to, size, { difficult, times });
   if (times > 1) return 5 * Math.max(times, difficult ? 2 : 1);
   return difficult ? 10 : 5;
 }

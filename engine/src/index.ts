@@ -395,6 +395,7 @@ export {
   roll,
 } from "./rules/dice";
 export {
+  type CallerGrid,
   type CoverDegree,
   coverDegree,
   findPath,
@@ -402,6 +403,7 @@ export {
   lineClear,
   type Occupant,
   obstacles,
+  type Senses,
   spaceForSize,
   stepBlocked,
   stepCost,

@@ -88,6 +88,7 @@ import {
 import { formatDamage, type RolledDamage, rollDamage, takeDamage } from "../rules/damage";
 import { parseDiceExpression, roll } from "../rules/dice";
 import {
+  type CallerGrid,
   type CoverDegree,
   coverDegree,
   findPath,
@@ -96,6 +97,7 @@ import {
   lineClear,
   type Occupant,
   obstacles,
+  type Senses,
   spaceCorners,
   spaceForSize,
   key as squareKey,
@@ -161,6 +163,8 @@ export interface EncounterContext {
   readonly rng?: Rng;
   /** The table's settings (decisions, death saves, positions); each one defaults when left out. */
   readonly settings?: EncounterSettingsInput;
+  /** A map the caller keeps, used for distances, steps, cover, areas and sight. */
+  readonly grid?: CallerGrid;
 }
 
 /**
@@ -1299,6 +1303,8 @@ function run(
           fail(message("refusal.square_blocked", { x: to.x + dx, y: to.y + dy }));
       }
     }
+    const why = ctx.grid?.standBlocked(to, size);
+    if (why) fail(message("refusal.cant_move", { name: c.name, x: to.x, y: to.y, why }));
     const taken = spaceTaken(c, to);
     if (taken) fail(message("refusal.space", { taken: taken.name }));
     c.position = { ...to };
@@ -1349,6 +1355,19 @@ function run(
   };
   const enemiesNear = (c: EncounterCombatant): EncounterCombatant[] => enemiesWithin5(e, ctx, c);
   /**
+   * SRD "Unseen Attackers and Targets": Disadvantage against a target the attacker can't see,
+   * Advantage from one the target can't see (only with the caller's `grid`).
+   */
+  const sightModes = (c: EncounterCombatant, t: EncounterCombatant): ModeReason[] => {
+    if (c.id === t.id) return [];
+    const unseen = (by: EncounterCombatant, who: EncounterCombatant) =>
+      message("reason.cant_see", { name: by.name, target: who.name });
+    const modes: ModeReason[] = [];
+    if (!seesSpace(e, ctx, c, t)) modes.push(modeReason("disadvantage", unseen(c, t)));
+    if (!seesSpace(e, ctx, t, c)) modes.push(modeReason("advantage", unseen(t, c)));
+    return modes;
+  };
+  /**
    * What positions say about an attack: a melee attack within reach, a ranged one within long
    * range (Disadvantage beyond normal range, and with an enemy within 5 feet), whether it's
    * within 5 feet, and whether an ally of the attacker is next to the target (Sneak Attack).
@@ -1376,6 +1395,7 @@ function run(
       if (options.thrown) within_5ft ??= false;
       return { modes, within_5ft, ally_adjacent };
     }
+    modes.push(...sightModes(c, t));
     within_5ft ??= distance <= 5;
     if (!ranged) {
       // An Opportunity Attack happens just before the target leaves the reach.
@@ -1456,8 +1476,7 @@ function run(
     let found: MapCover | undefined;
     if (area) found = areaCover.get(t.id);
     else if (c.position && t.position && c.id !== t.id) {
-      const corners = spaceCorners({ position: c.position, size: spaceOf(ctx, c) });
-      found = mapCover(e, ctx, corners, t, [c.id]);
+      found = coverBetween(e, ctx, c, t);
     }
     if (!found || found.degree === "none") return undefined;
     const cover = found.degree;
@@ -1522,7 +1541,8 @@ function run(
     const reach = spellRangeFeet(spell);
     if (point && reach !== null) offMap(c);
     if (!point || !c.position || reach === null) return;
-    const d = gridDistance(point, 1, c.position, spaceOf(ctx, c));
+    const at = { x: Math.floor(point.x), y: Math.floor(point.y) };
+    const d = gridDistance(at, 1, c.position, spaceOf(ctx, c));
     if (d > reach)
       refuse(message("refusal.point_feet_away_out", { d, spell: spell.name, range: spell.range }));
   };
@@ -2298,7 +2318,7 @@ function run(
     const used = { helps: [] as Help[], masteries: [] as MasteryMark[], marks: [] as SpellMark[] };
     const modesFor = (index: number): ModeReason[] => {
       const t = targets[index] as EncounterCombatant;
-      const out: ModeReason[] = [];
+      const out: ModeReason[] = sightModes(c, t);
       const help = e.helps.find(
         (h) =>
           h.on === t.id &&
@@ -3537,9 +3557,8 @@ function run(
         for (const x of e.combatants) {
           if (x.id === c.id || x.defeated || outOfFight(ctx, x) || alliesOf(e, x.id, c)) continue;
           if (!x.position || conditionsOf(ctx, x).has("incapacitated")) continue;
-          const corners = spaceCorners({ position: x.position, size: spaceOf(ctx, x) });
-          const cover = mapCover(e, ctx, corners, c, [x.id]).degree;
-          if (cover !== "three_quarters" && cover !== "total") {
+          const cover = coverBetween(e, ctx, x, c).degree;
+          if (cover !== "three_quarters" && cover !== "total" && seesSpace(e, ctx, x, c)) {
             fail(message("refusal.see_hiding_needs_three", { other: x.name, name: c.name }));
           }
         }
@@ -5006,10 +5025,49 @@ export function feetApart(
   b: EncounterCombatant,
 ): number | null {
   if (!a.position || !b.position) return null;
+  if (ctx.grid) return ctx.grid.distance(gridSpace(ctx, a), gridSpace(ctx, b));
   return gridDistance(a.position, spaceOf(ctx, a), b.position, spaceOf(ctx, b));
 }
 
-/** Positioned enemies of `c` within 5 feet that aren't Incapacitated (close combat). */
+/** The space of a combatant that has a position. */
+function gridSpace(ctx: EncounterContext, c: EncounterCombatant): GridSpace {
+  return { position: c.position as GridPoint, size: spaceOf(ctx, c) };
+}
+
+/** The senses a stat block or a sheet gives, in feet. */
+function sensesOf(ctx: EncounterContext, c: EncounterCombatant): Senses {
+  if (c.monster === null) {
+    const ref = characterRef(ctx, c);
+    const { darkvision } = computePlaySheet(ref.build, ref.state, ctx.catalog);
+    return { blindsight: 0, darkvision, truesight: 0 };
+  }
+  const text = monsterDef(ctx, c).senses;
+  const feet = (sense: string) =>
+    Number(new RegExp(`${sense} (\\d+) ft`, "i").exec(text)?.[1] ?? 0);
+  return {
+    blindsight: feet("Blindsight"),
+    darkvision: feet("Darkvision"),
+    truesight: feet("Truesight"),
+  };
+}
+
+/**
+ * Whether nothing on the caller's `grid` (walls, smoke, darkness) keeps `c` from seeing `t`'s
+ * space. Always true without a `grid`; the Blinded and Invisible conditions aren't looked at.
+ */
+export function seesSpace(
+  e: Encounter,
+  ctx: EncounterContext,
+  c: EncounterCombatant,
+  t: EncounterCombatant,
+): boolean {
+  if (!ctx.grid || !c.position || !t.position) return true;
+  // SRD "Wall of Force": "An Invisible wall of force".
+  const walls = e.zones.flatMap((z) => (z.spell === "wall-of-force" ? [] : z.segments));
+  return ctx.grid.look(gridSpace(ctx, c), sensesOf(ctx, c), gridSpace(ctx, t), walls).sees;
+}
+
+/** Positioned enemies of `c` within 5 feet that see it and aren't Incapacitated (close combat). */
 export function enemiesWithin5(
   e: Encounter,
   ctx: EncounterContext,
@@ -5018,7 +5076,8 @@ export function enemiesWithin5(
   return e.combatants.filter((x) => {
     if (x.id === c.id || x.defeated || alliesOf(e, x.id, c)) return false;
     const d = feetApart(ctx, c, x);
-    return d !== null && d <= 5 && !conditionsOf(ctx, x).has("incapacitated");
+    if (d === null || d > 5 || conditionsOf(ctx, x).has("incapacitated")) return false;
+    return seesSpace(e, ctx, x, c);
   });
 }
 
@@ -5170,6 +5229,7 @@ export function terrainOf(e: Encounter, ctx: EncounterContext, c: EncounterComba
     difficult,
     creatures,
     costs,
+    grid: ctx.grid,
   };
 }
 
@@ -5345,8 +5405,9 @@ export function placeArea(
     throw error;
   }
   // Squares with no clear line from the point of origin aren't in it (SRD "Area of Effect").
-  const from = areaOriginPoint(area, origin, placement);
-  squares = inLineOfEffect(e, squares, from);
+  let from = areaOriginPoint(area, origin, placement);
+  if (ctx.grid) ({ squares, from } = ctx.grid.area(area, origin, placement, mapWalls(e)));
+  else squares = inLineOfEffect(e, squares, from);
   // A Sphere or Cylinder can include its creator; the other shapes start outside it.
   const includesOrigin = area.shape === "sphere" || area.shape === "cylinder";
   const inside = e.combatants
@@ -5357,7 +5418,7 @@ export function placeArea(
   const ids: string[] = [];
   const total: string[] = [];
   for (const x of inside) {
-    const found = mapCover(e, ctx, [from], x, [c.id]);
+    const found = mapCover(e, ctx, [from], x, [c.id], from);
     if (found.degree === "total") total.push(x.id);
     else {
       ids.push(x.id);
@@ -5407,6 +5468,7 @@ export function zoneArea(e: Encounter, ctx: EncounterContext, z: Zone): Set<stri
   } else origin = z.point ? { position: z.point, size: z.space } : null;
   if (!origin) return null;
   const placement = { point: z.point ?? undefined };
+  if (ctx.grid) return ctx.grid.area(z.area, origin, placement, mapWalls(e)).squares;
   const squares = areaSquares(z.area, origin, placement);
   return inLineOfEffect(e, squares, areaOriginPoint(z.area, origin, placement));
 }
@@ -5457,7 +5519,7 @@ export interface MapCover {
 /**
  * `t`'s cover from `origins` (an attacker's corners, an area's point of origin), worked out
  * from the map's walls and blocked squares and the creatures in between (not `t`, nor those in
- * `exclude`).
+ * `exclude`). `from` is where that is on the caller's `grid`: the attacker's space, or the point.
  */
 export function mapCover(
   e: Encounter,
@@ -5465,27 +5527,43 @@ export function mapCover(
   origins: readonly GridPoint[],
   t: EncounterCombatant,
   exclude: readonly string[] = [],
+  from?: GridSpace | GridPoint,
 ): MapCover {
   if (!t.position) return { degree: "none", by: null };
   const others = e.combatants.filter(
     (x) =>
       x.id !== t.id && !exclude.includes(x.id) && x.position && !x.defeated && !outOfFight(ctx, x),
   );
-  const lines = obstacles(mapWalls(e), e.map.blocked.map(squareKey));
   // Spell walls that give cover to lines through their squares (Blade Barrier).
   const screens = e.zones.flatMap((z) =>
     z.cover
       ? z.wall_squares.map((p) => ({ position: p, size: 1, degree: z.cover as CoverDegree }))
       : [],
   );
-  const r = coverDegree(
-    origins,
-    { position: t.position, size: spaceOf(ctx, t) },
-    lines,
-    others.map((x) => ({ position: x.position as GridPoint, size: spaceOf(ctx, x) })),
-    screens,
-  );
+  const target = { position: t.position, size: spaceOf(ctx, t) };
+  const creatures = others.map((x) => gridSpace(ctx, x));
+  const r =
+    ctx.grid && from
+      ? ctx.grid.cover(from, target, creatures, { walls: mapWalls(e), screens })
+      : coverDegree(
+          origins,
+          target,
+          obstacles(mapWalls(e), e.map.blocked.map(squareKey)),
+          creatures,
+          screens,
+        );
   return { degree: r.degree, by: r.by === null ? null : (others[r.by]?.name ?? null) };
+}
+
+/** `t`'s cover from an attack by `c`, both with a position. */
+export function coverBetween(
+  e: Encounter,
+  ctx: EncounterContext,
+  c: EncounterCombatant,
+  t: EncounterCombatant,
+): MapCover {
+  const space = gridSpace(ctx, c);
+  return mapCover(e, ctx, spaceCorners(space), t, [c.id], space);
 }
 
 /** The longest reach of a combatant's melee attacks, or `null` without one. */

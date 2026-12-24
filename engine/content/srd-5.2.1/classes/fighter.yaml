@@ -119,10 +119,12 @@ features:
         can expend a use of your Second Wind to push yourself toward success. Rather than regaining Hit
         Points, you roll 1d10 and add the number rolled to the ability check, potentially turning it into
         a success. If the check still fails, this use of Second Wind isn't expended.
+    rules: [tactical_mind]
     actions:
     - id: action-surge
       name: Action Surge
       economy: free
+      once_per_turn: true
       uses: action-surge
       extra_action: true
     resources:
@@ -156,6 +158,7 @@ features:
     - name: Tactical Shift
       text: Whenever you activate your Second Wind with a Bonus Action, you can move up to half your Speed
         without provoking Opportunity Attacks.
+    rules: [tactical_shift]
     effects:
     - {target: attacks, op: max, value: 2}
   '6':
@@ -180,7 +183,7 @@ features:
     - name: Tactical Master
       text: When you attack with a weapon whose mastery property you can use, you can replace that property
         with the Push, Sap, or Slow property for that attack.
-    rules: [indomitable]
+    rules: [indomitable, tactical_master]
     resources:
     - id: indomitable
       name: Indomitable
@@ -204,6 +207,7 @@ features:
       text: You study your opponents and learn from each attack you make. If you make an attack roll against
         a creature and miss, you have Advantage on your next attack roll against that creature before
         the end of your next turn.
+    rules: [studied_attacks]
     resources:
     - id: indomitable
       name: Indomitable

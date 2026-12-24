@@ -21,6 +21,7 @@
         applies_to: {ability: str}
         once_per_turn: true
         while_active: [rage, reckless-attack]
+        own_turn: true
     '6':
       traits:
       - name: Mindless Rage
@@ -36,6 +37,7 @@
       - name: Retaliation
         text: When you take damage from a creature that is within 5 feet of you, you can take a Reaction
           to make one melee attack against that creature, using a weapon or an Unarmed Strike.
+      rules: [retaliation]
     '14':
       traits:
       - name: Intimidating Presence
@@ -43,6 +45,30 @@
           As a Bonus Action, you can strike terror into others with your menacing presence and primal power. When you do so, each creature of your choice in a 30-foot Emanation originating from you must make a Wisdom saving throw (DC 8 plus your Strength modifier and Proficiency Bonus). On a failed save, a creature has the Frightened condition for 1 minute. At the end of each of the Frightened creature's turns, the creature repeats the save, ending the effect on itself on a success.
 
           Once you use this feature, you can't use it again until you finish a Long Rest unless you expend a use of your Rage (no action required) to restore your use of it.
+      actions:
+      - id: intimidating-presence
+        name: Intimidating Presence
+        economy: bonus_action
+        uses: intimidating-presence
+        target: other
+        many: true
+        range: 30
+        save:
+          ability: wis
+          dc_ability: str
+          conditions: [frightened]
+          rounds: 10
+          repeats: true
+      - id: restore-intimidating-presence
+        name: 'Intimidating Presence: Restore'
+        economy: free
+        uses: rage
+        restores: {resource: intimidating-presence}
+      resources:
+      - id: intimidating-presence
+        name: Intimidating Presence
+        max: {value: 1}
+        recharge: long
 - id: college-of-lore
   name: College of Lore
   class: bard
@@ -477,6 +503,7 @@
       - name: Heroic Warrior
         text: The thrill of battle drives you toward victory. During combat, you can give yourself Heroic
           Inspiration whenever you start your turn without it.
+      rules: [heroic_warrior]
     '15':
       traits:
       - name: Superior Critical
@@ -541,6 +568,7 @@
       - name: Fleet Step
         text: When you take a Bonus Action other than Step of the Wind, you can also use Step of the Wind
           immediately after that Bonus Action.
+      rules: [fleet_step]
     '17':
       traits:
       - name: Quivering Palm
@@ -548,6 +576,25 @@
           You gain the ability to set up lethal vibrations in someone's body. When you hit a creature with an Unarmed Strike, you can expend 4 Focus Points to start these imperceptible vibrations, which last for a number of days equal to your Monk level. The vibrations are harmless unless you take an action to end them. Alternatively, when you take the Attack action on your turn, you can forgo one of the attacks to end the vibrations. To end them, you and the target must be on the same plane of existence. When you end them, the target must make a Constitution saving throw, taking 10d12 Force damage on a failed save or half as much damage on a successful one.
 
           You can have only one creature under the effect of this feature at a time. You can end the vibrations harmlessly (no action required).
+      actions:
+      - id: quivering-palm
+        name: Quivering Palm
+        economy: free
+        uses: focus-points
+        cost: 4
+        target: other
+        after_hit: true
+        after_hit_with: unarmed
+        vibrations: sets
+      - id: quivering-palm-end
+        name: 'Quivering Palm: End the Vibrations'
+        economy: attack
+        target: other
+        vibrations: ends
+        save:
+          ability: con
+          dc_ability: wis
+          damage: {dice: 10d12, types: [force], half: true}
 - id: oath-of-devotion
   name: Oath of Devotion
   class: paladin
@@ -661,6 +708,7 @@
         rounds: 100
         grants: {}
       actions:
+      - {id: holy-nimbus, name: Holy Nimbus, economy: bonus_action, activates: holy-nimbus}
       - id: holy-nimbus-restore
         name: Holy Nimbus (restore with a spell slot)
         economy: free
@@ -767,7 +815,7 @@
           _Jumper._ You can determine your jump distance using your Dexterity rather than your Strength.
       effects:
       - {target: speed.climb, value: 0}
-      rules: [dexterity_jump]
+      rules: [dexterity_jump, fast_hands]
     '9':
       traits:
       - name: Supreme Sneak
@@ -775,6 +823,7 @@
           You gain the following Cunning Strike option.
 
           _Stealth Attack (Cost: 1d6)._ If you have the Hide action's Invisible condition, this attack doesn't end that condition on you if you end the turn behind Three-Quarters Cover or Total Cover.
+      rules: [supreme_sneak]
     '13':
       traits:
       - name: Use Magic Device
@@ -786,12 +835,15 @@
           _Charges._ Whenever you use a magic item property that expends charges, roll 1d6. On a roll of 6, you use the property without expending the charges.
 
           _Scrolls._ You can use any _Spell Scroll_, using Intelligence as your spellcasting ability for the spell. If the spell is a cantrip or a level 1 spell, you can cast it reliably. If the scroll contains a higher-level spell, you must first succeed on an Intelligence (Arcana) check (DC 10 plus the spell's level). On a successful check, you cast the spell from the scroll. On a failed check, the scroll disintegrates.
+      effects:
+      - {target: attunement, op: max, value: 4}
     '17':
       traits:
       - name: Thief's Reflexes
         text: You are adept at laying ambushes and quickly escaping danger. You can take two turns during
           the first round of any combat. You take your first turn at your normal Initiative and your second
           turn at your Initiative minus 10.
+      rules: [thiefs_reflexes]
 - id: draconic-sorcery
   name: Draconic Sorcery
   class: sorcerer

@@ -35,6 +35,7 @@ import type { AttackLine } from "../rules/sheet";
 import {
   alliesOf,
   applyEncounterAction,
+  castableWith,
   castingEconomy,
   characterRef,
   conditionsOf,
@@ -552,6 +553,36 @@ export function combatantOptions(
         ),
       );
     }
+    // What a feature's use casts instead of a spell slot: one spell (Paladin's Smite), or any of a
+    // class's list (Divine Intervention). Our addition.
+    for (const use of sheet.limited_uses) {
+      const left = use.max - (play.uses.find((u) => u.key === use.key)?.spent ?? 0);
+      const { casts } = use;
+      if (!casts || left < 1) continue;
+      for (const spell of Object.values(ctx.catalog.spells)) {
+        const m = spell.mechanics;
+        if (!m || m.no_combat_effect || m.counters) continue;
+        if ((m.before_fight || m.rests) && !casts.magic_action) continue;
+        if (!castableWith(casts, spell)) continue;
+        const targets = spellTargets(spell);
+        spells.push(
+          entry(
+            {
+              type: "cast",
+              id: c.id,
+              spell: spell.id,
+              targets: spellAim(targets),
+              slot_level: spell.level,
+              free: use.key,
+            },
+            message("label.spell_via", { spell: spellLabel(spell), via: use.name }),
+            casts.magic_action ? "action" : spellCost(spell),
+            targets,
+            { uses: { left, max: use.max }, ...noted(spellNote(spell)) },
+          ),
+        );
+      }
+    }
   } else {
     const def = monsterDef(ctx, c);
     for (const line of monsterSpells(def)) {
@@ -611,7 +642,7 @@ export function combatantOptions(
       const use = sheet.play.uses.find((u) => u.key === f.uses);
       const uses = use ? { left: use.max - use.spent, max: use.max } : null;
       // Familiar Bond and the like come before a fight, so they are nothing to choose in one.
-      if (f.economy === "before_fight") continue;
+      if (f.economy === "before_fight" || f.economy === "initiative") continue;
       const cost: OptionCost = f.economy;
       let targets: TargetSpec | null = null;
       let target: string | undefined;

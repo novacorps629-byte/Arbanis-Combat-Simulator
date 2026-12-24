@@ -118,6 +118,8 @@
   category: fighting_style
   description: When you roll damage for a Melee attack with a weapon held in two hands (Two-Handed or
     Versatile), treat any 1 or 2 on a damage die as a 3.
+  grants:
+    rules: [great_weapon_fighting]
   prerequisite: {trait: Fighting Style}
 - id: two-weapon-fighting
   name: Two-Weapon Fighting
@@ -141,6 +143,7 @@
         _Ability Score Increase._ Increase one ability score of your choice by 1, to a maximum of 30.
 
         _Peerless Aim._ When you miss with an attack roll, you can hit instead. Once you use this benefit, you can't use it again until the start of your next turn.
+    rules: [peerless_aim]
 - id: boon-of-dimensional-travel
   name: Boon of Dimensional Travel
   category: epic_boon
@@ -157,6 +160,9 @@
         _Ability Score Increase._ Increase one ability score of your choice by 1, to a maximum of 30.
 
         _Blink Steps._ Immediately after you take the Attack action or the Magic action, you can teleport up to 30 feet to an unoccupied space you can see.
+    rules: [blink_steps]
+    actions:
+    - {id: blink-steps, name: Blink Steps, economy: free, teleports: 30}
 - id: boon-of-fate
   name: Boon of Fate
   category: epic_boon
@@ -173,6 +179,39 @@
         _Ability Score Increase._ Increase one ability score of your choice by 1, to a maximum of 30.
 
         _Improve Fate._ When you or another creature within 60 feet of you succeeds on or fails a D20 Test, you can roll 2d4 and apply the total rolled as a bonus or penalty to the d20 roll. Once you use this benefit, you can't use it again until you roll Initiative or finish a Short or Long Rest.
+    rules: [improve_fate]
+    actions:
+    - id: improve-fate-bonus
+      name: 'Improve Fate: Bonus'
+      economy: free
+      uses: improve-fate
+      range: 60
+      modifies_roll:
+        rolls: [attack, save, check]
+        when: failure
+        sign: add
+        sees: false
+        dice: {count: 2, sides: 4}
+    - id: improve-fate-penalty
+      name: 'Improve Fate: Penalty'
+      economy: free
+      uses: improve-fate
+      range: 60
+      modifies_roll:
+        rolls: [attack, save, check]
+        when: success
+        sign: subtract
+        sees: false
+        dice: {count: 2, sides: 4}
+    - id: improve-fate-renewed
+      name: 'Improve Fate: Renewed'
+      economy: initiative
+      restores: {resource: improve-fate}
+    resources:
+    - id: improve-fate
+      name: Improve Fate
+      max: {value: 1}
+      recharge: short
 - id: boon-of-irresistible-offense
   name: Boon of Irresistible Offense
   category: epic_boon
@@ -195,6 +234,7 @@
         _Overcome Defenses._ The Bludgeoning, Piercing, and Slashing damage you deal always ignores Resistance.
 
         _Overwhelming Strike._ When you roll a 20 on the d20 for an attack roll, you can deal extra damage to the target equal to the ability score increased by this feat. The extra damage's type is the same as the attack's type.
+    rules: [overcome_defenses, overwhelming_strike]
 - id: boon-of-spell-recall
   name: Boon of Spell Recall
   category: epic_boon
@@ -233,6 +273,9 @@
         _Merge with Shadows._ While within Dim Light or Darkness, you can give yourself the Invisible condition as a Bonus Action. The condition ends on you immediately after you take an action, a Bonus Action, or a Reaction.
 
         _Shadowy Form._ While within Dim Light or Darkness, you have Resistance to all damage except Psychic and Radiant.
+    rules: [merge_with_shadows]
+    actions:
+    - {id: merge-with-shadows, name: Merge with Shadows, economy: bonus_action, vanishes: true}
 - id: boon-of-truesight
   name: Boon of Truesight
   category: epic_boon
@@ -249,4 +292,5 @@
         _Ability Score Increase._ Increase one ability score of your choice by 1, to a maximum of 30.
 
         _Truesight._ You have Truesight with a range of 60 feet.
-    effects: []
+    effects:
+    - {target: truesight, op: max, value: 60}

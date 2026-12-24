@@ -9,6 +9,7 @@ import { parseDice } from '../core/dice.js';
 import { key, spaceSquares } from '../core/grid.js';
 import { effectOf } from './effects.js';
 import { around, context, isDead, memberOf, viewOf } from './fight.js';
+import { canShine, holyWays, offerLayOnHands, offerSacredWeapon } from './holy.js';
 import { feetBetween, spaceOf } from './movement.js';
 import { isHiddenFrom } from './senses.js';
 
@@ -53,14 +54,17 @@ function forceDoes(state, me, spell, zone) {
 /** Whether a spell only does its targets good, so that it's offered for one's own side alone. */
 export const isHelpful = (mechanics) =>
   Boolean(mechanics) && !mechanics.save && !mechanics.attack &&
-  Boolean(mechanics.heal || mechanics.lasts || mechanics.modifiers?.length || mechanics.removes || mechanics.weapon_bonus || mechanics.stabilizes || mechanics.grants || mechanics.revives);
+  Boolean(mechanics.heal || mechanics.lasts || mechanics.modifiers?.length || mechanics.removes || mechanics.weapon_bonus || mechanics.stabilizes || mechanics.grants || mechanics.revives || mechanics.lifts_curses);
 
 /**
  * The ways to cast a spell on one target: the word of a Command, the weapon of Magic Weapon, the
- * condition Lesser Restoration ends. Most spells have just one, with nothing to choose.
- * @returns {{ name?: string, change: object }[]}
+ * condition Lesser Restoration ends. Most spells have just one, with nothing to choose. `choose` is
+ * what else there is.
+ * @returns {{ name?: string, change: object, choose?: object }[]}
  */
 export function castWays(state, mechanics, target) {
+  const holy = holyWays(state, mechanics, target);
+  if (holy) return holy;
   if (mechanics?.commands) return mechanics.commands.map((word) => ({ name: word, change: { word } }));
   if (mechanics?.removes) {
     const { conditions } = engine.encounterCombatant(state.encounter, target, context(state));
@@ -109,6 +113,25 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
   const enemies = () => others(state, me, { ally: false });
   const types = feature.save?.damage?.types ?? [];
 
+  // Offered at its own moment, as an attack's follow-up or after a roll.
+  if (feature.teleports || feature.modifies_roll || feature.after_damage_reduced) return;
+  if (feature.carries) {
+    // "you can choose a willing creature within 5 feet of yourself that is Large or smaller" (page 51).
+    offer({ target: undefined });
+    for (const x of others(state, me, { ally: true }).filter((y) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, y.id)) <= feature.range)) {
+      offer({ target: x.id }, { label: `${entry.label}, taking ${x.name} along`, target: x.id });
+    }
+    return;
+  }
+  if (feature.hallows) {
+    offerSacredWeapon(state, me, entry, offer);
+    return;
+  }
+  if (feature.slot_restores) {
+    offer({ slot_restores: undefined }, { label: `${feature.name}` });
+    return;
+  }
+  if (offerLayOnHands(state, me, feature, entry, { offer, canAimAt })) return;
   if (feature.shares) {
     shareOut(state, me, feature, offer);
     return;
@@ -129,8 +152,11 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
     const reached = enemies().filter((x) =>
       feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) <= (feature.range ?? Infinity) &&
       (!wanted.length || wanted.includes(engine.creatureTypeOf(context(state), x).toLowerCase())));
-    const targets = reached.map(({ id }) => id);
-    if (targets.length) offer({ targets }, targets.length > 1 ? { choose: { targets, count: targets.length } } : {});
+    // Abjure Foes is for so many of them, and only those in sight: the nearest first.
+    const gap = (x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id));
+    const all = (feature.sees ? reached.filter((x) => engine.canSee(state.encounter, context(state), me, x)).sort((a, b) => gap(a) - gap(b)) : reached).map(({ id }) => id);
+    const targets = all.slice(0, feature.most ?? all.length);
+    if (targets.length) offer({ targets }, all.length > 1 ? { choose: { targets: all, count: Math.min(all.length, feature.most ?? all.length) } } : {});
     return;
   }
   if (feature.target === 'self') {
@@ -147,6 +173,58 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
     }
   }
 }
+
+/**
+ * Our own rules on a feature. Martial Arts' Bonus Unarmed Strike is only for someone "unarmed or
+ * wielding only Monk weapons" (page 50): the sheet knows about armor, and hands.js what is held.
+ */
+export function featureRefusal(state, me, { feature }) {
+  if (!feature?.endsWith?.(':martial-arts')) return null;
+  const { attacks } = viewOf(state, me.id);
+  const other = state.hands?.[me.id]?.held?.find((name) => attacks.some((line) => line.name === name && line.weapon && !line.monk_weapon));
+  return other ? `${me.name} holds a ${other}, which isn't a Monk weapon.` : null;
+}
+
+const CUNNING = { poison: 'cunning_strike', trip: 'cunning_strike', withdraw: 'cunning_strike', stealth_attack: 'supreme_sneak', daze: 'devious_strikes', knock_out: 'devious_strikes', obscure: 'devious_strikes' };
+const BRUTAL = { forceful: 'brutal_strike', hamstring: 'brutal_strike', staggering: 'improved_brutal_strike', sundering: 'improved_brutal_strike' };
+
+/**
+ * What can be chosen with an attack: Cunning Strikes (pages 62 to 64), Brutal Strikes (pages 29 and
+ * 30), Open Hand Technique (page 52), Tactical Master (page 48). `usual` is what it has unless that
+ * is changed: Frenzy's dice, which come with the first hit (page 30), and Force damage (page 51).
+ */
+export function attackChoices(state, me, { attack, granted }) {
+  const view = viewOf(state, me.id);
+  const line = view.attacks.find(({ name }) => name === attack);
+  if (me.character === null || !line) return {};
+  const knows = (rule) => view.rules.includes(rule);
+  const from = (list) => Object.keys(list).filter((id) => knows(list[id]));
+  const toggled = (id) => sheetOf(state, me).toggles.some(({ key, active }) => active && key.endsWith(`:${id}`));
+  const unused = (id) => !me.riders_used.includes(id);
+  const level = sheetOf(state, me).classes.find(({ class_id: id }) => id === 'barbarian')?.level ?? 0;
+  const cunning = line.riders.some(({ id }) => id === 'sneak-attack') && unused('sneak-attack') ? from(CUNNING) : [];
+  const brutal = line.ability === 'str' && unused('brutal-strike') && toggled('reckless-attack') ? from(BRUTAL) : [];
+  const choose = {
+    ...(cunning.length ? { cunning, cunningCount: knows('improved_cunning_strike') ? 2 : 1 } : {}),
+    ...(brutal.length ? { brutal, brutalCount: level >= 17 ? 2 : 1 } : {}),
+    ...(granted && knows('open_hand_technique') && me.granted_attacks?.feature?.endsWith(':flurry-of-blows') ? { technique: ['addle', 'push', 'topple'] } : {}),
+    ...(knows('tactical_master') && line.mastery ? { mastery: ['push', 'sap', 'slow'] } : {}),
+    ...(knows('empowered_strikes') && attack === 'Unarmed Strike' ? { force_damage: [true, false] } : {}),
+    ...(canShine(state, me.id, attack) ? { radiant: [true, false] } : {}),
+  };
+  const usual = {
+    ...(line.riders.some(({ id }) => id === 'frenzy') && unused('frenzy') ? { riders: [{ rider: 'frenzy' }] } : {}),
+    ...(choose.force_damage ? { force_damage: true } : {}),
+  };
+  return { ...(Object.keys(choose).length ? { choose: { choose } } : {}), usual };
+}
+
+/**
+ * What goes with any hit, also in a Reaction: Force damage for a Monk's Unarmed Strike (page 51).
+ * Frenzy is only for its own turn.
+ */
+export const always = (state, id, attack) =>
+  (attack === 'Unarmed Strike' && viewOf(state, id).rules?.includes('empowered_strikes') ? { force_damage: true } : {});
 
 /** Everyone alive on a side who has a place on the map, the creature itself too. */
 const sideOf = (state, me, ally) => [...(ally ? [me] : []), ...others(state, me, { ally })];
@@ -295,6 +373,17 @@ export function addMore(state, me, { add, canPay }) {
       for (const x of allies) use(item, 'bonus_action', `Give a ${nameOf(item)} to ${x.name}`, x.id, does);
     }
     for (const item of usable((id) => catalog.gear[id]?.restores)) use(item, 'bonus_action', `Eat a ${nameOf(item)}`, me.id, { heal: catalog.gear[item].restores, range: 0, limited: true });
+  }
+  // Fast Hands: the Utilize action as a Bonus Action (Thief, page 63).
+  if (canPay.bonus_action && viewOf(state, me.id).rules.includes('fast_hands')) {
+    for (const item of usable((id) => catalog.gear[id]?.stabilizes)) {
+      for (const x of allies) {
+        add({
+          kind: 'feature', cost: 'bonus_action', label: `Use a ${nameOf(item)} on ${x.name} as a Bonus Action`, target: x.id,
+          does: doing({ heal: 0, stabilizes: true, range: 5, limited: true }), action: { type: 'use_item', id: me.id, item, target: x.id, bonus_action: true },
+        });
+      }
+    }
   }
   if (canPay.action) {
     moveAreas(state, me, add);

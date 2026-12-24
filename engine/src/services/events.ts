@@ -77,7 +77,12 @@ export function encounterEvents(
   const turnOf = (e: Encounter) => (e.round === 0 ? null : (e.order[e.turn] ?? null));
   if (before.round > 0 && after.round === 0) events.push({ type: "fight_ended" });
   const now = turnOf(after);
-  if (now && (after.round !== before.round || now !== turnOf(before))) {
+  // The same creature again, one place on: Thief's Reflexes when nobody is between (our addition).
+  const again =
+    now === turnOf(before) &&
+    after.turn === before.turn + 1 &&
+    after.order.indexOf(now ?? "") !== after.order.lastIndexOf(now ?? "");
+  if (now && (after.round !== before.round || now !== turnOf(before) || again)) {
     events.push({ type: "turn", round: after.round, id: now });
   }
   const was = new Map(before.combatants.map((c) => [c.id, c]));

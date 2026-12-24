@@ -83,7 +83,7 @@ export const outline = ({ x, y }) => [
  *   magical Darkness, from cloud() in area.js
  * @param {object} [now.settings] changes to the grid settings
  */
-export function createGrid(map, { doors = {}, clouds = [], settings = {} } = {}) {
+export function createGrid(map, { doors = {}, clouds = [], lights = [], flooded = [], settings = {} } = {}) {
   const [width, height] = map.size;
   const squares = map.squares ?? {};
   const inside = (name) => {
@@ -138,7 +138,7 @@ export function createGrid(map, { doors = {}, clouds = [], settings = {} } = {})
     height,
     wallSquares: listed(squares.wall),
     difficult: listed(squares.difficult),
-    water: listed(squares.water),
+    water: new Set([...listed(squares.water), ...flooded]),
     raised,
     cover: byKey(Object.entries(squares.cover ?? {})),
     moveWalls: walls.filter((w) => blocks(w, 'move')),
@@ -149,7 +149,7 @@ export function createGrid(map, { doors = {}, clouds = [], settings = {} } = {})
     /** What light and sight can't pass: those walls, and curtains, which stop nothing else. */
     sightWalls: [...solidWalls, ...curtains],
     light: map.light,
-    lights: (map.lights ?? []).map((l) => ({ at: corner(l.at), bright: l.bright, dim: l.dim })),
+    lights: [...(map.lights ?? []).map((l) => ({ at: corner(l.at), bright: l.bright, dim: l.dim })), ...lights],
     opaque,
     hazy,
     magicalDark,

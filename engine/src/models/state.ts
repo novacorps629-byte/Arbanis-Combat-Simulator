@@ -144,9 +144,13 @@ export const PlayActionSchema = z
             type: z.string().nullable().optional(),
             /** What something else lends it for a while (Warding Bond; P22). */
             lent: z.enum(["resistance", "immunity"]).optional(),
+            /** Overcome Defenses (our addition). */
+            ignores_resistance: z.boolean().optional(),
           }),
         )
         .optional(),
+      /** Resistances it has just now, besides its own (Shadowy Form; our addition). */
+      resistances: z.array(z.string()).optional(),
       critical: z.boolean().optional(),
     }),
     z.object({ type: z.literal("heal"), amount: n.min(0) }),

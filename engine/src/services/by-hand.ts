@@ -429,6 +429,9 @@ export function strikeDice(
     if (cunning.includes("poison") && !state.inventory.some((i) => i.item === "poisoners-kit")) {
       fail(message("refusal.cunning_strike_poison_needs", { name }));
     }
+    if (cunning.includes("stealth_attack") && !sheet.rules.includes("supreme_sneak")) {
+      fail(message("refusal.no_supreme_sneak", { name }));
+    }
     const devious = cunning.filter((x) => DEVIOUS.includes(x));
     if (devious.length && !sheet.rules.includes("devious_strikes")) {
       fail(message("refusal.devious_strikes", { name }));

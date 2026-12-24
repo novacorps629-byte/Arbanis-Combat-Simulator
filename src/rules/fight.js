@@ -17,6 +17,7 @@ import { engineGrid } from '../core/engine-grid.js';
 import { createGrid, parseSquare, squareName } from '../core/grid.js';
 import { createStreams, rollDie } from '../core/rng.js';
 import { describeAction } from '../log/events.js';
+import { answer, carryOn, question } from './moments.js';
 import { fitsMultiattack, readMultiattack } from './multiattack.js';
 import { fightSettings } from './settings.js';
 
@@ -29,7 +30,7 @@ export class RefusedOption extends Error {
   }
 }
 
-const FORMAT = 1;
+const FORMAT = 2;
 
 /** What a state needs and doesn't hold: the content, and the map as the engine reads it. */
 const surroundings = new WeakMap();
@@ -79,6 +80,8 @@ export function createFight(setup, content, seed, changes = {}) {
     characters: {},
     /** The attacks its creature has made with this turn's Attack action. */
     attacks: [],
+    /** What is still to be done or asked before the turn goes on (moments.js). */
+    asking: [],
     /** What each side has learnt about the others from its attacks. */
     learnt: {},
     events: 0,
@@ -269,7 +272,7 @@ const pendingOf = (state) => state.encounter.pending;
 /** The id of the creature whose decision it is, or null when the fight is over. */
 export function whoDecides(state) {
   if (state.over) return null;
-  return pendingOf(state)?.combatant ?? engine.currentCombatant(state.encounter)?.id ?? null;
+  return pendingOf(state)?.combatant ?? question(state)?.who ?? engine.currentCombatant(state.encounter)?.id ?? null;
 }
 
 const isDown = (state, c) => {
@@ -309,6 +312,12 @@ function refusal(state, action) {
     if (action.type !== 'decide') return `${memberOf(state, pending.combatant).name} has to choose first: ${pending.question}`;
     return typeof action.use === 'boolean' ? null : 'The answer should be "use": true or false.';
   }
+  const asked = question(state);
+  if (asked) {
+    if (action.type !== 'react') return `${memberOf(state, asked.who).name} has to say first whether to react.`;
+    return action.with === null || asked.choices.some(({ id }) => id === action.with) ? null : `"${action.with}" isn't one of the choices.`;
+  }
+  if (action.type === 'react') return 'There is nothing to react to.';
   if (action.type === 'next_turn') return null;
   if (action.type === 'decide') return 'There is nothing to choose.';
   if (!Object.hasOwn(ALLOWED, action.type)) return `"${action.type}" isn't something a creature can do here.`;
@@ -363,7 +372,7 @@ export function whyNot(state, option) {
   const action = actionOf(option);
   const ours = refusal(state, action);
   if (ours) return [ours];
-  if (action.type === 'decide' || action.type === 'next_turn') return [];
+  if (['decide', 'react', 'next_turn'].includes(action.type)) return [];
   return engineCheck(state, action);
 }
 
@@ -400,6 +409,15 @@ export function legalOptions(state) {
       label: `${use ? 'Yes' : 'No'}: ${pending.question}`,
       action: { type: 'decide', use },
     }));
+  }
+
+  const asked = question(state);
+  if (asked) {
+    const about = { who, kind: 'reaction', moment: asked.moment };
+    return [
+      ...asked.choices.map(({ reaction, choice, ...option }) => ({ cost: 'reaction', ...about, ...option, action: { type: 'react', with: option.id } })),
+      { id: 'decline', ...about, cost: 'none', label: "Don't react", action: { type: 'react', with: null } },
+    ];
   }
 
   const me = memberOf(state, who);
@@ -528,42 +546,58 @@ export function applyOption(state, option) {
   const ours = refusal(state, action);
   if (ours) throw new RefusedOption([ours]);
 
-  const next = follow({ ...state, opening: [], encounter: { ...state.encounter } }, state);
   const before = { round: state.encounter.round, turn: engine.currentCombatant(state.encounter).id };
-  let done;
-  try {
-    done = run(state, action);
-  } catch (error) {
-    if (error instanceof engine.EncounterError) throw new RefusedOption([...error.messages]);
-    throw error;
-  }
+  const work = workOn(state);
+  if (action.type === 'react') {
+    const { who, moment, choices } = question(state);
+    const label = choices.find(({ id }) => id === action.with)?.label;
+    work.events.push({ type: 'reaction', who, moment: moment.kind, used: action.with, ...(label ? { label } : {}) });
+    answer(work, action.with);
+  } else if (action.type === 'decide') {
+    const { combatant: who, kind } = pendingOf(state);
+    work.events.push({ type: 'answer', who, kind, use: action.use });
+    work.act(action);
+  } else work.act(action);
+  carryOn(work);
+  if (work.state.over) work.events.push({ type: 'end', ...work.state.over });
+  return { state: work.state, events: stamp(work.state, work.events, before) };
+}
 
-  const { encounter } = done.result;
-  if (encounter.round > state.settings['limits.maxRounds']) {
-    // The last round is played out. The next one never starts, so none of it is kept.
-    next.over = { winner: null, reason: 'rounds', rounds: before.round };
-    return { state: next, events: stamp(next, [{ type: 'end', ...next.over }], before) };
-  }
-  keep(next, done);
-
-  const started = pendingOf(state)?.action ?? action;
-  if (encounter.pending) next.attacks = state.attacks;
-  else if (started.type === 'next_turn') next.attacks = [];
-  else next.attacks = [...state.attacks, ...attackMade(state, started)];
-
-  const events = done.events;
-  if (action.type === 'decide') {
-    events.unshift({ type: 'answer', who: pendingOf(state).combatant, kind: pendingOf(state).kind, use: action.use });
-  }
-  next.learnt = learn(state, events);
-  if (!encounter.pending) next.over = outcome(next);
-  if (next.over) events.push({ type: 'end', ...next.over });
-  return { state: next, events: stamp(next, events, before) };
+/**
+ * What an option is changing: a copy of the state, and the events so far. act() runs one action
+ * on the engine, and throws RefusedOption when it can't be done.
+ */
+function workOn(from) {
+  const state = follow({ ...from, opening: [], encounter: { ...from.encounter } }, from);
+  const events = [];
+  const act = (action) => {
+    let done;
+    try {
+      done = run(state, action);
+    } catch (error) {
+      if (error instanceof engine.EncounterError) throw new RefusedOption([...error.messages]);
+      throw error;
+    }
+    const { encounter } = done.result;
+    if (encounter.round > state.settings['limits.maxRounds']) {
+      // The last round is played out. The next one never starts, so none of it is kept.
+      state.over = { winner: null, reason: 'rounds', rounds: state.encounter.round };
+      return;
+    }
+    const started = pendingOf(state)?.action ?? action;
+    const made = encounter.pending ? [] : attackMade(state, started);
+    keep(state, done);
+    state.attacks = started.type === 'next_turn' && !encounter.pending ? [] : [...state.attacks, ...made];
+    state.learnt = learn(state, done.events);
+    events.push(...done.events);
+    if (!encounter.pending) state.over = outcome(state);
+  };
+  return { state, events, act };
 }
 
 /** The attack an action counts as for Multiattack: its name, or null for an Unarmed Strike. */
-function attackMade(state, { type, attack, id, granted, cleave, light_extra: light }) {
-  if (memberOf(state, id)?.monster == null || granted || cleave || light) return [];
+function attackMade(state, { type, attack, id, granted, cleave, light_extra: light, opportunity, reaction }) {
+  if (memberOf(state, id)?.monster == null || opportunity || reaction || granted || cleave || light) return [];
   return type === 'attack' ? [plain(attack)] : type === 'unarmed' ? [null] : [];
 }
 
@@ -663,7 +697,7 @@ export function observe(state, side) {
     turn: engine.currentCombatant(encounter)?.id ?? null,
     order: [...encounter.order],
     decides: who,
-    choice: pendingOf(state) && memberOf(state, who).side === side ? pendingOf(state).question : null,
+    choice: who !== null && memberOf(state, who).side === side ? (pendingOf(state)?.question ?? question(state)?.moment.kind ?? null) : null,
     map: state.map.id,
     creatures,
     over: state.over,

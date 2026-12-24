@@ -108,6 +108,7 @@ export function readableLog(events) {
     concentration: (e) => `${name(e.who)} ${e.on ? `concentrates on ${e.on}` : `stops concentrating on ${e.ended}`}`,
     choice: (e) => `${name(e.who)} has a choice: ${e.question}`,
     answer: (e) => `${name(e.who)} says ${e.use ? 'yes' : 'no'}`,
+    reaction: (e) => (e.used === null ? `${name(e.who)} doesn't react` : `${name(e.who)} reacts: ${e.label}`),
     'zone-added': (e) => `${e.label} appears`,
     'zone-ended': () => 'an area ends',
     'unexplained-dice': (e) => `also rolled ${listing(e.dice)}, and the engine didn't say why`,

@@ -1,6 +1,6 @@
 # Arbanis Combat Simulator
 
-Runs Dungeons & Dragons fights on a grid under the 2024 rules (SRD 5.2.1). It is being built in pieces and can't run your fights yet. So far it has the project layout, the seeded dice, the rules engine it is built on, the creatures and maps for the first fights with a command that checks them, the grid (walls, doors, height, light and smoke), turns, attacks and damage with a log that explains every roll, movement with Opportunity Attacks, and saves, conditions, Concentration and Reactions.
+Runs Dungeons & Dragons fights on a grid under the 2024 rules (SRD 5.2.1). It is being built in pieces and can't run your fights yet. So far it has the project layout, the seeded dice, the rules engine it is built on, the creatures and maps for the first fights with a command that checks them, the grid (walls, doors, height, light and smoke), turns, attacks and damage with a log that explains every roll, movement with Opportunity Attacks, saves, conditions, Concentration and Reactions, and tactics that choose what every creature does.
 
 ## Install
 
@@ -25,7 +25,7 @@ npm run test:content
 npm run test:rules
 ```
 
-`node bin/sim.js check` checks every content file and says what is wrong in plain words. `npm test` runs the tests that don't need the rules engine, `npm run test:content` runs the ones for the content and `npm run test:rules` the ones for the rules and the log, which do. All of them run on Windows and Linux for each pull request.
+`node bin/sim.js check` checks every content file and says what is wrong in plain words. `npm test` runs the tests that don't need the rules engine, `npm run test:content` runs the ones for the content and `npm run test:rules` the ones for the rules, the log and the tactics, which do. All of them run on Windows and Linux for each pull request.
 
 ## Content
 
@@ -46,6 +46,8 @@ npm run test:rules
 | `isOver(state)` | Whether the fight has ended, and who won |
 | `observe(state, side)` | Only what that side could know |
 
+`legalOptions(state, { tried: false })` is quicker, because it doesn't try each option on the engine first. A few of its options can then be refused.
+
 A state is plain JSON and never changes. After reading one from a file, give it to `restoreFight(saved, content)`. `whyNot(state, option)` says why something can't be done. 
 
 When someone may react, the fight stops and `legalOptions` gives that creature's choices, one of them to do nothing. `src/rules/moments.js` holds the moments between actions, such as a turn ending or a creature falling to 0 Hit Points. The ones inside a roll come from the engine. `src/rules/senses.js` says who can see whom and who can still react.
@@ -55,6 +57,28 @@ The settings, with the rulings they come from, are in `src/rules/settings.js`.
 `src/rules/movement.js` has everything about moving. A move stops whenever another creature may react, such as with an Opportunity Attack. `legalOptions` then gives that creature's choices, each with `kind: 'reaction'`, and always one to do nothing. The move goes on after the answer. A move option goes the safest way. When it isn't safe, `provokes` names the enemies whose reach it leaves, and a cheaper but more dangerous way is an option of its own, with an `id` that ends in `:short`. `src/rules/moments.js` explains how other rules can add Reactions.
 
 `src/log/events.js` turns what the engine says into events, and `readableLog(events)` in `src/log/readable.js` turns a fight's events into the log people read. If a die were ever rolled without a reason, the log would show it as `unexplained-dice`.
+
+## The tactics
+
+`decide(state, content.profiles)` in `src/ai/decide.js` chooses an option for whoever has to decide, on their turn or for a Reaction. It uses only what `observe` gives, so it never knows an enemy's true AC or Hit Points: it judges by looks and by what has happened so far. The option has `thinking`: its score, why it was chosen, and the next best two. The log keeps that as a `decision` event.
+
+Everything is scored in one unit, the harm a creature would still do in the fight (`src/ai/score.js`). Hitting, healing, holding someone still and staying out of danger can then be compared. Nothing is tried out with dice, and only the few best places to stand are looked at closely.
+
+A profile says how a creature likes to fight. Name one in a setup for a side or for one member. These are ready in `profiles`:
+
+| Profile | How it fights |
+| --- | --- |
+| `mindless-undead` | Goes straight for the nearest, whatever the danger |
+| `wolf-pack` | All go for the same one, the weakest if they can |
+| `disciplined-soldiers` | Stay together, share a target and avoid danger |
+| `cowardly-raiders` | Keep away, and run off the map when badly hurt or when their leader falls |
+| `cunning-mastermind` | Goes for spellcasters and the most dangerous, and uses its best spells |
+| `eager-raiders` | Charge the nearest and gang up |
+| `careful-party`, `careful-halvard`, `careful-thalion`, `careful-karzith` | The party, as the tactics notes say |
+
+A profile can leave settings out. The words that `target` and `rules` may use are in `src/ai/profile.js`, and `sim check` names any it doesn't know. `ruthless: true` lets a creature attack someone who is already down.
+
+`npm run tactics:speed` times 1,000 fights with the tactics on both sides.
 
 ## The engine trial
 

@@ -1,0 +1,345 @@
+// What things are worth, all in one unit: the harm a creature would still do in the fight.
+//
+// Someone who does 5 damage a turn and has 3 turns to go is worth 15. Taking half of what they
+// have left takes a good part of that away, and dropping them takes the rest. Healing a friend
+// gives it back in the same way, and holding someone still takes their turns directly. So damage,
+// healing and control can be compared with each other and with the danger of standing somewhere.
+//
+// Everything here comes from observe(): enemies are judged by their looks and by what has
+// happened to them so far, never by their real numbers.
+
+import { createGrid, distance, key, parseSquare, spaceSquares, stepBlocked, stepCost } from '../core/grid.js';
+import { CONDITIONS } from './profile.js';
+
+/** How many more turns a creature that is up is expected to have. */
+export const TURNS = 3;
+
+/** What to expect of a stranger, by how dangerous it looks: 0 is a Bandit, 3 a Warrior Veteran. */
+const STRANGERS = [
+  { hp: 10, ac: 12, power: 3.5, hit: 3, save: 0 },
+  { hp: 18, ac: 12, power: 5, hit: 4, save: 1 },
+  { hp: 35, ac: 14, power: 8, hit: 5, save: 2 },
+  { hp: 65, ac: 16, power: 15, hit: 6, save: 2 },
+  { hp: 110, ac: 16, power: 28, hit: 7, save: 4 },
+  { hp: 170, ac: 17, power: 45, hit: 9, save: 6 },
+  { hp: 250, ac: 19, power: 70, hit: 12, save: 8 },
+];
+
+const clamp = (low, value, high) => Math.min(high, Math.max(low, value));
+const has = (creature, ...names) => names.some((name) => creature.conditions.includes(name));
+
+/** What a side can tell about an enemy: its AC, Hit Points and how hard it hits. */
+export function estimate(x, { round, cunning }) {
+  // Without cunning, everyone looks alike and nothing is learnt from what happens.
+  const notices = cunning >= 0.25;
+  const usual = STRANGERS[notices ? x.looks ?? 1 : 1];
+  let { ac } = usual;
+  if (notices) ac = clamp((x.acAbove ?? 0) + 1, ac, x.acAtMost ?? 40);
+  let max = usual.hp;
+  // Bloodied at half: not yet means more than twice what it has lost, and since then at most that.
+  if (x.bloodiedAt !== null) max = Math.max(x.whole + x.bloodiedAt, x.damage + 1);
+  else max = Math.max(max, 2 * x.damage + 4);
+  const power = notices && round > 1 ? (2 * usual.power + x.dealt) / (2 + round - 1) : usual.power;
+  return { ac, max, left: Math.max(1, max - x.damage), power: Math.max(power, usual.power / 2), hit: usual.hit, save: usual.save };
+}
+
+/** The best its own attacks do in a turn, or what someone of its level should do. */
+function ownPower(x) {
+  const strikes = x.strikes.map(({ bonus, damage }) => clamp(0.05, (8 + bonus) / 20, 0.95) * damage * x.attacksPerAction);
+  return Math.max(0, ...strikes, x.concentrating ? 6 : 0);
+}
+
+const grids = new WeakMap();
+/** The map as it is now, made once for each fight and change of doors or clouds. */
+function gridOf({ map, doors, clouds, settings }) {
+  const known = grids.get(clouds);
+  if (known?.map === map && known.doors === doors && known.settings === settings) return known.grid;
+  const grid = createGrid(map, { doors, clouds, settings });
+  grids.set(clouds, { map, doors, settings, grid });
+  return grid;
+}
+
+/** Everything the choice depends on, from what the side can see. */
+export function lookAt(view, who, profile) {
+  const grid = gridOf(view.ground);
+  const { cunning } = profile;
+  const mine = view.creatures.find(({ id }) => id === who);
+  const creatures = view.creatures.filter(({ id, dead }) => !dead || id === who).map((x) => {
+    const friend = x.side === mine.side;
+    const at = x.at === null ? null : parseSquare(x.at);
+    const space = at && { position: at, size: x.size, altitude: x.altitude ?? 0 };
+    const known = x.own
+      ? { ac: x.ac, max: x.max, left: x.down ? 0 : x.hp + x.temporary, power: ownPower(x) }
+      : estimate(x, { round: view.round, cunning });
+    return { ...x, ...known, friend, space, near: 0 };
+  });
+  const me = creatures.find(({ id }) => id === who);
+  for (const x of creatures) if (x.space) x.near = distance(grid, me.space, x.space);
+  const foes = creatures.filter((x) => !x.friend && x.space);
+  const friends = creatures.filter((x) => x.friend);
+  return { view, round: view.round, grid, profile, me, foes, friends, standing: foes.filter((x) => !x.down) };
+}
+
+// --- chances --------------------------------------------------------------------------------------
+
+const face = (need) => clamp(1, 21 - need, 19) / 20;
+/** The chance to hit an AC, with Advantage (1), neither (0) or Disadvantage (-1). */
+export function hitChance(bonus, ac, mode = 0) {
+  const p = face(ac - bonus);
+  return mode > 0 ? 1 - (1 - p) ** 2 : mode < 0 ? p ** 2 : p;
+}
+const critChance = (from, mode) => {
+  const p = (21 - from) / 20;
+  return mode > 0 ? 1 - (1 - p) ** 2 : mode < 0 ? p ** 2 : p;
+};
+export const failChance = (dc, save) => clamp(0, dc - 1 - save, 20) / 20;
+
+/** Who grants Advantage by the state they are in (pages 178 to 191). */
+const OPEN = ['blinded', 'paralyzed', 'petrified', 'restrained', 'stunned', 'unconscious'];
+const HINDERED = ['blinded', 'frightened', 'poisoned', 'prone', 'restrained'];
+
+/** Advantage or Disadvantage on an attack from `feet` away, as far as it can be seen. */
+export function modeOf(scene, target, feet, { melee, normal, threatened, ally }) {
+  const { me } = scene;
+  let up = 0;
+  let down = 0;
+  if (has(target, ...OPEN) || target.opened) up++;
+  if (has(target, 'prone')) feet <= 5 ? up++ : down++;
+  if (has(me, 'invisible')) up++;
+  if (me.packTactics && ally) up++;
+  if (me.attackAdvantage === 'bloodied' && me.bloodied) up++;
+  if (me.attackAdvantage === 'bloodied_melee' && me.bloodied && melee) up++;
+  if (me.attackAdvantage === 'target_damaged' && target.damage > 0) up++;
+  if (has(me, ...HINDERED)) down++;
+  if (target.dodging || has(target, 'invisible') || target.seen === false) down++;
+  if (!melee && (threatened || feet > normal)) down++;
+  return up && down ? 0 : up ? 1 : down ? -1 : 0;
+}
+
+// --- worth ----------------------------------------------------------------------------------------
+
+/**
+ * How much of a creature a given amount of damage takes away, from 0 to 1. Half counts evenly over
+ * its Hit Points. The other half is for dropping it, which stops its turns at once, so damage to
+ * someone nearly down is worth more. Damage beyond what it has left counts for nothing.
+ */
+export function shareLost(damage, left, max) {
+  const share = Math.min(damage, left) / Math.max(1, left);
+  return 0.5 * Math.min(1, Math.min(damage, left) / Math.max(1, max)) + 0.5 * share * share;
+}
+
+/** What a creature will still do in the fight. */
+export const worth = (x) => x.power * TURNS;
+
+/** How much a profile wants this target, from about half to several times the usual. */
+export function wanted(scene, x) {
+  const { profile, me, standing, friends } = scene;
+  const { focusFire, target: words, cunning } = profile;
+  const beside = (one, two) => distance(scene.grid, one.space, two.space) <= 5;
+  const busy = () => friends.some((y) => y !== me && !y.down && y.space && beside(y, x));
+  // Focus fire: 1 goes for whoever is hurt already, 0 spreads the attacks around.
+  const hurt = x.damage > 0 ? 0.5 + 0.5 * Math.min(1, x.damage / x.max) : 0;
+  let factor = 1 + (focusFire - 0.5) * 1.8 * hurt;
+  const least = (value) => standing.every((y) => value(x) <= value(y));
+  const fits = {
+    nearest: () => least((y) => y.near),
+    weakest: () => least((y) => y.left),
+    'most-dangerous': () => least((y) => -y.power),
+    wounded: () => x.bloodied,
+    'last-attacker': () => me.hurtBy === x.id,
+    spellcaster: () => x.spells || Boolean(x.concentrating),
+    'same-as-allies': busy,
+  };
+  const weight = [4, 1, 0.5];
+  words.forEach((word, i) => {
+    // A named target counts for more than any kind of target.
+    if (fits[word]) factor += fits[word]() ? weight[i] ?? 0.25 : 0;
+    else if (x.id === word || x.id.replace(/-\d+$/, '') === word) factor += 6;
+  });
+  if (cunning >= 0.6 && x.concentrating) factor += 0.3;
+  return Math.max(0.1, factor);
+}
+
+/** Turns a condition takes away, and what it adds to the attacks of others. */
+const HOLDS = {
+  paralyzed: 1.5, stunned: 1.2, unconscious: 1.3, petrified: 1, incapacitated: 1, restrained: 0.45,
+  blinded: 0.5, frightened: 0.4, poisoned: 0.35, charmed: 0.3, prone: 0.25, grappled: 0.15, deafened: 0,
+};
+
+function conditionWorth(target, conditions, chance) {
+  let best = 0;
+  for (const { condition, repeat_save: repeats, until, rounds, ends_on_damage: fragile } of conditions) {
+    if (has(target, condition)) continue;
+    const lasts = until || condition === 'prone' ? 1 : repeats ? 1 + chance + chance * chance : Math.min(TURNS, rounds ?? TURNS);
+    best = Math.max(best, (HOLDS[condition] ?? 0.1) * lasts * (fragile ? 0.6 : 1));
+  }
+  return Math.min(TURNS, best) * target.power * chance;
+}
+
+/** Dice and AC that change for a while: Bless on a friend, Bane on an enemy, Shield of Faith. */
+function modifierWorth(target, modifiers, danger) {
+  let sum = 0;
+  for (const m of modifiers) {
+    const dice = m.dice ? Number(m.dice.split('d')[0] || 1) * (Number(m.dice.split('d')[1]) + 1) / 2 : 0;
+    const shift = ((dice + (m.bonus ?? 0)) * (m.sign === 'subtract' ? -1 : 1)) / 20 + (m.mode === 'advantage' ? 0.2 : m.mode === 'disadvantage' ? -0.2 : 0);
+    const rolls = m.rolls ?? [];
+    if (rolls.includes('attack')) {
+      if (m.against) sum += (target.friend ? -shift : shift) * danger * 1.6;
+      else sum += (target.friend ? shift : -shift) * 1.6 * worth(target);
+    }
+    if (rolls.includes('save')) sum += (target.friend ? shift : -shift) * 0.4 * worth(target);
+    if (m.ac) sum += ((target.friend ? m.ac : -m.ac) / 20) * 1.6 * danger;
+  }
+  return sum;
+}
+
+/** What a use of something with a limit costs. A profile that spends freely hardly minds. */
+export function price(scene, { level = 0, limited = false, concentration = false }) {
+  const { spending } = scene.profile;
+  const each = 5 * (1.1 - spending);
+  return level * each + (limited ? 0.6 * each : 0) + (concentration && scene.me.concentrating ? 8 : 0);
+}
+
+/** Average damage of one hit or one failed save. */
+const full = ({ dice, flat }) => dice + flat;
+
+/**
+ * What one use is worth against one target, before its price and before the profile's rules.
+ * @param {object} does from effectOf (src/rules/effects.js)
+ * @param {{ mode?: number, cover?: number, attacks?: number }} how
+ */
+export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 } = {}) {
+  const { priorities, teamwork } = scene.profile;
+  const { me } = scene;
+  if (does.creatureTypes && !does.creatureTypes.some((type) => target.kind.startsWith(type))) return 0;
+  if (target.friend) {
+    const care = (target === me ? priorities.survive : priorities.heal * (0.5 + teamwork)) / 3;
+    let sum = 0;
+    if (does.heal && target.left < target.max) {
+      const gained = Math.min(does.heal, target.max - target.left) / target.max;
+      // Waking someone gives back all their turns, a scratch hardly matters.
+      const need = target.down ? 0 : target.left <= target.max / 4 ? 1.6 : target.left <= target.max / 2 ? 1 : 0.3;
+      sum += care * Math.max(target.power, 4) * TURNS * (target.down ? 0.75 + gained : gained * need);
+    }
+    const helps = (does.modifiers ?? []).filter(({ on = 'target' }) => on === 'target');
+    if (helps.length && !target.down && does.roll === 'none') {
+      const guard = (target === me ? priorities.survive : priorities.protect * (0.5 + teamwork)) / 3;
+      sum += guard * modifierWorth(target, helps, dangerAt(scene, target, target.space) * 1.5);
+    }
+    return sum;
+  }
+  if (target.down) return shareLost(full(does.damage), 5, 5) * 2;
+
+  const shrugged = does.damage.types.length > 0 && does.damage.types.every((type) => target.shrugs?.includes(type));
+  const dulls = shrugged ? 0.3 : 1;
+  const save = target.save ?? 1;
+  const marked = me.quarry.find(({ on }) => on === target.id)?.damage ?? 0;
+  let chance = 1;
+  let expected = 0;
+  if (does.roll === 'attack') {
+    chance = hitChance(does.bonus, target.ac + cover, mode);
+    const more = mode > 0 ? does.damage.withAdvantage ?? 0 : 0;
+    expected = chance * (full(does.damage) + more) + critChance(does.critical ?? 20, mode) * (does.damage.dice + more) + chance * marked + (1 - chance) * (does.onMiss ?? 0);
+  } else if (does.roll === 'save') {
+    chance = failChance(does.dc, save + (does.ability === 'dex' ? cover : 0));
+    expected = full(does.damage) * (chance + (does.half ? (1 - chance) / 2 : 0));
+  } else expected = full(does.damage);
+  expected *= attacks * (does.times ?? 1) * dulls;
+
+  const { left, max } = target;
+  let sum = (priorities.kill / 3) * shareLost(expected, left, max) * worth(target);
+  const control = priorities.control / 3;
+  if (does.conditions) sum += control * conditionWorth(target, does.conditions, chance);
+  const hinders = (does.modifiers ?? []).filter(({ on = 'target' }) => on !== 'target' || does.roll !== 'none');
+  if (hinders.length) sum += control * chance * modifierWorth(target, hinders, worth(target));
+  if (does.marks?.some((mark) => ['advantage_against', 'outlined'].includes(mark))) sum += 0.1 * chance * worth(target);
+  // One mark is enough while whoever has it is still up.
+  if (does.mark && !scene.standing.some(({ id }) => me.quarry.some(({ on }) => on === id))) {
+    const hits = 0.65 * TURNS * Math.max(1, me.attacksPerAction);
+    sum += (priorities.kill / 3) * shareLost(does.mark * hits, left, max) * worth(target);
+  }
+  return sum * wanted(scene, target);
+}
+
+// --- places ---------------------------------------------------------------------------------------
+
+/** The damage a creature can expect in a round when it stands in a space. */
+export function dangerAt(scene, who, space) {
+  let sum = 0;
+  for (const x of scene.standing) {
+    if (has(x, 'paralyzed', 'stunned', 'unconscious', 'incapacitated', 'petrified')) continue;
+    const feet = distance(scene.grid, space, x.space);
+    // Next to it, a walk away from it, or only in range of a bow or a spell.
+    const reached = feet <= 5 ? 1 : feet <= 35 ? 0.75 : feet <= 65 ? 0.45 : 0.3;
+    sum += x.power * reached;
+  }
+  // They won't all go for the same one.
+  const others = scene.friends.filter((y) => !y.down && y.space).length;
+  return (sum * 1.5) / (0.5 + others);
+}
+
+/** How little a creature minds danger. Someone fearless minds none at all. */
+export const caution = ({ profile }) => (profile.priorities.survive / 3) * Math.max(0, 1.4 - 1.4 * profile.aggression);
+
+/** What being hurt this much would take from the creature that is choosing. */
+export const harm = (scene, damage) => {
+  const { me } = scene;
+  return caution(scene) * shareLost(damage, Math.max(1, me.left), me.max) * worth({ power: Math.max(me.power, 4) });
+};
+
+/** The feet from every square to a goal, round walls and over rough ground. Kept for the map. */
+const fields = new WeakMap();
+export function feetTo(scene, name, goals) {
+  const { grid, me } = scene;
+  if (!fields.has(grid)) fields.set(grid, new Map());
+  const kept = fields.get(grid);
+  const label = `${name}/${me.size}`;
+  if (kept.has(label)) return kept.get(label);
+  const feet = new Map(goals.map(({ x, y }) => [key(x, y), 0]));
+  const waiting = [goals];
+  for (let near = 0; near < waiting.length; near++) {
+    for (const at of waiting[near] ?? []) {
+      if (feet.get(key(at.x, at.y)) !== near * 5) continue;
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          const from = { x: at.x + dx, y: at.y + dy };
+          if ((!dx && !dy) || from.x < 0 || from.y < 0 || from.x >= grid.width || from.y >= grid.height) continue;
+          if (stepBlocked(grid, from, at, me.size)) continue;
+          const far = near * 5 + stepCost(grid, from, at, me.size);
+          if (far >= (feet.get(key(from.x, from.y)) ?? Infinity)) continue;
+          feet.set(key(from.x, from.y), far);
+          (waiting[far / 5] ??= []).push(from);
+        }
+      }
+    }
+  }
+  kept.set(label, feet);
+  return feet;
+}
+
+const isOpenField = (grid) => !grid.moveWalls.length && !grid.wallSquares.size && !grid.raised.size;
+
+/** The feet a creature would still have to go from a place to stand next to an enemy. */
+export function feetLeft(scene, x, at) {
+  if (isOpenField(scene.grid)) return Math.max(0, distance(scene.grid, { position: at, size: scene.me.size }, x.space) - 5);
+  const feet = feetTo(scene, `${x.space.position.x},${x.space.position.y},${x.size}`, spaceSquares(x.space));
+  const far = feet.get(key(at.x, at.y));
+  return far === undefined ? 500 : Math.max(0, far - 5);
+}
+
+// --- rules ----------------------------------------------------------------------------------------
+
+/** What the profile's own rules add to doing something: 1,000 for "always", a little for "prefer". */
+export function ruleWorth(scene, entry, target) {
+  let sum = 0;
+  for (const { if: when, do: deed, strength } of scene.profile.rules) {
+    const { does, kind } = entry;
+    const isIt = deed === 'heal' ? Boolean(does?.heal) && target?.friend
+      : deed === 'attack' ? kind === 'attack'
+      : deed === 'save-slots' ? kind === 'spell' && does?.level > 0
+      : entry.id.split(':').includes(deed);
+    if (!isIt || !CONDITIONS[when]?.(scene, target)) continue;
+    sum += (deed === 'save-slots' ? -1 : 1) * (strength === 'always' ? 1000 : 5);
+  }
+  return sum;
+}

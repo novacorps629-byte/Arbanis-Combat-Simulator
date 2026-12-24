@@ -1,0 +1,17 @@
+{
+  "id": "mindless-undead",
+  "name": "Mindless undead",
+  "type": "profile",
+  "source": "the simulator",
+  "sayAs": ["mindless undead", "mindless"],
+  "priorities": { "control": 1, "protect": 0, "heal": 0, "survive": 0, "kill": 5 },
+  "focusFire": 0,
+  "target": ["nearest"],
+  "aggression": 1,
+  "preferredRange": [0, 5],
+  "retreat": { "whenHpBelow": 0, "whenLeaderFalls": false },
+  "spending": 1,
+  "teamwork": 0,
+  "cunning": 0,
+  "rules": []
+}

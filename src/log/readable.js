@@ -61,6 +61,7 @@ export function readableLog(events) {
       // Being pushed uses none of its movement, so there are no feet to give.
       return e.cause ? `${e.cause} moves ${name(e.who)} ${way}` : `moves ${way} (${e.feet} feet)`;
     },
+    left: (e) => `${name(e.who)} leaves the map from ${e.from}`,
     stopped: (e) => `${name(e.who)} stops at ${e.at} on the way to ${e.short}`,
     action: (e, turn) => {
       const at = [e.target, ...(e.targets ?? [])].filter((id) => id && id !== e.who).map(name);
@@ -144,7 +145,8 @@ export function readableLog(events) {
     } else if (event.type === 'end') {
       finish();
       const rounds = `${event.rounds} round${event.rounds === 1 ? '' : 's'}`;
-      lines.push('', '## Result', '', event.winner ? `${event.winner} wins after ${rounds}.` : `A draw after ${rounds}.`);
+      const how = event.reason === 'fled' ? `, and the others have fled` : '';
+      lines.push('', '## Result', '', event.winner ? `${event.winner} wins after ${rounds}${how}.` : `A draw after ${rounds}.`);
       for (const c of creatures.values()) lines.push(`- ${c.name}: ${c.hp}/${c.max} HP.`);
     } else if (turn && tell[event.type]) told.push(tell[event.type](event, event.turn));
   }

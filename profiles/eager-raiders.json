@@ -1,0 +1,16 @@
+{
+  "id": "eager-raiders",
+  "name": "Eager raiders",
+  "type": "profile",
+  "source": "the simulator",
+  "sayAs": ["eager raiders"],
+  "priorities": { "control": 2, "protect": 2, "heal": 1, "survive": 2, "kill": 5 },
+  "focusFire": 0.6,
+  "target": ["nearest", "same-as-allies"],
+  "aggression": 0.8,
+  "retreat": { "whenHpBelow": 0, "whenLeaderFalls": false },
+  "spending": 0.8,
+  "teamwork": 0.5,
+  "cunning": 0.4,
+  "rules": []
+}

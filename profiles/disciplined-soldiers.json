@@ -1,0 +1,16 @@
+{
+  "id": "disciplined-soldiers",
+  "name": "Disciplined soldiers",
+  "type": "profile",
+  "source": "the simulator",
+  "sayAs": ["disciplined soldiers", "soldiers"],
+  "priorities": { "control": 3, "protect": 4, "heal": 3, "survive": 3, "kill": 4 },
+  "focusFire": 0.8,
+  "target": ["nearest", "wounded"],
+  "aggression": 0.45,
+  "retreat": { "whenHpBelow": 0, "whenLeaderFalls": false },
+  "spending": 0.5,
+  "teamwork": 0.9,
+  "cunning": 0.6,
+  "rules": []
+}

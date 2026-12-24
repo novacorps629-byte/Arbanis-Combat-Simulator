@@ -321,7 +321,7 @@ function openingEvent(action, changes, nameOf) {
       feet: moved.feet,
     };
   }
-  if (['attack', 'effects', 'next_turn', 'roll_initiative', 'start'].includes(type)) return null;
+  if (['attack', 'effects', 'next_turn', 'remove', 'roll_initiative', 'start'].includes(type)) return null;
   return {
     type: 'action',
     who,

@@ -121,6 +121,10 @@ A spell can have `modifiers`, and the new action `modify` gives one directly. A 
 
 `src/messages/en.ts` has the lines for all of P06, and `schemas/` and `src/content/data/` are regenerated with `npm run content`.
 
+### Quicker sheets for a character that can't change (P09, 2026-12-24)
+
+`src/services/play.ts`: the engine keeps the sheet it works out for a character, and found it again by writing out the character's whole state as text each time. A state that is frozen is now looked up directly, which makes listing the options about a quarter quicker. Whoever freezes a state must freeze everything in it. Nothing about the rules changes.
+
 ## Problems found in the engine, not fixed
 
 - A monster can't have Exhaustion. Only characters can.

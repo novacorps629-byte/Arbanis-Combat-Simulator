@@ -235,18 +235,32 @@ interface PlayedSheet {
 const playedSheets = new WeakMap<CharacterBuild, WeakMap<Catalog, Map<string, PlayedSheet>>>();
 const MAX_PLAYED_SHEETS = 64;
 
+/** The same by the state itself, for one that is frozen all the way down and so can't change. */
+const frozenStates = new WeakMap<
+  CharacterState,
+  { build: CharacterBuild; catalog: Catalog; played: PlayedSheet }
+>();
+
 /**
  * The sheet for a build in play. An encounter asks for it many times an action, and it only
  * depends on the parts of the state in `key`, so each one is worked out once and kept (frozen).
- * Whatever else of the state it comes to depend on must be added to `key`.
+ * Whatever else of the state it comes to depend on must be added to `key`. A frozen state is
+ * looked up without its key; whoever freezes one must freeze everything in it.
  */
 function playedSheet(build: CharacterBuild, state: CharacterState, catalog: Catalog): PlayedSheet {
   // A build that isn't frozen could still change: don't keep its sheet.
   const keep = Object.isFrozen(build);
+  const fixed = keep && Object.isFrozen(state);
+  const seen = fixed ? frozenStates.get(state) : undefined;
+  if (seen && seen.build === build && seen.catalog === catalog) return seen.played;
+  const remember = (played: PlayedSheet) => {
+    if (fixed) frozenStates.set(state, { build, catalog, played });
+    return played;
+  };
   const { choices, inventory, conditions, exhaustion, active } = state;
   const key = keep ? JSON.stringify([choices, inventory, conditions, exhaustion, active]) : "";
   const known = keep ? playedSheets.get(build)?.get(catalog)?.get(key) : undefined;
-  if (known) return known;
+  if (known) return remember(known);
   const played = playBuild(build, state, catalog);
   const res = resolve(played, catalog);
   // Copies: what is kept (and frozen) must not share anything with the state.
@@ -268,7 +282,7 @@ function playedSheet(build: CharacterBuild, state: CharacterState, catalog: Cata
   byCatalog.set(catalog, sheets);
   if (sheets.size >= MAX_PLAYED_SHEETS) sheets.delete(sheets.keys().next().value as string);
   sheets.set(key, made);
-  return made;
+  return remember(made);
 }
 
 /** `computePlaySheet(…).size` without the rest of the sheet: asked for with every distance. */

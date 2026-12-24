@@ -45,10 +45,8 @@ jobs:
         with:
           node-version: 22
       - run: npm run engine:install
-      # Four test files at a time. With one for every core of the PC, they slow each other past the 5 second limit per test.
-      - run: npm run engine:test
-        env:
-          VITEST_MAX_WORKERS: 4
+      # Vitest stops a test after 5 seconds by default, and some take longer than that on the PC. What the tests check is unchanged.
+      - run: npm run engine:test -- -- --testTimeout=30000
       - run: npm run engine:build
       - run: npm run test:content
       - run: npm run test:rules

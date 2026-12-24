@@ -328,6 +328,7 @@ function causeOf(action, nameOf) {
     case 'unarmed': return UNARMED[action.shove ?? action.option];
     case 'use_item': return nameOf('item', action.item);
     case 'strike': return nameOf('zone', action.zone);
+    case 'move_zone': return `Move ${nameOf('zone', action.zone)}`;
     case 'wake': return 'Shake awake';
     case 'move_mark': return `Move ${action.spell ?? 'the mark'}`;
     case 'effects':

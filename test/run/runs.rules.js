@@ -10,7 +10,9 @@ import { runBatch } from '../../src/run/batch.js';
 import { runCommand } from '../../src/run/commands.js';
 import { loadContent } from '../../src/run/content.js';
 import { preparePlan } from '../../src/run/fight.js';
-import { sumOf } from '../../src/run/report.js';
+import { members, sumOf } from '../../src/run/report.js';
+import { createFight } from '../../src/rules/fight.js';
+import { afterFight, shortRest } from '../../src/rules/rest.js';
 import { findResult, readFights } from '../../src/run/results.js';
 import { tallyFight } from '../../src/run/tally.js';
 import { newFolder } from './made-up.js';
@@ -86,6 +88,33 @@ test('the long day: three fights with short rests, and everything carries over a
   assert.ok(rests >= 10, `only ${rests} characters rested`);
 });
 
+test('a comparison character takes the seat with its own tactics and gear, and rests as its class does', async () => {
+  const day = (who) => preparePlan(content, 'the-long-day', { set: [`ailsa-kit.use=${who}`] });
+  const plan = day('comparison-wizard');
+  const seat = plan.parts[0].setup.sides[0].members[3];
+  assert.deepEqual([seat.use, seat.profile, seat.carry], ['comparison-wizard', 'careful-comparison-wizard', undefined]);
+
+  // A Wizard who has spent both kinds of slot gets one level 2 slot back, once (SRD, Arcane Recovery).
+  const rest = (who, spend, hp) => {
+    const { setup } = day(who).parts[0];
+    const party = afterFight(createFight(setup, content, 1), 'party');
+    const spent = structuredClone(party);
+    spent[who].state.spell_slots_spent = spend;
+    if (hp) spent.halvard.state.hp.current = hp;
+    return (once) => shortRest(once ?? spent, content.catalog, 5, { healers: [who] });
+  };
+  const wizard = rest('comparison-wizard', [2, 1]);
+  const first = wizard();
+  assert.deepEqual(first.party['comparison-wizard'].state.spell_slots_spent, [2]);
+  assert.deepEqual(wizard(first.party).party['comparison-wizard'].state.spell_slots_spent, [2], 'only once a day');
+
+  // Disciple of Life: a level 1 Cure Wounds is 2d8 + 3, and 3 more.
+  const hurt = rest('comparison-cleric', [], 1)();
+  const roll = hurt.events.find(({ type, cause }) => type === 'roll' && cause === 'Cure Wounds');
+  assert.ok(roll, 'the Cleric heals Halvard');
+  assert.equal(roll.total, roll.dice.reduce((sum, die) => sum + die, 0) + 3 + 3);
+});
+
 test('the numbers of a real batch add up', async () => {
   const { summary: { totals }, folder } = findResult('days', root);
   const all = Object.values(totals.creatures);
@@ -94,6 +123,7 @@ test('the numbers of a real batch add up', async () => {
   assert.equal(sum('damage') + sum('friendlyFire'), sum('taken'));
   assert.equal(sum('healing'), sum('restored'));
   assert.equal(totals.won + totals.lost + totals.draws, totals.fights);
+  assert.ok(members(totals).every(([id]) => id !== 'crann'), "Crann's Hit Points aren't the party's (D49)");
   let kinds = new Set();
   for await (const { parts } of readFights({ folder })) for (const { type } of parts.flat()) kinds.add(type);
   assert.ok(!kinds.has('unexplained-dice'));

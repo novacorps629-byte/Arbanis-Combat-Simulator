@@ -1,6 +1,6 @@
 // "sim compare": two results side by side, and whether the difference is more than chance.
 
-import { average, changesOf, foes, healedBy, lostBySide, mine, percent, points, sumOf, thousands } from './report.js';
+import { average, changesOf, foes, healedBy, lostBySide, members, mine, percent, points, sumOf, thousands } from './report.js';
 import { findResult } from './results.js';
 import { limitsOf } from './totals.js';
 
@@ -43,7 +43,7 @@ export function compareResults(first, second, root) {
   ].join(' ');
 
   const row = (name, value) => `${name}: ${value(a.summary)} and ${value(b.summary)}`;
-  const per = (key) => ({ totals }) => average(mine(totals).reduce((sum, [, c]) => sum + (key === 'damage' ? sumOf(c.damage) : key === 'healing' ? healedBy(c) : c[key]), 0), totals.fights);
+  const per = (key) => ({ totals }) => average((['damage', 'healing'].includes(key) ? mine : members)(totals).reduce((sum, [, c]) => sum + (key === 'damage' ? sumOf(c.damage) : key === 'healing' ? healedBy(c) : c[key]), 0), totals.fights);
   return {
     sentence,
     lines: [

@@ -125,6 +125,8 @@ export function readableLog(events) {
 
   const starts = events.filter(({ type }) => type === 'initiative');
   if (starts.length) lines.push(`- Initiative: ${starts.map((e) => tell.initiative(e)).join('; ')}.`);
+  const early = events.filter(({ type, round: when }) => when === 0 && type === 'action');
+  if (early.length) lines.push(`- Before the fight: ${early.map((e) => tell.action(e, null)).join('; ')}.`);
   const order = events.find(({ type }) => type === 'order');
   if (order) lines.push(`- Order: ${order.order.map(name).join(', ')}.`);
 
@@ -164,7 +166,7 @@ export function readableLog(events) {
 export function readableRest(events, names) {
   const name = (id) => names.get(id) ?? id;
   const tell = {
-    action: (e) => `${name(e.who)}: ${e.does} on ${listing([e.target, ...(e.targets ?? [])].filter(Boolean).map(name))}${e.level ? ` (level ${e.level})` : ''}`,
+    action: (e) => `${name(e.who)}: ${e.does}${e.target || e.targets ? ` on ${listing([e.target, ...(e.targets ?? [])].filter(Boolean).map(name))}` : ''}${e.level ? ` (level ${e.level})` : ''}`,
     roll: (e) => `${e.cause}, rolls ${listing(e.dice)}${added(e.mods, false)} = ${e.total}`,
     hp: (e) => `${name(e.who)} heals ${e.to - e.from}, ${e.to}/${e.max} (${e.cause})`,
     status: (e) => `${name(e.who)} ${STATUS[e.status]}`,
@@ -172,7 +174,7 @@ export function readableRest(events, names) {
     'death-save': (e) => `${name(e.who)}: Death Saving Throw, ${e.d20}, ${e.success ? 'success' : 'failure'}`,
     wait: (e) => `${name(e.who)} comes round after ${e.hours} hour${e.hours === 1 ? '' : 's'}`,
     'hit-dice': (e) => `${name(e.who)} spends ${e.dice.length} Hit Di${e.dice.length === 1 ? 'e' : 'ce'}, d${e.sides} (${e.dice.join(', ')})${e.each ? ` with ${e.each} added to each` : ''}`,
-    resource: (e) => `${name(e.who)} gets back ${e.from - e.to} of ${e.resource.replace(/^.*:/, '').replaceAll('-', ' ').replaceAll('_', ' ')}`,
+    resource: (e) => `${name(e.who)} gets back ${e.from - e.to} of ${e.resource.replace(/^spell_slot:(.*)/, 'level $1 spell slots').replace(/^.*:/, '').replaceAll('-', ' ').replaceAll('_', ' ')}`,
   };
   const lines = events.filter(({ type }) => tell[type]).map((e) => `- ${tell[e.type](e)}.`);
   return `${['# Short Rest', '', ...(lines.length ? lines : ['- Nobody needed anything.'])].join('\n')}\n`;

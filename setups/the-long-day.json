@@ -5,7 +5,7 @@
   "source": "Playtest fights",
   "rulesVersion": "1.0",
   "sayAs": ["the long day", "long day"],
-  "healers": ["thalion"],
+  "healers": ["thalion", "comparison-cleric", "comparison-druid"],
   "parts": [
     { "fight": "the-crowd" },
     { "rest": "short" },

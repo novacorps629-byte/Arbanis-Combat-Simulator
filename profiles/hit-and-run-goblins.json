@@ -6,7 +6,7 @@
   "sayAs": ["hit and run goblins"],
   "priorities": { "control": 2, "protect": 1, "heal": 1, "survive": 4, "kill": 5 },
   "focusFire": 0.8,
-  "target": ["ailsa-kit", "spellcaster", "weakest"],
+  "target": ["ailsa-kit", "comparison-cleric", "comparison-druid", "comparison-wizard", "spellcaster", "weakest"],
   "aggression": 0.6,
   "retreat": { "whenHpBelow": 0, "whenLeaderFalls": false },
   "spending": 0.7,

@@ -141,7 +141,12 @@ function applySet(content, plan, setups, profiles, text) {
     return done(`with ${its} tactics set to ${profile.name ?? profile.id}`);
   }
   if (field === 'use') {
-    for (const { member } of chosen) member.use = written;
+    // What was carried and the tactics belong to whoever had this place, so the newcomer brings its own.
+    for (const { member } of chosen) {
+      member.use = written;
+      delete member.carry;
+      if (profiles.has(`careful-${written}`)) member.profile = `careful-${written}`;
+    }
     return done(`with ${content.characters.get(written)?.name ?? content.catalog.monsters[written]?.name ?? written} in place of ${whose}`);
   }
   if (field === 'at') {

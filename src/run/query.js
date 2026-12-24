@@ -3,12 +3,15 @@
 // uses of an ability, or particular events, reads the saved events.
 
 import { listing, slug } from './names.js';
-import { average, count, damageRanking, details, fewWarning, foes, headline, healingOf, mine, ownedBy, percent, pets, sumOf, thousands } from './report.js';
+import { average, count, damageRanking, details, fewWarning, foes, headline, healingOf, members, mine, ownedBy, percent, pets, sumOf, thousands } from './report.js';
 import { findResult, readFights } from './results.js';
 import { joinTallies, tallyFight } from './tally.js';
 
 const inOrder = (table) => Object.entries(table).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
 const most = (table, all, unit) => inOrder(table).map(([name, n]) => `${name} ${average(n, all)}${unit ?? ''}`).join(', ');
+
+/** These creatures, and the familiars of each, whose doings count as theirs. */
+const withPets = (totals, entries) => [...new Map(entries.flatMap(([id, c]) => [[id, c], ...pets(totals, id)]))];
 
 /** Everything that can be asked with --about: what it is about, and how it is answered. */
 export const TOPICS = {
@@ -24,7 +27,9 @@ export const TOPICS = {
     is: 'Hit Points left at the end',
     answer({ totals, each, chosen }) {
       const all = chosen(mine(totals));
-      const [left, max] = ['hp', 'max'].map((key) => all.reduce((sum, [, c]) => sum + c[key], 0));
+      // A familiar is listed, but it doesn't count for the party (D49).
+      const counted = all.length === 1 ? all : chosen(members(totals));
+      const [left, max] = ['hp', 'max'].map((key) => counted.reduce((sum, [, c]) => sum + c[key], 0));
       return {
         sentence: `${all.length === 1 ? all[0][1].name : 'The party'} had ${percent(left, max)} of all Hit Points left at the end of a ${each} on average.`,
         lines: all.map(([, c]) => `${c.name}: ${average(c.hp, c.fights)} of ${average(c.max, c.fights)}`),
@@ -49,10 +54,10 @@ export const TOPICS = {
     is: 'enemy turns that were lost completely, and because of whom',
     answer({ totals, chosen }) {
       const turns = foes(totals).reduce((sum, [, c]) => sum + c.turns, 0);
-      const by = chosen(mine(totals)).map(([id, c]) => ({ name: c.name, lost: ownedBy(totals.turnsLost, id), held: ownedBy(totals.turnsHeld, id) }));
+      const by = withPets(totals, chosen(mine(totals))).map(([id, c]) => ({ name: c.name, lost: ownedBy(totals.turnsLost, id), held: ownedBy(totals.turnsHeld, id) }));
       const lost = by.reduce((sum, x) => sum + sumOf(x.lost), 0);
       return {
-        sentence: `Enemies lost ${percent(lost, turns)} of their turns to ${by.length === 1 ? by[0].name : 'the party'}.`,
+        sentence: `Enemies lost ${percent(lost, turns)} of their turns to ${chosen(mine(totals)).length === 1 ? by[0].name : 'the party'}.`,
         lines: [
           `Of ${thousands(turns)} enemy turns, ${thousands(lost)} were lost completely.`,
           ...by.filter((x) => sumOf(x.lost)).map((x) => `${x.name}: ${thousands(sumOf(x.lost))} (${inOrder(x.lost).map(([cause, n]) => `${cause} ${thousands(n)}`).join(', ')})`),
@@ -66,10 +71,10 @@ export const TOPICS = {
   missed: {
     is: 'enemy attacks that missed because of an ability',
     answer({ totals, each, chosen }) {
-      const by = chosen(mine(totals)).map(([id, c]) => ({ name: c.name, missed: ownedBy(totals.missed, id) }));
+      const by = withPets(totals, chosen(mine(totals))).map(([id, c]) => ({ name: c.name, missed: ownedBy(totals.missed, id) }));
       const all = by.reduce((sum, x) => sum + sumOf(x.missed), 0);
       return {
-        sentence: `${all ? thousands(all) : 'No'} enemy attack${all === 1 ? '' : 's'} missed because of ${by.length === 1 ? by[0].name : 'the party'}${all ? `, about ${average(all, totals.fights)} in each ${each}` : ''}.`,
+        sentence: `${all ? thousands(all) : 'No'} enemy attack${all === 1 ? '' : 's'} missed because of ${chosen(mine(totals)).length === 1 ? by[0].name : 'the party'}${all ? `, about ${average(all, totals.fights)} in each ${each}` : ''}.`,
         lines: by.filter((x) => sumOf(x.missed)).map((x) => `${x.name}: ${thousands(sumOf(x.missed))} (${inOrder(x.missed).map(([cause, n]) => `${cause} ${thousands(n)}`).join(', ')})`),
         cases: totals.fights,
       };

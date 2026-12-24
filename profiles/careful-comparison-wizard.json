@@ -1,0 +1,20 @@
+{
+  "id": "careful-comparison-wizard",
+  "name": "The comparison Wizard, playing carefully",
+  "type": "profile",
+  "source": "P11, with the settings of careful Ailsa where the class allows",
+  "sayAs": ["careful Wizard"],
+  "priorities": { "control": 5, "protect": 2, "heal": 2, "survive": 4, "kill": 4 },
+  "focusFire": 0.6,
+  "target": ["most-dangerous"],
+  "aggression": 0.3,
+  "preferredRange": [25, 60],
+  "retreat": { "whenHpBelow": 0, "whenLeaderFalls": false },
+  "spending": 0.7,
+  "teamwork": 0.8,
+  "cunning": 0.8,
+  "rules": [
+    { "if": "before-fight", "do": "mage-armor", "strength": "always", "on": true },
+    { "if": "ally-down", "do": "heal", "strength": "always", "on": true }
+  ]
+}

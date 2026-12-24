@@ -168,11 +168,11 @@ export async function loadContent(root = HOME) {
     /\.(png|jpe?g|webp)$/i,
   );
   const deeds = featureIds(catalog);
-  const profiles = readFolder('profiles', (data) => checkProfile(data, {
+  const profiles = readFolder('profiles', (data) => [...tooEarly(data, catalog), ...checkProfile(data, {
     isTarget: (word) => word in TARGETS || Boolean(engine.lookup(catalog.monsters, word)) || characterFiles.has(word),
     isCondition: (word) => word in CONDITIONS,
     isDeed: (word) => word in DEEDS || Boolean(engine.lookup(catalog.spells, word)) || deeds.has(word),
-  }));
+  })]);
 
   // A file with a mistake in it is still there, so naming it isn't a second mistake.
   const sizes = new Map(Object.values(catalog.monsters).map(({ id, size }) => [id, size]));
@@ -224,6 +224,14 @@ export async function loadContent(root = HOME) {
     characters: goodOnes(characterFiles),
     problems,
   };
+}
+
+/** Rules for before a fight that aren't about a spell that lasts for hours. */
+function tooEarly({ rules } = {}, { spells }) {
+  if (!Array.isArray(rules)) return [];
+  return rules
+    .filter((rule) => rule?.if === 'before-fight' && !spells[rule.do]?.mechanics?.lasts)
+    .map((rule) => `"${rule.do}" can't be done before a fight. Only spells that last for hours can, such as "mage-armor".`);
 }
 
 /** The ids of everything characters can do with their class, species or feats. */

@@ -33,6 +33,8 @@ export const changesOf = ({ changes }) => (changes.length ? `, ${listing(changes
 
 const sideName = (side) => (side === 'party' ? 'The party' : `The side called ${side}`);
 export const mine = (totals) => Object.entries(totals.creatures).filter(([, c]) => c.side === totals.side);
+/** Our side without familiars, for Hit Points left and who fell (D49). */
+export const members = (totals) => mine(totals).filter(([, c]) => !c.owner);
 export const foes = (totals) => Object.entries(totals.creatures).filter(([, c]) => c.side !== totals.side && c.side !== null);
 const add = (entries, key) => entries.reduce((sum, [, c]) => sum + (typeof c[key] === 'object' ? sumOf(c[key]) : c[key]), 0);
 
@@ -83,7 +85,7 @@ export function details(summary, name) {
     }
   }
   lines.push(`Rounds: ${average(totals.rounds, n)} for each ${each}.`);
-  lines.push(`Party: ${average(add(party, 'hp'), n)} of ${average(add(party, 'max'), n)} Hit Points left at the end.`);
+  lines.push(`Party: ${average(add(members(totals), 'hp'), n)} of ${average(add(members(totals), 'max'), n)} Hit Points left at the end.`);
   for (const [, c] of party) {
     lines.push(`  ${c.name}: ${average(c.hp, c.fights)} of ${average(c.max, c.fights)} left, fell in ${percent(c.dropped, c.fights)}, died in ${percent(c.died, c.fights)}, ${average(sumOf(c.damage), n)} damage dealt, ${average(healedBy(c), n)} healed.`);
   }

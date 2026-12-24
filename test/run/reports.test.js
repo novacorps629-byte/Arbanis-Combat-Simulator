@@ -88,7 +88,7 @@ test('a Reaction that the log tells twice is one use, and catching an ally is to
 test('every topic answers with a sentence that can be read aloud', async () => {
   const sentences = {
     rounds: 'A fight lasted 5 rounds on average.',
-    hp: 'The party had 91 percent of all Hit Points left at the end of a fight on average.',
+    hp: 'The party had 90 percent of all Hit Points left at the end of a fight on average.',
     dropped: 'Halvard fell most often, in 100 percent of the fights. Nobody died.',
     'turns-lost': 'Enemies lost 14 percent of their turns to the party.',
     missed: '120 enemy attacks missed because of the party, about 3 in each fight.',

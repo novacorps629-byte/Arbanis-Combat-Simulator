@@ -7,6 +7,7 @@
 //   - the day's healers cast Cure Wounds on anyone at 0 Hit Points, who couldn't rest otherwise
 //     (page 187: "you must have at least 1 Hit Point"). Without a healer, a Stable creature is
 //     waited for: it regains 1 Hit Point after 1d4 hours (page 18)
+//   - a Wizard uses Arcane Recovery in the first rest where all of it helps, for the highest slots
 //   - during the rest everyone spends a Hit Die for as long as it wouldn't be partly wasted on average
 //   - after it, the healers cast Cure Wounds on anyone still below half their Hit Points. Not during
 //     it: casting a spell stops a rest (page 187)
@@ -84,9 +85,11 @@ export function shortRest(party, catalog, seed, { healers = [] } = {}) {
     act(id, { type: 'spend_slot', level });
     const { heal, upcast } = mechanics;
     const rolls = [heal.dice, ...Array(level - lowest).fill(upcast.heal)].map((dice) => rollDice(rng, dice));
-    const total = rolls.reduce((sum, roll) => sum + roll.total, modifier);
+    // Disciple of Life: "2 plus the spell slot's level" more.
+    const extra = sheet(id).rules.includes('disciple_of_life') ? 2 + level : 0;
+    const total = rolls.reduce((sum, roll) => sum + roll.total, modifier + extra);
     tell('action', id, { does: name, targets: [who], level });
-    tell('roll', id, { cause: name, dice: rolls.flatMap(({ groups }) => groups.flatMap((g) => g.rolls)), mods: [{ source: 'spellcasting', value: modifier }], total });
+    tell('roll', id, { cause: name, dice: rolls.flatMap(({ groups }) => groups.flatMap((g) => g.rolls)), mods: [{ source: 'spellcasting', value: modifier }, ...(extra ? [{ source: 'Disciple of Life', value: extra }] : [])], total });
     act(who, { type: 'heal', amount: total });
     healed(who, id, name, from);
   };
@@ -138,9 +141,25 @@ export function shortRest(party, catalog, seed, { healers = [] } = {}) {
     healed(who, who, 'Time', 0);
   }
 
+  /** The slots a Wizard gets back with Arcane Recovery, highest first, or none when some would be wasted. */
+  const recovery = (id) => {
+    const { play, classes } = sheet(id);
+    if (!play.uses.some(({ key, spent, max }) => key.endsWith(':arcane-recovery') && spent < max)) return [];
+    let left = Math.ceil((classes.find((c) => c.class_id === 'wizard')?.level ?? 0) / 2);
+    const levels = [];
+    for (const { level, spent } of [...play.spell_slots].sort((a, b) => b.level - a.level)) {
+      for (let i = 0; i < spent && level <= left && level < 6; i++, left -= level) levels.push(level);
+    }
+    return left ? [] : levels;
+  };
+  const spentBy = (id) => {
+    const { play } = sheet(id);
+    return [...play.uses.map(({ key, spent }) => [`uses:${key}`, spent]), ...play.spell_slots.map(({ level, spent }) => [`spell_slot:${level}`, spent])];
+  };
+
   for (const id of alive()) {
     const { play, modifiers } = sheet(id);
-    const before = play.uses.map(({ key, spent }) => [`uses:${key}`, spent]);
+    const before = spentBy(id);
     const from = play.hp.current;
     let now = from;
     const spend = [];
@@ -153,15 +172,16 @@ export function shortRest(party, catalog, seed, { healers = [] } = {}) {
         spend.push({ die, roll });
       }
     }
-    act(id, { type: 'short_rest', hit_dice: spend });
+    const slots = recovery(id);
+    act(id, { type: 'short_rest', hit_dice: spend, ...(slots.length ? { recover_slots: slots } : {}) });
+    if (slots.length) tell('action', id, { does: 'Arcane Recovery' });
     if (spend.length) {
       tell('hit-dice', id, { dice: spend.map(({ roll }) => roll), sides: spend[0].die, each: modifiers.con });
       healed(id, id, 'Hit Dice', from);
     }
-    const after = sheet(id).play.uses;
+    const after = new Map(spentBy(id));
     for (const [resource, spent] of before) {
-      const left = after.find(({ key }) => `uses:${key}` === resource)?.spent ?? 0;
-      if (left < spent) tell('resource', id, { resource, from: spent, to: left });
+      if (after.get(resource) < spent) tell('resource', id, { resource, from: spent, to: after.get(resource) });
     }
   }
 

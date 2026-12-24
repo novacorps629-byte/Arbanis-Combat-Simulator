@@ -25,7 +25,7 @@ The engine's reactions to a roll could only add or subtract. `modifies_roll` now
 - `src/messages/en.ts`: the line in the log.
 - `schemas/`: regenerated with `npm run content`.
 
-Not covered yet: the reactor being able to see the creature that was hit, and a second reactor rerolling the same hit after the first.
+The reactor must also see the creature it needs to see, since P06. Not covered yet: a second reactor rerolling the same hit after the first.
 
 ### Speed: each character sheet is worked out once (P02, 2026-12-24)
 
@@ -69,8 +69,42 @@ The engine gave the dice of an action as a bare list. The random generator given
 - `src/services/play.ts`, `src/services/encounter.ts`: a character's size is looked up without working out the rest of the sheet, because every distance asks for it.
 - `CHANGELOG.md`: one line that points here.
 
+### Reactions for monsters, and before a roll (P06, 2026-12-24)
+
+The engine could only stop for a character's Reaction after a roll. An action can now also stop for these, in initiative order from the creature whose turn it is:
+
+- **Parry.** A monster's action can have `parry`, the number it adds to its AC against one melee attack that hits it. It is asked only when that would make the attack miss, as its trigger is the hit and the attack roll is known. The engine doesn't track what a creature holds, so its weapon is taken to be in its hand.
+- **Redirect Attack.** A monster's action can have `redirect`. The creature swaps places with a Small or Medium ally within 5 feet, and that ally is the target instead. The new setting `redirect` says whether it is asked before the roll or once the attack is known to hit.
+- **Before a roll.** `modifies_roll` takes `when: before`, and then the reaction is asked for before any die is rolled. It can give Advantage or Disadvantage, or replace the d20 with a set number (`sign: replace`). `against` limits it to rolls aimed at the reactor, and `sees` says whom it must see.
+
+A decision can now carry `options` (when there is more than yes or no) and `about` (the moment, who is rolling, and the target), and an answer can be the id of an option.
+
+- `src/models/content.ts`, `src/models/encounter.ts`, `src/rules/sheet.ts`: the new values.
+- `src/rules/combatant.ts`, `src/rules/casting.ts`: using them, for weapon attacks and spell attacks.
+- `src/services/encounter.ts`: who may react, and the swap. `src/rules/rng.ts`: a note for the swap.
+
+### Dice, AC, Speed and Advantage that change for a while (P06, 2026-12-24)
+
+A spell can have `modifiers`, and the new action `modify` gives one directly. A modifier adds a die or a number to some kinds of roll or takes it away, gives Advantage or Disadvantage, or changes AC or Speed, until its time is up or the caster's Concentration ends. The same effect from two casters counts once. No SRD spell has any yet, because the spells are piece P07.
+
+- `src/models/content.ts`, `src/models/encounter.ts`, `src/models/events.ts`, `src/services/events.ts`, `src/services/lifetimes.ts`, `src/services/encounter.ts`, `src/rules/combatant.ts`, `src/rules/casting.ts`.
+
+### Sight counts in more places (P06, 2026-12-24)
+
+- `src/rules/grid.ts`, `src/services/encounter.ts`: our grid is told who is Blinded or Invisible. Reactions, spells aimed at "a creature you can see" and the fear of someone you can see now need sight.
+- A lasting area can have `obscures`, so that a spell can fill part of the map with fog, smoke or Darkness, and an area can stay on the map without doing anything else.
+- `src/index.ts`: `canSee` and `canReact` can be used from outside. The list of public names in `tests/__snapshots__/api.test.ts.snap` has those two more, updated the way the test's own comment says to.
+
+### Petrified monsters (P06, 2026-12-24)
+
+`src/rules/combatant.ts`, `src/services/encounter.ts`: a Petrified monster now has Resistance to all damage and can't be Poisoned, as the condition says. Before, only characters did.
+
+`src/messages/en.ts` has the lines for all of P06, and `schemas/` and `src/content/data/` are regenerated with `npm run content`.
+
 ## Problems found in the engine, not fixed
 
+- A monster can't have Exhaustion. Only characters can.
+- Reactions to a damage roll, such as Cutting Words on damage, aren't offered. Only the creature taking the damage can react to it.
 - The number of attacks in a Multiattack is wrong for a few creatures, none of them in stage 1. It adds up alternatives (Barbed Devil, Clay Golem, Medusa), which our own reading of the text puts right, and it is missing for the Dryad, Mummy Lord, Oni and Vampire. For the Dryad and Mummy Lord that makes no difference. The Oni and Vampire make one attack instead of two until their number is corrected.
 - Damage that Temporary Hit Points take completely causes no Concentration save.
 - A dead character still makes the save at the end of its last turn against an effect such as Hold Person. It changes nothing.

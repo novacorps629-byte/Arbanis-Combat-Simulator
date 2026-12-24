@@ -1,6 +1,6 @@
 # Arbanis Combat Simulator
 
-Runs Dungeons & Dragons fights on a grid under the 2024 rules (SRD 5.2.1). It is being built in pieces and can't run your fights yet. So far it has the project layout, the seeded dice, the rules engine it is built on, the creatures and maps for the first fights with a command that checks them, the grid (walls, doors, height, light and smoke), and turns, attacks and damage with a log that explains every roll.
+Runs Dungeons & Dragons fights on a grid under the 2024 rules (SRD 5.2.1). It is being built in pieces and can't run your fights yet. So far it has the project layout, the seeded dice, the rules engine it is built on, the creatures and maps for the first fights with a command that checks them, the grid (walls, doors, height, light and smoke), turns, attacks and damage with a log that explains every roll, and saves, conditions, Concentration and Reactions.
 
 ## Install
 
@@ -46,7 +46,11 @@ npm run test:rules
 | `isOver(state)` | Whether the fight has ended, and who won |
 | `observe(state, side)` | Only what that side could know |
 
-A state is plain JSON and never changes. After reading one from a file, give it to `restoreFight(saved, content)`. `whyNot(state, option)` says why something can't be done. The settings, with the rulings they come from, are in `src/rules/settings.js`.
+A state is plain JSON and never changes. After reading one from a file, give it to `restoreFight(saved, content)`. `whyNot(state, option)` says why something can't be done. 
+
+When someone may react, the fight stops and `legalOptions` gives that creature's choices, one of them to do nothing. `src/rules/moments.js` holds the moments between actions, such as a turn ending or a creature falling to 0 Hit Points. The ones inside a roll come from the engine. `src/rules/senses.js` says who can see whom and who can still react.
+
+The settings, with the rulings they come from, are in `src/rules/settings.js`.
 
 `src/log/events.js` turns what the engine says into events, and `readableLog(events)` in `src/log/readable.js` turns a fight's events into the log people read. If a die were ever rolled without a reason, the log would show it as `unexplained-dice`.
 

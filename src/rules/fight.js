@@ -405,7 +405,11 @@ export function whyNot(state, option) {
 }
 
 function engineCheck(state, action) {
-  const { ok, reasons } = engine.checkAction(state.encounter, action, context(state));
+  const asked = context(state);
+  // The trial answers every choice itself. If it stopped at one, such as a Reaction before a roll,
+  // it would miss what is only refused afterwards, such as a spell with no slot left.
+  const settings = { ...asked.settings, decisions: 'auto' };
+  const { ok, reasons } = engine.checkAction(state.encounter, action, { ...asked, settings });
   return ok ? [] : [...reasons];
 }
 

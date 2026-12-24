@@ -179,8 +179,8 @@ test('a spell for "a creature you can see" needs just that (Hold Person, p. 141)
 
 // --- for a while -------------------------------------------------------------------------------------------
 
-// The spells themselves come with the class pieces. Here their numbers are given to the engine as a
-// test, straight from their text (pp. 110, 113, 162, 129).
+// The spells themselves come with P07. Here effects are given to a few of them, to test the building
+// blocks. Bless (p. 113) and Bane (p. 112) do what their text says, and the others are made up.
 const from = homebrew({
   spells: {
     bless: { targets: 3, modifiers: [{ rolls: ['attack', 'save'], dice: '1d4' }] },

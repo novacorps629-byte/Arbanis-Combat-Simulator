@@ -12,7 +12,7 @@ const only = (events, type) => events.filter((event) => event.type === type);
 const at = (state, id) => state.encounter.combatants.find((c) => c.id === id);
 const answer = (state, id) => applyOption(state, legalOptions(state).find((o) => o.id === id));
 
-// --- Parry (pp. 254, 334) -------------------------------------------------------------------------
+// --- Parry (pp. 262, 337) -------------------------------------------------------------------------
 
 // The Bandit has +3 to hit, and the Warrior Veteran AC 17.
 const veteran = () => onTurnOf(fight(['bandit C3'], ['warrior-veteran D3']), 'bandit');
@@ -106,7 +106,7 @@ test('a redirect needs a Small or Medium ally within 5 feet that is still up, an
   assert.ok(!asks(changed(goblins(), (_, get) => get('bandit').conditions.push('invisible'))));
 });
 
-test('Q25: with the setting on, the Boss redirects once the roll is known to hit', () => {
+test('Q27: with the setting on, the Boss redirects once the roll is known to hit', () => {
   const later = () => goblins(undefined, { 'redirect.timing': 'after_hit' });
   assert.equal(strike(withDice(later(), [20, 13]), 'Scimitar', 'goblin-boss').state.encounter.pending, null, 'a 16 misses AC 17');
   const asked = strike(withDice(later(), [20, 14], [6, 4]), 'Scimitar', 'goblin-boss');
@@ -135,6 +135,17 @@ test('Disadvantage can be given to an attack before its roll', () => {
   assert.equal(roll.mode, 'disadvantage');
   assert.equal(roll.dice.length, 2);
   assert.match(roll.why.join(), /Made-up Sign/);
+});
+
+test('a spell with no slot left is not an option, even when a Reaction could come before its save', () => {
+  const feature = { id: 'made-up', name: 'Made-up Sign', economy: 'reaction', range: 60, modifies_roll: { who: 'enemy', when: 'before', rolls: ['save'], sign: 'disadvantage' } };
+  const from = homebrew({ features: [feature] });
+  const ready = onTurnOf(fight(['cleric C3', 'fighter B3'], ['bandit E3'], { from }), 'cleric', () => {}, from);
+  const spent = changed(ready, (copy) => { copy.characters.cleric.state.spell_slots_spent = [9, 9, 9]; }, from);
+  const offered = (state) => legalOptions(state).some(({ action }) => action.spell === 'hold-person');
+  assert.ok(offered(ready));
+  assert.ok(!offered(spent));
+  assert.match(whyNot(spent, { action: { type: 'cast', id: 'cleric', spell: 'hold-person', targets: ['bandit'], slot_level: 2 } }).join(), /No level 2 spell slots left/);
 });
 
 test('an omen: the d20 is a set number, and none is rolled', () => {

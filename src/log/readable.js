@@ -55,8 +55,13 @@ export function readableLog(events) {
     initiative: (e) => `${name(e.who)} ${test(e, ['Initiative'])}`,
     move: (e) => {
       creatures.get(e.who).at = e.to;
-      return `${e.cause ? `${e.cause} moves ${name(e.who)}` : 'moves'} ${e.from} to ${e.to} (${e.feet} feet)`;
+      const up = (feet) => (e.toUp === undefined ? '' : feet ? `, ${feet} feet up,` : ' on the ground');
+      const way = `${e.from}${up(e.fromUp)} to ${e.to}${up(e.toUp)}`.replace(/,$/, '');
+      if (e.cause === 'Falling') return `${name(e.who)} falls from ${way}`;
+      // Being pushed uses none of its movement, so there are no feet to give.
+      return e.cause ? `${e.cause} moves ${name(e.who)} ${way}` : `moves ${way} (${e.feet} feet)`;
     },
+    stopped: (e) => `${name(e.who)} stops at ${e.at} on the way to ${e.short}`,
     action: (e, turn) => {
       const at = [e.target, ...(e.targets ?? [])].filter((id) => id && id !== e.who).map(name);
       return `${e.who === turn ? '' : `${name(e.who)}: `}${e.does}${at.length ? ` at ${listing(at)}` : ''}${e.level ? ` (level ${e.level})` : ''}`;

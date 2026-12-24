@@ -90,15 +90,17 @@ export function encounterEvents(
     if (b.initiative !== c.initiative) {
       events.push({ type: "initiative", id: c.id, value: c.initiative });
     }
-    const moved = (p: { x: number; y: number } | null, q: { x: number; y: number } | null) =>
-      p?.x !== q?.x || p?.y !== q?.y;
+    const place = (x: typeof c) =>
+      x.position && { ...x.position, ...(x.altitude ? { altitude: x.altitude } : {}) };
+    const [from, to] = [place(b), place(c)];
+    const moved = from?.x !== to?.x || from?.y !== to?.y || b.altitude !== c.altitude;
     const byFeet = action?.type === "move" && action.id === c.id && c.moved > b.moved;
-    if (moved(b.position, c.position) || byFeet) {
+    if (moved || byFeet) {
       events.push({
         type: "moved",
         id: c.id,
-        from: b.position ? { ...b.position } : null,
-        to: c.position ? { ...c.position } : null,
+        from,
+        to,
         feet:
           after.round === before.round && after.turn === before.turn
             ? Math.max(0, c.moved - b.moved)

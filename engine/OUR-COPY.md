@@ -69,6 +69,22 @@ The engine gave the dice of an action as a bare list. The random generator given
 - `src/services/play.ts`, `src/services/encounter.ts`: a character's size is looked up without working out the rest of the sheet, because every distance asks for it.
 - `CHANGELOG.md`: one line that points here.
 
+### Climbing, flying, crawling, falling and pushes (P05, 2026-12-24)
+
+The engine only spent walking Speed on flat ground, let a Prone creature walk, and described a push without moving anyone.
+
+- `src/models/encounter.ts`: a creature has an `altitude`, feet above the ground under it. The squares of a `path`, and `place`, can have one too. A move can be `onward`: a piece of a longer one, which may end in a space it's only passing through. `dash` takes a `speed`.
+- `src/rules/grid.ts`: what a step costs when crawling, climbing with a Climb Speed, or flying. A caller's `grid` is told which of these it is, and can answer two more questions: whether the ground stops a push, and how far it drops.
+- `src/services/encounter.ts`: `speedOf` gives each Speed. `moverOf` says what a step takes, with the cheapest Speed that still has movement left, and is what the engine's own moves use. A Frightened creature can't step closer to what it fears. Pushes from Shove, the Push mastery, Open Hand Technique and Forceful Blow move the target straight away, square by square, until something is in the way, and count as entering areas. A creature falls when it's pushed over a drop of 10 feet or more, or when it's in the air and Prone, Incapacitated, without a Fly Speed or at 0 HP. Falling does 1d6 for each 10 feet. A Grapple ends when the two are too far apart. Ending a turn in another creature's space gives the Prone condition.
+- Told to move to a square, a creature now walks round a fallen one when crossing it would cost too much. This was a problem listed below.
+- `src/rules/areas.ts`: an area from a caller's `grid` can say whether it reaches a creature in the air.
+- `src/rules/rng.ts`: the note `because`, for dice that come from falling and not from the action.
+- `src/models/events.ts`, `src/services/events.ts`: the `moved` event gives the altitude, and comes for going straight up or down.
+- `src/index.ts`: `moverOf`, `spaceTakenBy` and `zoneArea` can be used from outside, and are in the list of public names.
+- `src/messages/en.ts`: the lines in the log. `schemas/`: regenerated.
+
+In the trial's Fight 1, one of the ten saved fights changed (seed 7): a Prone Cleric walked 30 feet there, and now has to crawl. Its fingerprint was saved again. The other nine are the same, die for die.
+
 ## Problems found in the engine, not fixed
 
 - The number of attacks in a Multiattack is wrong for a few creatures, none of them in stage 1. It adds up alternatives (Barbed Devil, Clay Golem, Medusa), which our own reading of the text puts right, and it is missing for the Dryad, Mummy Lord, Oni and Vampire. For the Dryad and Mummy Lord that makes no difference. The Oni and Vampire make one attack instead of two until their number is corrected.
@@ -78,5 +94,7 @@ The engine gave the dice of an action as a bare list. The random generator given
 - A thin wall gives no cover to someone right behind it: two creatures on either side of one have no cover from each other, and further back it can count as Half. Our own grid gets this right, so it only matters without a `grid`.
 - A line can slip past a wall where it meets another wall or the edge of the map, so someone completely walled off can have less than Total Cover. Our own grid gets this right too.
 
-- Told to move to a square, a creature walks straight at it and is refused when crossing a fallen creature costs too much movement, even if a way round is short enough. `previewMove` and `reachableSquares` then disagree. Until it is fixed, give the move the `path` that `reachableSquares` gives.
 - Leaving the reach of someone at 0 HP still produces the note that they can make an Opportunity Attack. The attack itself must be left out by whoever runs the fight.
+- It also names enemies that can't see the mover, and it names them after the whole move. `src/rules/movement.js` sends a move in pieces and works out Opportunity Attacks itself, so none of this matters to our fights.
+- Dragging a creature that is Grappled isn't covered: a Grapple ends when the two are more than the reach apart. Characters have no Climb or Fly Speed, though a few features give one.
+- An area that lasts can't be aimed at a point in the air. It does tell whether a creature in the air is inside it.

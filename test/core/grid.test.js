@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  createGrid, distance, gridSettings, parseSquare, spaceForSize, squareName, standBlocked, stepBlocked, stepCost,
+  createGrid, distance, drop, gridSettings, parseSquare, pushBlocked, spaceForSize, squareName, standBlocked, stepBlocked, stepCost,
 } from '../../src/core/grid.js';
 import { at, drawnMap, forestRoad } from './drawn-map.js';
 
@@ -117,4 +117,34 @@ test('mistakes in a map or a setting are named', () => {
   assert.throws(() => createGrid(drawnMap('..', { squares: { raised: { A1: -5 } } })), /0 feet or more/);
   assert.throws(() => gridSettings({ 'area.sphere': 'oval' }), /The choices are: round, square/);
   assert.throws(() => gridSettings({ 'cover.metod': 'x' }), /no grid setting/);
+});
+
+test('crawling costs 1 extra foot a foot, and climbing or rough ground adds to that (p. 179)', () => {
+  const grid = createGrid(drawnMap('...\n.^~\n...'));
+  const cost = (from, to, how) => stepCost(grid, at(from).position, at(to).position, 1, how);
+  assert.deepEqual([cost('A1', 'B1'), cost('A1', 'B1', { crawls: true })], [5, 10]);
+  assert.deepEqual([cost('C1', 'C2'), cost('C1', 'C2', { crawls: true })], [10, 15]);
+  assert.deepEqual([cost('B1', 'B2'), cost('B1', 'B2', { climbs: true }), cost('B1', 'B2', { crawls: true })], [10, 5, 15]);
+});
+
+test('a flyer pays for neither climbing nor the rough ground below it, but does where it lands', () => {
+  const grid = createGrid(drawnMap('...\n.^~\n...'));
+  const cost = (from, to) => stepCost(grid, from, to, 1, { flies: true });
+  const up = (name, altitude) => ({ ...at(name).position, altitude });
+  assert.equal(cost(up('C1', 5), up('C2', 5)), 5);
+  assert.equal(cost(up('C1', 5), at('C2').position), 10);
+  assert.equal(cost(at('B1').position, at('B2').position), 5);
+  assert.equal(cost(up('A1', 0), up('A1', 5)), 5);
+});
+
+test('a push stops where the ground rises, and furniture stops flyers, unless the settings differ', () => {
+  const [low, high] = ['B1', 'B2'].map((name) => at(name).position);
+  const map = drawnMap('...\n.^~\n...');
+  assert.equal(pushBlocked(createGrid(map), low, high), true);
+  assert.equal(pushBlocked(createGrid(map, { settings: { 'push.uphill': 'moved' } }), low, high), false);
+  assert.equal(pushBlocked(createGrid(map), high, low), false);
+  assert.equal(drop(createGrid(map), high, low), 5);
+  const [from, to] = ['F3', 'F4'].map((name) => ({ ...at(name).position, altitude: 10 }));
+  assert.ok(stepBlocked(createGrid(forestRoad()), from, to));
+  assert.equal(stepBlocked(createGrid(forestRoad(), { settings: { 'barriers.flyOver': '10-feet' } }), from, to), null);
 });

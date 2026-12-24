@@ -5,8 +5,8 @@
 // of someone's reach, if they would react to that, and just after a step that takes it into one.
 // Both are moments (moments.js), so a rule that acts on them adds a Reaction for:
 //
-//   leaves-reach  { mover, from, to, flies }   about to step from one square to the next
-//   enters-reach  { mover, from, to, flies }   has just done so
+//   leaves_reach  { mover, from, to, flies }   about to step from one square to the next
+//   enters_reach  { mover, from, to, flies }   has just done so
 //
 // They come at every step, and who has what reach is for the Reaction to say, with crosses().
 // Being pushed, pulled or thrown never brings them, because that isn't the creature's own
@@ -17,17 +17,18 @@ import { findWays } from '../core/path.js';
 import { spaceForSize, squareName } from '../core/grid.js';
 import { addReaction, addTask, ask, doNext, wouldAsk } from './moments.js';
 import { around, context, engineCheck, follow, isDown, memberOf, RefusedOption, viewOf } from './fight.js';
+import { canReact, canSee } from './senses.js';
 
 const placeOf = ({ position, altitude }) => ({ ...position, ...(altitude ? { altitude } : {}) });
 const samePlace = (a, b) => a.x === b.x && a.y === b.y && (a.altitude ?? 0) === (b.altitude ?? 0);
 
 /** A creature's space, where it is or somewhere else. */
-const spaceOf = (state, id, at = placeOf(memberOf(state, id))) => ({
+export const spaceOf = (state, id, at = placeOf(memberOf(state, id))) => ({
   position: { x: at.x, y: at.y },
   size: spaceForSize(viewOf(state, id).size ?? 'medium'),
   altitude: at.altitude ?? 0,
 });
-const feetBetween = (state, one, two) => around(state).grid.distance(one, two);
+export const feetBetween = (state, one, two) => around(state).grid.distance(one, two);
 
 /** The state with one creature somewhere else, to ask what would be true there. */
 function withPlace(state, id, at) {
@@ -53,26 +54,6 @@ export function reachOf(state, id) {
   return Math.max(5, ...melee.map(({ reach }) => reach ?? 5));
 }
 
-/** Whether a creature could take a Reaction now. */
-const canReact = (state, c) =>
-  Boolean(c.position) && !c.used.reaction && !isDown(state, c) && !viewOf(state, c.id).conditions.includes('incapacitated');
-
-/** Whether one creature sees another: light, smoke and walls, and Blinded and Invisible. */
-function sees(state, who, target) {
-  const viewer = memberOf(state, who);
-  const seen = memberOf(state, target);
-  if (!engine.seesSpace(state.encounter, context(state), viewer, seen)) return false;
-  const blind = viewOf(state, who).conditions.includes('blinded');
-  const invisible = viewOf(state, target).conditions.includes('invisible');
-  if (!blind && !invisible) return true;
-  const senses = viewer.monster === null ? '' : around(state).catalog.monsters[viewer.monster].senses;
-  const within = (sense) => {
-    const feet = Number(new RegExp(`${sense} (\\d+) ft`, 'i').exec(senses)?.[1] ?? 0);
-    return feet > 0 && feetBetween(state, spaceOf(state, who), spaceOf(state, target)) <= feet;
-  };
-  return within('Blindsight') || (!blind && within('Truesight'));
-}
-
 /** Whether a creature's own movement provokes: not after Disengage, nor with Agile or Flyby. */
 function provokes(state, id, flies) {
   const c = memberOf(state, id);
@@ -91,11 +72,11 @@ const UNARMED = [
 function opportunities(state, who, moment) {
   const { mover, from } = moment;
   const me = memberOf(state, who);
-  if (me.side === memberOf(state, mover).side || !canReact(state, me)) return [];
+  if (me.side === memberOf(state, mover).side || isDown(state, me) || !canReact(state, who)) return [];
   if (!provokes(state, mover, moment.flies) || crosses(state, who, moment, reachOf(state, who)) !== 'out') return [];
   // "Right before it leaves your reach": everything is measured from the square it is leaving.
   const there = withPlace(state, mover, from);
-  if (!sees(there, who, mover)) return [];
+  if (!canSee(there, who, mover)) return [];
   const feet = feetBetween(there, spaceOf(there, who), spaceOf(there, mover));
   const name = memberOf(state, mover).name;
   const attacks = viewOf(state, who).attacks.filter(({ kind, reach }) => kind === 'melee' && feet <= (reach ?? 5));
@@ -117,7 +98,7 @@ function opportunities(state, who, moment) {
 
 addReaction({
   id: 'opportunity',
-  moment: 'leaves-reach',
+  moment: 'leaves_reach',
   choices: (state, who, moment) =>
     opportunities(state, who, moment).map(({ id, label }) => ({ id, label, target: moment.mover })),
   take(work, who, moment, choice) {
@@ -161,8 +142,8 @@ addTask('move', (work, { kind, id, from, path, came, asked, prone }) => {
   const { state } = work;
   const c = memberOf(state, id);
   const rest = { kind, id, from, path, prone: prone ?? viewOf(state, id).conditions.includes('prone') };
-  if (came && samePlace(placeOf(c), from) && wouldAsk(state, { kind: 'enters-reach', ...came })) {
-    ask(work, { kind: 'enters-reach', ...came }, rest);
+  if (came && samePlace(placeOf(c), from) && wouldAsk(state, { kind: 'enters_reach', ...came })) {
+    ask(work, { kind: 'enters_reach', ...came }, rest);
     return;
   }
   if (!path.length || isDown(state, c) || !c.position) return;
@@ -175,7 +156,7 @@ addTask('move', (work, { kind, id, from, path, came, asked, prone }) => {
   }
 
   const steps = stepsOf(state, id, path);
-  const leaving = (step) => ({ kind: 'leaves-reach', ...step });
+  const leaving = (step) => ({ kind: 'leaves_reach', ...step });
   if (!asked && wouldAsk(state, leaving(steps[0]))) {
     ask(work, leaving(steps[0]), { ...rest, asked: true });
     return;
@@ -185,7 +166,7 @@ addTask('move', (work, { kind, id, from, path, came, asked, prone }) => {
   while (length < steps.length) {
     const last = steps[length - 1];
     const next = steps[length];
-    if (wouldAsk(withPlace(state, id, last.to), { kind: 'enters-reach', ...last })) break;
+    if (wouldAsk(withPlace(state, id, last.to), { kind: 'enters_reach', ...last })) break;
     if (wouldAsk(withPlace(state, id, next.from), leaving(next))) break;
     length += 1;
   }
@@ -226,7 +207,7 @@ export function moveOptions(state, me) {
   };
   const spaceAt = memory((at) => spaceOf(state, me.id, at));
   const threats = state.encounter.combatants
-    .filter((x) => x.side !== me.side && x.hidden === null && canReact(state, x))
+    .filter((x) => x.side !== me.side && x.hidden === null && x.position && !isDown(state, x) && canReact(state, x.id))
     .map((x) => {
       const reach = reachOf(state, x.id);
       const own = spaceOf(state, x.id);
@@ -234,7 +215,7 @@ export function moveOptions(state, me) {
         id: x.id,
         reaches: memory((at) => feetBetween(state, own, spaceAt(at)) <= reach),
         // The whole test, once for each square it could be left from.
-        reacts: memory((at) => sees(withPlace(state, me.id, at), x.id, me.id)),
+        reacts: memory((at) => canSee(withPlace(state, me.id, at), x.id, me.id)),
       };
     });
   const zones = state.encounter.zones

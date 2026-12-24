@@ -177,7 +177,7 @@ function raise(free, picked, build, { likes, catalog }) {
 
 /** The money a character starts with besides its normal equipment (SRD page 24), without the 1d10. */
 const MONEY = [[17, 20_000], [11, 5000], [5, 500]];
-/** Q40: what that money goes on. 'nothing' leaves them with their class's and background's equipment. */
+/** D64: what that money goes on. 'nothing' leaves them with their class's and background's equipment. */
 const SPENDING = 'armor_and_potions';
 const POTION = { id: 'potion-of-healing', cost: 50 };
 

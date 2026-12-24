@@ -162,7 +162,8 @@ export function createFight(setup, content, seed, changes = {}, carried = {}) {
         const view = viewOf(state, c.id);
         const has = c.character !== null ? { has: resourcesOf(state, c.character) } : c.summon ? { has: spellsOf(state, c) } : {};
         const owner = c.summon ? { owner: c.summon.by } : {};
-        return { id: c.id, name: c.name, side: c.side, at: squareName(c.position), hp: view.hp, max: view.max_hp, ac: view.armor_class, ...owner, ...has };
+        const size = spaceForSize(view.size ?? 'medium');
+        return { id: c.id, name: c.name, side: c.side, at: squareName(c.position), ...(size > 1 ? { size } : {}), hp: view.hp, max: view.max_hp, ac: view.armor_class, ...owner, ...has };
       }),
     },
     ...prepared,
@@ -359,7 +360,19 @@ function run(state, action) {
         ending: engine.currentCombatant(state.encounter)?.id ?? null,
       });
   credit(events, state.encounter, result.encounter);
+  sayWhere(events, state, result.encounter);
   return { result, events, dice };
+}
+
+/** Adds the squares of an area to the events about it, so that a replay can show it from the log alone. */
+function sayWhere(events, state, encounter) {
+  for (const event of events) {
+    const zone = ['zone-added', 'zone-moved'].includes(event.type) && encounter.zones.find(({ id }) => id === event.zone);
+    if (!zone) continue;
+    event.squares = (engine.zoneSquares(encounter, zone.id, context(state)) ?? []).map(squareName);
+    // An Emanation goes along with whoever it surrounds.
+    if (zone.area.shape === 'emanation' && !zone.point) event.around = zone.by;
+  }
 }
 
 function keep(state, { result, dice }) {

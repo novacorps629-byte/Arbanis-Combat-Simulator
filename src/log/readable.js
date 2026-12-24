@@ -38,19 +38,13 @@ function test({ dice, mode, why, d20, mods = [], total = d20, heroic, reroll, re
   return `${text}${d20}${added(mods, named)}${mods.length ? ` = ${total}` : ''}`;
 }
 
-/** @param {object[]} events a whole fight's events, from the first */
-export function readableLog(events) {
+/** How each kind of event is told. It follows Hit Points and places, so tell every event, in order. */
+function teller(events) {
   const fight = events.find(({ type }) => type === 'fight');
   if (!fight) throw new Error('A log starts with the "fight" event, which names the creatures.');
   const creatures = new Map(fight.creatures.map((c) => [c.id, { ...c }]));
   const name = (id) => creatures.get(id)?.name ?? id;
   const hpOf = (id) => `${creatures.get(id).hp}/${creatures.get(id).max}`;
-
-  const lines = [`# ${fight.setup ?? 'Fight'}`, '', `Map ${fight.map}, seed ${fight.seed}.`, '', '## Setup', ''];
-  for (const side of new Set(fight.creatures.map((c) => c.side))) {
-    const members = fight.creatures.filter((c) => c.side === side);
-    lines.push(`- ${side}: ${members.map((c) => `${c.name} (${c.at}, AC ${c.ac}, ${c.hp}/${c.max} HP)`).join(', ')}.`);
-  }
 
   const tell = {
     initiative: (e) => `${name(e.who)} ${test(e, ['Initiative'])}`,
@@ -123,6 +117,23 @@ export function readableLog(events) {
     'zone-ended': () => 'an area ends',
     'unexplained-dice': (e) => `also rolled ${listing(e.dice)}, and the engine didn't say why`,
   };
+  return { fight, creatures, name, tell };
+}
+
+/** The words of the log for each event of a fight, or null for one that the log leaves out. */
+export function tellEach(events) {
+  const { tell } = teller(events);
+  return events.map((event) => tell[event.type]?.(event, event.turn) ?? null);
+}
+
+/** @param {object[]} events a whole fight's events, from the first */
+export function readableLog(events) {
+  const { fight, creatures, name, tell } = teller(events);
+  const lines = [`# ${fight.setup ?? 'Fight'}`, '', `Map ${fight.map}, seed ${fight.seed}.`, '', '## Setup', ''];
+  for (const side of new Set(fight.creatures.map((c) => c.side))) {
+    const members = fight.creatures.filter((c) => c.side === side);
+    lines.push(`- ${side}: ${members.map((c) => `${c.name} (${c.at}, AC ${c.ac}, ${c.hp}/${c.max} HP)`).join(', ')}.`);
+  }
 
   const starts = events.filter(({ type }) => type === 'initiative');
   if (starts.length) lines.push(`- Initiative: ${starts.map((e) => tell.initiative(e)).join('; ')}.`);

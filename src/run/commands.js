@@ -1,6 +1,8 @@
 // The commands that play fights and answer questions about them. Each one gives back a sentence,
 // fit to be read aloud, the details as lines, and the same thing as data for --json.
 
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { readableLog, readableRest } from '../log/readable.js';
 import { compareResults } from './compare.js';
@@ -19,6 +21,8 @@ const COMMANDS = {
   run: { usage: 'sim run the-crowd --fights 1000 --seed 7', words: [1, 1], options: RUNNING, act: (words, options, at) => run(words, options, at) },
   day: { usage: 'sim day the-long-day --fights 1000', words: [1, 1], options: RUNNING, act: (words, options, at) => run(words, options, at, 'day') },
   replay: { usage: 'sim replay latest --fight 12', words: [0, 1], options: { fight: text }, act: replay },
+  page: { usage: 'sim page latest --out replay.html', words: [0, 9], options: { fight: text, kind: many, who: text, out: text }, act: page },
+  marks: { usage: 'sim marks marks.txt', words: [1, 1], options: { folder: text }, act: marks },
   ask: { usage: 'sim ask latest --count hagstone --where changed-result', words: [0, 1], options: { about: text, count: text, where: many, who: text, part: text }, act: ask },
   compare: { usage: 'sim compare <result> <result>', words: [2, 2], options: {}, act: compare },
 };
@@ -136,6 +140,56 @@ async function replay([said], options, { root }) {
     };
   }
   throw new Error(`${result.name} has no log of number ${wanted}. Its files may be damaged, so run it again.`);
+}
+
+/** The replay page. Each result can name its own fights: "the-crowd-100-seed-1:12,40", or ":loss". */
+async function page(said, { fight, kind = [], who, out = 'replay.html' }, { root }) {
+  const [{ loadContent }, { chooseFights, kindsOfFight, makePage }] = await Promise.all([import('./content.js'), import('./page.js')]);
+  const unknown = kind.find((word) => !kindsOfFight.includes(word));
+  if (unknown) throw new Error(`"--kind ${unknown}" has to be ${listing(kindsOfFight, 'or')}.`);
+  const { maps, problems } = await loadContent();
+  if (problems.length) throw new Error('Some content has problems, so no page was made. Run "sim check" to see them.');
+  const chosen = [];
+  const missing = [];
+  for (const words of said.length ? said : ['latest']) {
+    const [, name, own] = /^(.*?)(?::([a-z0-9,]+))?$/.exec(words);
+    const result = findResult(name, root);
+    const asked = own?.split(',') ?? [];
+    const numbers = [...asked.filter((x) => !kindsOfFight.includes(x)), ...(fight ? [fight] : [])].map((x) => whole(x, 'fight'));
+    const kinds = [...asked.filter((x) => kindsOfFight.includes(x)), ...kind];
+    const everything = !numbers.length && !kinds.length;
+    const creatures = result.summary.totals.creatures;
+    const star = who ?? ('ailsa-kit' in creatures ? 'ailsa-kit' : null);
+    const { found, missing: none } = await chooseFights(result, { numbers, kinds: everything ? kindsOfFight.filter((x) => x !== 'star' || star) : kinds, star });
+    chosen.push(...found.map((x) => ({ ...x, result })));
+    missing.push(...none.map((x) => ({ kind: x, result: result.name })));
+  }
+  if (!chosen.length) throw new Error(`There was no such fight in ${listing([...new Set(missing.map(({ result }) => result))])}.`);
+  const file = resolve(out);
+  writeFileSync(file, makePage(chosen, maps));
+  return {
+    sentence: `The replay page has ${count(chosen.length, 'fight')}. Open ${file} in a browser.`,
+    lines: [
+      ...chosen.map(({ title, about, fight: number, result }) => `${title}: ${result.name}, number ${number}. ${about}`),
+      ...missing.map(({ kind: x, result }) => `${result} has no fight of the kind "${x}".`),
+    ],
+    data: { file, fights: chosen.map(({ title, about, fight: number, result }) => ({ title, about, result: result.name, fight: number })), missing },
+  };
+}
+
+/** Saves the turns that were marked on the page as tests. */
+async function marks([file], { folder }) {
+  if (!existsSync(file)) throw new Error(`There is no file "${file}". Paste what the page's "Copy my marks" button gave into a file first.`);
+  const [{ loadContent }, { MARKS, saveMarks }] = await Promise.all([import('./content.js'), import('./marks.js')]);
+  const content = await loadContent();
+  if (content.problems.length) throw new Error('Some content has problems, so no marks were saved. Run "sim check" to see them.');
+  const saved = saveMarks(readFileSync(file, 'utf8'), content, folder ?? MARKS);
+  const fresh = saved.filter(({ isNew }) => isNew);
+  return {
+    sentence: `${count(fresh.length, 'marked turn was', 'marked turns were')} saved as ${fresh.length === 1 ? 'a test' : 'tests'}${fresh.length < saved.length ? `, and ${count(saved.length - fresh.length, 'was', 'were')} there already` : ''}.`,
+    lines: [...saved.map(({ file: at, says, isNew }) => `${isNew ? 'New' : 'Known'}: ${at}\n  "${says}"`), ...(fresh.length ? ['Now write what each one should do in its "expect". Until then "npm run test:rules" fails and names it.'] : [])],
+    data: { marks: saved },
+  };
 }
 
 async function ask([said], { part, ...options }, { root }) {

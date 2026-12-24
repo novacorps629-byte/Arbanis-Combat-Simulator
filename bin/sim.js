@@ -65,6 +65,11 @@ node bin/sim.js run the-crowd          play a saved fight 100 times
 node bin/sim.js day the-long-day       play a saved day, with its rests
 node bin/sim.js replay latest --fight 12
                                        print the log of one fight
+node bin/sim.js page latest --out replay.html
+                                       make a page that shows fights on the map, step by step:
+                                       a typical one, a close one, a loss and one where Ailsa
+                                       mattered most (or --fight 12)
+node bin/sim.js marks marks.txt        save the turns marked on that page as tests
 node bin/sim.js ask latest             what can be asked about a result
 node bin/sim.js ask latest --count second-wind --where changed-result
 node bin/sim.js compare <result> <result>

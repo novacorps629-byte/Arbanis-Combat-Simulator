@@ -3,7 +3,9 @@
 // A plan is plain JSON, so that it can be sent to another processor core and saved with the
 // results:
 //
-//   { id, name, kind: 'fight' | 'day', parts: [{ setup } | { rest }], healers, profiles, settings, changes }
+//   { id, name, kind: 'fight' | 'day', parts: [{ setup } | { rest }], healers, profiles, settings, changes, quick }
+//
+// `quick` is only there when a part was made from a request, and says what in it doesn't work yet.
 //
 // `profiles` holds every tactics profile the plan uses, as it is used.
 
@@ -13,6 +15,8 @@ import { fightSettings } from '../rules/settings.js';
 import { checkDay, checkProfile, checkSetup } from './formats.js';
 import { idsIn } from './members.js';
 import { findNamed, listing, plainly } from './names.js';
+import { arrange, changeHero, HERO_FIELDS, isQuick, joinFight, prune, rememberItem, tacticsOf, withCharacters } from './quick.js';
+import { unfinishedIn } from './unfinished.js';
 
 /** The side that the results are about: the one called "party", or else the first. */
 export const ourSide = ({ sides }) => (sides.find(({ name }) => name === 'party') ?? sides[0]).name;
@@ -62,22 +66,31 @@ export function preparePlan(content, said, { set = [], add = [], without = [], k
   }
   for (const text of set) applySet(content, plan, setups, profiles, text);
 
+  for (const setup of setups) {
+    prune(setup);
+    arrange(setup, content);
+  }
   const problems = [];
   const sizes = new Map([...Object.values(content.catalog.monsters).map(({ id, size }) => [id, size]), ...[...content.characters.keys()].map((id) => [id, 'Medium'])]);
   const items = new Set(['weapons', 'armor', 'gear', 'tools', 'magic_items'].flatMap((name) => Object.keys(content.catalog[name])));
   for (const setup of setups) problems.push(...checkSetup(setup, { maps: content.maps, profiles, sizes, items }));
-  if (isDay) problems.push(...checkDay({ ...saved, parts: saved.parts.map(({ without: _, ...part }) => part) }, content));
+  const all = withCharacters(content, setups);
+  if (isDay) problems.push(...checkDay({ ...saved, parts: saved.parts.map(({ without: _, ...part }) => part) }, all));
   if (problems.length) throw new Error([`${plan.name} can't be run like this:`, ...new Set(problems)].join('\n'));
   for (const setup of setups) {
     for (const side of setup.sides) for (const member of side.members) {
       const names = [member.profile ?? side.profile, member.familiar?.profile];
       // A familiar has the profile with its own name unless the setup gives it another.
-      if (content.characters.has(member.use)) names.push(...Object.keys(content.catalog.summons).filter((id) => profiles.has(id)));
+      if (all.characters.has(member.use)) names.push(...Object.keys(content.catalog.summons).filter((id) => profiles.has(id)));
       for (const name of names) if (name !== undefined) plan.profiles[name] = profiles.get(name);
     }
   }
+  const quick = setups.filter(isQuick);
+  if (quick.length) plan.quick = { unfinished: unfinishedIn({ sides: quick.flatMap(({ sides }) => sides), characters: Object.assign({}, ...quick.map(({ characters }) => characters)) }, all) };
   return plan;
 }
+
+const nameOfUse = (content, setups, use) => withCharacters(content, setups).characters.get(use)?.name ?? content.catalog.monsters[use]?.name;
 
 function leaveOut(setup, names) {
   for (const side of setup.sides) {
@@ -89,16 +102,26 @@ function leaveOut(setup, names) {
 
 function addMember(content, plan, setups, text) {
   const match = /^(?:([^:@]+):)?([a-z0-9-]+)@([A-Z]{1,2}\d+)(?::([a-z0-9-]+))?$/.exec(text);
-  if (!match) throw new Error(`"--add ${text}" isn't clear. Write it like "party:wizard@C7:careful-party".`);
+  if (!match) {
+    // In words, for someone who gets a place, gear and tactics like everyone in a quick fight.
+    const [, sideName, words] = /^(?:([^:@]+):)?([^:@]+)$/.exec(text) ?? [];
+    if (!words) throw new Error(`"--add ${text}" isn't clear. Write it like "enemies:two wolves" or "party:wizard@C7:careful-party".`);
+    for (const setup of setups) joinFight(setup, sideOf(setup, sideName).name, words, content);
+    plan.changes.push({ change: `add ${text}`, say: `with ${words.trim()} added` });
+    return;
+  }
   const [, sideName, use, at, profile] = match;
   for (const setup of setups) {
-    const name = sideName ?? ourSide(setup);
-    const side = setup.sides.find((x) => x.name === name);
-    if (!side) throw new Error(`${setup.name ?? setup.id} has no side called "${name}".`);
-    side.members.push({ use, at, ...(profile ? { profile } : {}) });
+    sideOf(setup, sideName).members.push({ use, at, ...(profile ? { profile } : {}) });
   }
-  const known = content.characters.get(use)?.name ?? content.catalog.monsters[use]?.name ?? use;
+  const known = nameOfUse(content, setups, use) ?? use;
   plan.changes.push({ change: `add ${text}`, say: `with ${known} added` });
+}
+
+function sideOf(setup, name = ourSide(setup)) {
+  const side = setup.sides.find((x) => x.name === name);
+  if (!side) throw new Error(`${setup.name ?? setup.id} has no side called "${name}".`);
+  return side;
 }
 
 /** One change, "what=value". */
@@ -111,7 +134,11 @@ function applySet(content, plan, setups, profiles, text) {
   const done = (say) => plan.changes.push({ change: `${what}=${written}`, say });
 
   if (what === 'map') {
-    for (const setup of setups) setup.map = findNamed(content.maps, written, 'map').id;
+    for (const setup of setups) {
+      setup.map = findNamed(content.maps, written, 'map').id;
+      // The places of a quick fight were chosen for its map.
+      if (isQuick(setup)) for (const { members } of setup.sides) for (const member of members) delete member.at;
+    }
     return done(`on the map ${plainly(written)}`);
   }
   if (isSetting(what)) {
@@ -125,16 +152,25 @@ function applySet(content, plan, setups, profiles, text) {
   const field = dot < 0 ? '' : what.slice(dot + 1);
   const chosen = setups.flatMap((setup) => {
     const ids = idsIn(setup);
-    return setup.sides.flatMap((side) => side.members.filter((m) => [side.name, m.use, ids.get(m)].includes(who)).map((member) => ({ side, member })));
+    const matching = (test) => setup.sides.flatMap((side) => side.members.filter((m) => test(m, side)).map((member) => ({ setup, side, member })));
+    const found = matching((m, side) => [side.name, m.use, ids.get(m)].includes(who));
+    // "Fighter" is every ready-made Fighter, whatever their numbers.
+    return found.length ? found : matching((m) => setup.characters?.[m.use]?.class === who);
   });
   if (!chosen.length) {
     const names = [...new Set(setups.flatMap((setup) => [...setup.sides.map(({ name }) => name), ...idsIn(setup).values()]))];
     throw new Error(`There is nothing called "${who}" to change in ${plan.name}. You can change ${listing(names)}, a setting such as limits.maxRounds, or the map.`);
   }
-  const everyone = [...new Set(chosen.map(({ side, member }) => (side.name === who ? `the ${who}` : content.characters.get(member.use)?.name ?? content.catalog.monsters[member.use]?.name ?? who)))];
+  const everyone = [...new Set(chosen.map(({ side, member }) => (side.name === who ? `the ${who}` : nameOfUse(content, setups, member.use) ?? who)))];
   const whose = listing(everyone);
   const its = whose.endsWith('s') ? `${whose}'` : `${whose}'s`;
 
+  if (HERO_FIELDS.includes(field)) {
+    const heroes = chosen.filter(({ setup, member }) => setup.characters?.[member.use]);
+    if (!heroes.length) throw new Error(`${whose} can't get another ${field}. Only ready-made characters can.`);
+    for (const { setup, member } of heroes) changeHero(setup, member, field, written, content);
+    return done(`with ${['with', 'without'].includes(field) ? `${whose} ${field} ${written}` : `${its} ${field} set to ${written}`}`);
+  }
   if (field === 'profile') {
     const profile = findNamed(profiles, written, 'tactics profile');
     for (const { member } of chosen) member.profile = profile.id;
@@ -142,12 +178,16 @@ function applySet(content, plan, setups, profiles, text) {
   }
   if (field === 'use') {
     // What was carried and the tactics belong to whoever had this place, so the newcomer brings its own.
-    for (const { member } of chosen) {
+    for (const { setup, member } of chosen) {
       member.use = written;
       delete member.carry;
       if (profiles.has(`careful-${written}`)) member.profile = `careful-${written}`;
+      else if (isQuick(setup) && content.catalog.monsters[written]) {
+        member.profile = tacticsOf(content.catalog.monsters[written]);
+        delete member.at; // It may need more room.
+      }
     }
-    return done(`with ${content.characters.get(written)?.name ?? content.catalog.monsters[written]?.name ?? written} in place of ${whose}`);
+    return done(`with ${nameOfUse(content, setups, written) ?? written} in place of ${whose}`);
   }
   if (field === 'at') {
     if (chosen.length > setups.length) throw new Error(`"${who}" is more than one creature, and they can't all start at ${written}.`);
@@ -156,8 +196,9 @@ function applySet(content, plan, setups, profiles, text) {
   }
   if (field.startsWith('carry.')) {
     const item = field.slice(6);
-    for (const { member } of chosen) {
+    for (const { setup, member } of chosen) {
       member.carry = { ...member.carry, [item]: value };
+      rememberItem(setup, member, item, value);
       if (value === 0) delete member.carry[item];
     }
     return done(`with ${whose} carrying ${written} ${plainly(item)}`);
@@ -218,11 +259,14 @@ function tuned(profile, field, value, text) {
     }
     return { ...profile, rules: rules.map((rule) => (rule.if === name || rule.do === name ? { ...rule, on: value } : rule)) };
   }
-  throw new Error(`"${field}" can't be changed. Use profile, use, at, carry.<item>, heal-first, rule.<name>, ${listing([...DIALS, ...PRIORITIES, 'retreat.whenHpBelow'], 'or')}.`);
+  throw new Error(`"${field}" can't be changed. Use profile, use, at, carry.<item>, ${HERO_FIELDS.join(', ')}, heal-first, rule.<name>, ${listing([...DIALS, ...PRIORITIES, 'retreat.whenHpBelow'], 'or')}.`);
 }
 
-/** The content a plan is played with: the saved content, and the plan's own profiles. */
-export const contentFor = (content, plan) => ({ ...content, profiles: new Map(Object.entries(plan.profiles)) });
+/** The content a plan is played with: the saved content, and the plan's own profiles and characters. */
+export const contentFor = (content, plan) => ({
+  ...withCharacters(content, plan.parts.flatMap(({ setup }) => setup ?? [])),
+  profiles: new Map(Object.entries(plan.profiles)),
+});
 
 /** Plays one fight to its end, with the 'fast' tactics or the 'full' ones, which look ahead. */
 export function playFight(setup, content, seed, settings = {}, carried = {}, tactics = 'fast') {

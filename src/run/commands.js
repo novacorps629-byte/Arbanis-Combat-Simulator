@@ -4,9 +4,10 @@
 import { parseArgs } from 'node:util';
 import { readableLog, readableRest } from '../log/readable.js';
 import { compareResults } from './compare.js';
-import { listing } from './names.js';
+import { listing, slug } from './names.js';
 import { askResult } from './query.js';
 import { count, details, headline } from './report.js';
+import { caution, cautions } from './caution.js';
 import { findResult, listResults, readFights } from './results.js';
 
 const text = { type: 'string' };
@@ -18,6 +19,8 @@ const COMMANDS = {
   list: { usage: 'sim list setups', words: [0, 1], options: {}, act: list },
   run: { usage: 'sim run the-crowd --fights 1000 --seed 7', words: [1, 1], options: RUNNING, act: (words, options, at) => run(words, options, at) },
   day: { usage: 'sim day the-long-day --fights 1000', words: [1, 1], options: RUNNING, act: (words, options, at) => run(words, options, at, 'day') },
+  fight: { usage: 'sim fight "four level 5 characters against two trolls"', words: [1, 1], options: { fights: text, seed: text, tactics: text, cores: text, name: text, map: text }, act: fight },
+  change: { usage: 'sim change <saved fight> --set wizard.level=6', words: [1, 1], options: { ...RUNNING, name: undefined, map: text, as: text }, act: change },
   replay: { usage: 'sim replay latest --fight 12', words: [0, 1], options: { fight: text }, act: replay },
   ask: { usage: 'sim ask latest --count hagstone --where changed-result', words: [0, 1], options: { about: text, count: text, where: many, who: text, part: text }, act: ask },
   compare: { usage: 'sim compare <result> <result>', words: [2, 2], options: {}, act: compare },
@@ -27,11 +30,13 @@ export const isCommand = (name) => Object.hasOwn(COMMANDS, name);
 /**
  * @param {string} name
  * @param {string[]} args what was typed after it
- * @param {{ onProgress?: (done: number, all: number) => void }} [how]
+ * @param {{ onProgress?: (done: number, all: number) => void, contentRoot?: string }} [how] `contentRoot` is the
+ *   folder with the content and saved fights, when it isn't this one
  * @returns {Promise<{ sentence: string, lines: string[], data: object, json: boolean }>}
  */
 export async function runCommand(name, args, how = {}) {
-  const { usage, words: [least, most], options, act } = COMMANDS[name];
+  const { usage, words: [least, most], act } = COMMANDS[name];
+  const options = Object.fromEntries(Object.entries(COMMANDS[name].options).filter(([, kind]) => kind));
   let read;
   try {
     read = parseArgs({ args, allowPositionals: true, options: { ...options, json: { type: 'boolean' }, results: text } });
@@ -60,13 +65,13 @@ function whole(value, option, otherwise) {
 }
 
 const named = ({ id, name }) => ({ id, name: name ?? id });
-async function list([what = 'setups'], _, { root }) {
+async function list([what = 'setups'], _, { root, contentRoot }) {
   if (what === 'results') {
     const results = listResults(root).map(({ name, summary }) => ({ id: name, name: headline(summary) }));
     return table(results, 'result');
   }
   const { loadContent } = await import('./content.js');
-  const { catalog, characters, setups, days, profiles, maps, problems } = await loadContent();
+  const { catalog, characters, setups, days, profiles, maps, problems } = await loadContent(contentRoot);
   if (problems.length) throw new Error(`Some content has problems, so it can't be listed. Run "sim check" to see them.`);
   const lists = {
     setups: () => table([...[...setups.values()].map(named), ...[...days.values()].map((day) => ({ ...named(day), about: 'a day' }))], 'saved fight', 'saved fights and days'),
@@ -90,7 +95,76 @@ function table(entries, one, several) {
   };
 }
 
-async function run([said], options, { root, onProgress }, kind) {
+async function readContent(contentRoot) {
+  const { loadContent } = await import('./content.js');
+  const content = await loadContent(contentRoot);
+  if (content.problems.length) throw new Error(`Some content has problems, so nothing was run. Run "sim check" to see them.`);
+  return content;
+}
+
+/** Makes a fight from a request, saves it and plays it. */
+async function fight([said], options, how) {
+  const { makeFight, choices, saveFile, HOME } = await import('./quick.js');
+  const { preparePlan } = await import('./fight.js');
+  const content = await readContent(how.contentRoot);
+  const { setup, filled, isNew } = makeFight(said, content, options);
+  content.setups.set(setup.id, setup);
+  preparePlan(content, setup.id); // Refuses a fight that can't be played, before it is saved.
+  if (isNew) saveFile(how.contentRoot ?? HOME, 'setups', setup);
+  const chosen = [...filled, ...choices(setup, content)];
+  return playSaved(setup, chosen, isNew ? `Saved in setups/${setup.id}.json.` : `This fight was saved already, in setups/${setup.id}.json.`, options, how);
+}
+
+/** Changes a saved fight for good, or a copy of it, and plays it. */
+async function change([said], { as, map, ...options }, how) {
+  const { choices, isQuick, nameOf, saveFile, withCharacters, HOME } = await import('./quick.js');
+  const { preparePlan } = await import('./fight.js');
+  const content = await readContent(how.contentRoot);
+  const { set = [], add, without } = options;
+  const plan = preparePlan(content, said, { kind: 'fight', set: [...(map ? [`map=${map}`] : []), ...set], add, without });
+  if (!plan.changes.length) throw new Error('Say what to change, such as "--set wizard.level=6", "--add enemies:troll", "--without troll-2" or "--map stone-yard".');
+  const [{ setup }] = plan.parts;
+  if (!isQuick(content.setups.get(setup.id)) && !as) {
+    throw new Error(`${plan.name} wasn't made from a request, so it stays as it is. Add "--as" and a new name to save the changed fight beside it, or use "sim run" with the same changes for one time.`);
+  }
+  for (const [name, value] of Object.entries(plan.settings)) {
+    if (name === 'limits.maxRounds') setup.limits = { ...setup.limits, maxRounds: value };
+    else if (name === 'attackDowned') setup.options = { ...setup.options, attackDowned: value };
+    else throw new Error(`"${name}" can't be saved in a fight. Use it with "sim run ${setup.id} --set ${name}=${value}".`);
+  }
+  if (as) {
+    setup.id = slug(as);
+    if (!setup.id) throw new Error(`"${as}" isn't a name that a fight can be saved under.`);
+    if (content.setups.has(setup.id) || content.days.has(setup.id)) throw new Error(`There is already a saved fight called "${setup.id}". Take another name.`);
+    delete setup.sayAs;
+  }
+  // A name that says who is in it has to stay true.
+  const old = content.setups.get(plan.id);
+  if (as) setup.name = as;
+  else if (old.name === nameOf(old, content)) setup.name = nameOf(setup, content);
+  for (const [id, profile] of Object.entries(plan.profiles)) {
+    if (profile && !content.profiles.has(id)) {
+      saveFile(how.contentRoot ?? HOME, 'profiles', profile);
+      content.profiles.set(id, profile);
+    }
+  }
+  saveFile(how.contentRoot ?? HOME, 'setups', setup, { isChange: !as });
+  const chosen = [`Changed: ${plan.changes.map((x) => x.change).join(', ')}.`, ...choices(setup, withCharacters(content, [setup]))];
+  return playSaved(setup, chosen, `Saved in setups/${setup.id}.json.`, options, how);
+}
+
+async function playSaved(setup, chosen, saved, { fights, seed, tactics, cores }, how) {
+  const next = `Change anything with: sim change ${setup.id} --set wizard.level=6`.replace('wizard', Object.keys(setup.characters ?? {})[0] ?? 'wizard');
+  const about = [saved, ...chosen, setup.characters ? next : `Change anything with: sim change ${setup.id} --add enemies:troll`];
+  if (fights === '0') return { sentence: `The fight is saved: ${setup.name}.`, lines: about, data: { setup: setup.id, chosen } };
+  const { sentence, lines, data } = await run([setup.id], { fights, seed, tactics, cores }, how, 'fight');
+  return { sentence, lines: [...lines, '', ...about], data: { setup: setup.id, chosen, ...data } };
+}
+
+/** A sentence, and after it what everyone should know about a quick fight. */
+const withCaution = (sentence, plan) => [sentence, caution(plan)].filter(Boolean).join(' ');
+
+async function run([said], options, { root, onProgress, contentRoot }, kind) {
   const fights = whole(options.fights, 'fights', 100);
   const cores = whole(options.cores, 'cores');
   const { seed: given = '1' } = options;
@@ -98,18 +172,17 @@ async function run([said], options, { root, onProgress }, kind) {
   const { tactics } = options;
   if (tactics !== undefined && !['fast', 'full'].includes(tactics)) throw new Error(`"--tactics ${tactics}" has to be fast or full. The full ones look ahead.`);
   if (options.name !== undefined && !/^[a-z0-9][a-z0-9-]*$/.test(options.name)) throw new Error(`"--name ${options.name}" has to be small letters, digits and hyphens.`);
-  const [{ loadContent }, { preparePlan }, { runBatch }] = await Promise.all([import('./content.js'), import('./fight.js'), import('./batch.js')]);
-  const content = await loadContent();
-  if (content.problems.length) throw new Error(`Some content has problems, so nothing was run. Run "sim check" to see them.`);
+  const [{ preparePlan }, { runBatch }, content] = await Promise.all([import('./fight.js'), import('./batch.js'), readContent(contentRoot)]);
   const plan = preparePlan(content, said, { ...options, kind });
   const { name, folder, summary, seconds, cores: used } = await runBatch(plan, {
-    fights, seed, tactics, cores, root, name: options.name, onProgress: onProgress && ((done) => onProgress(done, fights)),
+    fights, seed, tactics, cores, root, contentRoot, name: options.name, onProgress: onProgress && ((done) => onProgress(done, fights)),
   });
   const each = plan.kind === 'day' ? 'day' : 'fight';
   return {
-    sentence: headline(summary),
+    sentence: withCaution(headline(summary), plan),
     lines: [
       ...details(summary, name),
+      ...cautions(plan),
       `Read a ${each} with: sim replay ${name} --fight 1`,
       `It took ${Number(seconds.toFixed(1))} seconds on ${count(used, 'core')}.`,
     ],
@@ -130,7 +203,7 @@ async function replay([said], options, { root }) {
     const end = parts.at(-1).findLast(({ type }) => type === 'end');
     const party = end?.winner === result.summary.side;
     return {
-      sentence: `This is ${each} ${wanted} of ${fights} of ${plan.name}, which the party ${party ? 'won' : "didn't win"}.`,
+      sentence: withCaution(`This is ${each} ${wanted} of ${fights} of ${plan.name}, which the party ${party ? 'won' : "didn't win"}.`, plan),
       lines: [`From ${result.name}, seed ${seed}.${plan.changes.length ? ` Changes: ${plan.changes.map(({ change }) => change).join(', ')}.` : ''}`, '', ...logs.join('\n').trimEnd().split('\n')],
       data: { result: result.name, fight, parts },
     };
@@ -140,10 +213,16 @@ async function replay([said], options, { root }) {
 
 async function ask([said], { part, ...options }, { root }) {
   const { sentence, lines, data, ...rest } = await askResult(said, { ...options, part: whole(part, 'part'), root });
-  return { sentence, lines, data: { ...rest, ...data, details: lines } };
+  const { plan } = findResult(said, root).summary;
+  const all = [...lines, ...cautions(plan)];
+  return { sentence: withCaution(sentence, plan), lines: all, data: { ...rest, ...data, details: all } };
 }
 
 async function compare([first, second], _, { root }) {
   const { sentence, lines, ...data } = compareResults(first, second, root);
-  return { sentence, lines, data: { ...data, details: lines } };
+  // One caution is enough for two: the one that has more to say.
+  const plans = [first, second].map((name) => findResult(name, root).summary.plan).filter(({ quick }) => quick);
+  const [worst] = plans.sort((a, b) => b.quick.unfinished.missing.length - a.quick.unfinished.missing.length);
+  const all = [...lines, ...(worst ? cautions(worst) : [])];
+  return { sentence: worst ? withCaution(sentence, worst) : sentence, lines: all, data: { ...data, details: all } };
 }

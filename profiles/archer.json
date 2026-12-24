@@ -1,0 +1,20 @@
+{
+  "id": "archer",
+  "name": "Archer",
+  "type": "profile",
+  "source": "the simulator",
+  "sayAs": ["archer", "archers"],
+  "priorities": { "control": 2, "protect": 3, "heal": 3, "survive": 4, "kill": 5 },
+  "focusFire": 0.7,
+  "target": ["most-dangerous"],
+  "aggression": 0.3,
+  "preferredRange": [25, 80],
+  "retreat": { "whenHpBelow": 0, "whenLeaderFalls": false },
+  "spending": 0.7,
+  "teamwork": 0.8,
+  "cunning": 0.8,
+  "rules": [
+    { "if": "ally-down", "do": "heal", "strength": "always", "on": true },
+    { "if": "first-round", "do": "hunters-mark", "strength": "always", "on": true }
+  ]
+}

@@ -1,0 +1,232 @@
+barbarian 1 Rage
+barbarian 1 Unarmored Defense
+barbarian 1 Weapon Mastery
+barbarian 2 Danger Sense
+barbarian 2 Reckless Attack
+barbarian 3 Barbarian Subclass
+barbarian 3 Primal Knowledge
+barbarian 4 Ability Score Improvement
+barbarian 5 Extra Attack
+barbarian 5 Fast Movement
+barbarian 7 Feral Instinct
+barbarian 7 Instinctive Pounce
+barbarian 9 Brutal Strike
+barbarian 11 Relentless Rage
+barbarian 13 Improved Brutal Strike
+barbarian 15 Persistent Rage
+barbarian 17 Improved Brutal Strike
+barbarian 18 Indomitable Might
+barbarian 19 Epic Boon
+barbarian 20 Primal Champion
+path-of-the-berserker 3 Frenzy
+path-of-the-berserker 6 Mindless Rage
+path-of-the-berserker 10 Retaliation
+path-of-the-berserker 14 Intimidating Presence
+bard 1 Bardic Inspiration
+bard 1 Spellcasting
+bard 2 Expertise
+bard 2 Jack of All Trades
+bard 3 Bard Subclass
+bard 4 Ability Score Improvement
+bard 5 Font of Inspiration
+bard 7 Countercharm
+bard 10 Magical Secrets
+bard 18 Superior Inspiration
+bard 19 Epic Boon
+bard 20 Words of Creation
+college-of-lore 3 Bonus Proficiencies
+college-of-lore 3 Cutting Words
+college-of-lore 6 Magical Discoveries
+college-of-lore 14 Peerless Skill
+cleric 1 Spellcasting
+cleric 1 Divine Order
+cleric 2 Channel Divinity
+cleric 3 Cleric Subclass
+cleric 4 Ability Score Improvement
+cleric 5 Sear Undead
+cleric 7 Blessed Strikes
+cleric 10 Divine Intervention
+cleric 14 Improved Blessed Strikes
+cleric 19 Epic Boon
+cleric 20 Greater Divine Intervention
+life-domain 3 Disciple of Life
+life-domain 3 Life Domain Spells
+life-domain 3 Preserve Life
+life-domain 6 Blessed Healer
+life-domain 17 Supreme Healing
+druid 1 Spellcasting
+druid 1 Druidic
+druid 1 Primal Order
+druid 2 Wild Shape
+druid 2 Wild Companion
+druid 3 Druid Subclass
+druid 4 Ability Score Improvement
+druid 5 Wild Resurgence
+druid 7 Elemental Fury
+druid 15 Improved Elemental Fury
+druid 18 Beast Spells
+druid 19 Epic Boon
+druid 20 Archdruid
+circle-of-the-land 3 Circle of the Land Spells
+circle-of-the-land 3 Land's Aid
+circle-of-the-land 6 Natural Recovery
+circle-of-the-land 10 Nature's Ward
+circle-of-the-land 14 Nature's Sanctuary
+fighter 1 Fighting Style
+fighter 1 Second Wind
+fighter 1 Weapon Mastery
+fighter 2 Action Surge
+fighter 2 Tactical Mind
+fighter 3 Fighter Subclass
+fighter 4 Ability Score Improvement
+fighter 5 Extra Attack
+fighter 5 Tactical Shift
+fighter 9 Indomitable
+fighter 9 Tactical Master
+fighter 11 Two Extra Attacks
+fighter 13 Studied Attacks
+fighter 19 Epic Boon
+fighter 20 Three Extra Attacks
+champion 3 Improved Critical
+champion 3 Remarkable Athlete
+champion 7 Additional Fighting Style
+champion 10 Heroic Warrior
+champion 15 Superior Critical
+champion 18 Survivor
+monk 1 Martial Arts
+monk 1 Unarmored Defense
+monk 2 Monk's Focus
+monk 2 Unarmored Movement
+monk 2 Uncanny Metabolism
+monk 3 Deflect Attacks
+monk 3 Monk Subclass
+monk 4 Ability Score Improvement
+monk 4 Slow Fall
+monk 5 Extra Attack
+monk 5 Stunning Strike
+monk 6 Empowered Strikes
+monk 7 Evasion
+monk 9 Acrobatic Movement
+monk 10 Heightened Focus
+monk 10 Self-Restoration
+monk 13 Deflect Energy
+monk 14 Disciplined Survivor
+monk 15 Perfect Focus
+monk 18 Superior Defense
+monk 19 Epic Boon
+monk 20 Body and Mind
+warrior-of-the-open-hand 3 Open Hand Technique
+warrior-of-the-open-hand 6 Wholeness of Body
+warrior-of-the-open-hand 11 Fleet Step
+warrior-of-the-open-hand 17 Quivering Palm
+paladin 1 Lay On Hands
+paladin 1 Spellcasting
+paladin 1 Weapon Mastery
+paladin 2 Fighting Style
+paladin 2 Paladin's Smite
+paladin 3 Channel Divinity
+paladin 3 Paladin Subclass
+paladin 4 Ability Score Improvement
+paladin 5 Extra Attack
+paladin 5 Faithful Steed
+paladin 6 Aura of Protection
+paladin 9 Abjure Foes
+paladin 10 Aura of Courage
+paladin 11 Radiant Strikes
+paladin 14 Restoring Touch
+paladin 18 Aura Expansion
+paladin 19 Epic Boon
+oath-of-devotion 3 Oath of Devotion Spells
+oath-of-devotion 3 Sacred Weapon
+oath-of-devotion 7 Aura of Devotion
+oath-of-devotion 15 Smite of Protection
+oath-of-devotion 20 Holy Nimbus
+ranger 1 Spellcasting
+ranger 1 Favored Enemy
+ranger 1 Weapon Mastery
+ranger 2 Deft Explorer
+ranger 2 Fighting Style
+ranger 3 Ranger Subclass
+ranger 4 Ability Score Improvement
+ranger 5 Extra Attack
+ranger 6 Roving
+ranger 9 Expertise
+ranger 10 Tireless
+ranger 13 Relentless Hunter
+ranger 14 Nature's Veil
+ranger 17 Precise Hunter
+ranger 18 Feral Senses
+ranger 19 Epic Boon
+ranger 20 Foe Slayer
+hunter 3 Hunter's Lore
+hunter 3 Hunter's Prey
+hunter 7 Defensive Tactics
+hunter 11 Superior Hunter's Prey
+hunter 15 Superior Hunter's Defense
+rogue 1 Expertise
+rogue 1 Sneak Attack
+rogue 1 Thieves' Cant
+rogue 1 Weapon Mastery
+rogue 2 Cunning Action
+rogue 3 Rogue Subclass
+rogue 3 Steady Aim
+rogue 4 Ability Score Improvement
+rogue 5 Cunning Strike
+rogue 5 Uncanny Dodge
+rogue 7 Evasion
+rogue 7 Reliable Talent
+rogue 11 Improved Cunning Strike
+rogue 14 Devious Strikes
+rogue 15 Slippery Mind
+rogue 18 Elusive
+rogue 19 Epic Boon
+rogue 20 Stroke of Luck
+thief 3 Fast Hands
+thief 3 Second-Story Work
+thief 9 Supreme Sneak
+thief 13 Use Magic Device
+thief 17 Thief's Reflexes
+sorcerer 1 Spellcasting
+sorcerer 1 Innate Sorcery
+sorcerer 2 Font of Magic
+sorcerer 2 Metamagic
+sorcerer 3 Sorcerer Subclass
+sorcerer 4 Ability Score Improvement
+sorcerer 5 Sorcerous Restoration
+sorcerer 7 Sorcery Incarnate
+sorcerer 19 Epic Boon
+sorcerer 20 Arcane Apotheosis
+draconic-sorcery 3 Draconic Resilience
+draconic-sorcery 3 Draconic Spells
+draconic-sorcery 6 Elemental Affinity
+draconic-sorcery 14 Dragon Wings
+draconic-sorcery 18 Dragon Companion
+warlock 1 Eldritch Invocations
+warlock 1 Pact Magic
+warlock 2 Magical Cunning
+warlock 3 Warlock Subclass
+warlock 4 Ability Score Improvement
+warlock 9 Contact Patron
+warlock 11 Mystic Arcanum
+warlock 19 Epic Boon
+warlock 20 Eldritch Master
+fiend-patron 3 Dark One's Blessing
+fiend-patron 3 Fiend Spells
+fiend-patron 6 Dark One's Own Luck
+fiend-patron 10 Fiendish Resilience
+fiend-patron 14 Hurl Through Hell
+wizard 1 Spellcasting
+wizard 1 Ritual Adept
+wizard 1 Arcane Recovery
+wizard 2 Scholar
+wizard 3 Wizard Subclass
+wizard 4 Ability Score Improvement
+wizard 5 Memorize Spell
+wizard 18 Spell Mastery
+wizard 19 Epic Boon
+wizard 20 Signature Spells
+evoker 3 Evocation Savant
+evoker 3 Potent Cantrip
+evoker 6 Sculpt Spells
+evoker 10 Empowered Evocation
+evoker 14 Overchannel

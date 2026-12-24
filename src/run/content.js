@@ -1,7 +1,7 @@
 // Reads every content file and checks it. Creatures, spells and classes are in the engine's
 // formats, one entry per file; maps, setups and profiles are in ours (formats.js).
 //
-//   content/srd/       corrections to the engine's SRD data
+//   content/srd/       corrections to the engine's SRD data, and coverage.json (coverage.js)
 //   content/arbanis/   Allen's material
 //     pack.json                   the pack's id, version and source
 //     patches.json                small changes to entries that are loaded earlier
@@ -19,6 +19,7 @@ import { checkDay, checkMap, checkProfile, checkSetup, ID, show } from './format
 
 const HOME = fileURLToPath(new URL('../../', import.meta.url));
 const PACKS = ['srd', 'arbanis'];
+export const COVERAGE_FILE = 'content/srd/coverage.json';
 const SRD_FILE = 'engine/content/srd-5.2.1';
 
 /** The rules engine. Our own copy has to be built once before it can be used. */
@@ -129,6 +130,8 @@ export async function loadContent(root = HOME) {
           for (const message of plainIssues(engine.PatchSchema, patch)) report(file, `Change ${i + 1}: ${message}`);
         });
         pack.patches = data;
+      } else if (file === COVERAGE_FILE) {
+        continue; // Not rules, but the list of what works. "sim coverage" reads and checks it.
       } else {
         report(file, "The simulator doesn't read this. A pack holds pack.json, patches.json and folders such as monsters and spells.");
       }

@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync, existsSync, copyFileSync } from 'node:fs';
 import { basename, extname, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { check, describe } from '../src/run/check.js';
+import { coverage, describeCoverage } from '../src/run/coverage.js';
 import { isCommand, runCommand } from '../src/run/commands.js';
 import { fromUvtt, fromPicture } from '../src/run/import-map.js';
 
@@ -67,6 +68,7 @@ node bin/sim.js ask latest             what can be asked about a result
 node bin/sim.js ask latest --count second-wind --where changed-result
 node bin/sim.js compare <result> <result>
 node bin/sim.js check                  check every content file
+node bin/sim.js coverage               list which class features and spells work so far
 node bin/sim.js import-map <file> --name old-barn
                                        bring in a virtual tabletop map, or a picture
                                        (--size 30x20 or --pixels-per-square 102.4)
@@ -83,6 +85,15 @@ Every command first says one sentence that can be read aloud. Add --json for the
   try {
     const result = await check(folder);
     console.log(options.includes('--json') ? JSON.stringify(result, null, 2) : describe(result));
+    if (!result.ok) process.exitCode = 1;
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
+} else if (command === 'coverage') {
+  try {
+    const result = await coverage();
+    console.log(process.argv.includes('--json') ? JSON.stringify(result, null, 2) : describeCoverage(result));
     if (!result.ok) process.exitCode = 1;
   } catch (error) {
     console.error(error.message);

@@ -12,10 +12,12 @@
 
 import { legalOptions, observe, whoDecides, whyNot } from '../rules/fight.js';
 import { distance, parseSquare } from '../core/grid.js';
+import { coverFrom } from '../core/sight.js';
 import { fullProfile } from './profile.js';
+import { martialSteps } from './martial.js';
 import { answerFor } from './react.js';
 import { inOrder, playForward } from './ahead.js';
-import { extrasOf, feetOut, goalOf, likedRange, placesOf, placeWorth, plansFor, turnsFor, usesOf, wayHarm, waysOut } from './options.js';
+import { bestFrom, extrasOf, feetOut, goalOf, likedRange, placesOf, placeWorth, plansFor, turnsFor, usesOf, wayHarm, waysOut } from './options.js';
 import { dangerAt, harm, lookAt, price, ruleWorth, worth, worthOn } from './score.js';
 
 /** Below this, something isn't worth doing. */
@@ -52,7 +54,7 @@ export function decide(state, profiles, tactics = 'fast') {
 function takeTurn(state, scene, ahead) {
   const { me, profile } = scene;
   const end = { id: 'end-turn', who: me.id, kind: 'end-turn', cost: 'none', label: 'End the turn', action: { type: 'next_turn' } };
-  if (!scene.view.can.length && !me.speed) return end;
+  if (!scene.view.can.length && !me.speed && !me.raging) return end;
   // Every step it could take now, with what it is worth.
   const steps = [];
   const add = (value, option, why) => {
@@ -61,6 +63,8 @@ function takeTurn(state, scene, ahead) {
   const acted = me.used.action && !me.attacksLeft;
   const mayAct = !me.used.action;
   const { bonusAction } = me.used;
+  // Supreme Sneak needs everyone to look past Three-Quarters Cover or more.
+  if (me.isHidden) scene.tucked = scene.standing.every((x) => ['three-quarters', 'total'].includes(coverFrom(scene.grid, x.space, me.space).degree));
 
   const fleeing = flees(scene);
   const out = fleeing ? waysOut(scene) : [];
@@ -99,8 +103,9 @@ function takeTurn(state, scene, ahead) {
   for (const slot of ['free', 'bonus', 'main']) {
     // Every use it has from here, not only the best, so that the next best can be tried.
     for (const use of uses.filter((u) => u.slot === slot)) {
-      for (const target of use.targets) {
-        const one = plansFor(scene, [{ ...use, targets: [target] }], [places[0]], () => 0).here.does[slot];
+      const { everyone } = use.entry.does;
+      for (const target of everyone ? use.targets.slice(0, 1) : use.targets) {
+        const one = plansFor(scene, [everyone ? use : { ...use, targets: [target] }], [places[0]], () => 0).here.does[slot];
         if (!one) continue;
         const planned = here.does[slot]?.use === use && here.does[slot].target.x === target.x;
         const whole = planned ? here.does[slot] : one;
@@ -124,6 +129,11 @@ function takeTurn(state, scene, ahead) {
     if (gain > LITTLE) add(patient ? Math.min(gain, first / 2) : gain + first, best.place.move, `${describe(best)}`);
   }
 
+  // Someone has hidden, and there is nobody else to strike: it looks for them (page 183).
+  if (mayAct && !runs && mainBest <= LITTLE) {
+    const option = others.find(({ action }) => action.type === 'search');
+    if (option) add((scene.standing.length ? 0.06 : 0.25) * worth(me) + LITTLE, option, 'to find who is hiding');
+  }
   // Misty Step: a better place without walking there, or without being struck at on the way.
   const step = others.find(({ action, choose }) => action.type === 'cast' && choose?.to?.squares);
   if (step && scene.standing.length && !runs) {
@@ -151,13 +161,14 @@ function takeTurn(state, scene, ahead) {
       const option = others.find(({ action, cost: c }) => action.type === 'disengage' && (cost === 'main' ? c === 'action' : c === 'bonus_action'));
       if (option) add(gain, option, 'to get away safely');
     };
-    if (!bonusAction && (acted || !reached)) away('bonus');
+    // The options say whether there is a Bonus Action left: the Monk's Fleet Step comes on top of one.
+    if (acted || !reached) away('bonus');
     if (mayAct && !reached) away('main');
     // Going further, when there is nothing to do where it can get to.
     const wantsMore = runs || (goal && !reached && feetWanted(scene, goal, range) > 0);
     const spent = me.moved > 0 || !moves.length;
     for (const cost of ['bonus_action', 'action']) {
-      if (!wantsMore || !spent || (cost === 'action' ? !mayAct || reached : bonusAction)) continue;
+      if (!wantsMore || !spent || (cost === 'action' && (!mayAct || reached))) continue;
       const option = others.find((o) => o.action.type === 'dash' && o.cost === cost);
       if (option) add((worth(me) / 12) * (runs ? 3 : 0.4 + profile.aggression) + 0.2, option, runs ? 'to run away' : `to reach ${goal.name}`);
     }
@@ -181,8 +192,20 @@ function takeTurn(state, scene, ahead) {
     for (const entry of scene.view.can) {
       if (!entry.does.grants || entry.cost !== 'bonus_action' || bonusAction || runs) continue;
       const option = others.find(({ id }) => id === entry.id);
-      const extra = bestStrike(scene, places.slice(0, 1));
+      const extra = bestStrike(scene, places.slice(0, 1), entry.does.grants);
       if (option && extra > 0) add(extra - price(scene, entry.does) + ruleWorth(scene, entry, null), option, 'to attack once more');
+    }
+  }
+
+  if (!runs) {
+    const attacksOnly = uses.filter(({ entry, slot }) => entry.kind === 'attack' && slot === 'main');
+    const strikes = (how) => {
+      const mine = { ...me, ...how };
+      return bestFrom({ ...scene, me: mine, friends: scene.friends.map((y) => (y === me ? mine : y)) }, attacksOnly, me.space, true).main?.value ?? 0;
+    };
+    const top = Math.max(0, best.value, ...steps.map(({ value }) => value), ...compared.map(({ value }) => value));
+    for (const { first, value, option, why } of martialSteps(scene, { options: others, strikes, elsewhere: best.value, stay: here.stand, acted, reached: mainHere > LITTLE })) {
+      add(first && value > LITTLE ? top + value : value, option, why);
     }
   }
 
@@ -265,9 +288,11 @@ function optionOf({ use, target, targets, area }) {
   }
   const action = { ...entry.action, ...target.change };
   const { id: aimedAt, name } = target.x;
-  const aimed = !area && entry.aim !== 'self';
+  const aimed = !area && entry.aim !== 'self' && !entry.does.everyone;
   if (['spell', 'ability'].includes(entry.kind)) action.targets = aimed ? targets : [];
   else if (aimed) action.target = aimedAt;
+  // Everyone in reach at once, as with Intimidating Presence.
+  if (entry.does.everyone) Object.assign(action, { target: targets[0], targets });
   if (area) action.area = area;
   return {
     id: aimed ? `${entry.id}:${aimedAt}` : entry.id,
@@ -279,13 +304,17 @@ function optionOf({ use, target, targets, area }) {
   };
 }
 
+/** What can be left off an attack, the least important first. */
+const EXTRAS = [['cunning', 'technique', 'mastery'], ['brutal'], ['two_handed'], ['force_damage'], ['riders']];
+
 /** The option if it can be taken, without the extras if those are what is refused, or null. */
 function allowed(state, option) {
   if (option.kind === 'move' && option.to) return option; // the list of moves is never a guess
   if (!whyNot(state, option).length) return option;
-  const { riders, two_handed: twoHanded, ...plain } = option.action;
-  if (!riders && !twoHanded) return null;
-  for (const action of [{ ...plain, ...(riders ? { riders } : {}) }, plain]) {
+  let action = { ...option.action };
+  for (const extras of EXTRAS) {
+    if (!extras.some((name) => name in action)) continue;
+    action = Object.fromEntries(Object.entries(action).filter(([name]) => !extras.includes(name)));
     if (!whyNot(state, { ...option, action }).length) return { ...option, action };
   }
   return null;
@@ -317,15 +346,16 @@ function shortest(moves) {
 
 const feetWanted = (scene, goal, range) => distance(scene.grid, scene.me.space, goal.space) - range[1];
 
-/** The best attack it could still make this turn, had it another action. */
-function bestStrike(scene, places) {
+/** The best attack it could still make this turn, had it another action, or what a feature gives. */
+function bestStrike(scene, places, { attack = '*', count = scene.me.attacksPerAction } = {}) {
   const { me } = scene;
   let best = 0;
   for (const s of me.strikes) {
+    if (attack !== '*' && s.name !== attack) continue;
     const does = { roll: 'attack', bonus: s.bonus, critical: 20, melee: s.melee, damage: { dice: s.damage, flat: 0, types: [] } };
     const reach = s.melee ? s.reach : s.range;
     for (const x of scene.standing) {
-      if (places.some(({ space }) => distance(scene.grid, space, x.space) <= reach)) best = Math.max(best, worthOn(scene, does, x, { attacks: me.attacksPerAction }));
+      if (places.some(({ space }) => distance(scene.grid, space, x.space) <= reach)) best = Math.max(best, worthOn(scene, does, x, { attacks: count }));
     }
   }
   return best;

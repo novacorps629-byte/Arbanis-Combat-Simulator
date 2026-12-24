@@ -87,8 +87,8 @@ export interface CallerGrid {
     size: number,
     mover: { difficult: boolean; times: number } & Way,
   ): number;
-  /** Whether ground between two squares is too high to be pushed over. */
-  pushBlocked?(from: AirPoint, to: AirPoint, size: number): boolean;
+  /** Whether ground between two squares is too high to be pushed over, or pulled. */
+  pushBlocked?(from: AirPoint, to: AirPoint, size: number, way?: "push" | "pull"): boolean;
   /** Feet the ground falls away between two squares, for someone moved without climbing down. */
   drop?(from: GridPoint, to: GridPoint, size: number): number;
   /** Whether any of a space is Difficult Terrain, for someone who lands there. */
@@ -109,6 +109,8 @@ export interface CallerGrid {
     placement: AreaPlacement,
     walls: readonly Wall[],
   ): { squares: AreaSquares; from: GridPoint };
+  /** The brightest light in any square of a space (our addition; Boon of the Night Spirit). */
+  light?(at: GridPoint, size: number): "bright" | "dim" | "dark";
   look(
     viewer: GridSpace,
     senses: Senses,

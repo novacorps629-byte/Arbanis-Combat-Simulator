@@ -18,8 +18,9 @@ import { findWays } from '../core/path.js';
 import { spaceForSize, squareName } from '../core/grid.js';
 import { addReaction, addTask, ask, doNext, wouldAsk } from './moments.js';
 import { around, context, engineCheck, follow, isDown, memberOf, monsterOf, RefusedOption, viewOf } from './fight.js';
-import { canReact, canSee, isCharmedBy } from './senses.js';
+import { canReact, canSee, isCharmedBy, isHiddenFrom, mayStrikeAway } from './senses.js';
 import { holdsWeapon } from './hands.js';
+import { always } from './more-options.js';
 
 const placeOf = ({ position, altitude }) => ({ ...position, ...(altitude ? { altitude } : {}) });
 const samePlace = (a, b) => a.x === b.x && a.y === b.y && (a.altitude ?? 0) === (b.altitude ?? 0);
@@ -56,6 +57,12 @@ export function reachOf(state, id) {
   return Math.max(5, ...melee.map(({ reach }) => reach ?? 5));
 }
 
+/** The reaches that someone can leave: the longest, or with the setting `opportunity.reach` each. */
+function reachesOf(state, id) {
+  const longest = reachOf(state, id);
+  return state.settings['opportunity.reach'] === 'each' && longest > 5 ? [longest, 5] : [longest];
+}
+
 /** Whether a creature's own movement provokes: not after Disengage, nor with Agile or Flyby. */
 function provokes(state, id, flies) {
   const c = memberOf(state, id);
@@ -76,7 +83,7 @@ function opportunities(state, who, moment) {
   const me = memberOf(state, who);
   // Whoever moved may be down already, by the Opportunity Attack of someone asked earlier.
   if (me.side === memberOf(state, mover).side || [me, memberOf(state, mover)].some((c) => isDown(state, c)) || !canReact(state, who) || isCharmedBy(state, who, mover)) return [];
-  if (!provokes(state, mover, moment.flies) || crosses(state, who, moment, reachOf(state, who)) !== 'out') return [];
+  if (!provokes(state, mover, moment.flies) || !reachesOf(state, who).some((reach) => crosses(state, who, moment, reach) === 'out')) return [];
   // "Right before it leaves your reach": everything is measured from the square it is leaving.
   const there = withPlace(state, mover, from);
   if (!canSee(there, who, mover)) return [];
@@ -87,7 +94,7 @@ function opportunities(state, who, moment) {
   const choices = [
     ...[...new Set(attacks.map((line) => line.name))].map((attack) => ({
       id: attack, label: `Opportunity Attack: ${attack} at ${name}`,
-      action: { type: 'attack', id: who, attack, target: mover, opportunity: true },
+      action: { type: 'attack', id: who, attack, target: mover, opportunity: true, ...always(state, who, attack) },
     })),
     ...(feet > 5 ? [] : UNARMED).filter(({ action }) => holdsWeapon(state, who, { ...action, opportunity: true })).map(({ id, label, action }) => ({
       id, label: `Opportunity Attack: ${label} ${name}`,
@@ -96,8 +103,7 @@ function opportunities(state, who, moment) {
   ];
   // The engine leaves an Unarmed Strike's Reaction to us, so what forbids an Opportunity Attack
   // with a weapon is looked for here too.
-  const kept = state.encounter.marks.some(({ kind, on }) => on === who && ['staggered', 'no_opportunity_attacks'].includes(kind));
-  return kept ? [] : choices.filter(({ action }) => engineCheck(there, action).length === 0);
+  return !mayStrikeAway(state, who) ? [] : choices.filter(({ action }) => engineCheck(there, action).length === 0);
 }
 
 addReaction({
@@ -159,7 +165,13 @@ addTask('move', (work, { kind, id, from, path, came, asked, prone, apart, drags 
   const land = () => {
     if (memberOf(state, id)?.leap?.from && !memberOf(state, id).leap.up) work.act({ type: 'land', id });
   };
-  if (!path.length) return;
+  if (!path.length) {
+    // Something on the last stretch stopped it, such as falling Prone in Grease.
+    if (c?.position && !isDown(state, c) && !samePlace(placeOf(c), from) && !c.leap?.from) {
+      work.events.push({ type: 'stopped', who: id, at: squareName(c.position), short: squareName(from) });
+    }
+    return;
+  }
   if (isDown(state, c) || !c.position) {
     land();
     return;
@@ -203,6 +215,10 @@ addTask('move', (work, { kind, id, from, path, came, asked, prone, apart, drags 
 /** How high above the ground the options go. A path given by hand can go higher. */
 const HEIGHTS = [0, 5, 10];
 
+/** Someone Dazed "can do only one of the following: move or take an action or a Bonus Action" (page 63). */
+const hasChosen = ({ encounter }, { id, used }) => (used.action || used.bonus_action)
+  && encounter.marks.some(({ kind, on, ends }) => kind === 'dazed' && on === id && !ends?.skip_current);
+
 /**
  * Every place a creature can move to, with the safest way there. When a cheaper way is more
  * dangerous, that is an option too. Danger is leaving the reach of an enemy that would get an
@@ -216,6 +232,7 @@ const HEIGHTS = [0, 5, 10];
 export function moveOptions(state, me, extra = null, { apart = false, drags } = {}) {
   const ctx = context(state);
   if (me.leap?.up) return [];
+  if (extra === null && !apart && hasChosen(state, me)) return [];
   const mover = engine.moverOf(state.encounter, ctx, me, { ...(extra === null && !apart ? {} : { extra: 0 }), ...(drags ? { drags } : {}) });
   const spent = apart ? 0 : extra === null ? mover.spent : mover.budgets.walk - extra;
   const speeds = Object.values(mover.budgets).filter((feet) => feet > spent);
@@ -235,13 +252,14 @@ export function moveOptions(state, me, extra = null, { apart = false, drags } = 
   };
   const spaceAt = memory((at) => spaceOf(state, me.id, at));
   const threats = extra !== null ? [] : state.encounter.combatants
-    .filter((x) => x.side !== me.side && !drags?.includes(x.id) && x.hidden === null && x.position && !isDown(state, x) && canReact(state, x.id))
+    .filter((x) => x.side !== me.side && !drags?.includes(x.id) && x.position && !isHiddenFrom(state, me.id, x.id) && !isDown(state, x) && canReact(state, x.id) && mayStrikeAway(state, x.id) && !isCharmedBy(state, x.id, me.id))
     .map((x) => {
-      const reach = reachOf(state, x.id);
+      const reaches = reachesOf(state, x.id);
       const own = spaceOf(state, x.id);
       return {
         id: x.id,
-        reaches: memory((at) => feetBetween(state, own, spaceAt(at)) <= reach),
+        // How many of its reaches a square is in: with fewer of them, one has been left.
+        reaches: memory((at) => reaches.filter((reach) => feetBetween(state, own, spaceAt(at)) <= reach).length),
         // The whole test, once for each square it could be left from.
         reacts: memory((at) => canSee(withPlace(state, me.id, at), x.id, me.id)),
       };
@@ -254,7 +272,7 @@ export function moveOptions(state, me, extra = null, { apart = false, drags } = 
     });
   const [ground, air] = [false, true].map((flies) => provokes(state, me.id, flies));
   const dangers = (a, b, { kind }) => [
-    ...((kind === 'fly' ? air : ground) ? threats.filter((x) => x.reaches(a) && !x.reaches(b) && x.reacts(a)) : []),
+    ...((kind === 'fly' ? air : ground) ? threats.filter((x) => x.reaches(a) > x.reaches(b) && x.reacts(a)) : []),
     ...zones.filter((z) => z.holds(b) && (z.always || !z.holds(a))),
   ].map(({ id }) => id);
   const canStop = (at) => !engine.spaceTakenBy(state.encounter, ctx, me, at);
@@ -360,7 +378,7 @@ export function specialMoves(state, me) {
   const gets = (x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) > reach &&
     feetBetween(state, spaceOf(state, me.id, high), spaceOf(state, x.id)) <= reach;
   const action = { type: 'move', id: me.id, path: [high] };
-  if (!me.altitude && encounter.combatants.some((x) => x.side !== me.side && x.altitude && x.hidden === null && x.position && gets(x)) && !engineCheck(state, action).length) {
+  if (!me.altitude && encounter.combatants.some((x) => x.side !== me.side && x.altitude && x.position && !isHiddenFrom(state, me.id, x.id) && gets(x)) && !engineCheck(state, action).length) {
     options.push({ id: 'jump:up', who: me.id, kind: 'move', cost: 'movement', label: 'Jump 5 feet up', feet: 5, altitude: 5, jumps: true, action });
   }
   return options;
@@ -372,18 +390,21 @@ const QUICK = ['dash', 'disengage', 'hide'];
 
 /**
  * Which of Dash, Disengage and Hide a creature can take as a Bonus Action: what its stat block's
- * Bonus Actions say ("takes the Disengage or Hide action"), or its class's features. The Monk's
- * are features of their own, so they aren't here.
+ * Bonus Actions say ("takes the Disengage or Hide action"), or its class's features. What the
+ * Monk does with a Focus Point on top of that is a feature of its own.
  */
 export function quickActions(state, id) {
   const { catalog } = around(state);
   const c = memberOf(state, id);
   const { monster, character } = c;
+  // The Monk's Focus: "You can take the Dash action as a Bonus Action" (page 50).
+  const plain = monster !== null ? [] : traitsOf(state.characters[character], catalog)
+    .flatMap(({ text }) => [...text.matchAll(/You can take the (\w+) action as a\s+Bonus Action\./g)].map((found) => found[1]));
   const texts = monster !== null
     ? monsterOf(state, c).bonus_actions.map(({ text }) => /^The [\w -]+ takes the ([\w, ]+ or [\w]+|\w+) action\.$/.exec(text)?.[1])
     : traitsOf(state.characters[character], catalog)
       .map(({ text }) => /one of the following actions as a Bonus Action: ([\w, ]+)\./.exec(text)?.[1]);
-  const named = texts.filter(Boolean).join(' ').toLowerCase();
+  const named = [...texts, ...plain].filter(Boolean).join(' ').toLowerCase();
   return QUICK.filter((type) => new RegExp(`\\b${type}\\b`).test(named));
 }
 

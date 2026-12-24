@@ -19,6 +19,7 @@ const CHOICES = {
   'barriers.cover': ['half', 'none', 'three-quarters'], // Q16
   'barriers.flyOver': ['10-feet', 'never'], // D34: how high up a creature passes over furniture
   'push.uphill': ['blocked', 'moved'], // D33: a push stops where the ground rises, or goes up it
+  'pull.uphill': ['moved', 'blocked'], // D67: a pull, such as Thorn Whip's, does bring someone up
 };
 
 /** The settings in full: the suggested answers, with any changes given. */
@@ -315,9 +316,9 @@ export const inWater = (grid, position, size = 1) =>
 /** Whether any of a space is Difficult Terrain. */
 export const isRough = (grid, position, size = 1) => spaceSquares({ position, size }).some(({ x, y }) => grid.difficult.has(key(x, y)));
 
-/** Whether ground between two squares is too high for someone to be pushed over it. */
-export const pushBlocked = (grid, from, to, size = 1) =>
-  grid.settings['push.uphill'] === 'blocked' && !from.altitude && heightAt(grid, to, size) > heightAt(grid, from, size);
+/** Whether ground between two squares is too high for someone to be pushed over it, or pulled. */
+export const pushBlocked = (grid, from, to, size = 1, way = 'push') =>
+  grid.settings[`${way}.uphill`] === 'blocked' && !from.altitude && heightAt(grid, to, size) > heightAt(grid, from, size);
 
 /** Feet the ground falls away between two squares. */
 export const drop = (grid, from, to, size = 1) => Math.max(0, heightAt(grid, from, size) - heightAt(grid, to, size));

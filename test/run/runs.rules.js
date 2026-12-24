@@ -100,7 +100,7 @@ test('a comparison character takes the seat with its own tactics and gear, and r
     const party = afterFight(createFight(setup, content, 1), 'party');
     const spent = structuredClone(party);
     spent[who].state.spell_slots_spent = spend;
-    if (hp) spent.halvard.state.hp.current = hp;
+    if (hp) Object.assign(spent.halvard.state, { hp: { ...spent.halvard.state.hp, current: hp }, hit_dice_spent: { 10: 3 } });
     return (once) => shortRest(once ?? spent, content.catalog, 5, { healers: [who] });
   };
   const wizard = rest('comparison-wizard', [2, 1]);

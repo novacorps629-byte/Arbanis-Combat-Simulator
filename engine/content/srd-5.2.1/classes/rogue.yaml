@@ -118,6 +118,8 @@ features:
         Speed is 0 until the end of the current turn.
     choices:
     - {id: subclass, label: Rogue subclass, kind: subclass}
+    actions:
+    - {id: steady-aim, name: Steady Aim, economy: bonus_action, steadies: true}
   '4':
     traits:
     - name: Ability Score Improvement
@@ -216,6 +218,7 @@ features:
     - name: Elusive
       text: You're so evasive that attackers rarely gain the upper hand against you. No attack roll can
         have Advantage against you unless you have the Incapacitated condition.
+    rules: [elusive]
   '19':
     traits:
     - name: Epic Boon
@@ -234,6 +237,7 @@ features:
         You have a marvelous knack for succeeding when you need to. If you fail a D20 Test, you can turn the roll into a 20.
 
         Once you use this feature, you can't use it again until you finish a Short or Long Rest.
+    rules: [stroke_of_luck]
     resources:
     - id: stroke-of-luck
       name: Stroke of Luck

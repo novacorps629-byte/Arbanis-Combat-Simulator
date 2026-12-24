@@ -6,6 +6,52 @@
     "value": 2
   },
   {
+    "target": "monsters/barbed-devil",
+    "op": "set",
+    "path": "multiattack",
+    "value": 2
+  },
+  {
+    "target": "monsters/clay-golem",
+    "op": "set",
+    "path": "multiattack",
+    "value": 2
+  },
+  {
+    "target": "monsters/medusa",
+    "op": "set",
+    "path": "multiattack",
+    "value": 3
+  },
+  {
+    "target": "monsters/oni",
+    "op": "set",
+    "path": "multiattack",
+    "value": 2
+  },
+  {
+    "target": "monsters/vampire",
+    "op": "set",
+    "path": "multiattack",
+    "value": 2
+  },
+  {
+    "target": "monsters/storm-giant",
+    "op": "set",
+    "path": "actions.3.save.area",
+    "value": {
+      "shape": "cylinder",
+      "size": 10,
+      "height": 40
+    }
+  },
+  {
+    "target": "monsters/giant-ape",
+    "op": "set",
+    "path": "actions.2.save.range",
+    "value": 90
+  },
+  {
     "target": "monsters/berserker",
     "op": "set",
     "path": "traits.0.attack_advantage",

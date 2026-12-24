@@ -262,14 +262,16 @@ test('unfinished abilities come from the coverage list as it is now', () => {
 });
 
 test('a feature that is only unfinished for some choices is named for those who made them', () => {
-  const missing = (said) => {
+  const missing = (said, style) => {
     const { setup } = makeFight(said, content);
-    const characters = new Map(Object.entries(setup.characters).map(([id, { build }]) => [id, build]));
+    const characters = new Map(Object.entries(setup.characters).map(([id, { build }]) => [id, style ? { ...build, choices: { ...build.choices, style: [style] } } : build]));
     return unfinishedIn(setup, { ...content, characters }).missing.map(({ what }) => what);
   };
   assert.ok(!missing('a level 5 fighter against a bandit').some((what) => /Fighting Style|Weapon Mastery|Action Surge/.test(what)));
-  assert.ok(missing('a level 5 fighter with two weapon fighting against a bandit').includes('Fighting Style'));
-  assert.ok(missing('a level 17 fighter against a bandit').includes('Action Surge'));
+  // Since P21 every Fighting Style feat works, and so does the second Action Surge. What is left are the cantrips.
+  assert.ok(!missing('a level 5 fighter with two weapon fighting against a bandit').includes('Fighting Style'));
+  assert.ok(!missing('a level 17 fighter against a bandit').includes('Action Surge'));
+  assert.ok(missing('a level 5 paladin against a bandit', 'blessed-warrior').includes('Fighting Style'));
 });
 
 test('unfinished abilities of creatures come from their stat blocks', () => {

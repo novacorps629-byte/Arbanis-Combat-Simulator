@@ -277,8 +277,16 @@ function carryOut(board, dice, me, { use, target, targets, caught }) {
         // What is left of its attacks goes to whoever else stands near.
         if (on.left <= 0) on = board.pieces.find((q) => !q.friend && q.left > 0 && feet(me, q) <= Math.max(use.reach, 5)) ?? on;
         if (on.left <= 0) break;
-        const hit = strike(board, dice, me, on, { bonus: does.bonus, damage: full * dulls, dice: rolled * dulls, melee: Boolean(does.melee), cover: target.cover ?? 0, critical: does.critical });
+        // What comes once a turn, such as a Sneak Attack, is only in the first.
+        const { dice: dies, flat: fixed } = (i ? does.rest ?? does : does).damage;
+        const whole = dies + fixed;
+        const hit = strike(board, dice, me, on, { bonus: does.bonus, damage: whole * dulls, dice: dies * dulls, melee: Boolean(does.melee), cover: target.cover ?? 0, critical: does.critical });
         if (!hit && does.onMiss) hurt(board, dice, on, does.onMiss);
+        if (hit && !i && on.left > 0) {
+          for (const { dc, conditions } of does.also ?? []) {
+            if (conditions && (!dc || fails(dice, on, { dc }))) lay(board, me, on, { dc, conditions });
+          }
+        }
       }
     } else if (does.roll === 'save') {
       const failed = !target.immune && fails(dice, p, does, does.ability === 'dex' ? target.cover ?? 0 : 0);

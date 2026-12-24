@@ -5,6 +5,7 @@
 import { placeArea } from '../core/area.js';
 import { distance, key, parseSquare, spaceSquares } from '../core/grid.js';
 import { coverFrom, look } from '../core/sight.js';
+import { formsOf } from './martial.js';
 import { bestWeapon, caution, dangerAt, feetLeft, feetTo, getsThrough, harm, looksImmune, modeOf, price, ruleWorth, wanted, worth, worthOn } from './score.js';
 
 /** How many places are looked at closely. */
@@ -84,16 +85,19 @@ export function usesOf(scene, extras = []) {
       ? friends.filter((x) => x.space && (!entry.ways || entry.ways.has(x.id)) && (entry.aim !== 'self' || x === me))
       : foes.filter((x) => !x.down || (kind === 'attack' && scene.profile.ruthless));
     for (const x of consider) {
-      const extra = riders(scene, entry, x);
-      const fits = extra.does ?? does;
-      const how = (mode) => worthOn(scene, fits, x, { mode, attacks });
+      // Some features only work on those it has hit, or done something else to, already.
+      if (does.only && !does.only.includes(x.id)) continue;
+      // An attack can be made in more than one way: the best with Disadvantage, without either, and with Advantage.
+      const forms = kind === 'attack' ? [-1, 0, 1].map((mode) => formsOf(scene, does, x, mode, attacks)) : null;
+      const fits = forms?.[1].does ?? does;
+      const how = (mode) => worthOn(scene, forms?.[mode + 1].does ?? does, x, { mode, attacks });
       const rule = ruleWorth(scene, entry, x);
       const usual = how(0);
       if (usual <= 0 && (does.dispels || !(rule > 0 && (does.heal ? x.left < x.max : usual === 0 && !x.down)))) continue;
       const by = fits.roll === 'attack' ? [how(-1), usual, how(1)] : [usual, usual, usual];
       const chosen = chosenFor(scene, entry, x);
       targets.push({
-        x, by: by.map((value) => value - cost + rule), change: chosen ?? extra.change, does: fits, attacks, extra: rule - cost,
+        x, by: by.map((value) => value - cost + rule), change: chosen ?? forms?.[1].change, does: fits, attacks, ...(forms ? { forms } : {}), extra: rule - cost,
         // For looking ahead (ahead.js), which rolls instead of taking the average.
         ...(x.friend ? {} : { dulls: getsThrough(scene, fits, x), immune: looksImmune(scene, fits, x) }),
       });
@@ -109,21 +113,6 @@ const beats = (one, two) =>
   && one.targets.length === two.targets.length
   && one.targets.every(({ by }, i) => by.every((value, m) => value >= two.targets[i].by[m]))
   && (one.targets.some(({ by }, i) => by[1] > two.targets[i].by[1]) || one.entry.id < two.entry.id);
-
-/** The extra damage an attack can ask for against this target, such as Colossus Slayer. */
-function riders(scene, { does }, x) {
-  if (!does.riders && !does.twoHanded) return {};
-  const beside = (y) => y.space && x.space && distance(scene.grid, y.space, x.space) <= 5;
-  const usable = (does.riders ?? []).filter(({ needs }) =>
-    needs === null || (needs === 'target_damaged' ? x.damage > 0 : scene.friends.some((y) => y !== scene.me && !y.down && beside(y))));
-  const change = {
-    ...(usable.length ? { riders: usable.map(({ id, type }) => ({ rider: id, ...(type ? { type } : {}) })) } : {}),
-    ...(does.twoHanded ? { two_handed: true } : {}),
-  };
-  if (!Object.keys(change).length) return {};
-  const damage = { ...does.damage, ...does.twoHanded };
-  return { change, does: { ...does, damage: { ...damage, dice: damage.dice + usable.reduce((sum, r) => sum + r.damage, 0) } } };
-}
 
 /** Everywhere it can be: where it is now, and where it could move to. */
 export function placesOf(scene, moves) {
@@ -192,7 +181,7 @@ function aimFrom(scene, use, target, space, threatened) {
   if (feet > use.reach && !(target.x === scene.me)) return null;
   if (target.does.roll !== 'attack') return 0;
   const ally = scene.friends.some((y) => y !== scene.me && !y.down && y.space && distance(scene.grid, y.space, target.x.space) <= 5);
-  return modeOf(scene, target.x, feet, { melee: target.does.melee, normal: target.does.range ?? 0, threatened, ally, tooHeavy: target.does.tooHeavy });
+  return modeOf(scene, target.x, feet, { melee: target.does.melee, normal: target.does.range ?? 0, threatened, ally, tooHeavy: target.does.tooHeavy, ability: target.does.ability });
 }
 
 /**
@@ -217,16 +206,17 @@ function choicesFrom(scene, uses, space, closely) {
       if (mode === null) continue;
       let value = target.by[mode + 1];
       let behind = 0;
+      let how = mode;
       if (closely && target.x !== scene.me) {
         const seen = closer(scene, use, target, space, mode);
         if (seen === null) continue;
-        ({ value, behind } = seen);
+        ({ value, behind, mode: how } = seen);
       }
-      found.push({ use, target, value, behind });
+      found.push({ use, target: target.forms ? { ...target, ...target.forms[how + 1] } : target, value, behind });
     }
     if (!found.length) continue;
     found.sort((a, b) => b.value - a.value);
-    const { count = 1 } = use.entry.does;
+    const { everyone, count = everyone ? Infinity : 1 } = use.entry.does;
     const taken = found.filter(({ value }) => value > 0);
     // Each target could come first, with the best of the others when it takes several.
     for (const first of count > 1 ? taken.slice(0, 1) : taken) {
@@ -252,9 +242,10 @@ function closer(scene, use, target, space, mode) {
     now = Math.max(-1, mode - 1);
   }
   const harmless = target.x.friend || (degree === 'none' && now === mode);
-  if (harmless) return { value: target.by[now + 1], behind: 0 };
+  if (harmless) return { value: target.by[now + 1], behind: 0, mode: now };
   const behind = COVER[degree];
-  return { value: worthOn(scene, target.does, target.x, { mode: now, cover: behind, attacks: target.attacks }) + target.extra, behind };
+  const { does } = target.forms?.[now + 1] ?? target;
+  return { value: worthOn(scene, does, target.x, { mode: now, cover: behind, attacks: target.attacks }) + target.extra, behind, mode: now };
 }
 
 /** The best place for an area of effect used from a space: where it catches enemies and no friends. */

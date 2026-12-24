@@ -243,6 +243,23 @@ The code is in `src/services/encounter.ts`, `src/services/options.ts`, `src/serv
 
 These are in `src/services/encounter.ts`, `src/services/lifetimes.ts`, `src/rules/combatant.ts`, `src/rules/casting.ts`, `src/rules/sheet.ts`, `src/models/encounter.ts` and `src/messages/en.ts`. `schemas/` is regenerated. The tests are in `test/rules/p06-corrections.rules.js`, outside the engine.
 
+### The Barbarian, Fighter, Monk and Rogue (P21, 2026-12-24)
+
+Many features of these four classes and their SRD subclasses were only text, or worked only in part. `content/srd-5.2.1` now has data for them in `classes`, `subclasses.yaml` and `feats.yaml`, and the code reads it. The pages are in the comments.
+
+- **Features in the data.** A feature's action can start or need an active effect (`activates`, `while_active`), be only for the first attack roll or the start of a turn (`first_attack`, `turn_start`), give uses back (`restores`), give Temporary Hit Points (`temp_hp`), double jumps, take a friend along, need a hit with an Unarmed Strike or Monk weapon (`after_hit_with`), teleport, make Invisible, or have a save that is repeated. The economy `initiative` is for what happens when Initiative is rolled. Of two features with the same key, the one from the higher level counts, so Flurry of Blows changes at level 10.
+- **Rage** is entered and extended with actions of its own. Only an attack roll against an enemy, a save forced on an enemy, or that Bonus Action extends it. Before, any Bonus Action did. Persistent Rage needs none of them.
+- **Rolls.** Primal Knowledge, Indomitable Might, Tactical Mind, Disciplined Survivor, Stroke of Luck (a 20 on an attack roll is a Critical Hit), Peerless Aim and Slow Fall are asked about, or count, as the roll is made. Elusive takes Advantage away.
+- **Damage.** Great Weapon Fighting counts a 1 or 2 as a 3, Overwhelming Strike adds its score on a 20, and `ignores_resistance` gets past Resistance.
+- **Attacks.** Tactical Master, Studied Attacks, Steady Aim, Empowered Strikes, and which hits were made with an Unarmed Strike or a Monk weapon. A Brutal Strike is one a turn. A Monk's Grapple and Shove use the better of Strength and Dexterity. Uncanny Dodge needs an attacker that is seen.
+- **Turns.** Heroic Warrior, Fleet Step, Blink Steps, Supreme Sneak (looked at as the turn ends), Quivering Palm's vibrations as a mark, and Thief's Reflexes: the Rogue is twice in `order` in the first round.
+- **Moves on a map.** With `positions: required`, the engine no longer adds Withdraw and Forceful Blow to a creature's movement. Whoever runs the fight makes those moves right after the attack.
+- **Boons.** Combat Prowess, Dimensional Travel, Fate, Irresistible Offense, the Night Spirit and Truesight. A caller's `grid` can say how bright a space is, in `light`, for the Night Spirit.
+
+The code is in `src/models`, `src/rules/combatant.ts`, `src/rules/damage.ts`, `src/rules/sheet.ts`, `src/rules/grid.ts`, `src/services` (`encounter.ts`, `play.ts`, `events.ts`, `options.ts`, `by-hand.ts`, `lifetimes.ts`) and `src/messages/en.ts`. `schemas/` is regenerated with `npm run content`. The tests are in `test/rules/martial-classes.rules.js`, outside the engine.
+
+`tests/json-schemas.test.ts` compiles each schema once, and in a test of its own. It compiled the same one again for every action, which took more than the 5 seconds a test gets on Windows once the schemas grew.
+
 ## Problems found in the engine, not fixed
 
 - Shield isn't offered against Magic Missile. No enemy in stage 1 casts it.
@@ -256,7 +273,9 @@ These are in `src/services/encounter.ts`, `src/services/lifetimes.ts`, `src/rule
 
 - A monster can't have Exhaustion. Only characters can.
 - A few spells in stat blocks are only text, because the importer doesn't read "casts the _..._ spell" and some other wordings. The Cultist Fanatic's Spiritual Weapon is corrected in `content/srd/patches.json`. Still to do, none of them in stage 1: Cloaker, Cloud Giant (Misty Step), Dust Mephit, Ghost, Pit Fiend, Stone Golem, Succubus, Unicorn and the hags' Coven Magic.
-- The number of attacks in a Multiattack is wrong for a few creatures, none of them in stage 1. It adds up alternatives (Barbed Devil, Clay Golem, Medusa), which our own reading of the text puts right, and it is missing for the Dryad, Mummy Lord, Oni and Vampire. For the Dryad and Mummy Lord that makes no difference. The Oni and Vampire make one attack instead of two until their number is corrected.
+- The number of attacks in a Multiattack is wrong for a few creatures, none of them in stage 1. It adds up alternatives for the Barbed Devil, Clay Golem and Medusa, which is corrected in `content/srd/patches.json`. The Clay Golem has 2, because its Hasten is only text: when Hasten works, it needs 3 in the turns it uses it. It is missing for five more. The Oni and Vampire have theirs, 2, in the same file. The Dryad, Hydra and Mummy Lord are left to P29. For the Dryad and Mummy Lord that makes no difference, but the Hydra makes one attack instead of one for each head.
+- The Storm Giant's Lightning Storm had no area, and the Giant Ape's Boulder Toss no range. Both are corrected in `content/srd/patches.json`. Two saves still have no area, because they last and an area alone wouldn't make them work: the Djinni's Create Whirlwind and the Pit Fiend's Fear Aura.
+- What a Multiattack does besides attacks is only text: "uses Constrict", or "can replace one attack with a use of Spellcasting". The creature can do it as its whole action instead. That is so for 57 of the 177 SRD stat blocks with a Multiattack.
 - A dead character still makes the save at the end of its last turn against an effect such as Hold Person. It changes nothing.
 
 - A thin wall gives no cover to someone right behind it: two creatures on either side of one have no cover from each other, and further back it can count as Half. Our own grid gets this right, so it only matters without a `grid`.

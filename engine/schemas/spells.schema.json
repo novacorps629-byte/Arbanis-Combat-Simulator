@@ -456,6 +456,136 @@
             "additionalProperties": false
           }
         },
+        "modifiers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "rolls": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "attack",
+                    "save",
+                    "check"
+                  ]
+                }
+              },
+              "abilities": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "str",
+                    "dex",
+                    "con",
+                    "int",
+                    "wis",
+                    "cha"
+                  ]
+                }
+              },
+              "dice": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\d+d\\d+$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "bonus": {
+                "default": 0,
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "sign": {
+                "default": "add",
+                "type": "string",
+                "enum": [
+                  "add",
+                  "subtract"
+                ]
+              },
+              "mode": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "advantage",
+                      "disadvantage"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "against": {
+                "default": false,
+                "type": "boolean"
+              },
+              "ac": {
+                "default": 0,
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "ac_min": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "speed": {
+                "default": 0,
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "on": {
+                "default": "target",
+                "type": "string",
+                "enum": [
+                  "target",
+                  "hit",
+                  "failed_save"
+                ]
+              },
+              "until": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "start_of_your_next_turn",
+                      "end_of_your_next_turn"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
         "choose_condition": {
           "default": false,
           "type": "boolean"
@@ -711,7 +841,6 @@
               "type": "object",
               "properties": {
                 "triggers": {
-                  "minItems": 1,
                   "type": "array",
                   "items": {
                     "type": "string",
@@ -771,6 +900,14 @@
                 "difficult": {
                   "default": false,
                   "type": "boolean"
+                },
+                "obscures": {
+                  "type": "string",
+                  "enum": [
+                    "light",
+                    "heavy",
+                    "darkness"
+                  ]
                 },
                 "speed_halved": {
                   "default": false,

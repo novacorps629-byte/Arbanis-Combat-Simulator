@@ -55,6 +55,14 @@ export type RollNote =
       /** The feature, item or ability it was for. */
       readonly why: string;
     }
+  /** Not a roll: `by` swapped places with `with`, with the feature `why` (Redirect Attack). */
+  | {
+      readonly kind: "swap";
+      readonly by: string;
+      readonly with: string;
+      readonly dice: readonly [];
+      readonly why: string;
+    }
   /** Not a roll: a target's cover against the roll that comes next. */
   | {
       readonly kind: "cover";

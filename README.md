@@ -1,6 +1,6 @@
 # Arbanis Combat Simulator
 
-Runs Dungeons & Dragons fights on a grid under the 2024 rules (SRD 5.2.1). It is being built in pieces and can't run your fights yet. So far it has the project layout, the seeded dice, the rules engine it is built on, the creatures and maps for the first fights with a command that checks them, the grid (walls, doors, height, light and smoke), turns, attacks and damage with a log that explains every roll, and movement with Opportunity Attacks.
+Runs Dungeons & Dragons fights on a grid under the 2024 rules (SRD 5.2.1). It is being built in pieces and can't run your fights yet. So far it has the project layout, the seeded dice, the rules engine it is built on, the creatures and maps for the first fights with a command that checks them, the grid (walls, doors, height, light and smoke), turns, attacks and damage with a log that explains every roll, movement with Opportunity Attacks, and saves, conditions, Concentration and Reactions.
 
 ## Install
 
@@ -46,7 +46,11 @@ npm run test:rules
 | `isOver(state)` | Whether the fight has ended, and who won |
 | `observe(state, side)` | Only what that side could know |
 
-A state is plain JSON and never changes. After reading one from a file, give it to `restoreFight(saved, content)`. `whyNot(state, option)` says why something can't be done. The settings, with the rulings they come from, are in `src/rules/settings.js`.
+A state is plain JSON and never changes. After reading one from a file, give it to `restoreFight(saved, content)`. `whyNot(state, option)` says why something can't be done. 
+
+When someone may react, the fight stops and `legalOptions` gives that creature's choices, one of them to do nothing. `src/rules/moments.js` holds the moments between actions, such as a turn ending or a creature falling to 0 Hit Points. The ones inside a roll come from the engine. `src/rules/senses.js` says who can see whom and who can still react.
+
+The settings, with the rulings they come from, are in `src/rules/settings.js`.
 
 `src/rules/movement.js` has everything about moving. A move stops whenever another creature may react, such as with an Opportunity Attack. `legalOptions` then gives that creature's choices, each with `kind: 'reaction'`, and always one to do nothing. The move goes on after the answer. A move option goes the safest way. When it isn't safe, `provokes` names the enemies whose reach it leaves, and a cheaper but more dangerous way is an option of its own, with an `id` that ends in `:short`. `src/rules/moments.js` explains how other rules can add Reactions.
 

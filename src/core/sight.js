@@ -289,9 +289,10 @@ export function lightAt(grid, x, y) {
 
 /**
  * Whether one creature can see another's space, and how clearly. It can when a line from inside its
- * space to inside the other's meets nothing that blocks sight. The engine knows about the
- * Blinded and Invisible conditions, so they aren't looked at here.
- * @param {{ darkvision?: number, blindsight?: number, truesight?: number }} senses in feet
+ * space to inside the other's meets nothing that blocks sight.
+ * @param {{ darkvision?: number, blindsight?: number, truesight?: number, blinded?: boolean,
+ *   invisible?: boolean }} senses in feet, whether it has the Blinded condition, and whether what
+ *   it looks at has the Invisible condition
  * @param {{ from, to }[]} [spellWalls] walls that spells have put up
  * @returns {{ sees: boolean, obscured: string }} `obscured` is "none", "light" (Disadvantage on
  *   Wisdom (Perception) checks that rely on sight) or "heavy" (it can't be seen)
@@ -316,6 +317,7 @@ export function look(grid, viewer, senses, target, spellWalls = []) {
   }
 
   const pierces = within('truesight');
+  if (senses.blinded || (senses.invisible && !pierces)) return unseen;
   const isOpaque = ({ x, y }) =>
     grid.opaque.has(key(x, y)) || (!pierces && grid.magicalDark.has(key(x, y)));
   if (spaceSquares(viewer).every(isOpaque)) return unseen;

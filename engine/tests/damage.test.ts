@@ -92,6 +92,13 @@ describe("takeDamage", () => {
     expect(takeDamage({ hp: 99, temp: 0, max: 99 }, [{ amount: 90 }]).concentration_dc).toBe(30);
     expect(takeDamage(full, [{ amount: 0 }]).concentration_dc).toBeNull();
   });
+
+  it("counts damage to Temporary Hit Points for Concentration", () => {
+    const shielded = { hp: 50, temp: 30, max: 50 };
+    expect(takeDamage(shielded, [{ amount: 5 }])).toMatchObject({ hp: 50, concentration_dc: 10 });
+    expect(takeDamage(shielded, [{ amount: 24 }])).toMatchObject({ hp: 50, concentration_dc: 12 });
+    expect(takeDamage(shielded, [{ amount: 40 }])).toMatchObject({ hp: 40, concentration_dc: 20 });
+  });
 });
 
 describe("rollDamage", () => {

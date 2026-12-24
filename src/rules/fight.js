@@ -14,13 +14,14 @@
 
 import * as engine from '../../engine/dist/index.js';
 import { engineGrid } from '../core/engine-grid.js';
-import { createGrid, parseSquare, squareName } from '../core/grid.js';
+import { createGrid, key, parseSquare, squareName } from '../core/grid.js';
 import { createStreams, rollDie } from '../core/rng.js';
 import { describeAction } from '../log/events.js';
-import { answer, carryOn, question } from './moments.js';
+import { addTask, answer, ask, carryOn, question, wouldAsk } from './moments.js';
 import { moveOptions, quickActions, startMove } from './movement.js';
 import { fitsMultiattack, readMultiattack } from './multiattack.js';
 import { fightSettings } from './settings.js';
+import { endTurn } from './turns.js';
 
 /** Thrown when an option can't be taken. `reasons` says why, in plain words. */
 export class RefusedOption extends Error {
@@ -185,7 +186,12 @@ export const context = (state, rng) => ({
   characters: state.characters,
   grid: around(state).grid,
   // Every choice after a roll, such as a Reaction, goes back to the simulator.
-  settings: { decisions: 'ask', auto_death_saves: true, positions: 'required' },
+  settings: {
+    decisions: 'ask',
+    auto_death_saves: true,
+    positions: 'required',
+    redirect: state.settings['redirect.timing'],
+  },
   ...(rng ? { rng } : {}),
 });
 
@@ -238,6 +244,20 @@ function keep(state, { result, dice }) {
   state.rng = { ...state.rng, fight: dice };
   state.characters = { ...state.characters };
   for (const id in result.states) state.characters[id] = { ...state.characters[id], state: result.states[id] };
+  spreadClouds(state);
+}
+
+/** Puts the smoke, fog and Darkness of lasting spells on the map, and takes away what has ended. */
+function spreadClouds(state) {
+  const clouds = state.encounter.zones.filter(({ obscures }) => obscures).map(({ id, obscures }) => ({
+    squares: engine.zoneSquares(state.encounter, id, context(state)).map(({ x, y }) => key(x, y)),
+    level: obscures === 'light' ? 'light' : 'heavy',
+    magical: obscures === 'darkness',
+  }));
+  if (JSON.stringify(clouds) === JSON.stringify(state.map.clouds)) return;
+  state.map = { ...state.map, clouds };
+  const { content } = around(state);
+  attach(state, content, content.maps.get(state.map.id));
 }
 
 function nameOf(state, kind, id) {
@@ -281,7 +301,7 @@ export const isDown = (state, c) => {
   const { hp, dead } = state.characters[c.character].state;
   return dead || hp.current === 0;
 };
-const isDead = (state, c) => (c.character === null ? c.defeated : state.characters[c.character].state.dead);
+export const isDead = (state, c) => (c.character === null ? c.defeated : state.characters[c.character].state.dead);
 const isConscious = (state, c) => !isDown(state, c) && !viewOf(state, c.id).conditions.includes('unconscious');
 
 // --- what is allowed ----------------------------------------------------------------------------
@@ -312,7 +332,9 @@ function refusal(state, action) {
   const pending = pendingOf(state);
   if (pending) {
     if (action.type !== 'decide') return `${memberOf(state, pending.combatant).name} has to choose first: ${pending.question}`;
-    return typeof action.use === 'boolean' ? null : 'The answer should be "use": true or false.';
+    if (typeof action.use === 'boolean') return null;
+    if (!pending.options) return 'The answer should be "use": true or false.';
+    return pending.options.some(({ id }) => id === action.use) ? null : `"${action.use}" isn't one of the choices.`;
   }
   const asked = question(state);
   if (asked) {
@@ -338,10 +360,16 @@ function refusal(state, action) {
   if (action.type === 'move' && !(Array.isArray(action.path) && action.path.length)) return 'A move needs a "path" of squares.';
   if (action.type === 'lie') return lyingRefusal(state, me);
   const attacks = action.type === 'attack' || action.type === 'unarmed';
+  const { mechanics } = (action.type === 'cast' && around(state).catalog.spells[action.spell]) || {};
+  const harms = attacks || action.type === 'save_action' || mechanics?.damage?.length > 0 || Boolean(mechanics?.save || mechanics?.attack);
   for (const id of [action.target, ...(action.targets ?? [])]) {
     if (id === undefined) continue;
     const target = memberOf(state, id);
     if (!target) return `There is no creature called "${id}".`;
+    // Charmed (page 178): it can't attack the charmer, or aim damage or magical effects at it.
+    if (harms && state.encounter.effects.some((x) => x.condition === 'charmed' && x.target === who && x.source === id)) {
+      return `${target.name} has charmed ${me.name}.`;
+    }
     if (target.side === me.side) {
       if (attacks) return `${target.name} is on ${me.name}'s side.`;
     } else if (isDown(state, target) && !state.settings.attackDowned) {
@@ -393,7 +421,11 @@ export function whyNot(state, option) {
 }
 
 export function engineCheck(state, action) {
-  const { ok, reasons } = engine.checkAction(state.encounter, action, context(state));
+  const asked = context(state);
+  // The trial answers every choice itself. If it stopped at one, such as a Reaction before a roll,
+  // it would miss what is only refused afterwards, such as a spell with no slot left.
+  const settings = { ...asked.settings, decisions: 'auto' };
+  const { ok, reasons } = engine.checkAction(state.encounter, action, { ...asked, settings });
   return ok ? [] : [...reasons];
 }
 
@@ -419,14 +451,12 @@ export function legalOptions(state) {
   if (who === null) return [];
   const pending = pendingOf(state);
   if (pending) {
-    return [true, false].map((use) => ({
-      id: use ? 'use' : 'decline',
-      who,
-      kind: 'choice',
-      cost: 'none',
-      label: `${use ? 'Yes' : 'No'}: ${pending.question}`,
-      action: { type: 'decide', use },
-    }));
+    const { question: asks, options: ways, about } = pending;
+    const option = (id, label, use) => ({ id, who, kind: 'choice', cost: 'none', label, ...(about ? { about } : {}), action: { type: 'decide', use } });
+    return [
+      ...(ways ? ways.map(({ id, label }) => option(`use:${id}`, `Yes, with ${label}: ${asks}`, id)) : [option('use', `Yes: ${asks}`, true)]),
+      option('decline', `No: ${asks}`, false),
+    ];
   }
 
   const asked = question(state);
@@ -577,7 +607,8 @@ export function applyOption(state, option) {
     const { combatant: who, kind } = pendingOf(state);
     work.events.push({ type: 'answer', who, kind, use: action.use });
     work.act(action);
-  } else if (action.type === 'move') startMove(work, action);
+  } else if (action.type === 'next_turn') endTurn(work);
+  else if (action.type === 'move') startMove(work, action);
   else if (action.type === 'lie') {
     work.events.push({ type: 'action', who: action.id, does: 'Drop Prone' });
     work.act({ type: 'effects', id: action.id, actions: [{ type: 'add_condition', condition: 'prone' }] });
@@ -614,10 +645,21 @@ function workOn(from) {
     state.attacks = started.type === 'next_turn' && !encounter.pending ? [] : [...state.attacks, ...made];
     state.learnt = learn(state, done.events);
     events.push(...done.events);
-    if (!encounter.pending) state.over = outcome(state);
+    if (encounter.pending) return;
+    // Someone may react to a creature falling to 0 Hit Points before the fight is called over.
+    for (const { who } of done.events.filter(({ type, from, to }) => type === 'hp' && from > 0 && to === 0)) {
+      const moment = { kind: 'dropped', who, by: started.id ?? null };
+      if (isDown(state, memberOf(state, who)) && wouldAsk(state, moment)) ask(work, moment, { kind: 'settle' });
+    }
+    if (!state.asking.some(({ then }) => then.kind === 'settle')) state.over = outcome(state);
   };
-  return { state, events, act };
+  const work = { state, events, act };
+  return work;
 }
+
+addTask('settle', ({ state }) => {
+  state.over = outcome(state);
+});
 
 /** The attack an action counts as for Multiattack: its name, or null for an Unarmed Strike. */
 function attackMade(state, { type, attack, id, granted, cleave, light_extra: light, opportunity, reaction }) {
@@ -658,7 +700,7 @@ function learn(state, events) {
   for (const event of events) {
     if (event.type === 'attack' && sideOf(event.who) !== sideOf(event.target)) {
       // A natural 1 or 20 says nothing about AC. Cover is seen, so it is taken off.
-      if (event.d20 === 1 || event.critical) continue;
+      if (event.d20 === 1 || event.critical || event.parry) continue;
       const total = event.total - (event.cover?.ac ?? 0);
       update(sideOf(event.who), event.target, (old) => {
         // When the AC has changed, such as after Shield, the newest attack counts.

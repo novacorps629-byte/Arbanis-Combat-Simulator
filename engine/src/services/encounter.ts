@@ -12,6 +12,7 @@ import type { CharacterBuild } from "../models/build";
 import type {
   Ability,
   DamageType,
+  Modifier,
   MonsterDef,
   Skill,
   SpellArea,
@@ -60,10 +61,12 @@ import {
 } from "../rules/casting";
 import {
   type AttackResult,
+  type BeforeReaction,
   type CheckResult,
   type Combatant,
   type ConditionMode,
   type ConditionRolls,
+  checkAttack,
   combatantFromMonster,
   type D20TestResult,
   type Decide,
@@ -74,9 +77,11 @@ import {
   makeAttack,
   modeReason,
   monsterSpells,
+  type ParryReaction,
   type ReactableRoll,
   type RollMode,
   type RollReaction,
+  type RollToCome,
   resolveMode,
   rollAbilityCheck,
   rollD20,
@@ -116,7 +121,7 @@ import {
 } from "../rules/grid";
 import { message, plainMessage, ruleReason, texts, toMessage } from "../rules/messages";
 import { mathRng, passNotes, type Rng } from "../rules/rng";
-import type { AttackLine } from "../rules/sheet";
+import type { AttackLine, FeatureActionLine } from "../rules/sheet";
 import { type SummonVars, summonLimit, summonMonster } from "../rules/summons";
 import { TemplateError } from "../rules/templates";
 import {
@@ -329,12 +334,70 @@ function withoutCondition(rolls: ConditionRolls, id: string): ConditionRolls {
   };
 }
 
+/** What lasts on a creature for a while (Bless, Shield of Faith): the newest of each name. */
+function modifiersOn(e: Encounter, id: string): { label: string; modifier: Modifier }[] {
+  const newest = new Map<string, string>();
+  for (const m of e.marks) if (m.modifier && m.on === id) newest.set(m.label, m.by);
+  return e.marks.flatMap((m) =>
+    m.modifier && m.on === id && newest.get(m.label) === m.by
+      ? [{ label: m.label, modifier: m.modifier }]
+      : [],
+  );
+}
+
+/** A creature with the modifiers on it: its AC, and the dice and Advantage on its rolls. */
+function withModifiers(e: Encounter, c: EncounterCombatant, view: Combatant): Combatant {
+  const on = modifiersOn(e, c.id);
+  if (!on.length) return view;
+  const floor = Math.max(0, ...on.map(({ modifier: m }) => m.ac_min ?? 0));
+  const ac = view.armor_class + on.reduce((sum, { modifier: m }) => sum + m.ac, 0);
+  return {
+    ...view,
+    armor_class: Math.max(floor, ac),
+    roll_dice: on
+      .filter(({ modifier: m }) => m.rolls.length && (m.dice || m.bonus))
+      .map(({ label, modifier: m }) => ({
+        label,
+        rolls: m.rolls,
+        abilities: m.abilities,
+        dice: m.dice,
+        bonus: m.bonus,
+        sign: m.sign === "add" ? 1 : -1,
+      })),
+    roll_modes: on.flatMap(({ label, modifier: m }) =>
+      m.mode
+        ? [{ label, mode: m.mode, rolls: m.rolls, abilities: m.abilities, against: m.against }]
+        : [],
+    ),
+  };
+}
+
+/**
+ * Frightened (SRD p. 182) hinders attack rolls and checks only "while the source of fear is within
+ * line of sight": nothing when every source is known and out of it.
+ */
+function fearOutOfSight(ctx: EncounterContext, e: Encounter, c: EncounterCombatant): boolean {
+  const fears = e.effects.filter((x) => x.target === c.id && x.condition === "frightened");
+  return (
+    fears.length > 0 &&
+    fears.every(({ source }) => {
+      const by = e.combatants.find((x) => x.id === source);
+      return by !== undefined && !seesSpace(e, ctx, c, by);
+    })
+  );
+}
+
 function withDodge(
   ctx: EncounterContext,
   encounter: Encounter,
   c: EncounterCombatant,
-  original: Combatant,
+  plain: Combatant,
 ): Combatant {
+  const modified = withModifiers(encounter, c, plain);
+  const original =
+    plain.conditions.includes("frightened") && fearOutOfSight(ctx, encounter, c)
+      ? { ...modified, condition_rolls: withoutCondition(modified.condition_rolls, "frightened") }
+      : modified;
   // Aura of Authority: Advantage on saving throws (attack rolls: in the encounter's modes).
   const view = authorityOver(encounter, ctx, c)
     ? {
@@ -407,9 +470,13 @@ export function applyEncounterAction(
   let r: Omit<EncounterResult, "events" | "rolls">;
   if (action.type === "decide") {
     if (!pending) fail(message("refusal.there_no_decision_make"));
+    const { use } = action;
+    if (typeof use === "string" && !pending.options?.some((x) => x.id === use)) {
+      fail(message("refusal.not_an_option", { option: use }));
+    }
     // Replay the stopped action with the same dice and one more answer.
     const clear = { ...encounter, pending: null };
-    r = attempt(clear, pending.action, counted, pending.rolls, [...pending.answers, action.use]);
+    r = attempt(clear, pending.action, counted, pending.rolls, [...pending.answers, use]);
   } else {
     if (pending) {
       const question = pending.question_message ?? plainMessage(pending.question);
@@ -436,6 +503,7 @@ class PendingDecision {
     readonly kind: Decision["kind"],
     readonly question: Message,
     readonly recommended: boolean,
+    readonly more: Pick<Pending, "options" | "about">,
   ) {}
 }
 
@@ -445,7 +513,7 @@ function attempt(
   action: EncounterAction,
   outer: EncounterContext,
   rolls: readonly number[],
-  answers: readonly boolean[],
+  answers: readonly (boolean | string)[],
 ): Omit<EncounterResult, "events" | "rolls"> {
   const recorded: number[] = [];
   const base = outer.rng ?? mathRng;
@@ -473,6 +541,7 @@ function attempt(
       question: error.question.text,
       question_message: error.question,
       recommended: error.recommended,
+      ...error.more,
     };
     return {
       encounter: EncounterSchema.parse({ ...encounter, pending: stopped }),
@@ -489,7 +558,7 @@ function run(
   encounter: Encounter,
   action: EncounterAction,
   outer: EncounterContext,
-  answers: readonly boolean[],
+  answers: readonly (boolean | string)[],
   overridden: Message[],
 ): Omit<EncounterResult, "events" | "rolls"> {
   const e = structuredClone(encounter) as Encounter;
@@ -567,7 +636,7 @@ function run(
   // Decisions after a roll: `auto` takes the recommendation; `ask` uses the next answer given,
   // or stops the action for one.
   let answered = 0;
-  const answer = (d: Decision): boolean => {
+  const given = (d: Decision): boolean | string => {
     const c = d.combatant.id ? e.combatants.find((x) => x.id === d.combatant.id) : undefined;
     if (!c) return d.recommended;
     const mode =
@@ -575,8 +644,17 @@ function run(
       (c.character !== null ? settings.decisions_by[c.character] : undefined) ??
       settings.decisions;
     if (mode === "auto") return d.recommended;
-    if (answered < answers.length) return answers[answered++] as boolean;
-    throw new PendingDecision(c.id, d.kind, d.message, d.recommended);
+    if (answered < answers.length) return answers[answered++] as boolean | string;
+    throw new PendingDecision(c.id, d.kind, d.message, d.recommended, {
+      ...(d.options ? { options: d.options.map((x) => ({ ...x })) } : {}),
+      ...(d.about ? { about: { ...d.about } } : {}),
+    });
+  };
+  const answer = (d: Decision): boolean => given(d) !== false;
+  /** The id of the option picked in a decision that has several, or `null` for no. */
+  const pick = (d: Decision): string | null => {
+    const use = given(d);
+    return use === false ? null : use === true ? (d.options?.[0]?.id ?? null) : use;
   };
   // Reactions to another creature's d20 roll (Cutting Words) taken during this action: their
   // reactions and uses are spent once the action has resolved.
@@ -587,23 +665,32 @@ function run(
     amount: number;
     sign: number;
     reroll?: HitReroll;
+    before?: boolean;
   }[] = [];
   /**
    * The reactions others can take to a roll: a character with a `modifies_roll` reaction for
    * this kind of roll, its reaction and a use left, not Incapacitated, within range of the roller
    * (or no positions), on the side it allows, and in its interest (a subtraction on an enemy's
-   * roll, an addition on an ally's). One each per action.
+   * roll, an addition on an ally's), that sees the creature it needs to. One each per action.
    */
-  const rollReactions = (roll: ReactableRoll): RollReaction[] => {
+  const reactors = (
+    roll: RollToCome & Pick<ReactableRoll, "hits">,
+    before: boolean,
+  ): {
+    x: EncounterCombatant;
+    f: FeatureActionLine;
+    m: NonNullable<FeatureActionLine["modifies_roll"]>;
+    ally: boolean;
+  }[] => {
     if (e.round === 0 || !roll.roller.id) return [];
     const roller = e.combatants.find((x) => x.id === roll.roller.id);
     if (!roller) return [];
     const struck = roll.hits && e.combatants.find((x) => x.id === roll.hits?.id);
     if (roll.hits && !struck) return [];
-    const out: RollReaction[] = [];
-    for (const x of e.combatants) {
-      if (x.character === null || outOfFight(ctx, x) || x.used.reaction) continue;
-      if (reacted.some((r) => r.by === x.id) || conditionsOf(ctx, x).has("incapacitated")) continue;
+    const aimedAt = roll.at && e.combatants.find((x) => x.id === roll.at?.id);
+    const out: ReturnType<typeof reactors> = [];
+    for (const x of inTurnOrder()) {
+      if (x.character === null || !hasReaction(x)) continue;
       const ref = characterRef(ctx, x);
       const sheet = computePlaySheet(ref.build, ref.state, ctx.catalog);
       const self = x.id === roller.id;
@@ -611,34 +698,140 @@ function run(
       const f = sheet.actions.find((a) => {
         const m = a.modifies_roll;
         if (!m || a.economy !== "reaction" || !m.rolls.includes(roll.kind)) return false;
-        if (m.reroll !== !!struck) return false;
+        if ((m.when === "before") !== before || m.reroll !== !!struck) return false;
+        if (m.against !== "any" && roll.kind === "attack") {
+          if (!aimedAt) return false;
+          if (aimedAt.id !== x.id && (m.against === "you" || !alliesOf(e, x.id, aimedAt))) {
+            return false;
+          }
+        }
         // A reroll protects the reactor or an ally that was hit, within range of the reactor.
         if (struck && struck.id !== x.id && !alliesOf(e, x.id, struck)) return false;
         if (m.who === "ally" ? !ally : m.who === "enemy" ? ally : self) return false;
         // Only in the reactor's interest: spoiling an enemy's roll, helping an ally's.
-        if (m.sign < 0 === ally) return false;
+        const helps = m.sign > 0 || m.mode === "advantage";
+        if (!m.replaces && helps !== ally) return false;
         const use = a.uses ? sheet.play.uses.find((u) => u.key === a.uses) : null;
         if (a.uses && (!use || use.max - use.spent < a.cost)) return false;
         const near = struck ?? roller;
+        if (m.sees && !canSee(e, ctx, x, near)) return false;
         const d = a.range === null || near.id === x.id ? null : feetApart(ctx, x, near);
         return d === null || d <= (a.range as number);
       });
       const m = f?.modifies_roll;
-      if (!f || !m) continue;
-      out.push({
-        by: encounterCombatant(e, x.id, ctx),
-        name: f.name,
-        sign: m.sign,
-        die: m.die,
-        bonus: m.bonus,
-        against: !ally,
-        used: (amount, reroll) =>
-          reacted.push({ by: x.id, key: f.key, name: f.name, amount, sign: m.sign, reroll }),
-      });
+      if (f && m) out.push({ x, f, m, ally });
     }
     return out;
   };
-  const decide: Decide = Object.assign(answer, { reactions: rollReactions });
+  const rollReactions = (roll: ReactableRoll): RollReaction[] =>
+    reactors(roll, false).map(({ x, f, m, ally }) => ({
+      by: encounterCombatant(e, x.id, ctx),
+      name: f.name,
+      sign: m.sign < 0 ? -1 : 1,
+      die: m.die,
+      bonus: m.bonus,
+      against: !ally,
+      used: (amount, reroll) =>
+        reacted.push({ by: x.id, key: f.key, name: f.name, amount, sign: m.sign, reroll }),
+    }));
+  /** The same before a roll is made (`when: before`). */
+  const beforeReactions = (roll: RollToCome): BeforeReaction[] =>
+    reactors(roll, true).map(({ x, f, m }) => ({
+      by: encounterCombatant(e, x.id, ctx),
+      name: f.name,
+      mode: m.mode,
+      sign: m.sign,
+      die: m.die,
+      bonus: m.bonus,
+      d20: m.replaces ? m.bonus : null,
+      used: () =>
+        reacted.push({ by: x.id, key: f.key, name: f.name, amount: 0, sign: 1, before: true }),
+    }));
+  /** It could take a Reaction now: it has one left, and nothing stops it. */
+  const hasReaction = (x: EncounterCombatant): boolean =>
+    !outOfFight(ctx, x) &&
+    !x.used.reaction &&
+    !reacted.some((r) => r.by === x.id) &&
+    !conditionsOf(ctx, x).has("incapacitated");
+  /** Everyone, in Initiative order from the creature whose turn it is: who is asked first. */
+  const inTurnOrder = (): EncounterCombatant[] => {
+    const order = [...e.order.slice(e.turn), ...e.order.slice(0, e.turn)];
+    const at = (x: EncounterCombatant) => {
+      const i = order.indexOf(x.id);
+      return i < 0 ? order.length : i;
+    };
+    return [...e.combatants].sort((a, b) => at(a) - at(b));
+  };
+  /** A monster's Parry, while it can react. */
+  const parryOf = (t: EncounterCombatant): ParryReaction | null => {
+    if (t.monster === null || e.round === 0) return null;
+    const found = monsterDef(ctx, t).reactions.find((a) => a.parry);
+    if (!found?.parry || !hasReaction(t)) return null;
+    const bonus = found.parry;
+    return {
+      name: found.name,
+      bonus,
+      used: () => {
+        t.used.reaction = true;
+        notes.push(message("reaction.parry", { name: t.name, feature: found.name, bonus }));
+      },
+    };
+  };
+  /**
+   * Redirect Attack: `t` may swap places with an ally next to it, who becomes the target of `c`'s
+   * attack. Returns that ally. `total` is the roll that hits, or `null` before the roll; the
+   * settings say which of the two it is asked at.
+   */
+  const redirectAttack = (
+    c: EncounterCombatant,
+    t: EncounterCombatant,
+    attack: string,
+    total: number | null,
+  ): EncounterCombatant | null => {
+    if (t.monster === null || e.round === 0 || !t.position) return null;
+    if ((settings.redirect === "after_hit") !== (total !== null)) return null;
+    const found = monsterDef(ctx, t).reactions.find((a) => a.redirect);
+    const rule = found?.redirect;
+    if (!found || !rule || !hasReaction(t) || !canSee(e, ctx, t, c)) return null;
+    const allies = e.combatants.filter((x) => {
+      if (x.id === t.id || x.id === c.id || !alliesOf(e, t.id, x) || !standing(x)) return false;
+      if (!x.position || !rule.sizes.includes(sizeOf(ctx, x) ?? "")) return false;
+      return (feetApart(ctx, t, x) ?? Number.POSITIVE_INFINITY) <= rule.within;
+    });
+    if (!allies.length) return null;
+    const question = message("decision.redirect", {
+      name: t.name,
+      roller: c.name,
+      attack,
+      hits: total !== null,
+      feature: found.name,
+    });
+    const chosen = pick(
+      decision("redirect", encounterCombatant(e, t.id, ctx), question, true, {
+        options: allies.map((x) => ({ id: x.id, label: x.name })),
+        about: {
+          moment: total === null ? "attack_declared" : "attack_hits",
+          by: c.id,
+          target: t.id,
+          feature: found.name,
+        },
+      }),
+    );
+    const ally = allies.find((x) => x.id === chosen);
+    if (!ally) return null;
+    t.used.reaction = true;
+    [t.position, ally.position] = [ally.position, t.position];
+    [t.altitude, ally.altitude] = [ally.altitude, t.altitude];
+    rng.note?.({ kind: "swap", by: t.id, with: ally.id, dice: [], why: found.name });
+    notes.push(
+      message("reaction.redirect", { name: t.name, feature: found.name, ally: ally.name }),
+    );
+    return ally;
+  };
+  const decide: Decide = Object.assign(answer, {
+    reactions: rollReactions,
+    before: beforeReactions,
+  });
   const play = (c: EncounterCombatant, a: PlayAction): void => {
     const ref = characterRef(ctx, c);
     let r: ReturnType<typeof applyAction>;
@@ -921,6 +1114,34 @@ function run(
     }
     return null;
   };
+  /** Say which lasting changes ended (Bless); several from one spell are told once. */
+  const modifiersEnd = (ended: readonly SpellMark[]): void => {
+    const told = new Set<string>();
+    for (const m of ended) {
+      if (!m.modifier || told.has(`${m.label} ${m.on}`)) continue;
+      told.add(`${m.label} ${m.on}`);
+      const target = e.combatants.find((x) => x.id === m.on)?.name ?? m.on;
+      notes.push(message("modifier.ends", { label: m.label, target }));
+    }
+  };
+  /** Put lasting changes on a creature, in place of the same ones from the same source. */
+  const addModifiers = (
+    t: EncounterCombatant,
+    by: string,
+    label: string,
+    list: readonly { modifier: Modifier; ends: EffectEnd | null }[],
+    concentration: boolean,
+  ): void => {
+    if (!list.length) return;
+    e.marks = e.marks.filter(
+      (m) => !(m.modifier && m.on === t.id && m.by === by && m.label === label),
+    );
+    for (const { modifier, ends } of list) {
+      const what = { kind: "modifier" as const, label, by, on: t.id, damage: null };
+      e.marks.push({ ...what, ends, modifier, ...(concentration ? { concentration } : {}) });
+    }
+    notes.push(message("modifier.starts", { label, target: t.name }));
+  };
   /** Count down effects, mastery effects, marks and zones that end at the start or end of `c`'s turn. */
   const tick = (c: EncounterCombatant, at: "start" | "end"): void => {
     const effects = countDown(e.effects, at, c.id);
@@ -930,6 +1151,7 @@ function run(
     e.masteries = masteries.items.filter((m) => !masteries.expired.includes(m));
     const marks = countDown(e.marks, at, c.id);
     e.marks = marks.items.filter((m) => !marks.expired.includes(m));
+    modifiersEnd(marks.expired);
     const zones = countDown(e.zones, at, c.id);
     e.zones = zones.items;
     for (const zone of zones.expired) endZone(zone, message("why.duration_over"));
@@ -1554,6 +1776,23 @@ function run(
     return modes;
   };
   /**
+   * Two views without what the Invisible condition gives against a creature that sees through it
+   * (SRD p. 184: "If a creature can somehow see you, you don't gain this benefit against that
+   * creature").
+   */
+  const seenThrough = (
+    c: EncounterCombatant,
+    t: EncounterCombatant,
+    attacker: Combatant,
+    target: Combatant,
+  ): [Combatant, Combatant] => {
+    const plain = (view: Combatant, by: EncounterCombatant, who: EncounterCombatant) =>
+      view.conditions.includes("invisible") && canSee(e, ctx, by, who)
+        ? { ...view, condition_rolls: withoutCondition(view.condition_rolls, "invisible") }
+        : view;
+    return [plain(attacker, t, c), plain(target, c, t)];
+  };
+  /**
    * What positions say about an attack: a melee attack within reach, a ranged one within long
    * range (Disadvantage beyond normal range, and with an enemy within 5 feet), whether it's
    * within 5 feet, and whether an ally of the attacker is next to the target (Sneak Attack).
@@ -1740,6 +1979,19 @@ function run(
     spell: SpellDef,
     targets: EncounterCombatant[],
   ) => {
+    // "a creature that you can see within range" (Hold Person, Healing Word)
+    if (
+      /\b(creatures?|beast|humanoid|target)\b[^.,]{0,40}?you can see within range/i.test(
+        spell.description,
+      )
+    ) {
+      for (const t of targets) {
+        if (canSee(e, ctx, c, t)) continue;
+        refuse(
+          message("refusal.cant_see_target", { name: c.name, target: t.name, what: spell.name }),
+        );
+      }
+    }
     const limit = spellTargetRange(spell);
     if (limit === null) return;
     for (const t of targets) {
@@ -1758,16 +2010,14 @@ function run(
   };
   /** `t`'s feature that halves an attack's damage as its reaction (Uncanny Dodge), if usable. */
   const reactionThatHalves = (t: EncounterCombatant): string | null => {
-    if (t.character === null || t.used.reaction) return null;
-    if (conditionsOf(ctx, t).has("incapacitated")) return null;
+    if (t.character === null || !hasReaction(t)) return null;
     const ref = characterRef(ctx, t);
     const sheet = computePlaySheet(ref.build, ref.state, ctx.catalog);
     return sheet.actions.find((a) => a.halves_attack_damage)?.name ?? null;
   };
   /** `t`'s feature that reduces an attack's damage as its reaction (Deflect Attacks), if usable. */
   const reactionThatReduces = (t: EncounterCombatant) => {
-    if (t.character === null || t.used.reaction) return null;
-    if (conditionsOf(ctx, t).has("incapacitated")) return null;
+    if (t.character === null || !hasReaction(t)) return null;
     const ref = characterRef(ctx, t);
     const f = computePlaySheet(ref.build, ref.state, ctx.catalog).actions.find(
       (a) => a.reduces_attack_damage,
@@ -1826,7 +2076,7 @@ function run(
   };
   const attackOn = (
     c: EncounterCombatant,
-    t: EncounterCombatant,
+    announced: EncounterCombatant,
     attackName: string,
     options: {
       mode?: "normal" | "advantage" | "disadvantage";
@@ -1844,17 +2094,21 @@ function run(
       brutal?: readonly ("forceful" | "hamstring" | "staggering" | "sundering")[];
     },
   ): AttackResult => {
-    const attacker = encounterCombatant(e, c.id, ctx);
+    let t = announced;
+    let attacker = encounterCombatant(e, c.id, ctx);
     const strikes = strikeOptions(c, attacker, attackName, options);
     const line = attacker.attacks.find((a) => a.name === attackName);
+    const melee = line?.kind === "melee" && !options.thrown;
     // Positions: reach, range, close combat, within 5 feet and an ally next to the target.
-    const spatial = line
-      ? attackGeometry(c, t, line, options)
-      : {
-          modes: [] as ModeReason[],
-          within_5ft: options.within_5ft,
-          ally_adjacent: options.ally_adjacent,
-        };
+    const geometry = () =>
+      line
+        ? attackGeometry(c, t, line, options)
+        : {
+            modes: [] as ModeReason[],
+            within_5ft: options.within_5ft,
+            ally_adjacent: options.ally_adjacent,
+          };
+    let spatial = geometry();
     const riders = options.riders ?? [];
     const onceIds = riders.flatMap((r) => {
       const rider = line?.riders.find((x) => x.id === r.rider || x.name === r.rider);
@@ -1868,7 +2122,33 @@ function run(
         fail(message("refusal.used_own_turns", { rider: rider.name, name: c.name }));
       }
     }
-    const target = withCover(encounterCombatant(e, t.id, ctx), coverFor(c, t, options.cover));
+    const targetView = () =>
+      withCover(encounterCombatant(e, t.id, ctx), coverFor(c, t, options.cover));
+    let target = targetView();
+    // Redirect Attack, before the roll. An attack that couldn't be made is refused first.
+    if (line && t.monster !== null && monsterDef(ctx, t).reactions.some((a) => a.redirect)) {
+      try {
+        checkAttack(attacker, attackName, target, {
+          mode: options.mode,
+          two_handed: options.two_handed,
+          riders,
+          ally_adjacent: spatial.ally_adjacent,
+          within_5ft: spatial.within_5ft,
+          modes: spatial.modes,
+          light_extra: options.light_extra,
+          cleave: options.cleave,
+        });
+      } catch (error) {
+        if (error instanceof RangeError) fail(ruleReason(error));
+        throw error;
+      }
+      t = redirectAttack(c, t, attackName, null) ?? t;
+      if (t !== announced) {
+        spatial = geometry();
+        target = targetView();
+      }
+    }
+    [attacker, target] = seenThrough(c, t, attacker, target);
     // Help: Advantage on the next attack roll by one of the helper's allies against the target.
     const help = e.helps.find(
       (h) => h.on === t.id && h.skill === null && h.by !== c.id && alliesOf(e, h.by, c),
@@ -1925,6 +2205,15 @@ function run(
         ],
         forgo_advantage: strikes.forgo_advantage,
         bonus: sundered ? 5 : 0,
+        parry: melee ? parryOf(t) : null,
+        redirected: t !== announced,
+        redirect: (total) => {
+          const ally = redirectAttack(c, t, attackName, total);
+          if (!ally) return null;
+          t = ally;
+          target = targetView();
+          return target;
+        },
       });
     } catch (error) {
       if (error instanceof RangeError) fail(ruleReason(error));
@@ -1947,11 +2236,11 @@ function run(
         message("attack.miss", { name: c.name, target: t.name, attack: hit.attack, roll: rollMsg }),
       );
     } else {
-      c.riders_used.push(...onceIds);
+      if (hit.riders.length) c.riders_used.push(...onceIds);
       c.hits.push(t.id);
       c.last_hit = {
         target: t.id,
-        melee: line?.kind === "melee" && !options.thrown,
+        melee,
         critical: hit.critical_hit,
       };
       notes.push(
@@ -2013,7 +2302,7 @@ function run(
           if (instances.every((d) => d.amount === 0)) {
             t.deflected = {
               type: instances[0]?.type ?? null,
-              melee: line?.kind === "melee" && !options.thrown,
+              melee,
               attacker: c.id,
             };
           }
@@ -2507,9 +2796,37 @@ function run(
     );
     // Help, Vex, Sap and Guiding Bolt reach spell attack rolls too, each used by one roll.
     const used = { helps: [] as Help[], masteries: [] as MasteryMark[], marks: [] as SpellMark[] };
+    /**
+     * Redirect Attack: the ally takes the target's place for this roll. It's added to the targets,
+     * except that a spell with a save after the attack (Ice Knife) centers on the new target.
+     */
+    const redirect = (index: number, total: number | null): number | null => {
+      const t = targets[index] as EncounterCombatant;
+      const ally = redirectAttack(c, t, spell.name, total);
+      if (!ally) return null;
+      const at = spell.mechanics?.follow_up ? index : targets.length;
+      const d = feetBetween(c, ally);
+      targets[at] = ally;
+      const view = withCover(encounterCombatant(e, ally.id, ctx), coverFor(c, ally, undefined));
+      views[at] = seenThrough(c, ally, view, view)[1];
+      within_5ft[at] = d === null ? undefined : d <= 5;
+      const inBurst = at === index ? nearby.indexOf(ally) : -1;
+      if (inBurst >= 0) {
+        nearby[inBurst] = t;
+        nearbyViews[inBurst] = encounterCombatant(e, t.id, ctx);
+      }
+      return at;
+    };
     const modesFor = (index: number): ModeReason[] => {
       const t = targets[index] as EncounterCombatant;
       const out: ModeReason[] = sightModes(c, t);
+      const unseen = encounterCombatant(e, c.id, ctx).condition_rolls.attack_rolls.find(
+        (x) => x.id === "invisible",
+      );
+      if (unseen && !canSee(e, ctx, t, c)) {
+        const why = message("reason.is", { name: c.name, condition: unseen.condition });
+        out.push(modeReason(unseen.mode, why));
+      }
       const help = e.helps.find(
         (h) =>
           h.on === t.id &&
@@ -2550,7 +2867,17 @@ function run(
     };
     let r: SpellCastResult;
     try {
-      r = castSpell(encounterCombatant(e, c.id, ctx), spell, views, {
+      const caster = encounterCombatant(e, c.id, ctx);
+      // The Invisible condition doesn't count between creatures that see each other. The caster's
+      // own is added per target, in `modesFor`.
+      const mine = {
+        ...caster,
+        condition_rolls: withoutCondition(caster.condition_rolls, "invisible"),
+      };
+      for (const [i, t] of targets.entries()) {
+        views[i] = seenThrough(c, t, caster, views[i] as Combatant)[1];
+      }
+      r = castSpell(mine, spell, views, {
         ...cast,
         careful: indices(carefulIds),
         heightened: indices(heightenedIds),
@@ -2560,6 +2887,8 @@ function run(
         modesFor,
         within_5ft,
         nearby: nearbyViews,
+        parryFor: (index) => parryOf(targets[index] as EncounterCombatant),
+        redirect,
       });
     } catch (error) {
       if (error instanceof RangeError) fail(ruleReason(error));
@@ -2630,6 +2959,31 @@ function run(
           }),
         );
         applyTo(t, [{ type: "damage", instances: [{ amount: more, type: kind }] }]);
+      }
+    }
+    // Bless, Shield of Faith: what changes on the targets while the spell lasts.
+    const changes = spell.mechanics?.modifiers ?? [];
+    if (changes.length) {
+      const lasts = durationRounds(spell);
+      const whole: EffectEnd | null = lasts
+        ? { at: "start", of: c.id, count: lasts, skip_current: false }
+        : null;
+      const seen = new Set<string>();
+      for (const hit of r.targets) {
+        const t = targets[hit.target] as EncounterCombatant;
+        if (seen.has(t.id) || outOfFight(ctx, t)) continue;
+        const list = changes
+          .filter(
+            (x) =>
+              x.on === "target" ||
+              (x.on === "hit" ? hit.attack?.hit : hit.save && !hit.save.success),
+          )
+          .map(({ on: _on, until: end, ...modifier }) => ({
+            modifier,
+            ends: end ? until(end === "start_of_your_next_turn" ? "start" : "end") : whole,
+          }));
+        if (list.length) seen.add(t.id);
+        addModifiers(t, c.id, spell.name, list, spell.concentration);
       }
     }
     // Hunter's Mark, Hex: the target is marked while the caster concentrates.
@@ -2783,6 +3137,7 @@ function run(
         space: zone?.space ?? 1,
         ram: zone?.ram ?? false,
         difficult: (zone?.difficult ?? false) || (wallSpec?.difficult ?? false),
+        ...(zone?.obscures ? { obscures: zone.obscures } : {}),
         squares: placedWall ? placedWall.zone : null,
         segments: placedWall ? placedWall.segments : [],
         wall_squares: placedWall ? placedWall.squares : [],
@@ -3065,6 +3420,7 @@ function run(
       }
     }
     e.masteries = outcome.masteries.map((i) => e.masteries[i] as MasteryMark);
+    modifiersEnd(e.marks.filter((_, i) => !outcome.marks.includes(i)));
     e.marks = outcome.marks.map((i) => e.marks[i] as SpellMark);
     for (const z of outcome.zones) {
       const zone = e.zones.find((x) => x.id === z.id);
@@ -3957,6 +4313,19 @@ function run(
       }
       break;
     }
+    case "modify": {
+      const c = find(action.id);
+      const by = find(action.source);
+      const ends = endsFrom(c.id, by.id, action.rounds, action.until);
+      const concentration = action.concentration ?? false;
+      if (!ends && !concentration) fail(message("refusal.modifier_needs_end"));
+      if (concentration && concentrationOf(by) !== action.label) {
+        fail(message("refusal.not_concentrating", { name: by.name }));
+      }
+      const list = action.modifiers.map((modifier) => ({ modifier, ends }));
+      addModifiers(c, by.id, action.label, list, concentration);
+      break;
+    }
     case "zone_save": {
       const z =
         e.zones.find((x) => x.id === action.zone) ??
@@ -4807,7 +5176,9 @@ function run(
             from: r.reroll.from,
             again: r.reroll.again,
           })
-        : message("reaction.roll", { name: x.name, feature: r.name, amount: r.sign * r.amount }),
+        : r.before
+          ? message("reaction.before", { name: x.name, feature: r.name })
+          : message("reaction.roll", { name: x.name, feature: r.name, amount: r.sign * r.amount }),
     );
   }
   sweep();
@@ -4939,7 +5310,10 @@ export function speedOf(
   // Slow: −10 feet, however many times it was hit by Slow weapons; Ray of Frost: −10 feet too.
   const slowed = e.masteries.some((m) => m.mastery === "slow" && m.on === c.id);
   const frosted = e.marks.some((m) => m.kind === "slowed" && m.on === c.id);
-  const after = Math.max(0, speed - (slowed ? 10 : 0) - (frosted ? 10 : 0));
+  // A longer Speed for a while doesn't help someone who can't move at all (Grappled).
+  const changed = modifiersOn(e, c.id).reduce((sum, { modifier: m }) => sum + m.speed, 0);
+  const moved = speed > 0 ? speed + changed : 0;
+  const after = Math.max(0, moved - (slowed ? 10 : 0) - (frosted ? 10 : 0));
   // Halved (Stunning Strike's successful save), however many times.
   // Hamstring Blow: −15 feet (only the most recent counts).
   const hamstrung = e.marks.some((m) => m.kind === "hamstrung" && m.on === c.id);
@@ -5125,7 +5499,9 @@ function monsterEffect(
       const condition =
         lookup(ctx.catalog.conditions, a.condition) ??
         fail(message("refusal.unknown_condition", { condition: a.condition }));
-      if (def.condition_immunities.includes(condition.id)) {
+      // Petrified: "You have Immunity to the Poisoned condition."
+      const stone = condition.id === "poisoned" && c.conditions.includes("petrified");
+      if (stone || def.condition_immunities.includes(condition.id)) {
         return [message("monster.immune", { name: c.name, condition: condition.name })];
       }
       if (!c.conditions.includes(condition.id)) c.conditions.push(condition.id);
@@ -5301,10 +5677,50 @@ export function seesSpace(
   t: EncounterCombatant,
 ): boolean {
   if (!ctx.grid || !c.position || !t.position) return true;
-  // SRD "Wall of Force": "An Invisible wall of force".
-  const walls = e.zones.flatMap((z) => (z.spell === "wall-of-force" ? [] : z.segments));
-  return ctx.grid.look(gridSpace(ctx, c), sensesOf(ctx, c), gridSpace(ctx, t), walls).sees;
+  return ctx.grid.look(gridSpace(ctx, c), sensesOf(ctx, c), gridSpace(ctx, t), sightWallsOf(e))
+    .sees;
 }
+
+/**
+ * Whether `c` can see `t`: nothing on the map is in the way (`seesSpace`), `c` isn't Blinded and
+ * `t` isn't Invisible. Blindsight and Truesight see through what the SRD says they do (p. 177 and
+ * p. 190).
+ */
+export function canSee(
+  e: Encounter,
+  ctx: EncounterContext,
+  c: EncounterCombatant,
+  t: EncounterCombatant,
+): boolean {
+  if (c.id === t.id) return true;
+  const blinded = conditionsOf(ctx, c).has("blinded");
+  // Faerie Fire: "can't benefit from the Invisible condition".
+  const invisible =
+    conditionsOf(ctx, t).has("invisible") &&
+    !e.marks.some((m) => m.kind === "revealed" && m.on === t.id);
+  if (!blinded && !invisible) return seesSpace(e, ctx, c, t);
+  const senses = { ...sensesOf(ctx, c), blinded, invisible };
+  if (ctx.grid && c.position && t.position) {
+    const walls = sightWallsOf(e);
+    return ctx.grid.look(gridSpace(ctx, c), senses, gridSpace(ctx, t), walls).sees;
+  }
+  const feet = feetApart(ctx, c, t) ?? 0;
+  const within = (range: number) => range > 0 && range >= feet;
+  return within(senses.blindsight) || (!blinded && within(senses.truesight));
+}
+
+/** Whether `c` could take a Reaction now: conscious, not Incapacitated, and with one left. */
+export function canReact(e: Encounter, ctx: EncounterContext, id: string): boolean {
+  const c = e.combatants.find((x) => x.id === id);
+  return (
+    !!c && !c.used.reaction && !outOfFight(ctx, c) && !conditionsOf(ctx, c).has("incapacitated")
+  );
+}
+
+/** Walls that spells have put up and that stop sight. */
+const sightWallsOf = (e: Encounter) =>
+  // SRD "Wall of Force": "An Invisible wall of force".
+  e.zones.flatMap((z) => (z.spell === "wall-of-force" ? [] : z.segments));
 
 /** Positioned enemies of `c` within 5 feet that see it and aren't Incapacitated (close combat). */
 export function enemiesWithin5(
@@ -5316,7 +5732,7 @@ export function enemiesWithin5(
     if (x.id === c.id || x.defeated || alliesOf(e, x.id, c)) return false;
     const d = feetApart(ctx, c, x);
     if (d === null || d > 5 || conditionsOf(ctx, x).has("incapacitated")) return false;
-    return seesSpace(e, ctx, x, c);
+    return canSee(e, ctx, x, c);
   });
 }
 

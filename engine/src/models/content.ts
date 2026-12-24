@@ -537,12 +537,19 @@ export const FeatureActionSchema = z.strictObject({
    * `sign: reroll` (our addition: Hagstone) is offered once an enemy's attack roll is known to hit
    * you or an ally: the attacker rolls the d20 again and the lower counts. There, `range` is
    * measured to the creature that was hit.
+   *
+   * `when: before` (our addition) is offered before any die is rolled: `add` or `subtract` as
+   * above, `advantage` or `disadvantage`, or `replace`, where the d20 is `bonus` instead of being
+   * rolled. `against` limits attack rolls to those aimed at you, or at you or an ally. The reactor
+   * must see the creature the range is measured to, unless `sees` is false.
    */
   modifies_roll: z
     .strictObject({
       rolls: z.array(z.enum(["attack", "save", "check"])).min(1),
-      when: z.enum(["success", "failure"]),
-      sign: z.enum(["add", "subtract", "reroll"]),
+      when: z.enum(["before", "success", "failure"]),
+      sign: z.enum(["add", "subtract", "reroll", "advantage", "disadvantage", "replace"]),
+      against: z.enum(["any", "you", "ally"]).default("any"),
+      sees: z.boolean().default(true),
       die: z.strictObject({ progression: z.string() }).nullable().default(null),
       bonus: z
         .union([z.int(), z.enum(ABILITIES)])
@@ -1145,6 +1152,28 @@ export const SpellAreaSchema = z.strictObject({
 });
 export type SpellArea = z.infer<typeof SpellAreaSchema>;
 
+/**
+ * Something that changes a creature's numbers or rolls for a while (our addition): a die or a flat
+ * bonus on its attack rolls, saves or checks (Bless, Bane), Advantage or Disadvantage on them or
+ * on attack rolls `against` it, Armor Class (Shield of Faith) and Speed. `abilities` limits saves
+ * and checks to some abilities. The same effect twice doesn't add up: the newest counts.
+ */
+export const ModifierSchema = z.object({
+  rolls: z.array(z.enum(["attack", "save", "check"])).default([]),
+  abilities: z.array(z.enum(ABILITIES)).default([]),
+  dice: Dice.nullable().default(null),
+  bonus: z.int().default(0),
+  sign: z.enum(["add", "subtract"]).default("add"),
+  mode: z.enum(["advantage", "disadvantage"]).nullable().default(null),
+  against: z.boolean().default(false),
+  ac: z.int().default(0),
+  /** AC can't be lower than this (Barkskin). */
+  ac_min: z.int().nullable().default(null),
+  /** Feet added to its Speed; negative to take away. */
+  speed: z.int().default(0),
+});
+export type Modifier = z.infer<typeof ModifierSchema>;
+
 /** What a spell's hit or failed save leaves on a creature (`on_hit`, `on_failed_save`). */
 export const SPELL_MARKS = [
   "advantage_against",
@@ -1234,6 +1263,21 @@ export const SpellMechanicsSchema = z
         }),
       )
       .default([]),
+    /**
+     * What changes on the spell's targets for a while (`ModifierSchema`): on every target, or only
+     * when hit or on a failed save. It lasts as long as the spell, unless `until` says otherwise.
+     */
+    modifiers: z
+      .array(
+        ModifierSchema.extend({
+          on: z.enum(["target", "hit", "failed_save"]).default("target"),
+          until: z
+            .enum(["start_of_your_next_turn", "end_of_your_next_turn"])
+            .nullable()
+            .default(null),
+        }).strict(),
+      )
+      .optional(),
     /** The caster picks one of `conditions` when casting (Blindness/Deafness). */
     choose_condition: z.boolean().default(false),
     area: SpellAreaSchema.nullable().default(null),
@@ -1290,7 +1334,8 @@ export const SpellMechanicsSchema = z
      */
     zone: z
       .strictObject({
-        triggers: z.array(z.enum(["enter", "start_turn", "end_turn", "move"])).min(1),
+        /** None for an area that only obscures or slows (Fog Cloud; our addition). */
+        triggers: z.array(z.enum(["enter", "start_turn", "end_turn", "move"])),
         /** "A creature makes this save only once per turn." */
         once_per_turn: z.boolean().default(true),
         /** Creatures in the area save when it appears (Spirit Guardians and Web: no). */
@@ -1311,6 +1356,11 @@ export const SpellMechanicsSchema = z
         on_fail: z.array(z.enum(["no_actions", "lose_concentration"])).default([]),
         /** Its area is Difficult Terrain while it lasts (Web, Spike Growth). */
         difficult: z.boolean().default(false),
+        /**
+         * Its area is Lightly or Heavily Obscured, or magical Darkness (our addition). The engine's
+         * own map has no sight, so only a caller's `grid` can act on it.
+         */
+        obscures: z.enum(["light", "heavy", "darkness"]).optional(),
         /** Other creatures' Speed is halved in it (Spirit Guardians). */
         speed_halved: z.boolean().default(false),
       })
@@ -1578,6 +1628,19 @@ export const MonsterActionSchema = z.strictObject({
     })
     .nullable()
     .default(null),
+  /**
+   * A reaction (our addition) that adds this much to its AC against a melee attack that hit it
+   * (Parry). What it holds isn't followed, so it's taken to be holding its weapon.
+   */
+  parry: z.int().min(1).optional(),
+  /**
+   * A reaction (our addition) to an attack roll against it by a creature it can see: it swaps
+   * places with an ally of these sizes within `within` feet, who becomes the target (Redirect
+   * Attack).
+   */
+  redirect: z
+    .strictObject({ within: z.int().min(5), sizes: z.array(z.string()).min(1) })
+    .optional(),
   /** A trait's `save` happens when the monster dies (Death Burst), in its area. */
   trigger: z.enum(["death"]).nullable().default(null),
   /**

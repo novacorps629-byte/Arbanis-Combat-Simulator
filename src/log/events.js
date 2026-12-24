@@ -99,9 +99,11 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
           again: result.reroll.again,
         },
         d20: result.roll.d20,
+        replaced: result.roll.replaced,
         mods: settle(bonus, result.roll.d20, result.total),
         total: result.total,
         ac: result.target_ac,
+        parry: result.parry && { cause: result.parry.feature, ac: result.parry.bonus },
         cover: seen && { degree: seen.degree, by: seen.by ?? undefined, ac: COVER_AC[seen.degree] },
         hit: result.hit,
         critical: result.critical_hit || undefined,
@@ -128,6 +130,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
       });
     },
     save({ by, dice: rolled, result, why }) {
+      const made = rolled.length > 0 || result.roll.replaced !== undefined;
       const bonus = bonusParts(view(by), result.bonus, {
         source: `${result.ability} save`,
         ability: result.ability,
@@ -139,9 +142,10 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         dice: rolled,
         mode: result.roll.mode === 'normal' ? undefined : result.roll.mode,
         why: result.reasons.length ? result.reasons : undefined,
-        d20: rolled.length ? result.roll.d20 : undefined,
-        mods: rolled.length ? settle(bonus, result.roll.d20, result.total) : [],
-        total: rolled.length ? result.total : undefined,
+        d20: made ? result.roll.d20 : undefined,
+        replaced: result.roll.replaced,
+        mods: made ? settle(bonus, result.roll.d20, result.total) : [],
+        total: made ? result.total : undefined,
         dc: result.dc,
         success: result.success,
         automatic: result.automatic_failure ?? result.automatic_success ?? undefined,
@@ -160,6 +164,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         mode: result.roll.mode === 'normal' ? undefined : result.roll.mode,
         why: result.reasons.length ? result.reasons : undefined,
         d20: result.roll.d20,
+        replaced: result.roll.replaced,
         mods: settle(bonusParts(view(by), result.bonus, { source, ability: result.ability }), result.roll.d20, result.total),
         total: result.total,
         dc: result.dc,
@@ -190,6 +195,14 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
     item: ({ dice: rolled, total, why }) => add({ type: 'roll', who: actor, cause: why, dice: rolled, total }),
     cover: (note) => {
       cover = note;
+    },
+    // Two creatures swap places before the attack goes on (Redirect Attack).
+    swap({ by, with: other, why }) {
+      for (const id of [by, other]) {
+        const change = changes.find(({ type, id: who }) => type === 'moved' && who === id);
+        placed.add(id);
+        if (change) add({ type: 'move', who: id, ...places(change), feet: 0, cause: why });
+      }
     },
     because({ by, why }) {
       cause = why;
@@ -258,7 +271,7 @@ const defenseFor = (amount, taken) =>
 
 const endsWithTurn = (change, ending) =>
   (change.type === 'condition_removed' && change.id === ending) ||
-  (change.type === 'effect_ended' && change.target === ending);
+  (['effect_ended', 'modifier_ended'].includes(change.type) && change.target === ending);
 
 function without(dice, told) {
   const left = [...told];
@@ -346,6 +359,10 @@ function writeChange(change, add, nameOf, changes, cause) {
     case 'zone_ended':
     case 'zone_moved':
       add({ type: change.type.replace('_', '-'), zone: change.zone, label: change.label });
+      break;
+    case 'modifier_added':
+    case 'modifier_ended':
+      add({ type: 'effect', who: change.target, effect: change.label, gained: change.type === 'modifier_added' });
       break;
     case 'moved':
       // The mover's own move is told already; this is someone being moved.

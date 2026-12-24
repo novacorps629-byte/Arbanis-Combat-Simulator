@@ -168,6 +168,15 @@ export function encounterEvents(
   for (const x of before.effects) {
     if (!effects1.has(x.id)) events.push({ type: "effect_ended", effect: x.id, target: x.target });
   }
+  const modified = (e: Encounter) =>
+    new Map(
+      e.marks
+        .filter((m) => m.kind === "modifier")
+        .map((m) => [JSON.stringify([m.on, m.label]), { target: m.on, label: m.label }]),
+    );
+  const [mods0, mods1] = [modified(before), modified(after)];
+  for (const [k, m] of mods1) if (!mods0.has(k)) events.push({ type: "modifier_added", ...m });
+  for (const [k, m] of mods0) if (!mods1.has(k)) events.push({ type: "modifier_ended", ...m });
   const zones0 = new Map(before.zones.map((z) => [z.id, z]));
   const zones1 = new Set(after.zones.map((z) => z.id));
   for (const z of after.zones) {

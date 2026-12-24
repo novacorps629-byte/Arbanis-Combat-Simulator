@@ -181,8 +181,16 @@ export interface FeatureActionLine {
   /** A reaction to another creature's d20 roll (Cutting Words), at this level. */
   readonly modifies_roll: {
     readonly rolls: readonly ("attack" | "save" | "check")[];
-    readonly when: "success" | "failure";
-    readonly sign: 1 | -1;
+    readonly when: "before" | "success" | "failure";
+    /** 0: it doesn't change the total (Advantage, or a number in place of the d20). */
+    readonly sign: 1 | -1 | 0;
+    /** Before the roll: what it gives it. */
+    readonly mode: "advantage" | "disadvantage" | null;
+    readonly replaces: boolean;
+    /** Attack rolls aimed at anyone, at the reactor, or at the reactor or an ally. */
+    readonly against: "any" | "you" | "ally";
+    /** The reactor must see the creature. */
+    readonly sees: boolean;
     /** The attacker rerolls a hit's d20 and the lower counts (Hagstone), instead of a change. */
     readonly reroll: boolean;
     /** The die rolled (8 for a d8), or `null`. */
@@ -876,7 +884,15 @@ export function computeSheet(
           modifies_roll: a.modifies_roll && {
             rolls: a.modifies_roll.rolls,
             when: a.modifies_roll.when,
-            sign: a.modifies_roll.sign === "add" ? 1 : -1,
+            sign:
+              ({ add: 1, subtract: -1, reroll: -1 } as const)[a.modifies_roll.sign as "add"] ?? 0,
+            mode:
+              a.modifies_roll.sign === "advantage" || a.modifies_roll.sign === "disadvantage"
+                ? a.modifies_roll.sign
+                : null,
+            replaces: a.modifies_roll.sign === "replace",
+            against: a.modifies_roll.against,
+            sees: a.modifies_roll.sees,
             reroll: a.modifies_roll.sign === "reroll",
             die: (() => {
               const p = a.modifies_roll.die?.progression;

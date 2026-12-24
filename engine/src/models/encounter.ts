@@ -8,7 +8,7 @@
  */
 
 import { z } from "zod";
-import { ABILITIES, DAMAGE_TYPES, SKILLS, SpellAreaSchema } from "./content";
+import { ABILITIES, DAMAGE_TYPES, ModifierSchema, SKILLS, SpellAreaSchema } from "./content";
 import { MessageSchema } from "./messages";
 import { PlayActionSchema } from "./state";
 import { DocumentVersionSchema } from "./version";
@@ -319,6 +319,8 @@ export const SpellMarkSchema = z.object({
     "revealed",
     "outlined",
     "dazed",
+    // Our addition: `modifier` changes `on`'s rolls, AC or Speed (Bless, Shield of Faith).
+    "modifier",
   ]),
   /** The spell's name: `Guiding Bolt`. */
   label: z.string(),
@@ -327,6 +329,9 @@ export const SpellMarkSchema = z.object({
   /** `null` for a mark that lasts while `by` concentrates on `label`. */
   ends: EffectEndSchema.nullable(),
   damage: z.object({ dice: z.string(), type: z.string() }).nullable().default(null),
+  modifier: ModifierSchema.optional(),
+  /** It ends with `by`'s Concentration on `label`, even if `ends` would come later. */
+  concentration: z.boolean().optional(),
 });
 export type SpellMark = z.infer<typeof SpellMarkSchema>;
 
@@ -369,6 +374,8 @@ export const ZoneSchema = z.object({
   optional: z.boolean().default(false),
   /** An Emanation from `point` (not its caster): its space, in squares. */
   space: z.int().min(1).default(1),
+  /** Its squares are obscured: the caller's `grid` must know (Fog Cloud). */
+  obscures: z.enum(["light", "heavy", "darkness"]).optional(),
   /** Its squares are Difficult Terrain (Web, Spike Growth). */
   difficult: z.boolean().default(false),
   /** A wall spell's squares (instead of its area), or the grid-line segments it stands on. */
@@ -414,7 +421,8 @@ export type Zone = z.infer<typeof ZoneSchema>;
 export const PendingSchema = z.object({
   action: z.lazy(() => EncounterActionSchema),
   rolls: z.array(z.int()),
-  answers: z.array(z.boolean()),
+  /** Yes, no, or the id of the option picked. */
+  answers: z.array(z.union([z.boolean(), z.string()])),
   /** Who decides, and what. */
   combatant: z.string(),
   kind: z.enum([
@@ -426,12 +434,26 @@ export const PendingSchema = z.object({
     "deflect_attacks",
     "relentless_rage",
     "roll_reaction",
+    "before_roll",
+    "parry",
+    "redirect",
   ]),
   question: z.string(),
   /** `question` as a message (for translation); absent in documents saved before it. */
   question_message: MessageSchema.optional(),
   /** What `auto` would answer (only when it can turn the failure into a success). */
   recommended: z.boolean().default(true),
+  /** The ways to say yes, when there are several: `decide` takes one's id. */
+  options: z.array(z.object({ id: z.string(), label: z.string() })).optional(),
+  /** What it's about, as data: who acts on whom, and the feature it would use. */
+  about: z
+    .object({
+      moment: z.string(),
+      by: z.string().nullable(),
+      target: z.string().nullable(),
+      feature: z.string(),
+    })
+    .optional(),
 });
 export type Pending = z.infer<typeof PendingSchema>;
 
@@ -561,6 +583,11 @@ export const EncounterSettingsSchema = z
      * refused when the actor or a target has no position.
      */
     positions: z.enum(["optional", "required"]).default("optional"),
+    /**
+     * When a monster can redirect an attack to an ally (Redirect Attack): once the attack is
+     * announced, before its roll (the default), or once the roll is known to hit.
+     */
+    redirect: z.enum(["before_roll", "after_hit"]).optional(),
   })
   .meta({ id: "EncounterSettings" });
 export type EncounterSettings = z.infer<typeof EncounterSettingsSchema>;
@@ -852,7 +879,8 @@ export const EncounterActionSchema = z
       side: z.string().optional(),
     }),
     /** Answer the pending decision. */
-    z.object({ type: z.literal("decide"), use: z.boolean() }),
+    /** Answer it: yes, no, or the id of one of its `options` (yes takes the first). */
+    z.object({ type: z.literal("decide"), use: z.union([z.boolean(), z.string()]) }),
     z.object({ type: z.literal("remove"), id: z.string() }),
     z.object({
       type: z.literal("roll_initiative"),
@@ -1083,6 +1111,21 @@ export const EncounterActionSchema = z
       escape_dc: n.optional(),
     }),
     z.object({ type: z.literal("end_effect"), effect: z.string() }),
+    /**
+     * Change a creature's rolls, AC or Speed for a while (`ModifierSchema`; our addition), for
+     * rules the engine doesn't run itself. Without a duration it needs `concentration`. A new one
+     * with the same `label` from the same source takes the place of the old one.
+     */
+    z.object({
+      type: z.literal("modify"),
+      id: z.string(),
+      source: z.string(),
+      label: z.string(),
+      modifiers: z.array(ModifierSchema).min(1),
+      rounds: n.min(1).optional(),
+      until: z.object({ at: z.enum(["start", "end"]), of: z.string().optional() }).optional(),
+      concentration: z.boolean().optional(),
+    }),
     /**
      * One attack with an attack line (`makeAttack`), applied to the target. The first attack of a
      * turn uses the action (Extra Attack allows more); `reaction: true` uses the reaction instead

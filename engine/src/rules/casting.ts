@@ -16,12 +16,17 @@ import {
   type CombatantSpellcasting,
   type D20Roll,
   type Decide,
+  d20Or,
   type HitReroll,
   inspire,
+  lastingDice,
   type ModeReason,
   modeReason,
   othersReact,
+  type ParryReaction,
+  parryHit,
   type RollMode,
+  reactBefore,
   rerollHit,
   rollD20,
   rollSavingThrow,
@@ -70,6 +75,14 @@ export interface CastOptions {
    * `shot`-th roll (0, 1…) against `targets[target]`. Called once per roll, in order.
    */
   modesFor?: (target: number, shot: number) => readonly ModeReason[];
+  /** The reaction to a melee hit that `targets[target]` has (Parry). */
+  parryFor?: (target: number) => ParryReaction | null;
+  /**
+   * Another target for a spell attack roll at `targets[target]`, by index (it can be added to
+   * `targets`), or `null`: asked with `total: null` before the roll and with the total once it
+   * hits. Redirect Attack answers one of the two.
+   */
+  redirect?: (target: number, total: number | null) => number | null;
   /** Creatures within the follow-up's radius of the target, besides it (Ice Knife). */
   nearby?: readonly Combatant[];
   /** The damage type picked for a spell that offers several (`mechanics.damage_types`). */
@@ -103,6 +116,8 @@ export interface SpellAttackRoll {
   readonly inspiration: number | null;
   /** The d20 rolled again because of a reaction (Hagstone): `roll.d20` is the lower one. */
   readonly reroll?: HitReroll;
+  /** AC a reaction added after the hit (Parry). */
+  readonly parry?: { readonly feature: string; readonly bonus: number };
 }
 
 export interface SpellTargetResult {
@@ -215,6 +230,8 @@ export function castSpell(
     decide = (d) => d.recommended,
     modes = [],
     modesFor,
+    parryFor,
+    redirect,
     within_5ft,
     nearby = [],
     damage_type,
@@ -447,8 +464,11 @@ export function castSpell(
   if (m.attack) {
     const bonus = line?.attack_bonus ?? 0;
     const shots = new Map<number, number>();
-    for (const [beam, index] of aimed.entries()) {
-      const target = targets[index] as Combatant;
+    for (const [beam, aim] of aimed.entries()) {
+      let index = redirect?.(aim, null) ?? aim;
+      let target = targets[index] as Combatant;
+      const what = message("roll.spell_attack_with", { spell: spell.name });
+      const before = reactBefore({ kind: "attack", roller: caster, at: target }, what, decide);
       const shot = shots.get(index) ?? 0;
       shots.set(index, shot + 1);
       // Conditions change the roll like a weapon attack's; a melee spell attack is within 5 ft.
@@ -456,13 +476,17 @@ export function castSpell(
         spell: true,
         mode,
         within_5ft: within_5ft?.[index] ?? m.attack === "melee",
-        modes: [...(m.attack === "ranged" ? modes : []), ...(modesFor?.(index, shot) ?? [])],
+        modes: [
+          ...(m.attack === "ranged" ? modes : []),
+          ...(modesFor?.(index, shot) ?? []),
+          ...before.modes,
+        ],
       });
-      let roll = rollD20({ mode: effective.mode, rng });
+      let roll = d20Or(before.d20, effective.mode, rng);
       let critical_miss = roll.d20 === 1;
       let total = roll.d20 + bonus;
+      total += lastingDice(caster, "attack", null, before.dice, rng);
       // Bardic Inspiration on a miss (not a natural 1 or 20).
-      const what = message("roll.spell_attack_with", { spell: spell.name });
       const inspiration =
         roll.d20 === 20 || critical_miss
           ? null
@@ -470,7 +494,7 @@ export function castSpell(
       total += inspiration ?? 0;
       if (roll.d20 !== 20 && !critical_miss) {
         total += othersReact(
-          { kind: "attack", roller: caster, total, target: target.armor_class },
+          { kind: "attack", roller: caster, total, target: target.armor_class, at: target },
           what,
           decide,
           rng,
@@ -478,6 +502,12 @@ export function castSpell(
       }
       const lands = () => roll.d20 === 20 || (!critical_miss && total >= target.armor_class);
       let hit = lands();
+      const instead = hit ? redirect?.(index, total) : null;
+      if (instead != null) {
+        index = instead;
+        target = targets[index] as Combatant;
+        hit = lands();
+      }
       const reroll = hit
         ? rerollHit(caster, target, { d20: roll.d20, total }, what, decide, rng)
         : null;
@@ -487,12 +517,19 @@ export function castSpell(
         critical_miss = roll.d20 === 1;
         hit = lands();
       }
+      const canParry = m.attack === "melee" && hit ? parryFor?.(index) : null;
+      const parry = parryHit(caster, target, { d20: roll.d20, total }, what, canParry, decide);
+      if (parry) {
+        target = { ...target, armor_class: target.armor_class + parry.bonus };
+        hit = lands();
+      }
       const critical_hit = roll.d20 === 20 || (hit && effective.critical_on_hit);
       const { reasons, reason_messages } = effective;
       const attack = {
         ...{ roll, total, hit, critical_hit, critical_miss },
         ...{ reasons, reason_messages, inspiration },
         ...(reroll ? { reroll } : {}),
+        ...(parry ? { parry } : {}),
       };
       const dice = [...roll.rolls, ...(reroll ? [reroll.again] : [])];
       const names = { attacker: caster.name, target: target.name, attack: spell.name };

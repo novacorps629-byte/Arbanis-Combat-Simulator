@@ -66,7 +66,7 @@ function mattersEnough(scene, roller, aimed, ahead) {
   const damage = hitOf(roller);
   // There are three charges at most until a long rest, and a fight has many more hits than that.
   // So even someone who spends freely keeps them for the worse ones.
-  const cost = 2.2 + 2.5 * (1.1 - profile.spending);
+  const cost = 1.2 + 2.5 * (1.1 - profile.spending);
   // Nobody is quite indifferent: a friend who falls is a loss to a killer too.
   const care = 0.5 + 0.5 * ((profile.priorities.protect + profile.priorities.heal) / 6) * (0.5 + profile.teamwork);
   const lost = shareLost(damage, Math.max(1, aimed.left), aimed.max) * worth({ power: Math.max(aimed.power, 4) }) * care;

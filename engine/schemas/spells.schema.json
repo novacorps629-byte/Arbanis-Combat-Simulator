@@ -864,7 +864,8 @@
                 "type": "string",
                 "enum": [
                   "friend",
-                  "leaves"
+                  "leaves",
+                  "charmer"
                 ]
               },
               "spared_by": {
@@ -1316,7 +1317,8 @@
                   "type": "string",
                   "enum": [
                     "friend",
-                    "leaves"
+                    "leaves",
+                    "charmer"
                   ]
                 },
                 "spared_by": {
@@ -1448,6 +1450,11 @@
         },
         "wielded": {
           "type": "boolean"
+        },
+        "hurls": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 9007199254740991
         },
         "weapon_attack": {
           "type": "object",

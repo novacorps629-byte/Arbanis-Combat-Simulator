@@ -421,7 +421,7 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
   const least = (does.modifiers ?? []).filter(({ on }) => on === 'saved');
   if (least.length) sum += control * (1 - chance) * modifierWorth(target, least, worth(target));
   // Charm Person and Suggestion take someone out of the fight, as long as nobody hurts it.
-  const charm = hinders.find(({ charmed }) => charmed);
+  const charm = hinders.find(({ charmed }) => charmed && charmed !== 'charmer');
   if (charm && !target.tamed) sum += control * chance * (charm.charmed === 'leaves' ? 0.9 : 0.75) * worth(target) * (target.damage > 0 ? 0.8 : 1);
   // Gust of Wind: whoever has to walk back loses some of its attacks.
   if (does.pushes && target.near <= 15) sum += control * chance * (does.pushes / 50) * target.power;

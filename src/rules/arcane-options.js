@@ -172,10 +172,11 @@ export function wieldEffect(state, me, { spell: id }) {
   const casting = viewOf(state, me.id).spellcasting[0];
   const dice = m.damage.reduce((sum, part) => sum + averageOf(part.dice), 0)
     + (wields.slot_level - level) * (m.upcast?.damage ?? []).reduce((sum, part) => sum + averageOf(part.dice), 0);
-  const damage = { dice, flat: m.damage.some((part) => part.add_modifier) ? casting?.modifier ?? 0 : 0, types: [wields.damage_type ?? m.damage[0].type] };
+  const tier = m.cantrip_scaling ? 1 + [5, 11, 17].filter((at) => viewOf(state, me.id).level >= at).length : 1;
+  const damage = { dice: dice * tier, flat: m.damage.some((part) => part.add_modifier) ? casting?.modifier ?? 0 : 0, types: [wields.damage_type ?? m.damage[0].type] };
   return m.area
     ? { roll: 'save', ability: m.save.ability, dc: wields.dc, half: m.save.on_success === 'half', damage, area: m.area, range: m.area.size }
-    : { roll: 'attack', bonus: casting?.attack_bonus ?? 0, critical: 20, melee: true, reach: 5, range: 5, damage };
+    : { roll: 'attack', bonus: casting?.attack_bonus ?? 0, critical: 20, damage, ...(m.hurls ? { melee: false, range: m.hurls } : { melee: true, reach: 5, range: 5 }) };
 }
 
 /** Options for what spells have given, for another form, and for illusions to examine. */

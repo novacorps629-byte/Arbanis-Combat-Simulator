@@ -1420,9 +1420,10 @@ export const ModifierSchema = z.object({
   bounds: z.int().min(5).optional(),
   /**
    * While Charmed it attacks nobody on its caster's side (`friend`), or leaves the fight too
-   * (`leaves`), until that side damages it (Charm Person, Suggestion).
+   * (`leaves`), until that side damages it (Charm Person, Suggestion). `charmer`: it spares only
+   * its caster, as anyone Charmed, but such damage ends the whole spell (Animal Friendship).
    */
-  charmed: z.enum(["friend", "leaves"]).optional(),
+  charmed: z.enum(["friend", "leaves", "charmer"]).optional(),
   /** Spells whose damage it doesn't take, by id (Shield: Magic Missile). */
   spared_by: z.array(z.string()).optional(),
   /** Its Unarmed Strike: this die, with its caster's modifier and attack bonus (Alter Self). */
@@ -1599,6 +1600,8 @@ export const SpellMechanicsSchema = z
      * action that whoever has it can take later (Flame Blade, Dragon's Breath).
      */
     wielded: z.boolean().optional(),
+    /** What it gives is used at this range in feet, instead of within 5 feet (Produce Flame). */
+    hurls: z.int().min(5).optional(),
     /**
      * One attack with a weapon of the caster's (`weapon`), with its spellcasting ability, for the
      * weapon's damage type or `type`; `extra` dice of `type` for each cantrip upgrade (True Strike).

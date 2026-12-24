@@ -2249,6 +2249,10 @@
       "str"
     ]
   },
+  {"target": "spells/produce-flame", "op": "set", "path": "mechanics", "value": {"targets": 1, "wielded": true, "hurls": 60, "attack": "ranged", "damage": [{"dice": "1d8", "type": "fire"}], "cantrip_scaling": "dice", "sheds": 40}},
+  {"target": "spells/animal-friendship", "op": "set", "path": "mechanics.only_types", "value": ["Beast"]},
+  {"target": "spells/animal-friendship", "op": "set", "path": "mechanics.conditions", "value": [{"condition": "charmed", "on": "failed_save", "rounds": 14400}]},
+  {"target": "spells/animal-friendship", "op": "set", "path": "mechanics.modifiers", "value": [{"on": "failed_save", "charmed": "charmer"}]},
   {"target": "spells/sorcerous-burst", "op": "set", "path": "mechanics", "value": {"attack": "ranged", "targets": 1, "damage": [{"dice": "1d8", "type": "acid"}], "damage_types": ["acid", "cold", "fire", "lightning", "poison", "psychic", "thunder"], "cantrip_scaling": "dice", "bursts": true}},
   {"target": "spells/true-strike", "op": "set", "path": "mechanics", "value": {"targets": 1, "weapon_attack": {"type": "radiant", "extra": "1d6"}}},
   {"target": "spells/charm-person", "op": "set", "path": "mechanics.save.advantage_in_fight", "value": true},

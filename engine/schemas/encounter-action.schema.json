@@ -224,7 +224,7 @@
             "id": {
               "type": "string"
             },
-            "from": {
+            "tree": {
               "type": "object",
               "properties": {
                 "x": {
@@ -266,7 +266,7 @@
           "required": [
             "type",
             "id",
-            "from",
+            "tree",
             "to"
           ]
         },
@@ -2843,7 +2843,8 @@
                     "type": "string",
                     "enum": [
                       "friend",
-                      "leaves"
+                      "leaves",
+                      "charmer"
                     ]
                   },
                   "spared_by": {

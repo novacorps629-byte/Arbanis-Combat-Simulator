@@ -1208,12 +1208,12 @@ export const EncounterActionSchema = z
       spell: z.string(),
       area: z.object({ point: z.object({ x: half, y: half }).optional() }).optional(),
     }),
-    /** Our addition: into the tree `from`, and out beside another; the caller knows the trees. */
+    /** Our addition: into this `tree`, and out beside another; the caller knows the trees. */
     z.object({
       type: z.literal("stride"),
       force,
       id: z.string(),
-      from: z.object({ x: n, y: n }),
+      tree: z.object({ x: n, y: n }),
       to: z.object({ x: n, y: n }),
     }),
     /**

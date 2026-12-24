@@ -10,6 +10,7 @@ import { key, spaceSquares } from '../core/grid.js';
 import { effectOf } from './effects.js';
 import { around, context, isDead, memberOf, viewOf } from './fight.js';
 import { feetBetween, spaceOf } from './movement.js';
+import { offerCompanion } from './nature.js';
 import { isHiddenFrom } from './senses.js';
 
 /** Making Death Saving Throws: at 0 Hit Points, not dead and not Stable. */
@@ -112,6 +113,10 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
 
   // Offered at its own moment, as an attack's follow-up or after a roll.
   if (feature.teleports || feature.modifies_roll || feature.after_damage_reduced || feature.spreads_mark) return;
+  if (feature.key === 'druid:wild-companion') {
+    offerCompanion(state, me, entry, add);
+    return;
+  }
   if (feature.restores?.for_slot) {
     // Wild Resurgence (page 43): a spell slot, of any level, for a use of Wild Shape.
     for (const { level } of sheetOf(state, me).play.spell_slots) offer({ level }, { label: `${entry.label} (level ${level})` });

@@ -242,3 +242,33 @@ test('Tree Stride: into one tree and out of another, for 10 feet of movement, on
   const option = find(cast, 'spell:stride:tree-stride');
   assert.ok(whyNot(cast, { ...option, action: { ...option.action, from: { x: 1, y: 4 } } }).length);
 });
+
+// --- Produce Flame, p. 156, and Animal Friendship, p. 107 -------------------------------------------------
+
+test('Produce Flame: a Bonus Action to have it, then a Magic action each turn to hurl fire up to 60 feet', () => {
+  mage(5, 'produce-flame');
+  const state = start(['mage C5'], ['bandit I5', 'bandit R5']);
+  const { state: lit } = take(state, 'spell:produce-flame');
+  assert.equal(at(lit, 'mage').used.bonus_action, true);
+  assert.ok(!ids(lit).includes('spell:wield:produce-flame:bandit-2'), '75 feet away');
+  const { state: thrown, events } = take(withDice(lit, [20, 15], [8, 3], [8, 4]), 'spell:wield:produce-flame:bandit-1');
+  assert.equal(only(events, 'attack')[0].total, 15 + viewOf(state, 'mage').spellcasting[0].attack_bonus);
+  assert.equal(only(events, 'damage')[0].parts[0].type, 'fire');
+  assert.equal(only(events, 'hp').find(({ who }) => who === 'bandit-1').from - only(events, 'hp').find(({ who }) => who === 'bandit-1').to, 7, '2d8 at level 5');
+  assert.ok(ids(later(thrown, 'mage', (_, get) => { get('bandit-1').hp = 11; get('bandit-1').defeated = false; })).includes('spell:wield:produce-flame:bandit-1'), 'again on the next turn');
+});
+
+test('Animal Friendship: Charms a Beast until the caster or an ally hurts it', () => {
+  mage(3, 'animal-friendship');
+  const state = start(['mage C5', 'fighter C6'], ['wolf D5', 'wolf D6', 'bandit E5']);
+  assert.ok(!ids(state).includes('spell:animal-friendship:bandit'), 'only a Beast');
+  const { state: tame } = take(withDice(state, [20, 1], [20, 1]), 'spell:animal-friendship:wolf-1', { targets: ['wolf-1', 'wolf-2'], slot_level: 2 });
+  const charmed = (from) => ['wolf-1', 'wolf-2'].filter((id) => viewOf(from, id).conditions.includes('charmed'));
+  assert.deepEqual(charmed(tame), ['wolf-1', 'wolf-2']);
+  const attacks = legalOptions(later(tame, 'wolf-1')).filter(({ kind }) => kind === 'attack').map(({ target }) => target);
+  assert.ok(attacks.includes('fighter') && !attacks.includes('mage'), 'it spares only its charmer');
+  const other = strike(withDice(later(tame, 'bandit', (_, get) => { get('wolf-1').side = 'left'; get('wolf-1').hp = 11; }), [20, 19]), 'Scimitar', 'wolf-1');
+  assert.deepEqual(charmed(other.state), ['wolf-1', 'wolf-2'], 'someone else may hurt it');
+  const { state: over } = strike(withDice(later(tame, 'fighter', (_, get) => { get('wolf-1').hp = 60; }), [20, 19]), 'Greatsword', 'wolf-1');
+  assert.deepEqual(charmed(over), [], '"the spell ends"');
+});

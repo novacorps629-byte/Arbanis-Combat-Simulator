@@ -229,7 +229,7 @@ function lay(board, me, p, does, only) {
   for (const m of does.modifiers ?? []) {
     if (m.on === 'saved') continue;
     // Someone charmed leaves the fight alone until it is hurt.
-    if (m.charmed) p.holds.push({ condition: 'tamed', dc: does.dc, by, repeats: false, fragile: true, onDamage: false, turns: 9, first: false, worsens: null });
+    if (m.charmed && m.charmed !== 'charmer') p.holds.push({ condition: 'tamed', dc: does.dc, by, repeats: false, fragile: true, onDamage: false, turns: 9, first: false, worsens: null });
     p.mods.push({
       copies: m.duplicates ?? 0,
       adds: m.weapon_dice ? averageOf(m.weapon_dice.dice) * (m.weapon_dice.sign === 'subtract' ? -1 : 1) : m.weaker ? -averageOf(m.weaker) : 0,

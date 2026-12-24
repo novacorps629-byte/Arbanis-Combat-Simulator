@@ -468,7 +468,7 @@ const ALLOWED = {
   unarmed: ['target', 'option', 'shove', 'granted'],
   cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'form', 'except', 'recovery', 'through', 'two_handed'],
   again: ['spell', 'area'],
-  stride: ['from', 'to'],
+  stride: ['tree', 'to'],
   shift: ['form'],
   wield: ['spell', 'targets', 'area', 'word'],
   study: ['zone', 'phantasm'],
@@ -929,7 +929,7 @@ export function applyOption(state, option) {
     work.act({ type: 'effects', id: action.id, actions: [{ type: 'add_condition', condition: 'prone' }] });
   } else {
     // A creature that the spell brings gets its place once it is cast.
-    if (action.type === 'cast' && action.summon && action.to) doNext(work, { kind: 'arrives', by: action.id, spell: action.spell, to: action.to });
+    if (action.summon && action.to) doNext(work, { kind: 'arrives', by: action.id, spell: action.spell ?? 'find-familiar', to: action.to });
     work.act(action);
   }
   carryOn(work);
@@ -1138,7 +1138,7 @@ export function observe(state, side) {
       wakes: encounter.effects.some(({ target, condition, ends_on: ends }) => target === c.id && condition === 'unconscious' && ends.includes('damage')),
       // Unseen isn't unknown: only someone who has hidden can't be placed (page 14).
       // Charmed by this side, so that it leaves everyone on it alone, until they hurt it.
-      tamed: encounter.marks.some(({ on, by, modifier }) => on === c.id && modifier?.charmed && memberOf(state, by)?.side === side),
+      tamed: encounter.marks.some(({ on, by, modifier }) => on === c.id && modifier?.charmed && modifier.charmed !== 'charmer' && memberOf(state, by)?.side === side),
       at: lost ? null : squareName(c.position),
       down: isDown(state, c),
       dead: isDead(state, c),

@@ -55,15 +55,19 @@ const insideOf = (state, area, origin, point) => {
 
 /** Giant Insect is Large (page 136): two squares wide. */
 const BROUGHT = 2;
+/** Every familiar is Small or Tiny. */
+const broughtBy = ({ mechanics }) => (mechanics.summon.delivers ? 1 : BROUGHT);
+const COMPANION = 'druid:wild-companion';
 
 /** A spell that brings a creature needs a free place for it that its caster can see, within range. */
 export function arrivalRefusal(state, action) {
-  const spell = action.type === 'cast' && around(state).catalog.spells[action.spell];
+  const spell = around(state).catalog.spells[action.type === 'cast' ? action.spell : action.feature === COMPANION && 'find-familiar'];
   if (!spell?.mechanics?.summon) return null;
   const { to } = action;
+  const size = broughtBy(spell);
   if (!to) return `Say where the creature of ${spell.name} appears, with "to".`;
-  const space = { position: { x: to.x, y: to.y }, size: BROUGHT, altitude: 0 };
-  if (!isFree(state, to, BROUGHT)) return `There is no room at ${squareName(to)} for the creature of ${spell.name}.`;
+  const space = { position: { x: to.x, y: to.y }, size, altitude: 0 };
+  if (!isFree(state, to, size)) return `There is no room at ${squareName(to)} for the creature of ${spell.name}.`;
   if (feetBetween(state, spaceOf(state, action.id), space) > Number.parseInt(spell.range, 10)) return `${squareName(to)} is out of the range of ${spell.name}.`;
   return null;
 }
@@ -72,7 +76,8 @@ export function arrivalRefusal(state, action) {
 addTask('arrives', (work, { by, spell, to }) => {
   for (const { id, position, summon } of work.state.encounter.combatants) {
     if (position || summon?.by !== by || summon.source !== spell) continue;
-    const at = isFree(work.state, to, BROUGHT) ? to : placesNear(work.state, by, BROUGHT, 60)[0];
+    const size = broughtBy(around(work.state).catalog.spells[spell]);
+    const at = isFree(work.state, to, size) ? to : placesNear(work.state, by, size, 60)[0];
     if (!at) continue;
     work.act({ type: 'place', id, x: at.x, y: at.y });
     work.events.push({ type: 'arrives', who: id, creature: introduce(work.state, memberOf(work.state, id)) });
@@ -91,6 +96,21 @@ function summons(state, me, { spell, slot, range }, offer) {
     // Poison Jab (page 136): 1d6 + 3 and the spell's level, and 1d4, half the spell's level of times.
     const does = { roll: 'none', damage: nothing, range, level: slot, concentration: true, summons: { bonus, damage: 9 + slot, attacks: Math.floor(slot / 2), hp: 30 + 10 * (slot - 4) } };
     offer(undefined, { targets: [], summon: { forms: [form.id] }, to: beside ?? near[0] }, { way: form.name, choose: { to: { feet: range, squares: near.map(squareName) } }, does });
+  }
+}
+
+/**
+ * Wild Companion (page 42): "you can expend a spell slot or a use of Wild Shape to cast the Find
+ * Familiar spell". Here it takes the use, which Wild Resurgence can give back for a slot.
+ */
+export function offerCompanion(state, me, entry, add) {
+  const { combatants } = state.encounter;
+  const { mechanics } = around(state).catalog.spells['find-familiar'];
+  if (combatants.some(({ summon }) => summon?.by === me.id && summon.source === 'find-familiar')) return;
+  const [at] = placesNear(state, me.id, 1, 10);
+  if (!at) return;
+  for (const { id, name } of mechanics.summon.forms) {
+    add({ kind: 'feature', cost: entry.cost, label: `${entry.label}: ${name}`, action: { ...entry.action, summon: { forms: [id] }, to: at } });
   }
 }
 
@@ -275,12 +295,12 @@ const besideTree = (state, map, at, size) => [...map.trees].filter((name) => {
 });
 
 /** Why a creature can't step into this tree, or out of another one there (page 170). */
-export function treeRefusal(state, { type, id, from, to }) {
+export function treeRefusal(state, { type, id, tree, to }) {
   if (type !== 'stride') return null;
   const { map } = around(state);
-  if (!from || !to || !map.trees.has(key(from.x, from.y))) return 'There is no tree on that square.';
+  if (!tree || !to || !map.trees.has(key(tree.x, tree.y))) return 'There is no tree on that square.';
   const { position, size } = spaceOf(state, id);
-  if (!besideTree(state, map, position, size).includes(key(from.x, from.y))) return 'That tree is more than 5 feet away.';
+  if (!besideTree(state, map, position, size).includes(key(tree.x, tree.y))) return 'That tree is more than 5 feet away.';
   return besideTree(state, map, to, size).length ? null : `${squareName(to)} isn't within 5 feet of a tree.`;
 }
 
@@ -302,6 +322,6 @@ function addStrides(state, me, { spell }, add) {
   squares.sort((a, b) => away(b) - away(a));
   squares.slice(0, 5).some((name) => add({
     id: `spell:stride:${spell.id}`, kind: 'move', cost: 'movement', label: `${spell.name} from ${squareName({ x, y })} to ${name}`,
-    choose: { to: { trees: true, squares } }, action: { type: 'stride', id: me.id, from: { x, y }, to: parseSquare(name) },
+    choose: { to: { trees: true, squares } }, action: { type: 'stride', id: me.id, tree: { x, y }, to: parseSquare(name) },
   }));
 }

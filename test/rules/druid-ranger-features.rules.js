@@ -260,3 +260,24 @@ test("Druidic Warrior: a Ranger's Druid cantrips use Wisdom", () => {
   assert.equal(only(events, 'attack')[0].total, 12 + line.attack_bonus);
   assert.equal(line.ability, 'wis');
 });
+
+test('Wild Companion: a familiar for a use of Wild Shape, which can Help but not attack', () => {
+  const who = land(3);
+  const state = start([`${who} C5`, 'fighter D5'], ['ogre H5'], who);
+  const { state: with_, events } = take(state, 'feature:druid:wild-companion:owl');
+  const owl = with_.encounter.combatants.find(({ summon }) => summon);
+  assert.equal(only(events, 'arrives')[0].who, owl.id);
+  assert.ok(owl.position && owl.side === 'left');
+  assert.equal(left(with_, who, WILD), left(state, who, WILD) - 1);
+  assert.equal(at(with_, who).used.action, true);
+  assert.equal(observe(with_, 'left').creatures.find(({ id }) => id === owl.id).kind, 'fey');
+  const options = legalOptions(later(with_, owl.id, (_, get) => { get(owl.id).position = { x: 6, y: 4 }; }));
+  assert.ok(options.some(({ action }) => action.type === 'help'));
+  assert.ok(!options.some(({ kind }) => kind === 'attack'));
+  assert.ok(!ids(later(with_, who)).some((id) => id.startsWith('feature:druid:wild-companion')), 'only one familiar');
+  // It can also have come before the fight.
+  const sides = [{ name: 'left', members: [{ use: who, at: 'C5', familiar: { form: 'owl', at: 'D4' } }] }, { name: 'right', members: [{ use: 'ogre', at: 'H5' }] }];
+  const early = fight([], [], { sides });
+  assert.equal(early.encounter.combatants.find(({ summon }) => summon).name.includes('Owl'), true);
+  assert.equal(left(early, who, WILD), resourcesOf(early, who)[WILD].max);
+});

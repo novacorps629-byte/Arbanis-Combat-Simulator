@@ -1566,7 +1566,13 @@ function run(
         // Charm Person, Suggestion: "until you or your allies damage it".
         const hurtBy = damager;
         for (const m of e.marks.filter((x) => x.on === c.id && x.modifier?.charmed)) {
-          if (hurtBy && alliesOf(e, m.by, hurtBy)) releaseCharm(c, m);
+          if (!hurtBy || !alliesOf(e, m.by, hurtBy)) continue;
+          // Animal Friendship: "the spell ends", for every Beast it charmed.
+          const all = m.modifier?.charmed === "charmer";
+          const same = e.marks.filter(
+            (x) => x === m || (all && x.modifier?.charmed && x.by === m.by && x.label === m.label),
+          );
+          for (const x of same) releaseCharm(find(x.on), x);
         }
         // Hideous Laughter: "each time it takes damage, it makes another Wisdom saving throw … with
         // Advantage".
@@ -3148,7 +3154,9 @@ function run(
    */
   const spareCharmer = (c: EncounterCombatant, ids: readonly string[]): void => {
     // Charm Person: "The Charmed creature is Friendly to you", so it spares your allies too.
-    const friends = e.marks.filter((m) => m.on === c.id && m.modifier?.charmed).map((m) => m.by);
+    const friends = e.marks
+      .filter((m) => m.on === c.id && m.modifier?.charmed && m.modifier.charmed !== "charmer")
+      .map((m) => m.by);
     const friend = ids.find((id) => friends.some((by) => alliesOf(e, by, find(id))));
     if (friend) refuse(message("refusal.charmed_by", { name: c.name, target: find(friend).name }));
     const charm = e.effects.find(
@@ -7664,9 +7672,9 @@ function run(
       );
       const feet = mark && spellNamed(mark.label)?.mechanics?.strides;
       if (!mark || !feet) return fail(message("refusal.not_concentrating", { name: c.name }));
-      const { from, to } = action;
+      const { tree, to } = action;
       const at = c.position ?? fail(message("refusal.no_position_place", { name: c.name }));
-      if (gridDistance(from, 1, at, spaceOf(ctx, c)) > 5 || gridDistance(from, 1, to, 1) > feet + 5) {
+      if (gridDistance(tree, 1, at, spaceOf(ctx, c)) > 5 || gridDistance(tree, 1, to, 1) > feet + 5) {
         fail(message("refusal.tree_too_far", { name: c.name }));
       }
       if (c.features_used.includes("stride")) {
@@ -7722,7 +7730,7 @@ function run(
       const { area } = m;
       const used: SpellDef = {
         ...spell,
-        range: area ? "Self" : "Touch",
+        range: area ? "Self" : m.hurls ? `${m.hurls} feet` : "Touch",
         components: "",
         mechanics: { ...does, targets: area ? null : 1 },
       };
@@ -7730,7 +7738,7 @@ function run(
       result = castBy(c, used, ids, {
         no_slot: true,
         again: true,
-        slot_level: wields.slot_level,
+        slot_level: spell.level ? wields.slot_level : undefined,
         damage_type: wields.damage_type,
         ...(area ? { area: true } : {}),
         // Dragon's Breath uses the caster's save DC, whoever breathes.

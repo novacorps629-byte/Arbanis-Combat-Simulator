@@ -40,6 +40,6 @@ export function cautions({ quick }) {
     ])] : []),
     ...(simplified.length ? ['Works in a simpler way:', ...simplified.map(({ who, what, note }) => `  ${capital(who)}, ${what}${note ? `: ${note}` : '.'}`)] : []),
     ...(unlisted.length ? ["Not on the coverage list, so it can't be said if it works:", ...names(unlisted)] : []),
-    ...(unchecked.length ? [`Numbers not yet compared with the SRD (P29): ${listing(unchecked)}.`] : []),
+    ...(unchecked.length ? [`Not in the SRD, so the numbers can't be compared with it: ${listing(unchecked)}.`] : []),
   ];
 }

@@ -2,6 +2,7 @@
 // numbers that don't match the creature's own text. Every one of the SRD's 330 creatures passes.
 
 import { parseDice } from '../core/dice.js';
+import { readMultiattack } from '../rules/multiattack.js';
 
 const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const LISTS = ['traits', 'actions', 'bonus_actions', 'reactions', 'legendary_actions'];
@@ -10,7 +11,10 @@ const CR = /^(0|1\/8|1\/4|1\/2|[1-9]|[12]\d|30)$/;
 
 const modifier = (score) => Math.floor((score - 10) / 2);
 const signed = (n) => (n < 0 ? `-${-n}` : `+${n}`);
-const plainMinus = (text) => text.replace(/[\u2212\u2013]/g, '-');
+/** A text with plain minus signs, without its marks for italics, and with "ft." for "feet" where three attacks have that. */
+const plainText = (text) => text.replace(/[\u2212\u2013]/g, '-').replace(/[_*]/g, '').replace(/(reach|range) ([\d/]+) feet/, '$1 $2 ft.');
+const SAVES = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
+const AREA = /(\d+)-foot(?:-radius|-long)?(?:, \d+-foot-(?:high|wide))? (Sphere|Cylinder|Cone|Cube|Line|Emanation)/;
 
 /** The average of dice text, not rounded. Throws in plain words when the text is wrong. */
 function average(text) {
@@ -83,27 +87,88 @@ export function checkCreature(creature, hasSpell) {
   for (const list of LISTS) {
     for (const action of creature[list]) checkAction(action, averageOf, hasSpell, problems);
   }
+  problems.push(...wrongMultiattack(creature));
   return problems;
 }
 
+/** "multiattack" counts the attacks of the Multiattack action, so both have to be there and agree. */
+function wrongMultiattack({ actions, multiattack }) {
+  const text = actions.find(({ name }) => name.startsWith('Multiattack'))?.text;
+  if (!text) return multiattack === null ? [] : [`"multiattack" is ${multiattack}, but there is no action called Multiattack.`];
+  if (multiattack === null) return ['It has a Multiattack, but "multiattack" doesn\'t say how many attacks that is, so it would make one.'];
+  const attacks = actions.filter(({ attack }) => attack).map(({ name }) => name.replace(/ \(.*\)$/, ''));
+  const ways = readMultiattack(text, attacks, 'same', multiattack);
+  if (!ways) return ['Multiattack: its text can\'t be read, so it wouldn\'t limit which attacks are made. Write it like "The bear makes one Bite attack and two Claw attacks."'];
+  const counts = [...new Set(ways.map((way) => way.length))];
+  return counts.includes(multiattack) ? [] : [`"multiattack" is ${multiattack}, but the text of its Multiattack gives ${counts.join(' or ')}.`];
+}
+
+/** The damage a text deals first, such as "10 (2d6 + 3) Piercing damage plus 3 (1d6) Fire damage", part by part. */
+function damageIn(text) {
+  const parts = [];
+  // The mimic's Bite deals more to those it grapples: "7 (1d8 + 3) Piercing damage-or 12 (2d8 + 3) ...-plus".
+  let left = text.replace(/\u2014or [^\u2014]*\u2014/, ' ');
+  for (let found; (found = /^[, ]*(?:plus )?(\d+)(?: \((\d+d\d+)(?: ([+-]) (\d+))?\))? (\w+) damage(?: if the attack roll had Advantage)?/.exec(left));) {
+    const [all, average, dice, sign, added, type] = found;
+    parts.push({ average: Number(average), dice: dice ?? null, bonus: Number(`${sign ?? ''}${added ?? 0}`), type: type.toLowerCase() });
+    left = left.slice(all.length);
+  }
+  return parts;
+}
+
 function checkAction(action, averageOf, hasSpell, problems) {
-  const text = plainMinus(action.text);
+  const text = plainText(action.text);
   const mustSay = (words, what) => {
     // Whole numbers only: "+1" isn't what "+10" says.
     const [before, after] = [/^\d/.test(words) ? '(?<!\\d)' : '', /\d$/.test(words) ? '(?!\\d)' : ''];
     const exact = new RegExp(before + words.replace(/[^\w\s]/g, '\\$&') + after);
     if (!exact.test(text)) problems.push(`${action.name}: ${what} "${words}", but its text doesn't say that.`);
   };
+  /** The damage its text deals has to be the damage here, with nothing left out. */
+  const mustDeal = (damage, after) => {
+    const [before] = after.exec(text) ?? [];
+    if (!before) return;
+    const key = ({ average: middle, dice, bonus, type }) => `${middle}${dice ? ` (${dice}${bonus ? ` ${bonus < 0 ? '-' : '+'} ${Math.abs(bonus)}` : ''})` : ''} ${type}`;
+    const here = damage.map(key);
+    for (const part of damageIn(text.slice(text.indexOf(before) + before.length))) {
+      const at = here.indexOf(key(part));
+      if (at < 0) problems.push(`${action.name}: its text deals ${key(part)} damage, which is missing here.`);
+      else here.splice(at, 1);
+    }
+  };
   const { attack, save, aura, casts } = action;
   if (attack) {
     mustSay(signed(attack.bonus), 'the attack bonus is');
     if (attack.reach !== null) mustSay(`reach ${attack.reach} ft`, 'the attack has');
     if (attack.range !== null) mustSay(`range ${attack.range} ft`, 'the attack has');
+    for (const way of ['reach', 'range']) {
+      const said = new RegExp(`Attack Roll:[^:]*\\b${way} ([\\d/]+) ft`).exec(text);
+      if (said && attack[way] === null) problems.push(`${action.name}: its text says "${way} ${said[1]} ft.", but "${way}" is missing.`);
+    }
+    mustDeal(attack.damage, /Hit(?: or Miss)?:\s*/);
+  } else if (/Attack Roll:/.test(text)) {
+    problems.push(`${action.name}: its text has an attack roll, but "attack" is missing, so it can't be used.`);
   }
-  if (save) mustSay(`DC ${save.dc}`, 'the save is');
+  if (save) {
+    mustSay(`DC ${save.dc}`, 'the save is');
+    mustSay(`${SAVES[save.ability]} Saving Throw`, 'the save is a');
+    mustDeal(save.damage, /Failure:\s*/);
+    const half = /Success: Half damage/.test(text);
+    if (half !== (save.on_success === 'half')) {
+      problems.push(`${action.name}: a successful save ${half ? 'halves the damage in its text, but not here' : 'halves the damage here, but not in its text'}.`);
+    }
+    const [, feet, shape] = AREA.exec(text) ?? [];
+    if (save.area && (save.area.shape !== shape?.toLowerCase() || save.area.size !== Number(feet))) {
+      problems.push(`${action.name}: the area is a ${save.area.size}-foot ${save.area.shape}, but its text ${shape ? `says ${feet}-foot ${shape}` : 'has no area'}.`);
+    }
+  }
   for (const part of [attack, save, aura]) {
     for (const damage of part?.damage ?? []) {
-      if (damage.dice === null) continue;
+      const type = damage.type[0].toUpperCase() + damage.type.slice(1);
+      if (damage.dice === null) {
+        mustSay(`${damage.average} ${type}`, 'the damage is');
+        continue;
+      }
       const added = damage.bonus === 0 ? '' : ` ${damage.bonus < 0 ? '-' : '+'} ${Math.abs(damage.bonus)}`;
       const middle = averageOf(`${action.name}, damage`, damage.dice);
       if (middle === null) continue;
@@ -111,7 +176,7 @@ function checkAction(action, averageOf, hasSpell, problems) {
       if (damage.average !== right) {
         problems.push(`${action.name}: the damage average is ${damage.average}, but ${damage.dice}${added} averages ${right}.`);
       }
-      mustSay(`${damage.average} (${damage.dice}${added})`, 'the damage is');
+      mustSay(`${damage.average} (${damage.dice}${added}) ${type}`, 'the damage is');
     }
   }
   for (const { spell } of casts?.spells ?? []) {

@@ -698,6 +698,30 @@ export interface AttackModeOptions {
   spell?: boolean;
 }
 
+/** An Unarmed Strike's Damage option for a stat block, which doesn't list it (SRD p. 190). */
+function monsterUnarmedStrike(strength: number, proficiency: number): AttackLine {
+  const parts = [{ dice: null, bonus: Math.max(0, 1 + strength), type: "bludgeoning" }];
+  return {
+    name: "Unarmed Strike",
+    kind: "melee",
+    ability: null,
+    weapon: false,
+    properties: [],
+    riders: [],
+    attack_bonus: strength + proficiency,
+    damage: formatDamage(parts),
+    damage_type: "bludgeoning",
+    damage_parts: parts,
+    two_handed_damage_parts: null,
+    light_extra_damage_parts: null,
+    cleave_damage_parts: null,
+    mastery: null,
+    notes: [],
+    reach: 5,
+    range: null,
+  };
+}
+
 /**
  * An attack roll's mode from the attacker's and the target's conditions, and whether a hit is a
  * Critical Hit (a Paralyzed or Unconscious target within 5 feet). Without a target (`null`), the
@@ -933,6 +957,15 @@ export function rerollInspired(
   };
 }
 
+/** SRD p. 89: Disadvantage with a Heavy weapon in hands too weak for it. */
+function heavyModes({ name }: Combatant, line: AttackLine): ModeReason[] {
+  if (!line.too_heavy) return [];
+  const ability = message(`ability.${line.too_heavy}`);
+  return [
+    modeReason("disadvantage", message("reason.too_heavy", { attack: line.name, name, ability })),
+  ];
+}
+
 /** Check an attack and work out its mode, rider damage and extra damage, before any roll. */
 function prepareAttack(
   attacker: Combatant,
@@ -964,7 +997,7 @@ function prepareAttack(
     mode,
     within_5ft: within_5ft ?? line.kind === "melee",
     against_source_of,
-    modes,
+    modes: [...modes, ...heavyModes(attacker, line)],
     ability: line.ability,
   });
   if (forgo_advantage && moded.mode === "disadvantage") {
@@ -1571,6 +1604,7 @@ export function rollD20Test(
   const moded = attackMode(combatant, null, {
     mode,
     within_5ft: line.kind === "melee",
+    modes: heavyModes(combatant, line),
     ability: line.ability,
   });
   const roll = rollD20({ mode: moded.mode, rng });
@@ -1901,6 +1935,11 @@ export function combatantFromMonster(
       },
     ];
   });
+  // SRD p. 256: a monster can also "take one of the actions available to all creatures", and the
+  // Attack action allows an Unarmed Strike (p. 177 and p. 190). Last, after its own attacks.
+  if (!attacks.some(({ name }) => name === "Unarmed Strike")) {
+    attacks.push(monsterUnarmedStrike(modifiers.str, monster.proficiency_bonus));
+  }
   const saveLine = (action: MonsterDef["actions"][number]): SaveActionLine | null =>
     action.save
       ? {

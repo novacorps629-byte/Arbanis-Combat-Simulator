@@ -11,6 +11,12 @@ import { effectOf } from './effects.js';
 import { around, context, isDead, memberOf, viewOf } from './fight.js';
 import { feetBetween, spaceOf } from './movement.js';
 
+/** Making Death Saving Throws: at 0 Hit Points, not dead and not Stable. */
+const isDying = (state, { character }) => {
+  if (character === null) return false;
+  const { hp, stable, dead } = state.characters[character].state;
+  return hp.current === 0 && !stable && !dead;
+};
 const byName = (state, id) => memberOf(state, id).name;
 const conditionName = (state, id) => around(state).catalog.conditions[id]?.name ?? id;
 const sheetOf = (state, { character }) => {
@@ -293,6 +299,15 @@ export function addMore(state, me, { add, canPay }) {
     moveAreas(state, me, add);
     for (const item of usable((id) => catalog.gear[id]?.stabilizes)) {
       for (const x of allies) use(item, 'action', `Use a ${nameOf(item)} on ${x.name}`, x.id, { heal: 0, stabilizes: true, range: 5, limited: true });
+    }
+    // The Help action can stabilize too, on a DC 10 Medicine check (page 18).
+    const { skills, ability_checks: checks } = viewOf(state, me.id);
+    const chance = Math.min(1, Math.max(0, (11 + (skills.medicine ?? checks.wis)) / 20));
+    for (const x of allies.filter((y) => isDying(state, y))) {
+      add({
+        kind: 'action', cost: 'action', label: `First aid for ${x.name} (DC 10 Medicine check)`, target: x.id,
+        does: doing({ heal: 0, stabilizes: true, chance, range: 5 }), action: { type: 'help', id: me.id, target: x.id, stabilize: true },
+      });
     }
     for (const x of allies) {
       const effects = encounter.effects.filter(({ target }) => target === x.id);

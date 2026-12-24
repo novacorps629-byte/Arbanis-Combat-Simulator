@@ -199,6 +199,19 @@ These are in `src/models/content.ts`, `src/models/encounter.ts`, `src/services/e
 
 The code is in `src/services/encounter.ts`, `src/rules/damage.ts`, `src/rules/sheet.ts`, `src/rules/grid.ts`, `src/models` and `src/messages/en.ts`, and the data in `content/srd-5.2.1`. `jumpLimit` is a new public name. `tests/special-speeds.test.ts` is ours. In `tests/roll-reactions.test.ts`, the Bard who declines Cutting Words on the attack roll is now asked about the damage roll as well, and the saved text of the demo battle has two such questions more. The schemas are regenerated.
 
+### Corrections after the review of P04 (2026-12-24)
+
+- A dead or otherwise beaten character no longer hinders ranged attacks next to it, and no longer counts as an ally for Pack Tactics or Sneak Attack (pp. 15 and 364). Massive Damage kills a character without marking the combatant as defeated, so `outOfFight` is asked instead.
+- The Light property's extra attack can be made once per turn, with Nick or without (p. 90). A combatant's `light_extra_used` remembers it. `nick_used` means what it did.
+- Exhaustion counts for Death Saving Throws (p. 181).
+- `help` takes `stabilize`, for first aid: a DC 10 Wisdom (Medicine) check on a creature at 0 Hit Points (p. 18). Whoever runs the fight decides how near the helper must be.
+- An attack line has `too_heavy` when its Heavy weapon is too much for the character's Strength or Dexterity, and the attack then has Disadvantage (p. 89). Before, that was only text.
+- Every monster can make an Unarmed Strike for damage: its Strength modifier plus Proficiency Bonus to hit, 1 plus its Strength modifier in Bludgeoning damage (pp. 177, 190 and 256). It comes last in its list of attacks.
+- With grouped Initiative, identical creatures on opposing sides are two groups (p. 13).
+- The note on damage taken says which defenses changed it (`defenses`), so that Resistance that turns 1 damage into 0 isn't taken for Immunity.
+
+These are in `src/services/encounter.ts`, `src/services/options.ts`, `src/services/play.ts`, `src/rules/combatant.ts`, `src/rules/sheet.ts`, `src/rules/damage.ts`, `src/rules/rng.ts` and `src/models/encounter.ts`. `src/messages/en.ts` has the lines, and `schemas/` is regenerated with `npm run content`. Four expectations in `tests/monsters.test.ts`, `tests/options.test.ts` and `tests/summons.test.ts` list the Unarmed Strike now. The new tests are in `test/rules/p04-corrections.rules.js`, outside the engine.
+
 ## Problems found in the engine, not fixed
 
 - Shield isn't offered against Magic Missile. No enemy in stage 1 casts it.

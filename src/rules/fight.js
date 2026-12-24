@@ -20,7 +20,7 @@ import { credit, describeAction } from '../log/events.js';
 import { abilitiesOf, cursersOf, effectOf, kindOf, looksOf, ownPart } from './effects.js';
 import { addTask, answer, ask, carryOn, doNext, question, wouldAsk } from './moments.js';
 import { addFeature, addMore, castWays, cubesBeside, forcePoints, isHelpful } from './more-options.js';
-import { moveOptions, quickActions, specialMoves, startMove } from './movement.js';
+import { feetBetween, moveOptions, quickActions, spaceOf, specialMoves, startMove } from './movement.js';
 import { carriesShield, dropWeapons, holdsWeapon, useWeapon } from './hands.js';
 import { fitsMultiattack, readMultiattack } from './multiattack.js';
 import { bringFamiliars } from './familiars.js';
@@ -441,7 +441,7 @@ const ALLOWED = {
   save_action: ['ability', 'targets', 'area'],
   move: ['path', 'drags'],
   land: [],
-  help: ['target'],
+  help: ['target', 'stabilize'],
   escape: ['effect', 'target'],
   wake: ['target'],
   use_item: ['item', 'target', 'area'],
@@ -491,6 +491,11 @@ function refusal(state, action) {
     return `${me.name} can't take the ${capital(action.type)} action as a Bonus Action.`;
   }
   if (action.type === 'move' && !(Array.isArray(action.path) && action.path.length)) return 'A move needs a "path" of squares.';
+  if (action.type === 'help' && action.stabilize) {
+    // Q39: the SRD gives no distance for first aid (page 18).
+    const feet = feetBetween(state, spaceOf(state, who), spaceOf(state, action.target));
+    if (feet > state.settings['firstAid.feet']) return `${memberOf(state, action.target).name} is ${feet} feet away, too far for first aid.`;
+  }
   if (action.type === 'lie') return lyingRefusal(state, me);
   if (action.type === 'leave') return leavingRefusal(state, me);
   if (action.type === 'ready') return readyRefusal(state, who, action);
@@ -796,6 +801,9 @@ function listedFor(state, who) {
   const known = lists.get(state.encounter);
   if (known?.who === who && known.characters === state.characters) return known.listed;
   const listed = engine.combatantOptions(state.encounter, who, context(state), { check: false });
+  // Nick's extra attack is part of an Attack action already taken (page 90), so it takes nothing
+  // more, also when that action has no attacks left.
+  listed.attacks = listed.attacks.map((entry) => (entry.action.light_extra && entry.cost === 'attack' ? { ...entry, cost: 'free' } : entry));
   lists.set(state.encounter, { who, characters: state.characters, listed });
   return listed;
 }
@@ -1007,11 +1015,9 @@ export function observe(state, side) {
   const { encounter } = state;
   if (!encounter.combatants.some((c) => c.side === side)) throw new Error(`There is no side called "${side}".`);
   const own = encounter.combatants.filter((c) => c.side === side);
-  const eyes = own.filter((c) => isConscious(state, c) && !viewOf(state, c.id).conditions.includes('blinded'));
-  const sees = (target) =>
-    target.hidden === null &&
-    !viewOf(state, target.id).conditions.includes('invisible') &&
-    eyes.some((c) => engine.seesSpace(encounter, context(state), c, target));
+  const eyes = own.filter((c) => isConscious(state, c));
+  // Blindsight and Truesight count too (pages 177 and 190).
+  const sees = (target) => target.hidden === null && eyes.some((c) => engine.canSee(encounter, context(state), c, target));
 
   const creatures = encounter.combatants.map((c) => {
     const view = viewOf(state, c.id);

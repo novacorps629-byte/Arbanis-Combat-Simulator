@@ -123,8 +123,11 @@ export function shortRest(party, catalog, seed, { healers = [] } = {}) {
       }
     }
     for (const who of dying()) {
+      // Exhaustion counts for it, as in a fight (page 181).
+      const tired = -2 * all[who].state.exhaustion;
       const [d20] = act(who, { type: 'death_save' });
-      tell('death-save', who, { dice: [d20], d20, success: d20 >= 10 });
+      const sums = tired ? { mods: [{ source: 'Exhaustion', value: tired }], total: d20 + tired } : {};
+      tell('death-save', who, { dice: [d20], d20, ...sums, success: d20 === 20 || (d20 > 1 && d20 + tired >= 10) });
       const { dead, stable } = all[who].state;
       if (dead || stable) tell('status', who, { status: dead ? 'dead' : 'stable' });
     }

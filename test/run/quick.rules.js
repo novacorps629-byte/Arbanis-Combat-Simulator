@@ -56,6 +56,7 @@ test('one short request gives a saved setup and a result', async () => {
   assert.match(sentence, /^The party won \d+ percent of 2 fights of a level 5 Fighter, Cleric, Wizard and Rogue against two Trolls/);
   assert.equal(data.setup, TROLLS);
   assert.equal(data.summary.totals.fights, 2);
+  assert.equal(data.summary.tactics.used, 'full');
   const setup = savedFight(TROLLS);
   assert.deepEqual(setup.sides.map(({ members }) => members.map(({ use }) => use)), [['fighter', 'cleric', 'wizard', 'rogue'], ['troll', 'troll']]);
   assert.ok(Object.values(setup.characters).every(({ level }) => level === 5));
@@ -295,4 +296,11 @@ test('with everything working, a quick fight is still provisional but isn\'t cal
 test('names of fights read well', () => {
   const named = (said) => nameOf(makeFight(said, content).setup, content);
   assert.equal(named('three level 3 fighters and Halvard against an ogre, two wolves and three swarms of bats'), 'three level 3 Fighters and Halvard against an Ogre, two Wolves and three Swarms of Bats');
+});
+
+test('a quick fight can be played with either kind of tactics', async () => {
+  for (const tactics of ['fast', 'full']) {
+    const { data } = await sim('fight', 'a level 1 fighter against a bandit', '--fights', '1', '--tactics', tactics);
+    assert.equal(data.summary.tactics.used, tactics);
+  }
 });

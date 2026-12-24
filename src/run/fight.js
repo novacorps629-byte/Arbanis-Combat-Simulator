@@ -268,13 +268,13 @@ export const contentFor = (content, plan) => ({
   profiles: new Map(Object.entries(plan.profiles)),
 });
 
-/** Plays one fight to its end. */
-export function playFight(setup, content, seed, settings = {}, carried = {}) {
+/** Plays one fight to its end, with the 'fast' tactics or the 'full' ones, which look ahead. */
+export function playFight(setup, content, seed, settings = {}, carried = {}, tactics = 'fast') {
   let state = createFight(setup, content, seed, settings, carried);
   const events = [...state.opening];
   for (let choices = 0; !state.over; choices++) {
     if (choices === TOO_MANY) throw new Error(`The fight didn't end after ${TOO_MANY} choices. It was in round ${state.encounter.round}.`);
-    const done = applyOption(state, decide(state, content.profiles));
+    const done = applyOption(state, decide(state, content.profiles, tactics));
     state = done.state;
     events.push(...done.events);
   }
@@ -284,7 +284,12 @@ export function playFight(setup, content, seed, settings = {}, carried = {}) {
 /** The seed of one fight of a batch. It doesn't depend on which core plays it, or on the others. */
 export const seedOf = (seed, number) => `${seed}-${number}`;
 
-/** Which tactics a batch uses (D9). Looking ahead comes with P12, so for now it is always the fast ones. */
-export function tacticsFor(fights) {
-  return { wanted: fights > 100 ? 'fast' : 'full', used: 'fast' };
+/**
+ * Which tactics a batch uses (D9): `wanted` goes by its size, and `used` is that unless the command
+ * asked for one of them.
+ */
+export function tacticsFor(fights, asked, settings = {}) {
+  const upTo = fightSettings(settings)['tactics.fullUpTo'];
+  const wanted = fights > upTo ? 'fast' : 'full';
+  return { wanted, used: asked ?? wanted, upTo, ...(asked ? { asked: true } : {}) };
 }

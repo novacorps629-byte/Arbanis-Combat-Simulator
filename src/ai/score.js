@@ -182,28 +182,51 @@ function conditionWorth(target, conditions, chance) {
   return Math.min(TURNS, best) * target.power * chance;
 }
 
+/** Protection from Evil and Good only helps against some kinds: the share of the enemies it counts for. */
+export const countsAgainst = ({ from_types: types }, kind) => !types?.length || types.some((type) => kind.startsWith(type.toLowerCase()));
+
 /** Dice and AC that change for a while: Bless on a friend, Bane on an enemy, Shield of Faith. */
-function modifierWorth(target, modifiers, danger) {
+function modifierWorth(target, modifiers, danger, foes = []) {
   let sum = 0;
   for (const m of modifiers) {
     const dice = m.dice ? Number(m.dice.split('d')[0] || 1) * (Number(m.dice.split('d')[1]) + 1) / 2 : 0;
     const shift = ((dice + (m.bonus ?? 0)) * (m.sign === 'subtract' ? -1 : 1)) / 20 + (m.mode === 'advantage' ? 0.2 : m.mode === 'disadvantage' ? -0.2 : 0);
     const rolls = m.rolls ?? [];
+    // Vicious Mockery only spoils one attack, of the next turn. Bless and Bane go on.
+    const lasts = (m.until ? 1 / TURNS : 1) * (m.once && target.power >= 7 ? 0.5 : 1);
     if (rolls.includes('attack')) {
-      if (m.against) sum += (target.friend ? -shift : shift) * danger * 1.6;
-      else sum += (target.friend ? shift : -shift) * 1.6 * worth(target);
+      if (m.against) sum += (target.friend ? -shift : shift) * danger * 1.6 * lasts * (foes.length ? foes.filter(({ kind }) => countsAgainst(m, kind)).length / foes.length : 1);
+      else sum += (target.friend ? shift : -shift) * 1.6 * worth(target) * lasts;
     }
-    if (rolls.includes('save')) sum += (target.friend ? shift : -shift) * 0.4 * worth(target);
-    if (m.ac) sum += ((target.friend ? m.ac : -m.ac) / 20) * 1.6 * danger;
+    if (rolls.includes('save')) sum += (target.friend ? shift : -shift) * 0.4 * worth(target) * lasts;
+    if (m.ac) sum += ((target.friend ? m.ac : -m.ac) / 20) * 1.6 * danger * lasts;
   }
   return sum;
 }
 
+/** The weapon someone does the most with, which Magic Weapon should go on. */
+export const bestWeapon = ({ strikes = [] }) =>
+  strikes.filter(({ weapon }) => weapon).reduce((best, s) => (!best || (8 + s.bonus) * s.damage > (8 + best.bonus) * best.damage ? s : best), null);
+
 /** What a use of something with a limit costs. A profile that spends freely hardly minds. */
-export function price(scene, { level = 0, limited = false, concentration = false }) {
+export function price(scene, { level = 0, above = 0, limited = false, concentration = false }) {
   const { spending } = scene.profile;
   const each = 5 * (1.1 - spending);
-  return level * each + (limited ? 0.6 * each : 0) + (concentration && scene.me.concentrating ? 8 : 0);
+  // A higher slot than a spell needs could have been a better spell.
+  return (level + above) * each + (limited ? 0.6 * each : 0) + (concentration && scene.me.concentrating ? 8 : 0);
+}
+
+/** What anyone knows of a Construct: it doesn't sleep, breathe, feel or fear. */
+const CONSTRUCT = { damage: ['poison', 'psychic'], conditions: ['charmed', 'frightened', 'paralyzed', 'petrified', 'poisoned'] };
+const noticesKind = ({ profile }) => profile.cunning >= 0.25;
+/** Whether a creature is taken to be safe from what a save would do to it, by its kind. */
+export const looksImmune = (scene, does, { kind, friend }) =>
+  !friend && noticesKind(scene) && Boolean(does.sleepless ? kind.startsWith('construct') || kind.startsWith('undead')
+    : does.conditions?.length && kind.startsWith('construct') && does.conditions.every(({ condition }) => CONSTRUCT.conditions.includes(condition)));
+/** How much of the damage gets through, from what has been seen and what is known of its kind. */
+export function getsThrough(scene, { damage: { types } }, target) {
+  const knows = (type) => target.shrugs?.includes(type) || (noticesKind(scene) && target.kind.startsWith('construct') && CONSTRUCT.damage.includes(type));
+  return types.length > 0 && types.every(knows) ? 0.3 : 1;
 }
 
 /** Average damage of one hit or one failed save. */
@@ -225,20 +248,29 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
       const gained = Math.min(does.heal, target.max - target.left) / target.max;
       // Waking someone gives back all their turns, a scratch hardly matters.
       const need = target.down ? 0 : target.left <= target.max / 4 ? 1.6 : target.left <= target.max / 2 ? 1 : 0.3;
-      sum += care * Math.max(target.power, 4) * TURNS * (target.down ? 0.75 + gained : gained * need);
+      sum += care * Math.max(target.power, 4) * TURNS * (target.down ? 0.75 + 0.4 * gained : gained * need);
     }
     if (does.temporary > target.temporary && !target.down) sum += care * Math.max(target.power, 4) * TURNS * 0.3 * (does.temporary - target.temporary) / target.max;
+    if (does.removes) {
+      // The best that ends: what the condition takes from its next turns.
+      const worst = Math.max(0, ...does.removes.filter((id) => has(target, id)).map((id) => HOLDS[id] ?? 0));
+      sum += care * worst * 1.5 * Math.max(target.power, 4);
+    }
+    if (does.weaponBonus && !target.down) {
+      const { damage = 0 } = bestWeapon(target) ?? {};
+      sum += (priorities.kill / 3) * does.weaponBonus * (0.05 * damage + 0.6) * (damage ? target.attacksPerAction * TURNS : 0);
+    }
     const helps = (does.modifiers ?? []).filter(({ on = 'target' }) => on === 'target');
     if (helps.length && !target.down && does.roll === 'none') {
       const guard = (target === me ? priorities.survive : priorities.protect * (0.5 + teamwork)) / 3;
-      sum += guard * modifierWorth(target, helps, dangerAt(scene, target, target.space) * 1.5);
+      sum += guard * modifierWorth(target, helps, dangerAt(scene, target, target.space) * 1.5, scene.standing);
     }
     return sum;
   }
   if (target.down) return shareLost(full(does.damage), 5, 5) * 2;
 
-  const shrugged = does.damage.types.length > 0 && does.damage.types.every((type) => target.shrugs?.includes(type));
-  const dulls = shrugged ? 0.3 : 1;
+  if (looksImmune(scene, does, target)) return 0;
+  const dulls = getsThrough(scene, does, target);
   const save = target.save ?? 1;
   const marked = me.quarry.find(({ on }) => on === target.id)?.damage ?? 0;
   let chance = 1;
@@ -259,6 +291,8 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
   sum += 0.01 * expected;
   const control = priorities.control / 3;
   if (does.conditions) sum += control * conditionWorth(target, does.conditions, chance);
+  // A Command takes one whole turn.
+  if (does.commands) sum += control * chance * 1.1 * target.power;
   const hinders = (does.modifiers ?? []).filter(({ on = 'target' }) => on !== 'target' || does.roll !== 'none');
   if (hinders.length) sum += control * chance * modifierWorth(target, hinders, worth(target));
   if (does.marks?.includes('advantage_against')) sum += 0.1 * chance * worth(target);

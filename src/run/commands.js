@@ -12,14 +12,14 @@ import { findResult, listResults, readFights } from './results.js';
 
 const text = { type: 'string' };
 const many = { type: 'string', multiple: true };
-const RUNNING = { fights: text, seed: text, set: many, add: many, without: many, cores: text, name: text };
+const RUNNING = { fights: text, seed: text, tactics: text, set: many, add: many, without: many, cores: text, name: text };
 
 /** Every command: how it is written, the options it knows, and what it does. */
 const COMMANDS = {
   list: { usage: 'sim list setups', words: [0, 1], options: {}, act: list },
   run: { usage: 'sim run the-crowd --fights 1000 --seed 7', words: [1, 1], options: RUNNING, act: (words, options, at) => run(words, options, at) },
   day: { usage: 'sim day the-long-day --fights 1000', words: [1, 1], options: RUNNING, act: (words, options, at) => run(words, options, at, 'day') },
-  fight: { usage: 'sim fight "four level 5 characters against two trolls"', words: [1, 1], options: { fights: text, seed: text, cores: text, name: text, map: text }, act: fight },
+  fight: { usage: 'sim fight "four level 5 characters against two trolls"', words: [1, 1], options: { fights: text, seed: text, tactics: text, cores: text, name: text, map: text }, act: fight },
   change: { usage: 'sim change <saved fight> --set wizard.level=6', words: [1, 1], options: { ...RUNNING, name: undefined, map: text, as: text }, act: change },
   replay: { usage: 'sim replay latest --fight 12', words: [0, 1], options: { fight: text }, act: replay },
   ask: { usage: 'sim ask latest --count hagstone --where changed-result', words: [0, 1], options: { about: text, count: text, where: many, who: text, part: text }, act: ask },
@@ -153,11 +153,11 @@ async function change([said], { as, map, ...options }, how) {
   return playSaved(setup, chosen, `Saved in setups/${setup.id}.json.`, options, how);
 }
 
-async function playSaved(setup, chosen, saved, { fights, seed, cores }, how) {
+async function playSaved(setup, chosen, saved, { fights, seed, tactics, cores }, how) {
   const next = `Change anything with: sim change ${setup.id} --set wizard.level=6`.replace('wizard', Object.keys(setup.characters ?? {})[0] ?? 'wizard');
   const about = [saved, ...chosen, setup.characters ? next : `Change anything with: sim change ${setup.id} --add enemies:troll`];
   if (fights === '0') return { sentence: `The fight is saved: ${setup.name}.`, lines: about, data: { setup: setup.id, chosen } };
-  const { sentence, lines, data } = await run([setup.id], { fights, seed, cores }, how, 'fight');
+  const { sentence, lines, data } = await run([setup.id], { fights, seed, tactics, cores }, how, 'fight');
   return { sentence, lines: [...lines, '', ...about], data: { setup: setup.id, chosen, ...data } };
 }
 
@@ -169,11 +169,13 @@ async function run([said], options, { root, onProgress, contentRoot }, kind) {
   const cores = whole(options.cores, 'cores');
   const { seed: given = '1' } = options;
   const seed = /^\d{1,15}$/.test(given) ? Number(given) : given;
+  const { tactics } = options;
+  if (tactics !== undefined && !['fast', 'full'].includes(tactics)) throw new Error(`"--tactics ${tactics}" has to be fast or full. The full ones look ahead.`);
   if (options.name !== undefined && !/^[a-z0-9][a-z0-9-]*$/.test(options.name)) throw new Error(`"--name ${options.name}" has to be small letters, digits and hyphens.`);
   const [{ preparePlan }, { runBatch }, content] = await Promise.all([import('./fight.js'), import('./batch.js'), readContent(contentRoot)]);
   const plan = preparePlan(content, said, { ...options, kind });
   const { name, folder, summary, seconds, cores: used } = await runBatch(plan, {
-    fights, seed, cores, root, contentRoot, name: options.name, onProgress: onProgress && ((done) => onProgress(done, fights)),
+    fights, seed, tactics, cores, root, contentRoot, name: options.name, onProgress: onProgress && ((done) => onProgress(done, fights)),
   });
   const each = plan.kind === 'day' ? 'day' : 'fight';
   return {

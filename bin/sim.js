@@ -60,7 +60,8 @@ if (command === undefined || command === 'help' || command === '--help') {
 
 node bin/sim.js list setups            also creatures, spells, profiles, maps and results
 node bin/sim.js run the-crowd          play a saved fight 100 times
-                                       (--fights 1000 --seed 7 --set halvard.profile=eager-raiders)
+                                       (--fights 1000 --seed 7 --set halvard.profile=eager-raiders
+                                       --tactics full to look ahead in a large run too)
 node bin/sim.js fight "four level 5 characters against two trolls"
                                        set up a new fight in one line, save it and play it
                                        (--map stone-yard --name "Troll bridge" --fights 1000)

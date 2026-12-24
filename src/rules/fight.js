@@ -19,7 +19,7 @@ import { createStreams, rollDie } from '../core/rng.js';
 import { credit, describeAction } from '../log/events.js';
 import { abilitiesOf, cursersOf, effectOf, kindOf, looksOf, ownPart } from './effects.js';
 import { addTask, answer, ask, carryOn, doNext, question, wouldAsk } from './moments.js';
-import { addFeature, addMore, castWays, forcePoints, isHelpful } from './more-options.js';
+import { addFeature, addMore, castWays, cubesBeside, forcePoints, isHelpful } from './more-options.js';
 import { moveOptions, quickActions, startMove } from './movement.js';
 import { dropWeapons, holdsWeapon, useWeapon } from './hands.js';
 import { fitsMultiattack, readMultiattack } from './multiattack.js';
@@ -735,9 +735,12 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
         // Shown aimed at the first enemy it can reach.
         const aims = state.encounter.combatants.filter((x) => x.side !== me.side && !isDead(state, x) && x.hidden === null);
         // A Cube is placed by its corner square, a Sphere by the point in its middle.
-        const middle = targets.area?.shape === 'cube' ? [] : [{ x: 0.5, y: 0.5 }];
+        const cube = targets.area?.shape === 'cube';
+        const middle = cube ? [] : [{ x: 0.5, y: 0.5 }];
+        // One that starts from the caster (Thunderwave) goes beside it, over the one it is aimed at.
+        const beside = cube && around(state).catalog.spells[action.spell]?.range === 'Self' ? (at) => cubesBeside(state, me, targets.area.size / 5, at) : () => [];
         aims.some(({ position: { x, y } }) =>
-          [...middle.map((by) => ({ point: { x: x + by.x, y: y + by.y } })), { point: { x, y } }, { toward: { x, y } }, {}].some((area) =>
+          [...middle.map((by) => ({ point: { x: x + by.x, y: y + by.y } })), ...beside({ x, y }), { point: { x, y } }, { toward: { x, y } }, {}].some((area) =>
             offer(undefined, { targets: [], area, ...spared }, { ...more, area: targets.area }),
           ),
         );

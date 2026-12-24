@@ -121,6 +121,7 @@ does('Sacred Flame: 1d8 Radiant, Dexterity saves', 'sacred-flame', { save: 'dex'
 does('Vicious Mockery: 1d6 Psychic, Wisdom saves', 'vicious-mockery', { save: 'wis', damage: ['1d6 psychic'], more: ['1d6 psychic'], at: 'H5' });
 does('Burning Hands: 3d6 Fire, Dexterity for half', 'burning-hands', { save: 'dex', half: true, damage: ['3d6 fire'], more: ['1d6 fire'] });
 does('Inflict Wounds: 2d10 Necrotic, Constitution for half', 'inflict-wounds', { save: 'con', half: true, damage: ['2d10 necrotic'], more: ['1d10 necrotic'] });
+does('Thunderwave: 2d8 Thunder, Constitution for half', 'thunderwave', { save: 'con', half: true, damage: ['2d8 thunder'], more: ['1d8 thunder'] });
 does('Shatter: 3d8 Thunder, Constitution for half', 'shatter', { save: 'con', half: true, damage: ['3d8 thunder'], more: ['1d8 thunder'], at: 'J5' });
 does('Fireball: 8d6 Fire, Dexterity for half', 'fireball', { save: 'dex', half: true, damage: ['8d6 fire'], more: ['1d6 fire'], at: 'N5' });
 does('Lightning Bolt: 8d6 Lightning, Dexterity for half', 'lightning-bolt', { save: 'dex', half: true, damage: ['8d6 lightning'], more: ['1d6 lightning'] });

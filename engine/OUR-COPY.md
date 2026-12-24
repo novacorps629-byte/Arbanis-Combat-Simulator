@@ -308,7 +308,7 @@ As in P20, each of these is a field in a spell's mechanics, so that a later spel
 - **Smaller fields.** Damage at the end of the target's next turn (Acid Arrow), no healing (Chill Touch), damage that is lower or higher by a die (Ray of Enfeeblement, Enlarge/Reduce), a Dash as a Bonus Action (Expeditious Retreat), one long jump a turn (Jump), and seeing the Invisible (See Invisibility).
 - **Familiars.** A familiar delivers a touch spell of its caster with its Reaction, within 100 feet (p. 130).
 - **Spells on oneself.** A spell with the range Self goes to its caster when no target is named.
-- **Settings.** `images` and `wind` in the encounter's settings hold the two readings that Rulings asks Allen about (Q49 and Q50).
+- **Settings.** `images` and `wind` in the encounter's settings hold two readings that Allen decided (D90 and D91).
 - `boundsOf` is a new public name: our layer uses it to find where a jump can go.
 
 The code is in `src/services/encounter.ts`, `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/damage.ts`, `src/rules/grid.ts`, `src/rules/rng.ts`, `src/models` and `src/messages/en.ts`. The schemas are regenerated, and the saved list of public names has `boundsOf`. The tests are in `test/rules/arcane-spells.rules.js`, `test/rules/arcane-level-2.rules.js` and `test/ai/arcane-spells.rules.js`, outside the engine.

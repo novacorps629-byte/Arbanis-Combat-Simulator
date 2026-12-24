@@ -1541,6 +1541,11 @@
                       },
                       "ends_when_free": {
                         "type": "boolean"
+                      },
+                      "range": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
                       }
                     },
                     "required": [

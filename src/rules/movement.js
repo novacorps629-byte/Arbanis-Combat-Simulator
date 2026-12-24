@@ -18,7 +18,7 @@ import { findWays } from '../core/path.js';
 import { spaceForSize, squareName } from '../core/grid.js';
 import { addReaction, addTask, ask, doNext, wouldAsk } from './moments.js';
 import { around, context, engineCheck, follow, isDown, memberOf, monsterOf, RefusedOption, viewOf } from './fight.js';
-import { canReact, canSee, isCharmedBy } from './senses.js';
+import { canReact, canSee, isCharmedBy, isHiddenFrom, mayStrikeAway } from './senses.js';
 import { holdsWeapon } from './hands.js';
 
 const placeOf = ({ position, altitude }) => ({ ...position, ...(altitude ? { altitude } : {}) });
@@ -96,8 +96,7 @@ function opportunities(state, who, moment) {
   ];
   // The engine leaves an Unarmed Strike's Reaction to us, so what forbids an Opportunity Attack
   // with a weapon is looked for here too.
-  const kept = state.encounter.marks.some(({ kind, on }) => on === who && ['staggered', 'no_opportunity_attacks'].includes(kind));
-  return kept ? [] : choices.filter(({ action }) => engineCheck(there, action).length === 0);
+  return !mayStrikeAway(state, who) ? [] : choices.filter(({ action }) => engineCheck(there, action).length === 0);
 }
 
 addReaction({
@@ -159,7 +158,13 @@ addTask('move', (work, { kind, id, from, path, came, asked, prone, apart, drags 
   const land = () => {
     if (memberOf(state, id)?.leap?.from && !memberOf(state, id).leap.up) work.act({ type: 'land', id });
   };
-  if (!path.length) return;
+  if (!path.length) {
+    // Something on the last stretch stopped it, such as falling Prone in Grease.
+    if (c?.position && !isDown(state, c) && !samePlace(placeOf(c), from) && !c.leap?.from) {
+      work.events.push({ type: 'stopped', who: id, at: squareName(c.position), short: squareName(from) });
+    }
+    return;
+  }
   if (isDown(state, c) || !c.position) {
     land();
     return;
@@ -235,7 +240,7 @@ export function moveOptions(state, me, extra = null, { apart = false, drags } = 
   };
   const spaceAt = memory((at) => spaceOf(state, me.id, at));
   const threats = extra !== null ? [] : state.encounter.combatants
-    .filter((x) => x.side !== me.side && !drags?.includes(x.id) && x.hidden === null && x.position && !isDown(state, x) && canReact(state, x.id))
+    .filter((x) => x.side !== me.side && !drags?.includes(x.id) && x.position && !isHiddenFrom(state, me.id, x.id) && !isDown(state, x) && canReact(state, x.id) && mayStrikeAway(state, x.id) && !isCharmedBy(state, x.id, me.id))
     .map((x) => {
       const reach = reachOf(state, x.id);
       const own = spaceOf(state, x.id);
@@ -360,7 +365,7 @@ export function specialMoves(state, me) {
   const gets = (x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) > reach &&
     feetBetween(state, spaceOf(state, me.id, high), spaceOf(state, x.id)) <= reach;
   const action = { type: 'move', id: me.id, path: [high] };
-  if (!me.altitude && encounter.combatants.some((x) => x.side !== me.side && x.altitude && x.hidden === null && x.position && gets(x)) && !engineCheck(state, action).length) {
+  if (!me.altitude && encounter.combatants.some((x) => x.side !== me.side && x.altitude && x.position && !isHiddenFrom(state, me.id, x.id) && gets(x)) && !engineCheck(state, action).length) {
     options.push({ id: 'jump:up', who: me.id, kind: 'move', cost: 'movement', label: 'Jump 5 feet up', feet: 5, altitude: 5, jumps: true, action });
   }
   return options;

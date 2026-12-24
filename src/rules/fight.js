@@ -18,7 +18,7 @@ import { createGrid, key, parseSquare, segmentsMeet, spaceForSize, squareName } 
 import { createStreams, rollDie } from '../core/rng.js';
 import { credit, describeAction } from '../log/events.js';
 import { abilitiesOf, cursersOf, effectOf, kindOf, looksOf, ownPart } from './effects.js';
-import { isCharmedBy } from './senses.js';
+import { isCharmedBy, isHiddenFrom } from './senses.js';
 import { addTask, answer, ask, carryOn, doNext, question, wouldAsk } from './moments.js';
 import { addFeature, addMore, castWays, cubesBeside, forcePoints, isHelpful } from './more-options.js';
 import { feetBetween, moveOptions, quickActions, spaceOf, specialMoves, startMove } from './movement.js';
@@ -455,6 +455,7 @@ const ALLOWED = {
   disengage: ['bonus_action'],
   dodge: [],
   hide: ['bonus_action'],
+  search: [],
   stand: [],
   lie: [],
   leave: [],
@@ -686,7 +687,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     const canAimAt = (id) => {
       const x = memberOf(state, id);
       // Someone hidden can't be picked from a list: that would give their place away.
-      return x.side === me.side || x.hidden === null;
+      return x.side === me.side || !isHiddenFrom(state, who, id);
     };
     const enemies = (ids) => ids.filter((id) => memberOf(state, id).side !== me.side && canAimAt(id));
 
@@ -704,6 +705,8 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     for (const entry of payable(listed.standard)) {
       const { action, cost, targets } = entry;
       if (!Object.hasOwn(ALLOWED, action.type) || action.type === 'move') continue;
+      // Perception finds whoever's hiding it equals or beats (pages 183 and 187). There is nothing else to find.
+      if (action.type === 'search' && !state.encounter.combatants.some((x) => x.side !== me.side && !isDead(state, x) && isHiddenFrom(state, who, x.id))) continue;
       if (action.type === 'unarmed' || action.type === 'help') {
         const does = { grapple: 'Grapple', prone: 'Knock down', push: 'Push' }[action.shove ?? action.option] ?? 'Help against';
         for (const target of enemies(targets.ids)) {
@@ -765,7 +768,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
         // The caster picks who sleeps, and spares its own side.
         const spared = mechanics?.save?.spares === 'chosen' ? { unaffected: state.encounter.combatants.filter(({ side }) => side === me.side).map(({ id }) => id) } : {};
         // Shown aimed at the first enemy it can reach.
-        const aims = state.encounter.combatants.filter((x) => x.side !== me.side && !isDead(state, x) && x.hidden === null);
+        const aims = state.encounter.combatants.filter((x) => x.side !== me.side && !isDead(state, x) && !isHiddenFrom(state, who, x.id));
         // A Cube is placed by its corner square, a Sphere by the point in its middle.
         const cube = targets.area?.shape === 'cube';
         const middle = cube ? [] : [{ x: 0.5, y: 0.5 }];
@@ -1020,10 +1023,11 @@ export function observe(state, side) {
   const own = encounter.combatants.filter((c) => c.side === side);
   const eyes = own.filter((c) => isConscious(state, c));
   // Blindsight and Truesight count too (pages 177 and 190).
-  const sees = (target) => target.hidden === null && eyes.some((c) => engine.canSee(encounter, context(state), c, target));
+  const sees = (target) => eyes.some((c) => engine.canSee(encounter, context(state), c, target));
 
   const creatures = encounter.combatants.map((c) => {
     const view = viewOf(state, c.id);
+    const lost = c.side !== side && c.hidden !== null && !sees(c);
     const shared = {
       id: c.id,
       name: c.name,
@@ -1036,7 +1040,7 @@ export function observe(state, side) {
       // Magic that everyone can see: the next attack on it has Advantage, as after Guiding Bolt.
       opened: encounter.marks.some(({ kind, on }) => on === c.id && ['advantage_against', 'outlined'].includes(kind)),
       // Unseen isn't unknown: only someone who has hidden can't be placed (page 14).
-      at: c.side !== side && c.hidden !== null ? null : squareName(c.position),
+      at: lost ? null : squareName(c.position),
       down: isDown(state, c),
       dead: isDead(state, c),
       bloodied: view.bloodied,
@@ -1050,7 +1054,7 @@ export function observe(state, side) {
     }
     const known = state.learnt[side][c.id] ?? UNKNOWN;
     // Being Invisible from hiding would say more than the side knows.
-    if (c.hidden !== null) shared.conditions = [];
+    if (lost) shared.conditions = [];
     return { ...shared, own: false, seen: sees(c), ...known };
   });
   const who = whoDecides(state);

@@ -248,6 +248,8 @@ export const EncounterEffectSchema = z.object({
   turn_damage: z.object({ dice: z.string(), type: z.enum(DAMAGE_TYPES) }).optional(),
   /** Its source stops concentrating on `label` once no creature is held by it. */
   ends_when_free: z.boolean().optional(),
+  /** A grapple's range in feet, when it isn't the reach of the grappler's longest melee attack. */
+  range: z.int().optional(),
 });
 export type EncounterEffect = z.infer<typeof EncounterEffectSchema>;
 

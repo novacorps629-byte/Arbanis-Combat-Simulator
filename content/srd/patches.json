@@ -126,6 +126,24 @@
     "value": 2
   },
   {
+    "target": "monsters/cultist-fanatic",
+    "op": "set",
+    "path": "bonus_actions.0.casts",
+    "value": {
+      "ability": "wis",
+      "save_dc": 12,
+      "attack_bonus": 4,
+      "spells": [
+        {
+          "spell": "spiritual-weapon",
+          "level": null,
+          "per_day": null,
+          "note": ""
+        }
+      ]
+    }
+  },
+  {
     "target": "monsters/erinyes",
     "op": "set",
     "path": "reactions.0.parry",

@@ -1,0 +1,2201 @@
+[
+  {
+    "target": "monsters/warrior-veteran",
+    "op": "set",
+    "path": "multiattack",
+    "value": 2
+  },
+  {
+    "target": "monsters/barbed-devil",
+    "op": "set",
+    "path": "multiattack",
+    "value": 2
+  },
+  {
+    "target": "monsters/clay-golem",
+    "op": "set",
+    "path": "multiattack",
+    "value": 2
+  },
+  {
+    "target": "monsters/medusa",
+    "op": "set",
+    "path": "multiattack",
+    "value": 3
+  },
+  {
+    "target": "monsters/oni",
+    "op": "set",
+    "path": "multiattack",
+    "value": 2
+  },
+  {
+    "target": "monsters/vampire",
+    "op": "set",
+    "path": "multiattack",
+    "value": 2
+  },
+  {
+    "target": "monsters/storm-giant",
+    "op": "set",
+    "path": "actions.3.save.area",
+    "value": {
+      "shape": "cylinder",
+      "size": 10,
+      "height": 40
+    }
+  },
+  {
+    "target": "monsters/giant-ape",
+    "op": "set",
+    "path": "actions.2.save.range",
+    "value": 90
+  },
+  {
+    "target": "monsters/berserker",
+    "op": "set",
+    "path": "traits.0.attack_advantage",
+    "value": "bloodied"
+  },
+  {
+    "target": "monsters/goblin-warrior",
+    "op": "set",
+    "path": "actions.0.attack.damage",
+    "value": [
+      {
+        "average": 5,
+        "dice": "1d6",
+        "bonus": 2,
+        "type": "slashing"
+      },
+      {
+        "average": 2,
+        "dice": "1d4",
+        "bonus": 0,
+        "type": "slashing",
+        "when": "advantage"
+      }
+    ]
+  },
+  {
+    "target": "monsters/goblin-warrior",
+    "op": "set",
+    "path": "actions.1.attack.damage",
+    "value": [
+      {
+        "average": 5,
+        "dice": "1d6",
+        "bonus": 2,
+        "type": "piercing"
+      },
+      {
+        "average": 2,
+        "dice": "1d4",
+        "bonus": 0,
+        "type": "piercing",
+        "when": "advantage"
+      }
+    ]
+  },
+  {
+    "target": "monsters/goblin-boss",
+    "op": "set",
+    "path": "actions.1.attack.damage",
+    "value": [
+      {
+        "average": 5,
+        "dice": "1d6",
+        "bonus": 2,
+        "type": "slashing"
+      },
+      {
+        "average": 2,
+        "dice": "1d4",
+        "bonus": 0,
+        "type": "slashing",
+        "when": "advantage"
+      }
+    ]
+  },
+  {
+    "target": "monsters/goblin-boss",
+    "op": "set",
+    "path": "actions.2.attack.damage",
+    "value": [
+      {
+        "average": 5,
+        "dice": "1d6",
+        "bonus": 2,
+        "type": "piercing"
+      },
+      {
+        "average": 2,
+        "dice": "1d4",
+        "bonus": 0,
+        "type": "piercing",
+        "when": "advantage"
+      }
+    ]
+  },
+  {
+    "target": "monsters/berserker",
+    "op": "set",
+    "path": "traits.0.save_advantage",
+    "value": "bloodied"
+  },
+  {
+    "target": "monsters/zombie",
+    "op": "set",
+    "path": "traits.0.fortitude",
+    "value": {
+      "dc": 5,
+      "stopped_by": [
+        "radiant"
+      ]
+    }
+  },
+  {
+    "target": "monsters/ogre-zombie",
+    "op": "set",
+    "path": "traits.0.fortitude",
+    "value": {
+      "dc": 5,
+      "stopped_by": [
+        "radiant"
+      ]
+    }
+  },
+  {
+    "target": "monsters/bandit-captain",
+    "op": "set",
+    "path": "reactions.0.parry",
+    "value": 2
+  },
+  {
+    "target": "monsters/cultist-fanatic",
+    "op": "set",
+    "path": "bonus_actions.0.casts",
+    "value": {
+      "ability": "wis",
+      "save_dc": 12,
+      "attack_bonus": 4,
+      "spells": [
+        {
+          "spell": "spiritual-weapon",
+          "level": null,
+          "per_day": null,
+          "note": ""
+        }
+      ]
+    }
+  },
+  {
+    "target": "monsters/erinyes",
+    "op": "set",
+    "path": "reactions.0.parry",
+    "value": 4
+  },
+  {
+    "target": "monsters/gladiator",
+    "op": "set",
+    "path": "reactions.0.parry",
+    "value": 3
+  },
+  {
+    "target": "monsters/goblin-boss",
+    "op": "set",
+    "path": "reactions.0.redirect",
+    "value": {
+      "within": 5,
+      "sizes": [
+        "small",
+        "medium"
+      ]
+    }
+  },
+  {
+    "target": "monsters/knight",
+    "op": "set",
+    "path": "reactions.0.parry",
+    "value": 2
+  },
+  {
+    "target": "monsters/marilith",
+    "op": "set",
+    "path": "reactions.0.parry",
+    "value": 5
+  },
+  {
+    "target": "monsters/noble",
+    "op": "set",
+    "path": "reactions.0.parry",
+    "value": 2
+  },
+  {
+    "target": "monsters/warrior-veteran",
+    "op": "set",
+    "path": "reactions.0.parry",
+    "value": 2
+  },
+  {
+    "target": "monsters/hydra",
+    "op": "set",
+    "path": "multiattack",
+    "value": 5
+  },
+  {
+    "target": "monsters/dryad",
+    "op": "set",
+    "path": "multiattack",
+    "value": 1
+  },
+  {
+    "target": "monsters/mummy-lord",
+    "op": "set",
+    "path": "multiattack",
+    "value": 1
+  },
+  {
+    "target": "monsters/djinni",
+    "op": "set",
+    "path": "actions.1.attack.reach",
+    "value": 5
+  },
+  {
+    "target": "monsters/djinni",
+    "op": "set",
+    "path": "actions.2.attack.range",
+    "value": "120"
+  },
+  {
+    "target": "monsters/eagle",
+    "op": "set",
+    "path": "actions.0.attack.reach",
+    "value": 5
+  },
+  {
+    "target": "monsters/giant-rat",
+    "op": "set",
+    "path": "actions.0.attack.reach",
+    "value": 5
+  },
+  {
+    "target": "monsters/medusa",
+    "op": "remove",
+    "path": "actions.4"
+  },
+  {
+    "target": "monsters/medusa",
+    "op": "append",
+    "path": "bonus_actions",
+    "value": [
+      {
+        "name": "Petrifying Gaze",
+        "text": "_Constitution Saving Throw:_ DC 13, each creature in a 30-foot Cone. If the medusa sees its reflection in the Cone, the medusa must make this save. _First Failure:_ The target has the Restrained condition and repeats the save at the end of its next turn if it is still Restrained, ending the effect on itself on a success. _Second Failure:_ The target has the Petrified condition instead of the Restrained condition.",
+        "recharge": "5–6",
+        "once_per_round": false,
+        "attacks": [],
+        "uses": null,
+        "per_day": null,
+        "casts": null,
+        "attack": null,
+        "save": {
+          "ability": "con",
+          "dc": 13,
+          "damage": [],
+          "on_success": "none",
+          "conditions": [
+            "restrained"
+          ],
+          "area": {
+            "shape": "cone",
+            "size": 30,
+            "width": 5
+          },
+          "range": null
+        },
+        "trigger": null,
+        "aura": null,
+        "save_advantage": null,
+        "pack_tactics": false,
+        "attack_advantage": null,
+        "no_opportunity_attacks": null,
+        "absorbs": null,
+        "no_healing": false,
+        "advantage_aura": null,
+        "regeneration": null
+      }
+    ]
+  },
+  {
+    "target": "monsters/archmage",
+    "op": "append",
+    "path": "condition_immunities",
+    "value": [
+      "charmed"
+    ]
+  },
+  {
+    "target": "monsters/vampire-familiar",
+    "op": "append",
+    "path": "condition_immunities",
+    "value": [
+      "charmed"
+    ]
+  },
+  {
+    "target": "spells/light",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "no_combat_effect": true
+    }
+  },
+  {
+    "target": "spells/druidcraft",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "no_combat_effect": true
+    }
+  },
+  {
+    "target": "spells/mage-hand",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "no_combat_effect": true
+    }
+  },
+  {
+    "target": "spells/detect-magic",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "no_combat_effect": true
+    }
+  },
+  {
+    "target": "spells/speak-with-animals",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "no_combat_effect": true
+    }
+  },
+  {
+    "target": "spells/thaumaturgy",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "no_combat_effect": true
+    }
+  },
+  {
+    "target": "spells/guidance",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "no_combat_effect": true
+    }
+  },
+  {
+    "target": "spells/bane",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "save": {
+        "ability": "cha"
+      },
+      "targets": 3,
+      "upcast": {
+        "targets": 1
+      },
+      "modifiers": [
+        {
+          "on": "failed_save",
+          "rolls": [
+            "attack",
+            "save"
+          ],
+          "dice": "1d4",
+          "sign": "subtract"
+        }
+      ],
+      "ends_when_free": true
+    }
+  },
+  {
+    "target": "spells/bless",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 3,
+      "upcast": {
+        "targets": 1
+      },
+      "modifiers": [
+        {
+          "rolls": [
+            "attack",
+            "save"
+          ],
+          "dice": "1d4"
+        }
+      ]
+    }
+  },
+  {
+    "target": "spells/command",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "save": {
+        "ability": "wis"
+      },
+      "targets": 1,
+      "upcast": {
+        "targets": 1
+      },
+      "commands": [
+        "approach",
+        "drop",
+        "flee",
+        "grovel",
+        "halt"
+      ]
+    }
+  },
+  {
+    "target": "spells/ensnaring-strike",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "save": {
+        "ability": "str",
+        "advantage_sizes": [
+          "large",
+          "huge",
+          "gargantuan"
+        ]
+      },
+      "targets": 1,
+      "after_hit": true,
+      "after_hit_with": "any",
+      "ends_when_free": true,
+      "conditions": [
+        {
+          "condition": "restrained",
+          "on": "failed_save",
+          "escape": "athletics",
+          "escape_by_others": true,
+          "turn_damage": {
+            "dice": "1d6",
+            "type": "piercing",
+            "upcast": "1d6"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "target": "spells/entangle",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "save": {
+        "ability": "str",
+        "grounded": true,
+        "spares": "caster"
+      },
+      "area": {
+        "shape": "cube",
+        "size": 20
+      },
+      "conditions": [
+        {
+          "condition": "restrained",
+          "on": "failed_save",
+          "escape": "athletics"
+        }
+      ],
+      "zone": {
+        "triggers": [],
+        "difficult": true
+      }
+    }
+  },
+  {
+    "target": "spells/fog-cloud",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "area": {
+        "shape": "sphere",
+        "size": 20
+      },
+      "upcast": {
+        "area": 20
+      },
+      "zone": {
+        "triggers": [],
+        "on_cast": false,
+        "obscures": "heavy"
+      }
+    }
+  },
+  {
+    "target": "spells/goodberry",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "creates": {
+        "item": "goodberry",
+        "qty": 10,
+        "expires": true
+      }
+    }
+  },
+  {
+    "target": "spells/hideous-laughter",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "save": {
+        "ability": "wis"
+      },
+      "targets": 1,
+      "upcast": {
+        "targets": 1
+      },
+      "ends_when_free": true,
+      "conditions": [
+        {
+          "condition": "prone",
+          "on": "failed_save",
+          "repeat_save": true,
+          "repeat_on_damage": true,
+          "held": true
+        },
+        {
+          "condition": "incapacitated",
+          "on": "failed_save",
+          "repeat_save": true,
+          "repeat_on_damage": true
+        }
+      ]
+    }
+  },
+  {
+    "target": "spells/hold-person",
+    "op": "set",
+    "path": "mechanics.ends_when_free",
+    "value": true
+  },
+  {
+    "target": "spells/hold-person",
+    "op": "set",
+    "path": "mechanics.only_types",
+    "value": [
+      "Humanoid"
+    ]
+  },
+  {
+    "target": "spells/lesser-restoration",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "removes": [
+        "blinded",
+        "deafened",
+        "paralyzed",
+        "poisoned"
+      ]
+    }
+  },
+  {
+    "target": "spells/longstrider",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "upcast": {
+        "targets": 1
+      },
+      "modifiers": [
+        {
+          "speed": 10
+        }
+      ]
+    }
+  },
+  {
+    "target": "spells/magic-weapon",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "weapon_bonus": [
+        {
+          "level": 2,
+          "bonus": 1
+        },
+        {
+          "level": 3,
+          "bonus": 2
+        },
+        {
+          "level": 6,
+          "bonus": 3
+        }
+      ]
+    }
+  },
+  {
+    "target": "spells/protection-from-evil-and-good",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "modifiers": [
+        {
+          "rolls": [
+            "attack"
+          ],
+          "against": true,
+          "mode": "disadvantage",
+          "from_types": [
+            "Aberration",
+            "Celestial",
+            "Elemental",
+            "Fey",
+            "Fiend",
+            "Undead"
+          ],
+          "prevents": [
+            "charmed",
+            "frightened"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "target": "spells/sacred-flame",
+    "op": "set",
+    "path": "mechanics.save.ignores_cover",
+    "value": true
+  },
+  {
+    "target": "spells/shield-of-faith",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "modifiers": [
+        {
+          "ac": 2
+        }
+      ]
+    }
+  },
+  {
+    "target": "spells/sleep",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "save": {
+        "ability": "wis",
+        "sleepless_succeed": true,
+        "spares": "chosen"
+      },
+      "area": {
+        "shape": "sphere",
+        "size": 5
+      },
+      "ends_when_free": true,
+      "conditions": [
+        {
+          "condition": "incapacitated",
+          "on": "failed_save",
+          "repeat_save": true,
+          "worsens_to": "unconscious",
+          "wakes": true,
+          "ends_on_damage": true
+        }
+      ]
+    }
+  },
+  {
+    "target": "spells/spare-the-dying",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "stabilizes": true,
+      "range_doubles": true
+    }
+  },
+  {
+    "target": "spells/spiritual-weapon",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "attack": "melee",
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "1d8",
+          "type": "force",
+          "add_modifier": true
+        }
+      ],
+      "upcast": {
+        "damage": [
+          {
+            "dice": "1d8",
+            "type": "force"
+          }
+        ]
+      },
+      "area": {
+        "shape": "cube",
+        "size": 5
+      },
+      "zone": {
+        "triggers": [],
+        "on_cast": false
+      },
+      "force": {
+        "moves": 20
+      }
+    }
+  },
+  {
+    "target": "spells/vicious-mockery",
+    "op": "set",
+    "path": "mechanics.modifiers",
+    "value": [
+      {
+        "on": "failed_save",
+        "rolls": [
+          "attack"
+        ],
+        "mode": "disadvantage",
+        "once": true,
+        "until": "end_of_its_next_turn"
+      }
+    ]
+  },
+  {
+    "target": "spells/aid",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 3,
+      "lasts": {
+        "hit_points": 5,
+        "upcast": 5
+      }
+    }
+  },
+  {
+    "target": "spells/mage-armor",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "lasts": {
+        "unarmored_ac": 13
+      }
+    }
+  },
+  {
+    "target": "spells/moonbeam",
+    "op": "set",
+    "path": "mechanics.zone.moves",
+    "value": 60
+  },
+  {
+    "target": "spells/moonbeam",
+    "op": "set",
+    "path": "mechanics.area.height",
+    "value": 40
+  },
+  {
+    "target": "spells/thunderwave",
+    "op": "set",
+    "path": "mechanics.pushes",
+    "value": 10
+  },
+  {
+    "target": "spells/grease",
+    "op": "set",
+    "path": "mechanics.save.grounded",
+    "value": true
+  },
+  {
+    "target": "spells/shatter",
+    "op": "set",
+    "path": "mechanics.save.disadvantage_types",
+    "value": [
+      "Construct"
+    ]
+  },
+  {
+    "target": "spells/shield",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "shields": 5
+    }
+  },
+  {
+    "target": "gear/healers-kit",
+    "op": "set",
+    "path": "stabilizes",
+    "value": 10
+  },
+  {
+    "target": "feats/savage-attacker",
+    "op": "set",
+    "path": "grants.rules",
+    "value": [
+      "savage_attacker"
+    ]
+  },
+  {
+    "target": "subclasses/champion",
+    "op": "set",
+    "path": "features.3.advantages",
+    "value": [
+      "initiative",
+      "check.athletics"
+    ]
+  },
+  {
+    "target": "subclasses/champion",
+    "op": "set",
+    "path": "features.3.rules",
+    "value": [
+      "critical_move"
+    ]
+  },
+  {
+    "target": "subclasses/circle-of-the-land",
+    "op": "set",
+    "path": "features.3.actions",
+    "value": [
+      {
+        "id": "lands-aid",
+        "name": "Land's Aid",
+        "economy": "action",
+        "uses": "wild-shape",
+        "target": "creature",
+        "range": 60,
+        "area": {
+          "shape": "sphere",
+          "size": 10
+        },
+        "save": {
+          "ability": "con",
+          "dc_ability": "spell",
+          "damage": {
+            "dice": "2d6",
+            "scaling": [
+              {
+                "level": 10,
+                "dice": "3d6"
+              },
+              {
+                "level": 14,
+                "dice": "4d6"
+              }
+            ],
+            "types": [
+              "necrotic"
+            ],
+            "half": true
+          }
+        },
+        "heal": {
+          "dice": "2d6",
+          "scaling": [
+            {
+              "level": 10,
+              "dice": "3d6"
+            },
+            {
+              "level": 14,
+              "dice": "4d6"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "target": "subclasses/life-domain",
+    "op": "set",
+    "path": "features.3.actions",
+    "value": [
+      {
+        "id": "preserve-life",
+        "name": "Preserve Life",
+        "economy": "action",
+        "uses": "channel-divinity",
+        "target": "creature",
+        "range": 30,
+        "shares": {
+          "per_level": 5
+        }
+      }
+    ]
+  },
+  {
+    "target": "species/elf",
+    "op": "set",
+    "path": "grants.advantages",
+    "value": [
+      "save_against.charmed"
+    ]
+  },
+  {
+    "target": "species/elf",
+    "op": "set",
+    "path": "grants.rules",
+    "value": [
+      "sleepless"
+    ]
+  },
+  {
+    "target": "species/elf",
+    "op": "set",
+    "path": "grants.choices.lineage.options.wood-elf.grants.at_level.0.grants.actions",
+    "value": [
+      {
+        "id": "longstrider",
+        "name": "Longstrider (no slot)",
+        "economy": "spell",
+        "uses": "free-cast-longstrider",
+        "target": "creature",
+        "cast": {
+          "spell": "longstrider"
+        }
+      }
+    ]
+  },
+  {
+    "target": "classes/ranger",
+    "op": "set",
+    "path": "features.1.actions",
+    "value": [
+      {
+        "id": "hunters-mark",
+        "name": "Hunter's Mark (no slot)",
+        "economy": "spell",
+        "uses": "favored-enemy",
+        "target": "other",
+        "cast": {
+          "spell": "hunters-mark"
+        }
+      }
+    ]
+  },
+  {
+    "target": "feats/magic-initiate",
+    "op": "set",
+    "path": "grants.actions",
+    "value": [
+      {
+        "id": "spell",
+        "name": "Magic Initiate, no slot",
+        "economy": "spell",
+        "uses": "free-cast",
+        "target": "creature",
+        "cast": {
+          "spell": "$spell"
+        }
+      }
+    ]
+  },
+  {
+    "target": "species/dragonborn",
+    "op": "set",
+    "path": "grants.resources",
+    "value": []
+  },
+  {
+    "target": "species/dragonborn",
+    "op": "set",
+    "path": "grants.choices.ancestry.options.black.grants.resources",
+    "value": [
+      {
+        "id": "breath-weapon",
+        "name": "Breath Weapon",
+        "max": {
+          "proficiency": true
+        },
+        "recharge": "long"
+      }
+    ]
+  },
+  {
+    "target": "species/dragonborn",
+    "op": "set",
+    "path": "grants.choices.ancestry.options.black.grants.actions",
+    "value": [
+      {
+        "id": "breath-cone",
+        "name": "Breath Weapon (Cone)",
+        "economy": "attack",
+        "uses": "breath-weapon",
+        "area": {
+          "shape": "cone",
+          "size": 15
+        },
+        "save": {
+          "ability": "dex",
+          "dc_ability": "con",
+          "damage": {
+            "dice": "1d10",
+            "scaling": [
+              {
+                "level": 5,
+                "dice": "2d10"
+              },
+              {
+                "level": 11,
+                "dice": "3d10"
+              },
+              {
+                "level": 17,
+                "dice": "4d10"
+              }
+            ],
+            "types": [
+              "acid"
+            ],
+            "half": true
+          }
+        }
+      },
+      {
+        "id": "breath-line",
+        "name": "Breath Weapon (Line)",
+        "economy": "attack",
+        "uses": "breath-weapon",
+        "area": {
+          "shape": "line",
+          "size": 30
+        },
+        "save": {
+          "ability": "dex",
+          "dc_ability": "con",
+          "damage": {
+            "dice": "1d10",
+            "scaling": [
+              {
+                "level": 5,
+                "dice": "2d10"
+              },
+              {
+                "level": 11,
+                "dice": "3d10"
+              },
+              {
+                "level": 17,
+                "dice": "4d10"
+              }
+            ],
+            "types": [
+              "acid"
+            ],
+            "half": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "target": "species/dragonborn",
+    "op": "set",
+    "path": "grants.choices.ancestry.options.blue.grants.resources",
+    "value": [
+      {
+        "id": "breath-weapon",
+        "name": "Breath Weapon",
+        "max": {
+          "proficiency": true
+        },
+        "recharge": "long"
+      }
+    ]
+  },
+  {
+    "target": "species/dragonborn",
+    "op": "set",
+    "path": "grants.choices.ancestry.options.blue.grants.actions",
+    "value": [
+      {
+        "id": "breath-cone",
+        "name": "Breath Weapon (Cone)",
+        "economy": "attack",
+        "uses": "breath-weapon",
+        "area": {
+          "shape": "cone",
+          "size": 15
+        },
+        "save": {
+          "ability": "dex",
+          "dc_ability": "con",
+          "damage": {
+            "dice": "1d10",
+            "scaling": [
+              {
+                "level": 5,
+                "dice": "2d10"
+              },
+              {
+                "level": 11,
+                "dice": "3d10"
+              },
+              {
+                "level": 17,
+                "dice": "4d10"
+              }
+            ],
+            "types": [
+              "lightning"
+            ],
+            "half": true
+          }
+        }
+      },
+      {
+        "id": "breath-line",
+        "name": "Breath Weapon (Line)",
+        "economy": "attack",
+        "uses": "breath-weapon",
+        "area": {
+          "shape": "line",
+          "size": 30
+        },
+        "save": {
+          "ability": "dex",
+          "dc_ability": "con",
+          "damage": {
+            "dice": "1d10",
+            "scaling": [
+              {
+                "level": 5,
+                "dice": "2d10"
+              },
+              {
+                "level": 11,
+                "dice": "3d10"
+              },
+              {
+                "level": 17,
+                "dice": "4d10"
+              }
+            ],
+            "types": [
+              "lightning"
+            ],
+            "half": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "target": "species/dragonborn",
+    "op": "set",
+    "path": "grants.choices.ancestry.options.brass.grants.resources",
+    "value": [
+      {
+        "id": "breath-weapon",
+        "name": "Breath Weapon",
+        "max": {
+          "proficiency": true
+        },
+        "recharge": "long"
+      }
+    ]
+  },
+  {
+    "target": "species/dragonborn",
+    "op": "set",
+    "path": "grants.choices.ancestry.options.brass.grants.actions",
+    "value": [
+      {
+        "id": "breath-cone",
+        "name": "Breath Weapon (Cone)",
+        "economy": "attack",
+        "uses": "breath-weapon",
+        "area": {
+          "shape": "cone",
+          "size": 15
+        },
+        "save": {
+          "ability": "dex",
+          "dc_ability": "con",
+          "damage": {
+            "dice": "1d10",
+            "scaling": [
+              {
+                "level": 5,
+                "dice": "2d10"
+              },
+              {
+                "level": 11,
+                "dice": "3d10"
+              },
+              {
+                "level": 17,
+                "dice": "4d10"
+              }
+            ],
+            "types": [
+              "fire"
+            ],
+            "half": true
+          }
+        }
+      },
+      {
+        "id": "breath-line",
+        "name": "Breath Weapon (Line)",
+        "economy": "attack",
+        "uses": "breath-weapon",
+        "area": {
+          "shape": "line",
+          "size": 30
+        },
+        "save": {
+          "ability": "dex",
+          "dc_ability": "con",
+          "damage": {
+            "dice": "1d10",
+            "scaling": [
+              {
+                "level": 5,
+                "dice": "2d10"
+              },
+              {
+                "level": 11,
+                "dice": "3d10"
+              },
+              {
+                "level": 17,
+                "dice": "4d10"
+              }
+            ],
+            "types": [
+              "fire"
+            ],
+            "half": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "target": "species/dragonborn",
+    "op": "set",
+    "path": "grants.choices.ancestry.options.bronze.grants.resources",
+    "value": [
+      {
+        "id": "breath-weapon",
+        "name": "Breath Weapon",
+        "max": {
+          "proficiency": true
+        },
+        "recharge": "long"
+      }
+    ]
+  },
+  {
+    "target": "species/dragonborn",
+    "op": "set",
+    "path": "grants.choices.ancestry.options.bronze.grants.actions",
+    "value": [
+      {
+        "id": "breath-cone",
+        "name": "Breath Weapon (Cone)",
+        "economy": "attack",
+        "uses": "breath-weapon",
+        "area": {
+          "shape": "cone",
+          "size": 15
+        },
+        "save": {
+          "ability": "dex",
+          "dc_ability": "con",
+          "damage": {
+            "dice": "1d10",
+            "scaling": [
+              {
+                "level": 5,
+                "dice": "2d10"
+              },
+              {
+                "level": 11,
+                "dice": "3d10"
+              },
+              {
+                "level": 17,
+                "dice": "4d10"
+              }
+            ],
+            "types": [
+              "lightning"
+            ],
+            "half": true
+          }
+        }
+      },
+      {
+        "id": "breath-line",
+        "name": "Breath Weapon (Line)",
+        "economy": "attack",
+        "uses": "breath-weapon",
+        "area": {
+          "shape": "line",
+          "size": 30
+        },
+        "save": {
+          "ability": "dex",
+          "dc_ability": "con",
+          "damage": {
+            "dice": "1d10",
+            "scaling": [
+              {
+                "level": 5,
+                "dice": "2d10"
+              },
+              {
+                "level": 11,
+                "dice": "3d10"
+              },
+              {
+                "level": 17,
+                "dice": "4d10"
+              }
+            ],
+            "types": [
+              "lightning"
+            ],
+            "half": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "target": "species/dragonborn",
+    "op": "set",
+    "path": "grants.choices.ancestry.options.copper.grants.resources",
+    "value": [
+      {
+        "id": "breath-weapon",
+        "name": "Breath Weapon",
+        "max": {
+          "proficiency": true
+        },
+        "recharge": "long"
+      }
+    ]
+  },
+  {
+    "target": "species/dragonborn",
+    "op": "set",
+    "path": "grants.choices.ancestry.options.copper.grants.actions",
+    "value": [
+      {
+        "id": "breath-cone",
+        "name": "Breath Weapon (Cone)",
+        "economy": "attack",
+        "uses": "breath-weapon",
+        "area": {
+          "shape": "cone",
+          "size": 15
+        },
+        "save": {
+          "ability": "dex",
+          "dc_ability": "con",
+          "damage": {
+            "dice": "1d10",
+            "scaling": [
+              {
+                "level": 5,
+                "dice": "2d10"
+              },
+              {
+                "level": 11,
+                "dice": "3d10"
+              },
+              {
+                "level": 17,
+                "dice": "4d10"
+              }
+            ],
+            "types": [
+              "acid"
+            ],
+            "half": true
+          }
+        }
+      },
+      {
+        "id": "breath-line",
+        "name": "Breath Weapon (Line)",
+        "economy": "attack",
+        "uses": "breath-weapon",
+        "area": {
+          "shape": "line",
+          "size": 30
+        },
+        "save": {
+          "ability": "dex",
+          "dc_ability": "con",
+          "damage": {
+            "dice": "1d10",
+            "scaling": [
+              {
+                "level": 5,
+                "dice": "2d10"
+              },
+              {
+                "level": 11,
+                "dice": "3d10"
+              },
+              {
+                "level": 17,
+                "dice": "4d10"
+              }
+            ],
+            "types": [
+              "acid"
+            ],
+            "half": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "target": "species/dragonborn",
+    "op": "set",
+    "path": "grants.choices.ancestry.options.gold.grants.resources",
+    "value": [
+      {
+        "id": "breath-weapon",
+        "name": "Breath Weapon",
+        "max": {
+          "proficiency": true
+        },
+        "recharge": "long"
+      }
+    ]
+  },
+  {
+    "target": "species/dragonborn",
+    "op": "set",
+    "path": "grants.choices.ancestry.options.gold.grants.actions",
+    "value": [
+      {
+        "id": "breath-cone",
+        "name": "Breath Weapon (Cone)",
+        "economy": "attack",
+        "uses": "breath-weapon",
+        "area": {
+          "shape": "cone",
+          "size": 15
+        },
+        "save": {
+          "ability": "dex",
+          "dc_ability": "con",
+          "damage": {
+            "dice": "1d10",
+            "scaling": [
+              {
+                "level": 5,
+                "dice": "2d10"
+              },
+              {
+                "level": 11,
+                "dice": "3d10"
+              },
+              {
+                "level": 17,
+                "dice": "4d10"
+              }
+            ],
+            "types": [
+              "fire"
+            ],
+            "half": true
+          }
+        }
+      },
+      {
+        "id": "breath-line",
+        "name": "Breath Weapon (Line)",
+        "economy": "attack",
+        "uses": "breath-weapon",
+        "area": {
+          "shape": "line",
+          "size": 30
+        },
+        "save": {
+          "ability": "dex",
+          "dc_ability": "con",
+          "damage": {
+            "dice": "1d10",
+            "scaling": [
+              {
+                "level": 5,
+                "dice": "2d10"
+              },
+              {
+                "level": 11,
+                "dice": "3d10"
+              },
+              {
+                "level": 17,
+                "dice": "4d10"
+              }
+            ],
+            "types": [
+              "fire"
+            ],
+            "half": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "target": "species/dragonborn",
+    "op": "set",
+    "path": "grants.choices.ancestry.options.green.grants.resources",
+    "value": [
+      {
+        "id": "breath-weapon",
+        "name": "Breath Weapon",
+        "max": {
+          "proficiency": true
+        },
+        "recharge": "long"
+      }
+    ]
+  },
+  {
+    "target": "species/dragonborn",
+    "op": "set",
+    "path": "grants.choices.ancestry.options.green.grants.actions",
+    "value": [
+      {
+        "id": "breath-cone",
+        "name": "Breath Weapon (Cone)",
+        "economy": "attack",
+        "uses": "breath-weapon",
+        "area": {
+          "shape": "cone",
+          "size": 15
+        },
+        "save": {
+          "ability": "dex",
+          "dc_ability": "con",
+          "damage": {
+            "dice": "1d10",
+            "scaling": [
+              {
+                "level": 5,
+                "dice": "2d10"
+              },
+              {
+                "level": 11,
+                "dice": "3d10"
+              },
+              {
+                "level": 17,
+                "dice": "4d10"
+              }
+            ],
+            "types": [
+              "poison"
+            ],
+            "half": true
+          }
+        }
+      },
+      {
+        "id": "breath-line",
+        "name": "Breath Weapon (Line)",
+        "economy": "attack",
+        "uses": "breath-weapon",
+        "area": {
+          "shape": "line",
+          "size": 30
+        },
+        "save": {
+          "ability": "dex",
+          "dc_ability": "con",
+          "damage": {
+            "dice": "1d10",
+            "scaling": [
+              {
+                "level": 5,
+                "dice": "2d10"
+              },
+              {
+                "level": 11,
+                "dice": "3d10"
+              },
+              {
+                "level": 17,
+                "dice": "4d10"
+              }
+            ],
+            "types": [
+              "poison"
+            ],
+            "half": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "target": "species/dragonborn",
+    "op": "set",
+    "path": "grants.choices.ancestry.options.red.grants.resources",
+    "value": [
+      {
+        "id": "breath-weapon",
+        "name": "Breath Weapon",
+        "max": {
+          "proficiency": true
+        },
+        "recharge": "long"
+      }
+    ]
+  },
+  {
+    "target": "species/dragonborn",
+    "op": "set",
+    "path": "grants.choices.ancestry.options.red.grants.actions",
+    "value": [
+      {
+        "id": "breath-cone",
+        "name": "Breath Weapon (Cone)",
+        "economy": "attack",
+        "uses": "breath-weapon",
+        "area": {
+          "shape": "cone",
+          "size": 15
+        },
+        "save": {
+          "ability": "dex",
+          "dc_ability": "con",
+          "damage": {
+            "dice": "1d10",
+            "scaling": [
+              {
+                "level": 5,
+                "dice": "2d10"
+              },
+              {
+                "level": 11,
+                "dice": "3d10"
+              },
+              {
+                "level": 17,
+                "dice": "4d10"
+              }
+            ],
+            "types": [
+              "fire"
+            ],
+            "half": true
+          }
+        }
+      },
+      {
+        "id": "breath-line",
+        "name": "Breath Weapon (Line)",
+        "economy": "attack",
+        "uses": "breath-weapon",
+        "area": {
+          "shape": "line",
+          "size": 30
+        },
+        "save": {
+          "ability": "dex",
+          "dc_ability": "con",
+          "damage": {
+            "dice": "1d10",
+            "scaling": [
+              {
+                "level": 5,
+                "dice": "2d10"
+              },
+              {
+                "level": 11,
+                "dice": "3d10"
+              },
+              {
+                "level": 17,
+                "dice": "4d10"
+              }
+            ],
+            "types": [
+              "fire"
+            ],
+            "half": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "target": "species/dragonborn",
+    "op": "set",
+    "path": "grants.choices.ancestry.options.silver.grants.resources",
+    "value": [
+      {
+        "id": "breath-weapon",
+        "name": "Breath Weapon",
+        "max": {
+          "proficiency": true
+        },
+        "recharge": "long"
+      }
+    ]
+  },
+  {
+    "target": "species/dragonborn",
+    "op": "set",
+    "path": "grants.choices.ancestry.options.silver.grants.actions",
+    "value": [
+      {
+        "id": "breath-cone",
+        "name": "Breath Weapon (Cone)",
+        "economy": "attack",
+        "uses": "breath-weapon",
+        "area": {
+          "shape": "cone",
+          "size": 15
+        },
+        "save": {
+          "ability": "dex",
+          "dc_ability": "con",
+          "damage": {
+            "dice": "1d10",
+            "scaling": [
+              {
+                "level": 5,
+                "dice": "2d10"
+              },
+              {
+                "level": 11,
+                "dice": "3d10"
+              },
+              {
+                "level": 17,
+                "dice": "4d10"
+              }
+            ],
+            "types": [
+              "cold"
+            ],
+            "half": true
+          }
+        }
+      },
+      {
+        "id": "breath-line",
+        "name": "Breath Weapon (Line)",
+        "economy": "attack",
+        "uses": "breath-weapon",
+        "area": {
+          "shape": "line",
+          "size": 30
+        },
+        "save": {
+          "ability": "dex",
+          "dc_ability": "con",
+          "damage": {
+            "dice": "1d10",
+            "scaling": [
+              {
+                "level": 5,
+                "dice": "2d10"
+              },
+              {
+                "level": 11,
+                "dice": "3d10"
+              },
+              {
+                "level": 17,
+                "dice": "4d10"
+              }
+            ],
+            "types": [
+              "cold"
+            ],
+            "half": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "target": "species/dragonborn",
+    "op": "set",
+    "path": "grants.choices.ancestry.options.white.grants.resources",
+    "value": [
+      {
+        "id": "breath-weapon",
+        "name": "Breath Weapon",
+        "max": {
+          "proficiency": true
+        },
+        "recharge": "long"
+      }
+    ]
+  },
+  {
+    "target": "species/dragonborn",
+    "op": "set",
+    "path": "grants.choices.ancestry.options.white.grants.actions",
+    "value": [
+      {
+        "id": "breath-cone",
+        "name": "Breath Weapon (Cone)",
+        "economy": "attack",
+        "uses": "breath-weapon",
+        "area": {
+          "shape": "cone",
+          "size": 15
+        },
+        "save": {
+          "ability": "dex",
+          "dc_ability": "con",
+          "damage": {
+            "dice": "1d10",
+            "scaling": [
+              {
+                "level": 5,
+                "dice": "2d10"
+              },
+              {
+                "level": 11,
+                "dice": "3d10"
+              },
+              {
+                "level": 17,
+                "dice": "4d10"
+              }
+            ],
+            "types": [
+              "cold"
+            ],
+            "half": true
+          }
+        }
+      },
+      {
+        "id": "breath-line",
+        "name": "Breath Weapon (Line)",
+        "economy": "attack",
+        "uses": "breath-weapon",
+        "area": {
+          "shape": "line",
+          "size": 30
+        },
+        "save": {
+          "ability": "dex",
+          "dc_ability": "con",
+          "damage": {
+            "dice": "1d10",
+            "scaling": [
+              {
+                "level": 5,
+                "dice": "2d10"
+              },
+              {
+                "level": 11,
+                "dice": "3d10"
+              },
+              {
+                "level": 17,
+                "dice": "4d10"
+              }
+            ],
+            "types": [
+              "cold"
+            ],
+            "half": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "target": "spells/haste",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "modifiers": [
+        {
+          "speed_times": 2,
+          "ac": 2,
+          "rolls": [
+            "save"
+          ],
+          "abilities": [
+            "dex"
+          ],
+          "mode": "advantage",
+          "extra_action": [
+            "attack",
+            "dash",
+            "disengage",
+            "hide",
+            "utilize"
+          ],
+          "after": {
+            "condition": "incapacitated",
+            "speed_zero": true
+          }
+        }
+      ]
+    }
+  },
+  {
+    "target": "spells/slow",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 6,
+      "save": {
+        "ability": "wis",
+        "spares": "chosen"
+      },
+      "area": {
+        "shape": "cube",
+        "size": 40
+      },
+      "modifiers": [
+        {
+          "on": "failed_save",
+          "repeat_save": true,
+          "speed_times": 0.5,
+          "ac": -2,
+          "rolls": [
+            "save"
+          ],
+          "abilities": [
+            "dex"
+          ],
+          "bonus": -2,
+          "no_reactions": true,
+          "action_or_bonus": true,
+          "one_attack": true,
+          "spell_fails": 25
+        }
+      ]
+    }
+  },
+  {
+    "target": "spells/misty-step",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "teleports": 30
+    }
+  },
+  {
+    "target": "spells/invisibility",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "upcast": {
+        "targets": 1
+      },
+      "grants": {
+        "condition": "invisible",
+        "ends_on_acting": true
+      }
+    }
+  },
+  {
+    "target": "spells/counterspell",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "counters": true
+    }
+  },
+  {
+    "target": "spells/dispel-magic",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "dispels": true
+    }
+  },
+  {
+    "target": "spells/levitate",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "save": {
+        "ability": "con",
+        "unwilling_only": true
+      },
+      "levitates": 20,
+      "modifiers": [
+        {
+          "on": "failed_save",
+          "aloft": true
+        }
+      ]
+    }
+  },
+  {
+    "target": "spells/telekinesis",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "save": {
+        "ability": "str"
+      },
+      "carries": 30,
+      "max_size": "huge",
+      "conditions": []
+    }
+  },
+  {
+    "target": "spells/death-ward",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "lasts": {
+        "wards": true
+      }
+    }
+  },
+  {
+    "target": "spells/revivify",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "revives": {
+        "hp": 1,
+        "rounds": 10
+      },
+      "consumes": "diamond"
+    }
+  },
+  {
+    "target": "spells/wall-of-fire",
+    "op": "set",
+    "path": "mechanics.wall",
+    "value": {
+      "length": 60,
+      "side": 10,
+      "later": "damage",
+      "round": 10,
+      "opaque": true
+    }
+  },
+  {
+    "target": "spells/wall-of-force",
+    "op": "set",
+    "path": "mechanics.wall",
+    "value": {
+      "length": 100,
+      "between": true,
+      "round": 10
+    }
+  },
+  {
+    "target": "spells/wall-of-force",
+    "op": "set",
+    "path": "mechanics.undispellable",
+    "value": true
+  },
+  {
+    "target": "spells/wall-of-stone",
+    "op": "set",
+    "path": "mechanics.wall",
+    "value": {
+      "length": 100,
+      "between": true,
+      "round": 10,
+      "opaque": true,
+      "slips_out": "dex",
+      "breaks": {
+        "ac": 15,
+        "hp": 180,
+        "immune": [
+          "poison",
+          "psychic"
+        ],
+        "vulnerable": []
+      }
+    }
+  },
+  {"target": "spells/sorcerous-burst", "op": "set", "path": "mechanics", "value": {"attack": "ranged", "targets": 1, "damage": [{"dice": "1d8", "type": "acid"}], "damage_types": ["acid", "cold", "fire", "lightning", "poison", "psychic", "thunder"], "cantrip_scaling": "dice", "bursts": true}},
+  {"target": "spells/true-strike", "op": "set", "path": "mechanics", "value": {"targets": 1, "weapon_attack": {"type": "radiant", "extra": "1d6"}}},
+  {"target": "spells/charm-person", "op": "set", "path": "mechanics.save.advantage_in_fight", "value": true},
+  {"target": "spells/charm-person", "op": "set", "path": "mechanics.only_types", "value": ["Humanoid"]},
+  {"target": "spells/charm-person", "op": "set", "path": "mechanics.conditions", "value": [{"condition": "charmed", "on": "failed_save", "rounds": 600}]},
+  {"target": "spells/charm-person", "op": "set", "path": "mechanics.modifiers", "value": [{"on": "failed_save", "charmed": "friend"}]},
+  {"target": "spells/suggestion", "op": "set", "path": "mechanics.modifiers", "value": [{"on": "failed_save", "charmed": "leaves"}]},
+  {"target": "spells/chromatic-orb", "op": "set", "path": "mechanics.leaps", "value": 30},
+  {"target": "spells/expeditious-retreat", "op": "set", "path": "mechanics", "value": {"targets": 1, "dashes": true, "modifiers": [{"dashes": true}]}},
+  {"target": "spells/false-life", "op": "set", "path": "mechanics", "value": {"targets": 1, "temp_hp": {"dice": "2d4", "bonus": 4, "upcast": 5}}},
+  {"target": "spells/feather-fall", "op": "set", "path": "mechanics", "value": {"catches": 5}},
+  {"target": "spells/jump", "op": "set", "path": "mechanics", "value": {"targets": 1, "upcast": {"targets": 1}, "modifiers": [{"bounds": 30}]}},
+  {"target": "spells/minor-illusion", "op": "set", "path": "mechanics", "value": {"area": {"shape": "cube", "size": 5}, "zone": {"triggers": [], "on_cast": false, "image": true}}},
+  {"target": "spells/silent-image", "op": "set", "path": "mechanics", "value": {"area": {"shape": "cube", "size": 15}, "zone": {"triggers": [], "on_cast": false, "image": true, "anywhere": true}}},
+  {"target": "spells/acid-arrow", "op": "set", "path": "mechanics", "value": {"attack": "ranged", "targets": 1, "damage": [{"dice": "4d4", "type": "acid"}], "upcast": {"damage": [{"dice": "1d4", "type": "acid"}]}, "half_on_miss": true, "later_damage": {"dice": "2d4", "type": "acid", "upcast": "1d4"}}},
+  {"target": "spells/alter-self", "op": "set", "path": "mechanics", "value": {"targets": 1, "reforms": true, "forms": {"claws": [{"unarmed": {"dice": "1d6", "type": "slashing"}}], "swimming": [{"speeds": {"swim": "speed"}}]}}},
+  {"target": "spells/blur", "op": "set", "path": "mechanics", "value": {"targets": 1, "modifiers": [{"mode": "disadvantage", "against": true, "rolls": ["attack"], "unless_senses": ["blindsight", "truesight"]}]}},
+  {"target": "spells/darkness", "op": "set", "path": "mechanics", "value": {"area": {"shape": "sphere", "size": 15}, "zone": {"triggers": [], "on_cast": false, "obscures": "darkness"}}},
+  {"target": "spells/darkvision", "op": "set", "path": "mechanics", "value": {"targets": 1, "modifiers": [{"darkvision": 150}]}},
+  {"target": "spells/see-invisibility", "op": "set", "path": "mechanics", "value": {"targets": 1, "modifiers": [{"sees_invisible": true}]}},
+  {"target": "spells/spider-climb", "op": "set", "path": "mechanics", "value": {"targets": 1, "upcast": {"targets": 1}, "modifiers": [{"speeds": {"climb": "speed"}}]}},
+  {"target": "spells/dragons-breath", "op": "set", "path": "mechanics", "value": {"targets": 1, "wielded": true, "save": {"ability": "dex", "on_success": "half"}, "damage": [{"dice": "3d6", "type": "fire"}], "damage_types": ["acid", "cold", "fire", "lightning", "poison"], "upcast": {"damage": [{"dice": "1d6", "type": "fire"}]}, "area": {"shape": "cone", "size": 15}}},
+  {"target": "spells/flame-blade", "op": "set", "path": "mechanics", "value": {"targets": 1, "wielded": true, "attack": "melee", "damage": [{"dice": "3d6", "type": "fire", "add_modifier": true}], "upcast": {"damage": [{"dice": "1d6", "type": "fire"}]}, "sheds": 20}},
+  {"target": "spells/enlarge-reduce", "op": "set", "path": "mechanics", "value": {"targets": 1, "save": {"ability": "con", "unwilling_only": true}, "forms": {"enlarge": [{"on": "failed_save", "size": 1, "weapon_dice": {"dice": "1d4", "sign": "add"}, "mode": "advantage", "rolls": ["check", "save"], "abilities": ["str"]}], "reduce": [{"on": "failed_save", "size": -1, "weapon_dice": {"dice": "1d4", "sign": "subtract"}, "mode": "disadvantage", "rolls": ["check", "save"], "abilities": ["str"]}]}}},
+  {"target": "spells/flaming-sphere", "op": "set", "path": "mechanics.zone.moves", "value": 30},
+  {"target": "spells/flaming-sphere", "op": "set", "path": "mechanics.zone.quick", "value": true},
+  {"target": "spells/flaming-sphere", "op": "set", "path": "mechanics.sheds", "value": 40},
+  {"target": "spells/moonbeam", "op": "set", "path": "mechanics.sheds", "value": 0},
+  {"target": "spells/faerie-fire", "op": "set", "path": "mechanics.sheds", "value": 10},
+  {"target": "spells/gust-of-wind", "op": "set", "path": "mechanics", "value": {"save": {"ability": "str"}, "area": {"shape": "line", "size": 60, "width": 10}, "pushes": 15, "zone": {"triggers": ["end_turn"], "on_cast": true, "once_per_turn": false, "wind": true, "quick": true}}},
+  {"target": "spells/fog-cloud", "op": "set", "path": "mechanics.zone.gas", "value": true},
+  {"target": "spells/stinking-cloud", "op": "set", "path": "mechanics.zone.gas", "value": true},
+  {"target": "spells/cloudkill", "op": "set", "path": "mechanics.zone.gas", "value": true},
+  {"target": "spells/mind-spike", "op": "set", "path": "mechanics.on_failed_save", "value": ["tracked"]},
+  {"target": "spells/mirror-image", "op": "set", "path": "mechanics", "value": {"targets": 1, "modifiers": [{"duplicates": 3}]}},
+  {"target": "spells/phantasmal-force", "op": "set", "path": "mechanics", "value": {"targets": 1, "save": {"ability": "int"}, "phantasm": {"dice": "2d8", "type": "psychic"}}},
+  {"target": "spells/ray-of-enfeeblement", "op": "set", "path": "mechanics", "value": {"targets": 1, "save": {"ability": "con"}, "modifiers": [{"on": "failed_save", "repeat_save": true, "weaker": "1d8", "mode": "disadvantage", "rolls": ["attack", "check", "save"], "abilities": ["str"]}, {"on": "saved", "once": true, "mode": "disadvantage", "rolls": ["attack"], "until": "start_of_your_next_turn"}]}},
+  {"target": "spells/find-familiar", "op": "set", "path": "mechanics.summon.delivers", "value": 100},
+  {"target": "spells/find-familiar", "op": "set", "path": "mechanics.summon.ends", "value": []}
+]

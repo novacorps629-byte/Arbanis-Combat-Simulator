@@ -1165,7 +1165,33 @@
               "spell_turning",
               "wound_closure",
               "feather_fall",
-              "missile_resistance"
+              "missile_resistance",
+              "primal_knowledge",
+              "instinctive_pounce",
+              "retaliation",
+              "indomitable_might",
+              "tactical_mind",
+              "tactical_shift",
+              "tactical_master",
+              "studied_attacks",
+              "heroic_warrior",
+              "slow_fall",
+              "empowered_strikes",
+              "self_restoration",
+              "disciplined_survivor",
+              "fleet_step",
+              "supreme_sneak",
+              "fast_hands",
+              "elusive",
+              "thiefs_reflexes",
+              "stroke_of_luck",
+              "great_weapon_fighting",
+              "peerless_aim",
+              "blink_steps",
+              "improve_fate",
+              "overcome_defenses",
+              "overwhelming_strike",
+              "merge_with_shadows"
             ]
           }
         },
@@ -1292,8 +1318,108 @@
                   "free",
                   "attack",
                   "spell",
-                  "before_fight"
+                  "before_fight",
+                  "initiative"
                 ]
+              },
+              "activates": {
+                "type": "string"
+              },
+              "while_active": {
+                "type": "string"
+              },
+              "first_attack": {
+                "type": "boolean"
+              },
+              "turn_start": {
+                "type": "boolean"
+              },
+              "restores": {
+                "type": "object",
+                "properties": {
+                  "resource": {
+                    "type": "string"
+                  },
+                  "up_to": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "resource"
+                ],
+                "additionalProperties": false
+              },
+              "temp_hp": {
+                "type": "object",
+                "properties": {
+                  "dice": {
+                    "type": "string",
+                    "pattern": "^\\d+d\\d+$"
+                  },
+                  "scaling": {
+                    "default": [],
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "level": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "dice": {
+                          "type": "string",
+                          "pattern": "^\\d+d\\d+$"
+                        }
+                      },
+                      "required": [
+                        "level",
+                        "dice"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "dice"
+                ],
+                "additionalProperties": false
+              },
+              "doubles_jump": {
+                "type": "boolean"
+              },
+              "carries": {
+                "type": "boolean"
+              },
+              "steadies": {
+                "type": "boolean"
+              },
+              "vibrations": {
+                "type": "string",
+                "enum": [
+                  "sets",
+                  "ends"
+                ]
+              },
+              "after_hit_with": {
+                "type": "string",
+                "enum": [
+                  "unarmed",
+                  "monk"
+                ]
+              },
+              "teleports": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "vanishes": {
+                "type": "boolean"
+              },
+              "unarmored": {
+                "type": "boolean"
               },
               "uses": {
                 "default": null,
@@ -1642,6 +1768,9 @@
                       },
                       "until_its_turn": {
                         "type": "boolean"
+                      },
+                      "repeats": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -1881,6 +2010,26 @@
                             "type": "null"
                           }
                         ]
+                      },
+                      "dice": {
+                        "type": "object",
+                        "properties": {
+                          "count": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
+                          "sides": {
+                            "type": "integer",
+                            "minimum": 2,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "count",
+                          "sides"
+                        ],
+                        "additionalProperties": false
                       },
                       "bonus": {
                         "default": null,

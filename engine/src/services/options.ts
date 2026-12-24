@@ -646,7 +646,7 @@ export function combatantOptions(
       const use = sheet.play.uses.find((u) => u.key === f.uses);
       const uses = use ? { left: use.max - use.spent, max: use.max } : null;
       // Familiar Bond and the like come before a fight, so they are nothing to choose in one.
-      if (f.economy === "before_fight") continue;
+      if (f.economy === "before_fight" || f.economy === "initiative") continue;
       const cost: OptionCost = f.economy;
       let targets: TargetSpec | null = null;
       let target: string | undefined;

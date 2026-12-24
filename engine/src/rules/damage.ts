@@ -54,6 +54,8 @@ export interface RolledDamagePart extends DamagePart {
   readonly rolls: readonly number[];
   /** Dice + bonus, never below 0. */
   readonly total: number;
+  /** What counting low dice as more added to it (Great Weapon Fighting; our addition). */
+  readonly raised?: number;
 }
 
 export interface RolledDamage {
@@ -81,13 +83,28 @@ export function lessDamage(rolled: RolledDamage, amount: number): RolledDamage {
  */
 export function rollDamage(
   parts: readonly DamagePart[],
-  { critical = false, rng = mathRng }: { critical?: boolean; rng?: Rng } = {},
+  {
+    critical = false,
+    rng = mathRng,
+    least = 1,
+  }: {
+    critical?: boolean;
+    rng?: Rng;
+    /** No die counts as less than this (Great Weapon Fighting: 3; our addition). */
+    least?: number;
+  } = {},
 ): RolledDamage {
   const rolled = parts.map((part): RolledDamagePart => {
     if (part.dice === null) return { ...part, rolls: [], total: Math.max(0, part.bonus) };
     const { count, sides } = parseDiceExpression(part.dice);
     const result = roll(`${critical ? count * 2 : count}d${sides}`, rng);
-    return { ...part, rolls: result.rolls, total: Math.max(0, result.total + part.bonus) };
+    const raised = result.rolls.reduce((n, d) => n + Math.max(0, least - d), 0);
+    return {
+      ...part,
+      rolls: result.rolls,
+      total: Math.max(0, result.total + raised + part.bonus),
+      ...(raised ? { raised } : {}),
+    };
   });
   const whole = { parts: rolled, total: rolled.reduce((n, p) => n + p.total, 0), critical };
   const result = rng.damage?.(whole) ?? whole;
@@ -102,13 +119,17 @@ export function rollDamage(
 export function rollDamageTwice(
   parts: readonly DamagePart[],
   count: number,
-  { critical = false, rng = mathRng }: { critical?: boolean; rng?: Rng } = {},
+  {
+    critical = false,
+    rng = mathRng,
+    least = 1,
+  }: { critical?: boolean; rng?: Rng; least?: number } = {},
 ): RolledDamage {
   const quiet: Rng = { int: (min, max) => rng.int(min, max) };
   const own = parts.slice(0, count);
-  const one = rollDamage(own, { critical, rng: quiet });
-  const two = rollDamage(own, { critical, rng: quiet });
-  const rest = rollDamage(parts.slice(count), { critical, rng: quiet });
+  const one = rollDamage(own, { critical, rng: quiet, least });
+  const two = rollDamage(own, { critical, rng: quiet, least });
+  const rest = rollDamage(parts.slice(count), { critical, rng: quiet, least });
   const [used, left] = two.total > one.total ? [two, one] : [one, two];
   const unused = left.parts.flatMap((p) => p.rolls);
   const whole = {

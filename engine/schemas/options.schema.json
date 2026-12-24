@@ -5967,6 +5967,9 @@
             "power": {
               "type": "string"
             },
+            "bonus_action": {
+              "type": "boolean"
+            },
             "target": {
               "type": "string"
             },
@@ -6333,6 +6336,21 @@
                       "type": "boolean"
                     },
                     "mastery": {
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "push",
+                            "sap",
+                            "slow"
+                          ]
+                        }
+                      ]
+                    },
+                    "force_damage": {
                       "type": "boolean"
                     },
                     "granted": {
@@ -6359,7 +6377,8 @@
                           "withdraw",
                           "daze",
                           "knock_out",
-                          "obscure"
+                          "obscure",
+                          "stealth_attack"
                         ]
                       }
                     },
@@ -7640,6 +7659,21 @@
               "type": "boolean"
             },
             "mastery": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "push",
+                    "sap",
+                    "slow"
+                  ]
+                }
+              ]
+            },
+            "force_damage": {
               "type": "boolean"
             },
             "granted": {
@@ -7666,7 +7700,8 @@
                   "withdraw",
                   "daze",
                   "knock_out",
-                  "obscure"
+                  "obscure",
+                  "stealth_attack"
                 ]
               }
             },
@@ -9539,7 +9574,8 @@
                   "withdraw",
                   "daze",
                   "knock_out",
-                  "obscure"
+                  "obscure",
+                  "stealth_attack"
                 ]
               }
             },

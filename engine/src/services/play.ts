@@ -477,6 +477,9 @@ export function combatantFromCharacter(
 ): Combatant {
   const sheet = computePlaySheet(build, state, catalog);
   const conditions = sheet.play.conditions.map((c) => c.id);
+  const left = (id: string, cost = 1) =>
+    sheet.play.uses.some((u) => u.key.endsWith(`:${id}`) && u.max - u.spent >= cost);
+  const raging = sheet.toggles.some((t) => t.active && t.key.endsWith(":rage"));
   const saves = Object.fromEntries(
     Object.entries(sheet.saving_throws).map(([a, line]) => [a, line.modifier]),
   ) as Combatant["saving_throws"];
@@ -507,7 +510,15 @@ export function combatantFromCharacter(
     legendary_resistance: 0,
     size: sheet.size,
     space: spaceForSize(sheet.size),
-    rules: sheet.rules,
+    // Primal Knowledge: "while your Rage is active" (p. 29).
+    rules: raging ? sheet.rules : sheet.rules.filter((x) => x !== "primal_knowledge"),
+    // Our additions, for the martial classes: what they can still use on a D20 Test.
+    strength: sheet.scores.str,
+    overwhelming_strike: sheet.overwhelming_strike,
+    tactical_mind: sheet.rules.includes("tactical_mind") && left("second-wind"),
+    disciplined_survivor: sheet.rules.includes("disciplined_survivor") && left("focus-points"),
+    stroke_of_luck: sheet.rules.includes("stroke_of_luck") && left("stroke-of-luck"),
+    peerless_aim: sheet.rules.includes("peerless_aim"),
     proficient_skills: sheet.skills.flatMap((line) => (line.proficient_from ? [line.skill] : [])),
     spell_damage: sheet.spell_damage,
     inspiration_die: null,

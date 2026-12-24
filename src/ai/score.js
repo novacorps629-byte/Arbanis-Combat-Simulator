@@ -107,7 +107,7 @@ const HINDERED = ['blinded', 'frightened', 'poisoned', 'prone', 'restrained'];
 const hunts = (me, target) => Boolean(me.huntsFor) && target.cursedBy.includes(me.huntsFor);
 
 /** Advantage or Disadvantage on an attack from `feet` away, as far as it can be seen. */
-export function modeOf(scene, target, feet, { melee, normal, threatened, ally, tooHeavy }) {
+export function modeOf(scene, target, feet, { melee, normal, threatened, ally, tooHeavy, ability }) {
   const { me } = scene;
   let up = 0;
   let down = 0;
@@ -116,6 +116,9 @@ export function modeOf(scene, target, feet, { melee, normal, threatened, ally, t
   if (has(me, 'invisible')) up++;
   if (me.packTactics && ally) up++;
   if (hunts(me, target)) up++;
+  // Reckless Attack, Steady Aim, and what Vex or Studied Attacks left behind.
+  if (me.reckless && ability === 'str') up++;
+  if (me.steady || me.sureOf?.includes(target.id)) up++;
   if (me.attackAdvantage === 'bloodied' && me.bloodied) up++;
   if (me.attackAdvantage === 'bloodied_melee' && me.bloodied && melee) up++;
   if (me.attackAdvantage === 'target_damaged' && target.damage > 0) up++;
@@ -259,11 +262,12 @@ function itemWorth(scene, does, target) {
 }
 
 /** What a use of something with a limit costs. A profile that spends freely hardly minds. */
-export function price(scene, { level = 0, above = 0, limited = false, concentration = false, backfires = 0 }) {
+export function price(scene, { level = 0, above = 0, limited = false, concentration = false, share = 1, backfires = 0 }) {
   const { spending } = scene.profile;
   const each = 5 * (1.1 - spending);
-  // A higher slot than a spell needs could have been a better spell.
-  return (level + above) * each + (limited ? 0.6 * each : 0) + (concentration && scene.me.concentrating ? 8 : 0) + (backfires ? harm(scene, backfires) : 0);
+  // A higher slot than a spell needs could have been a better spell. One Focus Point of many is
+  // cheap: `share` is the part of what is left.
+  return (level + above) * each + (limited ? 0.6 * each * Math.min(1, 2.5 * share) : 0) + (concentration && scene.me.concentrating ? 8 : 0) + (backfires ? harm(scene, backfires) : 0);
 }
 
 /** What anyone knows of a Construct: it doesn't sleep, breathe, feel or fear. */
@@ -287,6 +291,26 @@ const againstKind = (scene, { against = [] }, { kind }) => against.reduce((sum, 
 
 /** Average damage of one hit or one failed save. */
 const full = ({ dice, flat }) => dice + flat;
+
+/** The average damage of one attack, with the chance to miss and to hit critically. */
+function strikeDamage(scene, does, target, mode, cover) {
+  const { me } = scene;
+  const marked = me.quarry.find(({ on }) => on === target.id)?.damage ?? 0;
+  const chance = hitChance(does.bonus, target.ac + cover, mode);
+  const more = (mode > 0 ? does.damage.withAdvantage ?? 0 : 0) + (hunts(me, target) ? does.damage.onCursed ?? 0 : 0);
+  return chance * (full(does.damage) + more + againstKind(scene, does.damage, target)) + critChance(does.critical ?? 20, mode) * (does.damage.dice + more) + chance * marked + (1 - chance) * (does.onMiss ?? 0);
+}
+
+/** What a hit brings with it, such as a Cunning Strike's save against Prone (`also` in martial.js). */
+function alsoWorth(scene, also, target) {
+  let sum = 0;
+  for (const { id, dc, conditions, stops = 0 } of also) {
+    if (id === 'poison' && noticesKind(scene) && target.kind.startsWith('construct')) continue;
+    const chance = dc ? failChance(dc, target.save ?? 1) : 1;
+    sum += conditions ? conditionWorth(target, conditions, chance) : stops * target.power * chance;
+  }
+  return sum;
+}
 
 /** What ending spells is worth: those the other side cast count for it, and one's own against it. */
 function dispelWorth({ me }, { dispels, level }, counts) {
@@ -350,13 +374,18 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
   if (looksImmune(scene, does, target)) return 0;
   const dulls = getsThrough(scene, does, target);
   const save = target.save ?? 1;
-  const marked = me.quarry.find(({ on }) => on === target.id)?.damage ?? 0;
   let chance = 1;
   let expected = 0;
   if (does.roll === 'attack') {
-    chance = hitChance(does.bonus, target.ac + cover, mode);
-    const more = (mode > 0 ? does.damage.withAdvantage ?? 0 : 0) + (hunts(me, target) ? does.damage.onCursed ?? 0 : 0);
-    expected = chance * (full(does.damage) + more + againstKind(scene, does.damage, target)) + critChance(does.critical ?? 20, mode) * (does.damage.dice + more) + chance * marked + (1 - chance) * (does.onMiss ?? 0);
+    // A Brutal Strike gives up its Advantage (page 29).
+    const now = does.forgoes && mode > 0 ? 0 : mode;
+    chance = hitChance(does.bonus, target.ac + cover, now);
+    expected = strikeDamage(scene, does, target, now, cover);
+    // What comes once a turn is only in the first of its attacks.
+    if (attacks > 1 && does.rest) {
+      expected += (attacks - 1) * strikeDamage(scene, does.rest, target, mode, cover);
+      attacks = 1;
+    }
   } else if (does.roll === 'save') {
     chance = failChance(does.dc, save + (does.ability === 'dex' ? cover : 0));
     expected = full(does.damage) * (chance + (does.half ? (1 - chance) / 2 : 0));
@@ -371,6 +400,13 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
   sum += 0.01 * expected;
   const control = priorities.control / 3;
   if (does.conditions) sum += control * conditionWorth(target, does.conditions, chance);
+  // A scratch would only wake it.
+  if (target.wakes && expected > 0 && expected < left) sum -= chance * HOLDS.unconscious * target.power;
+  if (does.also) {
+    // It only matters for someone the hit itself doesn't drop.
+    const stays = clamp(0, 2 * (1.25 - full(does.damage) * dulls / left), 1);
+    sum += control * chance * stays * alsoWorth(scene, does.also, target);
+  }
   // A Command takes one whole turn.
   if (does.commands) sum += control * chance * 1.1 * target.power;
   const hinders = (does.modifiers ?? []).filter(({ on = 'target' }) => on !== 'target' || does.roll !== 'none');
@@ -385,7 +421,8 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
     const hits = 0.65 * TURNS * Math.max(1, me.attacksPerAction);
     sum += (priorities.kill / 3) * shareLost(does.mark * hits, left, max) * worth(target);
   }
-  return sum * wanted(scene, target);
+  // `gains` is what a hit does for itself, such as staying hidden.
+  return sum * wanted(scene, target) + chance * (does.gains ?? 0);
 }
 
 // --- places ---------------------------------------------------------------------------------------

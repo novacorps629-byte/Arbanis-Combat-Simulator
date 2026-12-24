@@ -17,10 +17,10 @@ import { engineGrid } from '../core/engine-grid.js';
 import { createGrid, key, parseSquare, segmentsMeet, spaceForSize, squareName } from '../core/grid.js';
 import { createStreams, rollDie } from '../core/rng.js';
 import { credit, describeAction } from '../log/events.js';
-import { abilitiesOf, cursersOf, effectOf, kindOf, looksOf, ownPart } from './effects.js';
+import { abilitiesOf, cursersOf, effectOf, isReckless, kindOf, looksOf, ownPart } from './effects.js';
 import { isCharmedBy, isHiddenFrom } from './senses.js';
-import { addTask, answer, ask, carryOn, doNext, question, wouldAsk } from './moments.js';
-import { addFeature, addMore, castWays, cubesBeside, forcePoints, isHelpful } from './more-options.js';
+import { addTask, answer, ask, carryOn, doNext, lookAfter, question, wouldAsk } from './moments.js';
+import { addFeature, addMore, attackChoices, castWays, featureRefusal, cubesBeside, forcePoints, isHelpful } from './more-options.js';
 import { inventoryOf, itemPowers, listedPowers } from './item-options.js';
 import { addBatters, addLifts, offerSpell } from './spell-options.js';
 import { feetBetween, moveOptions, quickActions, spaceOf, specialMoves, startMove } from './movement.js';
@@ -34,6 +34,10 @@ import { endTurn } from './turns.js';
 import '../handlers/command.js';
 import '../handlers/knotted-cord.js';
 import { afterCritical } from '../handlers/critical-move.js';
+import '../handlers/free-moves.js';
+import '../handlers/monk.js';
+import '../handlers/retaliation.js';
+import { atInitiative } from '../handlers/initiative.js';
 
 /** Thrown when an option can't be taken. `reasons` says why, in plain words. */
 export class RefusedOption extends Error {
@@ -181,7 +185,17 @@ export function createFight(setup, content, seed, changes = {}, carried = {}) {
   state.opening = stamp(state, events, null);
   state.over = outcome(state);
   if (state.over) state.opening.push(...stamp(state, [{ type: 'end', ...state.over }], null));
-  return state;
+  return state.over ? state : initiativeRolled(state);
+}
+
+/** What someone does "when you roll Initiative", such as Uncanny Metabolism. */
+function initiativeRolled(state) {
+  const work = workOn(state);
+  if (!atInitiative(work)) return state;
+  const { turn } = state.opening.findLast(({ type }) => type === 'turn') ?? {};
+  carryOn(work);
+  work.state.opening = [...state.opening, ...stamp(work.state, work.events, { round: 1, turn: turn ?? null })];
+  return work.state;
 }
 
 /** A character after a Long Rest, with its gear and what else it carries. */
@@ -487,7 +501,7 @@ const isConscious = (state, c) => !isDown(state, c) && !viewOf(state, c.id).cond
 // The settings an option may carry, by type. The engine takes more, such as an attack's own
 // "mode", "cover" or "force", which would let a creature overrule the dice or the map.
 const ALLOWED = {
-  attack: ['target', 'attack', 'two_handed', 'riders', 'light_extra', 'cleave', 'granted', 'thrown', 'bonus', 'mastery', 'cunning', 'brutal', 'technique'],
+  attack: ['target', 'attack', 'two_handed', 'riders', 'light_extra', 'cleave', 'granted', 'thrown', 'bonus', 'mastery', 'cunning', 'brutal', 'technique', 'force_damage'],
   unarmed: ['target', 'option', 'shove', 'granted'],
   cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'item', 'power', 'charges'],
   lift: ['spell', 'target', 'to'],
@@ -499,7 +513,7 @@ const ALLOWED = {
   help: ['target', 'stabilize'],
   escape: ['effect', 'target'],
   wake: ['target'],
-  use_item: ['item', 'power', 'target', 'area'],
+  use_item: ['item', 'power', 'target', 'area', 'bonus_action'],
   strike: ['zone', 'target', 'point'],
   move_mark: ['target', 'spell'],
   move_zone: ['zone', 'point'],
@@ -543,7 +557,8 @@ function refusal(state, action) {
   }
 
   const me = memberOf(state, who);
-  if (action.bonus_action && !quickActions(state, who).includes(action.type)) {
+  // Fast Hands lets the engine take the Utilize action so.
+  if (action.bonus_action && action.type !== 'use_item' && !quickActions(state, who).includes(action.type)) {
     return `${me.name} can't take the ${capital(action.type)} action as a Bonus Action.`;
   }
   if (action.type === 'move' && !(Array.isArray(action.path) && action.path.length)) return 'A move needs a "path" of squares.';
@@ -551,6 +566,10 @@ function refusal(state, action) {
     // D65: the SRD gives no distance for first aid (page 18).
     const feet = feetBetween(state, spaceOf(state, who), spaceOf(state, action.target));
     if (feet > state.settings['firstAid.feet']) return `${memberOf(state, action.target).name} is ${feet} feet away, too far for first aid.`;
+  }
+  if (action.type === 'feature') {
+    const why = featureRefusal(state, me, action);
+    if (why) return why;
   }
   if (action.type === 'lie') return lyingRefusal(state, me);
   if (action.type === 'leave') return leavingRefusal(state, me);
@@ -686,7 +705,9 @@ const actionOf = (option) => {
 /**
  * Everything the creature whose decision it is can do now. Every option can be taken as it
  * stands. One with `choose` can also be changed first, by editing its `action`: other `targets`
- * (up to `count`), another `slot_level`, or another place for its `area`.
+ * (up to `count`), another `slot_level`, or another place for its `area`. An attack can have a
+ * Cunning Strike, a Brutal Strike, an Open Hand Technique or another mastery property: `choose`
+ * lists what there is, and how many of the first two go on one attack.
  * @returns {{ id: string, who: string, kind: string, cost: string, label: string, target?: string,
  *   to?: string, feet?: number, altitude?: number, provokes?: string[], crosses?: string[],
  *   choose?: object, action: object }[]} a move that isn't safe says whose reach it leaves
@@ -751,10 +772,11 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     for (const { action, cost, targets } of payable(listed.attacks)) {
       const how = `${action.attack}${action.thrown ? ' (thrown)' : ''}${action.bonus ? ' (Bonus Action)' : ''}`;
       for (const target of enemies(targets?.ids ?? [])) {
-        add({ kind: 'attack', cost, label: `${how} at ${name(target)}`, target, action: { ...action, target } });
+        const { choose, usual } = attackChoices(state, me, action);
+        add({ kind: 'attack', cost, label: `${how} at ${name(target)}`, target, ...choose, action: { ...action, ...usual, target } });
         // A Versatile weapon does more damage in two hands, which leaves none for a Shield (page 90).
         if (twoHanded.has(action.attack) && !action.thrown && !action.light_extra) {
-          add({ kind: 'attack', cost, label: `${how} (two hands) at ${name(target)}`, target, action: { ...action, target, two_handed: true } });
+          add({ kind: 'attack', cost, label: `${how} (two hands) at ${name(target)}`, target, ...choose, action: { ...action, ...usual, target, two_handed: true } });
         }
       }
     }
@@ -774,8 +796,10 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
       }
     }
     if (canPay.action || extra.includes('dash')) addDashes({}, 'action', '');
-    if (canPay.bonus_action) {
-      for (const type of quickActions(state, who)) {
+    // Fleet Step: Step of the Wind right after another Bonus Action (page 52).
+    const quick = quickActions(state, who).filter((type) => canPay.bonus_action || (me.fleet && type === 'dash'));
+    if (quick.length) {
+      for (const type of quick) {
         const label = `${capital(type)} as a Bonus Action`;
         add({ kind: 'action', cost: 'bonus_action', label, action: { type, id: who, bonus_action: true } });
         if (type === 'dash') addDashes({ bonus_action: true }, 'bonus_action', ' as a Bonus Action');
@@ -784,7 +808,8 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     if (!viewOf(state, who).conditions.includes('prone')) {
       add({ kind: 'move', cost: 'none', label: 'Drop Prone', action: { type: 'lie', id: who } });
     }
-    for (const entry of payable(listed.features)) addFeature(state, me, entry, { add, canAimAt });
+    const steps = me.fleet && !canPay.bonus_action ? listed.features.filter(({ action }) => action.feature.endsWith(':step-of-the-wind')) : [];
+    for (const entry of [...payable(listed.features), ...steps]) addFeature(state, me, entry, { add, canAimAt });
     addMore(state, me, { add, canPay });
     addLifts(state, me, { add, canPay });
     addBatters(state, me, { add, canPay });
@@ -976,7 +1001,9 @@ function workOn(from) {
       if (fallen && isDown(state, fallen) && wouldAsk(state, moment)) ask(work, moment, { kind: 'settle' });
     }
     if (!state.asking.some(({ then }) => then.kind === 'settle')) state.over = outcome(state);
-    if (!state.over) afterCritical(work, done.events);
+    if (state.over) return;
+    afterCritical(work, done.events);
+    lookAfter(work, { action: started, events: done.events, before });
   };
   const work = { state, events, act };
   return work;
@@ -1113,7 +1140,9 @@ export function observe(state, side) {
       looks: state.settings['tactics.looks'] === 'rough' ? looksOf(state, c.id) : null,
       dodging: c.dodging,
       // Magic that everyone can see: the next attack on it has Advantage, as after Guiding Bolt.
-      opened: encounter.marks.some(({ kind, on }) => on === c.id && ['advantage_against', 'outlined'].includes(kind)),
+      opened: encounter.marks.some(({ kind, on }) => on === c.id && ['advantage_against', 'outlined'].includes(kind)) || isReckless(state, c),
+      // Anyone can see that a blow would wake it, as after the Rogue's Knock Out or Sleep.
+      wakes: encounter.effects.some(({ target, condition, ends_on: ends }) => target === c.id && condition === 'unconscious' && ends.includes('damage')),
       // Unseen isn't unknown: only someone who has hidden can't be placed (page 14).
       at: lost ? null : squareName(c.position),
       down: isDown(state, c),

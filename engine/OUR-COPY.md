@@ -243,6 +243,23 @@ The code is in `src/services/encounter.ts`, `src/services/options.ts`, `src/serv
 
 These are in `src/services/encounter.ts`, `src/services/lifetimes.ts`, `src/rules/combatant.ts`, `src/rules/casting.ts`, `src/rules/sheet.ts`, `src/models/encounter.ts` and `src/messages/en.ts`. `schemas/` is regenerated. The tests are in `test/rules/p06-corrections.rules.js`, outside the engine.
 
+### The Barbarian, Fighter, Monk and Rogue (P21, 2026-12-24)
+
+Many features of these four classes and their SRD subclasses were only text, or worked only in part. `content/srd-5.2.1` now has data for them in `classes`, `subclasses.yaml` and `feats.yaml`, and the code reads it. The pages are in the comments.
+
+- **Features in the data.** A feature's action can start or need an active effect (`activates`, `while_active`), be only for the first attack roll or the start of a turn (`first_attack`, `turn_start`), give uses back (`restores`), give Temporary Hit Points (`temp_hp`), double jumps, take a friend along, need a hit with an Unarmed Strike or Monk weapon (`after_hit_with`), teleport, make Invisible, or have a save that is repeated. The economy `initiative` is for what happens when Initiative is rolled. Of two features with the same key, the one from the higher level counts, so Flurry of Blows changes at level 10.
+- **Rage** is entered and extended with actions of its own. Only an attack roll against an enemy, a save forced on an enemy, or that Bonus Action extends it. Before, any Bonus Action did. Persistent Rage needs none of them.
+- **Rolls.** Primal Knowledge, Indomitable Might, Tactical Mind, Disciplined Survivor, Stroke of Luck (a 20 on an attack roll is a Critical Hit), Peerless Aim and Slow Fall are asked about, or count, as the roll is made. Elusive takes Advantage away.
+- **Damage.** Great Weapon Fighting counts a 1 or 2 as a 3, Overwhelming Strike adds its score on a 20, and `ignores_resistance` gets past Resistance.
+- **Attacks.** Tactical Master, Studied Attacks, Steady Aim, Empowered Strikes, and which hits were made with an Unarmed Strike or a Monk weapon. A Brutal Strike is one a turn. A Monk's Grapple and Shove use the better of Strength and Dexterity. Uncanny Dodge needs an attacker that is seen.
+- **Turns.** Heroic Warrior, Fleet Step, Blink Steps, Supreme Sneak (looked at as the turn ends), Quivering Palm's vibrations as a mark, and Thief's Reflexes: the Rogue is twice in `order` in the first round.
+- **Moves on a map.** With `positions: required`, the engine no longer adds Withdraw and Forceful Blow to a creature's movement. Whoever runs the fight makes those moves right after the attack.
+- **Boons.** Combat Prowess, Dimensional Travel, Fate, Irresistible Offense, the Night Spirit and Truesight. A caller's `grid` can say how bright a space is, in `light`, for the Night Spirit.
+
+The code is in `src/models`, `src/rules/combatant.ts`, `src/rules/damage.ts`, `src/rules/sheet.ts`, `src/rules/grid.ts`, `src/services` (`encounter.ts`, `play.ts`, `events.ts`, `options.ts`, `by-hand.ts`, `lifetimes.ts`) and `src/messages/en.ts`. `schemas/` is regenerated with `npm run content`. The tests are in `test/rules/martial-classes.rules.js`, outside the engine.
+
+`tests/json-schemas.test.ts` compiles each schema once, and in a test of its own. It compiled the same one again for every action, which took more than the 5 seconds a test gets on Windows once the schemas grew.
+
 ### Corrections after the review of P05 (2026-12-24)
 
 - Hide needs cover or Heavily Obscured ground from every enemy that isn't Unconscious, also from those Paralyzed or Stunned, who still see (p. 183). When all enemies are Unconscious, it needs that from one of them all the same.

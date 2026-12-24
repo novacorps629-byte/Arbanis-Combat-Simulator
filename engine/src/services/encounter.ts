@@ -11,6 +11,7 @@ import { type Catalog, lookup } from "../content/catalog";
 import type { CharacterBuild } from "../models/build";
 import {
   type Ability,
+  DAMAGE_TYPES,
   type DamageType,
   type ItemHit,
   type ItemPower,
@@ -323,11 +324,23 @@ export function encounterCombatant(
     return withDodge(ctx, encounter, c, withItems(own, c, ctx.catalog));
   }
   const ref = characterRef(ctx, c);
+  const view = combatantFromCharacter(ref.build, ref.state, ctx.catalog);
+  const shadowy = shadowyForm(ctx, c, view.rules);
   return withDodge(ctx, encounter, c, {
-    ...combatantFromCharacter(ref.build, ref.state, ctx.catalog),
+    ...view,
     id: c.id,
     name: c.name,
     inspiration_die: c.inspiration?.die ?? null,
+    // Peerless Aim: not "again until the start of your next turn" (our addition).
+    ...(c.aimed ? { peerless_aim: false } : {}),
+    ...(shadowy.length
+      ? {
+          defenses: {
+            ...view.defenses,
+            resistances: [...(view.defenses.resistances ?? []), ...shadowy],
+          },
+        }
+      : {}),
   });
 }
 
@@ -351,6 +364,28 @@ function withReaction(
     !conditionsOf(ctx, c).has("incapacitated");
   if (charged && free) return view;
   return { ...view, rules: view.rules.filter((r) => r !== "evasion_charges") };
+}
+
+/** The label of the Invisible condition from Merge with Shadows. */
+const MERGED = "Merge with Shadows";
+
+/** Whether all of `c`'s space is in Dim Light or Darkness, by the caller's map (our addition). */
+export function inShadow(ctx: EncounterContext, c: EncounterCombatant): boolean {
+  if (!c.position || !ctx.grid?.light) return false;
+  return ctx.grid.light(c.position, spaceOf(ctx, c)) !== "bright";
+}
+
+/**
+ * Shadowy Form (Boon of the Night Spirit, SRD p. 88; our addition): "While within Dim Light or
+ * Darkness, you have Resistance to all damage except Psychic and Radiant."
+ */
+function shadowyForm(
+  ctx: EncounterContext,
+  c: EncounterCombatant,
+  rules: readonly string[],
+): string[] {
+  if (!rules.includes("merge_with_shadows") || !inShadow(ctx, c)) return [];
+  return DAMAGE_TYPES.filter((type) => type !== "psychic" && type !== "radiant");
 }
 
 /**
@@ -866,6 +901,14 @@ function run(
   };
   const answer = (d: Decision): boolean => {
     const yes = given(d) !== false;
+    // What a yes costs, for the martial classes' own (our addition).
+    const cost =
+      d.kind === "disciplined_survivor"
+        ? "focus-points"
+        : d.kind === "stroke_of_luck"
+          ? "stroke-of-luck"
+          : null;
+    if (cost && yes) spendUse(find(d.combatant.id as string), cost, d.kind);
     const c = d.kind === "heroic_inspiration" && yes ? find(d.combatant.id as string) : null;
     if (c) {
       play(c, { type: "set_inspiration", value: false });
@@ -922,15 +965,20 @@ function run(
       const self = x.id === roller.id;
       const reacts = hasReaction(x);
       const fated = fatedBy(x, roller) && !conditionsOf(ctx, x).has("incapacitated");
-      if (x.character === null || !(reacts || self || fated)) continue;
+      if (x.character === null) continue;
       if (outOfFight(ctx, x) || reacted.some((r) => r.by === x.id)) continue;
       const ref = characterRef(ctx, x);
       const sheet = computePlaySheet(ref.build, ref.state, ctx.catalog);
+      // Improve Fate takes no Reaction at all (Boon of Fate, SRD p. 88; our addition).
+      const freely = sheet.rules.includes("improve_fate");
+      if (!(reacts || self || fated || freely)) continue;
       const ally = self || alliesOf(e, x.id, roller);
       const f = sheet.actions.find((a) => {
         const m = a.modifies_roll;
-        if (!m || a.economy !== "reaction" || !m.rolls.includes(roll.kind)) return false;
-        if (!reacts && !m.own_roll_free && !fateOf(a, sheet, fated)) return false;
+        const costless = a.economy === "free";
+        if (!m || !(a.economy === "reaction" || costless) || !m.rolls.includes(roll.kind))
+          return false;
+        if (!reacts && !costless && !m.own_roll_free && !fateOf(a, sheet, fated)) return false;
         if ((m.when === "before") !== before || m.reroll !== !!struck) return false;
         if (m.against !== "any" && roll.kind === "attack") {
           if (!aimedAt) return false;
@@ -953,7 +1001,7 @@ function run(
       });
       const m = f?.modifies_roll;
       if (!f || !m) continue;
-      const free = self && m.own_roll_free;
+      const free = f.economy === "free" || (self && m.own_roll_free);
       if (reacts || free) out.push({ x, f, m, ally, free, fate: null });
       // A second way to say yes, once the first was turned down or isn't there.
       const fate = m.reroll ? fateOf(f, sheet, fated) : null;
@@ -979,6 +1027,7 @@ function run(
       name: fate ? `${f.name} (no Reaction)` : f.name,
       sign: m.sign < 0 ? -1 : 1,
       die: m.die,
+      dice: m.dice,
       bonus: m.bonus,
       against: !ally,
       used: (amount, reroll) =>
@@ -1422,12 +1471,15 @@ function run(
       const before = encounterCombatant(e, c.id, ctx);
       let survives = false;
       let warded: ReturnType<typeof wardOf> = null;
+      let shadowy: string[] = [];
       if (a.type === "damage") {
         const t = encounterCombatant(e, c.id, ctx);
         const instances = a.instances ?? [{ amount: a.amount ?? 0, type: a.damage_type ?? null }];
         const vitals = { hp: t.hp, temp: t.temp_hp, max: t.max_hp };
-        const { resistances, immunities } = a;
-        const defenses = { ...t.defenses, resistances, immunities };
+        if (c.character !== null && before.rules.includes("merge_with_shadows"))
+          shadowy = shadowyForm(ctx, c, before.rules);
+        const resistances = [...(a.resistances ?? []), ...shadowy];
+        const defenses = { ...t.defenses, resistances, immunities: a.immunities };
         const taken = takeDamage(vitals, instances, defenses, { critical: a.critical });
         dc = taken.concentration_dc;
         dealt = taken.dealt;
@@ -1444,7 +1496,13 @@ function run(
         if (alive && c.defeated) deathBurst(c);
       } else {
         const relentless = warded ? 1 : a.type === "damage" ? relentlessRage(c, a) : null;
-        if (relentless === null) play(c, a);
+        if (relentless === null)
+          play(
+            c,
+            a.type === "damage" && shadowy.length
+              ? { ...a, resistances: [...(a.resistances ?? []), ...shadowy] }
+              : a,
+          );
         else {
           // "your Hit Points instead change to a number equal to twice your Barbarian level":
           // the damage takes its Temporary Hit Points, then its Hit Points become that number.
@@ -2562,6 +2620,16 @@ function run(
   };
   /** The end of `c`'s turn: effects, and toggles that weren't extended (Rage). */
   const endTurn = (c: EncounterCombatant): void => {
+    // Stealth Attack: "this attack doesn't end that condition on you if you end the turn behind
+    // Three-Quarters Cover or Total Cover" (Supreme Sneak, SRD p. 64; our addition).
+    if (c.sneaking) {
+      const safe = e.combatants.every((x) => {
+        if (alliesOf(e, x.id, c) || x.id === c.id || outOfFight(ctx, x)) return true;
+        if (!x.position || !c.position) return false;
+        return ["three_quarters", "total"].includes(coverBetween(e, ctx, x, c).degree);
+      });
+      if (!safe) unhide(c, message("why.attack_roll"));
+    }
     auraDamage(c);
     zoneTurn(c, "end_turn");
     // "At the end of each of its turns … repeats the save, ending the effect on itself on a success."
@@ -2607,6 +2675,13 @@ function run(
     c.hits = [];
     c.last_hit = null;
     c.features_used = [];
+    delete c.monk_hits;
+    delete c.steady;
+    delete c.long_jumps;
+    delete c.carries;
+    delete c.fleet;
+    delete c.blinks;
+    delete c.sneaking;
   };
   /** The start of `c`'s turn: effects, recharges; once-per-turn riders reset for everyone. */
   const startTurn = (c: EncounterCombatant): void => {
@@ -2614,6 +2689,7 @@ function run(
     delete c.seen_through;
     itemToggles(c);
     regenerate(c);
+    delete c.aimed;
     // A dying character makes a Death Saving Throw at the start of its turn (SRD).
     if (c.character !== null) {
       const ref = characterRef(ctx, c);
@@ -2622,6 +2698,12 @@ function run(
       // Heroic Rally (Survivor): "At the start of each of your turns, you regain Hit Points equal
       // to 5 plus your Constitution modifier if you are Bloodied and have at least 1 Hit Point."
       const hp = play.hp.current;
+      // Heroic Warrior (Champion, SRD p. 49; our addition): "During combat, you can give yourself
+      // Heroic Inspiration whenever you start your turn without it."
+      if (sheet.rules.includes("heroic_warrior") && !play.heroic_inspiration) {
+        applyTo(c, [{ type: "set_inspiration", value: true }]);
+        notes.push(message("feature.heroic_warrior", { name: c.name }));
+      }
       if (sheet.rules.includes("heroic_rally") && hp >= 1 && hp <= Math.floor(play.hp.max / 2)) {
         const amount = 5 + sheet.modifiers.con;
         applyTo(c, [{ type: "heal", amount }]);
@@ -2841,9 +2923,23 @@ function run(
     // Nobody's damage roll, even when someone's push made it fall.
     const pushing = damager;
     damager = null;
-    const { total } = rollDamage([{ dice: `${dice}d6`, bonus: 0, type: "bludgeoning" }], { rng });
+    let { total } = rollDamage([{ dice: `${dice}d6`, bonus: 0, type: "bludgeoning" }], { rng });
     damager = pushing;
     const view = encounterCombatant(e, c.id, ctx);
+    // Slow Fall (Monk, SRD p. 50; our addition): "take a Reaction when you fall to reduce any
+    // damage you take from the fall by an amount equal to five times your Monk level".
+    if (view.rules.includes("slow_fall") && hasReaction(c)) {
+      const ref = characterRef(ctx, c);
+      const { classes } = computePlaySheet(ref.build, ref.state, ctx.catalog);
+      const less = 5 * (classes.find((x) => x.class_id === "monk")?.level ?? 0);
+      const question = message("decision.slow_fall", { name: c.name, total, less });
+      if (decide(decision("slow_fall", view, question, true))) {
+        c.used.reaction = true;
+        const amount = Math.min(total, less);
+        notes.push(message("reaction.reduces", { name: c.name, reaction: "Slow Fall", amount }));
+        total -= amount;
+      }
+    }
     const hurt = adjustDamage({ amount: total, type: "bludgeoning" }, view.defenses).amount > 0;
     applyTo(c, [{ type: "damage", instances: [{ amount: total, type: "bludgeoning" }] }]);
     if (hurt && !outOfFight(ctx, c)) applyTo(c, [{ type: "add_condition", condition: "prone" }]);
@@ -3280,8 +3376,9 @@ function run(
     }
   };
   /** `t`'s feature that halves an attack's damage as its reaction (Uncanny Dodge), if usable. */
-  const reactionThatHalves = (t: EncounterCombatant): string | null => {
-    if (t.character === null || !hasReaction(t)) return null;
+  // "When an attacker that you can see hits you with an attack roll" (SRD p. 62): our fix.
+  const reactionThatHalves = (t: EncounterCombatant, by: EncounterCombatant): string | null => {
+    if (t.character === null || !hasReaction(t) || !canSee(e, ctx, t, by)) return null;
     const ref = characterRef(ctx, t);
     const sheet = computePlaySheet(ref.build, ref.state, ctx.catalog);
     return sheet.actions.find((a) => a.halves_attack_damage)?.name ?? null;
@@ -3359,7 +3456,8 @@ function run(
       within_5ft?: boolean;
       light_extra?: boolean;
       cleave?: boolean;
-      mastery?: boolean;
+      mastery?: boolean | "push" | "sap" | "slow";
+      force_damage?: boolean;
       thrown?: boolean;
       cover?: Cover;
       opportunity?: boolean;
@@ -3370,7 +3468,16 @@ function run(
     let t = announced;
     let attacker = encounterCombatant(e, c.id, ctx);
     const strikes = strikeOptions(c, attacker, attackName, options);
-    const line = attacker.attacks.find((a) => a.name === attackName);
+    if (options.force_damage) attacker = withForce(attacker, attackName);
+    let line = attacker.attacks.find((a) => a.name === attackName);
+    // Tactical Master (Fighter, SRD p. 48; our addition): "When you attack with a weapon whose
+    // mastery property you can use, you can replace that property with the Push, Sap, or Slow
+    // property for that attack."
+    if (typeof options.mastery === "string") {
+      if (!attacker.rules.includes("tactical_master") || !line?.mastery)
+        fail(message("refusal.no_tactical_master", { name: c.name }));
+      if (line) line = { ...line, mastery: options.mastery };
+    }
     const melee = line?.kind === "melee" && !options.thrown;
     // Positions: reach, range, close combat, within 5 feet and an ally next to the target.
     const geometry = () =>
@@ -3437,6 +3544,17 @@ function run(
     const vex = e.masteries.find((m) => m.mastery === "vex" && m.by === c.id && m.on === t.id);
     const sap = e.masteries.find((m) => m.mastery === "sap" && m.on === c.id);
     if (vex) modes.push(modeReason("advantage", vexReason(c, t)));
+    // Studied Attacks: "Advantage on your next attack roll against that creature" (our addition).
+    const studied = e.masteries.find(
+      (m) => m.mastery === "studied" && m.by === c.id && m.on === t.id,
+    );
+    if (studied) {
+      const why = { name: c.name, target: t.name };
+      modes.push(modeReason("advantage", message("reason.studied", why)));
+    }
+    // Steady Aim: "Advantage on your next attack roll on the current turn" (our addition).
+    const steady = c.steady?.advantage === true && current()?.id === c.id;
+    if (steady) modes.push(modeReason("advantage", message("reason.steady_aim")));
     if (sap) modes.push(modeReason("disadvantage", sapReason(sap.by)));
     // Guiding Bolt: Advantage on the next attack roll against t, whoever makes it.
     const mark = e.marks.find((m) => m.on === t.id && m.kind === "advantage_against");
@@ -3504,6 +3622,7 @@ function run(
         modes,
         light_extra: options.light_extra,
         cleave: options.cleave,
+        thrown: options.thrown,
         forgo: strikes.forgo,
         extra_damage: [
           ...strikes.extra_damage,
@@ -3511,7 +3630,6 @@ function run(
         ],
         forgo_advantage: strikes.forgo_advantage,
         bonus: (sundered ? 5 : 0) + versus,
-        thrown,
         foe,
         parry: (melee ? parryOf(t) : null) ?? shieldOf(t),
         savage,
@@ -3529,12 +3647,24 @@ function run(
       if (error instanceof RangeError) fail(ruleReason(error));
       throw error;
     }
-    c.extended = true; // an attack roll extends Rage
+    extendRage(c, t); // "Make an attack roll against an enemy" (SRD p. 28)
     if (current()?.id === c.id) c.attacked = true;
-    unhide(c, message("why.attack_roll"));
+    if (steady) c.steady = { advantage: false };
+    if (hit.peerless_aim) c.aimed = true;
+    if (options.brutal?.length) c.riders_used.push("brutal-strike");
+    if (options.cunning?.includes("stealth_attack") && c.hidden !== null) c.sneaking = true;
+    else unhide(c, message("why.attack_roll"));
     useInspiration(c, hit.inspiration);
     if (help) e.helps = e.helps.filter((h) => h !== help);
-    e.masteries = e.masteries.filter((m) => m !== vex && m !== sap);
+    e.masteries = e.masteries.filter((m) => m !== vex && m !== sap && m !== studied);
+    // "If you make an attack roll against a creature and miss, you have Advantage on your next
+    // attack roll against that creature before the end of your next turn" (Studied Attacks, p. 48).
+    if (!hit.hit && attacker.rules.includes("studied_attacks") && !outOfFight(ctx, t)) {
+      const skip_current = current()?.id === c.id;
+      const ends = { at: "end" as const, of: c.id, count: 1, skip_current };
+      e.masteries.push({ mastery: "studied", by: c.id, on: t.id, ends });
+      notes.push(message("feature.studied", { name: c.name, target: t.name }));
+    }
     e.marks = e.marks.filter((m) => m !== mark && m !== sundered && !once.includes(m));
     if (hit.hit && savage) c.riders_used.push("savage-attacker");
     const rollMsg = message("attack.roll", {
@@ -3550,6 +3680,10 @@ function run(
     } else {
       if (hit.riders.length) c.riders_used.push(...onceIds);
       c.hits.push(t.id);
+      const unarmed = hit.attack === "Unarmed Strike";
+      if (unarmed || line?.monk_weapon) {
+        c.monk_hits = [...(c.monk_hits ?? []), { on: t.id, unarmed }];
+      }
       c.last_hit = {
         target: t.id,
         melee,
@@ -3567,7 +3701,7 @@ function run(
       );
       let instances = [...hit.instances];
       // Uncanny Dodge: the target's reaction once it knows it's hit.
-      const dodge = reactionThatHalves(t);
+      const dodge = reactionThatHalves(t, c);
       const hits = { name: c.name, target: t.name, attack: hit.attack, roll: rollMsg };
       if (
         dodge &&
@@ -3658,6 +3792,9 @@ function run(
     const character = ref
       ? { sheet: computePlaySheet(ref.build, ref.state, ctx.catalog), state: ref.state }
       : null;
+    // "one Strength-based attack roll of your choice on your turn" (SRD p. 29; our fix).
+    if (options.brutal?.length && c.riders_used.includes("brutal-strike"))
+      refuse(message("refusal.already_used_turn", { name: c.name, again: "Brutal Strike" }));
     // "Brutal Strike": on your turn, not with an Opportunity Attack.
     const turn = options.opportunity || current()?.id !== c.id ? false : undefined;
     try {
@@ -3679,6 +3816,13 @@ function run(
     // "the DC equals 8 plus your Dexterity modifier and Proficiency Bonus"
     const dc = 8 + attacker.modifiers.dex + attacker.proficiency_bonus;
     for (const effect of options.cunning ?? []) {
+      if (effect === "stealth_attack") continue; // `sneaking`: it is looked at as the turn ends
+      // On a map the caller makes the move itself, right after the attack (our change).
+      if (effect === "withdraw" && settings.positions === "required") {
+        const feet = Math.floor(speedOf(ctx, c, e) / 2);
+        notes.push(message("cunning.withdraw", { name: c.name, feet }));
+        continue;
+      }
       if (effect === "withdraw") {
         const half = Math.floor(speedOf(ctx, c, e) / 2);
         c.extra_movement += half;
@@ -5532,9 +5676,10 @@ function run(
   };
   /** A creature leaves the encounter (removed by the GM, or a summoned one that ends). */
   const leave = (c: EncounterCombatant): void => {
-    const index = e.order.indexOf(c.id);
     e.combatants = e.combatants.filter((x) => x.id !== c.id);
-    if (index >= 0) {
+    // More than one place, with Thief's Reflexes.
+    for (let index = e.order.length - 1; index >= 0; index--) {
+      if (e.order[index] !== c.id) continue;
       e.order.splice(index, 1);
       if (index < e.turn) e.turn -= 1;
       if (e.turn >= e.order.length) e.turn = 0;
@@ -5855,6 +6000,42 @@ function run(
       fail(message("refusal.granted_attacks_are", { attack: granted.attack }));
     if (granted && granted.count > 0) granted.count -= 1;
   };
+  /** What an attack roll, or a saving throw it forces, does for `c`'s Rage: only against an enemy. */
+  const extendRage = (c: EncounterCombatant, t: EncounterCombatant): void => {
+    if (!alliesOf(e, c.id, t)) c.extended = true;
+  };
+  /** One use of a limited feature by the end of its key, spent by a yes to a decision. */
+  const spendUse = (c: EncounterCombatant, id: string, kind: string): void => {
+    const ref = characterRef(ctx, c);
+    const { uses } = computePlaySheet(ref.build, ref.state, ctx.catalog).play;
+    const use = uses.find((u) => u.key.endsWith(`:${id}`));
+    if (use) play(c, { type: "use", key: use.key });
+    notes.push(message("feature.used_on_roll", { name: c.name, feature: kind }));
+  };
+  /**
+   * Empowered Strikes (Monk, SRD p. 51; our addition): "Whenever you deal damage with your Unarmed
+   * Strike, it can deal your choice of Force damage or its normal damage type."
+   */
+  const withForce = (attacker: Combatant, attackName: string): Combatant => {
+    if (attackName !== "Unarmed Strike" || !attacker.rules.includes("empowered_strikes"))
+      fail(message("refusal.no_empowered_strikes", { name: attacker.name }));
+    const attacks = attacker.attacks.map((a) =>
+      a.name !== attackName
+        ? a
+        : {
+            ...a,
+            damage_type: "force",
+            damage_parts: a.damage_parts.map((p) =>
+              p.type === a.damage_type ? { ...p, type: "force" } : p,
+            ),
+          },
+    );
+    return { ...attacker, attacks };
+  };
+  /** Tactical Mind on a check: "If the check still fails, this use … isn't expended". */
+  const tacticalMind = (c: EncounterCombatant, check: CheckResult): void => {
+    if (check.tactical_mind) spendUse(c, "second-wind", "tactical_mind");
+  };
   /**
    * Its own action is needed for something its additional one doesn't allow (Haste): what it did
    * with its own counts as the additional one, if that was enough for it.
@@ -5872,6 +6053,11 @@ function run(
     canAct(c);
     if (releasing?.id === c.id) return; // the reaction, spent at the end
     const what = bonus ? "bonus_action" : "action";
+    // Fleet Step (Open Hand, SRD p. 52): Step of the Wind's Dash, right after a Bonus Action.
+    if (bonus && name === "Dash" && c.fleet) {
+      delete c.fleet;
+      return;
+    }
     const does = name.toLowerCase();
     if (!bonus && c.used.action) {
       if (extraAction(e, c).includes(does)) {
@@ -5883,7 +6069,6 @@ function run(
     if (c.used[what]) refuse(message("refusal.economy_used_turn", { name: c.name, what }));
     c.used[what] = true;
     if (!bonus) c.first_action = does;
-    if (bonus) c.extended = true; // a Bonus Action extends Rage
   };
   /** It stops being hidden (SRD "Hide"): its Invisible condition from hiding ends. */
   const unhide = (c: EncounterCombatant, why: Message): void => {
@@ -5909,6 +6094,7 @@ function run(
     });
     result = check;
     useInspiration(c, check.inspiration);
+    tacticalMind(c, check);
     notes.push(
       message("check.result", {
         name: c.name,
@@ -5930,6 +6116,67 @@ function run(
     return [modeReason("advantage", message("reason.help", { name: find(help.by).name }))];
   };
 
+  /** The effects of the martial classes' own features (P21; our addition). */
+  const martialFeature = (
+    c: EncounterCombatant,
+    t: EncounterCombatant,
+    f: FeatureActionLine,
+    to: GridPoint | undefined,
+  ): void => {
+    if (f.while_active) c.extended = true; // "Take a Bonus Action to extend your Rage" (SRD p. 28)
+    if (f.activates) applyTo(c, [{ type: "activate", key: f.activates }]);
+    if (f.restores) {
+      const { key, up_to } = f.restores;
+      const ref = characterRef(ctx, c);
+      const use = computePlaySheet(ref.build, ref.state, ctx.catalog).play.uses.find(
+        (u) => u.key === key,
+      );
+      const spent = use?.spent ?? 0;
+      const amount = up_to === null ? spent : Math.min(spent, up_to - ((use?.max ?? 0) - spent));
+      if (amount <= 0) fail(message("refusal.nothing_to_restore", { feature: f.name }));
+      play(c, { type: "restore_use", key, amount });
+      notes.push(message("feature.restores", { name: c.name, amount, uses: use?.name ?? key }));
+    }
+    if (f.temp_hp) {
+      const part = [{ dice: f.temp_hp, bonus: 0, type: "healing" }];
+      const amount = rollDamage(part, { rng }).total;
+      applyTo(c, [{ type: "set_temp_hp", amount }]);
+      notes.push(message("feature.temp_hp", { name: c.name, amount }));
+    }
+    if (f.doubles_jump) c.long_jumps = true;
+    if (f.carries && t !== c) {
+      const large = ["huge", "gargantuan"].includes(sizeOf(ctx, t) ?? "");
+      if (large || !alliesOf(e, c.id, t))
+        fail(message("refusal.cant_carry", { name: c.name, target: t.name }));
+      c.carries = t.id;
+    }
+    if (f.steadies) c.steady = { advantage: true };
+    if (f.vibrations) {
+      // "You can have only one creature under the effect of this feature at a time."
+      e.marks = e.marks.filter((m) => !(m.kind === "vibrations" && m.by === c.id));
+      if (f.vibrations === "sets") {
+        const mark = { kind: "vibrations" as const, label: f.name, by: c.id, on: t.id };
+        e.marks.push({ ...mark, ends: null, damage: null });
+        notes.push(message("mark.vibrations", { name: c.name, target: t.name }));
+      }
+    }
+    if (f.teleports) {
+      const at = to ?? fail(message("refusal.give_square_move_path"));
+      const space = { ...c, position: { x: at.x, y: at.y } };
+      const feet = feetApart(ctx, c, space) ?? 0;
+      if (feet > f.teleports)
+        refuse(message("refusal.move_more_feet_turn", { name: c.name, left: f.teleports }));
+      occupy(c, { x: at.x, y: at.y });
+      delete c.blinks;
+      sweep();
+    }
+    if (f.vanishes) {
+      applyTo(c, [{ type: "add_condition", condition: "invisible" }]);
+      const label = MERGED;
+      addEffects(c, ["invisible"], { source: c.id, label, concentration: false, ends: null });
+    }
+  };
+
   // Daze (Devious Strikes): moving, an action and a Bonus Action used on its turn, counted.
   const dazedNow = (x: EncounterCombatant) =>
     e.marks.some((m) => m.kind === "dazed" && m.on === x.id && !m.ends?.skip_current);
@@ -5944,6 +6191,10 @@ function run(
   const turnOf = current()?.id ?? null;
   const windows = e.combatants.filter((x) => x.deflected !== null).map((x) => x.id);
   const usesBefore = turnOf ? turnUses(find(turnOf)) : 0;
+  const spentBefore = new Map(
+    e.combatants.map((x) => [x.id, { ...x.used, extra: x.extra_used === true }]),
+  );
+  const goesOn = turnOf ? (find(turnOf).granted_attacks?.count ?? 0) > 0 : false;
   /** Its action (or an additional one) and its Bonus Action, counted: Slow allows only one. */
   const actionsOf = (x: EncounterCombatant) =>
     Number(x.used.action || x.extra_used === true) + Number(x.used.bonus_action);
@@ -6187,6 +6438,10 @@ function run(
           fail(message("refusal.not_grappling", { name: c.name, target: x.name }));
         return x;
       });
+      // Heightened Focus's Step of the Wind: "You move the creature with you until the end of your
+      // turn. The creature's movement doesn't provoke Opportunity Attacks" (SRD p. 51; ours).
+      const carried = c.carries ? e.combatants.find((x) => x.id === c.carries) : undefined;
+      if (carried?.position && !outOfFight(ctx, carried)) dragged.push(carried);
       const from = c.position;
       if ((action.to || action.path) && !from)
         fail(message("refusal.no_position_place", { name: c.name }));
@@ -6483,8 +6738,12 @@ function run(
         refuse(message("refusal.feet_away_unarmed_strike", { target: t.name, d }));
       if (action.granted) spendGranted(c, "Unarmed Strike");
       else spendAttack(c, action.reaction);
-      c.extended = true; // forcing a saving throw extends Rage
-      const dc = 8 + user.modifiers.str + user.proficiency_bonus;
+      extendRage(c, t); // "Force an enemy to make a saving throw"
+      // Dexterous Attacks: "you can use your Dexterity modifier instead of your Strength modifier
+      // to determine the save DC" of a Monk's Grapple or Shove (SRD p. 50; our addition).
+      const own = user.attacks.find((a) => a.name === "Unarmed Strike")?.ability ?? "str";
+      const strong = Math.max(user.modifiers.str, user.modifiers[own]);
+      const dc = 8 + strong + user.proficiency_bonus;
       // The target chooses Strength or Dexterity: by default, its better bonus.
       const ability =
         action.save ?? (target.saving_throws.dex > target.saving_throws.str ? "dex" : "str");
@@ -6569,6 +6828,7 @@ function run(
       });
       result = check;
       useInspiration(c, check.inspiration);
+      tacticalMind(c, check);
       const condition = lookup(ctx.catalog.conditions, hold.condition)?.name ?? hold.condition;
       notes.push(
         message("escape.result", {
@@ -6651,7 +6911,10 @@ function run(
       const drinks = potion?.category === "potion" && potion.heal ? potion.heal : null;
       if (gear?.stabilizes) {
         if (!dying(t)) fail(message("refusal.not_at_zero", { name: t.name }));
-        takeAction(c, "Utilize");
+        // Fast Hands: "Take the Utilize action" as a Bonus Action (Thief, SRD p. 63; ours).
+        if (action.bonus_action && !encounterCombatant(e, c.id, ctx).rules.includes("fast_hands"))
+          fail(message("refusal.no_fast_hands", { name: c.name }));
+        takeAction(c, "Utilize", action.bonus_action);
       } else if (gear?.restores) {
         // "A creature can take a Bonus Action to eat one berry."
         if (t !== c) fail(message("refusal.used_yourself", { feature: item.name }));
@@ -7252,7 +7515,7 @@ function run(
           fail(message("refusal.extra_attack_must_made", { attack: action.attack }));
         }
         // Nick: "as part of the Attack action instead of as a Bonus Action".
-        const nick = line?.mastery === "Nick" && action.mastery !== false;
+        const nick = line?.mastery === "Nick" && (action.mastery ?? true) === true;
         if (!nick && c.used.bonus_action)
           refuse(message("refusal.already_used_bonus_action", { name: c.name }));
         // SRD p. 90: "You can make this extra attack only once per turn", with Nick or without.
@@ -7293,7 +7556,9 @@ function run(
       // Open Hand Technique: "Whenever you hit a creature with an attack granted by your Flurry
       // of Blows, you can impose one of the following effects on that target."
       if (action.technique) {
-        if (!action.granted) fail(message("refusal.technique_flurry"));
+        const by = c.granted_attacks?.feature;
+        if (!action.granted || (by && !by.endsWith(":flurry-of-blows")))
+          fail(message("refusal.technique_flurry"));
         const ref = c.character !== null ? characterRef(ctx, c) : null;
         const rules = ref ? computePlaySheet(ref.build, ref.state, ctx.catalog).rules : [];
         if (!rules.includes("open_hand_technique"))
@@ -7508,6 +7773,22 @@ function run(
       if (action.summon && !f.summon && !f.cast) {
         fail(message("refusal.summon_choice", { spell: f.name, detail: "it summons nothing" }));
       }
+      // Our additions, for the martial classes: when they can be used.
+      const whole = computePlaySheet(ref.build, ref.state, ctx.catalog);
+      if (f.while_active && !whole.toggles.some((x) => x.active && x.key === f.while_active))
+        fail(message("refusal.only_while_active", { name: c.name, feature: f.name }));
+      if (f.first_attack && c.attacked)
+        refuse(message("refusal.first_attack_only", { name: c.name, feature: f.name }));
+      const begun = c.used.action || c.used.bonus_action || c.attacked || c.moved > 0 || c.surged;
+      if (f.turn_start && begun)
+        refuse(message("refusal.turn_start_only", { name: c.name, feature: f.name }));
+      if (f.steadies && c.moved > 0)
+        refuse(message("refusal.steady_after_move", { name: c.name, feature: f.name }));
+      if (f.teleports && !c.blinks)
+        refuse(message("refusal.blink_after_action", { name: c.name, feature: f.name }));
+      if (f.vanishes && !inShadow(ctx, c))
+        refuse(message("refusal.needs_shadow", { name: c.name, feature: f.name }));
+      const step = f.key.endsWith(":step-of-the-wind") && c.fleet === true;
       // Deflect Attacks' redirect: right after the reaction took an attack's damage to 0.
       const deflected = f.after_damage_reduced
         ? (c.deflected ??
@@ -7612,6 +7893,12 @@ function run(
         }
       } else if (f.economy === "before_fight") {
         if (e.round !== 0) fail(message("refusal.before_fight", { feature: f.name }));
+      } else if (f.economy === "initiative") {
+        if (e.round > 1) refuse(message("refusal.at_initiative", { feature: f.name }));
+      } else if (step) {
+        // Fleet Step: "immediately after that Bonus Action", without another one (SRD p. 52).
+        onTurn(c, `use ${f.name}`);
+        canAct(c);
       } else if (f.economy === "free") {
         // A redirect follows the reaction, on the attacker's turn; converting a spell slot needs
         // no action at all (Font of Magic).
@@ -7630,6 +7917,16 @@ function run(
       }
       if (f.after_hit && !c.hits.includes(t.id))
         fail(message("refusal.hasnt_hit_turn", { name: c.name, target: t.name }));
+      const struck = (c.monk_hits ?? []).some(
+        (x) => x.on === t.id && (x.unarmed || f.after_hit_with === "monk"),
+      );
+      if (f.after_hit_with && !struck)
+        fail(message("refusal.hasnt_hit_turn", { name: c.name, target: t.name }));
+      const vibrating = e.marks.find(
+        (m) => m.kind === "vibrations" && m.by === c.id && m.on === t.id,
+      );
+      if (f.vibrations === "ends" && !vibrating)
+        fail(message("refusal.no_vibrations", { name: c.name, target: t.name }));
       if (f.after_damage_reduced) c.deflected = null;
       if (f.extra_action && !c.used.action) {
         fail(message("refusal.take_your_action_gives", { feature: f.name }));
@@ -7640,6 +7937,7 @@ function run(
       );
       play(c, { type: "use_feature", key: f.key, amount: action.amount, level: action.level });
       if (f.once_per_turn) c.features_used.push(f.key);
+      martialFeature(c, t, f, action.area?.point);
       // A spell cast through the feature, its uses spent instead of a slot (Wild Companion).
       if (f.cast) {
         const spell =
@@ -7691,7 +7989,7 @@ function run(
         if (also === "disengage") c.disengaged = true;
         if (also === "dodge") c.dodging = true;
       }
-      if (f.attacks) c.granted_attacks = { ...f.attacks };
+      if (f.attacks) c.granted_attacks = { ...f.attacks, feature: f.key };
       if (f.marks_fate) {
         const ends = { at: "end" as const, of: t.id, count: 1, skip_current: false };
         e.marks.push({ kind: "fated", label: f.name, by: c.id, on: t.id, ends, damage: null });
@@ -7722,6 +8020,7 @@ function run(
             against: fs.conditions,
           });
           result = save;
+          extendRage(c, x); // "Force an enemy to make a saving throw"
           const conditions = fs.conditions.filter((y) => !view.condition_immunities.includes(y));
           const amount =
             rolled === null
@@ -7757,7 +8056,9 @@ function run(
               ends_on: [...fs.ends_on],
               ...(fs.curse
                 ? { repeat_save: { ability: fs.ability, dc: fs.dc, too_soon: true } }
-                : {}),
+                : fs.repeats
+                  ? { repeat_save: { ability: fs.ability, dc: fs.dc } }
+                  : {}),
             });
           }
           if (save.success && fs.curse) {
@@ -8124,6 +8425,41 @@ function run(
       notes.push(message("feature.dark_ones_blessing", { name: w.name, amount }));
     }
   }
+  // What had just been done, for the martial classes' own (P21; our addition).
+  for (const c of e.combatants) {
+    const was = spentBefore.get(c.id);
+    if (!was) continue;
+    // Haste's additional action counts too.
+    const took = (what: "action" | "bonus_action" | "reaction") =>
+      (!was[what] && c.used[what]) || (what === "action" && !was.extra && c.extra_used === true);
+    // Merge with Shadows: "ends on you immediately after you take an action, a Bonus Action, or a
+    // Reaction" (Boon of the Night Spirit, SRD p. 88).
+    const merged = e.effects.find((x) => x.target === c.id && x.label === MERGED);
+    const again = action.type === "feature" && action.id === c.id && took("bonus_action");
+    if (merged && !again && (took("action") || took("bonus_action") || took("reaction")))
+      endEffect(merged, message("why.took_action"));
+    if (turnOf !== c.id || current()?.id !== c.id || !("id" in action) || action.id !== c.id)
+      continue;
+    if (c.character === null) continue;
+    const own = characterRef(ctx, c);
+    const { rules } = computePlaySheet(own.build, own.state, ctx.catalog);
+    // Fleet Step: "When you take a Bonus Action other than Step of the Wind, you can also use Step
+    // of the Wind immediately after that Bonus Action" (Open Hand, SRD p. 52).
+    if (rules.includes("fleet_step")) {
+      const stepped =
+        action.type === "dash" ||
+        (action.type === "feature" && action.feature.endsWith("step-of-the-wind"));
+      if (took("bonus_action") && !stepped) c.fleet = true;
+      else if (!goesOn) delete c.fleet;
+    }
+    // Blink Steps: "Immediately after you take the Attack action or the Magic action, you can
+    // teleport" (Boon of Dimensional Travel, SRD p. 87).
+    if (rules.includes("blink_steps")) {
+      const attacks = action.type === "attack" || action.type === "unarmed";
+      if (took("action") && (attacks || action.type === "cast")) c.blinks = true;
+      else if (!attacks) delete c.blinks;
+    }
+  }
   // A redirect's window (Deflect Attacks) lasts until the next action.
   for (const id of windows) {
     const x = e.combatants.find((y) => y.id === id);
@@ -8365,6 +8701,8 @@ export function speedOf(
   // Hamstring Blow: −15 feet (only the most recent counts).
   const hamstrung = e.marks.some((m) => m.kind === "hamstrung" && m.on === c.id);
   const slower = hamstrung ? Math.max(0, after - 15) : after;
+  // Steady Aim: "your Speed is 0 until the end of the current turn" (SRD p. 63; our addition).
+  if (c.steady) return 0;
   const halved =
     e.marks.some((m) => m.kind === "speed_halved" && m.on === c.id) ||
     (!free && lasting.some(({ modifier: m }) => (m.speed_times ?? 1) < 1)) ||
@@ -8408,6 +8746,7 @@ function resetTurn(c: EncounterCombatant): void {
  */
 function reorder(e: Encounter, ctx: EncounterContext): void {
   const now = currentCombatant(e)?.id;
+  const second = now !== undefined && e.order.slice(0, e.turn).includes(now);
   const place = (id: string) => {
     const i = e.order.indexOf(id);
     return i >= 0 ? i : e.order.length + e.combatants.findIndex((c) => c.id === id);
@@ -8436,7 +8775,27 @@ function reorder(e: Encounter, ctx: EncounterContext): void {
     while (at + 1 < e.order.length && followers.some((x) => x.id === e.order[at + 1])) at++;
     e.order.splice(at + 1, 0, f.id);
   }
-  if (now) e.turn = Math.max(0, e.order.indexOf(now));
+  // Thief's Reflexes (SRD p. 64; our addition): "You can take two turns during the first round of
+  // any combat. You take your first turn at your normal Initiative and your second turn at your
+  // Initiative minus 10." Its second place in the order is gone when round 2 starts.
+  if (e.round === 1) {
+    const thieves = ready.filter(
+      (c) =>
+        c.character !== null && encounterCombatant(e, c.id, ctx).rules.includes("thiefs_reflexes"),
+    );
+    for (const c of thieves) {
+      const value = (c.initiative ?? 0) - 10;
+      const own = bonus.get(c.id) ?? 0;
+      const at = e.order.findIndex((id, i) => {
+        const x = ready.find((y) => y.id === id);
+        if (!x || i <= e.order.indexOf(c.id)) return false;
+        const its = x.initiative ?? 0;
+        return its < value || (its === value && (bonus.get(id) ?? 0) < own);
+      });
+      e.order.splice(at < 0 ? e.order.length : at, 0, c.id);
+    }
+  }
+  if (now) e.turn = Math.max(0, second ? e.order.lastIndexOf(now) : e.order.indexOf(now));
 }
 
 /** A summoned creature whose turn comes right after its caster's (the caster still there). */
@@ -8454,9 +8813,16 @@ function skipToActive(
   notes: Message[],
   advance: boolean,
 ): EncounterCombatant {
-  for (let step = advance ? 1 : 0; step <= e.order.length; step++) {
-    const index = (e.turn + step) % e.order.length;
-    if (advance && step > 0 && index === 0) e.round += 1;
+  const places = e.order.length;
+  let index = e.turn;
+  for (let step = advance ? 1 : 0; step <= places; step++) {
+    if (step > 0) index += 1;
+    if (index >= e.order.length) {
+      index = 0;
+      if (advance) e.round += 1;
+      // Thief's Reflexes: the second turn was for the first round only.
+      if (e.round > 1) e.order = e.order.filter((id, i) => e.order.indexOf(id) === i);
+    }
     const c = e.combatants.find((x) => x.id === e.order[index]);
     if (!c || outOfFight(ctx, c)) {
       if (c) notes.push(message("turn.skipped", { name: c.name }));
@@ -9066,7 +9432,8 @@ export function jumpLimit(
     score = rules.includes("dexterity_jump") ? scores.dex : scores.str;
   } else score = monsterDef(ctx, c).abilities.str;
   const whole = up ? Math.max(0, 3 + Math.floor((score - 10) / 2)) : score;
-  return Math.floor(run >= 10 ? whole : whole / 2);
+  // Step of the Wind: "your jump distance is doubled for the turn" (SRD p. 50; our addition).
+  return Math.floor((run >= 10 ? whole : whole / 2) * (c.long_jumps ? 2 : 1));
 }
 
 /** Its jump after a step, or why it can't make that step: too far, or too high to land on. */

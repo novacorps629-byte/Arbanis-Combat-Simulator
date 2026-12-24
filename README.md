@@ -1,6 +1,6 @@
 # Arbanis Combat Simulator
 
-Runs Dungeons & Dragons fights on a grid under the 2024 rules (SRD 5.2.1). It plays saved fights and whole days hundreds of times, keeps every roll, and answers questions about what happened. It is being built in pieces, and looking ahead before choosing (P12) isn't in it yet.
+Runs Dungeons & Dragons fights on a grid under the 2024 rules (SRD 5.2.1). It plays saved fights and whole days hundreds of times, keeps every roll, and answers questions about what happened. It is being built in pieces.
 
 ## Install
 
@@ -41,6 +41,8 @@ Each command first says one sentence that can be read aloud, then the details. A
 | `sim run the-crowd --fights 1000 --seed 7` | Plays a fight many times: 100 times with seed 1 unless told otherwise |
 | `sim day the-long-day --fights 1000` | Plays a day, with its Short Rests |
 | `sim replay latest --fight 12` | The readable log of one fight or day |
+| `sim page latest --out replay.html` | One file that shows fights on the map, step by step, in any browser |
+| `sim marks marks.txt` | Saves the turns marked on that page as tests |
 | `sim ask latest` | The result again, and what can be asked about it with `--about` |
 | `sim ask latest --about damage --who halvard` | One question, here for one creature |
 | `sim ask latest --count second-wind --where changed-result` | Counts the uses of an ability, or events of a kind such as `attack` |
@@ -66,6 +68,15 @@ Results are saved in `results`, which isn't part of the repository. Each has `su
 The saved fights have Ailsa with 2 Healing Draughts and 1 Smoke Pot. The long day without Draughts is `sim day the-long-day --set ailsa-kit.carry.healing-draught=0 --set ailsa-kit.carry.sleep-dust=1 --set ailsa-kit.carry.vigor-broth=1`.
 
 Claude desktop, Antigravity and other AI tools can run fights and ask about them too. [mcp/README.md](mcp/README.md) says how to connect them.
+
+## Watching fights and marking turns
+
+`sim page <result>` puts four fights of a result on one page: a typical one, a close one, a loss and one where Ailsa mattered most (`--who` names someone else). It says when the result has no such fight. Name fights yourself with `--fight 12`, or after the result: `sim page the-crowd-100-seed-1:typical two-blades-100-seed-1:4,17`. The page needs no internet and no other file. The buttons or the arrow keys go through it, and with Shift a whole turn at a time.
+
+- The map is worked out from the log alone (`web/frames.js`), and `test/run/page.rules.js` compares it with the real fight after every choice. A map's picture is drawn under the grid.
+- "Why" gives the tactics' own reasons from the log's `decision` events, with the next two best.
+- "Mark this turn" keeps a mark in that browser. "Copy my marks" gives them as text. Save that text in a file and run `sim marks <file>` with the same version of the code: it plays the fight again, checks that it goes the same way, and saves each marked moment in `test/ai/marks`.
+- Then write in each new file's `expect` how a test can tell that the turn goes right. `test/ai/marks.rules.js` lists the words it may use, plays every marked turn again, and fails while an `expect` is missing.
 
 `node bin/sim.js coverage` lists every spell, class feature and ability of a monster in the SRD with one mark: works, simplified, no combat use or missing. What is missing from a monster names the piece of the Build Plan it waits for. Add `--json` for the same as data.
 
@@ -149,7 +160,9 @@ The same file offers jumps and dragging. An option with `jumps: true` is a leap,
 
 `src/rules/spell-options.js` offers the spells that need more than a target: a place for Misty Step, someone to lift or carry, a spell for Dispel Magic to end, and where a wall goes. It also offers moving what is already lifted, and breaking a wall. Counterspell is asked as a Reaction, like Shield. The tactics don't cast Wall of Force, Wall of Stone or Goodberry by themselves.
 
-`src/rules/familiars.js` puts a witch's familiar on the map before the fight starts.
+`src/rules/arcane-options.js` does the same for spells of the Wizard and Sorcerer: a weapon for True Strike, a place for an image or a Flaming Sphere, the breath of Dragon's Breath, the blade of Flame Blade, a Study action to see through an image, and touch spells that a familiar delivers. The tactics don't cast Darkness, Darkvision, Spider Climb or Jump by themselves.
+
+`src/rules/familiars.js` puts a familiar on the map before the fight starts: a witch's, or that of a character who knows Find Familiar. For the second, a setup says `"familiar": { "form": "owl", "type": "fey", "at": "D8" }`.
 
 `src/handlers` holds the few rules that data can't describe. `knotted-cord.js` is the witch's charm. `command.js` carries out the word of a Command at the start of the target's turn, and `critical-move.js` offers the Champion's move after a Critical Hit. The Barbarian, Fighter, Monk and Rogue have `free-moves.js` (moves that come with something else, such as Tactical Shift), `retaliation.js`, `monk.js` (Deflect Attacks' redirect and Self-Restoration) and `initiative.js` (what comes back when Initiative is rolled). A creature that dropped its weapons picks them up again as `src/rules/hands.js` says.
 

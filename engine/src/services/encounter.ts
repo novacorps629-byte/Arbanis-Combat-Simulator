@@ -5005,7 +5005,8 @@ function run(
         difficult: (zone?.difficult ?? false) || (wallSpec?.difficult ?? false),
         ...(zone?.obscures ? { obscures: zone.obscures } : {}),
         ...(zone?.light ? { light: zone.light } : {}),
-        ...(zone?.moves ? { fresh: true } : {}),
+        // Moonbeam moves on "later turns" (p. 151). A Flaming Sphere can roll at once (p. 132).
+        ...(zone?.moves && !zone.ram ? { fresh: true } : {}),
         ...(wallSpec?.opaque || zone?.image ? { opaque: true } : {}),
         ...(zone?.image ? { image: { dc: spellDc(c, spell) } } : {}),
         ...(zone?.gas ? { gas: true } : {}),

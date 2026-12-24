@@ -1,0 +1,43 @@
+{
+  "id": "forest-road-12x8",
+  "name": "Forest Road",
+  "type": "map",
+  "source": "Playtest fights",
+  "rulesVersion": "1.0",
+  "size": [12, 8],
+  "light": "bright",
+  "squares": {
+    "difficult": [
+      "A1", "B1", "C1", "D1", "E1", "F1", "G1", "A2", "B2", "C2", "D2", "E2",
+      "F2", "G2", "A3", "B3", "C3", "D3", "E3", "F3", "G3", "A6", "B6", "C6",
+      "D6", "E6", "F6", "G6", "H6", "I6", "J6", "K6", "L6", "A7", "B7", "C7",
+      "D7", "E7", "F7", "G7", "H7", "I7", "J7", "K7", "L7", "A8", "B8", "C8",
+      "D8", "E8", "F8", "G8", "H8", "I8", "J8", "K8", "L8"
+    ],
+    "raised": {
+      "H1": 5, "I1": 5, "J1": 5, "K1": 5, "L1": 5,
+      "H2": 5, "I2": 5, "J2": 5, "K2": 5, "L2": 5
+    },
+    "cover": {
+      "A1": "half", "B1": "half", "C1": "half", "D1": "half", "E1": "half",
+      "F1": "half", "G1": "half", "A2": "half", "B2": "half", "C2": "half",
+      "D2": "half", "E2": "half", "F2": "half", "G2": "half", "A3": "half",
+      "B3": "half", "C3": "half", "D3": "half", "E3": "half", "F3": "half",
+      "G3": "half", "A6": "half", "B6": "half", "C6": "half", "D6": "half",
+      "E6": "half", "F6": "half", "G6": "half", "H6": "half", "I6": "half",
+      "J6": "half", "K6": "half", "L6": "half", "A7": "half", "B7": "half",
+      "C7": "half", "D7": "half", "E7": "half", "F7": "half", "G7": "half",
+      "H7": "half", "I7": "half", "J7": "half", "K7": "half", "L7": "half",
+      "A8": "half", "B8": "half", "C8": "half", "D8": "half", "E8": "half",
+      "F8": "half", "G8": "half", "H8": "half", "I8": "half", "J8": "half",
+      "K8": "half", "L8": "half", "H2": "half", "I2": "half", "J2": "half",
+      "K2": "half", "L2": "half", "F4": "three-quarters", "G4": "three-quarters"
+    }
+  },
+  "walls": [
+    { "from": [5, 3], "to": [7, 3], "blocks": ["move"] },
+    { "from": [7, 3], "to": [7, 4], "blocks": ["move"] },
+    { "from": [7, 4], "to": [5, 4], "blocks": ["move"] },
+    { "from": [5, 4], "to": [5, 3], "blocks": ["move"] }
+  ]
+}

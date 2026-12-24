@@ -1,0 +1,11 @@
+{
+  "id": "arbanis",
+  "version": "1.0",
+  "ruleset": "2024",
+  "source": "arbanis",
+  "requires": [
+    "srd-5.2.1",
+    "srd-corrections"
+  ],
+  "description": "Allen's own material. It can be removed without breaking the rest."
+}

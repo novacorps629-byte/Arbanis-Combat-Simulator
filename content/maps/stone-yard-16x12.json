@@ -1,0 +1,9 @@
+{
+  "id": "stone-yard-16x12",
+  "name": "Stone Yard",
+  "type": "map",
+  "source": "Playtest fights",
+  "rulesVersion": "1.0",
+  "size": [16, 12],
+  "light": "bright"
+}

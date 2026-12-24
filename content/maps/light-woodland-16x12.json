@@ -1,0 +1,34 @@
+{
+  "id": "light-woodland-16x12",
+  "name": "Light Woodland",
+  "type": "map",
+  "source": "Playtest fights",
+  "rulesVersion": "1.0",
+  "size": [16, 12],
+  "light": "bright",
+  "squares": {
+    "cover": { "F3": "half", "H9": "half", "J2": "half", "J11": "half", "L6": "half" }
+  },
+  "walls": [
+    { "from": [5, 2], "to": [6, 2], "blocks": ["move"] },
+    { "from": [6, 2], "to": [6, 3], "blocks": ["move"] },
+    { "from": [6, 3], "to": [5, 3], "blocks": ["move"] },
+    { "from": [5, 3], "to": [5, 2], "blocks": ["move"] },
+    { "from": [7, 8], "to": [8, 8], "blocks": ["move"] },
+    { "from": [8, 8], "to": [8, 9], "blocks": ["move"] },
+    { "from": [8, 9], "to": [7, 9], "blocks": ["move"] },
+    { "from": [7, 9], "to": [7, 8], "blocks": ["move"] },
+    { "from": [9, 1], "to": [10, 1], "blocks": ["move"] },
+    { "from": [10, 1], "to": [10, 2], "blocks": ["move"] },
+    { "from": [10, 2], "to": [9, 2], "blocks": ["move"] },
+    { "from": [9, 2], "to": [9, 1], "blocks": ["move"] },
+    { "from": [9, 10], "to": [10, 10], "blocks": ["move"] },
+    { "from": [10, 10], "to": [10, 11], "blocks": ["move"] },
+    { "from": [10, 11], "to": [9, 11], "blocks": ["move"] },
+    { "from": [9, 11], "to": [9, 10], "blocks": ["move"] },
+    { "from": [11, 5], "to": [12, 5], "blocks": ["move"] },
+    { "from": [12, 5], "to": [12, 6], "blocks": ["move"] },
+    { "from": [12, 6], "to": [11, 6], "blocks": ["move"] },
+    { "from": [11, 6], "to": [11, 5], "blocks": ["move"] }
+  ]
+}

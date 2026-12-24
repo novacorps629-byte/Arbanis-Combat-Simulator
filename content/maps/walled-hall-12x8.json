@@ -1,0 +1,15 @@
+{
+  "id": "walled-hall-12x8",
+  "name": "Walled Hall",
+  "type": "map",
+  "source": "Playtest fights",
+  "rulesVersion": "1.0",
+  "size": [12, 8],
+  "light": "bright",
+  "walls": [
+    { "from": [0, 0], "to": [12, 0], "blocks": ["move", "sight"] },
+    { "from": [12, 0], "to": [12, 8], "blocks": ["move", "sight"] },
+    { "from": [12, 8], "to": [0, 8], "blocks": ["move", "sight"] },
+    { "from": [0, 8], "to": [0, 0], "blocks": ["move", "sight"] }
+  ]
+}

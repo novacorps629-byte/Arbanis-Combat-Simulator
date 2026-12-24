@@ -1,0 +1,14 @@
+[
+  {
+    "target": "monsters/warrior-veteran",
+    "op": "set",
+    "path": "multiattack",
+    "value": 2
+  },
+  {
+    "target": "monsters/berserker",
+    "op": "set",
+    "path": "traits.0.attack_advantage",
+    "value": "bloodied"
+  }
+]

@@ -7,6 +7,7 @@ import { parseDice } from '../core/dice.js';
 import { distance, key, spaceSquares, squareName, standBlocked } from '../core/grid.js';
 import { around, context, isDead, memberOf, viewOf } from './fight.js';
 import { spaceOf } from './movement.js';
+import { offerArcane } from './arcane-options.js';
 
 const FEET_UP = 30;
 const averageOf = (dice) => {
@@ -163,7 +164,7 @@ export function offerSpell(state, me, { action, targets }, offer) {
     for (const id of targets.ids.filter((x) => memberOf(state, x).side === me.side)) {
       offer(id, { targets: [id] }, { does: { roll: 'none', damage: nothing, range: 5, level: slot, revives: m.revives.hp } });
     }
-  } else return false;
+  } else return offerArcane(state, me, { action, targets }, offer);
   return true;
 }
 

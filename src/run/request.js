@@ -12,7 +12,8 @@ const COUNTS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', '
   'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
 const ORDINALS = ['zeroth', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth',
   'thirteenth', 'fourteenth', 'fifteenth', 'sixteenth', 'seventeenth', 'eighteenth', 'nineteenth', 'twentieth'];
-const AGAINST = /\s(?:against|versus|vs|v|fighting|fights?|fought|facing|faces?|taking on|takes? on|battling|battles?)\s/;
+/** The word between the two sides. "Two weapon fighting" isn't one. */
+const AGAINST = /(?<! weapon)\s(?:against|versus|vs|v|fighting|fights?|fought|facing|faces?|taking on|takes? on|battling|battles?)\s/;
 const OPENING = /^(?:(?:please|ok|okay|now|can you|could you|i want to|i would like to|lets|let us|simulate|run|play|try|set up|setup|make|do|see|test|a|the|one)\s+)*(?:fight|battle|combat|encounter|simulation)\s*(?:(?:with|of|where|for)\s+)?(?=\S)/;
 const POLITE = /^(?:please|ok|okay|now|can you|could you|i want to|i would like to|lets|let us|simulate|run|play|try|set up|setup|what if|how would|how do|how does)\s+/;
 /** The party that "four characters" are, in this order. */

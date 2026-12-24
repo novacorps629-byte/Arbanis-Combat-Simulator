@@ -1,0 +1,20 @@
+{
+  "id": "careful-halvard",
+  "name": "Halvard, playing carefully",
+  "type": "profile",
+  "source": "Playtest Notes, tactics",
+  "sayAs": ["careful Halvard"],
+  "priorities": { "control": 2, "protect": 4, "heal": 3, "survive": 3, "kill": 5 },
+  "focusFire": 0.6,
+  "target": ["most-dangerous", "nearest"],
+  "aggression": 0.75,
+  "preferredRange": [0, 5],
+  "retreat": { "whenHpBelow": 0, "whenLeaderFalls": false },
+  "spending": 0.7,
+  "teamwork": 0.8,
+  "cunning": 0.6,
+  "rules": [
+    { "if": "self-hp-at-or-below-half", "do": "second-wind", "strength": "always", "on": true },
+    { "if": "first-round", "do": "action-surge", "strength": "prefer", "on": true }
+  ]
+}

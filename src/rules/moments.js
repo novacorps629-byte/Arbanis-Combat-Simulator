@@ -48,12 +48,20 @@ function choicesOf(state, who, moment) {
     );
 }
 
+/** The last answer of question() for each thing being asked. It is wanted several times a choice. */
+const asked = new WeakMap();
+
 /** What is being asked now: `{ who, moment, choices }`, or null when nothing is. */
 export function question(state) {
   const top = state.asking.at(-1);
   if (!top?.queue.length) return null;
+  const { encounter, characters } = state;
+  const known = asked.get(top);
+  if (known?.encounter === encounter && known.characters === characters) return known.answer;
   const [who] = top.queue;
-  return { who, moment: top.moment, choices: choicesOf(state, who, top.moment) };
+  const answer = { who, moment: top.moment, choices: choicesOf(state, who, top.moment) };
+  asked.set(top, { encounter, characters, answer });
+  return answer;
 }
 
 /** Whether anyone would be asked about this moment. */

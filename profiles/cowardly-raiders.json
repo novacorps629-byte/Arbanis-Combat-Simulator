@@ -1,0 +1,16 @@
+{
+  "id": "cowardly-raiders",
+  "name": "Cowardly raiders",
+  "type": "profile",
+  "source": "the simulator",
+  "sayAs": ["cowardly raiders", "cowards"],
+  "priorities": { "control": 2, "protect": 1, "heal": 1, "survive": 5, "kill": 3 },
+  "focusFire": 0.4,
+  "target": ["weakest"],
+  "aggression": 0.3,
+  "retreat": { "whenHpBelow": 0.5, "whenLeaderFalls": true },
+  "spending": 0.6,
+  "teamwork": 0.2,
+  "cunning": 0.4,
+  "rules": []
+}

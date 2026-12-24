@@ -14,10 +14,11 @@
 
 import * as engine from '../../engine/dist/index.js';
 import { engineGrid } from '../core/engine-grid.js';
-import { createGrid, key, parseSquare, squareName } from '../core/grid.js';
+import { createGrid, key, parseSquare, segmentsMeet, spaceForSize, squareName } from '../core/grid.js';
 import { createStreams, rollDie } from '../core/rng.js';
 import { describeAction } from '../log/events.js';
-import { addTask, answer, ask, carryOn, question, wouldAsk } from './moments.js';
+import { abilitiesOf, effectOf, kindOf, looksOf, ownPart } from './effects.js';
+import { addTask, answer, ask, carryOn, doNext, question, wouldAsk } from './moments.js';
 import { addFeature, addMore, castWays, forcePoints, isHelpful } from './more-options.js';
 import { moveOptions, quickActions, startMove } from './movement.js';
 import { fitsMultiattack, readMultiattack } from './multiattack.js';
@@ -46,7 +47,7 @@ export function around(state) {
 }
 const attach = (state, content, map) => {
   const grid = createGrid(map, { ...state.map, settings: state.settings.grid });
-  surroundings.set(state, { content, catalog: content.catalog, grid: engineGrid(grid) });
+  surroundings.set(state, { content, catalog: content.catalog, map: grid, grid: engineGrid(grid) });
   return state;
 };
 export const follow = (state, from) => {
@@ -89,6 +90,14 @@ export function createFight(setup, content, seed, changes = {}) {
     asking: [],
     /** What each side has learnt about the others from its attacks. */
     learnt: {},
+    /** Who last hurt each creature. */
+    hurtBy: {},
+    /** The tactics profile of each creature that has one, by name. */
+    profiles: {},
+    /** Who attacks creatures at 0 Hit Points, by their profile (D15). */
+    ruthless: [],
+    /** Who has left the map (D17). */
+    fled: [],
     events: 0,
     over: null,
     opening: [],
@@ -99,7 +108,7 @@ export function createFight(setup, content, seed, changes = {}) {
   const count = {};
   for (const side of setup.sides) {
     state.learnt[side.name] = {};
-    for (const { use, at, carry = {} } of side.members) {
+    for (const { use, at, carry = {}, profile = side.profile } of side.members) {
       count[use] = (count[use] ?? 0) + 1;
       const several = uses.filter((x) => x === use).length > 1;
       const id = several ? `${use}-${count[use]}` : use;
@@ -112,12 +121,12 @@ export function createFight(setup, content, seed, changes = {}) {
         for (const [item, qty] of Object.entries(carry)) {
           character = engine.applyAction(build, character, catalog, { type: 'add_item', item, qty }).state;
         }
-        // The engine keeps what it works out from a build only when the build can't change.
+        // The engine keeps what it works out from a character only when it can't change.
         // Everyone starts rested, so a Human has Heroic Inspiration (page 86).
         if (engine.resolve(build, catalog).sources.some(({ grants }) => grants.on_long_rest.includes('heroic_inspiration'))) {
           character = engine.applyAction(build, character, catalog, { type: 'set_inspiration', value: true }).state;
         }
-        state.characters[id] = { build: frozen(structuredClone(build)), state: character };
+        state.characters[id] = { build: frozen(structuredClone(build)), state: frozen(character) };
         setUp(state, { type: 'add_character', character: id, id, name, side: side.name });
       } else {
         if (Object.keys(carry).length) {
@@ -126,6 +135,8 @@ export function createFight(setup, content, seed, changes = {}) {
         setUp(state, { type: 'add_monster', monster: use, id, name, side: side.name });
       }
       setUp(state, { type: 'place', id, ...parseSquare(at) });
+      if (profile !== undefined) state.profiles[id] = profile;
+      if (content.profiles?.get(profile)?.ruthless) state.ruthless.push(id);
     }
   }
 
@@ -175,7 +186,7 @@ export function restoreFight(saved, content) {
       throw new Error(`This fight used version ${state.rules[name]} of the rules "${name}", and the content here has ${now[name]}.`);
     }
   }
-  for (const id in state.characters) frozen(state.characters[id].build);
+  for (const id in state.characters) frozen(state.characters[id]);
   return attach(state, content, map);
 }
 
@@ -204,10 +215,19 @@ export const context = (state, rng) => ({
 
 export const memberOf = (state, id) => state.encounter.combatants.find((c) => c.id === id);
 
+/** The views of an encounter. It never changes: every action makes a new one. */
+const views = new WeakMap();
+
 /** A creature as it is now, with its conditions, items and features counted. */
 export function viewOf(state, id) {
-  const view = engine.encounterCombatant(state.encounter, id, context(state));
-  return { ...view, isMonster: memberOf(state, id).monster !== null };
+  const { encounter, characters } = state;
+  let known = views.get(encounter);
+  if (known?.characters !== characters) views.set(encounter, known = { characters, byId: new Map() });
+  if (!known.byId.has(id)) {
+    const view = engine.encounterCombatant(encounter, id, context(state));
+    known.byId.set(id, { ...view, isMonster: memberOf(state, id).monster !== null });
+  }
+  return known.byId.get(id);
 }
 
 /** Before the fight: an action that rolls nothing. */
@@ -225,11 +245,7 @@ function run(state, action) {
   };
   const { pending } = state.encounter;
   const result = engine.applyEncounterAction(state.encounter, action, context(state, rng));
-  const views = new Map();
-  const view = (id) => {
-    if (!views.has(id)) views.set(id, viewOf(state, id));
-    return views.get(id);
-  };
+  const view = (id) => viewOf(state, id);
   // An action that stops for a choice starts again once it is answered, with the same dice. So
   // only the last time, when it goes through, says what happened.
   const events = result.pending
@@ -250,7 +266,7 @@ function keep(state, { result, dice }) {
   state.encounter = result.encounter;
   state.rng = { ...state.rng, fight: dice };
   state.characters = { ...state.characters };
-  for (const id in result.states) state.characters[id] = { ...state.characters[id], state: result.states[id] };
+  for (const id in result.states) state.characters[id] = { ...state.characters[id], state: frozen(result.states[id]) };
   spreadClouds(state);
 }
 
@@ -336,6 +352,7 @@ const ALLOWED = {
   hide: ['bonus_action'],
   stand: [],
   lie: [],
+  leave: [],
 };
 const FEATURE_REFUSED = ['force', 'cover', 'mode'];
 
@@ -372,6 +389,7 @@ function refusal(state, action) {
   }
   if (action.type === 'move' && !(Array.isArray(action.path) && action.path.length)) return 'A move needs a "path" of squares.';
   if (action.type === 'lie') return lyingRefusal(state, me);
+  if (action.type === 'leave') return leavingRefusal(state, me);
   const attacks = action.type === 'attack' || action.type === 'unarmed';
   const { mechanics } = (action.type === 'cast' && around(state).catalog.spells[action.spell]) || {};
   const harms = attacks || ['save_action', 'strike'].includes(action.type) || mechanics?.damage?.length > 0 || Boolean(mechanics?.save || mechanics?.attack);
@@ -385,7 +403,7 @@ function refusal(state, action) {
     }
     if (target.side === me.side) {
       if (attacks) return `${target.name} is on ${me.name}'s side.`;
-    } else if (isDown(state, target) && !state.settings.attackDowned) {
+    } else if (isDown(state, target) && !state.settings.attackDowned && !state.ruthless.includes(who)) {
       // D15: only ruthless enemies attack someone who is down. An area can still catch them.
       return `${target.name} is at 0 Hit Points, and this fight's settings leave the fallen alone.`;
     }
@@ -410,6 +428,26 @@ function lyingRefusal(state, me) {
   if (viewOf(state, me.id).conditions.includes('prone')) return `${me.name} is already Prone.`;
   const { budgets } = engine.moverOf(state.encounter, context(state), me, { extra: 0 });
   return Object.values(budgets).some((feet) => feet > 0) ? null : `${me.name}'s Speed is 0.`;
+}
+
+/**
+ * D17: a fight also ends when a side has fled the map. Leaving takes the 5 feet of a step over the
+ * map's edge, from a square beside it where no wall stands. Ours: the SRD has no rule for it.
+ */
+function leavingRefusal(state, me) {
+  const { width, height, moveWalls } = around(state).map;
+  const { size, budgets, spent } = engine.moverOf(state.encounter, context(state), me);
+  const { x, y } = me.position;
+  const out = [];
+  for (let i = 0; i < size; i++) out.push([x, y + i, -1, 0], [x + size - 1, y + i, 1, 0], [x + i, y, 0, -1], [x + i, y + size - 1, 0, 1]);
+  const isOut = ([ax, ay, dx, dy]) => ax + dx < 0 || ay + dy < 0 || ax + dx >= width || ay + dy >= height;
+  const isOpen = ([ax, ay, dx, dy]) => !moveWalls.some((w) =>
+    segmentsMeet({ x: ax + 0.5, y: ay + 0.5 }, { x: ax + 0.5 + dx, y: ay + 0.5 + dy }, w.from, w.to));
+  const edge = out.filter(isOut);
+  if (!edge.length) return `${me.name} isn't at the edge of the map.`;
+  if (!edge.some(isOpen)) return `A wall stands between ${me.name} and the way out.`;
+  const crawls = viewOf(state, me.id).conditions.includes('prone');
+  return Math.max(...Object.values(budgets)) - spent >= (crawls ? 10 : 5) ? null : `${me.name} doesn't have enough movement left.`;
 }
 
 /** Multiattack: the attacks after the first must be ones its own text allows. */
@@ -439,7 +477,7 @@ export function whyNot(state, option) {
   const action = actionOf(option);
   const ours = refusal(state, action);
   if (ours) return [ours];
-  if (['decide', 'react', 'next_turn', 'lie'].includes(action.type)) return [];
+  if (['decide', 'react', 'next_turn', 'lie', 'leave'].includes(action.type)) return [];
   return engineCheck(state, action);
 }
 
@@ -468,8 +506,12 @@ const actionOf = (option) => {
  *   to?: string, feet?: number, altitude?: number, provokes?: string[], crosses?: string[],
  *   choose?: object, action: object }[]} a move that isn't safe says whose reach it leaves
  *   (`provokes`) and which areas it goes through (`crosses`)
+ * @param {object} [how] to get a list sooner, for the tactics
+ * @param {boolean} [how.tried] false leaves out trying each option on the engine, which takes most
+ *   of the time. Some can then be refused after all, so ask whyNot about the one that is chosen
+ * @param {boolean} [how.moves] false leaves out where it can move to
  */
-export function legalOptions(state) {
+export function legalOptions(state, { tried = true, moves = true } = {}) {
   const who = whoDecides(state);
   if (who === null) return [];
   const pending = pendingOf(state);
@@ -494,12 +536,12 @@ export function legalOptions(state) {
   const me = memberOf(state, who);
   const options = [];
   const add = (option) => {
-    if (whyNot(state, option).length) return false;
+    if (tried ? whyNot(state, option).length : refusal(state, option.action)) return false;
     options.push({ id: optionId(option), who, ...option });
     return true;
   };
   if (isConscious(state, me)) {
-    const listed = engine.combatantOptions(state.encounter, who, context(state), { check: false });
+    const listed = listedFor(state, who);
     const { economy } = listed;
     const canPay = {
       action: economy.action,
@@ -571,11 +613,12 @@ export function legalOptions(state) {
       const { mechanics } = (kind === 'spell' && around(state).catalog.spells[action.spell]) || {};
       const harms = kind === 'ability' || mechanics?.attack || mechanics?.save || mechanics?.projectiles || mechanics?.mark;
       const more = levels.length > 1 ? { slot_level: levels } : {};
-      const offer = (target, change, choose, way) =>
+      const offer = (target, change, choose, way, does) =>
         add({
           kind,
           cost,
           label: `${label}${way ? ` (${way})` : ''}${target === undefined ? '' : ` at ${name(target)}`}`,
+          ...(does ? { does } : {}),
           ...(mechanics?.no_combat_effect ? { noEffect: true } : {}),
           ...(target === undefined ? {} : { target }),
           ...(Object.keys(choose).length ? { choose } : {}),
@@ -585,7 +628,7 @@ export function legalOptions(state) {
       else if (mechanics?.force) {
         // Shown with its force beside each enemy it can attack at once.
         for (const target of enemies(state.encounter.combatants.filter((x) => !isDead(state, x)).map(({ id }) => id))) {
-          forcePoints(state, target, me.position).some((point) => offer(target, { targets: [target], area: { point } }, { ...more, area: targets.area }));
+          forcePoints(state, target, me.position).some((point) => offer(target, { targets: [target], area: { point } }, { ...more, area: targets.area }, undefined, effectOf(state, action)));
         }
       } else if (targets?.kind === 'area') {
         // The caster picks who sleeps, and spares its own side.
@@ -609,7 +652,8 @@ export function legalOptions(state) {
       } else offer(undefined, {}, more);
     }
 
-    options.push(...moveOptions(state, me));
+    if (moves) options.push(...moveOptions(state, me));
+    add({ kind: 'move', cost: 'movement', label: 'Leave the map', action: { type: 'leave', id: who } });
   }
   options.push({ id: 'end-turn', who, kind: 'end-turn', cost: 'none', label: 'End the turn', action: { type: 'next_turn' } });
   return options;
@@ -617,6 +661,17 @@ export function legalOptions(state) {
 
 /** Their other details, such as the spell a mark came from, would read like another option. */
 const NAMED_BY_TYPE = ['move_mark', 'strike', 'wake', 'escape'];
+
+/** What the engine lists for a creature. Kept, because the tactics ask twice about each state. */
+const lists = new WeakMap();
+function listedFor(state, who) {
+  const known = lists.get(state.encounter);
+  if (known?.who === who && known.characters === state.characters) return known.listed;
+  const listed = engine.combatantOptions(state.encounter, who, context(state), { check: false });
+  lists.set(state.encounter, { who, characters: state.characters, listed });
+  return listed;
+}
+
 const optionId = ({ kind, target, action }) =>
   [kind, NAMED_BY_TYPE.includes(action.type) ? action.type : action.attack ?? action.spell ?? action.feature ?? action.ability ?? action.item ?? action.shove ?? action.option ?? action.type,
     ...['thrown', 'two_handed', 'light_extra', 'cleave', 'granted'].filter((key) => action[key]),
@@ -636,6 +691,7 @@ export function applyOption(state, option) {
 
   const before = { round: state.encounter.round, turn: engine.currentCombatant(state.encounter).id };
   const work = workOn(state);
+  if (option.thinking) work.events.push({ type: 'decision', who: whoDecides(state), ...structuredClone(option.thinking) });
   if (action.type === 'react') {
     const { who, moment, choices } = question(state);
     const label = choices.find(({ id }) => id === action.with)?.label;
@@ -646,6 +702,12 @@ export function applyOption(state, option) {
     work.events.push({ type: 'answer', who, kind, use: action.use });
     work.act(action);
   } else if (action.type === 'next_turn') endTurn(work);
+  else if (action.type === 'leave') {
+    work.events.push({ type: 'left', who: action.id, from: squareName(memberOf(state, action.id).position) });
+    // Its turn ends first, so that whoever is next still gets a whole turn.
+    doNext(work, { kind: 'gone', id: action.id });
+    endTurn(work);
+  }
   else if (action.type === 'move') startMove(work, action);
   else if (action.type === 'lie') {
     work.events.push({ type: 'action', who: action.id, does: 'Drop Prone' });
@@ -681,7 +743,7 @@ function workOn(from) {
     const made = encounter.pending ? [] : attackMade(state, started);
     keep(state, done);
     state.attacks = started.type === 'next_turn' && !encounter.pending ? [] : [...state.attacks, ...made];
-    state.learnt = learn(state, done.events);
+    Object.assign(state, learn(state, done.events, started));
     events.push(...done.events);
     if (encounter.pending) return;
     // Someone may react to a creature falling to 0 Hit Points before the fight is called over.
@@ -695,6 +757,12 @@ function workOn(from) {
   const work = { state, events, act };
   return work;
 }
+
+addTask('gone', (work, { id }) => {
+  const { state } = work;
+  state.fled = [...state.fled, { id, side: memberOf(state, id).side }];
+  work.act({ type: 'remove', id });
+});
 
 addTask('settle', ({ state }) => {
   state.over = outcome(state);
@@ -710,17 +778,20 @@ function attackMade(state, { type, attack, id, granted, cleave, light_extra: lig
 
 /** D17: a fight ends when only one side, or none, has anyone conscious. */
 function outcome(state) {
-  const sides = new Set(state.encounter.combatants.map(({ side }) => side));
+  const sides = new Set([...state.encounter.combatants, ...state.fled].map(({ side }) => side));
   const standing = [...sides].filter((side) =>
     state.encounter.combatants.some((c) => c.side === side && isConscious(state, c)),
   );
   if (standing.length > 1) return null;
-  return { winner: standing[0] ?? null, reason: 'beaten', rounds: state.encounter.round };
+  // Beaten when someone of theirs is still here, at 0 Hit Points, and fled when nobody is.
+  const losers = [...sides].filter((side) => side !== standing[0]);
+  const stayed = losers.some((side) => state.encounter.combatants.some((c) => c.side === side));
+  return { winner: standing[0] ?? null, reason: stayed ? 'beaten' : 'fled', rounds: state.encounter.round };
 }
 
 /**
  * @returns {{ over: boolean, winner: string|null, reason?: string, rounds?: number }} `winner`
- *   is a side's name, or null for a draw. `reason` is "beaten" or "rounds".
+ *   is a side's name, or null for a draw. `reason` is "beaten", "fled" or "rounds".
  */
 export function isOver(state) {
   return state.over ? { over: true, ...state.over } : { over: false, winner: null };
@@ -728,15 +799,26 @@ export function isOver(state) {
 
 // --- what a side knows --------------------------------------------------------------------------
 
+/**
+ * `damage` is what it has lost, `whole` the most it had lost without being Bloodied and
+ * `bloodiedAt` what it had lost when it was. `dealt` is the damage it has done to this side,
+ * `spells` whether it has been seen casting, and `shrugs` the damage types it takes less of.
+ */
+const UNKNOWN = { damage: 0, acAbove: null, acAtMost: null, whole: 0, bloodiedAt: null, dealt: 0, spells: false, shrugs: [] };
+
 /** What the attacks in these events teach each side about the creatures they were aimed at. */
-function learn(state, events) {
-  let learnt = state.learnt;
+function learn(state, events, action) {
+  let { learnt, hurtBy } = state;
   const sideOf = (id) => memberOf(state, id).side;
   const update = (side, id, change) => {
-    const old = learnt[side][id] ?? { damage: 0, acAbove: null, acAtMost: null };
+    const old = learnt[side][id] ?? { ...UNKNOWN };
     learnt = { ...learnt, [side]: { ...learnt[side], [id]: change(old) } };
   };
+  let dealer = null;
+  const foes = (id) => Object.keys(learnt).filter((side) => side !== sideOf(id));
+  if (action.type === 'cast') for (const side of foes(action.id)) update(side, action.id, (old) => ({ ...old, spells: true }));
   for (const event of events) {
+    if (event.type === 'damage') dealer = event.who ?? null;
     if (event.type === 'attack' && sideOf(event.who) !== sideOf(event.target)) {
       // A natural 1 or 20 says nothing about AC. Cover is seen, so it is taken off.
       if (event.d20 === 1 || event.critical || event.parry) continue;
@@ -749,12 +831,26 @@ function learn(state, events) {
     }
     if (event.type === 'hp') {
       const lost = event.from - event.to;
-      for (const side in learnt) {
-        if (side !== sideOf(event.who)) update(side, event.who, (old) => ({ ...old, damage: Math.max(0, old.damage + lost) }));
+      const { bloodied } = viewOf(state, event.who);
+      const shrugs = (event.parts ?? []).filter(({ amount, taken }) => taken < amount).map(({ type }) => type);
+      for (const side of foes(event.who)) {
+        update(side, event.who, (old) => {
+          const damage = Math.max(0, old.damage + lost);
+          return {
+            ...old,
+            damage,
+            ...(bloodied ? { bloodiedAt: old.bloodiedAt ?? damage } : { whole: Math.max(old.whole, damage) }),
+            ...(shrugs.length ? { shrugs: [...new Set([...old.shrugs, ...shrugs])] } : {}),
+          };
+        });
+      }
+      if (lost > 0 && dealer !== null && sideOf(dealer) !== sideOf(event.who)) {
+        update(sideOf(event.who), dealer, (old) => ({ ...old, dealt: old.dealt + lost }));
+        hurtBy = { ...hurtBy, [event.who]: dealer };
       }
     }
   }
-  return learnt;
+  return { learnt, hurtBy };
 }
 
 /**
@@ -778,6 +874,12 @@ export function observe(state, side) {
       id: c.id,
       name: c.name,
       side: c.side,
+      size: spaceForSize(view.size ?? 'medium'),
+      kind: kindOf(state, c.id),
+      looks: state.settings['tactics.looks'] === 'rough' ? looksOf(state, c.id) : null,
+      dodging: c.dodging,
+      // Magic that everyone can see: the next attack on it has Advantage, as after Guiding Bolt.
+      opened: encounter.marks.some(({ kind, on }) => on === c.id && ['advantage_against', 'outlined'].includes(kind)),
       // Unseen isn't unknown: only someone who has hidden can't be placed (page 14).
       at: c.side !== side && c.hidden !== null ? null : squareName(c.position),
       down: isDown(state, c),
@@ -789,22 +891,38 @@ export function observe(state, side) {
       reactionUsed: c.used.reaction,
     };
     if (c.side === side) {
-      return { ...shared, own: true, hp: view.hp, max: view.max_hp, temporary: view.temp_hp, ac: view.armor_class };
+      return { ...shared, own: true, hp: view.hp, max: view.max_hp, temporary: view.temp_hp, ac: view.armor_class, hurtBy: state.hurtBy[c.id] ?? null, ...ownPart(state, c.id) };
     }
-    const { damage = 0, acAbove = null, acAtMost = null } = state.learnt[side][c.id] ?? {};
+    const known = state.learnt[side][c.id] ?? UNKNOWN;
     // Being Invisible from hiding would say more than the side knows.
     if (c.hidden !== null) shared.conditions = [];
-    return { ...shared, own: false, seen: sees(c), damage, acAbove, acAtMost };
+    return { ...shared, own: false, seen: sees(c), ...known };
   });
   const who = whoDecides(state);
+  const mine = who !== null && memberOf(state, who).side === side;
+  const pending = mine ? pendingOf(state) : null;
+  const onTurn = mine && !pending && !question(state) && isConscious(state, memberOf(state, who));
   return {
     side,
     round: encounter.round,
     turn: engine.currentCombatant(encounter)?.id ?? null,
     order: [...encounter.order],
     decides: who,
-    choice: who !== null && memberOf(state, who).side === side ? (pendingOf(state)?.question ?? question(state)?.moment.kind ?? null) : null,
+    choice: mine ? (pending?.question ?? question(state)?.moment.kind ?? null) : null,
+    ...(pending ? { asked: { kind: pending.kind, ...pending.about } } : {}),
+    can: onTurn ? abilitiesOf(state, who, listedFor(state, who), optionId) : [],
     map: state.map.id,
+    // The whole map, with its doors and clouds as they are now. createGrid reads it.
+    ground: { map: around(state).content.maps.get(state.map.id), doors: state.map.doors, clouds: state.map.clouds, settings: state.settings.grid },
+    zones: encounter.zones.map((z) => ({
+      id: z.id,
+      label: z.label,
+      side: encounter.combatants.find((c) => c.id === z.by)?.side ?? null,
+      harms: z.damage.length > 0 || Boolean(z.save),
+      spares: [...z.unaffected],
+      squares: [...(engine.zoneArea(encounter, context(state), z) ?? [])],
+    })),
+    fled: state.fled.map(({ id }) => id),
     creatures,
     over: state.over,
   };

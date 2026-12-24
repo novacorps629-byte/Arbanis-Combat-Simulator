@@ -1,0 +1,17 @@
+{
+  "id": "wolf-pack",
+  "name": "Wolf pack",
+  "type": "profile",
+  "source": "the simulator",
+  "sayAs": ["wolf pack", "like wolves"],
+  "priorities": { "control": 3, "protect": 2, "heal": 1, "survive": 2, "kill": 5 },
+  "focusFire": 1,
+  "target": ["same-as-allies", "weakest"],
+  "aggression": 0.8,
+  "preferredRange": [0, 5],
+  "retreat": { "whenHpBelow": 0.25, "whenLeaderFalls": false },
+  "spending": 1,
+  "teamwork": 0.9,
+  "cunning": 0.3,
+  "rules": []
+}

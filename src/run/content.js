@@ -13,6 +13,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CONDITIONS, DEEDS, TARGETS } from '../ai/profile.js';
 import { checkCreature } from './creatures.js';
 import { checkMap, checkProfile, checkSetup, ID, show } from './formats.js';
 
@@ -166,7 +167,12 @@ export async function loadContent(root = HOME) {
     },
     /\.(png|jpe?g|webp)$/i,
   );
-  const profiles = readFolder('profiles', checkProfile);
+  const deeds = featureIds(catalog);
+  const profiles = readFolder('profiles', (data) => checkProfile(data, {
+    isTarget: (word) => word in TARGETS || Boolean(engine.lookup(catalog.monsters, word)) || characterFiles.has(word),
+    isCondition: (word) => word in CONDITIONS,
+    isDeed: (word) => word in DEEDS || Boolean(engine.lookup(catalog.spells, word)) || deeds.has(word),
+  }));
 
   // A file with a mistake in it is still there, so naming it isn't a second mistake.
   const sizes = new Map(Object.values(catalog.monsters).map(({ id, size }) => [id, size]));
@@ -210,6 +216,18 @@ export async function loadContent(root = HOME) {
     characters: goodOnes(characterFiles),
     problems,
   };
+}
+
+/** The ids of everything characters can do with their class, species or feats. */
+function featureIds({ classes, subclasses, species, feats, features }) {
+  const ids = new Set();
+  const collect = (value) => {
+    if (value === null || typeof value !== 'object') return;
+    if (typeof value.id === 'string') ids.add(value.id);
+    Object.values(value).forEach(collect);
+  };
+  [classes, subclasses, species, feats, features].forEach(collect);
+  return ids;
 }
 
 /** " near line 12", from the place JSON.parse names, or nothing when it names none. */

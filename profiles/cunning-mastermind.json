@@ -1,0 +1,16 @@
+{
+  "id": "cunning-mastermind",
+  "name": "Cunning mastermind",
+  "type": "profile",
+  "source": "the simulator",
+  "sayAs": ["cunning mastermind", "mastermind"],
+  "priorities": { "control": 5, "protect": 2, "heal": 3, "survive": 4, "kill": 4 },
+  "focusFire": 0.9,
+  "target": ["spellcaster", "most-dangerous"],
+  "aggression": 0.35,
+  "retreat": { "whenHpBelow": 0.25, "whenLeaderFalls": false },
+  "spending": 0.8,
+  "teamwork": 0.4,
+  "cunning": 1,
+  "rules": []
+}

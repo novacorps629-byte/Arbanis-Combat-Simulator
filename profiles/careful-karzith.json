@@ -1,0 +1,24 @@
+{
+  "id": "careful-karzith",
+  "name": "Karzith, playing carefully",
+  "type": "profile",
+  "source": "Playtest Notes, tactics",
+  "sayAs": ["careful Karzith"],
+  "priorities": { "control": 3, "protect": 5, "heal": 5, "survive": 3, "kill": 3 },
+  "focusFire": 0.6,
+  "target": ["most-dangerous"],
+  "aggression": 0.6,
+  "preferredRange": [0, 5],
+  "retreat": { "whenHpBelow": 0, "whenLeaderFalls": false },
+  "spending": 0.7,
+  "teamwork": 1,
+  "cunning": 0.7,
+  "rules": [
+    { "if": "ally-down", "do": "healing-word", "strength": "always", "on": true },
+    { "if": "ally-hp-at-or-below-half", "do": "heal", "strength": "always", "on": true },
+    { "if": "not-concentrating", "do": "shield-of-faith", "strength": "prefer", "on": true },
+    { "if": "not-concentrating", "do": "bless", "strength": "prefer", "on": true },
+    { "if": "always", "do": "war-priest", "strength": "prefer", "on": true },
+    { "if": "always", "do": "stay-by-front", "strength": "prefer", "on": true }
+  ]
+}

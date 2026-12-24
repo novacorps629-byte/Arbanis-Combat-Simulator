@@ -318,15 +318,31 @@ const profileFormat = group(
     spending: dial,
     teamwork: dial,
     cunning: dial,
+    // Whether it attacks someone who is already down (D15).
+    ruthless: yesNo,
     rules: listOf(group({ if: id, do: id, strength: oneOf('always', 'prefer'), on: yesNo })),
   },
 );
 
-export function checkProfile(profile) {
+/**
+ * Checks a tactics profile. `known`, when given, says which words the tactics understand: each of
+ * `isTarget`, `isCondition` and `isDeed` answers for one word.
+ */
+export function checkProfile(profile, known = null) {
   const problems = [];
   profileFormat(profile, isObject(profile) ? '' : 'The profile', problems);
   if (problems.length) return problems;
   const [near, far] = profile.preferredRange ?? [0, 0];
   if (near > far) problems.push(`"preferredRange" should have the shorter distance first, but it is [${near}, ${far}].`);
+  if (known) {
+    const unknown = (word, isKnown, name) => {
+      if (!isKnown(word)) problems.push(`${name} is "${word}", which the tactics don't know. Look for a spelling mistake.`);
+    };
+    (profile.target ?? []).forEach((word, i) => unknown(word, known.isTarget, `"target", number ${i + 1},`));
+    (profile.rules ?? []).forEach((rule, i) => {
+      unknown(rule.if, known.isCondition, `"if" of rule ${i + 1}`);
+      unknown(rule.do, known.isDeed, `"do" of rule ${i + 1}`);
+    });
+  }
   return problems;
 }

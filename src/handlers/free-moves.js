@@ -68,12 +68,12 @@ function landings(state, who) {
   const me = memberOf(state, who);
   if (!me?.blinks || me.attacks_left > 0 || !canGo(state, me)) return [];
   const { build, state: now } = state.characters[me.character];
+  if (viewOf(state, who).conditions.includes('blinded')) return [];
   const feature = engine.computePlaySheet(build, now, around(state).catalog).actions.find(({ teleports }) => teleports);
   if (!feature) return [];
   const { encounter } = state;
   const { map, grid } = around(state);
   const own = spaceOf(state, who);
-  const senses = engine.sensesNow?.(encounter, context(state), me) ?? {};
   const steps = feature.teleports / 5;
   const found = [];
   for (let x = Math.max(0, me.position.x - steps); x <= Math.min(map.width - own.size, me.position.x + steps); x++) {
@@ -82,7 +82,8 @@ function landings(state, who) {
       const space = { ...own, position: at, altitude: 0 };
       if ((x === me.position.x && y === me.position.y) || feetBetween(state, own, space) > feature.teleports) continue;
       if (grid.standBlocked(at, own.size) || engine.spaceTakenBy(encounter, context(state), me, at)) continue;
-      if (!grid.look(own, senses, space, []).sees) continue;
+      // "to an unoccupied space you can see"
+      if (!engine.seesSpace(encounter, context(state), me, { ...me, position: at, altitude: 0 })) continue;
       found.push({ to: squareName(at), feet: feetBetween(state, own, space), action: { type: 'feature', id: who, feature: feature.key, area: { point: at } } });
     }
   }

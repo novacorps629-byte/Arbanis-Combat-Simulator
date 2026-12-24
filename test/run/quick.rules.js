@@ -20,7 +20,7 @@ import { HERO_CLASSES, makeHero } from '../../src/run/heroes.js';
 import { placesFor } from '../../src/run/places.js';
 import { makeFight, nameOf, tacticsOf } from '../../src/run/quick.js';
 import { readRequest } from '../../src/run/request.js';
-import { CHECKED, unfinishedIn } from '../../src/run/unfinished.js';
+import { unfinishedIn } from '../../src/run/unfinished.js';
 
 const home = fileURLToPath(new URL('../../', import.meta.url));
 const content = await loadContent();
@@ -282,13 +282,30 @@ test('unfinished abilities of creatures come from their stat blocks', () => {
   assert.deepEqual(missing('wolf'), ['what Bite does besides damage']);
   assert.ok(missing('adult-red-dragon').includes('Legendary Actions'));
   // The stage 1 creatures were built and tested completely.
-  for (const id of CHECKED) assert.deepEqual(missing(id), [], id);
+  const text = readFileSync(join(home, 'test/content/srd-stage-1-creatures.txt'), 'utf8');
+  const stage1 = [...text.matchAll(/^== (.+), page/gm)].map(([, name]) => name.toLowerCase().replaceAll(' ', '-'));
+  assert.equal(stage1.length, 13);
+  for (const id of stage1) assert.deepEqual(missing(id), [], id);
 });
 
-test('the creatures called checked are the ones that were compared with the SRD', () => {
-  const text = readFileSync(join(home, 'test/content/srd-stage-1-creatures.txt'), 'utf8');
-  const names = [...text.matchAll(/^== (.+), page/gm)].map(([, name]) => name.toLowerCase().replaceAll(' ', '-'));
-  assert.deepEqual([...CHECKED].sort(), names.sort());
+test('what is missing from a creature follows the coverage list', () => {
+  const missing = (mark) => {
+    const monsters = { ...coverage.monsters, 'ogre:actions:greatclub': { name: 'Greatclub', ...mark } };
+    return unfinishedIn({ sides: [{ members: [{ use: 'ogre' }] }] }, { ...content, coverage: { ...coverage, monsters } });
+  };
+  assert.deepEqual(missing({ mark: 'works' }).missing, []);
+  assert.deepEqual(missing({ mark: 'simplified', simple: 'Short.' }).simplified, [{ who: 'the Ogre', what: 'Greatclub', note: 'Short.' }]);
+  assert.deepEqual(missing({}).unlisted, [{ who: 'the Ogre', what: 'Greatclub' }]);
+});
+
+test('only creatures that are not in the SRD are called not compared with it', () => {
+  const text = readFileSync(join(home, 'test/content/srd-monsters.txt'), 'utf8');
+  const names = new Set([...text.matchAll(/^== (.+), page/gm)].map(([, name]) => name.replaceAll('\u2019', "'")));
+  assert.equal(names.size, 330);
+  for (const { id, name, source } of Object.values(catalog.monsters)) {
+    const { unchecked } = unfinishedIn({ sides: [{ members: [{ use: id }] }] }, content);
+    assert.deepEqual(unchecked, source === 'srd-5.2.1' && names.has(name) ? [] : [name], id);
+  }
 });
 
 test('with everything working, a quick fight is still provisional but isn\'t called inaccurate', () => {

@@ -78,11 +78,17 @@ export const EncounterCombatantSchema = z.object({
       feet: z.int().min(0),
       from: z.object({ x: z.int(), y: z.int() }).nullable(),
       up: z.boolean(),
+      /** The Jump spell's leap, whose length doesn't cost movement. */
+      bound: z.boolean().optional(),
     })
     .optional(),
   // Our additions, for an action that a spell adds (Haste). `extra_used`: it has taken it this
   // turn. `first_action`: what it did with its own action, when the added one allows that too.
   extra_used: z.boolean().optional(),
+  /** It has made the Jump spell's leap this turn. */
+  bounded: z.boolean().optional(),
+  /** How many categories larger or smaller a spell has made it (Enlarge/Reduce; our addition). */
+  resized: z.int().min(-1).max(1).optional(),
   first_action: z.string().optional(),
   /** The round it died in, for Revivify (our addition). */
   died: z.int().optional(),
@@ -399,6 +405,11 @@ export const SpellMarkSchema = z.object({
     "no_healing",
     "revealed",
     "outlined",
+    // Our additions: `by` always knows where `on` is (Mind Spike); a phantasm of `by`'s hurts `on`
+    // on each of `by`'s turns (Phantasmal Force); and `on` takes `damage` when this ends (Acid Arrow).
+    "tracked",
+    "phantasm",
+    "corroding",
     "dazed",
     // Our addition: `modifier` changes `on`'s rolls, AC or Speed (Bless, Shield of Faith).
     "modifier",
@@ -426,6 +437,8 @@ export const SpellMarkSchema = z.object({
   // at the end of each of its turns to end it (Slow).
   level: z.int().optional(),
   repeat_save: z.object({ ability: z.enum(ABILITIES), dc: z.int() }).optional(),
+  /** The check that sees through it (Phantasmal Force). */
+  dc: z.int().optional(),
 });
 export type SpellMark = z.infer<typeof SpellMarkSchema>;
 
@@ -510,6 +523,16 @@ export const ZoneSchema = z.object({
   // the pieces of a wall that can be broken, whose lines `segments` has too.
   level: z.int().optional(),
   opaque: z.boolean().optional(),
+  /** An image that stops the sight of everyone but `unaffected`, and the check to see through it. */
+  image: z.object({ dc: z.int() }).optional(),
+  /** Where a Line from its caster points, as squares from the caster's space (Gust of Wind). */
+  toward: z.object({ x: z.int(), y: z.int() }).optional(),
+  /** Feet it pushes whoever fails its save away from its caster. */
+  pushes: z.int().optional(),
+  wind: z.boolean().optional(),
+  gas: z.boolean().optional(),
+  /** The round and turn it was cast in, when it can only be moved on a later one. */
+  since: z.object({ round: z.int(), turn: z.int() }).optional(),
   breaks: z
     .object({
       ac: z.int(),
@@ -566,6 +589,10 @@ export const PendingSchema = z.object({
     "slow_fall",
     // Our addition: cast Counterspell on the spell a creature is casting.
     "counterspell",
+    // Our addition: cast Feather Fall as someone falls.
+    "feather_fall",
+    // Our addition: the creature a spell leaps to next (Chromatic Orb).
+    "leap",
   ]),
   question: z.string(),
   /** `question` as a message (for translation); absent in documents saved before it. */
@@ -743,6 +770,13 @@ export const EncounterSettingsSchema = z
      * or its `own` speed, while the others get no more than a Dash with its Speed gives.
      */
     dash: z.enum(["any", "own"]).optional(),
+    /** Whether the caster of an image sees through it, as when left out, or not (our addition). */
+    images: z.enum(["caster_knows", "caster_fooled"]).optional(),
+    /**
+     * Whether turning a Gust of Wind makes the creatures it now blows on save at once, or only at
+     * the end of their turns, as when left out (our addition).
+     */
+    wind: z.enum(["end_of_turn", "at_once"]).optional(),
   })
   .meta({ id: "EncounterSettings" });
 export type EncounterSettings = z.infer<typeof EncounterSettingsSchema>;
@@ -956,6 +990,10 @@ const CastActionSchema = z.object({
    * the ground there with `altitude`; our addition.
    */
   to: z.object({ x: n, y: n, altitude: n.min(0).optional() }).optional(),
+  /** The familiar that delivers a spell with a range of touch (Find Familiar); our addition. */
+  through: z.string().optional(),
+  /** True Strike's weapon is held in two hands; our addition. */
+  two_handed: z.boolean().optional(),
   /** The lasting area or wall that Dispel Magic ends, instead of targets; our addition. */
   zone: z.string().optional(),
   mode: z.enum(["normal", "advantage", "disadvantage"]).optional(),
@@ -1013,6 +1051,8 @@ const MoveActionSchema = z.object({
         altitude: n.min(0).optional(),
         /** It's in the middle of a leap, or at its end: a Long Jump, or a High Jump straight up. */
         jump: z.literal(true).optional(),
+        /** The leap is the Jump spell's, and this is so many squares into it. */
+        bound: n.min(1).optional(),
       }),
     )
     .min(1)
@@ -1121,6 +1161,19 @@ export const EncounterActionSchema = z
       spell: z.string(),
       target: z.string(),
       to: z.object({ x: n, y: n, altitude: n.min(0).optional() }).optional(),
+    }),
+    /**
+     * Our addition: a Magic action with what a spell has given it: Flame Blade's attack, Dragon's
+     * Breath, or another form for Alter Self (`word`).
+     */
+    z.object({
+      type: z.literal("wield"),
+      force,
+      id: z.string(),
+      spell: z.string(),
+      targets: z.array(z.string()).optional(),
+      area: z.object({ toward: z.object({ x: n, y: n }).optional() }).optional(),
+      word: z.string().optional(),
     }),
     /** Our addition: an attack on a section of a wall that can be broken (Wall of Stone). */
     z.object({
@@ -1341,6 +1394,9 @@ export const EncounterActionSchema = z
       id: z.string(),
       skill: z.enum(["arcana", "history", "investigation", "nature", "religion"]).optional(),
       dc: n.optional(),
+      /** Our addition: the image it examines (a zone), or whose phantasm of its own. */
+      zone: z.string().optional(),
+      phantasm: z.string().optional(),
     }),
     /**
      * The Influence action: a Charisma (Deception, Intimidation, Performance, Persuasion) or Wisdom

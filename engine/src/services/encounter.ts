@@ -1526,7 +1526,8 @@ function run(
           if (t?.rounds) c.toggle_rounds[a.key] = t.rounds;
         }
       }
-      if (a.type === "damage") noteTaken(c, before, a);
+      if (a.type === "damage")
+        noteTaken(c, before, { ...a, resistances: [...(a.resistances ?? []), ...shadowy] });
       // Cloak of Displacement: "If you take damage, the property ceases to function until the start
       // of your next turn."
       if (dealt > 0 && before.rules.includes("displaced")) c.seen_through = true;
@@ -1615,6 +1616,13 @@ function run(
     const after = encounterCombatant(e, c.id, ctx);
     const instances = a.instances ?? [{ amount: a.amount ?? 0, type: a.damage_type ?? null }];
     const absorbs = c.monster !== null && monsterDef(ctx, c).traits.find((t) => t.absorbs)?.absorbs;
+    // With what only counted for this damage (Shield of Missile Attraction; our addition).
+    const { resistances = [], immunities = [] } = a;
+    const defenses = {
+      ...before.defenses,
+      resistances: [...(before.defenses.resistances ?? []), ...resistances],
+      immunities: [...(before.defenses.immunities ?? []), ...immunities],
+    };
     const takenOf = ({ amount, applied }: ReturnType<typeof adjustDamage>) => ({
       taken: amount,
       defenses: applied,
@@ -1624,7 +1632,7 @@ function run(
       amount: d.amount,
       ...(absorbs && d.type === absorbs
         ? { taken: 0, defenses: [] }
-        : takenOf(adjustDamage(d, before.defenses))),
+        : takenOf(adjustDamage(d, defenses))),
     }));
     rng.note({
       kind: "taken",
@@ -2313,7 +2321,7 @@ function run(
         ...what,
         ends,
         modifier,
-        ...(concentration ? { concentration } : {}),
+        ...(concentration || ends === null ? { concentration } : {}),
         ...(repeat_save ? { repeat_save } : {}),
       });
     }
@@ -3754,8 +3762,11 @@ function run(
           }
         }
       }
-      // Shield of Missile Attraction (our addition).
-      const shot = line?.weapon !== false && line?.kind === "ranged";
+      // Shield of Missile Attraction (our addition). A stat block's attack only has the name of its
+      // weapon, such as "Light Crossbow".
+      const bows = Object.values(ctx.catalog.weapons).filter((w) => w.kind === "ranged");
+      const shot =
+        line?.kind === "ranged" && (line.weapon || bows.some((w) => w.name === line.name));
       const halved = shot && target.rules.includes("missile_resistance");
       const resistances = halved ? { resistances: ["all"] } : {};
       applyTo(t, [{ type: "damage", instances, critical: hit.critical_hit, ...resistances }]);
@@ -5074,6 +5085,7 @@ function run(
           by: c.id,
           on: t.id,
           ends: null,
+          ...(spell.concentration ? {} : { concentration: false }),
           damage: { ...marking },
         });
         notes.push(
@@ -8310,7 +8322,11 @@ function run(
           break;
         }
       }
-      result = castBy(c, cast, caught ?? action.targets ?? [], {
+      // A power of an item with a range of Self is for whoever uses it (our addition).
+      const own =
+        action.power && spell.range === "Self" && spell.mechanics?.targets && !action.area;
+      const aimed = own && !action.targets?.length ? [c.id] : (action.targets ?? []);
+      result = castBy(c, cast, caught ?? aimed, {
         to: action.to,
         dispelled: action.zone,
         careful: protectedIds.length ? protectedIds : undefined,

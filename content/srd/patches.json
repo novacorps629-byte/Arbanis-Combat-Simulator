@@ -238,6 +238,38 @@
     "value": 2
   },
   {
+    "target": "spells/animal-friendship",
+    "op": "set",
+    "path": "mechanics.only_types",
+    "value": [
+      "Beast"
+    ]
+  },
+  {
+    "target": "spells/charm-person",
+    "op": "set",
+    "path": "mechanics.only_types",
+    "value": [
+      "Humanoid"
+    ]
+  },
+  {
+    "target": "spells/dominate-beast",
+    "op": "set",
+    "path": "mechanics.only_types",
+    "value": [
+      "Beast"
+    ]
+  },
+  {
+    "target": "spells/dominate-person",
+    "op": "set",
+    "path": "mechanics.only_types",
+    "value": [
+      "Humanoid"
+    ]
+  },
+  {
     "target": "spells/light",
     "op": "set",
     "path": "mechanics",

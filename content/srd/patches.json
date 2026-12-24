@@ -238,6 +238,112 @@
     "value": 2
   },
   {
+    "target": "monsters/hydra",
+    "op": "set",
+    "path": "multiattack",
+    "value": 5
+  },
+  {
+    "target": "monsters/dryad",
+    "op": "set",
+    "path": "multiattack",
+    "value": 1
+  },
+  {
+    "target": "monsters/mummy-lord",
+    "op": "set",
+    "path": "multiattack",
+    "value": 1
+  },
+  {
+    "target": "monsters/djinni",
+    "op": "set",
+    "path": "actions.1.attack.reach",
+    "value": 5
+  },
+  {
+    "target": "monsters/djinni",
+    "op": "set",
+    "path": "actions.2.attack.range",
+    "value": "120"
+  },
+  {
+    "target": "monsters/eagle",
+    "op": "set",
+    "path": "actions.0.attack.reach",
+    "value": 5
+  },
+  {
+    "target": "monsters/giant-rat",
+    "op": "set",
+    "path": "actions.0.attack.reach",
+    "value": 5
+  },
+  {
+    "target": "monsters/medusa",
+    "op": "remove",
+    "path": "actions.4"
+  },
+  {
+    "target": "monsters/medusa",
+    "op": "append",
+    "path": "bonus_actions",
+    "value": [
+      {
+        "name": "Petrifying Gaze",
+        "text": "_Constitution Saving Throw:_ DC 13, each creature in a 30-foot Cone. If the medusa sees its reflection in the Cone, the medusa must make this save. _First Failure:_ The target has the Restrained condition and repeats the save at the end of its next turn if it is still Restrained, ending the effect on itself on a success. _Second Failure:_ The target has the Petrified condition instead of the Restrained condition.",
+        "recharge": "5–6",
+        "once_per_round": false,
+        "attacks": [],
+        "uses": null,
+        "per_day": null,
+        "casts": null,
+        "attack": null,
+        "save": {
+          "ability": "con",
+          "dc": 13,
+          "damage": [],
+          "on_success": "none",
+          "conditions": [
+            "restrained"
+          ],
+          "area": {
+            "shape": "cone",
+            "size": 30,
+            "width": 5
+          },
+          "range": null
+        },
+        "trigger": null,
+        "aura": null,
+        "save_advantage": null,
+        "pack_tactics": false,
+        "attack_advantage": null,
+        "no_opportunity_attacks": null,
+        "absorbs": null,
+        "no_healing": false,
+        "advantage_aura": null,
+        "regeneration": null
+      }
+    ]
+  },
+  {
+    "target": "monsters/archmage",
+    "op": "append",
+    "path": "condition_immunities",
+    "value": [
+      "charmed"
+    ]
+  },
+  {
+    "target": "monsters/vampire-familiar",
+    "op": "append",
+    "path": "condition_immunities",
+    "value": [
+      "charmed"
+    ]
+  },
+  {
     "target": "spells/light",
     "op": "set",
     "path": "mechanics",

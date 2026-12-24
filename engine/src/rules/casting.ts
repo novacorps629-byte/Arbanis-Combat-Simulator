@@ -109,6 +109,8 @@ export interface CastOptions {
   extraOnHit?: (target: number) => readonly DamagePart[];
   /** Targets (by index) that don't resist: no save, as if it failed (Levitate; our addition). */
   willing?: ReadonlySet<number>;
+  /** It isn't magic, though it does what a spell does: a witch's thrown brew (our addition). */
+  nonmagical?: boolean;
   /** Concentration already goes on for this spell (Spiritual Weapon's later attacks). */
   keeps_concentration?: boolean;
 }
@@ -260,6 +262,7 @@ export function castSpell(
     succeed,
     extraOnHit,
     willing,
+    nonmagical = false,
     keeps_concentration = false,
   }: CastOptions = {},
 ): SpellCastResult {
@@ -604,7 +607,7 @@ export function castSpell(
     const resolved = resolveSave(effect, partsFor(true), targets, rng, decide, potent, {
       careful,
       heightened,
-      magic: true,
+      magic: !nonmagical,
       modesFor: saveModesFor,
       succeed,
       willing,
@@ -648,7 +651,7 @@ export function castSpell(
     const dc = line?.save_dc ?? 0;
     const effect = { ...f.save, dc, conditions: [] };
     const resolved = resolveSave(effect, followParts, [...targets, ...nearby], rng, decide, false, {
-      magic: true,
+      magic: !nonmagical,
     });
     follow_up = { ability: f.save.ability, dc, damage: resolved.damage, targets: resolved.targets };
   }

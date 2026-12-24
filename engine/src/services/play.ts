@@ -1071,7 +1071,12 @@ export function applyAction(
       s.spell_slots_spent = [];
       s.spell_slots_created = []; // "Any spell slot you create … vanishes when you finish a Long Rest"
       s.pact_slots_spent = 0;
+      const before = s.uses_spent;
       s.uses_spent = {};
+      for (const u of sheet.limited_uses) {
+        const left = Math.max(0, (before[u.key] ?? 0) - (u.long_rest_regain ?? Infinity));
+        if (left) s.uses_spent[u.key] = left;
+      }
       if (s.exhaustion > 0) {
         s.exhaustion -= 1;
         notes.push(message("rest.exhaustion", { level: s.exhaustion }));

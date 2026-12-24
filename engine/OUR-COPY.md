@@ -283,6 +283,15 @@ These are in `src/services/encounter.ts`, `src/models/encounter.ts` and `src/rul
 
 These are in `src/services/encounter.ts`, `src/rules/casting.ts`, `src/rules/sheet.ts`, `src/models/` and `content/srd-5.2.1/classes/cleric.yaml`. `schemas/` and the bundled content are regenerated. The tests are in `test/rules/p07-corrections.rules.js`, outside the engine.
 
+### Corrections after the review of P08 (2026-12-24)
+
+- A monster's or summoned creature's attack can say `spell_attack`, as Crann's Ill-Wishing does. It can't be an Opportunity Attack, which is made with a weapon or an Unarmed Strike (p. 185).
+- Magic Resistance doesn't help against a thrown brew. It is for spells and other magical effects (p. 185 says what counts as magical), and nothing in the witch's rules calls a brew magical: `nonmagical` in `castSpell`.
+- A limited use can come back only in part on a Long Rest: `long_rest_regain`. A Seer gains 2 charm charges, with a cap of 3.
+- The size of a list that grows with the class can add an ability modifier: `count_ability` in `scaling`. A witch prepares her Wisdom modifier plus her witch level (at least 1).
+
+These are in `src/services/encounter.ts`, `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/sheet.ts`, `src/rules/build-resolution.ts`, `src/services/play.ts` and `src/models/content.ts`. `schemas/` is regenerated. The tests are in `test/rules/p08-corrections.rules.js`, outside the engine.
+
 ## Problems found in the engine, not fixed
 
 - Shield isn't offered against Magic Missile. No enemy in stage 1 casts it.

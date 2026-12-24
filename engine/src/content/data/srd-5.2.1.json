@@ -544,7 +544,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": 1
+                            "short_rest_regain": 1,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -750,6 +751,7 @@
                                     4,
                                     4
                                 ],
+                                "count_ability": null,
                                 "max_spell_level": null
                             },
                             "swap": null,
@@ -1295,7 +1297,8 @@
                                 "min": 0
                             },
                             "recharge": "short",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -1451,7 +1454,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -2276,7 +2280,8 @@
                                 "min": 1
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -2749,7 +2754,8 @@
                                 "min": 1
                             },
                             "recharge": "short",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -4400,6 +4406,7 @@
                                     21,
                                     22
                                 ],
+                                "count_ability": null,
                                 "max_spell_level": [
                                     1,
                                     1,
@@ -4462,7 +4469,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": 1
+                            "short_rest_regain": 1,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -5158,7 +5166,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -6048,6 +6057,7 @@
                                     21,
                                     22
                                 ],
+                                "count_ability": null,
                                 "max_spell_level": [
                                     1,
                                     1,
@@ -6110,7 +6120,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": 1
+                            "short_rest_regain": 1,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -7430,7 +7441,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": 1
+                            "short_rest_regain": 1,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -7565,6 +7577,7 @@
                                     6,
                                     6
                                 ],
+                                "count_ability": null,
                                 "max_spell_level": null
                             },
                             "swap": null,
@@ -7606,7 +7619,8 @@
                                 "min": 0
                             },
                             "recharge": "short",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -8000,7 +8014,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -8167,7 +8182,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -8344,7 +8360,8 @@
                                 "min": 0
                             },
                             "recharge": "short",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         },
                         {
                             "id": "indomitable",
@@ -8358,7 +8375,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -8944,7 +8962,8 @@
                                 "min": 0
                             },
                             "recharge": "short",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         },
                         {
                             "id": "uncanny-metabolism",
@@ -8958,7 +8977,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -10890,7 +10910,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -11028,6 +11049,7 @@
                                     15,
                                     15
                                 ],
+                                "count_ability": null,
                                 "max_spell_level": [
                                     1,
                                     1,
@@ -11119,7 +11141,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -11341,7 +11364,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": 1
+                            "short_rest_regain": 1,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -12382,7 +12406,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -12456,6 +12481,7 @@
                                     15,
                                     15
                                 ],
+                                "count_ability": null,
                                 "max_spell_level": [
                                     1,
                                     1,
@@ -14950,7 +14976,8 @@
                                 "min": 0
                             },
                             "recharge": "short",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -15284,7 +15311,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -15455,7 +15483,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -17473,7 +17502,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -18143,7 +18173,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -18318,7 +18349,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -18520,7 +18552,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -18627,7 +18660,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -18824,7 +18858,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -19416,7 +19451,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -19490,6 +19526,7 @@
                                     5,
                                     5
                                 ],
+                                "count_ability": null,
                                 "max_spell_level": null
                             },
                             "swap": null,
@@ -19570,6 +19607,7 @@
                                     24,
                                     25
                                 ],
+                                "count_ability": null,
                                 "max_spell_level": [
                                     1,
                                     1,
@@ -21158,7 +21196,8 @@
                             "min": 0
                         },
                         "recharge": "long",
-                        "short_rest_regain": null
+                        "short_rest_regain": null,
+                        "long_rest_regain": null
                     }
                 ],
                 "on_long_rest": [],
@@ -21676,7 +21715,8 @@
                             "min": 0
                         },
                         "recharge": "long",
-                        "short_rest_regain": null
+                        "short_rest_regain": null,
+                        "long_rest_regain": null
                     }
                 ],
                 "on_long_rest": [],
@@ -21893,7 +21933,8 @@
                                                             "min": 0
                                                         },
                                                         "recharge": "long",
-                                                        "short_rest_regain": null
+                                                        "short_rest_regain": null,
+                                                        "long_rest_regain": null
                                                     }
                                                 ],
                                                 "on_long_rest": [],
@@ -21946,7 +21987,8 @@
                                                             "min": 0
                                                         },
                                                         "recharge": "long",
-                                                        "short_rest_regain": null
+                                                        "short_rest_regain": null,
+                                                        "long_rest_regain": null
                                                     }
                                                 ],
                                                 "on_long_rest": [],
@@ -22040,7 +22082,8 @@
                                                             "min": 0
                                                         },
                                                         "recharge": "long",
-                                                        "short_rest_regain": null
+                                                        "short_rest_regain": null,
+                                                        "long_rest_regain": null
                                                     }
                                                 ],
                                                 "on_long_rest": [],
@@ -22093,7 +22136,8 @@
                                                             "min": 0
                                                         },
                                                         "recharge": "long",
-                                                        "short_rest_regain": null
+                                                        "short_rest_regain": null,
+                                                        "long_rest_regain": null
                                                     }
                                                 ],
                                                 "on_long_rest": [],
@@ -22195,7 +22239,8 @@
                                                             "min": 0
                                                         },
                                                         "recharge": "long",
-                                                        "short_rest_regain": null
+                                                        "short_rest_regain": null,
+                                                        "long_rest_regain": null
                                                     }
                                                 ],
                                                 "on_long_rest": [],
@@ -22248,7 +22293,8 @@
                                                             "min": 0
                                                         },
                                                         "recharge": "long",
-                                                        "short_rest_regain": null
+                                                        "short_rest_regain": null,
+                                                        "long_rest_regain": null
                                                     }
                                                 ],
                                                 "on_long_rest": [],
@@ -22607,7 +22653,8 @@
                             "min": 0
                         },
                         "recharge": "long",
-                        "short_rest_regain": null
+                        "short_rest_regain": null,
+                        "long_rest_regain": null
                     }
                 ],
                 "on_long_rest": [],
@@ -23225,7 +23272,8 @@
                             "min": 0
                         },
                         "recharge": "short",
-                        "short_rest_regain": null
+                        "short_rest_regain": null,
+                        "long_rest_regain": null
                     },
                     {
                         "id": "relentless-endurance",
@@ -23239,7 +23287,8 @@
                             "min": 0
                         },
                         "recharge": "long",
-                        "short_rest_regain": null
+                        "short_rest_regain": null,
+                        "long_rest_regain": null
                     }
                 ],
                 "on_long_rest": [],
@@ -23537,7 +23586,8 @@
                                                             "min": 0
                                                         },
                                                         "recharge": "long",
-                                                        "short_rest_regain": null
+                                                        "short_rest_regain": null,
+                                                        "long_rest_regain": null
                                                     }
                                                 ],
                                                 "on_long_rest": [],
@@ -23590,7 +23640,8 @@
                                                             "min": 0
                                                         },
                                                         "recharge": "long",
-                                                        "short_rest_regain": null
+                                                        "short_rest_regain": null,
+                                                        "long_rest_regain": null
                                                     }
                                                 ],
                                                 "on_long_rest": [],
@@ -23686,7 +23737,8 @@
                                                             "min": 0
                                                         },
                                                         "recharge": "long",
-                                                        "short_rest_regain": null
+                                                        "short_rest_regain": null,
+                                                        "long_rest_regain": null
                                                     }
                                                 ],
                                                 "on_long_rest": [],
@@ -23739,7 +23791,8 @@
                                                             "min": 0
                                                         },
                                                         "recharge": "long",
-                                                        "short_rest_regain": null
+                                                        "short_rest_regain": null,
+                                                        "long_rest_regain": null
                                                     }
                                                 ],
                                                 "on_long_rest": [],
@@ -23835,7 +23888,8 @@
                                                             "min": 0
                                                         },
                                                         "recharge": "long",
-                                                        "short_rest_regain": null
+                                                        "short_rest_regain": null,
+                                                        "long_rest_regain": null
                                                     }
                                                 ],
                                                 "on_long_rest": [],
@@ -23888,7 +23942,8 @@
                                                             "min": 0
                                                         },
                                                         "recharge": "long",
-                                                        "short_rest_regain": null
+                                                        "short_rest_regain": null,
+                                                        "long_rest_regain": null
                                                     }
                                                 ],
                                                 "on_long_rest": [],
@@ -24829,7 +24884,8 @@
                             "min": 0
                         },
                         "recharge": "long",
-                        "short_rest_regain": null
+                        "short_rest_regain": null,
+                        "long_rest_regain": null
                     }
                 ],
                 "on_long_rest": [],
@@ -25854,7 +25910,8 @@
                             "min": 0
                         },
                         "recharge": "short",
-                        "short_rest_regain": null
+                        "short_rest_regain": null,
+                        "long_rest_regain": null
                     }
                 ],
                 "on_long_rest": [],
@@ -40358,7 +40415,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -41834,7 +41892,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -42266,7 +42325,8 @@
                                 "min": 1
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -43993,7 +44053,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -44260,7 +44321,8 @@
                                 "min": 1
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -44860,7 +44922,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],

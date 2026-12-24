@@ -13,7 +13,8 @@
           "max": {
             "value": 3
           },
-          "recharge": "long"
+          "recharge": "long",
+          "long_rest_regain": 2
         },
         {
           "id": "marked-fate",

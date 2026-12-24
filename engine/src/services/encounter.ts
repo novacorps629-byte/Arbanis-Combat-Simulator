@@ -4367,6 +4367,7 @@ function run(
         redirect,
         saveModesFor,
         succeed,
+        nonmagical: brew !== undefined,
         // Hunter's Mark, Hex: "whenever you hit it with an attack roll".
         extraOnHit: (index) =>
           e.marks.flatMap((x) =>
@@ -6911,6 +6912,8 @@ function run(
         if (action.opportunity) {
           if (line && line.kind !== "melee")
             fail(message("refusal.opportunity_attack_melee_attack"));
+          // "one melee attack with a weapon or an Unarmed Strike" (p. 185).
+          if (line?.spell_attack) fail(message("refusal.opportunity_attack_no_spell"));
           if (
             e.marks.some(
               (m) =>

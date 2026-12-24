@@ -42,6 +42,7 @@ import {
 } from "../models/content";
 import type { Message } from "../models/messages";
 import { finalScores } from "./ability-scores";
+import { abilityModifier } from "./dice";
 import { message } from "./messages";
 import { isWeaponProficient } from "./weapons";
 
@@ -232,7 +233,9 @@ export class Resolution {
   countOf(choice: ActiveChoice): number {
     const byLevel = choice.definition.scaling?.count;
     if (!byLevel) return choice.definition.count;
-    return byLevel[this.currentClassLevel(choice) - 1] ?? choice.definition.count;
+    const count = byLevel[this.currentClassLevel(choice) - 1] ?? choice.definition.count;
+    const ability = choice.definition.scaling?.count_ability;
+    return ability ? Math.max(1, count + abilityModifier(this.abilityScores()[ability])) : count;
   }
 
   /** The highest spell level a spell choice allows right now. */

@@ -105,6 +105,8 @@ export interface CastOptions {
   saveModesFor?: (target: number) => readonly ModeReason[];
   /** Targets (by index) that succeed on the save without a roll, and why (Sleep: Trance). */
   succeed?: ReadonlyMap<number, string>;
+  /** Targets (by index) that don't resist: no save, as if it failed (Levitate; our addition). */
+  willing?: ReadonlySet<number>;
   /** Concentration already goes on for this spell (Spiritual Weapon's later attacks). */
   keeps_concentration?: boolean;
 }
@@ -137,6 +139,8 @@ export interface SpellTargetResult {
   readonly name: string;
   readonly attack: SpellAttackRoll | null;
   readonly save: SaveResult | null;
+  /** It let the spell work without a save (our addition). */
+  readonly willing?: boolean;
   /** Damage the target takes, before its own defenses. */
   readonly instances: readonly DamageInstance[];
   readonly critical: boolean;
@@ -252,6 +256,7 @@ export function castSpell(
     condition,
     saveModesFor,
     succeed,
+    willing,
     keeps_concentration = false,
   }: CastOptions = {},
 ): SpellCastResult {
@@ -489,10 +494,11 @@ export function castSpell(
       const shot = shots.get(index) ?? 0;
       shots.set(index, shot + 1);
       // Conditions change the roll like a weapon attack's; a melee spell attack is within 5 ft.
+      const near = () => within_5ft?.[index] ?? m.attack === "melee";
       const effective = attackMode(caster, target, {
         spell: true,
         mode,
-        within_5ft: within_5ft?.[index] ?? m.attack === "melee",
+        within_5ft: near(),
         modes: [
           ...(m.attack === "ranged" ? modes : []),
           ...(modesFor?.(index, shot) ?? []),
@@ -535,10 +541,14 @@ export function castSpell(
       }
       const lands = () => roll.d20 === 20 || (!critical_miss && total >= target.armor_class);
       let hit = lands();
+      let { critical_on_hit } = effective;
       const instead = hit ? redirect?.(index, total) : null;
       if (instead != null) {
         index = instead;
         target = targets[index] as Combatant;
+        // The ally is the target now, so its own conditions say whether a hit is a Critical Hit.
+        const now = attackMode(caster, target, { spell: true, within_5ft: near() });
+        ({ critical_on_hit } = now);
         hit = lands();
       }
       const reroll = hit
@@ -557,7 +567,7 @@ export function castSpell(
         target = { ...target, armor_class: target.armor_class + parry.bonus };
         hit = lands();
       }
-      const critical_hit = roll.d20 === 20 || (hit && effective.critical_on_hit);
+      const critical_hit = roll.d20 === 20 || (hit && critical_on_hit);
       const { reasons, reason_messages } = effective;
       const attack = {
         ...{ roll, total, hit, critical_hit, critical_miss },
@@ -593,6 +603,7 @@ export function castSpell(
       magic: true,
       modesFor: saveModesFor,
       succeed,
+      willing,
     });
     shared = resolved.damage;
     // Faerie Fire: "Each creature in the Cube is also outlined if it fails".
@@ -815,9 +826,11 @@ function resolveSave(
     magic?: boolean;
     modesFor?: CastOptions["saveModesFor"];
     succeed?: CastOptions["succeed"];
+    willing?: CastOptions["willing"];
   } = {},
 ): { damage: RolledDamage | null; targets: SpellTargetResult[] } {
-  const saves = targets.map((t, i): SaveResult => {
+  const saves = targets.map((t, i): SaveResult | null => {
+    if (metamagic.willing?.has(i)) return null;
     // Careful Spell: "A chosen creature automatically succeeds on its saving throw".
     const automatic =
       metamagic.succeed?.get(i) ?? (metamagic.careful?.includes(i) ? "Careful Spell" : null);
@@ -858,6 +871,10 @@ function resolveSave(
   });
   const damage = parts.length && targets.length ? rollDamage(parts, { rng }) : null;
   const results = targets.map((target, i) => {
+    if (metamagic.willing?.has(i)) {
+      const conditions = [...effect.conditions];
+      return { ...targetResult(i, target, { conditions }), willing: true };
+    }
     const save = saves[i] as SaveResult;
     let instances = damage ? toInstances(damage) : [];
     const half = () => instances.map((d) => ({ ...d, amount: Math.floor(d.amount / 2) }));

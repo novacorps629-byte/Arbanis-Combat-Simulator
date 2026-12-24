@@ -77,7 +77,12 @@ export function lookAt(view, who, profile) {
   for (const x of creatures) if (x.space) x.near = distance(grid, me.space, x.space);
   const foes = creatures.filter((x) => !x.friend && x.space);
   const friends = creatures.filter((x) => x.friend);
-  return { view, round: view.round, grid, profile, me, foes, friends, standing: foes.filter((x) => !x.down) };
+  // Friends who died, for a spell that brings them back.
+  const fallen = view.creatures.filter((x) => x.dead && x.own && x.id !== who && x.at).map((x) => {
+    const space = { position: parseSquare(x.at), size: x.size, altitude: 0 };
+    return { ...x, max: x.max, left: 0, down: true, power: ownPower(x), friend: true, space, near: distance(grid, me.space, space) };
+  });
+  return { view, round: view.round, grid, profile, me, foes, friends, fallen, standing: foes.filter((x) => !x.down) };
 }
 
 // --- chances --------------------------------------------------------------------------------------
@@ -115,7 +120,7 @@ export function modeOf(scene, target, feet, { melee, normal, threatened, ally, t
   if (me.attackAdvantage === 'bloodied_melee' && me.bloodied && melee) up++;
   if (me.attackAdvantage === 'target_damaged' && target.damage > 0) up++;
   if (has(me, ...HINDERED)) down++;
-  if (target.dodging || has(target, 'invisible') || target.seen === false) down++;
+  if ((target.dodging && !has(me, 'invisible')) || has(target, 'invisible') || target.seen === false) down++;
   if (!melee && (threatened || feet > normal)) down++;
   if (tooHeavy) down++;
   return up && down ? 0 : up ? 1 : down ? -1 : 0;
@@ -170,7 +175,7 @@ export function wanted(scene, x) {
 const HOLDS = {
   paralyzed: 1.5, stunned: 1.2, unconscious: 1.3, petrified: 1, incapacitated: 1, restrained: 0.45,
   blinded: 0.5, frightened: 0.4, poisoned: 0.35, charmed: 0.3, prone: 0.25, grappled: 0.15, deafened: 0,
-  'evil-eye': 0.35, 'heavy-limbs': 0.25,
+  'evil-eye': 0.35, 'heavy-limbs': 0.25, aloft: 0.6,
 };
 
 function conditionWorth(target, conditions, chance) {
@@ -200,6 +205,10 @@ function modifierWorth(target, modifiers, danger, foes = []) {
       else sum += (target.friend ? shift : -shift) * 1.6 * worth(target) * lasts;
     }
     if (rolls.includes('save')) sum += (target.friend ? shift : -shift) * 0.4 * worth(target) * lasts;
+    // Haste is one more attack a turn, and Slow leaves an enemy one, without its Reactions.
+    if (m.extra_action && target.friend) sum += (0.8 / Math.max(1, target.attacksPerAction)) * worth(target) - 0.5 * target.power;
+    if (m.one_attack && !target.friend) sum += (target.power >= 7 ? 0.4 : 0.1) * worth(target);
+    if (m.speed_times < 1 && !target.friend) sum += 0.1 * worth(target);
     if (m.ac) sum += ((target.friend ? m.ac : -m.ac) / 20) * 1.6 * danger * lasts;
   }
   return sum;
@@ -233,6 +242,14 @@ export function getsThrough(scene, { damage: { types } }, target) {
 /** Average damage of one hit or one failed save. */
 const full = ({ dice, flat }) => dice + flat;
 
+/** What ending spells is worth: those the other side cast count for it, and one's own against it. */
+function dispelWorth({ me }, { dispels, level }, counts) {
+  return dispels.reduce((sum, spell) => {
+    const chance = spell.level <= level ? 1 : Math.max(0.05, (15 - spell.level) / 20);
+    return sum + (counts(spell.side) ? 1 : spell.side === me.side ? -1 : 0) * chance * 4 * (spell.level + 1);
+  }, 0);
+}
+
 /**
  * What one use is worth against one target, before its price and before the profile's rules.
  * @param {object} does from effectOf (src/rules/effects.js)
@@ -257,6 +274,15 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
       const worst = Math.max(0, ...does.removes.filter((id) => has(target, id)).map((id) => HOLDS[id] ?? 0));
       sum += care * worst * 1.5 * Math.max(target.power, 4);
     }
+    if (does.revives && target.dead) sum += care * 0.9 * Math.max(target.power, 4) * TURNS;
+    if ((does.wards || does.hides) && !target.down) {
+      // Worth more to whoever is likely to fall soon.
+      const guard = (target === me ? priorities.survive : priorities.protect * (0.5 + teamwork)) / 3;
+      const risk = Math.min(1, dangerAt(scene, target, target.space) / Math.max(1, target.left));
+      if (does.wards && !target.warded) sum += guard * 0.5 * risk * worth({ power: Math.max(target.power, 4) });
+      if (does.hides && !has(target, 'invisible')) sum += guard * 0.3 * risk * worth({ power: Math.max(target.power, 4) });
+    }
+    if (does.dispels) sum += dispelWorth(scene, does, (side) => side !== me.side) * (0.5 + teamwork);
     if (does.weaponBonus && !target.down) {
       const { damage = 0 } = bestWeapon(target) ?? {};
       sum += (priorities.kill / 3) * does.weaponBonus * (0.05 * damage + 0.6) * (damage ? target.attacksPerAction * TURNS : 0);
@@ -268,6 +294,7 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
     }
     return sum;
   }
+  if (does.dispels) return dispelWorth(scene, does, (side) => side === target.side);
   if (target.down) return shareLost(full(does.damage), 5, 5) * 2;
 
   if (looksImmune(scene, does, target)) return 0;

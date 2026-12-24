@@ -18,15 +18,23 @@ const SETTINGS = {
   // D41: a creature told to "Drop" by Command has empty hands until its next turn, when it picks
   // weapons up as hands.js says. 'at_once' leaves only the end of its turn.
   'command.drop': { value: 'next_turn', isRight: (value) => ['next_turn', 'at_once'].includes(value) },
-  // Q39: how near someone must be to stabilize a dying creature with the Help action.
+  // D65: how near someone must be to stabilize a dying creature with the Help action.
   'firstAid.feet': { value: 5, isRight: (value) => Number.isInteger(value) && value >= 5 },
   // D59: a stat block's creature that readies an attack makes all of its Multiattack, or 'one' attack.
   'ready.attacks': { value: 'multiattack', isRight: (value) => ['multiattack', 'one'].includes(value) },
   // D58: the first weapon a character uses in a fight was in its hands already, or its hands are
   // 'empty' and it has to draw one.
   'hands.start': { value: 'first_weapon', isRight: (value) => ['first_weapon', 'empty'].includes(value) },
+  // Q42: Frightened counts while the source of fear is 'seen', or in a 'line' that nothing blocks.
+  'frightened.sight': { value: 'seen', isRight: (value) => ['seen', 'line'].includes(value) },
+  // Q41: whether Blinded still changes the attack rolls of and against someone with Blindsight.
+  'blindsight.blinded': { value: 'counts', isRight: (value) => ['counts', 'ignores_blinded'].includes(value) },
   // D22: a witch's familiar acts right after her, or on its own Initiative.
   'familiar.initiative': { value: 'after_witch', isRight: (value) => ['after_witch', 'own'].includes(value) },
+  // Q46: whether someone who could cast Counterspell knows which spell it would stop.
+  'counterspell.knows': { value: 'unknown', isRight: (value) => ['unknown', 'known'].includes(value) },
+  // Q47: whether Dispel Magic ends a spell on its target alone, or on everyone it is on.
+  'dispel.ends': { value: 'target', isRight: (value) => ['target', 'everywhere'].includes(value) },
   // D38: whether the tactics can tell roughly how dangerous an enemy is by looking at it.
   'tactics.looks': { value: 'rough', isRight: (value) => ['rough', 'nothing'].includes(value) },
   // D9: a run of at most this many fights looks ahead, and a larger one uses the fast tactics.

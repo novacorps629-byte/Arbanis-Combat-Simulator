@@ -831,13 +831,15 @@ export function computeSheet(
       ]),
     ],
     condition_immunities: [
-      ...new Set(
-        [...res.sources, ...itemSources].flatMap((src) =>
+      ...new Set([
+        ...[...res.sources, ...itemSources].flatMap((src) =>
           src.grants.condition_immunities
             .filter((x) => x.while_active.every((id) => activeToggles.has(id)))
             .map((x) => x.condition),
         ),
-      ),
+        // Petrified: "You have Immunity to the Poisoned condition" (SRD p. 186).
+        ...(play?.conditions.has("petrified") ? ["poisoned"] : []),
+      ]),
     ],
     advantages: [...res.sources, ...itemSources].flatMap((src) =>
       src.grants.advantages.flatMap((grant) => {

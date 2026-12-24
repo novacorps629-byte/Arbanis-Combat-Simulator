@@ -12,5 +12,9 @@ const find = (state, id) => state.encounter.combatants.find((c) => c.id === id);
 export const canSee = (state, viewer, target) =>
   engine.canSee(state.encounter, context(state), find(state, viewer), find(state, target));
 
+/** Whether a creature is Charmed by another, which it then can't attack (page 178). */
+export const isCharmedBy = (state, who, charmer) =>
+  state.encounter.effects.some((x) => x.condition === 'charmed' && x.target === who && x.source === charmer);
+
 /** Whether a creature could take a Reaction now: it has one left, and isn't Incapacitated or dead. */
 export const canReact = (state, id) => engine.canReact(state.encounter, context(state), id);

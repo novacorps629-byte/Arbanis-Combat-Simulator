@@ -153,6 +153,22 @@ test('Radiant damage leaves no Undead Fortitude save', () => {
   assert.equal(isOver(state).winner, 'left');
 });
 
+test('D31: any Radiant damage in a hit stops Undead Fortitude, whatever else is in it', () => {
+  const saves = (type) => {
+    const holy = structuredClone(content.catalog.monsters.berserker);
+    holy.actions[0].attack.damage.push({ average: 1, dice: null, bonus: 1, type });
+    const from = { ...content, catalog: { ...content.catalog, monsters: { ...content.catalog.monsters, berserker: holy } } };
+    const start = onTurnOf(fight(['berserker C3'], ['zombie D3'], { from }), 'berserker', () => {}, from);
+    const state = changed(start, (copy, get) => {
+      get('zombie').hp = 1;
+      copy.rng.fight = withDice(boss(), [20, 12]).rng.fight;
+    }, from);
+    return only(strike(state, 'Greataxe', 'zombie').events, 'save').length;
+  };
+  assert.equal(saves('fire'), 1);
+  assert.equal(saves('radiant'), 0);
+});
+
 // --- damage, dropping to 0 and dying ----------------------------------------------------------------
 
 test('Temporary Hit Points go first, and Resistance halves before that, rounded down (pp. 17-18)', () => {
@@ -297,7 +313,7 @@ test('D17: a fight that is still going after the last round is a draw', () => {
 const attacksOf = (state) =>
   [...new Set(legalOptions(state).filter((o) => o.kind === 'attack').map((o) => o.action.attack ?? o.action.option))].sort();
 
-test('Multiattack: a Bandit Captain mixes its weapons, and a Veteran keeps to one (Q23)', () => {
+test('Multiattack: a Bandit Captain mixes its weapons, and a Veteran keeps to one (D32)', () => {
   const captain = onTurnOf(fight(['bandit-captain C3'], ['berserker D3']), 'bandit-captain');
   assert.deepEqual(attacksOf(captain), ['Pistol', 'Scimitar', 'grapple', 'shove']);
   const second = strike(captain, 'Scimitar', 'berserker').state;

@@ -11,7 +11,7 @@ const SETTINGS = {
   'limits.maxRounds': { value: 30, isRight: (value) => Number.isInteger(value) && value > 0 },
   // D15: whether anyone may attack a creature at 0 Hit Points.
   attackDowned: { value: false, isRight: yesNo },
-  // Q23: "two Greatsword or Heavy Crossbow attacks" means the same weapon twice, or a mix.
+  // D32: "two Greatsword or Heavy Crossbow attacks" means the same weapon twice, or a mix.
   'multiattack.either': { value: 'same', isRight: (value) => ['same', 'mixed'].includes(value) },
 };
 

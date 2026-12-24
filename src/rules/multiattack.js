@@ -15,7 +15,7 @@ const repeat = (count, names) => Array.from({ length: count }, () => names);
  * @param {string} text
  * @param {string[]} known the names of the creature's attacks
  * @param {'same'|'mixed'} either what "two Greatsword or Heavy Crossbow attacks" means: both with
- *   the same weapon, or each with either (Q23)
+ *   the same weapon, or each with either (D32)
  * @returns {string[][][] | null} the ways to do it. Each is a list of attacks, and each attack is
  *   the names it can be made with. Null when the text can't be read.
  */

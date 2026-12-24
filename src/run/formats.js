@@ -113,6 +113,9 @@ const square = simple(
   (v) => typeof v === 'string' && squareAt(v) !== null,
   'a square, such as "C7"',
 );
+const squaresOrAll = (value, name, problems) => {
+  if (value !== 'all') listOf(square)(value, name, problems);
+};
 const inside = ({ x, y }, [width, height]) => x >= 0 && y >= 0 && x < width && y < height;
 
 // --- maps -----------------------------------------------------------------------------------
@@ -144,6 +147,10 @@ const mapFormat = group(
       raised: table(square, number({ min: 1, max: 1000 })),
       obscured: table(square, oneOf('light', 'heavy')),
       cover: table(square, oneOf('half', 'three-quarters', 'total')),
+      // Living trees, and ground where plants grow: "all" for the whole map. They change nothing by
+      // themselves. Tree Stride, Plant Growth and Speak with Plants look for them.
+      trees: listOf(square),
+      plants: squaresOrAll,
     }),
     // "tall" marks what nobody can fly over, such as a tree or a window (D35).
     walls: listOf(group({ ...line, blocks: listOf(oneOf('move', 'sight'), { min: 1 }) }, { tall: yesNo })),
@@ -169,13 +176,15 @@ export function checkMap(map) {
   const [width, height] = map.size;
   const squares = map.squares ?? {};
   for (const kind in squares) {
+    if (squares[kind] === 'all') continue;
     const names = Array.isArray(squares[kind]) ? squares[kind] : Object.keys(squares[kind]);
     names.forEach((name, i) => {
       if (!inside(squareAt(name), map.size)) {
         problems.push(`${name} in "${kind}" is off the map, which is ${width} by ${height} squares.`);
       }
       if (names.indexOf(name) !== i) problems.push(`${name} is listed twice in "${kind}".`);
-      if (kind !== 'wall' && squares.wall?.includes(name)) {
+      // A tree can fill its square, so that it is a wall too.
+      if (!['wall', 'trees', 'plants'].includes(kind) && squares.wall?.includes(name)) {
         problems.push(`${name} is both a wall and in "${kind}". Nobody can be inside a wall.`);
       }
     });

@@ -17,7 +17,7 @@ import * as engine from '../../engine/dist/index.js';
 import { findWays } from '../core/path.js';
 import { spaceForSize, squareName } from '../core/grid.js';
 import { addReaction, addTask, ask, doNext, wouldAsk } from './moments.js';
-import { around, context, engineCheck, follow, isDown, memberOf, monsterOf, RefusedOption, viewOf } from './fight.js';
+import { around, blockOf, context, engineCheck, follow, isDown, memberOf, monsterOf, RefusedOption, viewOf } from './fight.js';
 import { canReact, canSee, isCharmedBy } from './senses.js';
 import { holdsWeapon } from './hands.js';
 
@@ -60,7 +60,7 @@ export function reachOf(state, id) {
 function provokes(state, id, flies) {
   const c = memberOf(state, id);
   if (c.disengaged) return false;
-  const traits = c.monster === null ? [] : monsterOf(state, c).traits;
+  const traits = blockOf(state, c)?.traits ?? [];
   return !traits.some(({ no_opportunity_attacks: never }) => never === 'always' || (never === 'flying' && flies));
 }
 
@@ -384,7 +384,9 @@ export function quickActions(state, id) {
     : traitsOf(state.characters[character], catalog)
       .map(({ text }) => /one of the following actions as a Bonus Action: ([\w, ]+)\./.exec(text)?.[1]);
   const named = texts.filter(Boolean).join(' ').toLowerCase();
-  return QUICK.filter((type) => new RegExp(`\\b${type}\\b`).test(named));
+  // Conjure Woodland Beings: "you can take the Disengage action as a Bonus Action" (page 118).
+  const spells = state.encounter.zones.filter(({ by }) => by === id).flatMap(({ spell }) => catalog.spells[spell]?.mechanics?.quick ?? []);
+  return QUICK.filter((type) => spells.includes(type) || new RegExp(`\\b${type}\\b`).test(named));
 }
 
 const traitsOf = ({ build, state }, catalog) => engine.computePlaySheet(build, state, catalog).traits;

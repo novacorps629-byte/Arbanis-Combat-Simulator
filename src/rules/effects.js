@@ -126,7 +126,7 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via }) {
   if (!works) return null;
   // "Choose a Humanoid that you can see within range."
   const only = /^(?:Choose|You attempt to \w+) (?:a|one) (Humanoid|Beast|Undead|Construct)\b/.exec(spell.description)?.[1];
-  const feet = Number(/^(\d+)/.exec(spell.range)?.[1]) || (spell.range === 'Touch' ? 5 : 0);
+  const feet = m.again?.around ?? (Number(/^(\d+)/.exec(spell.range)?.[1]) || (spell.range === 'Touch' ? 5 : 0));
   return {
     roll: m.attack ? 'attack' : m.save ? 'save' : 'none',
     ...(m.attack ? { bonus: casting.attack_bonus ?? 0, critical: 20, melee: m.attack === 'melee', ...(potent ? { onMiss: (damage.dice + damage.flat) / 2 } : {}) } : {}),

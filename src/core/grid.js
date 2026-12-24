@@ -71,6 +71,9 @@ export const outline = ({ x, y }) => [
   { from: { x, y: y + 1 }, to: { x, y }, edge: true },
 ];
 
+const everySquare = (width, height) =>
+  Array.from({ length: width * height }, (_, i) => key(i % width, Math.floor(i / width)));
+
 /**
  * Reads a map in the Build Plan's format. The result never changes: when a door opens or smoke
  * appears, make a new one.
@@ -129,6 +132,9 @@ export function createGrid(map, { doors = {}, clouds = [], settings = {} } = {})
     ...walls.filter((w) => blocks(w, 'move') && blocks(w, 'sight')),
     ...(squares.wall ?? []).flatMap((name) => outline(inside(name))),
   ];
+  // A tree is a plant too.
+  const trees = listed(squares.trees);
+  const plants = new Set([...trees, ...(squares.plants === 'all' ? everySquare(width, height) : listed(squares.plants))]);
   const curtains = walls.filter((w) => !blocks(w, 'move') && blocks(w, 'sight'));
 
   const grid = {
@@ -140,6 +146,8 @@ export function createGrid(map, { doors = {}, clouds = [], settings = {} } = {})
     water: listed(squares.water),
     raised,
     cover: byKey(Object.entries(squares.cover ?? {})),
+    trees,
+    plants,
     moveWalls: walls.filter((w) => blocks(w, 'move')),
     /** Walls nothing gets past: Total Cover. */
     solidWalls,
@@ -328,16 +336,17 @@ export const drop = (grid, from, to, size = 1) => Math.max(0, heightAt(grid, fro
  * A square with an `altitude` is that many feet above its ground, and only a flyer can be there.
  * @param {object} [mover]
  * @param {boolean} [mover.difficult] something besides the map makes it Difficult Terrain
+ * @param {Set<string>} [mover.clear] squares that a spell has made easy to cross
  * @param {number} [mover.times] feet paid for each foot, when an effect sets it higher
  * @param {boolean} [mover.climbs] it uses a Climb Speed
  * @param {boolean} [mover.flies] it is flying. Rough ground doesn't slow it while it's above it
  * @param {boolean} [mover.swims] it uses a Swim Speed
  * @param {boolean} [mover.crawls] it is Prone
  */
-export function stepCost(grid, from, to, size = 1, { difficult = false, times = 1, climbs = false, flies = false, swims = false, crawls = false } = {}) {
+export function stepCost(grid, from, to, size = 1, { difficult = false, clear, times = 1, climbs = false, flies = false, swims = false, crawls = false } = {}) {
   const old = new Set(from.altitude ? [] : spaceSquares({ position: from, size }).map(({ x, y }) => key(x, y)));
   const rough = difficult || (!to.altitude && spaceSquares({ position: to, size })
-    .some(({ x, y }) => !old.has(key(x, y)) && grid.difficult.has(key(x, y))));
+    .some(({ x, y }) => !old.has(key(x, y)) && grid.difficult.has(key(x, y)) && !clear?.has(key(x, y))));
   const rise = heightAt(grid, to, size) - heightAt(grid, from, size);
   const easyDrop = rise < 0 && rise >= -5 && grid.settings['height.down'] === 'drop-5-feet';
   const climbing = rise !== 0 && !easyDrop && !climbs && !flies;

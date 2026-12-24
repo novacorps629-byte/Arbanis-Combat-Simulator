@@ -342,6 +342,9 @@ export const CUNNING_STRIKE_DICE: Readonly<Record<CunningStrike, number>> = {
  * (Starry Wisp, Faerie Fire). `dazed` (Devious Strikes' Daze): on its next turn, `on` can only
  * move, or take an action, or take a Bonus Action.
  */
+/** An area's point: a corner between squares, or the middle of one (x and y and a half). */
+const half = z.number().multipleOf(0.5);
+
 export const SpellMarkSchema = z.object({
   // `quarry`: `by`'s attack hits on `on` deal `damage` more, while `by` concentrates on `label`
   // (Hunter's Mark, Hex).
@@ -374,7 +377,21 @@ export const SpellMarkSchema = z.object({
     "fated",
     // Our addition: the spell `label` gives `on` another form (Polymorph).
     "shaped",
+    // Our additions: `by`'s spell `label` can be used again on later turns (Call Lightning, Heat
+    // Metal, Tree Stride); its side is hard to notice near it (Pass without Trace).
+    "kept",
+    "conceals",
   ]),
+  /** What a `kept` spell needs to do the same again. */
+  kept: z
+    .object({
+      slot_level: z.int(),
+      round: z.int(),
+      point: z.object({ x: half, y: half }).optional(),
+      target: z.string().optional(),
+      metal: z.enum(["armor", "weapon"]).optional(),
+    })
+    .optional(),
   word: z.string().optional(),
   /** The spell's name: `Guiding Bolt`. */
   label: z.string(),
@@ -392,9 +409,6 @@ export const SpellMarkSchema = z.object({
   repeat_save: z.object({ ability: z.enum(ABILITIES), dc: z.int() }).optional(),
 });
 export type SpellMark = z.infer<typeof SpellMarkSchema>;
-
-/** An area's point: a corner between squares, or the middle of one (x and y and a half). */
-const half = z.number().multipleOf(0.5);
 
 /**
  * A spell's area that lasts (Moonbeam, Spirit Guardians): creatures in it save again when they
@@ -457,6 +471,8 @@ export const ZoneSchema = z.object({
   cover: z.enum(["three_quarters", "total"]).nullable().default(null),
   /** Feet of movement per foot moved in its squares (Wall of Thorns: 4). */
   cost: z.int().min(1).default(1),
+  /** Its plants part: none of its squares are Difficult Terrain (Speak with Plants; ours). */
+  clears: z.boolean().optional(),
   /** Other creatures' Speed is halved in it (Spirit Guardians). */
   speed_halved: z.boolean().default(false),
   /** Its later triggers deal `damage` without a save (Wall of Fire). */
@@ -886,6 +902,8 @@ const CastActionSchema = z.object({
   cover: z.record(z.string(), z.enum(["half", "three_quarters", "total"])).optional(),
   slot_level: n.min(1).max(9).optional(),
   pact: z.boolean().optional(),
+  /** Our addition: squares its caster keeps out of its area (Plant Growth). */
+  except: z.array(z.object({ x: n, y: n })).optional(),
   /**
    * A wall spell's placement: from square `from` to square `to` (its squares), or from grid corner
    * to grid corner for a wall between squares; `side` is Wall of Fire's damaging side, left or
@@ -1074,6 +1092,22 @@ export const EncounterActionSchema = z
       spell: z.string(),
       target: z.string(),
       to: z.object({ x: n, y: n, altitude: n.min(0).optional() }).optional(),
+    }),
+    /** Our addition: a spell its caster keeps up does the same again (Call Lightning, Heat Metal). */
+    z.object({
+      type: z.literal("again"),
+      force,
+      id: z.string(),
+      spell: z.string(),
+      area: z.object({ point: z.object({ x: half, y: half }).optional() }).optional(),
+    }),
+    /** Our addition: into the tree `from`, and out beside another; the caller knows the trees. */
+    z.object({
+      type: z.literal("stride"),
+      force,
+      id: z.string(),
+      from: z.object({ x: n, y: n }),
+      to: z.object({ x: n, y: n }),
     }),
     /** Our addition: an attack on a section of a wall that can be broken (Wall of Stone). */
     z.object({

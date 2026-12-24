@@ -136,6 +136,13 @@ export type RollNote =
       readonly form: string | null;
       readonly why: string;
     }
+  /** `who` drops what it holds, because of `why` (Heat Metal); the caller keeps track of hands. */
+  | {
+      readonly kind: "drops";
+      readonly who: string;
+      readonly dice: readonly [];
+      readonly why: string;
+    }
   /** `by` is somewhere else at once (Misty Step). */
   | {
       readonly kind: "teleports";

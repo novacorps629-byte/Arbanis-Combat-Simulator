@@ -502,6 +502,7 @@ export {
   type MapCover,
   mapCover,
   monsterDef,
+  metalOn,
   statBlockOf,
   moverOf,
   seesSpace,

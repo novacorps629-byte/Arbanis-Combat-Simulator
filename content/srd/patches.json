@@ -2019,5 +2019,188 @@
       },
       "shapes": true
     }
+  },
+  {
+    "target": "spells/barkskin",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "modifiers": [
+        {
+          "ac_min": 17
+        }
+      ]
+    }
+  },
+  {
+    "target": "spells/shillelagh",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "imbues": {
+        "weapons": [
+          "club",
+          "quarterstaff"
+        ],
+        "dice": [
+          "1d8",
+          "1d10",
+          "1d12",
+          "2d6"
+        ],
+        "type": "force"
+      }
+    }
+  },
+  {
+    "target": "spells/heat-metal",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "2d8",
+          "type": "fire"
+        }
+      ],
+      "upcast": {
+        "damage": [
+          {
+            "dice": "1d8",
+            "type": "fire"
+          }
+        ]
+      },
+      "heats_metal": true,
+      "again": {
+        "economy": "bonus_action"
+      }
+    }
+  },
+  {
+    "target": "spells/pass-without-trace",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "conceals": {
+        "size": 30,
+        "bonus": 10
+      }
+    }
+  },
+  {
+    "target": "spells/conjure-woodland-beings",
+    "op": "set",
+    "path": "mechanics.quick",
+    "value": [
+      "disengage"
+    ]
+  },
+  {
+    "target": "spells/wind-wall",
+    "op": "set",
+    "path": "mechanics.wall",
+    "value": {
+      "length": 50,
+      "windy": true
+    }
+  },
+  {
+    "target": "spells/antilife-shell",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "area": {
+        "shape": "emanation",
+        "size": 10
+      },
+      "zone": {
+        "triggers": [],
+        "on_cast": false,
+        "bars_except": [
+          "Construct",
+          "Undead"
+        ]
+      }
+    }
+  },
+  {
+    "target": "spells/plant-growth",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "area": {
+        "shape": "sphere",
+        "size": 100
+      },
+      "zone": {
+        "triggers": [],
+        "on_cast": false,
+        "anchor": "point",
+        "plants": true,
+        "cost": 4
+      },
+      "undispellable": true
+    }
+  },
+  {
+    "target": "spells/speak-with-plants",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "area": {
+        "shape": "emanation",
+        "size": 30
+      },
+      "zone": {
+        "triggers": [],
+        "on_cast": false,
+        "anchor": "point",
+        "plants": true
+      },
+      "tends_plants": true
+    }
+  },
+  {
+    "target": "spells/tree-stride",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "strides": 500
+    }
+  },
+  {
+    "target": "spells/call-lightning",
+    "op": "set",
+    "path": "mechanics.area",
+    "value": {
+      "shape": "sphere",
+      "size": 5
+    }
+  },
+  {
+    "target": "spells/call-lightning",
+    "op": "set",
+    "path": "mechanics.again",
+    "value": {
+      "economy": "action",
+      "around": 60
+    }
+  },
+  {
+    "target": "spells/conjure-animals",
+    "op": "set",
+    "path": "mechanics.zone.moves_along",
+    "value": 30
+  },
+  {
+    "target": "spells/conjure-animals",
+    "op": "set",
+    "path": "mechanics.zone.braces",
+    "value": [
+      "str"
+    ]
   }
 ]

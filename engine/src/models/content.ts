@@ -1265,7 +1265,14 @@ export const ModifierSchema = z.object({
   /** Used up by the next roll it changes (Vicious Mockery). */
   once: z.boolean().optional(),
   /** Only this attack line, whose attack and damage rolls get this bonus (Magic Weapon). */
-  weapon: z.strictObject({ attack: z.string(), bonus: z.int() }).optional(),
+  weapon: z
+    .strictObject({
+      attack: z.string(),
+      bonus: z.int(),
+      /** Its melee attacks use another ability, this much better, and other dice (Shillelagh). */
+      imbued: z.strictObject({ better: z.int(), dice: Dice, type: z.enum(DAMAGE_TYPES) }).optional(),
+    })
+    .optional(),
   /** Its Speed is doubled or halved (Haste: 2, Slow: 0.5). */
   speed_times: z.number().positive().optional(),
   /** Its Speed is 0 (the end of Haste). */
@@ -1511,6 +1518,38 @@ export const SpellMechanicsSchema = z
      * Rating or level at most, for as long as the spell lasts (Polymorph; our addition).
      */
     shapes: z.boolean().optional(),
+    // Our additions, for the Druid's and the Ranger's spells.
+    /**
+     * While its caster concentrates, it does the same again on later turns with this. `around`: at
+     * a point within this many feet of where its caster stood (Call Lightning's cloud).
+     */
+    again: z
+      .strictObject({
+        economy: z.enum(["action", "bonus_action"]),
+        around: z.int().min(5).optional(),
+      })
+      .optional(),
+    /** Its target holds or wears metal, which burns it and may be dropped (Heat Metal). */
+    heats_metal: z.boolean().optional(),
+    /** The caster's side has this bonus on Stealth checks within `size` feet of the caster. */
+    conceals: z.strictObject({ size: z.int().min(5), bonus: z.int().min(1) }).optional(),
+    /**
+     * A weapon in the caster's hands, picked with `weapon`, uses the spellcasting ability instead
+     * of Strength, and these dice at character levels 1, 5, 11 and 17 (Shillelagh).
+     */
+    imbues: z
+      .strictObject({
+        weapons: z.array(z.string()).min(1),
+        dice: z.array(Dice).length(4),
+        type: z.enum(DAMAGE_TYPES),
+      })
+      .optional(),
+    /** While it lasts, its caster can do these as a Bonus Action (Conjure Woodland Beings). */
+    quick: z.array(z.enum(["dash", "disengage", "hide"])).optional(),
+    /** Once on each of its turns, its caster moves from tree to tree this far (Tree Stride). */
+    strides: z.int().min(5).optional(),
+    /** Plants in its area clear the way or close it, picked with `word` (Speak with Plants). */
+    tends_plants: z.boolean().optional(),
     /** One-word commands to pick from with `word`; the caller carries them out (Command). */
     commands: z.array(z.string()).optional(),
     /** Listed so that nobody looks for more: it does nothing in a fight (Light; our addition). */
@@ -1602,6 +1641,19 @@ export const SpellMechanicsSchema = z
         speed_halved: z.boolean().default(false),
         /** Its caster can take a Magic action to move it this many feet (Moonbeam; our addition). */
         moves: z.int().min(5).optional(),
+        /** Its caster can move it this far on a turn it moves itself, free (Conjure Animals). */
+        moves_along: z.int().min(5).optional(),
+        /** Its caster has Advantage on these saves within 5 feet of it (Conjure Animals). */
+        braces: z.array(z.enum(ABILITIES)).optional(),
+        /** Only squares of the caller's `grid` where plants grow (Plant Growth). */
+        plants: z.boolean().optional(),
+        /** Feet of movement per foot moved in it (Plant Growth: 4). */
+        cost: z.int().min(2).optional(),
+        /**
+         * Creatures pass or reach neither in nor out, except these types (Antilife Shell). It ends
+         * when its caster moves so that one would have to.
+         */
+        bars_except: z.array(z.string()).optional(),
       })
       .nullable()
       .default(null),
@@ -1651,6 +1703,8 @@ export const SpellMechanicsSchema = z
         // Our additions.
         /** It can close on itself, as a ring or a dome of up to this radius in feet. */
         round: z.int().min(5).optional(),
+        /** Ordinary projectiles miss across it, and Small creatures can't fly through (Wind Wall). */
+        windy: z.boolean().optional(),
         /** It stops sight, although not movement (Wall of Fire). */
         opaque: z.boolean().optional(),
         /** Every 10 feet of it can be broken, with this AC and as many Hit Points. */

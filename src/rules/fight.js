@@ -21,6 +21,7 @@ import { abilitiesOf, cursersOf, effectOf, kindOf, looksOf, ownPart } from './ef
 import { isCharmedBy } from './senses.js';
 import { addTask, answer, ask, carryOn, doNext, question, wouldAsk } from './moments.js';
 import { addFeature, addMore, castWays, cubesBeside, forcePoints, isHelpful } from './more-options.js';
+import { addNature, arrivalRefusal, offerNature, treeRefusal } from './nature.js';
 import { addBatters, addLifts, offerSpell } from './spell-options.js';
 import { addShapes, shapeOf, shapeRefusal } from './shapes.js';
 import { feetBetween, moveOptions, quickActions, spaceOf, specialMoves, startMove } from './movement.js';
@@ -443,7 +444,9 @@ const isConscious = (state, c) => !isDown(state, c) && !viewOf(state, c.id).cond
 const ALLOWED = {
   attack: ['target', 'attack', 'two_handed', 'riders', 'light_extra', 'cleave', 'granted', 'thrown', 'mastery', 'cunning', 'brutal', 'technique'],
   unarmed: ['target', 'option', 'shove', 'granted'],
-  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'form'],
+  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'form', 'except'],
+  again: ['spell', 'area'],
+  stride: ['from', 'to'],
   shift: ['form'],
   lift: ['spell', 'target', 'to'],
   batter: ['zone', 'section', 'attack'],
@@ -506,7 +509,7 @@ function refusal(state, action) {
     const feet = feetBetween(state, spaceOf(state, who), spaceOf(state, action.target));
     if (feet > state.settings['firstAid.feet']) return `${memberOf(state, action.target).name} is ${feet} feet away, too far for first aid.`;
   }
-  const merged = shapeRefusal(state, action);
+  const merged = shapeRefusal(state, action) ?? arrivalRefusal(state, action) ?? treeRefusal(state, action);
   if (merged) return merged;
   if (action.type === 'lie') return lyingRefusal(state, me);
   if (action.type === 'leave') return leavingRefusal(state, me);
@@ -525,8 +528,8 @@ function refusal(state, action) {
 export function targetRefusal(state, who, action) {
   const me = memberOf(state, who);
   const attacks = ['attack', 'unarmed', 'batter'].includes(action.type);
-  const { mechanics } = (['cast', 'lift'].includes(action.type) && around(state).catalog.spells[action.spell]) || {};
-  const harms = attacks || ['save_action', 'strike'].includes(action.type) || mechanics?.damage?.length > 0 || Boolean(mechanics?.save || mechanics?.attack || mechanics?.mark);
+  const { mechanics } = (['cast', 'lift', 'again'].includes(action.type) && around(state).catalog.spells[action.spell]) || {};
+  const harms = attacks || ['save_action', 'strike', 'again'].includes(action.type) || mechanics?.damage?.length > 0 || Boolean(mechanics?.save || mechanics?.attack || mechanics?.mark);
   for (const id of [action.target, ...(action.targets ?? [])]) {
     if (id === undefined) continue;
     const target = memberOf(state, id);
@@ -744,6 +747,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     addLifts(state, me, { add, canPay });
     addBatters(state, me, { add, canPay });
     addShapes(state, me, { add, canPay });
+    addNature(state, me, { add, canPay });
     for (const entry of payable(listed.spells)) addAimed(entry, 'spell');
     for (const entry of payable(listed.save_actions)) addAimed(entry, 'ability');
 
@@ -773,7 +777,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
           action: { ...action, ...change },
         });
       const special = (target, change, { way, choose = {}, does } = {}) => offer(target, change, { ...more, ...choose }, way, does);
-      if (kind === 'spell' && offerSpell(state, me, { action, targets }, special)) return;
+      if (kind === 'spell' && (offerSpell(state, me, { action, targets }, special) || offerNature(state, me, { action, targets }, special))) return;
       if (mechanics?.no_combat_effect) offer(undefined, { targets: [] }, {}, 'no combat effect');
       else if (mechanics?.force) {
         // Shown with its force beside each enemy it can attack at once.
@@ -873,7 +877,11 @@ export function applyOption(state, option) {
   else if (action.type === 'lie') {
     work.events.push({ type: 'action', who: action.id, does: 'Drop Prone' });
     work.act({ type: 'effects', id: action.id, actions: [{ type: 'add_condition', condition: 'prone' }] });
-  } else work.act(action);
+  } else {
+    // A creature that the spell brings gets its place once it is cast.
+    if (action.type === 'cast' && action.summon && action.to) doNext(work, { kind: 'arrives', by: action.id, spell: action.spell, to: action.to });
+    work.act(action);
+  }
   carryOn(work);
   if (work.state.over) work.events.push({ type: 'end', ...work.state.over });
   return { state: work.state, events: stamp(work.state, work.events, before) };
@@ -906,6 +914,8 @@ function workOn(from) {
     keep(state, done);
     if (!encounter.pending) useWeapon(state, started, before);
     if (!encounter.pending) emptyHands(state);
+    // Heat Metal: what burns its hands falls to the ground.
+    if (!encounter.pending) for (const { type, who } of done.events) if (type === 'drops') dropWeapons(state, who);
     state.attacks = started.type === 'next_turn' && !encounter.pending ? [] : [...state.attacks, ...made];
     Object.assign(state, learn(state, done.events, started));
     events.push(...done.events);

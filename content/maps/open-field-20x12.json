@@ -1,0 +1,9 @@
+{
+  "id": "open-field-20x12",
+  "name": "Open Field",
+  "type": "map",
+  "source": "Playtest fights",
+  "rulesVersion": "1.0",
+  "size": [20, 12],
+  "light": "bright"
+}

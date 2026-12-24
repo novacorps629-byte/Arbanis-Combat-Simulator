@@ -1,0 +1,303 @@
+// Reads every content file and checks it. Creatures, spells and classes are in the engine's
+// formats, one entry per file; maps, setups and profiles are in ours (formats.js).
+//
+//   content/srd/       corrections to the engine's SRD data
+//   content/arbanis/   Allen's material
+//     pack.json                   the pack's id, version and source
+//     patches.json                small changes to entries that are loaded earlier
+//     monsters/<id>.json          one folder per kind of entry: monsters, spells, feats...
+//     characters/<id>.json        character builds
+//   content/maps/      maps, with their pictures beside them
+//   setups/, profiles/
+
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { checkCreature } from './creatures.js';
+import { checkMap, checkProfile, checkSetup, ID, show } from './formats.js';
+
+const HOME = fileURLToPath(new URL('../../', import.meta.url));
+const PACKS = ['srd', 'arbanis'];
+const SRD_FILE = 'engine/content/srd-5.2.1';
+
+/** The rules engine. Our own copy has to be built once before it can be used. */
+export async function loadEngine() {
+  try {
+    return await import('../../engine/dist/node.js');
+  } catch (error) {
+    if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;
+    throw new Error(
+      'The rules engine isn\'t built yet. Run "npm run engine:install", then "npm run engine:build".',
+      { cause: error },
+    );
+  }
+}
+
+/**
+ * Loads all the content in a folder (this repository, unless told otherwise).
+ * @returns {Promise<{ catalog: object, maps: Map, setups: Map, profiles: Map, characters: Map,
+ *   problems: { file: string, message: string }[] }>} `catalog` holds the engine's SRD with our
+ *   packs on top. When a pack has problems it is left out, so check `problems` first.
+ */
+export async function loadContent(root = HOME) {
+  if (!existsSync(join(root, 'content'))) throw new Error(`There is no "content" folder in ${root}.`);
+  const engine = await loadEngine();
+  const problems = [];
+  const report = (file, message) => problems.push({ file, message });
+
+  const list = (folder) =>
+    existsSync(join(root, folder))
+      ? readdirSync(join(root, folder), { withFileTypes: true })
+          .filter((entry) => entry.name !== '.gitkeep')
+          .sort((a, b) => (a.name < b.name ? -1 : 1))
+      : [];
+  const read = (file) => {
+    const text = readFileSync(join(root, file), 'utf8');
+    try {
+      return JSON.parse(text);
+    } catch (error) {
+      report(file, `This isn't valid JSON${lineOf(error, text)}. Look for a missing or extra comma, quote or bracket.`);
+      return undefined;
+    }
+  };
+
+  /** Reads a folder of files that each hold one thing, named after its id. */
+  const readFolder = (folder, check, otherFiles = /$^/) => {
+    const found = new Map();
+    for (const entry of list(folder)) {
+      const file = `${folder}/${entry.name}`;
+      if (otherFiles.test(entry.name)) continue;
+      if (entry.isDirectory() || !entry.name.endsWith('.json')) {
+        report(file, "The simulator doesn't read this. Content files end in .json.");
+        continue;
+      }
+      const data = read(file);
+      if (data === undefined) continue;
+      const messages = check(data, file);
+      const id = basename(entry.name, '.json');
+      if (typeof data?.id === 'string' && ID.test(data.id) && data.id !== id) {
+        messages.push(`The file is called "${id}", but its "id" is "${data.id}". They should be the same.`);
+      }
+      for (const message of messages) report(file, message);
+      found.set(id, { file, data, isGood: messages.length === 0 });
+    }
+    return found;
+  };
+  const goodOnes = (found) =>
+    new Map([...found].filter(([, { isGood }]) => isGood).map(([id, { data }]) => [id, data]));
+
+  // --- the packs, in the engine's formats ---
+  const srd = engine.createCatalog(engine.srdPack);
+  const packs = [];
+  const entryFiles = new Map(); // "monsters/tough" to the file it comes from
+  const characterFiles = new Map();
+  for (const entry of list('content')) {
+    if (!entry.isDirectory() || ![...PACKS, 'maps'].includes(entry.name)) {
+      report(`content/${entry.name}`, 'The simulator doesn\'t read this. "content" holds srd, arbanis and maps.');
+    }
+  }
+  for (const name of PACKS) {
+    const folder = `content/${name}`;
+    const pack = { name };
+    for (const entry of list(folder)) {
+      const file = `${folder}/${entry.name}`;
+      const tableName = entry.name.replaceAll('-', '_');
+      if (entry.isDirectory() && entry.name === 'characters') {
+        const found = readFolder(file, (data) => tryEngine(() => engine.parseBuild(data)));
+        for (const [id, character] of found) characterFiles.set(id, character);
+      } else if (entry.isDirectory() && engine.TABLE_NAMES.includes(tableName)) {
+        const found = readFolder(file, (data) => plainIssues(engine.TABLE_SCHEMAS[tableName], { source: name, ...data }, data));
+        for (const [id, { file: from }] of found) {
+          entryFiles.set(`${tableName}/${id}`, from); // An entry with the id of an earlier one replaces it.
+        }
+        pack[tableName] = [...goodOnes(found).values()];
+      } else if (entry.name === 'pack.json') {
+        const data = read(file);
+        if (data === undefined) continue;
+        for (const message of plainIssues(engine.PackManifestSchema, data)) report(file, message);
+        if (!data?.version) report(file, '"version" is missing. Every result records the version of the rules it used.');
+        pack.manifest = data;
+      } else if (entry.name === 'patches.json') {
+        const data = read(file);
+        if (data === undefined) continue;
+        if (!Array.isArray(data)) {
+          report(file, `This should be a list of changes, but it is ${show(data)}.`);
+          continue;
+        }
+        data.forEach((patch, i) => {
+          for (const message of plainIssues(engine.PatchSchema, patch)) report(file, `Change ${i + 1}: ${message}`);
+        });
+        pack.patches = data;
+      } else {
+        report(file, "The simulator doesn't read this. A pack holds pack.json, patches.json and folders such as monsters and spells.");
+      }
+    }
+    if (Object.keys(pack).length === 1) continue;
+    if (!pack.manifest) report(`${folder}/pack.json`, 'This file is missing. It gives the pack its id, version and source.');
+    packs.push(pack);
+  }
+
+  let catalog = srd;
+  if (!problems.length) {
+    try {
+      catalog = engine.createCatalog(engine.srdPack, ...packs);
+    } catch (error) {
+      if (!(error instanceof engine.ContentError)) throw error;
+      for (const line of error.message.split(/\n(?!\s)/)) report(...explainLink(line, packs, entryFiles));
+    }
+  }
+  for (const creature of Object.values(catalog.monsters)) {
+    const file = entryFiles.get(`monsters/${creature.id}`) ?? `${SRD_FILE}/monsters.yaml`;
+    for (const message of checkCreature(creature, (id) => Boolean(engine.lookup(catalog.spells, id)))) {
+      report(file, `${creature.name}: ${message}`);
+    }
+  }
+
+  // --- our own formats ---
+  const maps = readFolder(
+    'content/maps',
+    (data) => {
+      const messages = checkMap(data);
+      const picture = data?.picture?.file;
+      if (!messages.length && picture && !existsSync(join(root, 'content/maps', picture))) {
+        messages.push(`The picture "${picture}" isn't in content/maps.`);
+      }
+      return messages;
+    },
+    /\.(png|jpe?g|webp)$/i,
+  );
+  const profiles = readFolder('profiles', checkProfile);
+
+  // A file with a mistake in it is still there, so naming it isn't a second mistake.
+  const sizes = new Map(Object.values(catalog.monsters).map(({ id, size }) => [id, size]));
+  for (const key of entryFiles.keys()) {
+    const [tableName, id] = key.split('/');
+    if (tableName === 'monsters' && !sizes.has(id)) sizes.set(id, undefined);
+  }
+  for (const id of characterFiles.keys()) {
+    if (sizes.has(id)) report(characterFiles.get(id).file, `A creature is also called "${id}". Setups couldn't tell them apart.`);
+    sizes.set(id, 'Medium');
+  }
+  const itemTables = ['weapons', 'armor', 'gear', 'tools', 'magic_items'];
+  const items = new Set(itemTables.flatMap((name) => Object.keys(catalog[name])));
+  for (const key of entryFiles.keys()) {
+    const [tableName, id] = key.split('/');
+    if (itemTables.includes(tableName)) items.add(id);
+  }
+  const brokenMaps = [...maps].filter(([, { isGood }]) => !isGood).map(([id]) => id);
+  const setups = readFolder('setups', (data) => {
+    // The map's own mistakes come first: nothing on it can be checked until they are fixed.
+    if (brokenMaps.includes(data?.map)) return [`Its map, "${data.map}", has mistakes that need fixing first.`];
+    return checkSetup(data, { maps: goodOnes(maps), profiles, sizes, items });
+  });
+  for (const found of [setups, profiles]) {
+    const spoken = new Map();
+    for (const { file, data, isGood } of found.values()) {
+      if (!isGood) continue;
+      for (const words of data.sayAs ?? []) {
+        const same = spoken.get(words.toLowerCase());
+        if (same) report(file, `It is spoken as "${words}", and so is ${same}.`);
+        else spoken.set(words.toLowerCase(), file);
+      }
+    }
+  }
+
+  return {
+    catalog,
+    maps: goodOnes(maps),
+    setups: goodOnes(setups),
+    profiles: goodOnes(profiles),
+    characters: goodOnes(characterFiles),
+    problems,
+  };
+}
+
+/** " near line 12", from the place JSON.parse names, or nothing when it names none. */
+function lineOf(error, text) {
+  const at = /position (\d+)/.exec(error.message)?.[1];
+  if (at === undefined) return /end of JSON/.test(error.message) ? ': it stops too early' : '';
+  return ` near line ${text.slice(0, Number(at)).split('\n').length}`;
+}
+
+function tryEngine(run) {
+  try {
+    run();
+    return [];
+  } catch (error) {
+    return [`The engine can't read this character: ${error.message}`];
+  }
+}
+
+const KINDS = {
+  number: 'a number',
+  int: 'a whole number',
+  string: 'some text',
+  boolean: 'true or false',
+  array: 'a list',
+  object: 'a group of settings in { }',
+  record: 'a group of settings in { }',
+};
+
+/**
+ * What the engine's format says is wrong, in plain words. `written` is the entry as it is in the
+ * file, before a default source was filled in.
+ */
+function plainIssues(schema, data, written = data) {
+  if (written === null || typeof written !== 'object' || Array.isArray(written)) {
+    return [`This should be one entry in { }, but it is ${show(written)}.`];
+  }
+  const { success, error } = schema.safeParse(data);
+  if (success) return [];
+  return error.issues.map((issue) => {
+    const { value, where } = follow(data, issue.path);
+    switch (issue.code) {
+      case 'invalid_type':
+        if (value === undefined) return `${where} is missing.`;
+        return `${where} should be ${KINDS[issue.expected] ?? issue.expected}, but it is ${show(value)}.`;
+      case 'invalid_value':
+        if (value === undefined) return `${where} is missing.`;
+        return `${where} is ${show(value)}. It should be one of: ${issue.values.join(', ')}.`;
+      case 'unrecognized_keys':
+        return `${issue.keys.map((key) => `"${key}"`).join(' and ')} isn't a setting ${where ? `of ${where}` : 'used here'}.`;
+      case 'invalid_format':
+        if (/^dice/.test(issue.message)) return `${where} is ${show(value)}. Write dice like "2d6".`;
+        return `${where} is ${show(value)}. The engine says: ${issue.message}.`;
+      default:
+        return `${where || 'This entry'}: ${issue.message}.`;
+    }
+  });
+}
+
+/** The value at a path, and the path in words: `"dice" (actions, Scimitar, attack, damage 1)`. */
+function follow(data, path) {
+  let value = data;
+  const steps = [];
+  for (const step of path) {
+    value = value?.[step];
+    if (typeof step !== 'number') steps.push(String(step));
+    else if (typeof value?.name === 'string') steps.push(value.name);
+    else steps.push(`${steps.pop()} ${step + 1}`);
+  }
+  const last = steps.pop();
+  if (last === undefined) return { value, where: '' };
+  return { value, where: `"${last}"${steps.length ? ` (${steps.join(', ')})` : ''}` };
+}
+
+/** One line of the engine's cross-check, as the file it is about and a message. */
+function explainLink(line, packs, entryFiles) {
+  // "srd-corrections/patches[0] (monsters/tough): ..." or "bandit: unknown condition 'blinded'"
+  const [, where, what] = /^(\S+(?: \([^)]*\))*):\s+([\s\S]*)$/.exec(line) ?? [null, '', line];
+  const patched = packs.find(({ manifest }) => where.startsWith(`${manifest?.id}/patches`));
+  const words = where.split(/[^a-z0-9-]+/);
+  const file = patched
+    ? `content/${patched.name}/patches.json`
+    : [...entryFiles].find(([key]) => words.includes(key.split('/')[1]))?.[1];
+
+  const place = patched ? `Change ${Number(/\[(\d+)\]/.exec(where)?.[1]) + 1}: ` : '';
+  const missing = /^unknown (.+) '(.+)'$/.exec(what);
+  const nothingToPatch = /^no (\S+) '(.+)' loaded before this pack$/.exec(what);
+  let message = what.replace(/✖ /g, '').replace(/\s*→ at (\S+)/g, ' ("$1")').replace(/\s*\n\s*/g, ' ').trim();
+  if (missing) message = `There is no ${missing[1]} called "${missing[2]}".`;
+  if (nothingToPatch) message = `There is nothing called "${nothingToPatch[2]}" in ${nothingToPatch[1]} to change.`;
+  return [file ?? 'content', place + message];
+}

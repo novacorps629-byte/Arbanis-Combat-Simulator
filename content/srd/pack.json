@@ -1,0 +1,10 @@
+{
+  "id": "srd-corrections",
+  "version": "1.0",
+  "ruleset": "2024",
+  "source": "srd-5.2.1",
+  "requires": [
+    "srd-5.2.1"
+  ],
+  "description": "Corrections to the engine's SRD 5.2.1 data, checked against the PDF."
+}

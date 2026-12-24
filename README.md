@@ -1,13 +1,17 @@
 # Arbanis Combat Simulator
 
-Runs Dungeons & Dragons fights on a grid under the 2024 rules (SRD 5.2.1). It is being built in pieces and can't run your fights yet. So far it has the project layout, the seeded dice, the rules engine it is built on, and the grid: maps with walls, doors, height, light and smoke.
+Runs Dungeons & Dragons fights on a grid under the 2024 rules (SRD 5.2.1). It is being built in pieces and can't run your fights yet. So far it has the project layout, the seeded dice, the rules engine it is built on, the creatures and maps for the first fights with a command that checks them, and the grid: walls, doors, height, light and smoke.
 
 ## Install
 
 1. Install [Node.js](https://nodejs.org) 22 or later.
 2. Download or clone this repository.
+3. In the repository's folder, get the rules engine ready:
 
-There is nothing else to install, unless you want to run the engine trial below.
+```
+npm run engine:install
+npm run engine:build
+```
 
 ## Run
 
@@ -15,10 +19,19 @@ In the repository's folder:
 
 ```
 node bin/sim.js --help
+node bin/sim.js check
 npm test
+npm run test:content
 ```
 
-`npm test` runs every test. The same tests run on Windows and Linux for each pull request.
+`node bin/sim.js check` checks every content file and says what is wrong in plain words. `npm test` runs the tests that don't need the rules engine, and `npm run test:content` runs the ones for the content, which do. All of them run on Windows and Linux for each pull request.
+
+## Content
+
+- `content/srd` holds corrections to the engine's SRD data, as a list of changes in `patches.json`. The SRD creatures and spells themselves are in the engine.
+- `content/arbanis` is Allen's material, in the engine's formats ([engine/docs/CONTENT.md](engine/docs/CONTENT.md)), written as JSON with one file per entry: `monsters/goblin.json`, `spells/...`, `characters/...`. The file has the same name as the `id` inside it.
+- `content/maps`, `setups` and `profiles` hold maps, saved fights and tactics profiles, in the Build Plan's formats. `src/run/formats.js` has the exact rules.
+- The version in each `pack.json` is the rules version of everything in that folder. Raise it whenever a number or a wording changes.
 
 ## The engine trial
 

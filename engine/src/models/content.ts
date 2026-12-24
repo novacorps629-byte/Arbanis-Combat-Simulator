@@ -224,12 +224,16 @@ const Dice = z.string().regex(/^\d+d\d+$/, "dice like 8d6");
 
 /**
  * What a feature can give Advantage on: `save.<ability>`, `check.<ability>`, `initiative`,
+ * `check.athletics` (Remarkable Athlete) and `save_against.charmed` (Fey Ancestry: saves to avoid
+ * or end the Charmed condition), both our additions,
  * `attack.str` (attack rolls using Strength), or `attacked` (attack rolls against you: Reckless
  * Attack's price).
  */
 export type AdvantageTarget =
   | `save.${Ability}`
   | `check.${Ability}`
+  | "check.athletics"
+  | "save_against.charmed"
   | "initiative"
   | "attack.str"
   | "attack.spell"
@@ -239,6 +243,8 @@ export const ADVANTAGE_TARGETS: readonly AdvantageTarget[] = [
   "attack.str",
   "attack.spell",
   "attacked",
+  "check.athletics",
+  "save_against.charmed",
   ...ABILITIES.map((a) => `save.${a}` as const),
   ...ABILITIES.map((a) => `check.${a}` as const),
 ];
@@ -315,6 +321,11 @@ export const FEATURE_RULES = [
   "disciple_of_life",
   "blessed_healer",
   "supreme_healing",
+  // Our additions: Savage Attacker (the weapon's dice twice, once per turn), Trance (magic can't
+  // put it to sleep), and the Champion's move after a Critical Hit (the caller's to offer).
+  "savage_attacker",
+  "sleepless",
+  "critical_move",
 ] as const;
 export type FeatureRule = (typeof FEATURE_RULES)[number];
 
@@ -439,7 +450,8 @@ export const FeatureActionSchema = z.strictObject({
   id: z.string(),
   name: z.string(),
   /** `free`: no action, on your turn (Action Surge, Stunning Strike). */
-  economy: z.enum(["action", "bonus_action", "reaction", "free"]),
+  /** `attack` (our addition): in place of one attack of the Attack action (Breath Weapon). */
+  economy: z.enum(["action", "bonus_action", "reaction", "free", "attack"]),
   /** The resource (of the same source) it spends. */
   uses: z.string().nullable().default(null),
   cost: z.int().min(1).default(1),
@@ -462,7 +474,10 @@ export const FeatureActionSchema = z.strictObject({
   extra_action: z.boolean().default(false),
   /** Standard actions it takes along (Patient Defense: Disengage and Dodge). */
   also: z.array(z.enum(["dash", "disengage", "dodge"])).default([]),
-  /** Attacks it grants this turn (Flurry of Blows: two Unarmed Strikes). */
+  /**
+   * Attacks it grants this turn (Flurry of Blows: two Unarmed Strikes); `*`: with any weapon or
+   * an Unarmed Strike (War Priest; our addition).
+   */
   attacks: z
     .strictObject({ attack: z.string(), count: z.int().min(1) })
     .nullable()
@@ -509,6 +524,8 @@ export const FeatureActionSchema = z.strictObject({
     .default(null),
   /** How far its target can be, in feet (checked with positions). */
   range: z.int().min(0).nullable().default(null),
+  /** The area its save falls on, starting at its user (Breath Weapon; our addition). */
+  area: z.lazy(() => SpellAreaSchema).optional(),
   /** It affects several creatures at once (`targets`), of these creature types if any. */
   many: z.boolean().default(false),
   creature_types: z.array(z.string()).default([]),
@@ -558,6 +575,8 @@ export const FeatureActionSchema = z.strictObject({
       /** The smallest the bonus can be ("minimum of +1"). */
       min: z.int().default(0),
       who: z.enum(["any", "ally", "enemy"]).default("any"),
+      /** On your own roll it takes no Reaction (Guided Strike; our addition). */
+      own_roll_free: z.boolean().optional(),
     })
     .nullable()
     .default(null),
@@ -1117,6 +1136,13 @@ export const GearSchema = z.strictObject({
   bundle: z.int().min(1).default(1),
   /** Ammunition (SRD "Ammunition" table): what a magic item of kind `ammunition` is made from. */
   ammunition: z.boolean().default(false),
+  /**
+   * Uses it has, each of which makes a creature at 0 Hit Points Stable with the Utilize action
+   * (Healer's Kit: 10; our addition).
+   */
+  stabilizes: z.int().min(1).optional(),
+  /** Hit Points eating one restores, with a Bonus Action (Goodberry: 1; our addition). */
+  restores: z.int().min(1).optional(),
 });
 export type GearDef = z.infer<typeof GearSchema>;
 
@@ -1171,6 +1197,14 @@ export const ModifierSchema = z.object({
   ac_min: z.int().nullable().default(null),
   /** Feet added to its Speed; negative to take away. */
   speed: z.int().default(0),
+  /** Only attack rolls by creatures of these types (Protection from Evil and Good). */
+  from_types: z.array(z.string()).optional(),
+  /** Conditions it can't be given by creatures of `from_types`. */
+  prevents: z.array(z.string()).optional(),
+  /** Used up by the next roll it changes (Vicious Mockery). */
+  once: z.boolean().optional(),
+  /** Only this attack line, whose attack and damage rolls get this bonus (Magic Weapon). */
+  weapon: z.strictObject({ attack: z.string(), bonus: z.int() }).optional(),
 });
 export type Modifier = z.infer<typeof ModifierSchema>;
 
@@ -1197,6 +1231,16 @@ export const SpellMechanicsSchema = z
       .strictObject({
         ability: z.enum(ABILITIES),
         on_success: z.enum(["half", "none"]).default("none"),
+        /** Half and Three-Quarters Cover don't help (Sacred Flame; our addition). */
+        ignores_cover: z.boolean().optional(),
+        /** Creatures of these sizes have Advantage (Ensnaring Strike; our addition). */
+        advantage_sizes: z.array(z.string()).optional(),
+        /** Creatures that don't sleep, or can't be exhausted, succeed (Sleep; our addition). */
+        sleepless_succeed: z.boolean().optional(),
+        /** Creatures in the air aren't in the area (Entangle; our addition). */
+        grounded: z.boolean().optional(),
+        /** Creatures in the area it spares: the caster, or those the caster picks (`unaffected`). */
+        spares: z.enum(["caster", "chosen"]).optional(),
       })
       .nullable()
       .default(null),
@@ -1228,6 +1272,8 @@ export const SpellMechanicsSchema = z
         heal: Dice.nullable().default(null),
         /** More targets. */
         targets: z.int().min(0).default(0),
+        /** Feet added to the area's size (Fog Cloud; our addition). */
+        area: z.int().min(0).optional(),
       })
       .nullable()
       .default(null),
@@ -1258,6 +1304,20 @@ export const SpellMechanicsSchema = z
            * condition on a success (Hold Person).
            */
           repeat_save: z.boolean().default(false),
+          /** What a failed repeat of the save turns it into (Sleep: Unconscious; our addition). */
+          worsens_to: z.string().optional(),
+          /** It repeats the save, with Advantage, each time it takes damage (Hideous Laughter). */
+          repeat_on_damage: z.boolean().optional(),
+          /** It can't end the condition on itself (Hideous Laughter's Prone). */
+          held: z.boolean().optional(),
+          /** An action by someone within 5 feet ends it (Sleep). */
+          wakes: z.boolean().optional(),
+          /** A creature within reach can make the `escape` check too (Ensnaring Strike). */
+          escape_by_others: z.boolean().optional(),
+          /** Damage at the start of each of its turns, plus dice per higher slot level. */
+          turn_damage: z
+            .strictObject({ dice: Dice, type: z.enum(DAMAGE_TYPES), upcast: Dice.optional() })
+            .optional(),
           /** Its own duration in rounds, when the spell's isn't it (Sunburst: "for 1 minute"). */
           rounds: z.int().min(1).nullable().default(null),
         }),
@@ -1272,12 +1332,41 @@ export const SpellMechanicsSchema = z
         ModifierSchema.extend({
           on: z.enum(["target", "hit", "failed_save"]).default("target"),
           until: z
-            .enum(["start_of_your_next_turn", "end_of_your_next_turn"])
+            .enum(["start_of_your_next_turn", "end_of_your_next_turn", "end_of_its_next_turn"])
             .nullable()
             .default(null),
         }).strict(),
       )
       .optional(),
+    /** It ends, with its Concentration, once it holds nobody (Ensnaring Strike; our addition). */
+    ends_when_free: z.boolean().optional(),
+    /** Ends one of these conditions, picked with `condition` (Lesser Restoration; our addition). */
+    removes: z.array(z.string()).optional(),
+    /** Makes a creature at 0 Hit Points Stable (Spare the Dying; our addition). */
+    stabilizes: z.boolean().optional(),
+    /** Its range doubles at character levels 5, 11 and 17 (Spare the Dying; our addition). */
+    range_doubles: z.boolean().optional(),
+    /** Puts items in the caster's inventory (Goodberry; our addition). */
+    creates: z.strictObject({ item: z.string(), qty: z.int().min(1) }).optional(),
+    /** On a hit, pulls the target toward the caster, up to this size (Thorn Whip; our addition). */
+    pulls: z.strictObject({ feet: z.int().min(5), sizes: z.array(z.string()) }).optional(),
+    /**
+     * A nonmagical weapon of the target, picked with `weapon`, gets this bonus to attack and
+     * damage rolls, by the lowest slot level that gives it (Magic Weapon; our addition).
+     */
+    weapon_bonus: z
+      .array(z.strictObject({ level: z.int().min(1), bonus: z.int().min(1) }))
+      .optional(),
+    /**
+     * Its attack comes from a force that stays (a zone) at the point chosen: against a creature
+     * within 5 feet of it, then again on later turns with `strike`, a Bonus Action that moves it
+     * up to `moves` feet first (Spiritual Weapon; our addition).
+     */
+    force: z.strictObject({ moves: z.int().min(5) }).optional(),
+    /** One-word commands to pick from with `word`; the caller carries them out (Command). */
+    commands: z.array(z.string()).optional(),
+    /** Listed so that nobody looks for more: it does nothing in a fight (Light; our addition). */
+    no_combat_effect: z.boolean().optional(),
     /** The caster picks one of `conditions` when casting (Blindness/Deafness). */
     choose_condition: z.boolean().default(false),
     area: SpellAreaSchema.nullable().default(null),

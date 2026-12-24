@@ -25,6 +25,7 @@ import {
   SKILL_ABILITY,
   SKILLS,
   type Skill,
+  type SpellArea,
   type SpellDamage,
   type SummonOverrides,
   type SummonSpec,
@@ -114,7 +115,7 @@ export interface AttackLine {
 export interface FeatureActionLine {
   readonly key: string;
   readonly name: string;
-  readonly economy: "action" | "bonus_action" | "reaction" | "free";
+  readonly economy: "action" | "bonus_action" | "reaction" | "free" | "attack";
   /** The limited use it spends (`fighter:second-wind`), if any. */
   readonly uses: string | null;
   readonly cost: number;
@@ -156,6 +157,8 @@ export interface FeatureActionLine {
     readonly on_success: readonly ("speed_halved" | "advantage_against")[];
   } | null;
   readonly range: number | null;
+  /** The area its save falls on, starting at its user (Breath Weapon). */
+  readonly area: SpellArea | null;
   readonly many: boolean;
   readonly creature_types: readonly string[];
   readonly removes: readonly string[];
@@ -197,6 +200,8 @@ export interface FeatureActionLine {
     readonly die: number | null;
     readonly bonus: number;
     readonly who: "any" | "ally" | "enemy";
+    /** It takes no Reaction on its user's own roll (Guided Strike). */
+    readonly own_roll_free: boolean;
   } | null;
 }
 
@@ -868,6 +873,7 @@ export function computeSheet(
             on_success: a.save.on_success,
           },
           range: a.range,
+          area: a.area ?? null,
           many: a.many,
           creature_types: a.creature_types,
           removes: a.removes,
@@ -908,6 +914,7 @@ export function computeSheet(
                   : 0,
             ),
             who: a.modifies_roll.who,
+            own_roll_free: a.modifies_roll.own_roll_free ?? false,
           },
           summon: a.summon && {
             spec: a.summon,

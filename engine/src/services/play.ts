@@ -318,7 +318,7 @@ export function computePlaySheet(
       attuned: i.attuned,
       requires_attunement: magic?.attunement ?? false,
       active: carried.active,
-      charges: magic?.charges ?? null,
+      charges: magic?.charges ?? lookup(catalog.gear, i.item)?.stabilizes ?? null,
       charges_spent: i.charges_spent,
       weight: weightOf(carried.base),
     };
@@ -489,6 +489,7 @@ export function combatantFromCharacter(
     proficient_skills: sheet.skills.flatMap((line) => (line.proficient_from ? [line.skill] : [])),
     spell_damage: sheet.spell_damage,
     inspiration_die: null,
+    heroic_inspiration: sheet.play.heroic_inspiration,
     // Indomitable (a named rule): the Fighter level, while a use is left.
     indomitable: sheet.rules.includes("indomitable") ? indomitableBonus(sheet) : null,
     spellcasting: sheet.spellcasting.flatMap((line) =>
@@ -1308,16 +1309,23 @@ export function applyAction(
     case "use_item": {
       const item = needItem(action.id);
       const magic = lookup(catalog.magic_items, item.item);
+      const gear = lookup(catalog.gear, item.item);
+      if (gear?.stabilizes) {
+        if (item.charges_spent >= gear.stabilizes)
+          fail(message("refusal.no_charges_left", { item: gear.name }));
+        item.charges_spent += 1;
+        break;
+      }
       if (magic?.charges != null) {
         if (item.charges_spent >= magic.charges)
           fail(message("refusal.no_charges_left", { item: magic.name }));
         item.charges_spent += 1;
         break;
       }
-      if (!magic?.consumable)
+      if (!magic?.consumable && !gear?.restores)
         fail(message("refusal.not_consumable", { item: magic?.name ?? item.item }));
       const def = magic as MagicItemDef;
-      if (def.heal) {
+      if (def?.heal && !action.spend_only) {
         const rolled = action.roll === undefined ? roll(def.heal, rng) : null;
         const healed = action.roll ?? rolled?.total ?? 0;
         const dice = rolled?.rolls ?? [];

@@ -89,7 +89,7 @@ In the trial's Fight 1, one of the ten saved fights changed (seed 7): a Prone Cl
 
 The engine could only stop for a character's Reaction after a roll. An action can now also stop for these, in initiative order from the creature whose turn it is:
 
-- **Parry.** A monster's action can have `parry`, the number it adds to its AC against one melee attack that hits it. It is asked for every such hit except a natural 20, and `recommended` says whether it would make the attack miss. The engine doesn't track what a creature holds, so its weapon is taken to be in its hand.
+- **Parry.** A monster's action can have `parry`, the number it adds to its AC against one melee attack that hits it. It is asked for every such hit except a natural 20, and `recommended` says whether it would make the attack miss. The engine doesn't track what a creature holds, so its weapon is taken to be in its hand, unless it is told otherwise (see the stage 1 corrections below).
 - **Redirect Attack.** A monster's action can have `redirect`. The creature swaps places with a Small or Medium ally within 5 feet, and that ally is the target instead. The new setting `redirect` says whether it is asked before the roll or once the attack is known to hit.
 - **Before a roll.** `modifies_roll` takes `when: before`, and then the reaction is asked for before any die is rolled. It can give Advantage or Disadvantage, or replace the d20 with a set number (`sign: replace`). `against` limits it to rolls aimed at the reactor, and `sees` says whom it must see.
 
@@ -169,6 +169,13 @@ The rest is in `src/services/encounter.ts`, `src/services/lifetimes.ts`, `src/se
 
 These are in `src/models/content.ts`, `src/models/state.ts`, `src/models/encounter.ts`, `src/rules/sheet.ts`, `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/services/play.ts`, `src/services/encounter.ts` and `src/services/events.ts`. `src/messages/en.ts` has the lines, and `schemas/` is regenerated with `npm run content`. The tests are in `test/rules/comparison.rules.js`, outside the engine.
 
+### Corrections to the stage 1 creatures (2026-12-24)
+
+- The fight's context takes an optional `empty_handed`, the ids of combatants that hold no weapon now. They can't Parry, which needs "while holding a weapon". Our `src/rules/hands.js` keeps track of it.
+- `creatureTypeOf` leaves out the tags in parentheses, so a "Fey (Goblinoid)" is Fey for Protection from Evil and Good and everything else that asks.
+
+Both are in `src/services/encounter.ts`.
+
 ## Problems found in the engine, not fixed
 
 - Shield isn't offered against Magic Missile. No enemy in stage 1 casts it.
@@ -178,6 +185,8 @@ These are in `src/models/content.ts`, `src/models/state.ts`, `src/models/encount
 - Magic Weapon on one of several identical weapons, such as Javelins, counts for all of them.
 
 - A monster can't have Exhaustion. Only characters can.
+- A few spells in stat blocks are only text, because the importer doesn't read "casts the _..._ spell" and some other wordings. The Cultist Fanatic's Spiritual Weapon is corrected in `content/srd/patches.json`. Still to do, none of them in stage 1: Cloaker, Cloud Giant (Misty Step), Dust Mephit, Ghost, Pit Fiend, Stone Golem, Succubus, Unicorn and the hags' Coven Magic.
+- Falling Unconscious doesn't make a creature drop what it holds (SRD page 191). Only the Command spell does.
 - Reactions to a damage roll, such as Cutting Words on damage, aren't offered. Only the creature taking the damage can react to it.
 - The number of attacks in a Multiattack is wrong for a few creatures, none of them in stage 1. It adds up alternatives (Barbed Devil, Clay Golem, Medusa), which our own reading of the text puts right, and it is missing for the Dryad, Mummy Lord, Oni and Vampire. For the Dryad and Mummy Lord that makes no difference. The Oni and Vampire make one attack instead of two until their number is corrected.
 - A dead character still makes the save at the end of its last turn against an effect such as Hold Person. It changes nothing.

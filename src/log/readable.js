@@ -56,6 +56,10 @@ function teller(events) {
       // Being pushed uses none of its movement, so there are no feet to give.
       return e.cause ? `${e.cause} moves ${name(e.who)} ${way}` : `${e.jumps ? 'jumps' : 'moves'} ${way} (${e.free ? 'free, without provoking' : `${e.feet} feet${e.readied ? ' of a readied move' : ''}`})${e.drags ? `, dragging ${listing(e.drags.map(name))}` : ''}`;
     },
+    arrives: ({ creature: c }) => {
+      creatures.set(c.id, { ...c });
+      return `${c.name} appears at ${c.at} (AC ${c.ac}, ${c.hp}/${c.max} HP)`;
+    },
     left: (e) => `${name(e.who)} leaves the map from ${e.from}`,
     stopped: (e) => `${name(e.who)} stops at ${e.at} on the way to ${e.short}`,
     action: (e, turn) => {
@@ -114,6 +118,8 @@ function teller(events) {
     choice: (e) => `${name(e.who)} has a choice: ${e.question}`,
     answer: (e) => `${name(e.who)} says ${typeof e.use === 'string' ? `yes, with ${name(e.use)}` : e.use ? 'yes' : 'no'}`,
     reaction: (e) => (e.used === null ? `${name(e.who)} doesn't react` : `${name(e.who)} reacts: ${e.label}`),
+    drops: (e) => `${name(e.who)} drops what it holds`,
+    shape: (e) => (e.form ? `${name(e.who)} takes the form of a ${e.form}` : `${name(e.who)} has its own form again`),
     'spell-stopped': (e) => `${name(e.who)}'s spell fails because of ${e.cause}`,
     'attack-wall': (e) => `${e.with} at the ${e.label}, ${test(e, ['other effects'])} against AC ${e.ac}, ${e.critical ? 'Critical Hit' : e.hit ? 'hits' : 'misses'}`,
     'wall-damage': (e) => (e.left ? `(that section of the ${e.label} has ${e.left} HP left)` : `(that section of the ${e.label} breaks)`),
@@ -139,7 +145,8 @@ export function readableLog(events) {
     lines.push(`- ${side}: ${members.map((c) => `${c.name} (${c.at}, AC ${c.ac}, ${c.hp}/${c.max} HP)`).join(', ')}.`);
   }
 
-  const starts = events.filter(({ type }) => type === 'initiative');
+  // Whoever is called in the middle of a fight rolls later, in its round.
+  const starts = events.filter(({ type, round }) => type === 'initiative' && !round);
   if (starts.length) lines.push(`- Initiative: ${starts.map((e) => tell.initiative(e)).join('; ')}.`);
   const early = events.filter(({ type, round: when }) => when === 0 && type === 'action');
   if (early.length) lines.push(`- Before the fight: ${early.map((e) => tell.action(e, null)).join('; ')}.`);

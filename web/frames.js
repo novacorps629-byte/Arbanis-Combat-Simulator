@@ -20,16 +20,15 @@ export function stepsOf(events) {
   return steps;
 }
 
+/** A creature as the log introduces it. */
+const introduced = ({ id, name, side, at, size = 1, hp, max, ac, owner, has = {} }) => ({
+  id, name, side, at, size, hp, max, ac, owner: owner ?? null, up: 0, temporary: 0, conditions: [], effects: [], concentration: null,
+  dead: false, stable: false, gone: false, has: Object.fromEntries(Object.entries(has).map(([key, x]) => [key, { ...x }])),
+});
+
 /** The map before anything has happened. */
 function atTheStart(fight) {
-  const creatures = {};
-  for (const { id, name, side, at, size = 1, hp, max, ac, owner, has = {} } of fight.creatures) {
-    creatures[id] = {
-      id, name, side, at, size, hp, max, ac, owner: owner ?? null, up: 0, temporary: 0, conditions: [], effects: [], concentration: null,
-      dead: false, stable: false, gone: false, has: Object.fromEntries(Object.entries(has).map(([key, x]) => [key, { ...x }])),
-    };
-  }
-  return { round: 0, turn: null, creatures, zones: {}, over: null };
+  return { round: 0, turn: null, creatures: Object.fromEntries(fight.creatures.map((c) => [c.id, introduced(c)])), zones: {}, over: null };
 }
 
 /** Changes a frame by one event. */
@@ -44,6 +43,13 @@ export function applyEvent(frame, event) {
       for (const zone of Object.values(frame.zones)) if (zone.around === event.who) zone.squares = shifted(zone.squares, c.at, event.to);
       c.at = event.to;
       c.up = event.toUp ?? 0;
+      break;
+    case 'arrives':
+      frame.creatures[event.creature.id] = introduced(event.creature);
+      break;
+    case 'shape':
+      c.size = event.size ?? c.size;
+      c.ac = event.ac ?? c.ac;
       break;
     case 'left':
       c.gone = true;

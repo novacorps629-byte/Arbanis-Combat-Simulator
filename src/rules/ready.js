@@ -99,8 +99,8 @@ export function addReadied(state, me, listed, add) {
   };
   const seen = new Set();
   const twoHanded = new Set(viewOf(state, me.id).attacks.filter((line) => line.two_handed_damage_parts).map(({ name }) => name));
-  for (const { action: { attack, thrown, light_extra: light, cleave, granted } } of listed.attacks) {
-    if (light || cleave || granted || seen.has(`${attack}${thrown}`)) continue;
+  for (const { action: { attack, thrown, light_extra: light, cleave, horde, granted } } of listed.attacks) {
+    if (light || cleave || horde || granted || seen.has(`${attack}${thrown}`)) continue;
     seen.add(`${attack}${thrown}`);
     const action = { type: 'attack', attack, ...(thrown ? { thrown } : {}) };
     const all = attacksOf(state, me.id) > 1 ? 'Multiattack, starting with ' : '';

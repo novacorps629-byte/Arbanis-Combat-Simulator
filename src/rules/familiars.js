@@ -7,7 +7,7 @@
 //
 // Whoever has the Find Familiar spell can start a fight with one too, when the setup says which form
 // it has. It was cast as a Ritual on an earlier day, so it takes no spell slot. It rolls its own
-// Initiative and can't attack (page 130).
+// Initiative and can't attack (page 130). So can a Druid of level 2 or higher, with Wild Companion.
 
 import * as engine from '../../engine/dist/index.js';
 import { parseSquare } from '../core/grid.js';
@@ -48,10 +48,17 @@ function callFamiliar(state, id, { form, at, type = 'fey', profile }, act) {
   const { name } = memberOf(state, id);
   const spell = engine.computePlaySheet(build, now, catalog).spells
     .find((line) => catalog.spells[line.id].mechanics?.summon?.delivers);
-  if (!spell) throw new Error(`${name} doesn't know Find Familiar, so it can't start with a familiar.`);
-  const { forms } = catalog.spells[spell.id].mechanics.summon;
+  const companion = 'druid:wild-companion';
+  const druid = !spell && engine.computePlaySheet(build, now, catalog).actions.some(({ key }) => key === companion);
+  if (!spell && !druid) throw new Error(`${name} doesn't know Find Familiar, so it can't start with a familiar.`);
+  const { forms } = catalog.spells[druid ? 'find-familiar' : spell.id].mechanics.summon;
   if (!forms.some((x) => x.id === form)) throw new Error(`A familiar can't be a "${form}". It can be a ${forms.map((x) => x.id).join(', ')}.`);
-  act({ type: 'cast', id, spell: spell.id, targets: [], summon: { forms: [form], creature_type: type } });
+  if (druid) {
+    // Wild Companion (page 42): always Fey. It was called before the last Short Rest, which gave the
+    // use of Wild Shape back.
+    act({ type: 'feature', id, feature: companion, summon: { forms: [form] } });
+    state.characters[id] = { build, state: { ...state.characters[id].state, uses_spent: now.uses_spent } };
+  } else act({ type: 'cast', id, spell: spell.id, targets: [], summon: { forms: [form], creature_type: type } });
   const { id: who } = state.encounter.combatants.at(-1);
   act({ type: 'place', id: who, ...(at ? parseSquare(at) : beside(state, id)) });
   if (profile !== undefined) state.profiles[who] = profile;

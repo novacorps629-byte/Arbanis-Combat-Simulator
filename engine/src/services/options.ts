@@ -48,9 +48,11 @@ import {
   feetApart,
   hasOwnAction,
   monsterDef,
+  statBlockOf,
   outOfFight,
   speedOf,
   spellRangeFeet,
+  reachesFar,
   spellTargetRange,
 } from "./encounter";
 import { computePlaySheet, spellSlots } from "./play";
@@ -409,6 +411,29 @@ export function combatantOptions(
         ),
       );
     }
+    // Horde Breaker (our addition): one more attack, at someone beside the first target.
+    if (view.rules.includes("horde_breaker") && !c.features_used.includes("horde-breaker")) {
+      for (const thrown of [false, true]) {
+        const from = (c.horde ?? []).filter((x) => x.attack === line.name && x.thrown === thrown);
+        const beside = new Set(
+          from.flatMap((x) => {
+            const first = e.combatants.find((y) => y.id === x.target);
+            return first ? candidates(5, { near: first }) : [];
+          }),
+        );
+        const near = thrown ? candidates(line.range?.long ?? reach) : ids;
+        const next = near.filter((x) => beside.has(x) && !c.attacked_ids?.includes(x));
+        if (!next.length) continue;
+        attacks.push(
+          entry(
+            { ...base, target: next[0] ?? "", horde: true, ...(thrown ? { thrown } : {}) },
+            message("label.attack_horde", { attack: label }),
+            "free",
+            creature(reach, next),
+          ),
+        );
+      }
+    }
     if (
       c.granted_attacks &&
       (c.granted_attacks.attack === line.name || c.granted_attacks.attack === "*") &&
@@ -500,7 +525,7 @@ export function combatantOptions(
     if (spell.range.startsWith("Self")) {
       return { kind: "self", count: null, range: null, ids: [c.id], area: null };
     }
-    const range = spellTargetRange(spell, view.level);
+    const range = spellTargetRange(spell, view.level, reachesFar(view, spell));
     if (m?.counters) return { kind: "self", count: null, range: null, ids: [], area: null };
     if (m?.revives) {
       const dead = e.combatants
@@ -658,8 +683,8 @@ export function combatantOptions(
   // --- a monster's saving throw effects and legendary actions ----------------------------------
   const save_actions: OptionEntry[] = [];
   const legendary: OptionEntry[] = [];
-  if (c.monster !== null) {
-    const def = monsterDef(ctx, c);
+  const def = statBlockOf(ctx, c);
+  if (def) {
     const daily = (name: string) => {
       const max = [...def.actions, ...def.bonus_actions, ...def.reactions].find(
         (a) => a.name === name,

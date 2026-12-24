@@ -6,9 +6,9 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { applyEvent, framesOf, stepsOf } from '../../web/frames.js';
-import { applyOption, observe, restoreFight, viewOf, whoDecides } from '../../src/rules/fight.js';
+import { applyOption, legalOptions, observe, restoreFight, viewOf, whoDecides } from '../../src/rules/fight.js';
 import { decide } from '../../src/ai/decide.js';
-import { squareName } from '../../src/core/grid.js';
+import { spaceForSize, squareName } from '../../src/core/grid.js';
 import { runCommand } from '../../src/run/commands.js';
 import { loadContent } from '../../src/run/content.js';
 import { playPlan } from '../../src/run/day.js';
@@ -16,7 +16,12 @@ import { contentFor, preparePlan, seedOf } from '../../src/run/fight.js';
 import { checkExpect, meets, readMarks, saveMarks, START } from '../../src/run/marks.js';
 import { fingerprint, makePage, referenceOf } from '../../src/run/page.js';
 import { findResult } from '../../src/run/results.js';
+import { makeHero } from '../../src/run/heroes.js';
+import { scene } from '../ai/tactics.js';
+import { content as trial } from '../rules/arena.js';
 import { newFolder } from './made-up.js';
+
+const marks = JSON.parse(readFileSync(new URL('../../content/srd/coverage.json', import.meta.url), 'utf8'));
 
 const root = newFolder();
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -195,4 +200,42 @@ test('what a mark expects is checked, and holds only when every part of it does'
   assert.match(checkExpect({ dances: ['x'] }), /can't have dances/);
   assert.match(checkExpect({ does: [] }), /should be a list/);
   assert.equal(checkExpect({ does: ['spell:'] }), null);
+});
+
+test('the map worked out from the log follows new forms and creatures that come in the middle of a fight', () => {
+  const made = (id, level) => {
+    trial.characters.set(id, makeHero({ class: id, level, wants: [] }, trial.catalog, marks, id).build);
+    return id;
+  };
+  const from = scene([`${made('druid', 5)} C5`, 'fighter D6'], ['ogre N5'], { seed: 3 });
+  const states = [];
+  const events = [...from.state.opening];
+  let { state } = from;
+  const step = (option) => {
+    const next = applyOption(state, option);
+    state = next.state;
+    events.push(...next.events);
+    states.push([events.length, state]);
+  };
+  const wanted = ['feature:druid:wild-companion:', 'shape:'];
+  while (!state.over && states.length < 400) {
+    const start = whoDecides(state) === 'druid' ? wanted[0] : null;
+    const option = start && legalOptions(state).find(({ id }) => id.startsWith(start) && id !== 'shape:own');
+    if (option) wanted.shift();
+    step(option || decide(state, from.profiles, 'fast'));
+  }
+  assert.deepEqual(wanted, [], 'the Druid called a familiar and changed shape');
+  assert.ok(events.some(({ type }) => type === 'arrives') && events.some(({ type, size }) => type === 'shape' && size));
+  let frame = framesOf(events.slice(0, 1))[0].frame;
+  let at = 1;
+  for (const [until, now] of states) {
+    while (at < until) frame = applyEvent(frame, events[at++]);
+    for (const c of now.encounter.combatants) {
+      const view = viewOf(now, c.id);
+      assert.deepEqual({ ...shown(frame.creatures[c.id]), size: frame.creatures[c.id].size, ac: frame.creatures[c.id].ac }, { ...real(now, c), size: spaceForSize(view.size ?? 'medium'), ac: view.armor_class }, `${c.id}, event ${until}`);
+    }
+    const here = Object.values(frame.creatures).filter(({ gone }) => !gone).map(({ id }) => id).sort();
+    assert.deepEqual(here, now.encounter.combatants.map(({ id }) => id).sort(), `event ${until}`);
+  }
+  assert.equal(framesOf(events).length, stepsOf(events).length);
 });

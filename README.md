@@ -59,7 +59,7 @@ The settings, with the rulings they come from, are in `src/rules/settings.js`.
 
 `src/rules/more-options.js` adds what the engine doesn't list as an option by itself: potions, a Healer's Kit, Goodberries, waking or freeing someone, a feature's extra attack, moving Hunter's Mark and Spiritual Weapon's later attacks. Each of these says what it does in numbers, in `does`. A spell that does nothing in a fight has `noEffect: true`.
 
-`src/handlers` holds the few rules that data can't describe. `command.js` carries out the word of a Command at the start of the target's turn, and `critical-move.js` offers the Champion's move after a Critical Hit.
+`src/handlers` holds the few rules that data can't describe. `command.js` carries out the word of a Command at the start of the target's turn, and `critical-move.js` offers the Champion's move after a Critical Hit. A creature that dropped its weapons picks them up again as `src/rules/hands.js` says.
 
 `src/log/events.js` turns what the engine says into events, and `readableLog(events)` in `src/log/readable.js` turns a fight's events into the log people read. If a die were ever rolled without a reason, the log would show it as `unexplained-dice`.
 

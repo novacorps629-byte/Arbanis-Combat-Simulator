@@ -18,7 +18,7 @@ import { spaceForSize, squareName } from '../core/grid.js';
 import { addReaction, addTask, ask, doNext, wouldAsk } from './moments.js';
 import { around, context, engineCheck, follow, isDown, memberOf, RefusedOption, viewOf } from './fight.js';
 import { canReact, canSee } from './senses.js';
-import { holdsWeapon } from '../handlers/command.js';
+import { holdsWeapon } from './hands.js';
 
 const placeOf = ({ position, altitude }) => ({ ...position, ...(altitude ? { altitude } : {}) });
 const samePlace = (a, b) => a.x === b.x && a.y === b.y && (a.altitude ?? 0) === (b.altitude ?? 0);
@@ -51,7 +51,7 @@ export function crosses(state, who, { mover, from, to }, reach) {
 
 /** Feet a creature reaches: its longest melee attack, or 5 for an Unarmed Strike (page 15). */
 export function reachOf(state, id) {
-  const melee = viewOf(state, id).attacks.filter(({ name, kind }) => kind === 'melee' && holdsWeapon(state, id, name));
+  const melee = viewOf(state, id).attacks.filter(({ name, kind }) => kind === 'melee' && holdsWeapon(state, id, { attack: name, opportunity: true }));
   return Math.max(5, ...melee.map(({ reach }) => reach ?? 5));
 }
 
@@ -81,7 +81,7 @@ function opportunities(state, who, moment) {
   const feet = feetBetween(there, spaceOf(there, who), spaceOf(there, mover));
   const name = memberOf(state, mover).name;
   const attacks = viewOf(state, who).attacks.filter(({ name: attack, kind, reach }) =>
-    kind === 'melee' && feet <= (reach ?? 5) && holdsWeapon(state, who, attack));
+    kind === 'melee' && feet <= (reach ?? 5) && holdsWeapon(state, who, { attack, opportunity: true }));
   const choices = [
     ...[...new Set(attacks.map((line) => line.name))].map((attack) => ({
       id: attack, label: `Opportunity Attack: ${attack} at ${name}`,

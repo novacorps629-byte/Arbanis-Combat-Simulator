@@ -21,6 +21,7 @@ import { abilitiesOf, effectOf, kindOf, looksOf, ownPart } from './effects.js';
 import { addTask, answer, ask, carryOn, doNext, question, wouldAsk } from './moments.js';
 import { addFeature, addMore, castWays, forcePoints, isHelpful } from './more-options.js';
 import { moveOptions, quickActions, startMove } from './movement.js';
+import { holdsWeapon, useWeapon } from './hands.js';
 import { fitsMultiattack, readMultiattack } from './multiattack.js';
 import { fightSettings } from './settings.js';
 import { endTurn } from './turns.js';
@@ -412,6 +413,7 @@ function refusal(state, action) {
   const { point } = action.area ?? {};
   if (shape === 'cube' && point && !(Number.isInteger(point.x) && Number.isInteger(point.y))) return 'A Cube is placed by a square, not by a point inside one.';
   if (action.two_handed && carriesShield(state, me)) return `${me.name} has a Shield in one hand.`;
+  if (action.type === 'attack' && !holdsWeapon(state, who, action)) return `${me.name} dropped its weapons, and can't pick up the ${plain(action.attack)} yet.`;
   return attacks ? multiattackRefusal(state, me, action) : null;
 }
 
@@ -742,6 +744,7 @@ function workOn(from) {
     const started = pendingOf(state)?.action ?? action;
     const made = encounter.pending ? [] : attackMade(state, started);
     keep(state, done);
+    if (!encounter.pending) useWeapon(state, started);
     state.attacks = started.type === 'next_turn' && !encounter.pending ? [] : [...state.attacks, ...made];
     Object.assign(state, learn(state, done.events, started));
     events.push(...done.events);

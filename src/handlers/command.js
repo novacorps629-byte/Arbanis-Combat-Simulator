@@ -9,32 +9,27 @@
 //   halt       does nothing, and its turn ends
 
 import * as engine from '../../engine/dist/index.js';
-import { around, context, engineCheck, isDown, memberOf, viewOf } from '../rules/fight.js';
+import { context, engineCheck, isDown, memberOf, viewOf } from '../rules/fight.js';
+import { dropWeapons, reachForWeapons } from '../rules/hands.js';
 import { addTask, doNext } from '../rules/moments.js';
 import { feetBetween, moveOptions, quickActions, spaceOf, startMove } from '../rules/movement.js';
 import { addTurnStep, endTurn } from '../rules/turns.js';
 
 const tell = (work, who, does) => work.events.push({ type: 'action', who, does });
 
-/** Whether it still holds the weapon of an attack: what it drops stays down until its next turn. */
-export const holdsWeapon = (state, who, attack) => !state.dropped?.includes(who) || !isWeapon(state, who, attack);
-
-/** A stat block names a weapon it holds as the weapons table does; claws and teeth aren't there. */
-function isWeapon(state, who, attack) {
-  if (memberOf(state, who).monster === null) return viewOf(state, who).attacks.some(({ name, weapon }) => name === attack && weapon);
-  return Object.values(around(state).catalog.weapons).some(({ name }) => attack.startsWith(name));
-}
-
 addTurnStep((work, who) => {
   const { state } = work;
-  if (state.dropped?.includes(who)) state.dropped = state.dropped.filter((id) => id !== who);
   const mark = state.encounter.marks.find(({ kind, on }) => kind === 'commanded' && on === who);
-  if (!mark || isDown(state, memberOf(state, who))) return;
   // A creature that can't act or move anyway has nothing to obey with.
-  if (viewOf(state, who).conditions.includes('incapacitated')) return;
+  const able = !isDown(state, memberOf(state, who)) && !viewOf(state, who).conditions.includes('incapacitated');
+  reachForWeapons(state, who, able && !STOPS.includes(mark?.word));
+  if (!mark || !able) return;
   tell(work, who, `obeys the Command "${mark.word}"`);
   obey[mark.word](work, who, mark.by);
 });
+
+/** The words that end its turn before it can do anything, even pick something up. */
+const STOPS = ['halt', 'grovel', 'drop'];
 
 const obey = {
   halt: (work) => endTurn(work),
@@ -45,7 +40,7 @@ const obey = {
     endTurn(work);
   },
   drop(work, who) {
-    if (work.state.settings['command.drop'] === 'next_turn') work.state.dropped = [...(work.state.dropped ?? []), who];
+    if (work.state.settings['command.drop'] === 'next_turn') dropWeapons(work.state, who);
     endTurn(work);
   },
   approach(work, who, by) {

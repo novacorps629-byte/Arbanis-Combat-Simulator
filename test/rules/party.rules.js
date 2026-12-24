@@ -436,8 +436,50 @@ test('Command: what is dropped can\'t make an Opportunity Attack until the next 
   assert.ok(ids(applyOption(armed, away).state).includes('opportunity:Scimitar'));
   const kinder = changed(told, (copy) => { copy.settings['command.drop'] = 'at_once'; });
   assert.ok(!calmly(kinder, option(kinder, 'end-turn')).state.dropped?.length);
-  // It picks its weapon up as its next turn starts.
-  assert.deepEqual(calmly(state, option(state, 'end-turn')).state.dropped, []);
+  // It can pick its weapon up on its next turn, and then has it for Opportunity Attacks.
+  const next = calmly(state, option(state, 'end-turn')).state;
+  assert.deepEqual(next.dropped, []);
+  assert.ok(ids(next).includes('attack:Scimitar:karzith'));
+  const again = applyOption(onTurnOf(next, 'karzith'), away).state;
+  assert.ok(ids(again).includes('opportunity:Scimitar'));
+});
+
+/** The start of the turn of someone whose hands are empty. */
+const emptyHanded = (start, who, change = () => {}) => {
+  const before = changed(onTurnOf(start, 'karzith'), (copy, get) => {
+    copy.dropped = [who];
+    copy.encounter.order = ['karzith', who];
+    copy.encounter.turn = 0;
+    change(copy, get);
+  });
+  return calmly(before, option(before, 'end-turn')).state;
+};
+
+test('after a Drop, a monster gets one weapon back on its turn, and a character one more with each attack', () => {
+  const captain = emptyHanded(scene(['karzith D3'], ['bandit-captain E3'], 'karzith'), 'bandit-captain');
+  const [first, second] = [...new Set(legalOptions(captain).filter((o) => o.action.type === 'attack').map((o) => o.action.attack))];
+  assert.ok(first && second, 'it can pick up either weapon');
+  const armed = strike(withDice(captain, [20, 2]), first, 'karzith').state;
+  const left = [...new Set(legalOptions(armed).filter((o) => o.action.type === 'attack').map((o) => o.action.attack))];
+  assert.deepEqual(left, [first], 'its Multiattack goes on with the one it has');
+  assert.match(whyNot(armed, { action: { type: 'attack', id: 'bandit-captain', attack: second, target: 'karzith' } }).join(), /dropped/);
+  assert.ok(observe(armed, 'right').can.every(({ action }) => action.type !== 'attack' || action.attack === first));
+
+  const halvard = emptyHanded(scene(['karzith D3', 'halvard E4'], ['bandit E3'], 'karzith'), 'halvard');
+  assert.deepEqual(halvard.regained.halvard, { weapons: [], free: true });
+  const asked = strike(withDice(halvard, [20, 2]), 'Greatsword', 'bandit').state;
+  const swung = take(asked, 'decline').state; // Karzith keeps Guided Strike
+  // The Attack action equipped the Greatsword, so the free interaction is still there.
+  assert.deepEqual(swung.regained.halvard, { weapons: ['Greatsword'], free: true });
+});
+
+test('someone who can\'t act, or is told to halt, picks nothing up', () => {
+  const start = scene(['karzith D3'], ['bandit E3'], 'karzith');
+  const held = emptyHanded(start, 'bandit', (_, get) => { get('bandit').conditions = ['paralyzed']; });
+  assert.deepEqual([held.dropped, held.regained], [['bandit'], undefined]);
+  const told = take(withDice(start, [20, 1]), 'spell:command:halt:bandit').state;
+  const halted = changed(told, (copy) => { copy.dropped = ['bandit']; });
+  assert.deepEqual(calmly(halted, option(halted, 'end-turn')).state.dropped, ['bandit']);
 });
 
 test('a creature that saves, or can\'t act, doesn\'t follow a Command', () => {

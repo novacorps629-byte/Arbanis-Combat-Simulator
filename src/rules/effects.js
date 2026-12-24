@@ -5,6 +5,7 @@
 import * as engine from '../../engine/dist/index.js';
 import { parseDice } from '../core/dice.js';
 import { around, context, memberOf, viewOf } from './fight.js';
+import { holdsWeapon } from './hands.js';
 
 /** The average of dice text such as "2d6+3": the dice alone, and what is added to them. */
 function average(text) {
@@ -183,7 +184,8 @@ export const kindOf = (state, id) => {
 export function abilitiesOf(state, who, listed, idOf) {
   const { economy } = listed;
   const pays = { action: economy.action, bonus_action: economy.bonus_action, attack: economy.action || economy.attacks_left > 0, free: true };
-  const groups = [['attack', listed.attacks], ['spell', listed.spells], ['feature', listed.features], ['ability', listed.save_actions]];
+  const attacks = listed.attacks.filter(({ action }) => holdsWeapon(state, who, action));
+  const groups = [['attack', attacks], ['spell', listed.spells], ['feature', listed.features], ['ability', listed.save_actions]];
   return groups.flatMap(([kind, entries]) =>
     entries.filter(({ cost }) => pays[cost]).flatMap(({ action, cost, label, targets, slot_levels: levels = [], uses }) => {
       if (uses && uses.left < 1) return [];

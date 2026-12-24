@@ -56,6 +56,7 @@ import {
 } from "../rules/areas";
 import {
   cantripTier,
+  type CastOptions,
   castSpell,
   type SaveActionResult,
   type SpellCastResult,
@@ -102,6 +103,7 @@ import {
   type DamageInstance,
   formatDamage,
   lessDamage,
+  lowDice,
   type RolledDamage,
   rollDamage,
   takeDamage,
@@ -2414,6 +2416,7 @@ function run(
     // Legendary action uses come back at the start of the monster's turn.
     c.legendary_used = 0;
     c.legendary_taken = [];
+    delete c.free_metamagic;
     tick(c, "start");
     zoneTurn(c, "start_turn");
     // Phantasmal Force: "On each of your turns, such a phantasm can deal 2d8 Psychic damage".
@@ -4311,6 +4314,8 @@ function run(
     spell: SpellDef,
     meta: { option: MetamagicOption; targets?: string[]; damage_type?: DamageType },
     chosenType: DamageType | undefined,
+    /** What another option on the same spell takes already. */
+    taken: { cost: number; free: boolean } = { cost: 0, free: false },
   ) => {
     if (c.character === null) fail(message("refusal.no_class_features", { name: c.name }));
     const ref = characterRef(ctx, c);
@@ -4318,20 +4323,167 @@ function run(
     // The chosen feature options, by name (`careful-spell`: Careful Spell).
     const known = lookup(ctx.catalog.features, `${meta.option}-spell`)?.name;
     const pool = sheet.play.uses.find((u) => u.key.endsWith(":sorcery-points"));
+    // Arcane Apotheosis (Sorcerer, SRD p. 67; our addition): "While your Innate Sorcery feature is
+    // active, you can use one Metamagic option on each of your turns without spending Sorcery
+    // Points on it."
+    const free =
+      !taken.free &&
+      !c.free_metamagic &&
+      current()?.id === c.id &&
+      sheet.rules.includes("arcane_apotheosis") &&
+      hasInnateSorcery(sheet);
+    const left = pool ? pool.max - pool.spent - taken.cost : 0;
     const plan = planMetamagic(
       spell,
       meta,
       {
         caster: c.name,
         known: !!known && sheet.features.includes(known),
-        points: pool ? { key: pool.key, name: pool.name, left: pool.max - pool.spent } : null,
+        points: pool ? { key: pool.key, name: pool.name, left: free ? 9 : left } : null,
         cha: sheet.modifiers.cha,
       },
       chosenType,
     );
     if (!plan.ok) return fail(plan.reason);
     if (plan.short) refuse(plan.short);
-    return plan;
+    return free ? { ...plan, cost: 0, free } : { ...plan, free };
+  };
+  const hasInnateSorcery = (sheet: ReturnType<typeof computePlaySheet>): boolean =>
+    sheet.toggles.some((t) => t.active && t.key.endsWith(":innate-sorcery"));
+  /**
+   * Empowered Spell and Seeking Spell (Sorcerer, SRD p. 67; our addition): offered after a roll of
+   * a spell, each once for the spell, "even if you've already used a different Metamagic option".
+   * `reserved` is what the options chosen with the cast still have to pay.
+   */
+  const afterRolls = (
+    c: EncounterCombatant,
+    spell: SpellDef,
+    reserved: { cost: number; free: boolean },
+  ): Pick<CastOptions, "empower" | "seek"> => {
+    if (c.character === null) return {};
+    const sheetNow = () => {
+      const ref = characterRef(ctx, c);
+      return computePlaySheet(ref.build, ref.state, ctx.catalog);
+    };
+    const first = sheetNow();
+    const knows = (option: string) => {
+      const name = lookup(ctx.catalog.features, `${option}-spell`)?.name;
+      return !!name && first.features.includes(name);
+    };
+    /** What one more option costs now: nothing, a point, or more than there is. */
+    const price = (): 0 | 1 | null => {
+      const sheet = sheetNow();
+      const apotheosis = sheet.rules.includes("arcane_apotheosis") && hasInnateSorcery(sheet);
+      if (apotheosis && !reserved.free && !c.free_metamagic && current()?.id === c.id) return 0;
+      const pool = sheet.play.uses.find((u) => u.key.endsWith(":sorcery-points"));
+      return pool && pool.max - pool.spent - reserved.cost >= 1 ? 1 : null;
+    };
+    const pay = (cost: 0 | 1, option: string) => {
+      const pool = first.play.uses.find((u) => u.key.endsWith(":sorcery-points"));
+      if (!cost) c.free_metamagic = true;
+      else if (pool) play(c, { type: "use", key: pool.key, amount: 1 });
+      notes.push(message("metamagic.used", { name: c.name, option, cost }));
+    };
+    const used = new Set<string>();
+    const about = { by: c.id, target: null };
+    return {
+      ...(knows("empowered")
+        ? {
+            empower: (rolled) => {
+              const cost = used.has("empowered") ? null : price();
+              const most = Math.max(1, first.modifiers.cha);
+              const { gain, again } = lowDice(rolled, most);
+              if (cost === null || gain <= 0) return rolled;
+              const names = { name: c.name, spell: spell.name, total: rolled.total, most };
+              const wise = gain >= (cost ? 4 : 1);
+              const d = decision(
+                "empowered_spell",
+                encounterCombatant(e, c.id, ctx),
+                message("decision.empowered_spell", names),
+                wise,
+                {
+                  about: {
+                    ...about,
+                    moment: "damage_rolled",
+                    feature: "Empowered Spell",
+                    total: rolled.total,
+                    amount: Math.floor(gain),
+                  },
+                },
+              );
+              if (!answer(d)) return rolled;
+              used.add("empowered");
+              pay(cost, "Empowered Spell");
+              return again(rng);
+            },
+          }
+        : {}),
+      ...(knows("seeking")
+        ? {
+            seek: (_, total) => {
+              const cost = used.has("seeking") ? null : price();
+              if (cost === null) return null;
+              const names = { name: c.name, spell: spell.name, total };
+              const d = decision(
+                "seeking_spell",
+                encounterCombatant(e, c.id, ctx),
+                message("decision.seeking_spell", names),
+                true,
+                {
+                  about: {
+                    ...about,
+                    moment: "attack_rolled",
+                    feature: "Seeking Spell",
+                    total,
+                    level: spell.level,
+                  },
+                },
+              );
+              if (!answer(d)) return null;
+              used.add("seeking");
+              pay(cost, "Seeking Spell");
+              return rng.int(1, 20);
+            },
+          }
+        : {}),
+    };
+  };
+  /**
+   * Overchannel (Evoker, SRD p. 83; our addition): "When you cast a Wizard spell with a spell slot
+   * of levels 1–5 that deals damage, you can deal maximum damage with that spell on the turn you
+   * cast it".
+   */
+  const checkOverchannel = (c: EncounterCombatant, spell: SpellDef, level: number): string => {
+    if (c.character === null) return fail(message("refusal.no_class_features", { name: c.name }));
+    const ref = characterRef(ctx, c);
+    const sheet = computePlaySheet(ref.build, ref.state, ctx.catalog);
+    const pool = sheet.play.uses.find((u) => u.key.endsWith(":overchannel"));
+    if (!pool || !sheet.rules.includes("overchannel"))
+      return fail(message("refusal.no_overchannel", { name: c.name }));
+    const m = spell.mechanics;
+    const own = sheet.spells.some((x) => x.id === spell.id && x.source === "wizard");
+    if (!own || spell.level < 1 || level > 5 || !m?.damage?.length)
+      return fail(message("refusal.overchannel_spell", { spell: spell.name }));
+    return pool.key;
+  };
+  /**
+   * Its price from the second time on: "you take 2d12 Necrotic damage for each level of the spell
+   * slot immediately after you cast it. This damage ignores Resistance and Immunity. Each time you
+   * use this feature again … the Necrotic damage per spell level increases by 1d12."
+   */
+  const overchannelHurts = (c: EncounterCombatant, key: string, level: number): void => {
+    const { build, state } = characterRef(ctx, c);
+    const spent = computePlaySheet(build, state, ctx.catalog).play.uses.find((u) => u.key === key);
+    const before = spent?.spent ?? 0;
+    if (spent && before < spent.max) play(c, { type: "use", key, amount: 1 });
+    notes.push(message("overchannel.used", { name: c.name }));
+    if (!before) return;
+    rng.note?.({ kind: "because", by: c.id, dice: [], why: "Overchannel" });
+    const dice = `${(1 + before) * level}d12`;
+    const rolled = rollDamage([{ dice, bonus: 0, type: "necrotic" }], { rng });
+    notes.push(message("overchannel.hurts", { name: c.name, amount: rolled.total }));
+    const unstoppable = { type: "necrotic" as const, unstoppable: true };
+    applyTo(c, [{ type: "damage", instances: [{ amount: rolled.total, ...unstoppable }] }]);
   };
   const castBy = (
     c: EncounterCombatant,
@@ -4357,6 +4509,10 @@ function run(
       wall?: PlacedWall;
       /** A smite riding a Critical Hit: its dice are doubled. */
       critical?: boolean;
+      /** Empowered Spell, Seeking Spell and Overchannel (P24). */
+      empower?: CastOptions["empower"];
+      seek?: CastOptions["seek"];
+      maximized?: boolean;
       /** Cast through a feature that spends its own uses: no spell slot. */
       no_slot?: boolean;
       /** Metamagic: Careful Spell's and Heightened Spell's creatures; Twinned Spell's level. */
@@ -8279,9 +8435,40 @@ function run(
       // Metamagic (SRD Sorcerer): one option, its Sorcery Points spent; `cast` is the spell as
       // the option changes it (range, components, damage type).
       const meta = action.metamagic ?? null;
-      const metamagic = meta ? checkMetamagic(c, spell, meta, action.damage_type) : null;
-      const cast: SpellDef = metamagic?.spell ?? spell;
-      const quickened = meta?.option === "quickened";
+      const first = meta ? checkMetamagic(c, spell, meta, action.damage_type) : null;
+      // Sorcery Incarnate (Sorcerer, SRD p. 67; our addition): "while your Innate Sorcery feature is
+      // active, you can use up to two of your Metamagic options on each spell you cast".
+      const more = action.metamagic_more ?? null;
+      if (more) {
+        const ref = c.character === null ? null : characterRef(ctx, c);
+        const sheet = ref && computePlaySheet(ref.build, ref.state, ctx.catalog);
+        const both = sheet?.rules.includes("sorcery_incarnate") && hasInnateSorcery(sheet);
+        if (!both || !meta || more.option === meta.option)
+          fail(message("refusal.one_metamagic", { name: c.name }));
+      }
+      const second = more
+        ? checkMetamagic(c, first?.spell ?? spell, more, first?.damage_type ?? action.damage_type, {
+            cost: first?.cost ?? 0,
+            free: first?.free ?? false,
+          })
+        : null;
+      const metamagic = [first, second].filter((x) => x !== null);
+      const metas = [meta, more].filter((x) => x !== null);
+      const metaOf = (option: MetamagicOption) => metas.find((x) => x.option === option);
+      const transmuted = second?.damage_type ?? first?.damage_type;
+      const owed = {
+        cost: metamagic.reduce((sum, x) => sum + (x.short ? 0 : x.cost), 0),
+        free: metamagic.some((x) => x.free),
+      };
+      const payMetamagic = (): void => {
+        for (const x of metamagic) {
+          if (x.free) c.free_metamagic = true;
+          // Forced past a lack of Sorcery Points (`force`): nothing to spend.
+          else if (!x.short) play(c, { type: "use", key: x.pool, amount: x.cost });
+        }
+      };
+      const cast: SpellDef = second?.spell ?? first?.spell ?? spell;
+      const quickened = !!metaOf("quickened");
       if (quickened) {
         if (what !== "action") fail(message("refusal.quickened_action", { spell: spell.name }));
         what = "bonus_action";
@@ -8304,7 +8491,7 @@ function run(
       }
       // Flame Blade, Dragon's Breath: casting it only gives someone what the spell does.
       const given = spell.mechanics?.wielded ? giving(cast) : cast;
-      const picked = metamagic?.damage_type ?? action.damage_type;
+      const picked = transmuted ?? action.damage_type;
       const types = spell.mechanics?.damage_types ?? [];
       if (spell.mechanics?.wielded && types.length && !types.includes(picked as DamageType)) {
         const options = types.join(" or ");
@@ -8374,6 +8561,7 @@ function run(
               : action.area
                 ? spellArea(c, spell, action.area, action.unaffected)
                 : null;
+      const channel = action.overchannel ? checkOverchannel(c, spell, slot_level ?? spell.level) : null;
       // Sculpt Spells: "When you cast an Evocation spell that affects other creatures … choose a
       // number of them equal to 1 plus the spell's level".
       if (action.sculpt?.length) {
@@ -8389,7 +8577,7 @@ function run(
           fail(message("refusal.sculpt_count", { spell: spell.name, most: 1 + spell.level }));
       }
       const protectedIds = [
-        ...(meta?.option === "careful" ? (meta.targets ?? []) : []),
+        ...(metaOf("careful")?.targets ?? []),
         ...(action.sculpt ?? []),
       ];
       // A spell that lets its caster choose creatures in its area takes in only so many (Slow).
@@ -8417,8 +8605,7 @@ function run(
             const level = slot_level ?? spell.level;
             play(c, action.pact ? { type: "spend_pact_slot" } : { type: "spend_slot", level });
           }
-          if (metamagic && !metamagic.short)
-            play(c, { type: "use", key: metamagic.pool, amount: metamagic.cost });
+          payMetamagic();
           if (!outside) {
             const spent = { ...thisCast, slotted: slotted && stopped === "failed" };
             c.cast_this_turn = afterCast(c.cast_this_turn, spent);
@@ -8439,8 +8626,10 @@ function run(
         to: action.to,
         dispelled: action.zone,
         careful: protectedIds.length ? protectedIds : undefined,
-        heightened: meta?.option === "heightened" ? meta.targets : undefined,
-        effective_levels: meta?.option === "twinned" ? 1 : 0,
+        heightened: metaOf("heightened")?.targets,
+        effective_levels: metaOf("twinned") ? 1 : 0,
+        ...afterRolls(c, spell, owed),
+        maximized: !!action.overchannel,
         wall: wall ?? undefined,
         // A Critical Hit doubles a smite's extra damage, not a saving throw's.
         critical: spell.mechanics?.save ? undefined : smite?.critical,
@@ -8451,7 +8640,7 @@ function run(
         cover: action.cover,
         area: area !== null,
         nearby: action.nearby,
-        damage_type: metamagic?.damage_type ?? action.damage_type,
+        damage_type: transmuted ?? action.damage_type,
         condition: action.condition,
         weapon: action.weapon,
         word: action.word,
@@ -8461,21 +8650,19 @@ function run(
         held: released && releasing?.held,
       });
       // Careful, Heightened and Sculpted creatures must be the spell's targets.
-      const chosen = [...(meta?.targets ?? []), ...(action.sculpt ?? [])];
+      const chosen = [...metas.flatMap((x) => x.targets ?? []), ...(action.sculpt ?? [])];
       if (chosen.length) {
         const hit = (result as SpellCastResult).targets.map((t) => t.id);
         const stray = chosen.find((id) => !hit.includes(id));
         if (stray)
           fail(message("refusal.metamagic_target", { name: find(stray).name, spell: spell.name }));
       }
-      if (metamagic) {
-        // Forced past a lack of Sorcery Points (`force`): nothing to spend.
-        if (!metamagic.short) play(c, { type: "use", key: metamagic.pool, amount: metamagic.cost });
-        notes.push(
-          message("metamagic.used", { name: c.name, option: metamagic.name, cost: metamagic.cost }),
-        );
-        if (meta?.option === "extended" && spell.concentration) c.extended_spell = spell.name;
-      } else if (spell.concentration && c.extended_spell === spell.name) c.extended_spell = null;
+      payMetamagic();
+      for (const x of metamagic)
+        notes.push(message("metamagic.used", { name: c.name, option: x.name, cost: x.cost }));
+      if (metaOf("extended") && spell.concentration) c.extended_spell = spell.name;
+      else if (spell.concentration && c.extended_spell === spell.name) c.extended_spell = null;
+      if (channel) overchannelHurts(c, channel, slot_level ?? spell.level);
       if (!outside) c.cast_this_turn = afterCast(c.cast_this_turn, thisCast);
       if (spell.mechanics?.summon) {
         summonCreatures(c, spell, result as SpellCastResult, action.summon);

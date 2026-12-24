@@ -184,6 +184,9 @@ export interface Decision {
     | "heroic_inspiration"
     | "feather_fall"
     | "leap"
+    // Our additions, for the Sorcerer (P24).
+    | "empowered_spell"
+    | "seeking_spell"
     // Our additions, for the martial classes (P21).
     | "tactical_mind"
     | "disciplined_survivor"

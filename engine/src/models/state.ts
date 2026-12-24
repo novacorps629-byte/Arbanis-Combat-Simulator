@@ -140,6 +140,8 @@ export const PlayActionSchema = z
             type: z.string().nullable().optional(),
             /** Overcome Defenses (our addition). */
             ignores_resistance: z.boolean().optional(),
+            /** Overchannel (our addition). */
+            unstoppable: z.boolean().optional(),
           }),
         )
         .optional(),

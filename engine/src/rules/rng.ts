@@ -28,6 +28,8 @@ export type RollNote =
       readonly result: Omit<AttackResult, "damage" | "riders" | "instances" | "outcome">;
     }
   | { readonly kind: "damage"; readonly dice: readonly number[]; readonly rolled: RolledDamage }
+  /** Dice of the damage roll before it, rolled again: `rolled` is all of it now (Empowered Spell). */
+  | { readonly kind: "empowered"; readonly dice: readonly number[]; readonly rolled: RolledDamage }
   | {
       readonly kind: "save";
       readonly by: string | undefined;

@@ -332,6 +332,11 @@ export const FEATURE_RULES = [
   "savage_attacker",
   "sleepless",
   "critical_move",
+  // Our additions, for the Sorcerer and the Evoker (P24): two Metamagic options on a spell and one
+  // free option a turn while Innate Sorcery is active, and Overchannel.
+  "sorcery_incarnate",
+  "arcane_apotheosis",
+  "overchannel",
   // Its jumps go by Dexterity (Second-Story Work).
   "dexterity_jump",
   // Our additions, for the martial classes (P21). The caller offers the ones that are a choice.

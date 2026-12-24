@@ -103,6 +103,41 @@ export function rollDamage(
 }
 
 /**
+ * The lowest dice of a damage roll, at most `most` of them and only those below their average,
+ * rolled again (Empowered Spell; our addition). `gain` is what that adds on average.
+ */
+export function lowDice(
+  rolled: RolledDamage,
+  most: number,
+): { gain: number; again: (rng: Rng) => RolledDamage } {
+  const dice = rolled.parts.flatMap((part, at) => {
+    const sides = part.dice === null ? 0 : parseDiceExpression(part.dice).sides;
+    return part.rolls.map((die, i) => ({ at, i, sides, gain: (sides + 1) / 2 - die }));
+  });
+  const low = dice
+    .filter(({ gain }) => gain > 0)
+    .sort((a, b) => b.gain - a.gain)
+    .slice(0, most);
+  return {
+    gain: low.reduce((n, { gain }) => n + gain, 0),
+    again: (rng) => {
+      const parts = rolled.parts.map((part) => ({ ...part, rolls: [...part.rolls] }));
+      const shown: number[] = [];
+      for (const { at, i, sides } of low) {
+        const part = parts[at] as (typeof parts)[number];
+        const die = rng.int(1, sides);
+        shown.push(die);
+        part.total = Math.max(0, part.total - (part.rolls[i] as number) + die);
+        part.rolls[i] = die;
+      }
+      const whole = { ...rolled, parts, total: parts.reduce((n, p) => n + p.total, 0) };
+      rng.note?.({ kind: "empowered", dice: shown, rolled: whole });
+      return whole;
+    },
+  };
+}
+
+/**
  * `rollDamage` with the first `count` parts (the weapon's own) rolled twice, and the higher of the
  * two rolls used (Savage Attacker; our addition).
  */
@@ -140,6 +175,8 @@ export interface DamageInstance {
   readonly type?: string | null;
   /** Resistance doesn't lessen it (Overcome Defenses; our addition). */
   readonly ignores_resistance?: boolean;
+  /** Neither Resistance nor Immunity lessens it (Overchannel; our addition). */
+  readonly unstoppable?: boolean;
 }
 
 /**
@@ -173,7 +210,7 @@ export function adjustDamage(
   let amount = base;
   const applied: DefenseKind[] = [];
   const messages: Message[] = [];
-  if (has(defenses.resistances) && !instance.ignores_resistance) {
+  if (has(defenses.resistances) && !instance.ignores_resistance && !instance.unstoppable) {
     amount = Math.floor(amount / 2);
     applied.push("resistance");
     messages.push(message("damage.resistance", { type: label, amount: base, after: amount }));

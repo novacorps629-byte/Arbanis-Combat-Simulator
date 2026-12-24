@@ -408,6 +408,12 @@ export const MESSAGES_EN = {
   "refusal.metamagic_target": "{name} isn't a target of {spell}",
   "metamagic.used":
     "{name} uses {option} ({cost} Sorcery {cost, plural, one {Point} other {Points}}).",
+  "refusal.one_metamagic": "{name} can use one Metamagic option on a spell",
+  "refusal.no_overchannel": "{name} doesn't have Overchannel",
+  "refusal.overchannel_spell":
+    "Overchannel works on a Wizard spell that deals damage, cast with a spell slot of levels 1 to 5, and not on {spell} cast this way",
+  "overchannel.used": "{name} uses Overchannel: every damage die counts as its highest number.",
+  "overchannel.hurts": "Overchannel: {name} takes {amount} Necrotic damage.",
   "metamagic.careful": "Careful Spell",
   "metamagic.distant": "Distant Spell",
   "metamagic.extended": "Extended Spell",
@@ -797,6 +803,9 @@ export const MESSAGES_EN = {
   "reaction.counterspell": "{name} casts {spell} at {caster}'s spell.",
   "decision.missiles": "{name}: use {feature} against {caster}'s {what}?",
   "decision.feather_fall": "{name}: cast {feature} as {target} falls {feet} feet?",
+  "decision.empowered_spell":
+    "{name}: use Empowered Spell on {spell} ({total} damage), and roll up to {most, plural, one {# die} other {# dice}} again?",
+  "decision.seeking_spell": "{name}: use Seeking Spell on {spell} ({total} misses)?",
   "decision.leap": "{name}: {spell} leaps on. Does it go for someone else?",
   "spell.leaps": "{spell} leaps to {target}.",
   "spell.catches": "{spell}: {name} takes no damage from the fall.",

@@ -87,6 +87,8 @@ export const EncounterCombatantSchema = z.object({
   extra_used: z.boolean().optional(),
   /** It has made the Jump spell's leap this turn. */
   bounded: z.boolean().optional(),
+  /** It has used a Metamagic option for nothing this turn (Arcane Apotheosis; ours for P24). */
+  free_metamagic: z.boolean().optional(),
   /** How many categories larger or smaller a spell has made it (Enlarge/Reduce; our addition). */
   resized: z.int().min(-1).max(1).optional(),
   first_action: z.string().optional(),
@@ -593,6 +595,9 @@ export const PendingSchema = z.object({
     "feather_fall",
     // Our addition: the creature a spell leaps to next (Chromatic Orb).
     "leap",
+    // Our additions, for the Sorcerer (P24).
+    "empowered_spell",
+    "seeking_spell",
   ]),
   question: z.string(),
   /** `question` as a message (for translation); absent in documents saved before it. */
@@ -1023,6 +1028,19 @@ const CastActionSchema = z.object({
       damage_type: z.enum(DAMAGE_TYPES).optional(),
     })
     .optional(),
+  /**
+   * A second Metamagic option on the same spell, for a Sorcerer whose Innate Sorcery is active
+   * (Sorcery Incarnate, SRD p. 67; our addition for P24).
+   */
+  metamagic_more: z
+    .object({
+      option: z.enum(METAMAGIC_OPTIONS),
+      targets: z.array(z.string()).optional(),
+      damage_type: z.enum(DAMAGE_TYPES).optional(),
+    })
+    .optional(),
+  /** All of its damage dice show their highest number (Overchannel, SRD p. 83; ours for P24). */
+  overchannel: z.boolean().optional(),
   /** The weapon (its attack line) a spell like Magic Weapon goes on; our addition. */
   weapon: z.string().optional(),
   /** The word of a Command; our addition. */

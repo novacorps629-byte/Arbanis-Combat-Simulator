@@ -15,7 +15,7 @@ import { addTask, doNext } from '../rules/moments.js';
 import { feetBetween, moveOptions, quickActions, spaceOf, startMove } from '../rules/movement.js';
 import { addTurnStep, endTurn } from '../rules/turns.js';
 
-const tell = (work, who, does) => work.events.push({ type: 'action', who, does });
+const tell = (work, who, does, by) => work.events.push({ type: 'action', who, does, cause: 'Command', by });
 
 addTurnStep((work, who) => {
   const { state } = work;
@@ -24,7 +24,7 @@ addTurnStep((work, who) => {
   const able = !isDown(state, memberOf(state, who)) && !viewOf(state, who).conditions.includes('incapacitated');
   reachForWeapons(state, who, able && !STOPS.includes(mark?.word));
   if (!mark || !able) return;
-  tell(work, who, `obeys the Command "${mark.word}"`);
+  tell(work, who, `obeys the Command "${mark.word}"`, mark.by);
   obey[mark.word](work, who, mark.by);
 });
 

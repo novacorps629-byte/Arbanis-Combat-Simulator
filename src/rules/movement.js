@@ -73,7 +73,8 @@ const UNARMED = [
 function opportunities(state, who, moment) {
   const { mover, from } = moment;
   const me = memberOf(state, who);
-  if (me.side === memberOf(state, mover).side || isDown(state, me) || !canReact(state, who)) return [];
+  // Whoever moved may be down already, by the Opportunity Attack of someone asked earlier.
+  if (me.side === memberOf(state, mover).side || [me, memberOf(state, mover)].some((c) => isDown(state, c)) || !canReact(state, who)) return [];
   if (!provokes(state, mover, moment.flies) || crosses(state, who, moment, reachOf(state, who)) !== 'out') return [];
   // "Right before it leaves your reach": everything is measured from the square it is leaving.
   const there = withPlace(state, mover, from);

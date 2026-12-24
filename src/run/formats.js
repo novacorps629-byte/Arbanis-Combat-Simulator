@@ -295,6 +295,54 @@ export function checkSetup(setup, known) {
   return [...new Set(problems)];
 }
 
+// --- days -----------------------------------------------------------------------------------
+
+const dayFormat = group(
+  {
+    id,
+    type: oneOf('day'),
+    parts: listOf(
+      (value, name, problems) => {
+        if (isObject(value) && value.rest !== undefined) return group({ rest: oneOf('short') })(value, name, problems);
+        return group({ fight: id }, { without: listOf(square) })(value, name, problems);
+      },
+      { min: 1 },
+    ),
+  },
+  {
+    ...about,
+    name: text,
+    sayAs: listOf(text),
+    // Who casts Cure Wounds between the fights, first to last.
+    healers: listOf(id),
+  },
+);
+
+/** Checks a day: fights with rests between them. `known` holds `setups` and `characters` by id. */
+export function checkDay(day, known) {
+  const problems = [];
+  dayFormat(day, isObject(day) ? '' : 'The day', problems);
+  if (problems.length) return problems;
+  day.parts.forEach(({ fight, without = [] }, i) => {
+    if (fight === undefined) {
+      if (i === 0 || i === day.parts.length - 1 || day.parts[i - 1].rest) problems.push(`Part ${i + 1} is a rest. A rest goes between two fights.`);
+      return;
+    }
+    const setup = known.setups.get(fight);
+    if (!setup) {
+      problems.push(`There is no saved fight called "${fight}".`);
+      return;
+    }
+    for (const at of without) {
+      if (!setup.sides.some(({ members }) => members.some((x) => x.at === at))) problems.push(`Nobody stands at ${at} in "${fight}", so nobody can be left out there.`);
+    }
+  });
+  for (const who of day.healers ?? []) {
+    if (!known.characters.has(who)) problems.push(`There is no character called "${who}", named as a healer.`);
+  }
+  return problems;
+}
+
 // --- tactics profiles -----------------------------------------------------------------------
 
 const dial = number({ min: 0, max: 1 });

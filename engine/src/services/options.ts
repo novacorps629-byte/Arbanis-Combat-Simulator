@@ -52,6 +52,7 @@ import {
   outOfFight,
   speedOf,
   spellRangeFeet,
+  reachesFar,
   spellTargetRange,
 } from "./encounter";
 import { computePlaySheet, spellSlots } from "./play";
@@ -524,7 +525,7 @@ export function combatantOptions(
     if (spell.range.startsWith("Self")) {
       return { kind: "self", count: null, range: null, ids: [c.id], area: null };
     }
-    const range = spellTargetRange(spell, view.level, view.rules.includes("far_cantrips"));
+    const range = spellTargetRange(spell, view.level, reachesFar(view, spell));
     if (m?.counters) return { kind: "self", count: null, range: null, ids: [], area: null };
     if (m?.revives) {
       const dead = e.combatants

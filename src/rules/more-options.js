@@ -110,11 +110,9 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
 
   // Offered at its own moment, as an attack's follow-up or after a roll.
   if (feature.teleports || feature.modifies_roll || feature.after_damage_reduced || feature.spreads_mark) return;
-  if (feature.limited_by || feature.restores?.for_slot) {
-    // Wild Resurgence and Nature Magician (page 43): a use of Wild Shape for a spell slot, or the
-    // other way round. The level of the slot is part of the choice.
-    const { spell_slots: slots } = sheetOf(state, me).play;
-    for (const { level } of slots.length ? slots : []) offer({ level }, { label: `${entry.label} (level ${level})` });
+  if (feature.restores?.for_slot) {
+    // Wild Resurgence (page 43): a spell slot, of any level, for a use of Wild Shape.
+    for (const { level } of sheetOf(state, me).play.spell_slots) offer({ level }, { label: `${entry.label} (level ${level})` });
     return;
   }
   if (feature.shelters) {

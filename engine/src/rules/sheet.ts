@@ -402,7 +402,11 @@ export interface DerivedSheet {
   /** Rules in code switched on by features (`evasion`, `reliable_talent`, `potent_cantrip`). */
   readonly rules: readonly FeatureRule[];
   /** Ability modifiers added to some spells' damage, with the modifier now (`bonus`). */
-  readonly spell_damage: readonly (SpellDamage & { readonly bonus: number })[];
+  readonly spell_damage: readonly (SpellDamage & {
+    readonly bonus: number;
+    /** Spells of other lists that count for it too: a Druid's Circle Spells (our addition). */
+    readonly also?: readonly string[];
+  })[];
   /** Features you can switch on in play. */
   readonly toggles: readonly ToggleLine[];
   /** Ids of every cantrip you know (a shortcut into `spells`). */
@@ -1143,6 +1147,7 @@ export function computeSheet(
       src.grants.spell_damage.map((d) => ({
         ...d,
         bonus: d.ability ? mod[d.ability] : 0,
+        ...(d.list === "druid" ? { also: landSpells(res) } : {}),
         // `$cantrip`: the spell picked in the source's choice (Agonizing Blast).
         spell: d.spell === null ? null : (res.resolveRef(src, d.spell) ?? d.spell),
       })),

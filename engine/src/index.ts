@@ -503,6 +503,7 @@ export {
   mapCover,
   monsterDef,
   metalOn,
+  reachesFar,
   statBlockOf,
   moverOf,
   seesSpace,

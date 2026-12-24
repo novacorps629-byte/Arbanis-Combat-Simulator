@@ -3046,8 +3046,8 @@ function run(
         );
       }
     }
-    const { level, rules } = encounterCombatant(e, c.id, ctx);
-    const limit = spellTargetRange(spell, level, rules.includes("far_cantrips"));
+    const view = encounterCombatant(e, c.id, ctx);
+    const limit = spellTargetRange(spell, view.level, reachesFar(view, spell));
     if (limit === null) return;
     for (const t of targets) {
       const d = checkedFeet(c, t);
@@ -9155,13 +9155,22 @@ export function spellRangeFeet(spell: SpellDef): number | null {
   return feet ? Number(feet) : null;
 }
 
+/**
+ * Improved Elemental Fury (Druid, SRD p. 43; our addition): "When you cast a Druid cantrip with a
+ * range of 10 feet or greater, the spell's range increases by 300 feet." Circle Spells "count as
+ * Druid spells for you" (p. 42).
+ */
+export function reachesFar(view: Combatant, spell: SpellDef): boolean {
+  if (spell.level > 0 || !view.rules.includes("far_cantrips")) return false;
+  return (
+    spell.lists.includes("druid") || view.spell_damage.some((d) => d.also?.includes(spell.id))
+  );
+}
+
 /** How far a spell's target can be: its range in feet, 5 for Touch, else `null` (unchecked). */
 export function spellTargetRange(spell: SpellDef, level: number, far = false): number | null {
   let range = spell.range === "Touch" ? 5 : spellRangeFeet(spell);
-  // Improved Elemental Fury (Druid, SRD p. 43; our addition): "When you cast a Druid cantrip with a
-  // range of 10 feet or greater, the spell's range increases by 300 feet."
-  if (far && range !== null && range >= 10 && spell.level === 0 && spell.lists.includes("druid"))
-    range += 300;
+  if (far && range !== null && range >= 10) range += 300;
   // Spare the Dying: "The range doubles when you reach levels 5 …, 11 …, and 17".
   return range !== null && spell.mechanics?.range_doubles
     ? range * 2 ** (cantripTier(level) - 1)

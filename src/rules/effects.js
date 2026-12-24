@@ -150,11 +150,13 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via }) {
   // "Choose a Humanoid that you can see within range."
   const only = /^(?:Choose|You attempt to \w+) (?:a|one) (Humanoid|Beast|Undead|Construct)\b/.exec(spell.description)?.[1];
   const feet = m.again?.around ?? (Number(/^(\d+)/.exec(spell.range)?.[1]) || (spell.range === 'Touch' ? 5 : 0));
+  // Improved Elemental Fury (page 43): "the spell's range increases by 300 feet".
+  const farther = feet >= 10 && engine.reachesFar(view, spell) ? 300 : 0;
   return {
     roll: m.attack ? 'attack' : m.save ? 'save' : 'none',
     ...(m.attack ? { bonus: casting.attack_bonus ?? 0, critical: 20, melee: m.attack === 'melee', ...(potent ? { onMiss: (damage.dice + damage.flat) / 2 } : {}) } : {}),
     ...(m.save ? { ability: m.save.ability, dc: casting.save_dc ?? 10, half: potent || m.save.on_success === 'half' } : {}),
-    range: feet,
+    range: feet + farther,
     damage,
     level,
     ...(above ? { above } : {}),

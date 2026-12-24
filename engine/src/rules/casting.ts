@@ -388,7 +388,7 @@ export function castSpell(
     (d) =>
       parts.length > 0 &&
       (!d.cantrip || cantrip) &&
-      (d.list === null || spell.lists.includes(d.list)) &&
+      (d.list === null || spell.lists.includes(d.list) || d.also?.includes(spell.id)) &&
       (d.school === null || spell.school.toLowerCase() === d.school) &&
       (d.damage_type === null || types.has(d.damage_type)) &&
       (d.spell == null || d.spell === spell.id),

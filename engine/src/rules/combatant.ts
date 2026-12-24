@@ -153,6 +153,8 @@ export interface SpellDamageBonus {
   readonly dice?: string | null;
   readonly cantrip: boolean;
   readonly list: string | null;
+  /** Spells of other lists that count for it too: a Druid's Circle Spells (our addition). */
+  readonly also?: readonly string[];
   readonly school: string | null;
   readonly damage_type: string | null;
   readonly one_roll: boolean;

@@ -41,7 +41,7 @@ const sheetOf = (state, id) => {
 
 /**
  * What an action does, or null when the rules only have its text.
- * @returns {{ roll: 'attack'|'save'|'none', bonus?: number, critical?: number, melee?: boolean,
+ * @returns {{ spell?: string, roll: 'attack'|'save'|'none', bonus?: number, critical?: number, melee?: boolean,
  *   reach?: number, range?: number, long?: number, ability?: string, dc?: number, half?: boolean,
  *   damage: { dice: number, flat: number, types: string[], withAdvantage?: number, onCursed?: number },
  *   onMiss?: number, heal?: number, temporary?: number, conditions?: object[], modifiers?: object[], mark?: number,
@@ -145,6 +145,7 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via }) {
   const only = /^(?:Choose|You attempt to \w+) (?:a|one) (Humanoid|Beast|Undead|Construct)\b/.exec(spell.description)?.[1];
   const feet = Number(/^(\d+)/.exec(spell.range)?.[1]) || (spell.range === 'Touch' ? 5 : 0);
   return {
+    spell: spell.name,
     roll: m.attack ? 'attack' : m.save ? 'save' : 'none',
     ...(m.attack ? { bonus: casting.attack_bonus ?? 0, critical: 20, melee: m.attack === 'melee', ...(potent ? { onMiss: (damage.dice + damage.flat) / 2 } : {}) } : {}),
     ...(m.save ? { ability: m.save.ability, dc: casting.save_dc ?? 10, half: potent || m.save.on_success === 'half' } : {}),
@@ -297,6 +298,21 @@ export function abilitiesOf(state, who, listed, idOf) {
   );
 }
 
+/**
+ * What a creature's Concentration keeps up: whom it holds, with the save that would end it, and
+ * whose rolls and AC it changes.
+ */
+function keepsUp(state, c) {
+  const { marks, effects } = state.encounter;
+  const held = c.monster === null ? state.characters[c.character].state.concentration : c.concentration;
+  if (!held) return [];
+  return [
+    ...effects.filter(({ source, label, concentration }) => source === c.id && concentration && label === held)
+      .map(({ target, condition, repeat_save: save }) => ({ on: target, condition, dc: save?.dc ?? null })),
+    ...marks.filter(({ by, label, modifier }) => by === c.id && label === held && modifier).map(({ on, modifier }) => ({ on, modifier })),
+  ];
+}
+
 /** The parts of a creature that only its own side knows. */
 export function ownPart(state, id) {
   const view = viewOf(state, id);
@@ -313,6 +329,7 @@ export function ownPart(state, id) {
     // Whether Death Ward still waits for the blow that would drop it.
     warded: c.character !== null && (state.characters[c.character].state.lasting ?? []).some(({ spell }) => around(state).catalog.spells[spell]?.mechanics?.lasts?.wards),
     ...martialPart(state, c),
+    keeps: keepsUp(state, c),
     disengaged: c.disengaged,
     packTactics: traits.some((trait) => trait.pack_tactics),
     // The Berserker's Bloodied Frenzy and the like.

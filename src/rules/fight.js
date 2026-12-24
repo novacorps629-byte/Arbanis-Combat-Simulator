@@ -848,6 +848,10 @@ function listedFor(state, who) {
   // Nick's extra attack is part of an Attack action already taken (page 90), so it takes nothing
   // more, also when that action has no attacks left.
   listed.attacks = listed.attacks.map((entry) => (entry.action.light_extra && entry.cost === 'attack' ? { ...entry, cost: 'free' } : entry));
+  // A spell without a slot left for it can't be cast, and only one a turn may take a slot (page 186).
+  const { slot: slotted } = memberOf(state, who).cast_this_turn;
+  listed.spells = listed.spells.filter(({ action, slot_levels: levels, uses, pact_slot: pact }) =>
+    !action.slot_level || uses || ((levels?.length || pact) && !slotted));
   lists.set(state.encounter, { who, characters: state.characters, listed });
   return listed;
 }
@@ -1076,7 +1080,10 @@ export function observe(state, side) {
       kind: kindOf(state, c.id),
       cursedBy: cursersOf(state, c.id),
       looks: state.settings['tactics.looks'] === 'rough' ? looksOf(state, c.id) : null,
+      tiny: view.size === 'tiny',
       dodging: c.dodging,
+      // Spells that change its rolls or AC. Of an enemy, a side knows only those it cast itself.
+      under: encounter.marks.filter(({ on, by, modifier }) => on === c.id && modifier && (c.side === side || memberOf(state, by)?.side === side)).map(({ label }) => label),
       // Magic that everyone can see: the next attack on it has Advantage, as after Guiding Bolt.
       opened: encounter.marks.some(({ kind, on }) => on === c.id && ['advantage_against', 'outlined'].includes(kind)) || isReckless(state, c),
       // Anyone can see that a blow would wake it, as after the Rogue's Knock Out or Sleep.

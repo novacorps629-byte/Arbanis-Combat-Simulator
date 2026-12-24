@@ -221,13 +221,41 @@ function modifierWorth(target, modifiers, danger, foes = []) {
 export const bestWeapon = ({ strikes = [] }) =>
   strikes.filter(({ weapon }) => weapon).reduce((best, s) => (!best || (8 + s.bonus) * s.damage > (8 + best.bonus) * best.damage ? s : best), null);
 
+/** What giving up any Concentration costs at the least. */
+const HELD = 8;
+
+/**
+ * What the Concentration of the one who chooses is worth: the turns that whoever it holds would
+ * still lose, and the rolls and AC it changes. Never less than HELD, because an area or a mark counts too.
+ */
+export function heldWorth(scene) {
+  const { me, foes, friends, profile, standing } = scene;
+  scene.held ??= Math.max(HELD, (me.keeps ?? []).reduce((sum, { on, condition, dc, modifier }) => {
+    const x = [...foes, ...friends].find(({ id }) => id === on);
+    if (!x || x.down) return sum;
+    if (modifier) {
+      const guard = x.friend ? (profile.priorities.protect * (0.5 + profile.teamwork)) / 3 : profile.priorities.control / 3;
+      const danger = x.friend ? dangerAt(scene, x, x.space) * 1.5 : worth(x);
+      return sum + guard * Math.max(0, modifierWorth(x, [modifier], danger, standing)) * (x.friend ? 1 : wanted(scene, x));
+    }
+    if (x.friend) return sum;
+    // It is held for its next turn at least. The save that would free it comes at the end of that.
+    const stays = dc ? failChance(dc, x.save ?? 1) : 1;
+    const lasts = Math.min(TURNS, (HOLDS[condition] ?? 0.1) * (1 + stays + stays * stays));
+    return sum + (profile.priorities.control / 3) * lasts * x.power * wanted(scene, x);
+  }, 0));
+  return scene.held;
+}
+/** The part of that which looking ahead sees for itself, so that it isn't counted twice. */
+export const seenAhead = (scene, does) => (does.concentration && scene.me.concentrating ? heldWorth(scene) - HELD : 0);
+
 /** What a use of something with a limit costs. A profile that spends freely hardly minds. */
 export function price(scene, { level = 0, above = 0, limited = false, concentration = false, share = 1 }) {
   const { spending } = scene.profile;
   const each = 5 * (1.1 - spending);
   // A higher slot than a spell needs could have been a better spell. One Focus Point of many is
   // cheap: `share` is the part of what is left.
-  return (level + above) * each + (limited ? 0.6 * each * Math.min(1, 2.5 * share) : 0) + (concentration && scene.me.concentrating ? 8 : 0);
+  return (level + above) * each + (limited ? 0.6 * each * Math.min(1, 2.5 * share) : 0) + (concentration && scene.me.concentrating ? heldWorth(scene) : 0);
 }
 
 /** What anyone knows of a Construct: it doesn't sleep, breathe, feel or fear. */
@@ -255,6 +283,17 @@ function strikeDamage(scene, does, target, mode, cover) {
   return chance * (full(does.damage) + more) + critChance(does.critical ?? 20, mode) * (does.damage.dice + more) + chance * marked + (1 - chance) * (does.onMiss ?? 0);
 }
 
+/**
+ * Whether an enemy will stay up long enough for it to matter that it is held, from 0 to 1. One that
+ * is all but dropped by the next attack that costs nothing isn't worth a spell.
+ */
+function outlasts(scene, { left }) {
+  scene.usual ??= Math.max(0, ...scene.view.can
+    .filter(({ does }) => !does.level && !does.limited && !does.area && does.roll !== 'none')
+    .map(({ kind, does }) => (full(does.damage) * (does.times ?? 1) * (kind === 'attack' ? scene.me.attacksPerAction : 1))));
+  return scene.usual ? clamp(0.1, left / scene.usual, 1) : 1;
+}
+
 /** What a hit brings with it, such as a Cunning Strike's save against Prone (`also` in martial.js). */
 function alsoWorth(scene, also, target) {
   let sum = 0;
@@ -265,6 +304,9 @@ function alsoWorth(scene, also, target) {
   }
   return sum;
 }
+
+/** Whether a creature is under this spell already. */
+const again = ({ spell }, { under }) => spell !== undefined && Boolean(under?.includes(spell));
 
 /** What ending spells is worth: those the other side cast count for it, and one's own against it. */
 function dispelWorth({ me }, { dispels, level }, counts) {
@@ -311,7 +353,8 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
       const { damage = 0 } = bestWeapon(target) ?? {};
       sum += (priorities.kill / 3) * does.weaponBonus * (0.05 * damage + 0.6) * (damage ? target.attacksPerAction * TURNS : 0);
     }
-    const helps = (does.modifiers ?? []).filter(({ on = 'target' }) => on === 'target');
+    // The same spell twice doesn't add up (page 106).
+    const helps = again(does, target) ? [] : (does.modifiers ?? []).filter(({ on = 'target' }) => on === 'target');
     if (helps.length && !target.down && does.roll === 'none') {
       const guard = (target === me ? priorities.survive : priorities.protect * (0.5 + teamwork)) / 3;
       sum += guard * modifierWorth(target, helps, dangerAt(scene, target, target.space) * 1.5, scene.standing);
@@ -347,7 +390,7 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
   // When two ways should both be enough, the harder hit is the safer one.
   sum += 0.01 * expected;
   const control = priorities.control / 3;
-  if (does.conditions) sum += control * conditionWorth(target, does.conditions, chance);
+  if (does.conditions) sum += control * conditionWorth(target, does.conditions, chance) * (does.level ? outlasts(scene, target) : 1);
   // A scratch would only wake it.
   if (target.wakes && expected > 0 && expected < left) sum -= chance * HOLDS.unconscious * target.power;
   if (does.also) {
@@ -357,7 +400,7 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
   }
   // A Command takes one whole turn.
   if (does.commands) sum += control * chance * 1.1 * target.power;
-  const hinders = (does.modifiers ?? []).filter(({ on = 'target' }) => on !== 'target' || does.roll !== 'none');
+  const hinders = again(does, target) ? [] : (does.modifiers ?? []).filter(({ on = 'target' }) => on !== 'target' || does.roll !== 'none');
   if (hinders.length) sum += control * chance * modifierWorth(target, hinders, worth(target));
   if (does.marks?.includes('advantage_against')) sum += 0.1 * chance * worth(target);
   // Faerie Fire: every attack on it has Advantage, and not only the next one.

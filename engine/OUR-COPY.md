@@ -283,6 +283,12 @@ These are in `src/services/encounter.ts`, `src/models/encounter.ts` and `src/rul
 
 These are in `src/services/encounter.ts`, `src/rules/casting.ts`, `src/rules/sheet.ts`, `src/models/` and `content/srd-5.2.1/classes/cleric.yaml`. `schemas/` and the bundled content are regenerated. The tests are in `test/rules/p07-corrections.rules.js`, outside the engine.
 
+### Corrections after the review of the tactics (2026-12-24)
+
+- Casting or readying a spell that needs Concentration ends the one before it also when it is the same spell again (p. 179). A second Hold Person left whoever the first one held Paralyzed, because both have the same label.
+
+This is `startAnew` in `src/services/encounter.ts`. The tests are in `test/rules/same-concentration.rules.js`, outside the engine.
+
 ## Problems found in the engine, not fixed
 
 - Shield isn't offered against Magic Missile. No enemy in stage 1 casts it.

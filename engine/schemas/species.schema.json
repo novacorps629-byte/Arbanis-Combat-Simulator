@@ -1504,7 +1504,8 @@
                         "type": "string",
                         "enum": [
                           "add",
-                          "subtract"
+                          "subtract",
+                          "reroll"
                         ]
                       },
                       "die": {

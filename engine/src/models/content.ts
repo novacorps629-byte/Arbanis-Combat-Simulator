@@ -534,12 +534,15 @@ export const FeatureActionSchema = z.strictObject({
    * from a successful attack roll or ability check), offered after the roll and before its
    * outcome: which rolls, on a success or a failure, a die (a class table column) and/or a flat
    * bonus added or subtracted, and whose rolls (`ally` includes yourself). `range` is the action's.
+   * `sign: reroll` (our addition: Hagstone) is offered once an enemy's attack roll is known to hit
+   * you or an ally: the attacker rolls the d20 again and the lower counts. There, `range` is
+   * measured to the creature that was hit.
    */
   modifies_roll: z
     .strictObject({
       rolls: z.array(z.enum(["attack", "save", "check"])).min(1),
       when: z.enum(["success", "failure"]),
-      sign: z.enum(["add", "subtract"]),
+      sign: z.enum(["add", "subtract", "reroll"]),
       die: z.strictObject({ progression: z.string() }).nullable().default(null),
       bonus: z
         .union([z.int(), z.enum(ABILITIES)])

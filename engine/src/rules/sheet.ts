@@ -183,6 +183,8 @@ export interface FeatureActionLine {
     readonly rolls: readonly ("attack" | "save" | "check")[];
     readonly when: "success" | "failure";
     readonly sign: 1 | -1;
+    /** The attacker rerolls a hit's d20 and the lower counts (Hagstone), instead of a change. */
+    readonly reroll: boolean;
     /** The die rolled (8 for a d8), or `null`. */
     readonly die: number | null;
     readonly bonus: number;
@@ -875,6 +877,7 @@ export function computeSheet(
             rolls: a.modifies_roll.rolls,
             when: a.modifies_roll.when,
             sign: a.modifies_roll.sign === "add" ? 1 : -1,
+            reroll: a.modifies_roll.sign === "reroll",
             die: (() => {
               const p = a.modifies_roll.die?.progression;
               const d = p ? /(\d+)$/.exec(String(column(p)))?.[1] : null;

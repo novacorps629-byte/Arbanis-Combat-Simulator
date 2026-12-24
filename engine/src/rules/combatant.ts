@@ -184,6 +184,8 @@ export interface ReactableRoll {
   readonly total: number;
   /** The AC or DC it's against. */
   readonly target: number;
+  /** The creature an attack is known to hit: only rerolls (Hagstone) are offered then. */
+  readonly hits?: Combatant;
 }
 
 /**
@@ -199,7 +201,18 @@ export interface RollReaction {
   readonly bonus: number;
   /** Whether the reactor wants this roll to fail (an enemy's) or succeed (an ally's). */
   readonly against: boolean;
-  readonly used?: (amount: number) => void;
+  readonly used?: (amount: number, reroll?: HitReroll) => void;
+}
+
+/** A hit's d20 rolled again because of a reaction (Hagstone): the lower of the two counts. */
+export interface HitReroll {
+  /** Who reacted, and with what. */
+  readonly by: string;
+  readonly feature: string;
+  /** The d20 that hit, the new one, and the one that counts. */
+  readonly from: number;
+  readonly again: number;
+  readonly d20: number;
 }
 
 /**
@@ -257,6 +270,38 @@ export function othersReact(roll: ReactableRoll, what: Message, decide: Decide, 
     r.used?.(amount);
   }
   return total - roll.total;
+}
+
+/**
+ * Others' reactions that make the attacker reroll an attack known to hit (Hagstone), the first
+ * one taken. A Critical Hit can be rerolled too, so it can be lost.
+ */
+export function rerollHit(
+  attacker: Combatant,
+  target: Combatant,
+  { d20, total }: { d20: number; total: number },
+  what: Message,
+  decide: Decide,
+  rng: Rng,
+): HitReroll | null {
+  const roll = { kind: "attack", roller: attacker, total, target: target.armor_class } as const;
+  for (const r of decide.reactions?.({ ...roll, hits: target }) ?? []) {
+    const question = message("decision.roll_reaction", {
+      name: r.by.name,
+      feature: r.name,
+      roller: attacker.name,
+      what,
+      total,
+      target: target.armor_class,
+    });
+    if (!decide(decision("roll_reaction", r.by, question, true))) continue;
+    const again = rng.int(1, 20);
+    const lower = Math.min(d20, again);
+    const reroll = { by: r.by.name, feature: r.name, from: d20, again, d20: lower };
+    r.used?.(d20 - lower, reroll);
+    return reroll;
+  }
+  return null;
 }
 
 /** A legendary action: an attack it makes, an action it uses, a saving throw effect, or text. */
@@ -524,6 +569,8 @@ export interface AttackResult {
   readonly reason_messages: readonly Message[];
   /** The Bardic Inspiration die rolled and added to a miss, if any. */
   readonly inspiration: number | null;
+  /** The d20 rolled again because of a reaction (Hagstone): `roll.d20` is the lower one. */
+  readonly reroll?: HitReroll;
   /** The damage rolled on a hit. */
   readonly damage: RolledDamage | null;
   /** Names of the riders added to the damage. */
@@ -698,10 +745,11 @@ export function makeAttack(
     bonus = 0,
   } = options;
   const { line, effective, extra, riderNames } = prepareAttack(attacker, attack, target, options);
-  const roll = rollD20({ mode: effective.mode, rng });
+  let roll = rollD20({ mode: effective.mode, rng });
   let total = roll.d20 + line.attack_bonus + bonus;
-  const critical_miss = roll.d20 === 1;
-  const criticalRoll = !critical_miss && roll.d20 >= Math.min(20, attacker.critical_hit_on);
+  let critical_miss = roll.d20 === 1;
+  const crits = () => !critical_miss && roll.d20 >= Math.min(20, attacker.critical_hit_on);
+  let criticalRoll = crits();
   // Bardic Inspiration on a miss (not a natural 1, which misses whatever the total).
   const inspiration =
     criticalRoll || critical_miss
@@ -723,7 +771,25 @@ export function makeAttack(
       rng,
     );
   }
-  const hit = criticalRoll || (!critical_miss && total >= target.armor_class);
+  const lands = () => criticalRoll || (!critical_miss && total >= target.armor_class);
+  let hit = lands();
+  const reroll = hit
+    ? rerollHit(
+        attacker,
+        target,
+        { d20: roll.d20, total },
+        message("roll.attack_with", { attack: line.name }),
+        decide,
+        rng,
+      )
+    : null;
+  if (reroll) {
+    total += reroll.d20 - roll.d20;
+    roll = { ...roll, d20: reroll.d20 };
+    critical_miss = roll.d20 === 1;
+    criticalRoll = crits();
+    hit = lands();
+  }
   const critical_hit = criticalRoll || (hit && effective.critical_on_hit);
   const base = {
     attacker: attacker.name,
@@ -739,6 +805,7 @@ export function makeAttack(
     reasons: effective.reasons,
     reason_messages: effective.reason_messages,
     inspiration,
+    ...(reroll ? { reroll } : {}),
   };
   if (!hit) return { ...base, damage: null, riders: [], instances: [], outcome: null };
   let base_parts = line.damage_parts;

@@ -12,6 +12,12 @@
     "sim": "bin/sim.js"
   },
   "scripts": {
-    "test": "node --test \"test/**/*.test.js\""
+    "test": "node --test \"test/**/*.test.js\"",
+    "engine:install": "npm --prefix engine ci --ignore-scripts",
+    "engine:test": "npm --prefix engine test",
+    "engine:build": "npm --prefix engine run build",
+    "trial": "node --test test/engine-trial/engine.trial.js",
+    "trial:speed": "node test/engine-trial/speed.js",
+    "trial:options": "node test/engine-trial/options.js"
   }
 }

@@ -16,11 +16,13 @@ import {
   type CombatantSpellcasting,
   type D20Roll,
   type Decide,
+  type HitReroll,
   inspire,
   type ModeReason,
   modeReason,
   othersReact,
   type RollMode,
+  rerollHit,
   rollD20,
   rollSavingThrow,
   type SaveResult,
@@ -99,6 +101,8 @@ export interface SpellAttackRoll {
   readonly reason_messages: readonly Message[];
   /** The Bardic Inspiration die rolled and added to a miss, if any. */
   readonly inspiration: number | null;
+  /** The d20 rolled again because of a reaction (Hagstone): `roll.d20` is the lower one. */
+  readonly reroll?: HitReroll;
 }
 
 export interface SpellTargetResult {
@@ -454,8 +458,8 @@ export function castSpell(
         within_5ft: within_5ft?.[index] ?? m.attack === "melee",
         modes: [...(m.attack === "ranged" ? modes : []), ...(modesFor?.(index, shot) ?? [])],
       });
-      const roll = rollD20({ mode: effective.mode, rng });
-      const critical_miss = roll.d20 === 1;
+      let roll = rollD20({ mode: effective.mode, rng });
+      let critical_miss = roll.d20 === 1;
       let total = roll.d20 + bonus;
       // Bardic Inspiration on a miss (not a natural 1 or 20).
       const what = message("roll.spell_attack_with", { spell: spell.name });
@@ -472,12 +476,23 @@ export function castSpell(
           rng,
         );
       }
-      const hit = roll.d20 === 20 || (!critical_miss && total >= target.armor_class);
+      const lands = () => roll.d20 === 20 || (!critical_miss && total >= target.armor_class);
+      let hit = lands();
+      const reroll = hit
+        ? rerollHit(caster, target, { d20: roll.d20, total }, what, decide, rng)
+        : null;
+      if (reroll) {
+        total += reroll.d20 - roll.d20;
+        roll = { ...roll, d20: reroll.d20 };
+        critical_miss = roll.d20 === 1;
+        hit = lands();
+      }
       const critical_hit = roll.d20 === 20 || (hit && effective.critical_on_hit);
       const { reasons, reason_messages } = effective;
       const attack = {
         ...{ roll, total, hit, critical_hit, critical_miss },
         ...{ reasons, reason_messages, inspiration },
+        ...(reroll ? { reroll } : {}),
       };
       const rolled =
         (hit || potent) && parts.length

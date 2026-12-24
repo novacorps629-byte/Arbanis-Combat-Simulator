@@ -224,22 +224,66 @@ function activeConditions(state: CharacterState, catalog: Catalog): Map<string, 
   return out;
 }
 
+/** What a character's sheet is worked out from, and the sheet, before HP and resources spent. */
+interface PlayedSheet {
+  readonly sheet: DerivedSheet;
+  readonly items: readonly CarriedItem[];
+  readonly restKeys: ReadonlySet<string>;
+}
+
+/** Sheets already worked out, by build and catalog, then by the parts of the state they use. */
+const playedSheets = new WeakMap<CharacterBuild, WeakMap<Catalog, Map<string, PlayedSheet>>>();
+const MAX_PLAYED_SHEETS = 64;
+
+/**
+ * The sheet for a build in play. An encounter asks for it many times an action, and it only
+ * depends on the parts of the state in `key`, so each one is worked out once and kept (frozen).
+ * Whatever else of the state it comes to depend on must be added to `key`.
+ */
+function playedSheet(build: CharacterBuild, state: CharacterState, catalog: Catalog): PlayedSheet {
+  // A build that isn't frozen could still change: don't keep its sheet.
+  const keep = Object.isFrozen(build);
+  const { choices, inventory, conditions, exhaustion, active } = state;
+  const key = keep ? JSON.stringify([choices, inventory, conditions, exhaustion, active]) : "";
+  const known = keep ? playedSheets.get(build)?.get(catalog)?.get(key) : undefined;
+  if (known) return known;
+  const played = playBuild(build, state, catalog);
+  const res = resolve(played, catalog);
+  // Copies: what is kept (and frozen) must not share anything with the state.
+  const own = structuredClone({ choices, inventory, conditions, exhaustion, active });
+  const items = carriedItems({ ...state, ...own }, catalog);
+  const context: PlayContext = {
+    items,
+    conditions: new Set(activeConditions(state, catalog).keys()),
+    exhaustion,
+    active: new Set(active),
+  };
+  const sheet = computeSheet(played, catalog, res, context);
+  const made = { sheet, items, restKeys: restChoiceKeys(res) };
+  if (!keep) return made;
+  deepFreeze(sheet);
+  const byCatalog = playedSheets.get(build) ?? new WeakMap<Catalog, Map<string, PlayedSheet>>();
+  playedSheets.set(build, byCatalog);
+  const sheets = byCatalog.get(catalog) ?? new Map<string, PlayedSheet>();
+  byCatalog.set(catalog, sheets);
+  if (sheets.size >= MAX_PLAYED_SHEETS) sheets.delete(sheets.keys().next().value as string);
+  sheets.set(key, made);
+  return made;
+}
+
+function deepFreeze(value: unknown): void {
+  if (typeof value !== "object" || value === null || Object.isFrozen(value)) return;
+  Object.freeze(value);
+  for (const part of Object.values(value)) deepFreeze(part);
+}
+
 export function computePlaySheet(
   build: CharacterBuild,
   state: CharacterState,
   catalog: Catalog,
 ): PlaySheet {
-  const played = playBuild(build, state, catalog);
-  const res = resolve(played, catalog);
-  const items = carriedItems(state, catalog);
   const conditions = activeConditions(state, catalog);
-  const context: PlayContext = {
-    items,
-    conditions: new Set(conditions.keys()),
-    exhaustion: state.exhaustion,
-    active: new Set(state.active),
-  };
-  const sheet = computeSheet(played, catalog, res, context);
+  const { sheet, items, restKeys } = playedSheet(build, state, catalog);
   const max = sheet.max_hp?.total ?? 0;
   const current = Math.min(state.hp.current ?? max, max);
   const weightOf = (id: string | null) => {
@@ -309,7 +353,7 @@ export function computePlaySheet(
     currency: { ...state.currency },
     carried_weight: inventory.reduce((sum, i) => sum + (i.weight ?? 0) * i.qty, 0),
     carrying_capacity: sheet.scores.str * 15,
-    rest_choices: Object.keys(state.choices).filter((k) => restChoiceKeys(res).has(k)),
+    rest_choices: Object.keys(state.choices).filter((k) => restKeys.has(k)),
     starting_equipment_taken: startingEquipmentTaken(state),
   };
   const spells = sheet.spells.map((line) => ({ ...line, ...spellSlots(line.level, play) }));

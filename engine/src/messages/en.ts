@@ -678,6 +678,8 @@ export const MESSAGES_EN = {
     "{name}: {what} {total} vs {target}. Add the Bardic Inspiration die (d{die})?",
   "decision.roll_reaction": "{name}: use {feature} on {roller}'s {what} ({total} vs {target})?",
   "reaction.roll": "{name} uses {feature}: {amount} to the roll.",
+  "reaction.reroll":
+    "{name} uses {feature}: the d20 is rolled again, {from} then {again}, and the lower counts.",
   "decision.legendary_resistance":
     "{name} fails a {ability} saving throw{rolled, select, true { ({total} vs DC {dc})} other {}}. Use Legendary Resistance ({left} left)?",
   "decision.indomitable":

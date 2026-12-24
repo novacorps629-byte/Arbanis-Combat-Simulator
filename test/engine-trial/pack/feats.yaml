@@ -1,0 +1,20 @@
+# Hagstone (witch_build_kit_rules.md, section 7): when an attack would hit her or an ally she can
+# see within 60 ft, the attacker rerolls and uses the lower result. Each use costs her reaction and
+# 1 charm charge. For the trial it is a feat, so an SRD Wizard can have it. 3 charges, like Ailsa.
+- id: hagstone-trial
+  name: Hagstone (trial)
+  source: arbanis
+  category: origin
+  description: >-
+    When an attack would hit you or an ally within 60 feet, take a Reaction and spend a charm
+    charge: the attacker rolls the d20 again and uses the lower roll.
+  grants:
+    resources:
+      - {id: charm-charges, name: Charm Charges, max: {value: 3}, recharge: long}
+    actions:
+      - id: hagstone
+        name: Hagstone
+        economy: reaction
+        uses: charm-charges
+        range: 60
+        modifies_roll: {rolls: [attack], when: success, sign: reroll, who: enemy}

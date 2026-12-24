@@ -665,6 +665,24 @@
     "value": 60
   },
   {
+    "target": "spells/moonbeam",
+    "op": "set",
+    "path": "mechanics.area.height",
+    "value": 40
+  },
+  {
+    "target": "spells/thunderwave",
+    "op": "set",
+    "path": "mechanics.pushes",
+    "value": 10
+  },
+  {
+    "target": "spells/grease",
+    "op": "set",
+    "path": "mechanics.save.grounded",
+    "value": true
+  },
+  {
     "target": "spells/shatter",
     "op": "set",
     "path": "mechanics.save.disadvantage_types",

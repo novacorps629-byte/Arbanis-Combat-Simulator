@@ -382,6 +382,8 @@ export const ZoneSchema = z.object({
       ability: z.enum(ABILITIES),
       on_success: z.enum(["half", "none"]),
       dc: z.int(),
+      /** Only the ground is in the area: creatures in the air aren't (Entangle, Grease). */
+      grounded: z.boolean().optional(),
     })
     .nullable(),
   damage: z

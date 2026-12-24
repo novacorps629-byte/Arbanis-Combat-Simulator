@@ -1,0 +1,117 @@
+// Moments between a fight's steps when someone may react, such as a creature about to leave a
+// reach. The fight stops, asks everyone with a matching Reaction in turn, and then carries on.
+//
+// What is still to be done is a stack in the state, `asking`, as plain JSON:
+//
+//   { moment, queue, then }   ask those in `queue` about `moment`, first to last, then do `then`
+//   { queue: [], then }       just do `then`
+//
+// The top of the stack comes first, so a Reaction can be answered by another one: an Opportunity
+// Attack stops for its own moments before the move it interrupted goes on. Choices in the middle
+// of a roll are the engine's own (`pending`), and come before anything here.
+//
+// This file knows nothing about any one rule. A rule adds itself in its own file, with
+// addReaction and addTask, and fight.js imports that file.
+
+import { currentCombatant } from '../../engine/dist/index.js';
+
+const reactions = [];
+const tasks = new Map();
+
+/**
+ * Adds something a creature can do at a moment.
+ * @param {object} reaction
+ * @param {string} reaction.id
+ * @param {string} reaction.moment the kind of moment it answers
+ * @param {(state, who: string, moment: object) => { id: string, label: string }[]} reaction.choices
+ *   the ways this creature can use it now, or none. It is asked again when the creature's turn to
+ *   answer comes, and once more after each use, so a use must leave fewer choices than before
+ *   (by spending its Reaction, for example). Extra fields are passed on with the option.
+ * @param {(work, who: string, moment: object, choice: string) => void} reaction.take does it
+ */
+export function addReaction(reaction) {
+  if (reactions.some(({ id }) => id === reaction.id)) throw new Error(`There are two Reactions called "${reaction.id}".`);
+  reactions.push(reaction);
+}
+
+/** Adds a way to carry on: `run(work, then)` is called for a `then` of this kind. */
+export function addTask(kind, run) {
+  if (tasks.has(kind)) throw new Error(`There are two tasks called "${kind}".`);
+  tasks.set(kind, run);
+}
+
+function choicesOf(state, who, moment) {
+  return reactions
+    .filter((reaction) => reaction.moment === moment.kind)
+    .flatMap((reaction) =>
+      reaction.choices(state, who, moment).map((choice) => ({ ...choice, id: `${reaction.id}:${choice.id}`, choice: choice.id, reaction })),
+    );
+}
+
+/** What is being asked now: `{ who, moment, choices }`, or null when nothing is. */
+export function question(state) {
+  const top = state.asking.at(-1);
+  if (!top?.queue.length) return null;
+  const [who] = top.queue;
+  return { who, moment: top.moment, choices: choicesOf(state, who, top.moment) };
+}
+
+/** Whether anyone would be asked about this moment. */
+export const wouldAsk = (state, moment) => queueFor(state, moment).length > 0;
+
+/** Everyone who could react now, in initiative order from the creature whose turn it is. */
+function queueFor(state, moment) {
+  const { order } = state.encounter;
+  const first = Math.max(0, order.indexOf(currentCombatant(state.encounter)?.id));
+  return [...order.slice(first), ...order.slice(0, first)].filter((who) => choicesOf(state, who, moment).length);
+}
+
+/**
+ * Asks about a moment, and does `then` afterwards. Both must be plain JSON.
+ * @param {object} work what an option is changing: its `state`, and act() to run the engine
+ */
+export function ask(work, moment, then) {
+  work.state.asking = [...work.state.asking, { moment, queue: queueFor(work.state, moment), then }];
+}
+
+/** Does `then` once everything added to the stack after it is done. */
+export function doNext(work, then) {
+  work.state.asking = [...work.state.asking, { queue: [], then }];
+}
+
+const replaceTop = (state, top) => {
+  state.asking = [...state.asking.slice(0, -1), top];
+};
+
+/**
+ * Takes the answer of the creature that is being asked.
+ * @param {string|null} used the id of a choice from question(), or null to do nothing
+ */
+export function answer(work, used) {
+  const { who, moment, choices } = question(work.state);
+  const chosen = choices.find(({ id }) => id === used);
+  if (!chosen) {
+    const top = work.state.asking.at(-1);
+    replaceTop(work.state, { ...top, queue: top.queue.slice(1) });
+    return;
+  }
+  chosen.reaction.take(work, who, moment, chosen.choice);
+}
+
+/** Goes on until someone has to choose, or nothing is left to do. */
+export function carryOn(work) {
+  const { state } = work;
+  while (state.asking.length && !state.over && !state.encounter.pending) {
+    const top = state.asking.at(-1);
+    if (top.queue.length) {
+      if (question(state).choices.length) return;
+      replaceTop(state, { ...top, queue: top.queue.slice(1) });
+      continue;
+    }
+    state.asking = state.asking.slice(0, -1);
+    const run = tasks.get(top.then.kind);
+    if (!run) throw new Error(`Nothing knows how to go on with "${top.then.kind}".`);
+    run(work, top.then);
+  }
+  if (state.over) state.asking = [];
+}

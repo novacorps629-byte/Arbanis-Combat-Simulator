@@ -60,6 +60,17 @@ export function attack(state, name, target) {
 export const strike = (state, name, target) => applyOption(state, attack(state, name, target));
 export const endTurn = (state) => applyOption(state, legalOptions(state).find(({ id }) => id === 'end-turn'));
 
+/** Takes an option, and then nobody reacts. */
+export function calmly(state, option) {
+  const done = applyOption(state, option);
+  while (done.state.asking.length && legalOptions(done.state)[0]?.kind === 'reaction') {
+    const { state: next, events } = applyOption(done.state, legalOptions(done.state).at(-1));
+    done.state = next;
+    done.events.push(...events);
+  }
+  return done;
+}
+
 /** Plays to the end. `choose` picks from the options. */
 export function play(state, choose) {
   const events = [...state.opening];
@@ -71,10 +82,10 @@ export function play(state, choose) {
   return { state, events };
 }
 
-/** Attacks if it can, else walks toward the nearest enemy, else ends its turn. */
+/** Reacts and attacks if it can, else walks toward the nearest enemy, else ends its turn. */
 export function simple(options, state) {
   const [{ who, kind }] = options;
-  if (kind === 'choice') return options[0];
+  if (kind === 'choice' || kind === 'reaction') return options[0];
   const all = state.encounter.combatants;
   const me = all.find((c) => c.id === who);
   const best = options.find((o) => o.kind === 'attack' && o.action.type === 'attack');

@@ -18,7 +18,7 @@
  */
 
 import type { SpellArea } from "../models/content";
-import type { AreaPlacement, GridPoint, GridSpace } from "./areas";
+import type { AreaPlacement, AreaSquares, GridPoint, GridSpace } from "./areas";
 
 /** A wall between grid corners: `from` and `to` are corners, not squares. */
 export interface Wall {
@@ -42,6 +42,20 @@ export interface Terrain {
   readonly costs?: ReadonlyMap<string, number>;
   /** The caller's map, asked besides the walls and squares above. */
   readonly grid?: CallerGrid;
+  /** How the mover goes: `climbs` with a Climb Speed. */
+  readonly way?: Way;
+}
+
+/** What changes the cost of a step: crawling, a Climb Speed, flying. */
+export interface Way {
+  readonly crawls?: boolean;
+  readonly climbs?: boolean;
+  readonly flies?: boolean;
+}
+
+/** A square on a path, and how many feet above its ground when flying. */
+export interface AirPoint extends GridPoint {
+  readonly altitude?: number;
 }
 
 /** Special senses (SRD "Special Senses"): their ranges in feet, 0 without one. */
@@ -59,13 +73,17 @@ export interface CallerGrid {
   distance(a: GridSpace, b: GridSpace): number;
   /** Why a space can't be at `at` (a wall, off the map), or `null`. */
   standBlocked(at: GridPoint, size: number): string | null;
-  stepBlocked(from: GridPoint, to: GridPoint, size: number): string | null;
+  stepBlocked(from: AirPoint, to: AirPoint, size: number): string | null;
   stepCost(
-    from: GridPoint,
-    to: GridPoint,
+    from: AirPoint,
+    to: AirPoint,
     size: number,
-    mover: { difficult: boolean; times: number },
+    mover: { difficult: boolean; times: number } & Way,
   ): number;
+  /** Whether ground between two squares is too high to be pushed over. */
+  pushBlocked?(from: AirPoint, to: AirPoint, size: number): boolean;
+  /** Feet the ground falls away between two squares, for someone moved without climbing down. */
+  drop?(from: GridPoint, to: GridPoint, size: number): number;
   /** From a creature's space, or from the point an area came from (`area`'s `from`). */
   cover(
     from: GridSpace | GridPoint,
@@ -81,7 +99,7 @@ export interface CallerGrid {
     origin: GridSpace,
     placement: AreaPlacement,
     walls: readonly Wall[],
-  ): { squares: Set<string>; from: GridPoint };
+  ): { squares: AreaSquares; from: GridPoint };
   look(
     viewer: GridSpace,
     senses: Senses,
@@ -166,15 +184,17 @@ export function segmentsMeet(a: GridPoint, b: GridPoint, c: GridPoint, d: GridPo
  */
 export function stepBlocked(
   terrain: Terrain,
-  from: GridPoint,
-  to: GridPoint,
+  from: AirPoint,
+  to: AirPoint,
   size = 1,
 ): string | null {
   const why = terrain.grid?.stepBlocked(from, to, size);
   if (why) return why;
   const dx = to.x - from.x;
   const dy = to.y - from.y;
-  const before = new Set(spaceSquares(from, size).map(key));
+  const before = new Set(
+    (from.altitude ?? 0) === (to.altitude ?? 0) ? spaceSquares(from, size).map(key) : [],
+  );
   for (const sq of spaceSquares(from, size)) {
     const next = { x: sq.x + dx, y: sq.y + dy };
     if (terrain.blocked.has(key(next))) return `${next.x},${next.y} is blocked`;
@@ -201,17 +221,23 @@ export function stepBlocked(
 }
 
 /** Feet a step costs: 5, or 10 when a square it enters is Difficult Terrain. */
-export function stepCost(terrain: Terrain, from: GridPoint, to: GridPoint, size = 1): number {
+export function stepCost(terrain: Terrain, from: AirPoint, to: AirPoint, size = 1): number {
   const before = new Set(spaceSquares(from, size).map(key));
-  const entered = spaceSquares(to, size).filter((s) => !before.has(key(s)));
+  // Rough ground doesn't slow down someone in the air above it.
+  const entered = to.altitude
+    ? []
+    : spaceSquares(to, size).filter((s) => from.altitude || !before.has(key(s)));
   const difficult = entered.some(
     (s) => terrain.difficult.has(key(s)) || terrain.creatures?.get(key(s)) === "difficult",
   );
   // A square that costs more per foot (Wall of Thorns) replaces Difficult Terrain's doubling.
   const times = Math.max(1, ...entered.map((s) => terrain.costs?.get(key(s)) ?? 1));
-  if (terrain.grid) return terrain.grid.stepCost(from, to, size, { difficult, times });
-  if (times > 1) return 5 * Math.max(times, difficult ? 2 : 1);
-  return difficult ? 10 : 5;
+  const way = terrain.way ?? {};
+  if (terrain.grid) return terrain.grid.stepCost(from, to, size, { difficult, times, ...way });
+  // "While you're crawling, each foot of movement costs 1 extra foot (2 extra feet in Difficult
+  // Terrain)."
+  const rise = Math.abs((to.altitude ?? 0) - (from.altitude ?? 0));
+  return Math.max(5, rise) * (Math.max(times, difficult ? 2 : 1) + (way.crawls ? 1 : 0));
 }
 
 /**

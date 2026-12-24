@@ -25,6 +25,13 @@ export interface GridPoint {
 export interface GridSpace {
   readonly position: GridPoint;
   readonly size: number;
+  /** Feet above the ground, when it's in the air. */
+  readonly altitude?: number;
+}
+
+/** An area's squares. `holds`, from a caller's grid, says whether it reaches a space in the air. */
+export interface AreaSquares extends Set<string> {
+  readonly holds?: (space: GridSpace) => boolean;
 }
 
 /** Where an area is: its point (Sphere, Cylinder, Cube) or direction (Cone, Line). */
@@ -104,7 +111,11 @@ export function areaSquares(
 }
 
 /** Whether any square of a space is in the area. */
-export function inArea(squares: ReadonlySet<string>, space: GridSpace): boolean {
+export function inArea(
+  squares: ReadonlySet<string> & Pick<AreaSquares, "holds">,
+  space: GridSpace,
+): boolean {
+  if (space.altitude && squares.holds) return squares.holds(space);
   for (let dx = 0; dx < space.size; dx++) {
     for (let dy = 0; dy < space.size; dy++) {
       if (squares.has(`${space.position.x + dx},${space.position.y + dy}`)) return true;

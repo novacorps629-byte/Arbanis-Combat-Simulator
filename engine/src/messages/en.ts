@@ -184,6 +184,14 @@ export const MESSAGES_EN = {
     "{name} moves {feet} feet: {turns, plural, one {# turn} other {# turns}} at a Speed of {speed} feet (about {seconds} seconds).",
   "explore.pace":
     "Travel pace: {pace, select, fast {Fast} normal {Normal} slow {Slow} other {{pace}}}.",
+  "move.falls": "{name} falls {feet} feet.",
+  "move.shares_space":
+    "{name} ends its turn in another creature's space: it has the Prone condition.",
+  "move.pushed":
+    "{target} is {way, select, pull {pulled} other {pushed}} {feet} feet {way, select, pull {toward} other {away from}} {name}.",
+  "move.not_pushed": "Something is in the way: {target} isn't moved.",
+  "why.out_of_reach": "too far apart",
+  "refusal.frightened_closer": "{name} is Frightened and can't willingly move closer to {source}",
   "move.stops": "{name} stops at {x},{y}.",
   "move.leaves_reach": "{name} leaves {enemy}'s reach: {enemy} can make an Opportunity Attack.",
   "map.terrain":

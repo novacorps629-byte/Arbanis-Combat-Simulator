@@ -194,6 +194,7 @@ exports[`public API > srd-rules-engine 1`] = `
   "mapCover",
   "mathRng",
   "monsterSpells",
+  "moverOf",
   "obstacles",
   "parseBuild",
   "parseDiceExpression",
@@ -233,6 +234,7 @@ exports[`public API > srd-rules-engine 1`] = `
   "seesSpace",
   "skillName",
   "spaceForSize",
+  "spaceTakenBy",
   "spellSlots",
   "splitPack",
   "startingEquipment",
@@ -249,6 +251,7 @@ exports[`public API > srd-rules-engine 1`] = `
   "validateBuild",
   "validateReferences",
   "validateState",
+  "zoneArea",
   "zoneSquares",
 ]
 `;
@@ -455,6 +458,7 @@ exports[`public API > srd-rules-engine/node 1`] = `
   "mapCover",
   "mathRng",
   "monsterSpells",
+  "moverOf",
   "obstacles",
   "parseBuild",
   "parseDiceExpression",
@@ -495,6 +499,7 @@ exports[`public API > srd-rules-engine/node 1`] = `
   "serveNode",
   "skillName",
   "spaceForSize",
+  "spaceTakenBy",
   "spellSlots",
   "splitPack",
   "srdCatalog",
@@ -513,6 +518,7 @@ exports[`public API > srd-rules-engine/node 1`] = `
   "validateBuild",
   "validateReferences",
   "validateState",
+  "zoneArea",
   "zoneSquares",
 ]
 `;

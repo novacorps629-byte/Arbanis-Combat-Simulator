@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readableLog } from '../../src/log/readable.js';
-import { isOver } from '../../src/rules/fight.js';
+import { applyOption, isOver, legalOptions, whoDecides } from '../../src/rules/fight.js';
 import { endTurn, fight, onTurnOf, play, simple, strike, withDice } from '../rules/arena.js';
 
 test('two sides of Bandits fight to the end, and the readable log explains every roll', () => {
@@ -63,4 +63,23 @@ test("a character's bonus is taken apart, and what ends a turn is told before th
   assert.deepEqual(roll.mods.map(({ source }) => source), ['str', 'proficiency']);
   const { events } = endTurn(start);
   assert.deepEqual(events.map(({ type, turn }) => [type, turn]), [['turn', 'berserker']]);
+});
+
+test('the log tells a move that was stopped, an Opportunity Attack, a push and a fall', () => {
+  const told = (start, ids) => {
+    let state = start;
+    const events = [...start.opening, { type: 'turn', round: 1, who: whoDecides(start) }];
+    for (const id of ids) {
+      const done = applyOption(state, legalOptions(state).find((o) => o.id === id));
+      events.push(...done.events);
+      ({ state } = done);
+    }
+    return readableLog(events).trim().split('\n').at(-1);
+  };
+  const near = withDice(onTurnOf(fight(['bandit C3'], ['berserker D3']), 'bandit'), [20, 1]);
+  assert.match(told(near, ['move:A3', 'opportunity:grapple']), /Berserker reacts: Opportunity Attack: Grapple Bandit; .*Bandit is now Grappled; Bandit stops at C3 on the way to A3\.$/);
+  assert.match(told(near, ['attack:push:berserker']), /Shove \(push\) moves Berserker D3 to E3\.$/);
+  const bird = onTurnOf(fight(['hippogriff C3'], ['berserker K9']), 'hippogriff');
+  assert.match(told(bird, ['move:D3:10-up', 'move:lie']),
+    /moves C3 on the ground to D3, 10 feet up \(10 feet\); Drop Prone; Hippogriff falls from D3, 10 feet up, to D3 on the ground; 1d6 \(\d\) = \d bludgeoning damage \(Hippogriff \d+\/26\); Hippogriff is now Prone\.$/);
 });

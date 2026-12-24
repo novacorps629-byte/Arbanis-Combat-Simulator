@@ -2006,5 +2006,18 @@
         "vulnerable": []
       }
     }
+  },
+  {
+    "target": "spells/polymorph",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "save": {
+        "ability": "wis",
+        "unwilling_only": true
+      },
+      "shapes": true
+    }
   }
 ]

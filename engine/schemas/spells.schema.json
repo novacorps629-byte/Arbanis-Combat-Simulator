@@ -997,6 +997,9 @@
           ],
           "additionalProperties": false
         },
+        "shapes": {
+          "type": "boolean"
+        },
         "commands": {
           "type": "array",
           "items": {

@@ -109,6 +109,8 @@ export const EncounterCombatantSchema = z.object({
    * encounter (no rests).
    */
   daily_used: z.record(z.string(), z.int().min(0)).default({}),
+  /** Monsters only: the Beast whose form Polymorph gives it, by id (our addition). */
+  shape: z.string().optional(),
   /** Monsters only: what it's concentrating on. */
   concentration: z.string().nullable().default(null),
   /** Toggles (Rage) switched on this turn, and whether one was extended this turn. */
@@ -370,6 +372,8 @@ export const SpellMarkSchema = z.object({
     // lasts (no rest comes in it), and `by`'s Marked Fate is on `on`.
     "curse_resisted",
     "fated",
+    // Our addition: the spell `label` gives `on` another form (Polymorph).
+    "shaped",
   ]),
   word: z.string().optional(),
   /** The spell's name: `Guiding Bolt`. */
@@ -936,6 +940,8 @@ const CastActionSchema = z.object({
   weapon: z.string().optional(),
   /** The word of a Command; our addition. */
   word: z.string().optional(),
+  /** The Beast a creature turns into, by monster id (Polymorph); our addition. */
+  form: z.string().optional(),
   /** Creatures a zone doesn't affect, for a spell whose caster designates them. */
   unaffected: z.array(z.string()).optional(),
   /** A summoning spell's creatures (`mechanics.summon`). */
@@ -1174,6 +1180,8 @@ export const EncounterActionSchema = z
       speed: z.enum(["walk", "climb", "fly", "swim"]).optional(),
       bonus_action: z.boolean().optional(),
     }),
+    /** Wild Shape (our addition): a Bonus Action for one of the forms it knows, or for its own. */
+    z.object({ type: z.literal("shift"), force, id: z.string(), form: z.string().nullable() }),
     /** It comes down from a leap that was cut short, or from a High Jump (our addition). */
     z.object({ type: z.literal("land"), id: z.string() }),
     /** The Disengage action: its movement doesn't provoke Opportunity Attacks this turn. */

@@ -48,6 +48,7 @@ import {
   feetApart,
   hasOwnAction,
   monsterDef,
+  statBlockOf,
   outOfFight,
   speedOf,
   spellRangeFeet,
@@ -658,8 +659,8 @@ export function combatantOptions(
   // --- a monster's saving throw effects and legendary actions ----------------------------------
   const save_actions: OptionEntry[] = [];
   const legendary: OptionEntry[] = [];
-  if (c.monster !== null) {
-    const def = monsterDef(ctx, c);
+  const def = statBlockOf(ctx, c);
+  if (def) {
     const daily = (name: string) => {
       const max = [...def.actions, ...def.bonus_actions, ...def.reactions].find(
         (a) => a.name === name,

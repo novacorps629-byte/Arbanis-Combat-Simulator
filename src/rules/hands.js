@@ -27,6 +27,7 @@
 // counts for Opportunity Attacks too.
 
 import { around, memberOf, viewOf } from './fight.js';
+import { shapeOf } from './shapes.js';
 
 const isCharacter = (state, who) => memberOf(state, who).monster === null;
 
@@ -114,7 +115,8 @@ function handsTaken(state, who) {
 /** Whether a character wears a Shield. */
 export function carriesShield(state, who) {
   const { character } = memberOf(state, who);
-  if (character === null) return false;
+  // In the form of a Beast its gear is part of the form.
+  if (character === null || shapeOf(state, who)) return false;
   const { armor } = around(state).catalog;
   return state.characters[character].state.inventory.some(({ item, equipped }) => equipped && armor[item]?.category === 'shield');
 }

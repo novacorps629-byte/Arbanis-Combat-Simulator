@@ -22,6 +22,7 @@ import { isCharmedBy } from './senses.js';
 import { addTask, answer, ask, carryOn, doNext, question, wouldAsk } from './moments.js';
 import { addFeature, addMore, castWays, cubesBeside, forcePoints, isHelpful } from './more-options.js';
 import { addBatters, addLifts, offerSpell } from './spell-options.js';
+import { addShapes, shapeOf, shapeRefusal } from './shapes.js';
 import { feetBetween, moveOptions, quickActions, spaceOf, specialMoves, startMove } from './movement.js';
 import { carriesShield, dropWeapons, holdsWeapon, useWeapon } from './hands.js';
 import { fitsMultiattack, readMultiattack } from './multiattack.js';
@@ -317,6 +318,8 @@ export const memberOf = (state, id) => state.encounter.combatants.find((c) => c.
 
 /** The stat block of a creature that isn't a character, a witch's familiar's too. */
 export const monsterOf = (state, c) => engine.monsterDef(context(state), c);
+/** The stat block a creature goes by now: a character has one while it has the form of a Beast. */
+export const blockOf = (state, c) => engine.statBlockOf(context(state), c);
 
 /** The views of an encounter. It never changes: every action makes a new one. */
 const views = new WeakMap();
@@ -440,7 +443,8 @@ const isConscious = (state, c) => !isDown(state, c) && !viewOf(state, c.id).cond
 const ALLOWED = {
   attack: ['target', 'attack', 'two_handed', 'riders', 'light_extra', 'cleave', 'granted', 'thrown', 'mastery', 'cunning', 'brutal', 'technique'],
   unarmed: ['target', 'option', 'shove', 'granted'],
-  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone'],
+  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'form'],
+  shift: ['form'],
   lift: ['spell', 'target', 'to'],
   batter: ['zone', 'section', 'attack'],
   feature: null,
@@ -502,6 +506,8 @@ function refusal(state, action) {
     const feet = feetBetween(state, spaceOf(state, who), spaceOf(state, action.target));
     if (feet > state.settings['firstAid.feet']) return `${memberOf(state, action.target).name} is ${feet} feet away, too far for first aid.`;
   }
+  const merged = shapeRefusal(state, action);
+  if (merged) return merged;
   if (action.type === 'lie') return lyingRefusal(state, me);
   if (action.type === 'leave') return leavingRefusal(state, me);
   if (action.type === 'ready') return readyRefusal(state, who, action);
@@ -576,7 +582,7 @@ function leavingRefusal(state, me) {
 
 /** Multiattack: the attacks after the first must be ones its own text allows. */
 function multiattackRefusal(state, me, action) {
-  if (me.monster === null || !me.attacks_left) return null;
+  if (!me.attacks_left) return null;
   const next = action.type !== 'unarmed' ? plain(action.attack) : null;
   if (goesWith(state, me, state.attacks, next)) return null;
   return `${me.name}'s Multiattack doesn't allow ${next ?? 'that'} after ${state.attacks.map((x) => x ?? 'an Unarmed Strike').join(' and ')}.`;
@@ -593,7 +599,8 @@ export function goesWith(state, me, made, next) {
 export const plain = (name) => name.replace(/ \(.*\)$/, '');
 
 function multiattackOf(state, me) {
-  const def = monsterOf(state, me);
+  const def = blockOf(state, me);
+  if (!def) return null;
   const text = def.actions.find(({ name }) => name.startsWith('Multiattack'))?.text;
   if (!text) return null;
   const attacks = def.actions.filter(({ attack }) => attack).map(({ name }) => plain(name));
@@ -736,6 +743,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     addMore(state, me, { add, canPay });
     addLifts(state, me, { add, canPay });
     addBatters(state, me, { add, canPay });
+    addShapes(state, me, { add, canPay });
     for (const entry of payable(listed.spells)) addAimed(entry, 'spell');
     for (const entry of payable(listed.save_actions)) addAimed(entry, 'ability');
 
@@ -937,7 +945,8 @@ function emptyHands(state) {
 
 /** The attack an action counts as for Multiattack: its name, or null for an Unarmed Strike. */
 function attackMade(state, { type, attack, id, granted, cleave, light_extra: light, opportunity, reaction }) {
-  if (memberOf(state, id)?.monster == null || opportunity || reaction || granted || cleave || light) return [];
+  const me = memberOf(state, id);
+  if (!me || !blockOf(state, me) || opportunity || reaction || granted || cleave || light) return [];
   return type === 'attack' || type === 'batter' ? [plain(attack)] : type === 'unarmed' ? [null] : [];
 }
 
@@ -1042,6 +1051,8 @@ export function observe(state, side) {
       size: spaceForSize(view.size ?? 'medium'),
       kind: kindOf(state, c.id),
       cursedBy: cursersOf(state, c.id),
+      // The Beast it looks like, when it has changed shape, and through what.
+      shape: shapeOf(state, c.id),
       looks: state.settings['tactics.looks'] === 'rough' ? looksOf(state, c.id) : null,
       dodging: c.dodging,
       // Magic that everyone can see: the next attack on it has Advantage, as after Guiding Bolt.

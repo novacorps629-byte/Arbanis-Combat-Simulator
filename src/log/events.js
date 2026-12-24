@@ -215,6 +215,8 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         if (change) add({ type: 'move', who: id, ...places(change), feet: 0, cause: why });
       }
     },
+    // A Beast's form, or its own again when there is no `form`.
+    shape: ({ who, form, why }) => add({ type: 'shape', who, form, cause: why }),
     reacts: ({ by, target, why }) => add({ type: 'reaction', who: by, moment: 'casts', used: why, target, label: `${why} at ${view(target).name}'s spell` }),
     chance: ({ by, dice: rolled, total, why }) => add({ type: 'roll', who: by, cause: `${why}, a d100 for a Somatic spell`, dice: rolled, total }),
     fizzles: ({ by, why }) => add({ type: 'spell-stopped', who: by, cause: why }),
@@ -348,6 +350,7 @@ function causeOf(action, nameOf) {
     case 'move_zone': return `Move ${nameOf('zone', action.zone)}`;
     case 'lift': return nameOf('spell', action.spell);
     case 'batter': return action.attack;
+    case 'shift': return 'Wild Shape';
     case 'wake': return 'Shake awake';
     case 'help': return action.stabilize ? 'First aid' : 'Help';
     case 'move': return action.drags ? 'Dragging' : 'Move';

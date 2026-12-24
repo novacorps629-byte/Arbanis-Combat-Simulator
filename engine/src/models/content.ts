@@ -283,6 +283,8 @@ export const DamageRiderSchema = z.strictObject({
       weapon: z.boolean().default(false),
       /** Any of these weapon properties or kinds (`finesse`, `ranged`). */
       any_of: z.array(z.string()).default([]),
+      /** The attacks of a Wild Shape form too, whatever the others say (Primal Strike). */
+      beast_form: z.boolean().optional(),
     })
     .prefault({}),
   automatic: z.boolean().default(false),
@@ -332,6 +334,8 @@ export const FEATURE_RULES = [
   "critical_move",
   // Its jumps go by Dexterity (Second-Story Work).
   "dexterity_jump",
+  // It can cast most of its spells in a Wild Shape form (Beast Spells).
+  "beast_spells",
 ] as const;
 export type FeatureRule = (typeof FEATURE_RULES)[number];
 
@@ -1502,6 +1506,11 @@ export const SpellMechanicsSchema = z
      * up to `moves` feet first (Spiritual Weapon; our addition).
      */
     force: z.strictObject({ moves: z.int().min(5) }).optional(),
+    /**
+     * On a failed save its target takes the form of a Beast, picked with `form`, of its Challenge
+     * Rating or level at most, for as long as the spell lasts (Polymorph; our addition).
+     */
+    shapes: z.boolean().optional(),
     /** One-word commands to pick from with `word`; the caller carries them out (Command). */
     commands: z.array(z.string()).optional(),
     /** Listed so that nobody looks for more: it does nothing in a fight (Light; our addition). */

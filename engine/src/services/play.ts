@@ -25,6 +25,7 @@ import { type Resolution, resolve } from "../rules/build-resolution";
 import { choiceIssues } from "../rules/build-validation";
 import {
   type Combatant,
+  combatantFromMonster,
   conditionRolls,
   type D20TestRequest,
   type D20TestResult,
@@ -45,6 +46,7 @@ import {
   type PlayContext,
   type SpellLine,
 } from "../rules/sheet";
+import { polymorphSheet, wildShapeSheet } from "../rules/shapes";
 import { BuildError, setChoice } from "./builder";
 import { optionReason } from "./refusals";
 
@@ -257,9 +259,9 @@ function playedSheet(build: CharacterBuild, state: CharacterState, catalog: Cata
     if (fixed) frozenStates.set(state, { build, catalog, played });
     return played;
   };
-  const { choices, inventory, conditions, exhaustion, active, lasting = [] } = state;
+  const { choices, inventory, conditions, exhaustion, active, lasting = [], shape = null } = state;
   const key = keep
-    ? JSON.stringify([choices, inventory, conditions, exhaustion, active, lasting])
+    ? JSON.stringify([choices, inventory, conditions, exhaustion, active, lasting, shape])
     : "";
   const known = keep ? playedSheets.get(build)?.get(catalog)?.get(key) : undefined;
   if (known) return remember(known);
@@ -275,7 +277,13 @@ function playedSheet(build: CharacterBuild, state: CharacterState, catalog: Cata
     active: new Set(active),
     lasting: lasting.map((x) => ({ ...x })),
   };
-  const sheet = computeSheet(played, catalog, res, context);
+  const trueForm = computeSheet(played, catalog, res, context);
+  const form = shape && lookup(catalog.monsters, shape.form);
+  const sheet = !form
+    ? trueForm
+    : shape.source === "polymorph"
+      ? polymorphSheet(trueForm, form, context)
+      : wildShapeSheet(trueForm, form, played, catalog, res, context);
   const made = { sheet, items, restKeys: restChoiceKeys(res) };
   if (!keep) return made;
   deepFreeze(sheet);
@@ -442,7 +450,8 @@ function characterDefenses(
   const resistances = conditions.has("petrified")
     ? [...sheet.resistances, "all"]
     : [...sheet.resistances];
-  return { resistances, vulnerabilities: [], immunities: [] };
+  const { vulnerabilities = [], immunities = [] } = sheet.form ?? {};
+  return { resistances, vulnerabilities, immunities };
 }
 
 /**
@@ -496,7 +505,8 @@ export function combatantFromCharacter(
     advantages: sheet.advantages.map((a) => a.target),
     no_spells: sheet.toggles.some((t) => t.active && t.no_spells),
     condition_immunities: sheet.condition_immunities,
-    save_actions: [],
+    // The saving throw effects of a form it has (a Giant Spider's Web).
+    save_actions: sheet.form ? combatantFromMonster(sheet.form).save_actions : [],
     condition_rolls: conditionRolls(conditions, catalog.conditions),
     legendary_actions: [],
     legendary_resistance: 0,
@@ -842,6 +852,12 @@ function attunementBlocker(res: Resolution, magic: MagicItemDef): Message | null
 
 // --- actions ------------------------------------------------------------------------------
 
+/** Back to its true form. Polymorph's Temporary Hit Points "vanish if any remain". */
+function leaveShape(s: CharacterState): void {
+  if (s.shape?.source === "polymorph") s.hp.temp = 0;
+  delete s.shape;
+}
+
 /**
  * Apply one action. Throws `PlayError` (with readable messages) if the action isn't possible;
  * otherwise returns the new state (the old one is untouched) and notes.
@@ -953,6 +969,23 @@ export function applyAction(
       }
       break;
     }
+    case "take_shape": {
+      const form =
+        lookup(catalog.monsters, action.form) ??
+        fail(message("refusal.unknown_monster", { monster: action.form }));
+      if (s.dead) fail(message("refusal.character_dead"));
+      leaveShape(s);
+      s.shape = { form: form.id, source: action.source };
+      // "you gain a number of Temporary Hit Points equal to your Druid level" (p. 43); "The target
+      // gains a number of Temporary Hit Points equal to the Hit Points of the Beast form" (p. 153).
+      if (action.source === "polymorph") s.hp.temp = form.hit_points;
+      else s.hp.temp = Math.max(s.hp.temp, sheet.wild_shape?.temp_hp ?? 0);
+      break;
+    }
+    case "leave_shape": {
+      leaveShape(s);
+      break;
+    }
     case "revive": {
       if (!s.dead) fail(message("refusal.character_not_dead"));
       s.dead = false;
@@ -1019,6 +1052,7 @@ export function applyAction(
     case "short_rest": {
       if (s.dead || current < 1) fail(message("refusal.you_need_least_hit"));
       endToggles(s, sheet, notes, message("why.rest"));
+      leaveShape(s);
       let hp = current;
       for (const spend of action.hit_dice ?? []) {
         const pool = p.hit_dice.find((d) => d.die === spend.die);
@@ -1050,6 +1084,7 @@ export function applyAction(
     case "long_rest": {
       if (s.dead || current < 1) fail(message("refusal.you_need_least_hit_2"));
       endToggles(s, sheet, notes, message("why.rest"));
+      leaveShape(s);
       s.lasting = [];
       s.inventory = s.inventory.filter((i) => !i.expires);
       s.hp = { current: null, temp: 0 };

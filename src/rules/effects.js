@@ -4,9 +4,10 @@
 
 import * as engine from '../../engine/dist/index.js';
 import { parseDice } from '../core/dice.js';
-import { around, context, memberOf, monsterOf, viewOf } from './fight.js';
+import { around, blockOf, context, memberOf, monsterOf, viewOf } from './fight.js';
 import { holdsWeapon } from './hands.js';
 import { brewsToThrow } from './more-options.js';
+import { formOf } from './shapes.js';
 
 /** The average of dice text such as "2d6+3": the dice alone, and what is added to them. */
 function average(text) {
@@ -109,7 +110,7 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via }) {
   const level = slot ?? spell.level;
   const above = Math.max(0, level - spell.level);
   // What needs a place, or a spell to end, comes with its options (spell-options.js).
-  if (m.wall || m.teleports || m.dispels || m.revives) return null;
+  if (m.wall || m.teleports || m.dispels || m.revives || m.shapes) return null;
   const cantrip = spell.level === 0 && m.cantrip_scaling ? 1 + [5, 11, 17].filter((at) => view.level >= at).length : 1;
 
   // Potent Cantrip: a cantrip that misses, or is saved against, still does half its damage.
@@ -192,8 +193,9 @@ function featureEffect(state, me, { feature }) {
 /** How dangerous a creature looks, from 0 (a Bandit) to 6: roughly its Challenge Rating. */
 export function looksOf(state, id) {
   const c = memberOf(state, id);
-  if (c.monster === null) return [3, 6, 11, 17].filter((level) => viewOf(state, id).level >= level).length + 1;
-  const { cr } = monsterOf(state, c);
+  const form = formOf(state, id);
+  if (c.monster === null && !form) return [3, 6, 11, 17].filter((level) => viewOf(state, id).level >= level).length + 1;
+  const { cr } = form ?? monsterOf(state, c);
   const [over, under = 1] = String(cr).split('/').map(Number);
   return [1 / 4, 1, 3, 5, 9, 13].filter((least) => over / under >= least).length;
 }
@@ -242,7 +244,7 @@ export function ownPart(state, id) {
   const view = viewOf(state, id);
   const c = memberOf(state, id);
   const { budgets, spent } = engine.moverOf(state.encounter, context(state), c);
-  const traits = c.monster === null ? [] : monsterOf(state, c).traits;
+  const traits = blockOf(state, c)?.traits ?? [];
   return {
     attacksPerAction: view.attacks_per_action,
     speed: Math.max(...Object.values(budgets)),

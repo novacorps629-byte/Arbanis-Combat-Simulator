@@ -128,6 +128,13 @@ import {
 } from "../rules/grid";
 import { message, plainMessage, ruleReason, texts, toMessage } from "../rules/messages";
 import { mathRng, passNotes, type Rng } from "../rules/rng";
+import {
+  challenge,
+  isBeast,
+  type ShapeSource,
+  senseFeet,
+  shapedMonster,
+} from "../rules/shapes";
 import type { AttackLine, FeatureActionLine } from "../rules/sheet";
 import { type SummonVars, summonLimit, summonMonster } from "../rules/summons";
 import { TemplateError } from "../rules/templates";
@@ -298,8 +305,14 @@ export function encounterCombatant(
     });
   }
   const ref = characterRef(ctx, c);
+  const base = combatantFromCharacter(ref.build, ref.state, ctx.catalog);
+  // A form's ability waiting to recharge (a Giant Spider's Web).
+  const ready = c.expended.length
+    ? { save_actions: base.save_actions.filter((a) => !c.expended.includes(a.name)) }
+    : {};
   return withDodge(ctx, encounter, c, {
-    ...combatantFromCharacter(ref.build, ref.state, ctx.catalog),
+    ...base,
+    ...ready,
     id: c.id,
     name: c.name,
     inspiration_die: c.inspiration?.die ?? null,
@@ -2193,8 +2206,8 @@ function run(
       notes.push(message("effect.turn_damage", told));
       applyTo(c, [{ type: "damage", instances }]);
     }
-    if (c.monster !== null && c.expended.length) {
-      const def = monsterDef(ctx, c);
+    const def = c.expended.length ? statBlockOf(ctx, c) : null;
+    if (def) {
       const all = [
         ...def.actions,
         ...def.bonus_actions,
@@ -2202,6 +2215,8 @@ function run(
         ...def.legendary_actions,
       ];
       for (const name of [...c.expended]) {
+        // Something of another form it had: it waits.
+        if (!all.some((a) => a.name === name)) continue;
         const min = Number(
           /^(\d)/.exec(all.find((a) => a.name === name)?.recharge ?? "")?.[1] ?? 7,
         );
@@ -2800,8 +2815,8 @@ function run(
     allyAdjacent: boolean,
     melee: boolean,
   ): ModeReason[] => {
-    if (c.monster === null) return [];
-    const traits = monsterDef(ctx, c).traits;
+    const traits = statBlockOf(ctx, c)?.traits;
+    if (!traits) return [];
     const out: ModeReason[] = [];
     const why = (name: string) =>
       modeReason("advantage", message("reason.trait", { name: c.name, trait: name }));
@@ -2825,8 +2840,8 @@ function run(
   };
   /** Whether leaving an enemy's reach provokes: not for Agile, nor for Flyby with a Fly Speed. */
   const provokes = (c: EncounterCombatant, flying = c.altitude > 0): boolean => {
-    if (c.monster === null) return true;
-    const def = monsterDef(ctx, c);
+    const def = statBlockOf(ctx, c);
+    if (!def) return true;
     const trait = def.traits.find((x) => x.no_opportunity_attacks)?.no_opportunity_attacks;
     if (trait === "always") return false;
     return !(trait === "flying" && (c.position ? flying : (def.speed.fly ?? 0) > 0));
@@ -3983,6 +3998,8 @@ function run(
       /** The weapon Magic Weapon goes on, and the word of a Command. */
       weapon?: string;
       word?: string;
+      /** The Beast that Polymorph turns its target into. */
+      form?: string;
       /** Spiritual Weapon: where its force attacks from, and the zone on its later attacks. */
       force?: { at: GridPoint; zone: Zone | null };
       /** The save DC of a thrown brew that does what this spell does. */
@@ -4033,6 +4050,7 @@ function run(
       heightened: heightenedIds,
       weapon: _weapon,
       word: _word,
+      form: _form,
       force: _force,
       brew,
       to: _to,
@@ -4601,6 +4619,7 @@ function run(
       condition?: string;
       weapon?: string;
       word?: string;
+      form?: string;
       to?: AirPoint;
       dispelled?: string;
       again?: boolean;
@@ -4643,6 +4662,7 @@ function run(
         fail(message("refusal.already_defeated", { name: t.name }));
       }
     }
+    if (m.shapes) for (const t of targets) checkForm(t, spell, options.form);
     if (m.commands && !m.commands.includes(options.word ?? "")) {
       fail(message("refusal.choose_word", { spell: spell.name, words: m.commands }));
     }
@@ -4686,6 +4706,120 @@ function run(
       }
     }
   };
+  /** Polymorph: "any Beast you choose that has a Challenge Rating equal to or less than the target's". */
+  const checkForm = (t: EncounterCombatant, spell: SpellDef, id: string | undefined): void => {
+    const form = id === undefined ? undefined : lookup(ctx.catalog.monsters, id);
+    if (!form) fail(message("refusal.choose_form", { spell: spell.name, name: t.name }));
+    if (!isBeast(form)) fail(message("refusal.form_not_beast", { form: form.name }));
+    // "(or the target's level if it doesn't have a Challenge Rating)"
+    const most =
+      t.monster !== null ? ownMonsterDef(ctx, t).cr : String(encounterCombatant(e, t.id, ctx).level);
+    if (challenge(form.cr) > challenge(most)) {
+      fail(message("refusal.form_challenge", { form: form.name, cr: form.cr, name: t.name, most }));
+    }
+  };
+  /** The Beast whose form a creature has now, and from what, or `null`. */
+  const shapeOf = (c: EncounterCombatant): { form: string; source: ShapeSource } | null => {
+    if (c.monster === null) return characterRef(ctx, c).state.shape ?? null;
+    return c.shape === undefined ? null : { form: c.shape, source: "polymorph" };
+  };
+  /**
+   * Runs `change`, which gives `c` another form, and finds room for its new size: over the space it
+   * had if that can be, else the nearest free one. Returns false when it had to go elsewhere.
+   */
+  const resized = (c: EncounterCombatant, change: () => void): boolean => {
+    const before = spaceOf(ctx, c);
+    change();
+    const size = spaceOf(ctx, c);
+    c.leap = undefined;
+    const at = c.position;
+    if (!at || size === before) return true;
+    const blocked = new Set(e.map.blocked.map(squareKey));
+    const free = (to: AirPoint) => {
+      for (let i = 0; i < size * size; i++) {
+        const square = { x: to.x + (i % size), y: to.y + Math.floor(i / size) };
+        if (blocked.has(squareKey(square))) return false;
+      }
+      return !ctx.grid?.standBlocked(to, size) && !spaceTaken(c, to);
+    };
+    /** How far a place is from holding its old space, or from lying within it. */
+    const off = (d: number) => Math.max(0, d > 0 ? d - Math.max(0, before - size) : -d - Math.max(0, size - before));
+    const places: { to: AirPoint; away: number; moved: number }[] = [];
+    const reach = Math.max(size, before) + 6;
+    for (let dx = -reach; dx <= reach; dx++) {
+      for (let dy = -reach; dy <= reach; dy++) {
+        const to = { x: at.x + dx, y: at.y + dy, altitude: c.altitude };
+        places.push({ to, away: Math.max(off(dx), off(dy)), moved: Math.abs(dx) + Math.abs(dy) });
+      }
+    }
+    places.sort((a, b) => a.away - b.away || a.moved - b.moved);
+    const place = places.find(({ to }) => free(to));
+    if (!place) return false;
+    putAt(c, place.to);
+    return place.away === 0;
+  };
+  /** `c` takes the form of a Beast. Returns whether there was room for it where it is. */
+  const takeForm = (
+    c: EncounterCombatant,
+    id: string,
+    source: ShapeSource,
+    why: string,
+  ): boolean => {
+    const form = lookup(ctx.catalog.monsters, id) as MonsterDef;
+    const fits = resized(c, () => {
+      if (c.monster === null) play(c, { type: "take_shape", form: id, source });
+      else {
+        c.shape = id;
+        c.temp_hp = form.hit_points;
+      }
+    });
+    rng.note?.({ kind: "shape", who: c.id, dice: [], form: form.name, why });
+    notes.push(message("shape.takes", { name: c.name, form: form.name }));
+    return fits;
+  };
+  /** `c` has its true form again. */
+  const leaveForm = (c: EncounterCombatant, source: ShapeSource, why: Message): void => {
+    resized(c, () => {
+      if (c.monster === null) play(c, { type: "leave_shape" });
+      else {
+        delete c.shape;
+        c.temp_hp = 0;
+      }
+    });
+    const over = e.marks.filter((m) => m.kind === "shaped" && m.on === c.id);
+    e.marks = e.marks.filter((m) => !over.includes(m));
+    const what = over[0]?.label ?? (source === "wild-shape" ? "Wild Shape" : "Polymorph");
+    rng.note?.({ kind: "shape", who: c.id, dice: [], form: null, why: what });
+    notes.push(message("shape.leaves", { name: c.name, why }));
+    for (const m of over) {
+      const by = e.combatants.find((x) => x.id === m.by);
+      if (by && !holdsSomeone(by.id, m.label)) stopConcentrating(by, m.label);
+    }
+  };
+  /**
+   * The forms that end now. Any when its creature dies (p. 187); Wild Shape when it is
+   * Incapacitated (p. 42); Polymorph with the spell, or without Temporary Hit Points (p. 153).
+   */
+  const settleShapes = (): boolean => {
+    let any = false;
+    for (const c of e.combatants) {
+      const shape = shapeOf(c);
+      if (!shape) continue;
+      const incapacitated = conditionsOf(ctx, c).has("incapacitated");
+      const held = e.marks.some((m) => m.kind === "shaped" && m.on === c.id);
+      const why = outOfFight(ctx, c)
+        ? message("why.dead")
+        : shape.source === "wild-shape"
+          ? incapacitated && message("why.source_incapacitated", { name: c.name })
+          : !held
+            ? message("why.ended")
+            : encounterCombatant(e, c.id, ctx).temp_hp === 0 && message("why.no_temp_hp");
+      if (!why) continue;
+      leaveForm(c, shape.source, why);
+      any = true;
+    }
+    return any;
+  };
   /** At 0 Hit Points, not dead and not Stable. */
   const dying = (t: EncounterCombatant): boolean => {
     if (t.character === null) return false;
@@ -4705,6 +4839,7 @@ function run(
       condition?: string;
       weapon?: string;
       word?: string;
+      form?: string;
       to?: AirPoint;
       dispelled?: string;
     },
@@ -4760,6 +4895,22 @@ function run(
         notes.push(message("modifier.starts", { label: spell.name, target: t.name }));
       }
       if (m.revives) revive(t, m.revives.hp, spell);
+      if (m.shapes && options.form && failed && !outOfFight(ctx, t)) {
+        // Cast again on someone else, it no longer holds the first.
+        e.marks = e.marks.filter(
+          (x) => !(x.kind === "shaped" && (x.on === t.id || (x.by === c.id && x.label === spell.name))),
+        );
+        e.marks.push({
+          kind: "shaped",
+          label: spell.name,
+          by: c.id,
+          on: t.id,
+          ends: whole,
+          damage: null,
+          concentration: spell.concentration,
+        });
+        takeForm(t, options.form, "polymorph", spell.name);
+      }
       if (m.levitates && failed) raise(t, options.to?.altitude ?? t.altitude + m.levitates);
       if (m.carries) {
         // "If you switch targets, the prior target is no longer affected by the spell."
@@ -5770,6 +5921,31 @@ function run(
       );
       break;
     }
+    case "shift": {
+      const c = find(action.id);
+      if (c.character === null) fail(message("refusal.no_class_features", { name: c.name }));
+      const ref = characterRef(ctx, c);
+      const { wild_shape: wild } = computePlaySheet(ref.build, ref.state, ctx.catalog);
+      if (!wild) return fail(message("refusal.no_wild_shape", { name: c.name }));
+      // "You can also leave the form early as a Bonus Action."
+      if (action.form === null && !ref.state.shape) {
+        fail(message("refusal.in_own_form", { name: c.name }));
+      }
+      if (action.form !== null && !wild.forms.includes(action.form)) {
+        fail(message("refusal.unknown_form", { name: c.name, form: action.form }));
+      }
+      takeAction(c, "Wild Shape", true);
+      if (action.form === null) {
+        leaveForm(c, "wild-shape", message("why.leaves_form"));
+        break;
+      }
+      play(c, { type: "use", key: wild.uses });
+      if (!takeForm(c, action.form, "wild-shape", "Wild Shape")) {
+        const form = lookup(ctx.catalog.monsters, action.form)?.name ?? action.form;
+        fail(message("refusal.no_room_for_form", { name: c.name, form }));
+      }
+      break;
+    }
     case "land":
       land(find(action.id));
       break;
@@ -6633,8 +6809,7 @@ function run(
         if (!rules.includes("open_hand_technique"))
           fail(message("refusal.no_open_hand_technique", { name: c.name }));
       }
-      if (c.monster !== null)
-        spendDaily(c, action.attack, dailyUses(ctx, c, action.attack), action.attack);
+      spendDaily(c, action.attack, dailyUses(ctx, c, action.attack), action.attack);
       const thrown = action.thrown ? plainWeapon(c, action.attack) : null;
       result = attackOn(c, t, action.attack, action);
       // A thrown weapon leaves the hand: one less to throw (our addition).
@@ -6656,8 +6831,7 @@ function run(
       const readied = releasing?.id === c.id; // the reaction, spent at the end
       if (c.used.action && !readied)
         refuse(message("refusal.already_used_action_turn", { name: c.name }));
-      if (c.monster !== null)
-        spendDaily(c, action.ability, dailyUses(ctx, c, action.ability), action.ability);
+      spendDaily(c, action.ability, dailyUses(ctx, c, action.ability), action.ability);
       const targets = line
         ? saveTargets(c, line, action.area, action.targets)
         : (action.targets ?? []);
@@ -7345,6 +7519,7 @@ function run(
         condition: action.condition,
         weapon: action.weapon,
         word: action.word,
+        form: action.form,
         ...(force ? { force } : {}),
         point: action.area?.point,
         unaffected: action.unaffected,
@@ -7467,6 +7642,7 @@ function run(
   sweep();
   // What came after an effect that ended (Haste) can end more, such as Concentration.
   if (e.effects.length > lasted) sweep();
+  if (settleShapes()) sweep();
   for (const x of e.combatants) {
     if (!outOfFight(ctx, x)) delete x.died;
     else if (!deadBefore.has(x.id)) x.died = e.round;
@@ -7512,7 +7688,25 @@ function signedText(n: number): string {
   return n < 0 ? `- ${-n}` : `+ ${n}`;
 }
 
+/**
+ * The stat block a creature goes by: a monster's, or that of the Beast whose form a character has
+ * now (Wild Shape, Polymorph; our addition). `null` for a character in its own form.
+ */
+export function statBlockOf(ctx: EncounterContext, c: EncounterCombatant): MonsterDef | null {
+  if (c.monster !== null) return monsterDef(ctx, c);
+  const { build, state } = characterRef(ctx, c);
+  return state.shape ? computePlaySheet(build, state, ctx.catalog).form : null;
+}
+
+/** A monster's stat block as it is now: the Beast's while Polymorph lasts on it. */
 export function monsterDef(ctx: EncounterContext, c: EncounterCombatant): MonsterDef {
+  const own = ownMonsterDef(ctx, c);
+  const form = c.shape && lookup(ctx.catalog.monsters, c.shape);
+  return form ? shapedMonster(own, form) : own;
+}
+
+/** A monster's stat block in its true form. */
+function ownMonsterDef(ctx: EncounterContext, c: EncounterCombatant): MonsterDef {
   const s = c.summon;
   const def = s?.template
     ? summonedDef(ctx, s.template, s.vars, s.choices)
@@ -8000,19 +8194,16 @@ function gridSpace(ctx: EncounterContext, c: EncounterCombatant): GridSpace {
 
 /** The senses a stat block or a sheet gives, in feet. */
 function sensesOf(ctx: EncounterContext, c: EncounterCombatant): Senses {
-  if (c.monster === null) {
-    const ref = characterRef(ctx, c);
-    const { darkvision } = computePlaySheet(ref.build, ref.state, ctx.catalog);
-    return { blindsight: 0, darkvision, truesight: 0 };
-  }
-  const text = monsterDef(ctx, c).senses;
-  const feet = (sense: string) =>
-    Number(new RegExp(`${sense} (\\d+) ft`, "i").exec(text)?.[1] ?? 0);
-  return {
-    blindsight: feet("Blindsight"),
-    darkvision: feet("Darkvision"),
-    truesight: feet("Truesight"),
+  const text = statBlockOf(ctx, c)?.senses ?? "";
+  const senses = {
+    blindsight: senseFeet(text, "Blindsight"),
+    darkvision: senseFeet(text, "Darkvision"),
+    truesight: senseFeet(text, "Truesight"),
   };
+  if (c.monster !== null) return senses;
+  const ref = characterRef(ctx, c);
+  const { darkvision } = computePlaySheet(ref.build, ref.state, ctx.catalog);
+  return { ...senses, darkvision };
 }
 
 /**
@@ -8159,7 +8350,8 @@ export function dailyUses(
   c: EncounterCombatant,
   name: string,
 ): number | null {
-  const def = monsterDef(ctx, c);
+  const def = statBlockOf(ctx, c);
+  if (!def) return null;
   const all = [...def.actions, ...def.bonus_actions, ...def.reactions];
   return all.find((a) => a.name === name)?.per_day ?? null;
 }
@@ -8414,8 +8606,7 @@ export function moverOf(
   const weight = drags.length ? dragCost(ctx, c, dragged) : 0;
   // Flyby only helps while flying, so it flies when that costs the same.
   const flyby =
-    c.monster !== null &&
-    monsterDef(ctx, c).traits.some((x) => x.no_opportunity_attacks === "flying");
+    statBlockOf(ctx, c)?.traits.some((x) => x.no_opportunity_attacks === "flying") ?? false;
   const levels = new Map<number, Terrain>();
   const terrain = (altitude: number): Terrain => {
     const known = levels.get(altitude) ?? terrainOf(e, ctx, c, altitude);

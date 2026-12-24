@@ -765,6 +765,9 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "beast_form": {
+                    "type": "boolean"
                   }
                 },
                 "additionalProperties": false
@@ -932,7 +935,8 @@
               "savage_attacker",
               "sleepless",
               "critical_move",
-              "dexterity_jump"
+              "dexterity_jump",
+              "beast_spells"
             ]
           }
         },

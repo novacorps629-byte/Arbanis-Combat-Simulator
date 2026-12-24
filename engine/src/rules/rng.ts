@@ -128,6 +128,14 @@ export type RollNote =
       readonly total: number;
       readonly why: string;
     }
+  /** `who` has the form of a Beast now, or its own again (`form: null`), because of `why`. */
+  | {
+      readonly kind: "shape";
+      readonly who: string;
+      readonly dice: readonly [];
+      readonly form: string | null;
+      readonly why: string;
+    }
   /** `by` is somewhere else at once (Misty Step). */
   | {
       readonly kind: "teleports";

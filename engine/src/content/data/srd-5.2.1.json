@@ -6281,7 +6281,8 @@
                                                 "applies_to": {
                                                     "ability": null,
                                                     "weapon": true,
-                                                    "any_of": []
+                                                    "any_of": [],
+                                                    "beast_form": true
                                                 },
                                                 "automatic": false,
                                                 "once_per_turn": true,
@@ -6336,7 +6337,8 @@
                                                             "applies_to": {
                                                                 "ability": null,
                                                                 "weapon": true,
-                                                                "any_of": []
+                                                                "any_of": [],
+                                                                "beast_form": true
                                                             },
                                                             "automatic": false,
                                                             "once_per_turn": true,
@@ -6695,7 +6697,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "beast_spells"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],

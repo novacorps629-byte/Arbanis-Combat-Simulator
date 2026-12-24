@@ -253,6 +253,9 @@
               "maximum": 9007199254740991
             }
           },
+          "shape": {
+            "type": "string"
+          },
           "concentration": {
             "default": null,
             "type": [
@@ -974,6 +977,9 @@
                             "type": "string"
                           },
                           "word": {
+                            "type": "string"
+                          },
+                          "form": {
                             "type": "string"
                           },
                           "unaffected": {
@@ -1743,7 +1749,8 @@
               "modifier",
               "commanded",
               "curse_resisted",
-              "fated"
+              "fated",
+              "shaped"
             ]
           },
           "word": {
@@ -3831,6 +3838,32 @@
           "properties": {
             "type": {
               "type": "string",
+              "const": "shift"
+            },
+            "force": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string"
+            },
+            "form": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "form"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
               "const": "land"
             },
             "id": {
@@ -4795,6 +4828,9 @@
                       "type": "string"
                     },
                     "word": {
+                      "type": "string"
+                    },
+                    "form": {
                       "type": "string"
                     },
                     "unaffected": {
@@ -6158,6 +6194,9 @@
             "word": {
               "type": "string"
             },
+            "form": {
+              "type": "string"
+            },
             "unaffected": {
               "type": "array",
               "items": {
@@ -6972,6 +7011,42 @@
           "required": [
             "type",
             "spell"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "take_shape"
+            },
+            "form": {
+              "type": "string"
+            },
+            "source": {
+              "type": "string",
+              "enum": [
+                "wild-shape",
+                "polymorph"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "form",
+            "source"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "leave_shape"
+            }
+          },
+          "required": [
+            "type"
           ]
         },
         {

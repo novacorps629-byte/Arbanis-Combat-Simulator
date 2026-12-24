@@ -21,6 +21,7 @@ import {
   type EffectTarget,
   type FeatureRule,
   type MagicItemDef,
+  type MonsterDef,
   type Size,
   SKILL_ABILITY,
   SKILLS,
@@ -36,6 +37,7 @@ import { finalScores } from "./ability-scores";
 import { type ActiveSource, mergeGrants, type Resolution, resolve } from "./build-resolution";
 import { type DamagePart, formatDamage } from "./damage";
 import { abilityModifier, proficiencyBonus } from "./dice";
+import { formSize, knownForms, senseFeet } from "./shapes";
 import type { SummonVars } from "./summons";
 import { isMonkWeapon, isWeaponProficient, parseRange } from "./weapons";
 
@@ -297,6 +299,15 @@ export interface PlayContext {
   readonly exhaustion: number;
   /** Spells on it that last for hours (Mage Armor, Aid). */
   readonly lasting?: readonly { readonly spell: string; readonly slot_level: number }[];
+  /**
+   * The Wild Shape form it is in, with the form's attacks, and where its own skills and saving
+   * throw proficiencies come from (`wildShapeSheet`).
+   */
+  readonly shape?: {
+    readonly form: MonsterDef;
+    readonly attacks: readonly AttackLine[];
+    readonly own: Resolution;
+  };
 }
 
 export interface DerivedSheet {
@@ -372,6 +383,14 @@ export interface DerivedSheet {
   readonly equipment: Readonly<Record<string, number>>;
   readonly gp: number;
   readonly warnings: readonly string[];
+  /** Wild Shape: its limited use, the forms it can take, and their Temporary Hit Points. */
+  readonly wild_shape: {
+    readonly uses: string;
+    readonly forms: readonly string[];
+    readonly temp_hp: number;
+  } | null;
+  /** The stat block of the Beast whose form it has now, or `null` in its own. */
+  readonly form: MonsterDef | null;
 }
 
 export function stat(parts: Contribution[]): Stat {
@@ -468,6 +487,8 @@ export function computeSheet(
       }
     }
   }
+  const { form = null, attacks: formAttacks = [], own = res } = play?.shape ?? {};
+  if (form) for (const a of ["str", "dex", "con"] as const) scores[a] = form.abilities[a];
   const mod = mapAbilities((a) => abilityModifier(scores[a]));
   const classLevels = res.classLevels();
   const warnings: string[] = [];
@@ -600,8 +621,8 @@ export function computeSheet(
   ]);
 
   // Speed: base from `set`, raised by `max`, then flat adjustments.
-  let speedValue = 30;
-  let speedSource = "default";
+  let speedValue = form ? (form.speed.walk ?? 0) : 30;
+  let speedSource = form ? form.name : "default";
   for (const [op, value, source] of effects("speed")) {
     if (op === "set" || (op === "max" && value > speedValue)) {
       speedValue = value;
@@ -635,12 +656,16 @@ export function computeSheet(
   const specialSpeed = (kind: "climb" | "fly" | "swim"): number =>
     Math.max(
       0,
+      form?.speed[kind] && !stopped ? form.speed[kind] + slowed : 0,
       ...effects(`speed.${kind}`).map(([op, value]) =>
         stopped ? 0 : op === "add" ? speedNow + value : value + slowed,
       ),
     );
 
-  const darkvision = Math.max(0, ...effects("darkvision").map(([, v]) => v));
+  const darkvision = Math.max(
+    form ? senseFeet(form.senses, "Darkvision") : 0,
+    ...effects("darkvision").map(([, v]) => v),
+  );
   // Attunement: three items (SRD "Attunement"), unless a feature raises it.
   let attunement = MAX_ATTUNED;
   for (const [op, value] of effects("attunement")) {
@@ -650,15 +675,22 @@ export function computeSheet(
   }
 
   // Saves and skills
-  const saveProfs = res.savingThrows();
+  // Wild Shape (p. 43): "If a skill or saving throw modifier in the Beast's stat block is higher
+  // than yours, use the one in the stat block."
+  const orForm = (mine: number, beast: number | undefined, more: number) =>
+    beast === undefined ? mine : Math.max(mine, beast + more);
+  const saveProfs = own.savingThrows();
   const allSaves = sum(effects("saves"));
   const savingThrows = mapAbilities((a) => ({
-    modifier:
+    modifier: orForm(
       mod[a] + (saveProfs.has(a) ? pb : 0) + allSaves + sum(effects(`save.${a}`)) + d20Penalty,
+      form?.saving_throws[a],
+      allSaves + d20Penalty,
+    ),
     proficient: saveProfs.has(a),
   }));
-  const ownedSkills = res.skills();
-  const expertise = res.expertise();
+  const ownedSkills = own.skills();
+  const expertise = own.expertise();
   const unproficientBonus = sum(effects("skill.unproficient"));
   const skills: SkillLine[] = SKILLS.map((skill) => {
     const ability = SKILL_ABILITY[skill];
@@ -669,8 +701,12 @@ export function computeSheet(
     return {
       skill,
       ability,
-      modifier: mod[ability] + (proficient ? pb : 0) + (expert ? pb : 0) + bonus,
-      proficient_from: ownedSkills.get(skill) ?? null,
+      modifier: orForm(
+        mod[ability] + (proficient ? pb : 0) + (expert ? pb : 0) + bonus,
+        form?.skills[skill],
+        checks + d20Penalty,
+      ),
+      proficient_from: ownedSkills.get(skill) ?? (form && skill in form.skills ? form.name : null),
       expertise: expert,
     };
   });
@@ -681,7 +717,10 @@ export function computeSheet(
   const weaponProfs = res.granted("weapon_proficiencies");
   const martialArtsDie = Math.max(0, ...effects("martial_arts.die").map(([, v]) => v));
   // Extra Attack from several classes doesn't stack: take the best.
-  const attacksPerAction = Math.max(1, ...effects("attacks").map(([, v]) => v));
+  const attacksPerAction = Math.max(
+    form?.multiattack ?? 1,
+    ...effects("attacks").map(([, v]) => v),
+  );
   const criticalHitOn = Math.min(20, ...effects("attack.critical").map(([, v]) => v));
   const attackContext: AttackContext = {
     catalog,
@@ -699,7 +738,10 @@ export function computeSheet(
     warnings.push("Martial Arts doesn't work while you wear armor or wield a Shield.");
   }
   const attacks: AttackLine[] = [unarmedStrike(attackContext)];
-  if (play) {
+  if (form) {
+    // Its own Unarmed Strike goes by the form's Strength.
+    attacks.unshift(...formAttacks.filter((a) => a.name !== "Unarmed Strike"));
+  } else if (play) {
     // Every weapon carried (you wield it to attack); a magic weapon adds its bonus if you're
     // attuned to it when it needs Attunement.
     for (const item of play.items) {
@@ -738,7 +780,10 @@ export function computeSheet(
     }
   }
   const resolvedRiders = [...riders.values()].map((r) => r.rider);
-  for (const [i, a] of attacks.entries()) attacks[i] = withRiders(a, resolvedRiders);
+  const beastly = new Set(form ? attacks.filter((a) => a.name !== "Unarmed Strike") : []);
+  for (const [i, a] of attacks.entries()) {
+    attacks[i] = withRiders(a, resolvedRiders, beastly.has(a));
+  }
   if (d20Penalty) {
     for (const [i, a] of attacks.entries()) {
       attacks[i] = {
@@ -789,6 +834,9 @@ export function computeSheet(
 
   let size: Size | null = null;
   for (const src of res.sources) size = src.grants.size ?? size;
+  if (form) size = formSize(form);
+  const armorClass = ac.parts.reduce((total, p) => total + p.value, 0);
+  const druid = classLevels.get("druid") ?? 0;
 
   const traits: TraitLine[] = res.sources
     .filter((src) => src.feat === null && src.key !== "creation")
@@ -803,7 +851,11 @@ export function computeSheet(
     proficiency_bonus: pb,
     max_hp: maxHp,
     hit_dice: hitDice,
-    armor_class: stat(ac.parts),
+    // A feature's own way to work it out counts too, when that is better than the form's.
+    armor_class:
+      form && form.armor_class >= armorClass
+        ? stat([{ source: form.name, value: form.armor_class }])
+        : stat(ac.parts),
     armor_worn: armor ? armor.name : null,
     initiative,
     speed: stat(speedParts),
@@ -827,6 +879,7 @@ export function computeSheet(
     resistances: [
       ...new Set([
         ...res.granted("resistances"),
+        ...(form?.resistances ?? []),
         ...itemSources.flatMap((s) => s.grants.resistances),
       ]),
     ],
@@ -837,6 +890,7 @@ export function computeSheet(
             .filter((x) => x.while_active.every((id) => activeToggles.has(id)))
             .map((x) => x.condition),
         ),
+        ...(form?.condition_immunities ?? []),
         // Petrified: "You have Immunity to the Poisoned condition" (SRD p. 186).
         ...(play?.conditions.has("petrified") ? ["poisoned"] : []),
       ]),
@@ -1031,6 +1085,16 @@ export function computeSheet(
     equipment,
     gp,
     warnings,
+    wild_shape:
+      druid >= 2
+        ? {
+            uses: "druid:wild-shape",
+            forms: knownForms(build, catalog, druid),
+            // "you gain a number of Temporary Hit Points equal to your Druid level"
+            temp_hp: druid,
+          }
+        : null,
+    form,
   };
 }
 
@@ -1525,8 +1589,10 @@ function resolveRider(
   return null;
 }
 
-function riderApplies(rider: DamageRider, line: AttackLine): boolean {
+function riderApplies(rider: DamageRider, line: AttackLine, beastly: boolean): boolean {
   const to = rider.applies_to;
+  // Primal Strike: "using a weapon or a Beast form's attack in Wild Shape".
+  if (beastly && to.beast_form) return true;
   if (to.ability !== null && line.ability !== to.ability) return false;
   if (to.weapon && !line.weapon) return false;
   if (to.any_of.length && !to.any_of.some((x) => x === line.kind || line.properties.includes(x))) {
@@ -1539,7 +1605,12 @@ function riderApplies(rider: DamageRider, line: AttackLine): boolean {
  * Add riders to the attack lines they apply to: automatic ones (Rage Damage) become a damage part
  * of the weapon's type; the others are listed for `makeAttack`.
  */
-function withRiders(line: AttackLine, riders: readonly ResolvedRider[]): AttackLine {
+function withRiders(
+  line: AttackLine,
+  riders: readonly ResolvedRider[],
+  /** One of the attacks of the Wild Shape form it is in. */
+  beastly = false,
+): AttackLine {
   let parts = [...line.damage_parts];
   let twoHanded = line.two_handed_damage_parts ? [...line.two_handed_damage_parts] : null;
   let lightExtra = line.light_extra_damage_parts ? [...line.light_extra_damage_parts] : null;
@@ -1547,7 +1618,7 @@ function withRiders(line: AttackLine, riders: readonly ResolvedRider[]): AttackL
   const notes = [...line.notes];
   const optional: AttackRider[] = [];
   for (const r of riders) {
-    if (!riderApplies(r.def, line)) continue;
+    if (!riderApplies(r.def, line, beastly)) continue;
     const type = r.def.type === "weapon" ? line.damage_type : r.def.type;
     if (r.def.automatic && typeof type === "string") {
       const part = { dice: r.dice, bonus: r.bonus, type };

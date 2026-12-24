@@ -256,7 +256,7 @@ features:
             name: Primal Strike
             damage: 1d8
             type: [cold, fire, lightning, thunder]
-            applies_to: {weapon: true}
+            applies_to: {weapon: true, beast_form: true}
             once_per_turn: true
           at_class_level:
           - level: 15
@@ -266,7 +266,7 @@ features:
                 name: Primal Strike
                 damage: 2d8
                 type: [cold, fire, lightning, thunder]
-                applies_to: {weapon: true}
+                applies_to: {weapon: true, beast_form: true}
                 once_per_turn: true
   '8':
     choices:
@@ -310,6 +310,7 @@ features:
     - name: Beast Spells
       text: While using Wild Shape, you can cast spells in Beast form, except for any spell that has a
         Material component with a cost specified or that consumes its Material component.
+    rules: [beast_spells]
   '19':
     traits:
     - name: Epic Boon

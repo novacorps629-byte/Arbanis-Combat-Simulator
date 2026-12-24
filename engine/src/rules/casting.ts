@@ -111,6 +111,13 @@ export interface CastOptions {
   willing?: ReadonlySet<number>;
   /** It isn't magic, though it does what a spell does: a witch's thrown brew (our addition). */
   nonmagical?: boolean;
+  /** Whether a duplicate of `targets[target]` takes the hit instead (Mirror Image; ours). */
+  decoyFor?: (target: number) => boolean;
+  /**
+   * The next target of a spell that leaps, by index (it can be added to `targets`), or `null` when
+   * it leaps no further (Chromatic Orb; ours). Asked after a hit whose dice allow it.
+   */
+  leapFrom?: (target: number) => number | null;
   /** Concentration already goes on for this spell (Spiritual Weapon's later attacks). */
   keeps_concentration?: boolean;
 }
@@ -133,6 +140,8 @@ export interface SpellAttackRoll {
   readonly reroll?: HitReroll;
   /** AC a reaction added after the hit (Parry). */
   readonly parry?: { readonly feature: string; readonly bonus: number };
+  /** A duplicate took the hit instead (Mirror Image; our addition). */
+  readonly decoy?: true;
 }
 
 export interface SpellTargetResult {
@@ -263,6 +272,8 @@ export function castSpell(
     extraOnHit,
     willing,
     nonmagical = false,
+    decoyFor,
+    leapFrom,
     keeps_concentration = false,
   }: CastOptions = {},
 ): SpellCastResult {
@@ -566,14 +577,16 @@ export function castSpell(
         critical_miss = roll.d20 === 1;
         hit = lands();
       }
-      const canParry = hit ? parryFor?.(index) : null;
+      const decoy = hit && decoyFor?.(index) === true;
+      const canParry = hit && !decoy ? parryFor?.(index) : null;
       const parry = parryHit(caster, target, { d20: roll.d20, total }, what, canParry, decide);
       if (parry) {
         if (canParry?.lasts) raised.set(index, parry.bonus);
         target = { ...target, armor_class: target.armor_class + parry.bonus };
         hit = lands();
       }
-      const critical_hit = roll.d20 === 20 || (hit && critical_on_hit);
+      if (decoy) hit = false;
+      const critical_hit = !decoy && (roll.d20 === 20 || (hit && critical_on_hit));
       const { reasons, reason_messages } = effective;
       const attack = {
         ...{ roll, total, hit, critical_hit, critical_miss },
@@ -581,6 +594,7 @@ export function castSpell(
         ...(heroic ? { heroic: { from: heroic.from, again: heroic.again } } : {}),
         ...(reroll ? { reroll } : {}),
         ...(parry ? { parry } : {}),
+        ...(decoy ? { decoy } : {}),
       };
       const dice = [...first, ...(heroic ? [heroic.again] : []), ...(reroll ? [reroll.again] : [])];
       const names = { attacker: caster.name, target: target.name, attack: spell.name };
@@ -588,8 +602,12 @@ export function castSpell(
       rng.note?.({ kind: "attack", by: caster.id, target: target.id, dice, result });
       const more_on_hit = hit ? (extraOnHit?.(index) ?? []) : [];
       const rolled =
-        (hit || potent) && (parts.length || more_on_hit.length)
-          ? rollDamage([...partsFor(beam === 0), ...more_on_hit], { critical: critical_hit, rng })
+        (hit || (!decoy && (potent || m.half_on_miss))) && (parts.length || more_on_hit.length)
+          ? rollDamage([...partsFor(beam === 0), ...more_on_hit], {
+              critical: critical_hit,
+              rng,
+              ...(m.bursts ? { bursts: Math.max(0, modifier) } : {}),
+            })
           : null;
       let instances = rolled ? toInstances(rolled) : [];
       if (!hit) instances = instances.map((d) => ({ ...d, amount: Math.floor(d.amount / 2) }));
@@ -597,6 +615,13 @@ export function castSpell(
       const on_hit = hit ? m.on_hit : [];
       const r = { attack, instances, critical: critical_hit, conditions, on_hit };
       results.push(targetResult(index, target, r));
+      // "If you roll the same number on two or more of the d8s, the orb leaps": a new attack roll
+      // and new damage, no more times than the slot's level.
+      const own = rolled?.parts[0]?.rolls ?? [];
+      if (hit && m.leaps && beam < (slot ?? 0) && new Set(own).size < own.length) {
+        const next = leapFrom?.(index);
+        if (next != null) aimed.push(next);
+      }
     }
   } else if (m.save) {
     const effect = {

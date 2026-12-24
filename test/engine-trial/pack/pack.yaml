@@ -1,0 +1,6 @@
+id: engine-trial
+version: 0.1.0
+ruleset: "2024"
+source: arbanis
+requires: [srd-5.2.1]
+description: Stand-in content for the engine trial (P02). The real witch content comes with P08.

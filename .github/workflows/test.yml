@@ -21,3 +21,20 @@ jobs:
         with:
           node-version: 22
       - run: npm test
+
+  # Our copy of srd-rules-engine: its own tests, then the P02 trial on top of it.
+  engine:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm run engine:install
+      - run: npm run engine:test
+      - run: npm run engine:build
+      - run: npm run trial

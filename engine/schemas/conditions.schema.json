@@ -1,0 +1,315 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "source": {
+          "default": "homebrew",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "type": "string"
+        },
+        "speed_zero": {
+          "default": false,
+          "type": "boolean"
+        },
+        "implies": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "levels": {
+          "default": false,
+          "type": "boolean"
+        },
+        "attack_rolls": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "advantage",
+                "disadvantage"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "attacked": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "advantage",
+                "disadvantage"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "attacked_beyond_5ft": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "advantage",
+                "disadvantage"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "critical_within_5ft": {
+          "default": false,
+          "type": "boolean"
+        },
+        "fail_saves": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "str",
+              "dex",
+              "con",
+              "int",
+              "wis",
+              "cha"
+            ]
+          }
+        },
+        "save_disadvantage": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "str",
+              "dex",
+              "con",
+              "int",
+              "wis",
+              "cha"
+            ]
+          }
+        },
+        "initiative": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "advantage",
+                "disadvantage"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ability_checks": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "advantage",
+                "disadvantage"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "except_against_source": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "default": "homebrew",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "type": "string"
+          },
+          "speed_zero": {
+            "default": false,
+            "type": "boolean"
+          },
+          "implies": {
+            "default": [],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "levels": {
+            "default": false,
+            "type": "boolean"
+          },
+          "attack_rolls": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "advantage",
+                  "disadvantage"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attacked": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "advantage",
+                  "disadvantage"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attacked_beyond_5ft": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "advantage",
+                  "disadvantage"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "critical_within_5ft": {
+            "default": false,
+            "type": "boolean"
+          },
+          "fail_saves": {
+            "default": [],
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "str",
+                "dex",
+                "con",
+                "int",
+                "wis",
+                "cha"
+              ]
+            }
+          },
+          "save_disadvantage": {
+            "default": [],
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "str",
+                "dex",
+                "con",
+                "int",
+                "wis",
+                "cha"
+              ]
+            }
+          },
+          "initiative": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "advantage",
+                  "disadvantage"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ability_checks": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "advantage",
+                  "disadvantage"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "except_against_source": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "title": "conditions content"
+}

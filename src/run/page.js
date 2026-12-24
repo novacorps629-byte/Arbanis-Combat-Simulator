@@ -116,7 +116,7 @@ export const referenceOf = ({ summary }, fight, parts) => ({
 export function makePage(chosen, maps, root = HOME) {
   const used = {};
   const fights = chosen.map(({ result, fight, title, about, parts }) => {
-    const names = new Map(parts.flatMap((events) => events.find(({ type }) => type === 'fight')?.creatures.map(({ id, name }) => [id, name]) ?? []));
+    const names = new Map(parts.flat().flatMap((e) => (e.type === 'fight' ? e.creatures : e.type === 'arrives' ? [e.creature] : [])).map(({ id, name }) => [id, name]));
     let rest = null;
     const shown = [];
     parts.forEach((events, i) => {

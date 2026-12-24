@@ -42,6 +42,7 @@ import {
   type SpellMark,
   type SummonRequest,
   type Zone,
+  ZoneSchema,
 } from "../models/encounter";
 import { type EncounterEvent, FORCEABLE_REFUSALS, type RefusalCode } from "../models/events";
 import type { Message } from "../models/messages";
@@ -54,6 +55,7 @@ import {
   type GridSpace,
   inArea,
 } from "../rules/areas";
+import { resolve } from "../rules/build-resolution";
 import {
   cantripTier,
   castSpell,
@@ -122,6 +124,7 @@ import {
   segmentsMeet,
   spaceCorners,
   spaceForSize,
+  spaceSquares,
   key as squareKey,
   stepBlocked,
   stepCost,
@@ -130,6 +133,13 @@ import {
 } from "../rules/grid";
 import { message, plainMessage, ruleReason, texts, toMessage } from "../rules/messages";
 import { mathRng, passNotes, type Rng } from "../rules/rng";
+import {
+  challenge,
+  isBeast,
+  type ShapeSource,
+  senseFeet,
+  shapedMonster,
+} from "../rules/shapes";
 import type { AttackLine, FeatureActionLine } from "../rules/sheet";
 import { type SummonVars, summonLimit, summonMonster } from "../rules/summons";
 import { TemplateError } from "../rules/templates";
@@ -300,10 +310,19 @@ export function encounterCombatant(
     });
   }
   const ref = characterRef(ctx, c);
-  const view = combatantFromCharacter(ref.build, ref.state, ctx.catalog);
-  const shadowy = shadowyForm(ctx, c, view.rules);
+  const base = combatantFromCharacter(ref.build, ref.state, ctx.catalog);
+  // A form's ability waiting to recharge (a Giant Spider's Web).
+  const ready = c.expended.length
+    ? { save_actions: base.save_actions.filter((a) => !c.expended.includes(a.name)) }
+    : {};
+  const shadowy = [
+    ...shadowyForm(ctx, c, base.rules),
+    ...(c.braced ?? []),
+    ...shelteredBy(ctx, encounter, c),
+  ];
   return withDodge(ctx, encounter, c, {
-    ...view,
+    ...base,
+    ...ready,
     id: c.id,
     name: c.name,
     inspiration_die: c.inspiration?.die ?? null,
@@ -312,12 +331,76 @@ export function encounterCombatant(
     ...(shadowy.length
       ? {
           defenses: {
-            ...view.defenses,
-            resistances: [...(view.defenses.resistances ?? []), ...shadowy],
+            ...base.defenses,
+            resistances: [...(base.defenses.resistances ?? []), ...shadowy],
           },
         }
       : {}),
   });
+}
+
+/** The Nature's Sanctuary of its side that a creature stands in, if any (SRD p. 46). */
+function shelterOf(ctx: EncounterContext, e: Encounter, c: EncounterCombatant): Zone | undefined {
+  if (!c.position || !e.zones.some((z) => z.shelters)) return undefined;
+  const own = spaceSquares(c.position, spaceOf(ctx, c)).map(squareKey);
+  return e.zones.find((z) => {
+    if (!z.shelters || !alliesOf(e, z.by, c)) return false;
+    const squares = zoneArea(e, ctx, z);
+    return !!squares && own.some((x) => squares.has(x));
+  });
+}
+/** "your allies gain the current Resistance of your Nature's Ward while there". */
+function shelteredBy(ctx: EncounterContext, e: Encounter, c: EncounterCombatant): string[] {
+  const shelter = shelterOf(ctx, e, c);
+  return shelter?.shelters?.resistance && shelter.by !== c.id ? [shelter.shelters.resistance] : [];
+}
+
+/** What the spell of a lasting area does. */
+const spellOf = (ctx: EncounterContext, z: Zone) =>
+  lookup(ctx.catalog.spells, z.spell)?.mechanics ?? null;
+
+/** Whether a creature is kept out of, or in, this area (Antilife Shell). */
+function isBarred(ctx: EncounterContext, z: Zone, c: EncounterCombatant): boolean {
+  const except = spellOf(ctx, z)?.zone?.bars_except;
+  const type = except && creatureTypeOf(ctx, c).toLowerCase();
+  return !!except && !except.some((x) => x.toLowerCase() === type);
+}
+
+/** Whether the way between two spaces goes through one of these squares. */
+function goesThrough(a: GridSpace, b: GridSpace, squares: ReadonlySet<string>): boolean {
+  const middle = ({ position: p, size }: GridSpace) => ({ x: p.x + size / 2, y: p.y + size / 2 });
+  const [from, to] = [middle(a), middle(b)];
+  const steps = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) * 20);
+  for (let i = 0; i <= steps; i++) {
+    const x = from.x + ((to.x - from.x) * i) / steps;
+    const y = from.y + ((to.y - from.y) * i) / steps;
+    if (squares.has(`${Math.floor(x)},${Math.floor(y)}`)) return true;
+  }
+  return false;
+}
+
+/**
+ * The metal something wears or holds, for Heat Metal: Medium or Heavy armor that isn't hide, else a
+ * weapon with a metal head or blade. A stat block says so under Gear or by the name of its attack.
+ */
+export function metalOn(ctx: EncounterContext, c: EncounterCombatant): "armor" | "weapon" | null {
+  if (statBlockOf(ctx, c) && c.monster === null) return null; // merged into its form
+  if (c.monster !== null && c.shape) return null;
+  const wooden = new Set(["club", "greatclub", "quarterstaff", "sling", "shortbow", "longbow", "blowgun", "whip"]);
+  const armors = ctx.catalog.armor;
+  const heavy = (id: string) =>
+    ["medium", "heavy"].includes(lookup(armors, id)?.category ?? "") && id !== "hide-armor";
+  const isMetal = (id: string) => !!lookup(ctx.catalog.weapons, id) && !wooden.has(id);
+  if (c.character !== null) {
+    const items = characterRef(ctx, c).state.inventory.map((i) => ({ ...i, is: i.base ?? i.item }));
+    if (items.some((i) => i.equipped && heavy(i.is))) return "armor";
+    return items.some((i) => isMetal(i.is)) ? "weapon" : null;
+  }
+  const def = monsterDef(ctx, c);
+  const gear = def.gear.split(/,\s*/).map(slugify);
+  if (gear.some((id) => heavy(id) || heavy(`${id}-armor`))) return "armor";
+  const attacks = def.actions.filter((a) => a.attack).map((a) => slugify(a.name));
+  return [...gear, ...attacks].some((id) => isMetal(id.replace(/s$/, "")) || isMetal(id)) ? "weapon" : null;
 }
 
 /** The label of the Invisible condition from Merge with Shadows. */
@@ -434,6 +517,27 @@ function withWeaponBonus(line: AttackLine, bonus: number): AttackLine {
   };
 }
 
+type Imbued = NonNullable<NonNullable<Modifier["weapon"]>["imbued"]>;
+/** A melee weapon's line with another ability and other dice (Shillelagh). */
+function imbuedLine(line: AttackLine, how: Imbued | undefined): AttackLine {
+  if (!how || line.kind !== "melee") return line;
+  const parts = <T extends AttackLine["damage_parts"] | null>(list: T, better: number) =>
+    (list?.map((p, i) =>
+      i === 0 ? { ...p, dice: how.dice, type: how.type, bonus: p.bonus + better } : p,
+    ) ?? null) as T;
+  const damage_parts = parts(line.damage_parts, how.better);
+  return {
+    ...line,
+    attack_bonus: line.attack_bonus + how.better,
+    damage: formatDamage(damage_parts),
+    damage_type: how.type,
+    damage_parts,
+    two_handed_damage_parts: parts(line.two_handed_damage_parts, how.better),
+    light_extra_damage_parts: parts(line.light_extra_damage_parts, 0),
+    cleave_damage_parts: parts(line.cleave_damage_parts, 0),
+  };
+}
+
 /** An Unarmed Strike with what a spell makes of it (Alter Self's claws); other attacks as is. */
 function withClaws(line: AttackLine, claws: NonNullable<Modifier["unarmed"]>): AttackLine {
   if (line.name !== "Unarmed Strike") return line;
@@ -455,14 +559,18 @@ function withModifiers(e: Encounter, c: EncounterCombatant, view: Combatant): Co
   const ac = view.armor_class + on.reduce((sum, { modifier: m }) => sum + m.ac, 0);
   // Magic Weapon: the best bonus on each weapon ("Combining Spell Effects").
   const weapons = new Map<string, number>();
+  const imbued = new Map<string, Imbued>();
   for (const { modifier: m } of on) {
     if (!m.weapon) continue;
     const { attack, bonus } = m.weapon;
+    if (m.weapon.imbued) imbued.set(attack, m.weapon.imbued);
     weapons.set(attack, Math.max(bonus, weapons.get(attack) ?? 0));
   }
   const fists = on.find(({ modifier: m }) => m.unarmed)?.modifier.unarmed;
   const attacks = weapons.size
-    ? view.attacks.map((a) => withWeaponBonus(a, weapons.get(a.name) ?? 0))
+    ? view.attacks.map((a) =>
+        withWeaponBonus(imbuedLine(a, imbued.get(a.name)), weapons.get(a.name) ?? 0),
+      )
     : view.attacks;
   const size = c.resized && view.size ? resizedTo(view.size, c.resized) : view.size;
   return {
@@ -527,7 +635,20 @@ function withDodge(
   c: EncounterCombatant,
   plain: Combatant,
 ): Combatant {
-  const modified = withModifiers(encounter, c, plain);
+  let modified = withModifiers(encounter, c, plain);
+  // Conjure Animals: Advantage on Strength saves "while you're within 5 feet of the pack".
+  const { position } = c;
+  if (position) {
+    for (const z of encounter.zones) {
+      const saves = z.by === c.id && z.point ? spellOf(ctx, z)?.zone?.braces : undefined;
+      if (!saves || gridDistance(z.point as GridPoint, z.space, position, spaceOf(ctx, c)) > 5) continue;
+      const line = { label: z.label, mode: "advantage" as const, against: false };
+      modified = {
+        ...modified,
+        roll_modes: [...(modified.roll_modes ?? []), { ...line, rolls: ["save"], abilities: saves }],
+      };
+    }
+  }
   const original =
     plain.conditions.includes("frightened") && fearOutOfSight(ctx, encounter, c)
       ? { ...modified, condition_rolls: withoutCondition(modified.condition_rolls, "frightened") }
@@ -1389,8 +1510,12 @@ function run(
         const t = encounterCombatant(e, c.id, ctx);
         const instances = a.instances ?? [{ amount: a.amount ?? 0, type: a.damage_type ?? null }];
         const vitals = { hp: t.hp, temp: t.temp_hp, max: t.max_hp };
-        if (c.character !== null && before.rules.includes("merge_with_shadows"))
-          shadowy = shadowyForm(ctx, c, before.rules);
+        if (c.character !== null) {
+          huntersDefense(c, before, instances);
+          if (before.rules.includes("merge_with_shadows"))
+            shadowy = shadowyForm(ctx, c, before.rules);
+          shadowy = [...shadowy, ...(c.braced ?? []), ...shelteredBy(ctx, e, c)];
+        }
         const defenses = shadowy.length
           ? { ...t.defenses, resistances: [...(t.defenses.resistances ?? []), ...shadowy] }
           : t.defenses;
@@ -1454,7 +1579,13 @@ function run(
         // Charm Person, Suggestion: "until you or your allies damage it".
         const hurtBy = zoneOwner ?? damager;
         for (const m of e.marks.filter((x) => x.on === c.id && x.modifier?.charmed)) {
-          if (hurtBy && alliesOf(e, m.by, hurtBy)) releaseCharm(c, m);
+          if (!hurtBy || !alliesOf(e, m.by, hurtBy)) continue;
+          // Animal Friendship: "the spell ends", for every Beast it charmed.
+          const all = m.modifier?.charmed === "charmer";
+          const same = e.marks.filter(
+            (x) => x === m || (all && x.modifier?.charmed && x.by === m.by && x.label === m.label),
+          );
+          for (const x of same) releaseCharm(find(x.on), x);
         }
         // Hideous Laughter: "each time it takes damage, it makes another Wisdom saving throw … with
         // Advantage".
@@ -1467,7 +1598,11 @@ function run(
         }
       }
       const spell = concentrationOf(c);
-      if (dc !== null && spell) {
+      const hunts = c.character !== null && before.rules.includes("relentless_hunter");
+      if (dc !== null && spell && hunts && spell === "Hunter's Mark") {
+        // "Taking damage can't break your Concentration on Hunter's Mark" (Ranger, SRD p. 59).
+        notes.push(message("concentration.unbroken", { name: c.name, spell }));
+      } else if (dc !== null && spell) {
         // Extended Spell: "you have Advantage on any saving throw you make to maintain that
         // Concentration".
         const mode = c.extended_spell === spell ? "advantage" : "normal";
@@ -1488,6 +1623,29 @@ function run(
         }
       }
     }
+  };
+  /**
+   * Superior Hunter's Defense (SRD p. 61; our addition): "When you take damage, you can take a
+   * Reaction to give yourself Resistance to that damage and any other damage of the same type until
+   * the end of the current turn." Of several types, it is for the one it takes the most of.
+   */
+  const huntersDefense = (
+    c: EncounterCombatant,
+    view: Combatant,
+    instances: readonly { amount: number; type?: string | null }[],
+  ): void => {
+    if (!view.rules.includes("superior_hunters_defense") || !hasReaction(c) || view.hp < 1) return;
+    const safe = [...(view.defenses.resistances ?? []), ...(view.defenses.immunities ?? [])];
+    const [worst] = instances
+      .filter((d) => d.amount > 1 && d.type && !safe.includes(d.type) && !safe.includes("all"))
+      .sort((a, b) => b.amount - a.amount);
+    if (!worst?.type) return;
+    const told = { name: c.name, type: worst.type };
+    if (!decide(decision("hunters_defense", view, message("decision.hunters_defense", told), true)))
+      return;
+    c.used.reaction = true;
+    c.braced = [...(c.braced ?? []), worst.type];
+    notes.push(message("reaction.hunters_defense", told));
   };
   /**
    * SRD "Death Ward" (p. 122): "The first time the target would drop to 0 Hit Points before the
@@ -1793,9 +1951,12 @@ function run(
   const holdsSomeone = (by: string, label: string): boolean =>
     e.effects.some((x) => x.source === by && x.label === label) ||
     e.marks.some((m) => m.by === by && m.label === label);
-  const stopConcentrating = (c: EncounterCombatant, label: string): void => {
+  const stopConcentrating = (
+    c: EncounterCombatant,
+    label: string,
+    why = message("why.holds_nobody"),
+  ): void => {
     if (concentrationOf(c) !== label) return;
-    const why = message("why.holds_nobody");
     if (c.monster !== null) c.concentration = null;
     else play(c, { type: "set_concentration", spell: null });
     notes.push(message("concentration.ends_because", { spell: label, why }));
@@ -2142,8 +2303,21 @@ function run(
   const zoneOccupants = (): Map<string, Set<string>> =>
     new Map(e.zones.map((z) => [z.id, new Set(inZone(z))]));
   /** Creatures now in a zone that weren't before (they entered it, or it moved onto them) save. */
-  const zoneEntries = (before: Map<string, Set<string>>): void => {
+  const zoneEntries = (before: Map<string, Set<string>>, mover?: string): void => {
     for (const z of [...e.zones]) {
+      // Antilife Shell: "If you move so that an affected creature is forced to pass through the
+      // barrier, the spell ends."
+      if (z.by === mover && spellOf(ctx, z)?.zone?.bars_except) {
+        const had = before.get(z.id) ?? new Set<string>();
+        const has = new Set(inZone(z));
+        const passed = e.combatants.find((x) => had.has(x.id) !== has.has(x.id) && isBarred(ctx, z, x));
+        if (passed) {
+          const why = message("why.forced_through", { name: passed.name });
+          endZone(z, why);
+          stopConcentrating(find(z.by), z.label, why);
+          continue;
+        }
+      }
       if (!z.triggers.includes("enter")) continue;
       const was = before.get(z.id) ?? new Set<string>();
       const entered = inZone(z).filter((id) => !was.has(id));
@@ -2383,6 +2557,12 @@ function run(
     }
     for (const x of e.combatants) {
       x.riders_used = [];
+      // What the Hunter's features remember of one turn.
+      delete x.horde;
+      delete x.attacked_ids;
+      delete x.prey;
+      delete x.hit_by;
+      delete x.braced;
       x.last_hit = null; // such as the hit of an Opportunity Attack
       x.cast_this_turn = { slot: false, leveled: false, quickened: false };
     }
@@ -2440,8 +2620,8 @@ function run(
       notes.push(message("effect.turn_damage", told));
       applyTo(c, [{ type: "damage", instances }]);
     }
-    if (c.monster !== null && c.expended.length) {
-      const def = monsterDef(ctx, c);
+    const def = c.expended.length ? statBlockOf(ctx, c) : null;
+    if (def) {
       const all = [
         ...def.actions,
         ...def.bonus_actions,
@@ -2449,6 +2629,8 @@ function run(
         ...def.legendary_actions,
       ];
       for (const name of [...c.expended]) {
+        // Something of another form it had: it waits.
+        if (!all.some((a) => a.name === name)) continue;
         const min = Number(
           /^(\d)/.exec(all.find((a) => a.name === name)?.recharge ?? "")?.[1] ?? 7,
         );
@@ -2840,6 +3022,30 @@ function run(
    * range (Disadvantage beyond normal range, and with an enemy within 5 feet), whether it's
    * within 5 feet, and whether an ally of the attacker is next to the target (Sneak Attack).
    */
+  /** Wind Wall: "ordinary projectiles launched at targets behind the wall … miss automatically". */
+  const blownAside = (c: EncounterCombatant, t: EncounterCombatant, line: AttackLine): void => {
+    const [first] = line.damage_parts;
+    const plain = ["piercing", "slashing", "bludgeoning"].includes(first?.type ?? "");
+    // "Boulders hurled by Giants or siege engines … are unaffected."
+    if (!plain || /rock|boulder/i.test(line.name) || !c.position || !t.position) return;
+    for (const z of e.zones) {
+      if (!spellOf(ctx, z)?.wall?.windy || (c.altitude >= 15 && t.altitude >= 15)) continue;
+      if (goesThrough(gridSpace(ctx, c), gridSpace(ctx, t), new Set(z.wall_squares.map(squareKey)))) {
+        fail(message("refusal.blown_aside", { label: z.label, target: t.name }));
+      }
+    }
+  };
+  /** Antilife Shell: nobody it keeps out reaches through, except with a longer reach. */
+  const reachThrough = (c: EncounterCombatant, t: EncounterCombatant): void => {
+    for (const z of e.zones) {
+      if (!isBarred(ctx, z, c)) continue;
+      const squares = zoneSquares(z);
+      const inside = (x: EncounterCombatant) => x.id === z.by || inZoneNow(z, squares, x);
+      if (c.position && t.position && inside(c) !== inside(t)) {
+        fail(message("refusal.reach_through", { label: z.label, name: c.name }));
+      }
+    }
+  };
   const attackGeometry = (
     c: EncounterCombatant,
     t: EncounterCombatant,
@@ -2857,6 +3063,8 @@ function run(
     }
     const ranged = line.kind === "ranged" || Boolean(options.thrown);
     const distance = checkedFeet(c, t);
+    if (ranged) blownAside(c, t, line);
+    else if ((line.reach ?? 5) <= 5) reachThrough(c, t);
     let within_5ft = options.within_5ft;
     let ally_adjacent = options.ally_adjacent;
     if (distance === null) {
@@ -2947,6 +3155,8 @@ function run(
     else if (c.position && t.position && c.id !== t.id) {
       found = coverBetween(e, ctx, c, t);
     }
+    if ((!found || found.degree === "none") && shelterOf(ctx, e, t))
+      found = { degree: "half", by: "Nature's Sanctuary" };
     if (!found || found.degree === "none") return undefined;
     const cover = found.degree;
     if (relevant && cover !== "total") {
@@ -2964,7 +3174,9 @@ function run(
    */
   const spareCharmer = (c: EncounterCombatant, ids: readonly string[]): void => {
     // Charm Person: "The Charmed creature is Friendly to you", so it spares your allies too.
-    const friends = e.marks.filter((m) => m.on === c.id && m.modifier?.charmed).map((m) => m.by);
+    const friends = e.marks
+      .filter((m) => m.on === c.id && m.modifier?.charmed && m.modifier.charmed !== "charmer")
+      .map((m) => m.by);
     const friend = ids.find((id) => friends.some((by) => alliesOf(e, by, find(id))));
     if (friend) refuse(message("refusal.charmed_by", { name: c.name, target: find(friend).name }));
     const charm = e.effects.find(
@@ -3076,7 +3288,8 @@ function run(
         );
       }
     }
-    const limit = spellTargetRange(spell, encounterCombatant(e, c.id, ctx).level);
+    const view = encounterCombatant(e, c.id, ctx);
+    const limit = spellTargetRange(spell, view.level, reachesFar(view, spell));
     if (limit === null) return;
     for (const t of targets) {
       const d = checkedFeet(hands, t);
@@ -3129,8 +3342,8 @@ function run(
     allyAdjacent: boolean,
     melee: boolean,
   ): ModeReason[] => {
-    if (c.monster === null) return [];
-    const traits = monsterDef(ctx, c).traits;
+    const traits = statBlockOf(ctx, c)?.traits;
+    if (!traits) return [];
     const out: ModeReason[] = [];
     const why = (name: string) =>
       modeReason("advantage", message("reason.trait", { name: c.name, trait: name }));
@@ -3154,8 +3367,8 @@ function run(
   };
   /** Whether leaving an enemy's reach provokes: not for Agile, nor for Flyby with a Fly Speed. */
   const provokes = (c: EncounterCombatant, flying = c.altitude > 0): boolean => {
-    if (c.monster === null) return true;
-    const def = monsterDef(ctx, c);
+    const def = statBlockOf(ctx, c);
+    if (!def) return true;
     const trait = def.traits.find((x) => x.no_opportunity_attacks)?.no_opportunity_attacks;
     if (trait === "always") return false;
     return !(trait === "flying" && (c.position ? flying : (def.speed.fly ?? 0) > 0));
@@ -3290,6 +3503,18 @@ function run(
       modes.push(modeReason("advantage", outlinedReason(m)));
     }
     modes.push(...guardModes(c, t));
+    // Our additions, for the Ranger (SRD pp. 59 and 61).
+    if (
+      attacker.rules.includes("precise_hunter") &&
+      e.marks.some(
+        (m) => m.kind === "quarry" && m.by === c.id && m.on === t.id && m.label === "Hunter's Mark",
+      )
+    )
+      modes.push(modeReason("advantage", message("reason.precise_hunter")));
+    if (options.opportunity && target.rules.includes("escape_the_horde"))
+      modes.push(modeReason("disadvantage", message("reason.escape_the_horde")));
+    if (t.hit_by?.includes(c.id) && target.rules.includes("multiattack_defense"))
+      modes.push(modeReason("disadvantage", message("reason.multiattack_defense")));
     // Vicious Mockery: Disadvantage on c's next attack roll.
     const once = onceMarks(c);
     modes.push(...once.map((m) => onceReason(c, m)));
@@ -3363,6 +3588,12 @@ function run(
     }
     extendRage(c, t); // "Make an attack roll against an enemy" (SRD p. 28)
     if (current()?.id === c.id) c.attacked = true;
+    c.attacked_ids = [...(c.attacked_ids ?? []), t.id];
+    if (attacker.rules.includes("horde_breaker") && line?.weapon && current()?.id === c.id) {
+      const from = { attack: attackName, thrown: !!options.thrown, target: t.id };
+      c.horde = [...(c.horde ?? []), from];
+    }
+    if (hit.hit) t.hit_by = [...(t.hit_by ?? []), c.id];
     if (steady) c.steady = { advantage: false };
     if (hit.peerless_aim) c.aimed = true;
     if (options.brutal?.length) c.riders_used.push("brutal-strike");
@@ -3470,6 +3701,8 @@ function run(
         }
       }
       applyTo(t, [{ type: "damage", instances, critical: hit.critical_hit }]);
+      // Superior Hunter's Prey: "when you deal damage to a creature marked by your Hunter's Mark".
+      if (quarry.some((m) => m.label === "Hunter's Mark")) c.prey = t.id;
     }
     if (line?.mastery && options.mastery !== false && !hit.decoy) {
       applyMastery(c, t, attacker, line, hit, options.cleave ?? false);
@@ -4377,6 +4610,8 @@ function run(
       /** The weapon Magic Weapon goes on, and the word of a Command. */
       weapon?: string;
       word?: string;
+      /** The Beast that Polymorph turns its target into. */
+      form?: string;
       /** Spiritual Weapon: where its force attacks from, and the zone on its later attacks. */
       force?: { at: GridPoint; zone: Zone | null };
       /** The save DC of a thrown brew that does what this spell does. */
@@ -4385,6 +4620,8 @@ function run(
       to?: AirPoint;
       /** What Dispel Magic ends, when it isn't on a creature. */
       dispelled?: string;
+      /** Squares its caster keeps out of its area (Plant Growth). */
+      except?: readonly GridPoint[];
       /** A spell it concentrates on already does this again (Telekinesis). */
       again?: boolean;
       /** Where a Line or a Cone points. */
@@ -4434,10 +4671,12 @@ function run(
       heightened: heightenedIds,
       weapon: _weapon,
       word: _word,
+      form: _form,
       force: _force,
       brew,
       to: _to,
       dispelled: _dispelled,
+      except: _except,
       toward: _toward,
       through: _through,
       two_handed: _two_handed,
@@ -4835,7 +5074,12 @@ function run(
           by: c.id,
           on: t.id,
           ends: null,
-          damage: { ...marking },
+          // Foe Slayer (Ranger, SRD p. 59; our addition): "a d10 rather than a d6".
+          damage:
+            spell.id === "hunters-mark" &&
+            encounterCombatant(e, c.id, ctx).rules.includes("foe_slayer")
+              ? { ...marking, dice: "1d10" }
+              : { ...marking },
         });
         notes.push(
           message("spell.mark", {
@@ -4964,6 +5208,17 @@ function run(
       const until = m.conditions.find((x) => x.until === "end_of_its_turn")
         ? "end_of_its_turn"
         : null;
+      // Speak with Plants: an Emanation that stays where its caster was.
+      const tends = m.tends_plants ? c.position : null;
+      const around = tends ? { ...tends } : (options.point ?? null);
+      const space = tends ? spaceOf(ctx, c) : (zone?.space ?? 1);
+      if (zone?.moves_along || tends) {
+        e.zones = e.zones.filter((x) => !(x.by === c.id && x.spell === spell.id));
+      }
+      const grown = zone?.plants
+        ? plantSquares(spellSize(spell, r.slot_level), around, space, options.except)
+        : null;
+      if (grown && !grown.length) fail(message("refusal.no_plants", { spell: spell.name }));
       e.zones.push({
         id,
         spell: spell.id,
@@ -4972,7 +5227,7 @@ function run(
         area: m.area
           ? spellSize(spell, r.slot_level)
           : { shape: "line", size: wallSpec?.length ?? 5, width: 5 },
-        point: followsCaster ? null : (options.point ?? null),
+        point: followsCaster ? null : around,
         ...(m.force
           ? { force: { slot_level: r.slot_level ?? spell.level, moves: m.force.moves } }
           : {}),
@@ -4985,9 +5240,10 @@ function run(
         triggers: [...triggers],
         once_per_turn: zone?.once_per_turn ?? true,
         optional: zone?.optional ?? false,
-        space: zone?.space ?? 1,
+        space,
         ram: zone?.ram ?? false,
-        difficult: (zone?.difficult ?? false) || (wallSpec?.difficult ?? false),
+        ...(options.word === "clear" ? { clears: true } : {}),
+        difficult: options.word === "thicken" || (zone?.difficult ?? false) || (wallSpec?.difficult ?? false),
         ...(zone?.obscures ? { obscures: zone.obscures } : {}),
         ...(wallSpec?.opaque || zone?.image ? { opaque: true } : {}),
         ...(zone?.image ? { image: { dc: spellDc(c, spell) } } : {}),
@@ -5000,11 +5256,11 @@ function run(
             }
           : {}),
         ...(placedWall?.breaks ? { breaks: placedWall.breaks } : {}),
-        squares: placedWall ? placedWall.zone : null,
+        squares: placedWall ? placedWall.zone : grown,
         segments: placedWall ? placedWall.segments : [],
         wall_squares: placedWall ? placedWall.squares : [],
         cover: wallSpec?.cover ?? null,
-        cost: wallSpec?.cost ?? 1,
+        cost: wallSpec?.cost ?? zone?.cost ?? 1,
         no_save: wallSpec?.later === "damage",
         speed_halved: zone?.speed_halved ?? false,
         on_fail: [...(zone?.on_fail ?? [])],
@@ -5100,6 +5356,7 @@ function run(
       condition?: string;
       weapon?: string;
       word?: string;
+      form?: string;
       to?: AirPoint;
       dispelled?: string;
       again?: boolean;
@@ -5153,6 +5410,30 @@ function run(
         fail(message("refusal.already_defeated", { name: t.name }));
       }
     }
+    if (m.shapes) for (const t of targets) checkForm(t, spell, options.form);
+    if (m.tends_plants && !["clear", "thicken"].includes(options.word ?? "")) {
+      fail(message("refusal.choose_word", { spell: spell.name, words: ["clear", "thicken"] }));
+    }
+    if ((m.tends_plants || m.zone?.plants) && !ctx.grid?.plants?.size) {
+      fail(message("refusal.no_plants", { spell: spell.name }));
+    }
+    if (m.heats_metal && !options.again) {
+      for (const t of targets) {
+        if (!metalOn(ctx, t)) fail(message("refusal.no_metal", { spell: spell.name, name: t.name }));
+      }
+    }
+    if (m.imbues) {
+      const items = c.character === null ? [] : characterRef(ctx, c).state.inventory;
+      const name = options.weapon;
+      const right = items.some((i) => {
+        const def = lookup(ctx.catalog.weapons, i.base ?? i.item);
+        const called = lookup(ctx.catalog.magic_items, i.item)?.name ?? def?.name;
+        return !!def && called === name && m.imbues?.weapons.includes(def.id);
+      });
+      if (!right || !encounterCombatant(e, c.id, ctx).attacks.some((a) => a.name === name)) {
+        fail(message("refusal.choose_weapon", { spell: spell.name, name: c.name }));
+      }
+    }
     if (m.commands && !m.commands.includes(options.word ?? "")) {
       fail(message("refusal.choose_word", { spell: spell.name, words: m.commands }));
     }
@@ -5196,11 +5477,180 @@ function run(
       }
     }
   };
+  /** Polymorph: "any Beast you choose that has a Challenge Rating equal to or less than the target's". */
+  const checkForm = (t: EncounterCombatant, spell: SpellDef, id: string | undefined): void => {
+    const form = id === undefined ? undefined : lookup(ctx.catalog.monsters, id);
+    if (!form) fail(message("refusal.choose_form", { spell: spell.name, name: t.name }));
+    if (!isBeast(form)) fail(message("refusal.form_not_beast", { form: form.name }));
+    // "(or the target's level if it doesn't have a Challenge Rating)"
+    const most =
+      t.monster !== null ? ownMonsterDef(ctx, t).cr : String(encounterCombatant(e, t.id, ctx).level);
+    if (challenge(form.cr) > challenge(most)) {
+      fail(message("refusal.form_challenge", { form: form.name, cr: form.cr, name: t.name, most }));
+    }
+  };
+  /** The Beast whose form a creature has now, and from what, or `null`. */
+  const shapeOf = (c: EncounterCombatant): { form: string; source: ShapeSource } | null => {
+    if (c.monster === null) return characterRef(ctx, c).state.shape ?? null;
+    return c.shape === undefined ? null : { form: c.shape, source: "polymorph" };
+  };
+  /**
+   * Runs `change`, which gives `c` another form, and finds room for its new size: over the space it
+   * had if that can be, else the nearest free one. Returns false when it had to go elsewhere.
+   */
+  const resized = (c: EncounterCombatant, change: () => void): boolean => {
+    const before = spaceOf(ctx, c);
+    change();
+    const size = spaceOf(ctx, c);
+    c.leap = undefined;
+    const at = c.position;
+    if (!at || size === before) return true;
+    const blocked = new Set(e.map.blocked.map(squareKey));
+    const free = (to: AirPoint) => {
+      for (let i = 0; i < size * size; i++) {
+        const square = { x: to.x + (i % size), y: to.y + Math.floor(i / size) };
+        if (blocked.has(squareKey(square))) return false;
+      }
+      return !ctx.grid?.standBlocked(to, size) && !spaceTaken(c, to);
+    };
+    /** How far a place is from holding its old space, or from lying within it. */
+    const off = (d: number) => Math.max(0, d > 0 ? d - Math.max(0, before - size) : -d - Math.max(0, size - before));
+    const places: { to: AirPoint; away: number; moved: number }[] = [];
+    const reach = Math.max(size, before) + 6;
+    for (let dx = -reach; dx <= reach; dx++) {
+      for (let dy = -reach; dy <= reach; dy++) {
+        const to = { x: at.x + dx, y: at.y + dy, altitude: c.altitude };
+        places.push({ to, away: Math.max(off(dx), off(dy)), moved: Math.abs(dx) + Math.abs(dy) });
+      }
+    }
+    places.sort((a, b) => a.away - b.away || a.moved - b.moved);
+    const place = places.find(({ to }) => free(to));
+    if (!place) return false;
+    putAt(c, place.to);
+    return place.away === 0;
+  };
+  /** `c` takes the form of a Beast. Returns whether there was room for it where it is. */
+  const takeForm = (
+    c: EncounterCombatant,
+    id: string,
+    source: ShapeSource,
+    why: string,
+  ): boolean => {
+    const form = lookup(ctx.catalog.monsters, id) as MonsterDef;
+    const fits = resized(c, () => {
+      if (c.monster === null) play(c, { type: "take_shape", form: id, source });
+      else {
+        c.shape = id;
+        c.temp_hp = form.hit_points;
+      }
+    });
+    rng.note?.({ kind: "shape", who: c.id, dice: [], form: form.name, why });
+    notes.push(message("shape.takes", { name: c.name, form: form.name }));
+    return fits;
+  };
+  /** `c` has its true form again. */
+  const leaveForm = (c: EncounterCombatant, source: ShapeSource, why: Message): void => {
+    resized(c, () => {
+      if (c.monster === null) play(c, { type: "leave_shape" });
+      else {
+        delete c.shape;
+        c.temp_hp = 0;
+      }
+    });
+    const over = e.marks.filter((m) => m.kind === "shaped" && m.on === c.id);
+    e.marks = e.marks.filter((m) => !over.includes(m));
+    const what = over[0]?.label ?? (source === "wild-shape" ? "Wild Shape" : "Polymorph");
+    rng.note?.({ kind: "shape", who: c.id, dice: [], form: null, why: what });
+    notes.push(message("shape.leaves", { name: c.name, why }));
+    for (const m of over) {
+      const by = e.combatants.find((x) => x.id === m.by);
+      if (by && !holdsSomeone(by.id, m.label)) stopConcentrating(by, m.label);
+    }
+  };
+  /**
+   * The forms that end now. Any when its creature dies (p. 187); Wild Shape when it is
+   * Incapacitated (p. 42); Polymorph with the spell, or without Temporary Hit Points (p. 153).
+   */
+  const settleShapes = (): boolean => {
+    let any = false;
+    for (const c of e.combatants) {
+      const shape = shapeOf(c);
+      if (!shape) continue;
+      const incapacitated = conditionsOf(ctx, c).has("incapacitated");
+      const held = e.marks.some((m) => m.kind === "shaped" && m.on === c.id);
+      const why = outOfFight(ctx, c)
+        ? message("why.dead")
+        : shape.source === "wild-shape"
+          ? incapacitated && message("why.source_incapacitated", { name: c.name })
+          : !held
+            ? message("why.ended")
+            : encounterCombatant(e, c.id, ctx).temp_hp === 0 && message("why.no_temp_hp");
+      if (!why) continue;
+      leaveForm(c, shape.source, why);
+      any = true;
+    }
+    return any;
+  };
   /** At 0 Hit Points, not dead and not Stable. */
   const dying = (t: EncounterCombatant): boolean => {
     if (t.character === null) return false;
     const { build, state } = characterRef(ctx, t);
     return computePlaySheet(build, state, ctx.catalog).play.dying;
+  };
+  const middleOf = (c: EncounterCombatant): GridPoint => {
+    const { position, size } = gridSpace(ctx, c);
+    return { x: position.x + size / 2, y: position.y + size / 2 };
+  };
+  /**
+   * Heat Metal: whoever holds the metal drops it on a failed Constitution save. Otherwise, or when
+   * it is armor, it has Disadvantage on attack rolls and ability checks until its caster's next turn.
+   */
+  const burnsHand = (c: EncounterCombatant, spell: SpellDef, t: EncounterCombatant): void => {
+    const mark = e.marks.find((x) => x.kind === "kept" && x.by === c.id && x.label === spell.name);
+    if (outOfFight(ctx, t)) return;
+    if (mark?.kept?.metal !== "armor") {
+      const view = encounterCombatant(e, t.id, ctx);
+      const rules = { ability: "con" as const, on_success: "none" as const, conditions: [] };
+      const saved = saveAgainst({ ...rules, dc: spellDc(c, spell) }, [], [view], {
+        rng,
+        decide,
+        magic: true,
+      }).targets[0]?.save;
+      if (saved) spendLegendaryResistance(t, saved);
+      if (!saved?.success) {
+        rng.note?.({ kind: "drops", who: t.id, dice: [], why: spell.name });
+        notes.push(message("spell.drops", { name: t.name, spell: spell.name }));
+        return;
+      }
+    }
+    const modifier = ModifierSchema.parse({ rolls: ["attack", "check"], mode: "disadvantage" });
+    const ends = { at: "start" as const, of: c.id, count: 1, skip_current: false };
+    addModifiers(t, c.id, spell.name, [{ modifier, ends }], false);
+  };
+  /** Call Lightning: the point has to be under the cloud, which is above where its caster stood. */
+  const underCloud = (spell: SpellDef, middle: GridPoint | undefined, at?: GridPoint): void => {
+    const feet = spell.mechanics?.again?.around;
+    if (!feet || !at || !middle) return;
+    if (Math.hypot(at.x - middle.x, at.y - middle.y) * 5 > feet) {
+      refuse(message("refusal.not_under", { spell: spell.name, feet }));
+    }
+  };
+  /** The squares of a spell's area where plants grow, without those its caster leaves out. */
+  const plantSquares = (
+    area: SpellArea,
+    point: GridPoint | null,
+    space: number,
+    except: readonly GridPoint[] = [],
+  ): GridPoint[] => {
+    const plants = ctx.grid?.plants;
+    if (!plants || !point) return [];
+    const origin = { position: point, size: space };
+    const squares = ctx.grid?.area(area, origin, { point }, []).squares ?? new Set<string>();
+    const out = new Set(except.map(squareKey));
+    return [...plants].filter((k) => squares.has(k) && !out.has(k)).map((k) => {
+      const [x, y] = k.split(",").map(Number);
+      return { x: x as number, y: y as number };
+    });
   };
   /**
    * What our own additions to a spell's mechanics do: Magic Weapon, Lesser Restoration, Spare the
@@ -5215,8 +5665,10 @@ function run(
       condition?: string;
       weapon?: string;
       word?: string;
+      form?: string;
       to?: AirPoint;
       dispelled?: string;
+      again?: boolean;
       toward?: GridPoint;
       damage_type?: DamageType;
       cover?: Readonly<Record<string, Cover>>;
@@ -5235,6 +5687,55 @@ function run(
       if (item) play(c, { type: "remove_item", id: item.id, qty: 1 });
     }
     if (m.teleports && options.to) teleport(c, options.to);
+    const lasting = durationRounds(spell);
+    const ends = lasting
+      ? { at: "start" as const, of: c.id, count: lasting, skip_current: false }
+      : null;
+    if (m.imbues && options.weapon) {
+      const view = encounterCombatant(e, c.id, ctx);
+      const step = [5, 11, 17].filter((x) => view.level >= x).length;
+      const casting =
+        view.spellcasting.find((x) => x.source === r.spellcasting) ?? view.spellcasting[0];
+      // "The spell ends early if you cast it again."
+      e.marks = e.marks.filter((x) => !(x.modifier && x.by === c.id && x.label === spell.name));
+      const line = view.attacks.find((a) => a.name === options.weapon);
+      const old = view.modifiers[line?.ability ?? "str"];
+      const imbued = {
+        better: Math.max(0, (casting?.modifier ?? 0) - old),
+        dice: m.imbues.dice[step] as string,
+        type: m.imbues.type,
+      };
+      const modifier = ModifierSchema.parse({ weapon: { attack: options.weapon, bonus: 0, imbued } });
+      addModifiers(c, c.id, spell.name, [{ modifier, ends }], false);
+    }
+    if (m.conceals) {
+      e.marks = e.marks.filter((x) => !(x.kind === "conceals" && x.by === c.id));
+      const what = { label: spell.name, by: c.id, on: c.id, damage: null, concentration: true };
+      e.marks.push({ kind: "conceals", ...what, ends });
+      notes.push(message("modifier.starts", { label: spell.name, target: c.name }));
+    }
+    if ((m.again || m.strides) && !options.again) {
+      const target = m.heats_metal ? targets[0] : undefined;
+      const metal = target && metalOn(ctx, target);
+      e.marks = e.marks.filter((x) => !(x.kind === "kept" && x.by === c.id && x.label === spell.name));
+      e.marks.push({
+        kind: "kept",
+        label: spell.name,
+        by: c.id,
+        on: target?.id ?? c.id,
+        ends,
+        damage: null,
+        concentration: true,
+        kept: {
+          slot_level: level,
+          round: e.round,
+          ...(m.again?.around && c.position ? { point: middleOf(c) } : {}),
+          ...(target ? { target: target.id } : {}),
+          ...(metal ? { metal } : {}),
+        },
+      });
+    }
+    if (m.heats_metal) for (const t of targets) burnsHand(c, spell, t);
     if (m.dispels) {
       const zone = e.zones.find((x) => x.id === options.dispelled);
       const ability =
@@ -5279,6 +5780,22 @@ function run(
         notes.push(message("modifier.starts", { label: spell.name, target: t.name }));
       }
       if (m.revives) revive(t, m.revives.hp, spell);
+      if (m.shapes && options.form && failed && !outOfFight(ctx, t)) {
+        // Cast again on someone else, it no longer holds the first.
+        e.marks = e.marks.filter(
+          (x) => !(x.kind === "shaped" && (x.on === t.id || (x.by === c.id && x.label === spell.name))),
+        );
+        e.marks.push({
+          kind: "shaped",
+          label: spell.name,
+          by: c.id,
+          on: t.id,
+          ends: whole,
+          damage: null,
+          concentration: spell.concentration,
+        });
+        takeForm(t, options.form, "polymorph", spell.name);
+      }
       if (m.weapon_attack) {
         attackOn(c, t, options.weapon ?? "", {
           two_handed: options.two_handed,
@@ -5937,6 +6454,12 @@ function run(
     const over = e.marks.filter((_, i) => !outcome.marks.includes(i));
     e.marks = outcome.marks.map((i) => e.marks[i] as SpellMark);
     modifiersEnd(over);
+    // Nature's Sanctuary lasts "until you have the Incapacitated condition or die".
+    for (const z of e.zones.filter((x) => x.shelters)) {
+      const by = e.combatants.find((x) => x.id === z.by);
+      if (!by || outOfFight(ctx, by) || conditionsOf(ctx, by).has("incapacitated"))
+        endZone(z, message("why.ended"));
+    }
     for (const z of outcome.zones) {
       const zone = e.zones.find((x) => x.id === z.id);
       if (zone) endZone(zone, sweepWhy(z.reason));
@@ -6104,6 +6627,8 @@ function run(
     if (effect) endEffect(effect, why);
     else notes.push(message("hide.ends", { name: c.name, why }));
   };
+  const spellNamed = (name: string) =>
+    Object.values(ctx.catalog.spells).find((x) => x.name === name);
   /** An ability check, noted: `check`, and the actions that are checks (Search, Study…). */
   const checkRoll = (
     c: EncounterCombatant,
@@ -6112,7 +6637,29 @@ function run(
     mode?: RollMode,
   ): CheckResult => {
     const skill = "skill" in what ? what.skill : null;
-    const check = rollAbilityCheck(encounterCombatant(e, c.id, ctx), what, dc, {
+    const own = encounterCombatant(e, c.id, ctx);
+    // Pass without Trace: +10 on Stealth checks for its caster's side within the aura.
+    const hush =
+      skill === "stealth"
+        ? e.marks.find((m) => {
+            const { conceals } =
+              m.kind === "conceals" ? (spellNamed(m.label)?.mechanics ?? {}) : ({} as { conceals?: undefined });
+            const by = e.combatants.find((x) => x.id === m.by);
+            if (!conceals || !by || by.side !== c.side) return false;
+            return (by.id === c.id ? 0 : (feetBetween(by, c) ?? 0)) <= conceals.size;
+          })
+        : undefined;
+    const bonus = hush ? (spellNamed(hush.label)?.mechanics?.conceals?.bonus ?? 0) : 0;
+    const roller = hush
+      ? {
+          ...own,
+          roll_dice: [
+            ...(own.roll_dice ?? []),
+            { label: hush.label, rolls: ["check" as const], abilities: [], dice: null, bonus, sign: 1 as const },
+          ],
+        }
+      : own;
+    const check = rollAbilityCheck(roller, what, dc, {
       rng,
       decide,
       mode,
@@ -6148,11 +6695,12 @@ function run(
     t: EncounterCombatant,
     f: FeatureActionLine,
     to: GridPoint | undefined,
+    level: number | undefined,
   ): void => {
     if (f.while_active) c.extended = true; // "Take a Bonus Action to extend your Rage" (SRD p. 28)
     if (f.activates) applyTo(c, [{ type: "activate", key: f.activates }]);
     if (f.restores) {
-      const { key, up_to } = f.restores;
+      const { key, up_to, for_slot } = f.restores;
       const ref = characterRef(ctx, c);
       const use = computePlaySheet(ref.build, ref.state, ctx.catalog).play.uses.find(
         (u) => u.key === key,
@@ -6160,12 +6708,16 @@ function run(
       const spent = use?.spent ?? 0;
       const amount = up_to === null ? spent : Math.min(spent, up_to - ((use?.max ?? 0) - spent));
       if (amount <= 0) fail(message("refusal.nothing_to_restore", { feature: f.name }));
+      // Wild Resurgence and Evergreen Wild Shape: only with no uses left.
+      if (up_to !== null && for_slot && level === undefined)
+        fail(message("refusal.slot_level_needed", { feature: f.name }));
+      if (for_slot) play(c, { type: "spend_slot", level: level as number });
       play(c, { type: "restore_use", key, amount });
       notes.push(message("feature.restores", { name: c.name, amount, uses: use?.name ?? key }));
     }
     if (f.temp_hp) {
-      const part = [{ dice: f.temp_hp, bonus: 0, type: "healing" }];
-      const amount = rollDamage(part, { rng }).total;
+      const part = [{ dice: f.temp_hp.dice, bonus: f.temp_hp.bonus, type: "healing" }];
+      const amount = Math.max(f.temp_hp.min, rollDamage(part, { rng }).total);
       applyTo(c, [{ type: "set_temp_hp", amount }]);
       notes.push(message("feature.temp_hp", { name: c.name, amount }));
     }
@@ -6201,6 +6753,88 @@ function run(
       const label = MERGED;
       addEffects(c, ["invisible"], { source: c.id, label, concentration: false, ends: null });
     }
+    // Nature's Veil (Ranger, SRD p. 59; our addition): "until the end of your next turn".
+    if (f.veils) {
+      applyTo(c, [{ type: "add_condition", condition: "invisible" }]);
+      const ends = { at: "end" as const, of: c.id, count: 1, skip_current: current()?.id === c.id };
+      addEffects(c, ["invisible"], { source: c.id, label: f.name, concentration: false, ends });
+    }
+    if (f.spreads_mark) spreadMark(c, t, f);
+    if (f.shelters) shelter(c, f, to);
+  };
+  /**
+   * Superior Hunter's Prey (SRD p. 61; our addition): "Once per turn when you deal damage to a
+   * creature marked by your Hunter's Mark, you can also deal that spell's extra damage to a different
+   * creature that you can see within 30 feet of the first creature."
+   */
+  const spreadMark = (
+    c: EncounterCombatant,
+    t: EncounterCombatant,
+    f: FeatureActionLine,
+  ): void => {
+    const from = c.prey && e.combatants.find((x) => x.id === c.prey);
+    const mark = e.marks.find(
+      (m) => m.kind === "quarry" && m.by === c.id && m.label === "Hunter's Mark",
+    );
+    if (!from || !mark?.damage || c.riders_used.includes(f.key) || from.id === t.id) {
+      fail(message("refusal.no_prey", { name: c.name }));
+      return;
+    }
+    const d = feetApart(ctx, from, t);
+    if (d !== null && d > 30) {
+      const told = { other: t.name, d, feature: f.name, range: 30 };
+      refuse(message("refusal.feet_away_out_range_3", told));
+    }
+    if (!canSee(e, ctx, c, t))
+      refuse(message("refusal.cant_see_target", { name: c.name, target: t.name, what: f.name }));
+    delete c.prey;
+    c.riders_used.push(f.key);
+    notes.push(message("feature.spreads_mark", { feature: f.name, target: t.name, label: mark.label }));
+    const damage = [{ dice: mark.damage.dice, bonus: 0, type: mark.damage.type }];
+    const instances = rollDamage(damage, { rng }).parts.map((p) => ({ amount: p.total, type: p.type }));
+    applyTo(t, [{ type: "damage", instances }]);
+  };
+  /** Nature's Sanctuary (Circle of the Land, SRD p. 46; our addition). */
+  const shelter = (
+    c: EncounterCombatant,
+    f: FeatureActionLine,
+    to: GridPoint | undefined,
+  ): void => {
+    const at = to ?? fail(message("refusal.give_square_move_path"));
+    const { size, moves } = f.shelters as { size: number; moves: number };
+    const range = f.range ?? 120;
+    checkShelter(c, f.name, at, size, range);
+    const ref = characterRef(ctx, c);
+    const land = resolve(ref.build, ctx.catalog).sources.filter((x) => /#land=/.test(x.key));
+    for (const old of e.zones.filter((z) => z.shelters && z.by === c.id))
+      endZone(old, message("why.replaced"));
+    e.zones.push({
+      ...ZoneSchema.parse({
+        id: `zone-${e.next_effect++}`,
+        spell: "natures-sanctuary",
+        label: f.name,
+        by: c.id,
+        area: { shape: "cube", size, width: 5 },
+        point: { x: at.x, y: at.y },
+        save: null,
+        triggers: [],
+        ends: { at: "start", of: c.id, count: 10, skip_current: false },
+      }),
+      shelters: { resistance: land.flatMap((x) => x.grants.resistances)[0] ?? null, moves, range },
+    });
+    notes.push(message("feature.shelters", { name: f.name, x: at.x, y: at.y }));
+  };
+  const checkShelter = (
+    c: EncounterCombatant,
+    name: string,
+    at: GridPoint,
+    size: number,
+    range: number,
+  ): void => {
+    if (!c.position) return;
+    const d = gridDistance(at, size / 5, c.position, spaceOf(ctx, c));
+    if (d > range)
+      refuse(message("refusal.feet_away_out_range_2", { x: at.x, y: at.y, d, spell: name }));
   };
 
   // Daze (Devious Strikes): moving, an action and a Bonus Action used on its turn, counted.
@@ -6216,6 +6850,7 @@ function run(
   const upBefore = new Set(e.combatants.filter(standing).map((x) => x.id));
   const turnOf = current()?.id ?? null;
   const windows = e.combatants.filter((x) => x.deflected !== null).map((x) => x.id);
+  const preyBefore = e.combatants.flatMap(({ id, prey }) => (prey ? [{ id, prey }] : []));
   const usesBefore = turnOf ? turnUses(find(turnOf)) : 0;
   const spentBefore = new Map(
     e.combatants.map((x) => [x.id, { ...x.used, extra: x.extra_used === true }]),
@@ -6564,7 +7199,7 @@ function run(
             zoneSteps.set(z.id, (zoneSteps.get(z.id) ?? 0) + 1);
           }
         }
-        zoneEntries(zonesBefore);
+        zoneEntries(zonesBefore, c.id);
         zonesBefore = zoneOccupants();
         // Held on the way (Web), out of the fight, or knocked Prone (Grease), so that it could only
         // crawl on or get up (p. 186): it stops there, with the movement it has left.
@@ -6694,6 +7329,31 @@ function run(
       );
       break;
     }
+    case "shift": {
+      const c = find(action.id);
+      if (c.character === null) fail(message("refusal.no_class_features", { name: c.name }));
+      const ref = characterRef(ctx, c);
+      const { wild_shape: wild } = computePlaySheet(ref.build, ref.state, ctx.catalog);
+      if (!wild) return fail(message("refusal.no_wild_shape", { name: c.name }));
+      // "You can also leave the form early as a Bonus Action."
+      if (action.form === null && !ref.state.shape) {
+        fail(message("refusal.in_own_form", { name: c.name }));
+      }
+      if (action.form !== null && !wild.forms.includes(action.form)) {
+        fail(message("refusal.unknown_form", { name: c.name, form: action.form }));
+      }
+      takeAction(c, "Wild Shape", true);
+      if (action.form === null) {
+        leaveForm(c, "wild-shape", message("why.leaves_form"));
+        break;
+      }
+      play(c, { type: "use", key: wild.uses });
+      if (!takeForm(c, action.form, "wild-shape", "Wild Shape")) {
+        const form = lookup(ctx.catalog.monsters, action.form)?.name ?? action.form;
+        fail(message("refusal.no_room_for_form", { name: c.name, form }));
+      }
+      break;
+    }
     case "land":
       land(find(action.id));
       break;
@@ -6772,6 +7432,7 @@ function run(
       const d = checkedFeet(c, t);
       if (d !== null && d > 5)
         refuse(message("refusal.feet_away_unarmed_strike", { target: t.name, d }));
+      reachThrough(c, t);
       if (action.granted) spendGranted(c, "Unarmed Strike");
       else spendAttack(c, action.reaction);
       extendRage(c, t); // "Force an enemy to make a saving throw"
@@ -7009,6 +7670,67 @@ function run(
       raise(t, altitude);
       break;
     }
+    case "again": {
+      const c = find(action.id);
+      const spell =
+        lookup(ctx.catalog.spells, action.spell) ??
+        fail(message("refusal.unknown_spell", { spell: action.spell }));
+      const { again } = spell.mechanics ?? {};
+      const kept = e.marks.find(
+        (x) => x.kind === "kept" && x.by === c.id && x.label === spell.name,
+      )?.kept;
+      if (!again || !kept || concentrationOf(c) !== spell.name) {
+        return fail(message("refusal.not_concentrating", { name: c.name }));
+      }
+      canAct(c);
+      const bonus = again.economy === "bonus_action";
+      // Heat Metal: "a Bonus Action on each of your later turns".
+      if (bonus && kept.round === e.round) {
+        fail(message("refusal.again_later", { spell: spell.name }));
+      }
+      takeAction(c, "Magic", bonus);
+      const how = { no_slot: true, slot_level: kept.slot_level, again: true };
+      if (kept.target !== undefined) {
+        const t = find(kept.target);
+        if (outOfFight(ctx, t)) fail(message("refusal.already_defeated", { name: t.name }));
+        result = castBy(c, spell, [t.id], how);
+        break;
+      }
+      const point =
+        action.area?.point ?? fail(message("refusal.no_point_force", { spell: spell.name }));
+      const area = spell.mechanics?.area as SpellArea;
+      underCloud(spell, kept.point, point);
+      const ids = areaTargets(c, area, { point }, null, spell.name);
+      notes.push(areaNote(spell.name, area, ids));
+      spareCharmer(c, ids);
+      result = castBy(c, spell, ids, { ...how, area: true, point });
+      break;
+    }
+    case "stride": {
+      const c = find(action.id);
+      onTurn(c, "act");
+      const mark = e.marks.find(
+        (x) => x.kind === "kept" && x.by === c.id && spellNamed(x.label)?.mechanics?.strides,
+      );
+      const feet = mark && spellNamed(mark.label)?.mechanics?.strides;
+      if (!mark || !feet) return fail(message("refusal.not_concentrating", { name: c.name }));
+      const { tree, to } = action;
+      const at = c.position ?? fail(message("refusal.no_position_place", { name: c.name }));
+      if (gridDistance(tree, 1, at, spaceOf(ctx, c)) > 5 || gridDistance(tree, 1, to, 1) > feet + 5) {
+        fail(message("refusal.tree_too_far", { name: c.name }));
+      }
+      if (c.features_used.includes("stride")) {
+        fail(message("refusal.already_used_turn_2", { name: c.name, feature: mark.label }));
+      }
+      // 5 feet into the tree and 5 feet out of the other one.
+      const left = speedOf(ctx, c, e) + c.extra_movement - c.moved;
+      if (left < 10) refuse(message("refusal.move_more_feet_turn", { name: c.name, left }));
+      checkFree(c, to);
+      c.features_used.push("stride");
+      c.moved += 10;
+      teleport(c, to);
+      break;
+    }
     case "wield": {
       const c = find(action.id);
       const spell =
@@ -7052,7 +7774,7 @@ function run(
       const { area } = m;
       const used: SpellDef = {
         ...spell,
-        range: area ? "Self" : "Touch",
+        range: area ? "Self" : m.hurls ? `${m.hurls} feet` : "Touch",
         components: "",
         mechanics: { ...does, targets: area ? null : 1 },
       };
@@ -7060,7 +7782,7 @@ function run(
       result = castBy(c, used, ids, {
         no_slot: true,
         again: true,
-        slot_level: wields.slot_level,
+        slot_level: spell.level ? wields.slot_level : undefined,
         damage_type: wields.damage_type,
         ...(area ? { area: true } : {}),
         // Dragon's Breath uses the caster's save DC, whoever breathes.
@@ -7497,6 +8219,21 @@ function run(
         if (settings.wind === "at_once") zoneSave(z, inZone(z), message("why.in_its_way"));
         break;
       }
+      if (action.id !== undefined && z.shelters) {
+        const c = find(action.id);
+        // Nature's Sanctuary: "As a Bonus Action, you can move the Cube up to 60 feet to ground
+        // within 120 feet of yourself."
+        if (z.by !== c.id) fail(message("refusal.cant_move_zone", { label: z.label }));
+        const [a, b] = [z.point as GridPoint, action.point];
+        const far = 5 * Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+        if (far > z.shelters.moves)
+          refuse(message("refusal.zone_too_far", { label: z.label, feet: z.shelters.moves }));
+        checkShelter(c, z.label, b, z.area.size, z.shelters.range);
+        takeAction(c, `move ${z.label}`, true);
+        z.point = { ...b };
+        notes.push(message("zone.moves", { label: z.label, x: b.x, y: b.y }));
+        break;
+      }
       if (action.id !== undefined && way?.anywhere && source) {
         // Silent Image: "As a Magic action, you can cause the image to move to any spot within range".
         const c = find(action.id);
@@ -7505,12 +8242,31 @@ function run(
         takeAction(c, `move ${z.label}`);
       } else if (action.id !== undefined) {
         const c = find(action.id);
-        const feet = way?.moves;
+        const along = way?.moves_along;
+        const feet = along ?? way?.moves;
         if (!feet || z.by !== c.id) fail(message("refusal.cant_move_zone", { label: z.label }));
         const [from, to] = [z.point as GridPoint, action.point];
         const far = 5 * Math.ceil(Math.max(Math.abs(from.x - to.x), Math.abs(from.y - to.y)));
         if (far > (feet as number)) {
           refuse(message("refusal.zone_too_far", { label: z.label, feet: feet as number }));
+        }
+        if (along) {
+          // Conjure Animals: "when you move on your turn, you can also move the pack".
+          const key = `along:${z.id}`;
+          onTurn(c, "act");
+          if (!c.moved) fail(message("refusal.moves_when_you_do", { label: z.label }));
+          if (c.features_used.includes(key)) {
+            fail(message("refusal.already_used_turn_2", { name: c.name, feature: z.label }));
+          }
+          const taken = e.combatants.find(
+            (x) =>
+              x.position &&
+              !outOfFight(ctx, x) &&
+              !x.altitude &&
+              gridDistance(to, z.space, x.position, spaceOf(ctx, x)) < 5,
+          );
+          if (taken) fail(message("refusal.space", { taken: taken.name }));
+          c.features_used.push(key);
         }
         if (z.ram) {
           const lines = obstacles(mapWalls(e), new Set(e.map.blocked.map(squareKey)));
@@ -7527,7 +8283,7 @@ function run(
               inArea(new Set([squareKey(to)]), { position: x.position, size: spaceOf(ctx, x) }),
           )?.id;
         }
-        takeAction(c, `move ${z.label}`, way?.quick);
+        if (!along) takeAction(c, `move ${z.label}`, way?.quick);
       }
       const before = zoneOccupants();
       z.point = { ...action.point };
@@ -7636,6 +8392,26 @@ function run(
         if (from.target === t.id) fail(message("refusal.cleave_attack_against_second"));
         c.cleave = null;
         c.cleave_used = true;
+      } else if (action.horde) {
+        // Horde Breaker (Hunter, SRD p. 61; our addition): "Once on each of your turns when you make
+        // an attack with a weapon, you can make another attack with the same weapon against a
+        // different creature that is within 5 feet of the original target, that is within the
+        // weapon's range, and that you haven't attacked this turn."
+        onTurn(c, "attack");
+        const told = { name: c.name, attack: action.attack };
+        if (!attacker.rules.includes("horde_breaker"))
+          fail(message("refusal.no_horde_breaker", { name: c.name }));
+        const same = (c.horde ?? []).filter(
+          (x) => x.attack === action.attack && x.thrown === !!action.thrown,
+        );
+        if (!same.length || c.features_used.includes("horde-breaker"))
+          fail(message("refusal.no_horde", told));
+        const near = same.some((x) => {
+          const first = e.combatants.find((y) => y.id === x.target);
+          return first && first.id !== t.id && (feetApart(ctx, first, t) ?? 0) <= 5;
+        });
+        if (!near || c.attacked_ids?.includes(t.id)) fail(message("refusal.horde_target"));
+        c.features_used.push("horde-breaker");
       } else if (action.light_extra) {
         // SRD "Light": after attacking with a Light weapon in the Attack action, one extra attack
         // as a Bonus Action with a different Light weapon.
@@ -7693,8 +8469,7 @@ function run(
         if (!rules.includes("open_hand_technique"))
           fail(message("refusal.no_open_hand_technique", { name: c.name }));
       }
-      if (c.monster !== null)
-        spendDaily(c, action.attack, dailyUses(ctx, c, action.attack), action.attack);
+      spendDaily(c, action.attack, dailyUses(ctx, c, action.attack), action.attack);
       const thrown = action.thrown ? plainWeapon(c, action.attack) : null;
       result = attackOn(c, t, action.attack, action);
       // A thrown weapon leaves the hand: one less to throw (our addition).
@@ -7724,8 +8499,7 @@ function run(
       const readied = releasing?.id === c.id; // the reaction, spent at the end
       if (c.used.action && !readied)
         refuse(message("refusal.already_used_action_turn", { name: c.name }));
-      if (c.monster !== null)
-        spendDaily(c, action.ability, dailyUses(ctx, c, action.ability), action.ability);
+      spendDaily(c, action.ability, dailyUses(ctx, c, action.ability), action.ability);
       const targets = line
         ? saveTargets(c, line, action.area, action.targets)
         : (action.targets ?? []);
@@ -7919,6 +8693,11 @@ function run(
       const begun = c.used.action || c.used.bonus_action || c.attacked || c.moved > 0 || c.surged;
       if (f.turn_start && begun)
         refuse(message("refusal.turn_start_only", { name: c.name, feature: f.name }));
+      if (f.restores?.for_slot || (f.restores && f.uses === null && f.economy === "initiative")) {
+        const left = whole.play.uses.find((u) => u.key === f.restores?.key);
+        if (f.restores.up_to === 1 && left && left.spent < left.max)
+          fail(message("refusal.none_left_to_need", { feature: f.name }));
+      }
       if (f.steadies && c.moved > 0)
         refuse(message("refusal.steady_after_move", { name: c.name, feature: f.name }));
       if (f.teleports && !c.blinks)
@@ -8035,6 +8814,8 @@ function run(
         }
       } else if (f.economy === "before_fight") {
         if (e.round !== 0) fail(message("refusal.before_fight", { feature: f.name }));
+      } else if (e.round === 0 && f.cast?.summon) {
+        // Wild Companion, used before the fight (our addition): nobody has a turn yet.
       } else if (f.economy === "initiative") {
         if (e.round > 1) refuse(message("refusal.at_initiative", { feature: f.name }));
       } else if (step) {
@@ -8044,7 +8825,12 @@ function run(
       } else if (f.economy === "free") {
         // A redirect follows the reaction, on the attacker's turn; converting a spell slot needs
         // no action at all (Font of Magic).
-        if (!f.after_damage_reduced && f.slot_exchange?.direction !== "to_uses") {
+        // Superior Hunter's Prey is "once per turn", also after an Opportunity Attack.
+        if (
+          !f.after_damage_reduced &&
+          !f.spreads_mark &&
+          f.slot_exchange?.direction !== "to_uses"
+        ) {
           onTurn(c, `use ${f.name}`);
         }
         canAct(c);
@@ -8079,7 +8865,7 @@ function run(
       );
       play(c, { type: "use_feature", key: f.key, amount: action.amount, level: action.level });
       if (f.once_per_turn) c.features_used.push(f.key);
-      martialFeature(c, t, f, action.area?.point);
+      martialFeature(c, t, f, action.area?.point, action.level);
       // A spell cast through the feature, its uses spent instead of a slot (Wild Companion).
       if (f.cast) {
         const spell =
@@ -8302,7 +9088,20 @@ function run(
         what = "bonus_action";
       }
       // One spell slot per turn; Quickened Spell and level 1+ spells.
-      const slotted = c.character !== null && spell.level > 0 && !(released && releasing?.held);
+      const recovery = action.recovery === true;
+      if (recovery) {
+        // Natural Recovery (Circle of the Land, SRD p. 46; our addition): "one of the level 1+ spells
+        // that you have prepared from your Circle Spells feature without expending a spell slot".
+        const ref = c.character !== null ? characterRef(ctx, c) : null;
+        const sheet = ref && computePlaySheet(ref.build, ref.state, ctx.catalog);
+        const fits = sheet?.recovery_spells.includes(spell.id) && spell.level > 0;
+        const own = slot_level === undefined || slot_level === spell.level;
+        if (!fits || !own || action.pact)
+          fail(message("refusal.no_recovery", { name: c.name, spell: spell.name }));
+        play(c, { type: "use", key: "druid:natural-recovery-spell" });
+      }
+      const slotted =
+        c.character !== null && spell.level > 0 && !recovery && !(released && releasing?.held);
       const thisCast = { level: spell.level, slotted, quickened };
       if (!outside) {
         for (const why of castTurnRefusals(c.name, c.cast_this_turn, thisCast)) refuse(why);
@@ -8358,6 +9157,7 @@ function run(
       // A zone that makes no save when it appears (Spirit Guardians, Web) only takes its place.
       const placeOnly = action.area && spell.mechanics?.zone && !spell.mechanics.zone.on_cast;
       if (placeOnly) checkZonePoint(c, spell, action.area?.point);
+      if (c.position) underCloud(spell, middleOf(c), action.area?.point);
       // A save around the target too (`around_target`): the positioned creatures within that
       // many feet of it, or `nearby` without positions.
       const around = (id: string): string[] => {
@@ -8460,6 +9260,7 @@ function run(
         // A Critical Hit doubles a smite's extra damage, not a saving throw's.
         critical: spell.mechanics?.save ? undefined : smite?.critical,
         slot_level,
+        ...(recovery ? { no_slot: true } : {}),
         pact: action.pact,
         mode: action.mode,
         spellcasting,
@@ -8470,8 +9271,10 @@ function run(
         condition: action.condition,
         weapon: action.weapon,
         word: action.word,
+        form: action.form,
         ...(force ? { force } : {}),
         point: action.area?.point,
+        except: action.except,
         unaffected: action.unaffected,
         held: released && releasing?.held,
       });
@@ -8586,6 +9389,13 @@ function run(
     const x = e.combatants.find((y) => y.id === id);
     if (x) x.deflected = null;
   }
+  // So does the chance for Superior Hunter's Prey.
+  for (const { id, prey } of preyBefore) {
+    const x = e.combatants.find((y) => y.id === id);
+    if (x?.prey === prey && !x.riders_used.some((y) => y.endsWith(":superior-hunters-prey"))) {
+      if (action.type !== "attack" || !("id" in action) || action.id !== id) delete x.prey;
+    }
+  }
   // Daze: on its turn, only one of moving, an action and a Bonus Action.
   const turnNow = turnOf ? e.combatants.find((x) => x.id === turnOf) : undefined;
   if (turnNow && current()?.id === turnNow.id) {
@@ -8627,6 +9437,7 @@ function run(
   sweep();
   // What came after an effect that ended (Haste) can end more, such as Concentration.
   if (e.effects.length > lasted) sweep();
+  if (settleShapes()) sweep();
   for (const x of e.combatants) {
     if (!outOfFight(ctx, x)) delete x.died;
     else if (!deadBefore.has(x.id)) x.died = e.round;
@@ -8672,7 +9483,25 @@ function signedText(n: number): string {
   return n < 0 ? `- ${-n}` : `+ ${n}`;
 }
 
+/**
+ * The stat block a creature goes by: a monster's, or that of the Beast whose form a character has
+ * now (Wild Shape, Polymorph; our addition). `null` for a character in its own form.
+ */
+export function statBlockOf(ctx: EncounterContext, c: EncounterCombatant): MonsterDef | null {
+  if (c.monster !== null) return monsterDef(ctx, c);
+  const { build, state } = characterRef(ctx, c);
+  return state.shape ? computePlaySheet(build, state, ctx.catalog).form : null;
+}
+
+/** A monster's stat block as it is now: the Beast's while Polymorph lasts on it. */
 export function monsterDef(ctx: EncounterContext, c: EncounterCombatant): MonsterDef {
+  const own = ownMonsterDef(ctx, c);
+  const form = c.shape && lookup(ctx.catalog.monsters, c.shape);
+  return form ? shapedMonster(own, form) : own;
+}
+
+/** A monster's stat block in its true form. */
+function ownMonsterDef(ctx: EncounterContext, c: EncounterCombatant): MonsterDef {
   const s = c.summon;
   const def = s?.template
     ? summonedDef(ctx, s.template, s.vars, s.choices)
@@ -9181,9 +10010,22 @@ export function spellRangeFeet(spell: SpellDef): number | null {
   return feet ? Number(feet) : null;
 }
 
+/**
+ * Improved Elemental Fury (Druid, SRD p. 43; our addition): "When you cast a Druid cantrip with a
+ * range of 10 feet or greater, the spell's range increases by 300 feet." Circle Spells "count as
+ * Druid spells for you" (p. 42).
+ */
+export function reachesFar(view: Combatant, spell: SpellDef): boolean {
+  if (spell.level > 0 || !view.rules.includes("far_cantrips")) return false;
+  return (
+    spell.lists.includes("druid") || view.spell_damage.some((d) => d.also?.includes(spell.id))
+  );
+}
+
 /** How far a spell's target can be: its range in feet, 5 for Touch, else `null` (unchecked). */
-export function spellTargetRange(spell: SpellDef, level: number): number | null {
-  const range = spell.range === "Touch" ? 5 : spellRangeFeet(spell);
+export function spellTargetRange(spell: SpellDef, level: number, far = false): number | null {
+  let range = spell.range === "Touch" ? 5 : spellRangeFeet(spell);
+  if (far && range !== null && range >= 10) range += 300;
   // Spare the Dying: "The range doubles when you reach levels 5 …, 11 …, and 17".
   return range !== null && spell.mechanics?.range_doubles
     ? range * 2 ** (cantripTier(level) - 1)
@@ -9215,19 +10057,18 @@ function sensesOf(e: Encounter, ctx: EncounterContext, c: EncounterCombatant): S
 }
 
 function ownSenses(ctx: EncounterContext, c: EncounterCombatant): Senses {
-  if (c.monster === null) {
-    const ref = characterRef(ctx, c);
-    const { darkvision, truesight } = computePlaySheet(ref.build, ref.state, ctx.catalog);
-    return { blindsight: 0, darkvision, truesight };
-  }
-  const text = monsterDef(ctx, c).senses;
-  const feet = (sense: string) =>
-    Number(new RegExp(`${sense} (\\d+) ft`, "i").exec(text)?.[1] ?? 0);
-  return {
-    blindsight: feet("Blindsight"),
-    darkvision: feet("Darkvision"),
-    truesight: feet("Truesight"),
+  const text = statBlockOf(ctx, c)?.senses ?? "";
+  const senses = {
+    blindsight: senseFeet(text, "Blindsight"),
+    darkvision: senseFeet(text, "Darkvision"),
+    truesight: senseFeet(text, "Truesight"),
   };
+  if (c.monster !== null) return senses;
+  const ref = characterRef(ctx, c);
+  const sheet = computePlaySheet(ref.build, ref.state, ctx.catalog);
+  const { darkvision, truesight } = sheet;
+  const blindsight = Math.max(senses.blindsight, sheet.blindsight);
+  return { blindsight, darkvision, truesight };
 }
 
 /**
@@ -9394,7 +10235,8 @@ export function dailyUses(
   c: EncounterCombatant,
   name: string,
 ): number | null {
-  const def = monsterDef(ctx, c);
+  const def = statBlockOf(ctx, c);
+  if (!def) return null;
   const all = [...def.actions, ...def.bonus_actions, ...def.reactions];
   return all.find((a) => a.name === name)?.per_day ?? null;
 }
@@ -9522,6 +10364,12 @@ export function terrainOf(
     if (z.difficult) for (const sq of own ?? []) difficult.add(sq);
     if (z.cost > 1) for (const sq of own ?? []) costs.set(sq, Math.max(z.cost, costs.get(sq) ?? 1));
   }
+  // Speak with Plants: undergrowth, grown by a spell or not, lets everyone through.
+  const clear = new Set(e.zones.flatMap((z) => (z.clears ? [...(zoneArea(e, ctx, z) ?? [])] : [])));
+  for (const sq of clear) {
+    difficult.delete(sq);
+    costs.delete(sq);
+  }
   const creatures = new Map<string, Occupant>();
   for (const x of e.combatants) {
     if (x.id === c.id || !x.position || x.defeated || outOfFight(ctx, x)) continue;
@@ -9544,6 +10392,7 @@ export function terrainOf(
     creatures,
     costs,
     grid: ctx.grid,
+    ...(clear.size ? { clear } : {}),
     way: { crawls: conditionsOf(ctx, c).has("prone") },
   };
 }
@@ -9674,8 +10523,7 @@ export function moverOf(
   const weight = drags.length ? dragCost(ctx, c, dragged) : 0;
   // Flyby only helps while flying, so it flies when that costs the same.
   const flyby =
-    c.monster !== null &&
-    monsterDef(ctx, c).traits.some((x) => x.no_opportunity_attacks === "flying");
+    statBlockOf(ctx, c)?.traits.some((x) => x.no_opportunity_attacks === "flying") ?? false;
   const levels = new Map<number, Terrain>();
   const terrain = (altitude: number): Terrain => {
     const known = levels.get(altitude) ?? terrainOf(e, ctx, c, altitude);
@@ -9691,6 +10539,20 @@ export function moverOf(
         return source?.position ? [source] : [];
       })
     : [];
+  // Antilife Shell, and Wind Wall for Small creatures in the air.
+  const barriers = e.zones.flatMap((z) => {
+    if (z.by !== c.id && isBarred(ctx, z, c)) {
+      const area = zoneArea(e, ctx, z);
+      const within = (at: AirPoint) => !!area && inArea(area, { position: at, size });
+      return [{ label: z.label, stops: (a: AirPoint, b: AirPoint) => within(a) !== within(b) }];
+    }
+    if (spellOf(ctx, z)?.wall?.windy && ["tiny", "small"].includes(sizeOf(ctx, c) ?? "")) {
+      const wall = new Set(z.wall_squares.map(squareKey));
+      const low = ({ altitude = 0 }: AirPoint) => altitude > 0 && altitude < 15;
+      return [{ label: z.label, stops: (_: AirPoint, b: AirPoint) => low(b) && inArea(wall, { position: b, size }) }];
+    }
+    return [];
+  });
   const winds = e.zones.flatMap((z) => {
     const source = z.wind && z.by !== c.id && e.combatants.find((x) => x.id === z.by);
     const squares = source ? zoneArea(e, ctx, z) : null;
@@ -9730,6 +10592,8 @@ export function moverOf(
       const ground = terrain(to.altitude ?? 0);
       const why = stepBlocked(ground, from, to, size);
       if (why) return { why };
+      const barrier = barriers.find((x) => x.stops(from, to));
+      if (barrier) return { why: `${barrier.label} is in the way` };
       const feared = fears.find((x) => apart(to, x) < apart(from, x));
       if (feared) {
         return {

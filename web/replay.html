@@ -133,7 +133,7 @@ const store = {
 let marks = store.read();
 
 let show, steps, frames, now = 0, timer = null;
-const nameOf = (id) => show.events[0].creatures.find((c) => c.id === id)?.name ?? id;
+const nameOf = (id) => (show.events[0].creatures.find((c) => c.id === id) ?? show.events.find((e) => e.type === 'arrives' && e.who === id)?.creature)?.name ?? id;
 const isOurs = (c) => c.side === show.side;
 const possessive = (name) => (name.endsWith('s') ? `${name}'` : `${name}'s`);
 

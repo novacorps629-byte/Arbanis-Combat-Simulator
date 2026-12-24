@@ -98,6 +98,9 @@ export const failChance = (dc, save) => clamp(0, dc - 1 - save, 20) / 20;
 const OPEN = ['blinded', 'paralyzed', 'petrified', 'restrained', 'stunned', 'unconscious'];
 const HINDERED = ['blinded', 'frightened', 'poisoned', 'prone', 'restrained'];
 
+/** Crann's Ill-Wishing is better against someone under his witch's curse. */
+const hunts = (me, target) => Boolean(me.huntsFor) && target.cursedBy.includes(me.huntsFor);
+
 /** Advantage or Disadvantage on an attack from `feet` away, as far as it can be seen. */
 export function modeOf(scene, target, feet, { melee, normal, threatened, ally }) {
   const { me } = scene;
@@ -107,6 +110,7 @@ export function modeOf(scene, target, feet, { melee, normal, threatened, ally })
   if (has(target, 'prone')) feet <= 5 ? up++ : down++;
   if (has(me, 'invisible')) up++;
   if (me.packTactics && ally) up++;
+  if (hunts(me, target)) up++;
   if (me.attackAdvantage === 'bloodied' && me.bloodied) up++;
   if (me.attackAdvantage === 'bloodied_melee' && me.bloodied && melee) up++;
   if (me.attackAdvantage === 'target_damaged' && target.damage > 0) up++;
@@ -149,6 +153,7 @@ export function wanted(scene, x) {
     'last-attacker': () => me.hurtBy === x.id,
     spellcaster: () => x.spells || Boolean(x.concentrating),
     'same-as-allies': busy,
+    cursed: () => x.cursedBy.length > 0,
   };
   const weight = [4, 1, 0.5];
   words.forEach((word, i) => {
@@ -164,6 +169,7 @@ export function wanted(scene, x) {
 const HOLDS = {
   paralyzed: 1.5, stunned: 1.2, unconscious: 1.3, petrified: 1, incapacitated: 1, restrained: 0.45,
   blinded: 0.5, frightened: 0.4, poisoned: 0.35, charmed: 0.3, prone: 0.25, grappled: 0.15, deafened: 0,
+  'evil-eye': 0.35, 'heavy-limbs': 0.25,
 };
 
 function conditionWorth(target, conditions, chance) {
@@ -221,6 +227,7 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
       const need = target.down ? 0 : target.left <= target.max / 4 ? 1.6 : target.left <= target.max / 2 ? 1 : 0.3;
       sum += care * Math.max(target.power, 4) * TURNS * (target.down ? 0.75 + gained : gained * need);
     }
+    if (does.temporary > target.temporary && !target.down) sum += care * Math.max(target.power, 4) * TURNS * 0.3 * (does.temporary - target.temporary) / target.max;
     const helps = (does.modifiers ?? []).filter(({ on = 'target' }) => on === 'target');
     if (helps.length && !target.down && does.roll === 'none') {
       const guard = (target === me ? priorities.survive : priorities.protect * (0.5 + teamwork)) / 3;
@@ -238,7 +245,7 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
   let expected = 0;
   if (does.roll === 'attack') {
     chance = hitChance(does.bonus, target.ac + cover, mode);
-    const more = mode > 0 ? does.damage.withAdvantage ?? 0 : 0;
+    const more = (mode > 0 ? does.damage.withAdvantage ?? 0 : 0) + (hunts(me, target) ? does.damage.onCursed ?? 0 : 0);
     expected = chance * (full(does.damage) + more) + critChance(does.critical ?? 20, mode) * (does.damage.dice + more) + chance * marked + (1 - chance) * (does.onMiss ?? 0);
   } else if (does.roll === 'save') {
     chance = failChance(does.dc, save + (does.ability === 'dex' ? cover : 0));
@@ -253,6 +260,8 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
   const hinders = (does.modifiers ?? []).filter(({ on = 'target' }) => on !== 'target' || does.roll !== 'none');
   if (hinders.length) sum += control * chance * modifierWorth(target, hinders, worth(target));
   if (does.marks?.some((mark) => ['advantage_against', 'outlined'].includes(mark))) sum += 0.1 * chance * worth(target);
+  // Marked Fate costs nothing, so it goes on whoever matters most.
+  if (does.marks?.includes('fated')) sum += 0.05 * worth(target);
   // One mark is enough while whoever has it is still up.
   if (does.mark && !scene.standing.some(({ id }) => me.quarry.some(({ on }) => on === id))) {
     const hits = 0.65 * TURNS * Math.max(1, me.attacksPerAction);

@@ -146,6 +146,18 @@
         "except_against_source": {
           "default": false,
           "type": "boolean"
+        },
+        "first_attack_only": {
+          "type": "boolean"
+        },
+        "speed_halved": {
+          "type": "boolean"
+        },
+        "no_reactions": {
+          "type": "boolean"
+        },
+        "curse": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -300,6 +312,18 @@
           },
           "except_against_source": {
             "default": false,
+            "type": "boolean"
+          },
+          "first_attack_only": {
+            "type": "boolean"
+          },
+          "speed_halved": {
+            "type": "boolean"
+          },
+          "no_reactions": {
+            "type": "boolean"
+          },
+          "curse": {
             "type": "boolean"
           }
         },

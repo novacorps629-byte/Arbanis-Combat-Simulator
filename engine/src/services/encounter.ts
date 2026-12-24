@@ -418,6 +418,20 @@ function fearOutOfSight(ctx: EncounterContext, e: Encounter, c: EncounterCombata
   );
 }
 
+/** It's its own turn, and it hasn't made an attack roll on it yet. */
+const isFirstAttack = (e: Encounter, c: EncounterCombatant): boolean =>
+  !c.attacked && currentCombatant(e)?.id === c.id;
+
+/** Without the conditions that only count for a first attack roll (Evil Eye). */
+function withoutFirstOnly(
+  ctx: EncounterContext,
+  rolls: Combatant["condition_rolls"],
+): Combatant["condition_rolls"] {
+  const counts = (x: { id: string }) => !lookup(ctx.catalog.conditions, x.id)?.first_attack_only;
+  if (rolls.attack_rolls.every(counts)) return rolls;
+  return { ...rolls, attack_rolls: rolls.attack_rolls.filter(counts) };
+}
+
 function withDodge(
   ctx: EncounterContext,
   encounter: Encounter,
@@ -441,11 +455,16 @@ function withDodge(
     : original;
   // Starry Wisp, Faerie Fire: it "can't benefit from the Invisible condition" (its own attack
   // rolls, the ones against it, and its Initiative).
-  const seen = encounter.marks.some((m) => m.kind === "revealed" && m.on === c.id)
-    ? { ...view, condition_rolls: withoutCondition(view.condition_rolls, "invisible") }
-    : view;
   // Staggering Blow: Disadvantage on its next saving throw.
-  const base = encounter.marks.some((m) => m.kind === "staggered" && m.on === c.id)
+  const staggers = encounter.marks.some((m) => m.kind === "staggered" && m.on === c.id);
+  // Evil Eye: Disadvantage on "the first attack roll the creature makes on each of its turns".
+  const eyed = isFirstAttack(encounter, c)
+    ? view
+    : { ...view, condition_rolls: withoutFirstOnly(ctx, view.condition_rolls) };
+  const seen = encounter.marks.some((m) => m.kind === "revealed" && m.on === c.id)
+    ? { ...eyed, condition_rolls: withoutCondition(eyed.condition_rolls, "invisible") }
+    : eyed;
+  const base = staggers
     ? {
         ...seen,
         condition_rolls: {
@@ -614,7 +633,7 @@ function run(
       e.combatants.find((x) => x.id === id) ??
       fail(message("refusal.no_combatant_encounter", { id }));
     const readied = c.readied ?? fail(message("refusal.nothing_readied", { name: c.name }));
-    if (c.used.reaction) refuse(message("refusal.already_used_reaction", { name: c.name }));
+    checkReaction(outer, c, refuse);
     releasing = { id: c.id, held: readied.held };
     notes.push(message("readied.taken", { name: c.name, trigger: readied.trigger }));
     action = readied.action as EncounterAction;
@@ -707,6 +726,8 @@ function run(
     before?: boolean;
     /** It took no Reaction (Guided Strike on its user's own roll). */
     free?: boolean;
+    /** The use it spends instead of the Reaction (Marked Fate). */
+    fate?: string | null;
   }[] = [];
   /**
    * The reactions others can take to a roll: a character with a `modifies_roll` reaction for
@@ -723,6 +744,7 @@ function run(
     m: NonNullable<FeatureActionLine["modifies_roll"]>;
     ally: boolean;
     free: boolean;
+    fate: string | null;
   }[] => {
     if (e.round === 0 || !roll.roller.id) return [];
     const roller = e.combatants.find((x) => x.id === roll.roller.id);
@@ -734,14 +756,16 @@ function run(
     for (const x of inTurnOrder()) {
       const self = x.id === roller.id;
       const reacts = hasReaction(x);
-      if (x.character === null || !(reacts || self) || reacted.some((r) => r.by === x.id)) continue;
+      const fated = fatedBy(x, roller) && !conditionsOf(ctx, x).has("incapacitated");
+      if (x.character === null || !(reacts || self || fated)) continue;
+      if (outOfFight(ctx, x) || reacted.some((r) => r.by === x.id)) continue;
       const ref = characterRef(ctx, x);
       const sheet = computePlaySheet(ref.build, ref.state, ctx.catalog);
       const ally = self || alliesOf(e, x.id, roller);
       const f = sheet.actions.find((a) => {
         const m = a.modifies_roll;
         if (!m || a.economy !== "reaction" || !m.rolls.includes(roll.kind)) return false;
-        if (!reacts && !m.own_roll_free) return false;
+        if (!reacts && !m.own_roll_free && !fateOf(a, sheet, fated)) return false;
         if ((m.when === "before") !== before || m.reroll !== !!struck) return false;
         if (m.against !== "any" && roll.kind === "attack") {
           if (!aimedAt) return false;
@@ -763,20 +787,46 @@ function run(
         return d === null || d <= (a.range as number);
       });
       const m = f?.modifies_roll;
-      if (f && m) out.push({ x, f, m, ally, free: self && m.own_roll_free });
+      if (!f || !m) continue;
+      const free = self && m.own_roll_free;
+      if (reacts || free) out.push({ x, f, m, ally, free, fate: null });
+      // A second way to say yes, once the first was turned down or isn't there.
+      const fate = m.reroll ? fateOf(f, sheet, fated) : null;
+      if (fate) out.push({ x, f, m, ally, free: true, fate });
     }
     return out;
   };
+  /** The use a charm can spend instead of its Reaction, while one is left. */
+  const fateOf = (
+    f: FeatureActionLine,
+    sheet: ReturnType<typeof computePlaySheet>,
+    fated: boolean,
+  ): string | null => {
+    const use = fated && f.fate ? sheet.play.uses.find((u) => u.key === f.fate) : undefined;
+    return use && use.spent < use.max ? use.key : null;
+  };
+  /** `t` is marked by `c`'s Marked Fate. */
+  const fatedBy = (c: EncounterCombatant, t: EncounterCombatant): boolean =>
+    e.marks.some((m) => m.kind === "fated" && m.by === c.id && m.on === t.id);
   const rollReactions = (roll: ReactableRoll): RollReaction[] =>
-    reactors(roll, false).map(({ x, f, m, ally, free }) => ({
+    reactors(roll, false).map(({ x, f, m, ally, free, fate }) => ({
       by: encounterCombatant(e, x.id, ctx),
-      name: f.name,
+      name: fate ? `${f.name} (no Reaction)` : f.name,
       sign: m.sign < 0 ? -1 : 1,
       die: m.die,
       bonus: m.bonus,
       against: !ally,
       used: (amount, reroll) =>
-        reacted.push({ by: x.id, key: f.key, name: f.name, amount, sign: m.sign, reroll, free }),
+        reacted.push({
+          by: x.id,
+          key: f.key,
+          name: f.name,
+          amount,
+          sign: m.sign,
+          reroll,
+          free,
+          fate,
+        }),
     }));
   /** The same before a roll is made (`when: before`). */
   const beforeReactions = (roll: RollToCome): BeforeReaction[] =>
@@ -795,6 +845,7 @@ function run(
   const hasReaction = (x: EncounterCombatant): boolean =>
     !outOfFight(ctx, x) &&
     !x.used.reaction &&
+    !conditionSays(ctx, x, "no_reactions") &&
     !reacted.some((r) => r.by === x.id) &&
     !conditionsOf(ctx, x).has("incapacitated");
   /** Everyone, in Initiative order from the creature whose turn it is: who is asked first. */
@@ -1240,7 +1291,7 @@ function run(
       escape_dc?: number | null;
       escape_skill?: "athletics" | "acrobatics" | null;
       ends_on?: ("damage" | "source_incapacitated")[];
-      repeat_save?: { ability: Ability; dc: number } | null;
+      repeat_save?: EncounterEffect["repeat_save"];
     } & Pick<
       EncounterEffect,
       | "worsens_to"
@@ -1620,8 +1671,13 @@ function run(
     // "At the end of each of its turns … repeats the save, ending the effect on itself on a success."
     repeatSaves(
       c,
-      e.effects.filter((x) => x.target === c.id && x.repeat_save),
+      e.effects.filter((x) => x.target === c.id && x.repeat_save && !x.repeat_save.too_soon),
     );
+    // "a save at the end of its first turn under the curse can't end it": it isn't rolled.
+    for (const x of e.effects) {
+      if (x.target !== c.id || !x.repeat_save?.too_soon) continue;
+      x.repeat_save = { ability: x.repeat_save.ability, dc: x.repeat_save.dc };
+    }
     tick(c, "end");
     // "If you somehow end a turn in a space with another creature, you have the Prone condition …
     // unless you are Tiny or are of a larger size than the other creature."
@@ -2367,6 +2423,13 @@ function run(
     const mark = e.marks.find((m) => m.on === t.id && m.kind === "advantage_against");
     if (mark) modes.push(modeReason("advantage", markReason(mark)));
     modes.push(...traitModes(c, t, !!spatial.ally_adjacent, line?.kind === "melee"));
+    // Ill-Wishing: Advantage and more damage against a creature under one of its witch's curses.
+    const cursed =
+      !!line?.hunts_cursed && !!c.summon && cursesOf(e, ctx, t.id, c.summon.by).length > 0;
+    if (cursed) {
+      const why = message("reason.trait", { name: c.name, trait: attackName });
+      modes.push(modeReason("advantage", why));
+    }
     // Faerie Fire: Advantage on every attack roll against t.
     for (const m of e.marks.filter((x) => x.on === t.id && x.kind === "outlined")) {
       modes.push(modeReason("advantage", outlinedReason(m)));
@@ -2419,6 +2482,7 @@ function run(
         bonus: sundered ? 5 : 0,
         parry: melee ? parryOf(t) : null,
         savage,
+        cursed,
         redirected: t !== announced,
         redirect: (total) => {
           const ally = redirectAttack(c, t, attackName, total);
@@ -2433,6 +2497,7 @@ function run(
       throw error;
     }
     c.extended = true; // an attack roll extends Rage
+    if (current()?.id === c.id) c.attacked = true;
     unhide(c, message("why.attack_roll"));
     useInspiration(c, hit.inspiration);
     if (help) e.helps = e.helps.filter((h) => h !== help);
@@ -2972,6 +3037,8 @@ function run(
       word?: string;
       /** Spiritual Weapon: where its force attacks from, and the zone on its later attacks. */
       force?: { at: GridPoint; zone: Zone | null };
+      /** The save DC of a thrown brew that does what this spell does. */
+      brew?: number;
     },
   ): SpellCastResult => {
     const zone = options.force?.zone ? null : (spell.mechanics?.zone ?? null);
@@ -3008,6 +3075,7 @@ function run(
       weapon: _weapon,
       word: _word,
       force: _force,
+      brew,
       ...cast
     } = options;
     const indices = (ids: readonly string[] | undefined) =>
@@ -3044,6 +3112,8 @@ function run(
     );
     // Help, Vex, Sap and Guiding Bolt reach spell attack rolls too, each used by one roll.
     const used = { helps: [] as Help[], masteries: [] as MasteryMark[], marks: [] as SpellMark[] };
+    // Evil Eye hinders only the first of several rays.
+    let first = isFirstAttack(e, c);
     /**
      * Redirect Attack: the ally takes the target's place for this roll. It's added to the targets,
      * except that a spell with a save after the attack (Ice Knife) centers on the new target.
@@ -3068,6 +3138,15 @@ function run(
     const modesFor = (index: number): ModeReason[] => {
       const t = targets[index] as EncounterCombatant;
       const out: ModeReason[] = sightModes(c, t);
+      if (first) {
+        const { attack_rolls } = encounterCombatant(e, c.id, ctx).condition_rolls;
+        for (const x of attack_rolls) {
+          if (!lookup(ctx.catalog.conditions, x.id)?.first_attack_only) continue;
+          const why = message("reason.is", { name: c.name, condition: x.condition });
+          out.push(modeReason(x.mode, why));
+        }
+        first = false;
+      }
       const unseen = encounterCombatant(e, c.id, ctx).condition_rolls.attack_rolls.find(
         (x) => x.id === "invisible",
       );
@@ -3125,7 +3204,27 @@ function run(
       // own is added per target, in `modesFor`.
       const mine = {
         ...caster,
-        condition_rolls: withoutCondition(caster.condition_rolls, "invisible"),
+        condition_rolls: withoutFirstOnly(
+          ctx,
+          withoutCondition(caster.condition_rolls, "invisible"),
+        ),
+        // A thrown brew has a DC of its own, and takes no spellcasting.
+        ...(brew === undefined
+          ? {}
+          : {
+              no_spells: false,
+              spell_damage: [],
+              spellcasting: [
+                {
+                  source: spell.name,
+                  list: null,
+                  ability: "wis" as const,
+                  save_dc: brew,
+                  attack_bonus: 0,
+                  modifier: 0,
+                },
+              ],
+            }),
       };
       for (const [i, t] of targets.entries()) {
         views[i] = seenThrough(c, t, caster, views[i] as Combatant)[1];
@@ -3154,6 +3253,7 @@ function run(
     e.masteries = e.masteries.filter((m) => !used.masteries.includes(m));
     e.marks = e.marks.filter((m) => !used.marks.includes(m));
     c.extended = true;
+    if (spell.mechanics?.attack && current()?.id === c.id) c.attacked = true;
     const upcast = r.slot_level !== null && r.slot_level > spell.level ? r.slot_level : 0;
     notes.push(
       force?.zone
@@ -3335,6 +3435,8 @@ function run(
             concentration: false,
             ends: rounds ? { at: "start", of: c.id, count: rounds, skip_current: false } : null,
             ends_on: ["damage"],
+            // Sleep Dust: someone can shake the sleeper awake.
+            ...(spell.mechanics?.conditions.some((x) => x.wakes) ? { wakes: true } : {}),
           },
         );
       }
@@ -3627,6 +3729,18 @@ function run(
       return d !== null && d <= f.radius;
     });
   };
+  /**
+   * A curse needs a creature that hasn't resisted it before, and that isn't under another of the
+   * same witch's curses.
+   */
+  const checkCurse = (c: EncounterCombatant, t: EncounterCombatant, label: string): void => {
+    if (e.marks.some((m) => m.kind === "curse_resisted" && m.on === t.id && m.label === label)) {
+      fail(message("refusal.curse_resisted", { name: t.name, label }));
+    }
+    if (cursesOf(e, ctx, t.id, c.id).length) {
+      fail(message("refusal.already_cursed", { name: t.name, by: c.name }));
+    }
+  };
   /** A monster action's daily uses ("(2/Day)"): refused when spent, else counted. */
   const spendDaily = (c: EncounterCombatant, key: string, perDay: number | null, what: string) => {
     if (perDay === null) return;
@@ -3763,7 +3877,7 @@ function run(
         vars: form.summon ? { ...vars } : {},
         choices,
         creature_type: creatureType,
-        turn: spec.turn,
+        turn: request?.turn ?? spec.turn,
         ends: spec.ends,
         concentration: origin.concentration,
         cannot_attack: spec.cannot_attack,
@@ -3908,7 +4022,7 @@ function run(
     if (releasing?.id === c.id) return; // the reaction, spent at the end
     if (reaction) {
       if (e.round === 0) fail(message("refusal.fight_hasnt_started"));
-      if (c.used.reaction) refuse(message("refusal.already_used_reaction", { name: c.name }));
+      checkReaction(ctx, c, refuse);
       c.used.reaction = true;
       return;
     }
@@ -4592,6 +4706,23 @@ function run(
         ) ?? fail(message("refusal.no_item_inventory", { id: action.item }));
       const potion = lookup(ctx.catalog.magic_items, item.item);
       const gear = lookup(ctx.catalog.gear, item.item);
+      if (potion?.throws) {
+        // A brew that is thrown: "as an action, range 30 ft".
+        const spell =
+          lookup(ctx.catalog.spells, potion.throws.spell) ??
+          fail(message("refusal.unknown_spell", { spell: potion.throws.spell }));
+        const point = action.area?.point;
+        if (!point) fail(message("refusal.no_point_force", { spell: item.name }));
+        takeAction(c, item.name);
+        const placed = spell.mechanics?.zone && !spell.mechanics.zone.on_cast;
+        if (placed) checkZonePoint(c, spell, point);
+        const targets = placed ? [] : spellArea(c, spell, { point });
+        notes.push(message("item.used", { name: c.name, item: item.name, on: "none" }));
+        play(c, { type: "use_item", id: item.id, spend_only: true });
+        const brew = potion.throws.dc;
+        result = castBy(c, spell, targets, { no_slot: true, area: true, point, brew });
+        break;
+      }
       const d = checkedFeet(c, t);
       if (d !== null && d > 5) refuse(message("refusal.feet_away_touch", { target: t.name, d }));
       const drinks = potion?.category === "potion" && potion.heal ? potion.heal : null;
@@ -4606,6 +4737,9 @@ function run(
         // "As a Bonus Action, you can drink it or administer it to another creature within 5 feet
         // of yourself" (Potion of Healing, SRD p. 99).
         takeAction(c, item.name, true);
+      } else if (potion?.temp_hp) {
+        // A support brew: "drunk, or given to an adjacent creature, as a bonus action".
+        takeAction(c, item.name, true);
       } else fail(message("refusal.not_a_usable_item", { item: item.name }));
       const on = t === c ? "none" : t.name;
       notes.push(message("item.used", { name: c.name, item: item.name, on }));
@@ -4613,6 +4747,8 @@ function run(
       if (gear?.stabilizes) {
         applyTo(t, [{ type: "stabilize" }]);
         notes.push(message("spell.stabilizes", { name: t.name }));
+      } else if (potion?.temp_hp) {
+        applyTo(t, [{ type: "set_temp_hp", amount: potion.temp_hp, replace: false }]);
       } else {
         const rolled = drinks ? roll(drinks, rng) : null;
         const amount = rolled?.total ?? gear?.restores ?? 0;
@@ -5325,11 +5461,30 @@ function run(
           }
         }
       }
+      if (f.marks_fate || f.save?.curse) {
+        if (alliesOf(e, c.id, t)) fail(message("refusal.not_an_enemy", { feature: f.name }));
+        if (!canSee(e, ctx, c, t)) {
+          const told = { name: c.name, target: t.name, what: f.name };
+          refuse(message("refusal.cant_see_target", told));
+        }
+      }
+      if (f.save?.curse) checkCurse(c, t, f.name);
       if (f.economy === "reaction") {
         if (e.round === 0) fail(message("refusal.fight_hasnt_started"));
         canAct(c);
-        if (c.used.reaction) refuse(message("refusal.already_used_reaction", { name: c.name }));
-        c.used.reaction = true;
+        if (action.fate) {
+          // The Seer's charms: against a creature she has marked, a use of her own instead.
+          if (!f.fate || !fatedBy(c, t)) {
+            const told = { name: c.name, target: t.name, feature: f.name };
+            fail(message("refusal.not_fated", told));
+          }
+          play(c, { type: "use", key: f.fate as string });
+        } else {
+          checkReaction(ctx, c, refuse);
+          c.used.reaction = true;
+        }
+      } else if (f.economy === "before_fight") {
+        if (e.round !== 0) fail(message("refusal.before_fight", { feature: f.name }));
       } else if (f.economy === "free") {
         // A redirect follows the reaction, on the attacker's turn; converting a spell slot needs
         // no action at all (Font of Magic).
@@ -5406,6 +5561,11 @@ function run(
         if (also === "dodge") c.dodging = true;
       }
       if (f.attacks) c.granted_attacks = { ...f.attacks };
+      if (f.marks_fate) {
+        const ends = { at: "end" as const, of: t.id, count: 1, skip_current: false };
+        e.marks.push({ kind: "fated", label: f.name, by: c.id, on: t.id, ends, damage: null });
+        notes.push(message("mark.fated", { name: c.name, target: t.name }));
+      }
       if (f.save) {
         const fs = f.save;
         // Damage is rolled once for every creature (SRD "Damage against Multiple Targets").
@@ -5415,9 +5575,11 @@ function run(
                 rng,
               }).total
             : null;
-        const ends: EffectEnd = fs.rounds
-          ? { at: "start", of: c.id, count: fs.rounds, skip_current: false }
-          : { at: "start", of: c.id, count: 1, skip_current: false };
+        const ends: EffectEnd = fs.until_its_turn
+          ? { at: "start", of: t.id, count: 1, skip_current: false }
+          : fs.rounds
+            ? { at: "start", of: c.id, count: fs.rounds, skip_current: false }
+            : { at: "start", of: c.id, count: 1, skip_current: false };
         for (const x of targets) {
           const cover = f.area
             ? coverFor(c, x, undefined, { area: true, relevant: fs.ability === "dex" })
@@ -5462,7 +5624,16 @@ function run(
               concentration: false,
               ends: { ...ends },
               ends_on: [...fs.ends_on],
+              ...(fs.curse
+                ? { repeat_save: { ability: fs.ability, dc: fs.dc, too_soon: true } }
+                : {}),
             });
+          }
+          if (save.success && fs.curse) {
+            if (f.uses) play(c, { type: "restore_use", key: f.uses, amount: f.cost });
+            const what = { kind: "curse_resisted" as const, label: f.name, by: c.id, on: x.id };
+            e.marks.push({ ...what, ends: null, damage: null });
+            notes.push(message("curse.resisted", { name: x.name, label: f.name }));
           }
           if (save.success) {
             const until = { at: "start" as const, of: c.id, count: 1, skip_current: false };
@@ -5749,6 +5920,7 @@ function run(
   for (const r of reacted) {
     const x = find(r.by);
     if (!r.free) x.used.reaction = true;
+    if (r.fate) play(x, { type: "use", key: r.fate });
     play(x, { type: "use_feature", key: r.key });
     notes.push(
       r.reroll
@@ -5842,6 +6014,32 @@ export function characterRef(ctx: EncounterContext, c: EncounterCombatant): Char
   );
 }
 
+/** Whether any of its conditions has this rule (Heavy Limbs: `no_reactions`). */
+export const conditionSays = (
+  ctx: EncounterContext,
+  c: EncounterCombatant,
+  rule: "speed_zero" | "speed_halved" | "no_reactions" | "curse",
+): boolean =>
+  [...conditionsOf(ctx, c)].some((id) => lookup(ctx.catalog.conditions, id)?.[rule] === true);
+
+/** Refuses a Reaction it has used already, or can't take. */
+function checkReaction(
+  ctx: EncounterContext,
+  c: EncounterCombatant,
+  refuse: (reason: Message) => void,
+): void {
+  if (c.used.reaction) refuse(message("refusal.already_used_reaction", { name: c.name }));
+  if (conditionSays(ctx, c, "no_reactions")) {
+    refuse(message("refusal.no_reactions", { name: c.name }));
+  }
+}
+
+/** The curses `by` has on a creature (Evil Eye), as effects. */
+const cursesOf = (e: Encounter, ctx: EncounterContext, on: string, by: string) =>
+  e.effects.filter(
+    (x) => x.target === on && x.source === by && lookup(ctx.catalog.conditions, x.condition)?.curse,
+  );
+
 function initiativeBonus(ctx: EncounterContext, c: EncounterCombatant): number {
   if (c.monster !== null) return monsterDef(ctx, c).initiative;
   const ref = characterRef(ctx, c);
@@ -5901,7 +6099,9 @@ export function speedOf(
   const hamstrung = e.marks.some((m) => m.kind === "hamstrung" && m.on === c.id);
   const slower = hamstrung ? Math.max(0, after - 15) : after;
   const halved =
-    e.marks.some((m) => m.kind === "speed_halved" && m.on === c.id) || inSlowingZone(e, ctx, c);
+    e.marks.some((m) => m.kind === "speed_halved" && m.on === c.id) ||
+    conditionSays(ctx, c, "speed_halved") ||
+    inSlowingZone(e, ctx, c);
   return halved ? Math.floor(slower / 2) : slower;
 }
 
@@ -5926,6 +6126,7 @@ function resetTurn(c: EncounterCombatant): void {
   c.used = { action: false, bonus_action: false, reaction: false };
   c.moved = 0;
   c.extra_movement = 0;
+  delete c.attacked;
 }
 
 /**
@@ -6295,7 +6496,11 @@ export function canSee(
 export function canReact(e: Encounter, ctx: EncounterContext, id: string): boolean {
   const c = e.combatants.find((x) => x.id === id);
   return (
-    !!c && !c.used.reaction && !outOfFight(ctx, c) && !conditionsOf(ctx, c).has("incapacitated")
+    !!c &&
+    !c.used.reaction &&
+    !outOfFight(ctx, c) &&
+    !conditionsOf(ctx, c).has("incapacitated") &&
+    !conditionSays(ctx, c, "no_reactions")
   );
 }
 

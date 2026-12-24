@@ -134,6 +134,8 @@ export const EncounterCombatantSchema = z.object({
     .default(null),
   /** Creatures it hit this turn (Stunning Strike needs a hit). */
   hits: z.array(z.string()).default([]),
+  /** It has made an attack roll on this turn of its own (Evil Eye; our addition). */
+  attacked: z.boolean().optional(),
   /** Its last hit this turn: a melee attack, a Critical Hit (Divine Smite rides it). */
   last_hit: z
     .object({ target: z.string(), melee: z.boolean(), critical: z.boolean() })
@@ -212,7 +214,12 @@ export const EncounterEffectSchema = z.object({
   ends_on: z.array(z.enum(["damage", "source_incapacitated"])).default([]),
   /** The target repeats this save at the end of each of its turns, ending it on a success. */
   repeat_save: z
-    .object({ ability: z.enum(ABILITIES), dc: z.int() })
+    .object({
+      ability: z.enum(ABILITIES),
+      dc: z.int(),
+      /** The end of this turn comes too soon for the save to end it (a curse; our addition). */
+      too_soon: z.boolean().optional(),
+    })
     .nullable()
     .default(null),
   // Our additions, from the spell's condition of the same name (`SpellMechanicsSchema`).
@@ -332,6 +339,10 @@ export const SpellMarkSchema = z.object({
     "modifier",
     // Our addition: on its next turn `on` follows `word` (Command); the caller carries it out.
     "commanded",
+    // Our additions, for the witch: `on` resisted the curse `label`, for as long as the encounter
+    // lasts (no rest comes in it), and `by`'s Marked Fate is on `on`.
+    "curse_resisted",
+    "fated",
   ]),
   word: z.string().optional(),
   /** The spell's name: `Guiding Bolt`. */
@@ -771,6 +782,8 @@ export const SummonRequestSchema = z.object({
   forms: z.array(z.string()).min(1).optional(),
   choices: z.record(z.string(), z.string()).optional(),
   creature_type: z.string().optional(),
+  /** Where the creatures' turns go, instead of what the spell or feature says (our addition). */
+  turn: z.enum(["after_caster", "own"]).optional(),
 });
 
 export type SummonRequest = z.infer<typeof SummonRequestSchema>;
@@ -1064,6 +1077,8 @@ export const EncounterActionSchema = z
       id: z.string(),
       item: z.string(),
       target: z.string().optional(),
+      /** Where a thrown item bursts. */
+      area: z.object({ point: z.object({ x: half, y: half }).optional() }).optional(),
     }),
     /**
      * A Bonus Action: a spell's force moves to `point` and attacks `target` (Spiritual Weapon;
@@ -1218,6 +1233,8 @@ export const EncounterActionSchema = z
       damage_type: z.enum(DAMAGE_TYPES).optional(),
       /** The creatures a feature brings, or the spell it casts brings (`SummonRequest`). */
       summon: SummonRequestSchema.optional(),
+      /** It spends the feature's `fate` instead of the Reaction (our addition). */
+      fate: z.boolean().optional(),
     }),
     /** A saving throw effect (a monster's breath weapon) against targets; uses the action. */
     z.object({

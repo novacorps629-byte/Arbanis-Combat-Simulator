@@ -491,6 +491,7 @@ export {
   encounterCombatant,
   type MapCover,
   mapCover,
+  monsterDef,
   moverOf,
   seesSpace,
   spaceTakenBy,

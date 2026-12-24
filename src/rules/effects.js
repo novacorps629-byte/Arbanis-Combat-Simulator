@@ -86,7 +86,8 @@ function attackEffect(view, { attack, thrown, light_extra: light, cleave, two_ha
     roll: 'attack', attack, bonus: line.attack_bonus, critical: view.critical_hit_on, melee, damage,
     ...(melee ? { reach: line.reach ?? 5 } : { range: line.range?.normal ?? 0, long: line.range?.long ?? 0 }),
     ...(line.mastery === 'Graze' && line.ability ? { onMiss: Math.max(0, view.modifiers[line.ability]) } : {}),
-    ...(line.too_heavy ? { tooHeavy: true } : {}),
+    // Its own gear gives it Disadvantage: too heavy a weapon, or armor it isn't trained with.
+    ...(line.too_heavy || (view.untrained_armor && ['str', 'dex'].includes(line.ability)) ? { tooHeavy: true } : {}),
     // Extra damage it may ask for, such as Colossus Slayer or Sneak Attack.
     ...(line.riders.length ? {
       riders: line.riders.map((r) => ({

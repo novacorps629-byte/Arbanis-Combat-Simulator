@@ -312,6 +312,8 @@ export interface DerivedSheet {
   readonly hit_dice: Readonly<Record<string, number>>;
   readonly armor_class: Stat;
   readonly armor_worn: string | null;
+  /** The Light, Medium or Heavy armor it wears without training (SRD p. 92), if any. */
+  readonly untrained_armor: string | null;
   readonly initiative: Stat;
   readonly speed: Stat;
   /** Climb, Fly and Swim Speeds in feet; 0 without one (our addition). */
@@ -512,9 +514,12 @@ export function computeSheet(
 
   // Armor Class: the best of every legal way to compute it (see `bestArmorClass`).
   const ac = bestArmorClass(equipment, training, res, catalog, mod, effectsFor, play);
-  if (play && ac.armor && !training.includes(ac.armor.category)) {
+  const repeated = new Set<string>();
+  const untrainedArmor =
+    play && ac.armor && !training.includes(ac.armor.category) ? ac.armor.name : null;
+  if (untrainedArmor !== null) {
     warnings.push(
-      `You aren't trained with ${ac.armor.name}: Disadvantage on Str and Dex tests and attacks, and no spellcasting.`,
+      `You aren't trained with ${untrainedArmor}: Disadvantage on Str and Dex tests and attacks, and no spellcasting.`,
     );
   }
   const { armor, shield } = ac;
@@ -805,6 +810,7 @@ export function computeSheet(
     hit_dice: hitDice,
     armor_class: stat(ac.parts),
     armor_worn: armor ? armor.name : null,
+    untrained_armor: untrainedArmor,
     initiative,
     speed: stat(speedParts),
     special_speeds: {
@@ -991,12 +997,18 @@ export function computeSheet(
       }),
     ),
     spell_damage: [...res.sources, ...itemSources].flatMap((src) =>
-      src.grants.spell_damage.map((d) => ({
-        ...d,
-        bonus: d.ability ? mod[d.ability] : 0,
+      src.grants.spell_damage.flatMap((d) => {
         // `$cantrip`: the spell picked in the source's choice (Agonizing Blast).
-        spell: d.spell === null ? null : (res.resolveRef(src, d.spell) ?? d.spell),
-      })),
+        const spell = d.spell === null ? null : (res.resolveRef(src, d.spell) ?? d.spell);
+        // A feature whose repeats must differ counts once for each spell, whatever the build says.
+        const owner = src.feat ?? src.feature;
+        const repeat = `${owner?.id}/${spell}`;
+        if (owner?.repeat_requires_different && spell !== null) {
+          if (repeated.has(repeat)) return [];
+          repeated.add(repeat);
+        }
+        return [{ ...d, bonus: d.ability ? mod[d.ability] : 0, spell }];
+      }),
     ),
     toggles: toggleDefs.map(({ key, toggle, src }) => {
       const armorBlock = toggle.blocked_when.find((c) => conditions.get(c));
@@ -1086,7 +1098,7 @@ function bestArmorClass(
   effectsFor: (target: EffectTarget, conditions: Conditions) => ResolvedEffect[],
   play?: PlayContext,
 ): ArmorClassOption {
-  if (play) return wornArmorClass(res, catalog, mod, effectsFor, play);
+  if (play) return wornArmorClass(res, training, catalog, mod, effectsFor, play);
   const owned = Object.keys(equipment)
     .map((id) => lookup(catalog.armor, id))
     .filter((a): a is ArmorDef => a !== undefined);
@@ -1153,6 +1165,7 @@ function bestArmorClass(
  */
 function wornArmorClass(
   res: Resolution,
+  training: readonly string[],
   catalog: Catalog,
   mod: Record<Ability, number>,
   effectsFor: (target: EffectTarget, conditions: Conditions) => ResolvedEffect[],
@@ -1218,7 +1231,9 @@ function wornArmorClass(
   let bestTotal = Number.NEGATIVE_INFINITY;
   for (const option of options.filter((o) => o.ok)) {
     const parts = [...option.parts];
-    if (shield) parts.push({ source: shield.def.name, value: shield.def.base_ac + shield.bonus });
+    // SRD p. 92: "You gain the Armor Class benefit of a Shield only if you have training with it."
+    if (shield && training.includes("shield"))
+      parts.push({ source: shield.def.name, value: shield.def.base_ac + shield.bonus });
     for (const [op, value, source] of effectsFor("ac", conditions)) {
       if (op === "add") parts.push({ source, value });
     }

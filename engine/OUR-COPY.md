@@ -243,6 +243,14 @@ The code is in `src/services/encounter.ts`, `src/services/options.ts`, `src/serv
 
 These are in `src/services/encounter.ts`, `src/services/lifetimes.ts`, `src/rules/combatant.ts`, `src/rules/casting.ts`, `src/rules/sheet.ts`, `src/models/encounter.ts` and `src/messages/en.ts`. `schemas/` is regenerated. The tests are in `test/rules/p06-corrections.rules.js`, outside the engine.
 
+### Corrections after the review of the quick fights (2026-12-24)
+
+- Agonizing Blast, taken again, needs a different cantrip (p. 72). The builder no longer offers the same one, or the invocation when no other cantrip is left, and a build that has it twice anyway adds Charisma once.
+- Armor worn without training (pp. 92 and 177) gives Disadvantage on attack rolls, saves, checks and Initiative with Strength or Dexterity, and the wearer can't cast spells. Before, it was only a warning on the sheet.
+- A Shield adds to AC only for someone trained with it (p. 92).
+
+These are in `src/rules/build-resolution.ts`, `src/rules/sheet.ts`, `src/rules/combatant.ts`, `src/services/play.ts`, `src/services/encounter.ts` and `src/messages/en.ts`. The tests are in `test/run/quick-corrections.rules.js`, outside the engine.
+
 ## Problems found in the engine, not fixed
 
 - Shield isn't offered against Magic Missile. No enemy in stage 1 casts it.

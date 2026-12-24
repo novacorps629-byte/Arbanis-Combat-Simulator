@@ -60,7 +60,8 @@ function takeTurn(state, scene) {
     ? (space) => -feetOut(scene, out, space) / 5 - harm(scene, dangerAt(scene, me, space))
     : (space) => placeWorth(scene, space, goal, range);
 
-  const listed = legalOptions(state, { tried: false });
+  // Where to drag someone it has Grappled is not something these tactics can judge.
+  const listed = legalOptions(state, { tried: false }).filter(({ drags }) => !drags);
   const others = listed.filter(({ to }) => !to);
   const prone = me.conditions.includes('prone');
   if (runs && others.some(({ id }) => id === 'move:leave')) {

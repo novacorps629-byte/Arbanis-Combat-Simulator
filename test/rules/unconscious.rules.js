@@ -57,7 +57,7 @@ test('a character who falls to 0 Hit Points drops its weapons, and healing doesn
 test('it takes a weapon up again on its next turn', () => {
   const { up } = healed();
   const next = turnOf(up, 'halvard', 'karzith');
-  assert.deepEqual([next.dropped, next.regained.halvard], [[], { weapons: [], free: true }]);
+  assert.deepEqual([next.dropped, next.hands.halvard], [[], { held: [], left: 1, fired: [] }]);
   assert.ok(legalOptions(next).some((o) => o.action.attack === 'Greatsword'));
 });
 

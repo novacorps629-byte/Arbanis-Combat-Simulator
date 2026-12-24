@@ -489,6 +489,7 @@ export {
   EncounterError,
   type EncounterResult,
   encounterCombatant,
+  jumpLimit,
   type MapCover,
   mapCover,
   monsterDef,

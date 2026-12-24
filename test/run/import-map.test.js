@@ -164,6 +164,66 @@ test('a door and a window with both ends at the same point are left out', () => 
   assert.equal(map.walls.length, 0);
 });
 
+// Arkenforge leaves line_of_sight empty: walls and furniture are all in objects_line_of_sight.
+const mixed = {
+  resolution: { map_origin: { x: 0, y: 0 }, map_size: { x: 10, y: 8 }, pixels_per_grid: 100 },
+  line_of_sight: [],
+  objects_line_of_sight: [
+    [{ x: 5, y: 0 }, { x: 5, y: 4 }, { x: 5, y: 8 }], // a wall across the map
+    [{ x: 2, y: 2 }, { x: 3, y: 2 }, { x: 3, y: 3 }, { x: 2, y: 3 }, { x: 2, y: 2 }], // a table
+  ],
+};
+
+test('without line_of_sight, open lines are walls that block sight and closed shapes are furniture', () => {
+  const { map, notes } = fromUvtt(mixed, 'mixed');
+  assert.deepEqual(map.walls.map((w) => w.blocks.join()), ['move,sight', 'move,sight', 'move', 'move', 'move', 'move']);
+  const grid = createGrid(map);
+  const at = (x, y) => ({ position: { x, y }, size: 1 });
+  assert.equal(look(grid, at(4, 2), {}, at(5, 2)).sees, false, 'not through the wall');
+  assert.equal(look(grid, at(0, 2), {}, at(4, 2)).sees, true, 'over the table');
+  assert.ok(stepBlocked(grid, { x: 1, y: 2 }, { x: 2, y: 2 }), 'the table is in the way');
+  assert.ok(notes.some((n) => /became walls \(1\).*furniture.*\(1\)/.test(n)));
+});
+
+test('with line_of_sight, an open line among the objects still blocks movement only', () => {
+  const { map, notes } = fromUvtt({ ...mixed, line_of_sight: [[{ x: 0, y: 7 }, { x: 5, y: 7 }]] }, 'both');
+  assert.deepEqual(map.walls.map((w) => w.blocks.join()), ['move,sight', 'move', 'move', 'move', 'move', 'move', 'move']);
+  assert.ok(!notes.some((n) => /became walls/.test(n)));
+});
+
+test('portals that go round a door are one door, and the halves of a double door are two', () => {
+  const portal = (x1, y1, x2, y2) => ({ bounds: [{ x: x1, y: y1 }, { x: x2, y: y2 }], closed: true });
+  const { resolution } = mixed;
+  const outline = [portal(4.1, 3, 4.1, 2), portal(4.1, 2, 3.9, 2), portal(3.9, 2, 3.8, 2.6), portal(3.8, 2.6, 3.9, 3)];
+  const one = fromUvtt({ resolution, portals: [...outline, portal(7, 1, 8, 1)] }, 'outline').map;
+  assert.deepEqual(one.doors, [
+    { from: [4.1, 3], to: [4.1, 2], state: 'closed' },
+    { from: [7, 1], to: [8, 1], state: 'closed' },
+  ]);
+  const double = fromUvtt({ resolution, portals: [portal(2, 1, 3, 1), portal(3, 1, 4, 1)] }, 'double').map;
+  assert.equal(double.doors.length, 2);
+});
+
+test('a door that nobody can walk through when it is open is named', () => {
+  const across = (from, to) => [
+    [{ x: 5, y: 0 }, { x: 5, y: from }],
+    [{ x: 5, y: to }, { x: 5, y: 8 }],
+  ];
+  const withDoor = (from, to) => fromUvtt({
+    resolution: mixed.resolution,
+    line_of_sight: across(from, to),
+    portals: [{ bounds: [{ x: 5, y: from }, { x: 5, y: to }], closed: true }],
+  }, 'door').notes.filter((n) => /Nobody can walk through/.test(n));
+  assert.match(withDoor(2.5, 3.5)[0], /\(5, 2\.5\) to \(5, 3\.5\)/, 'half in one square and half in the next');
+  assert.deepEqual(withDoor(2, 3), []);
+});
+
+test('a file without a picture gives a map without one, and says so', () => {
+  const { map, notes } = fromUvtt(mixed, 'bare');
+  assert.equal('picture' in map, false);
+  assert.ok(notes.some((n) => /no picture/.test(n)));
+});
+
 test('a broken file gives a clear error', () => {
   assert.throws(() => fromUvtt({ resolution: {} }, 'bad'), /missing resolution/);
   assert.throws(() => fromUvtt(null, 'bad'), /not valid Universal VTT/);

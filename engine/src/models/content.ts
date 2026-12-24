@@ -1264,6 +1264,25 @@ export const ModifierSchema = z.object({
   once: z.boolean().optional(),
   /** Only this attack line, whose attack and damage rolls get this bonus (Magic Weapon). */
   weapon: z.strictObject({ attack: z.string(), bonus: z.int() }).optional(),
+  /** Its Speed is doubled or halved (Haste: 2, Slow: 0.5). */
+  speed_times: z.number().positive().optional(),
+  /** Its Speed is 0 (the end of Haste). */
+  speed_zero: z.boolean().optional(),
+  /** One more action on each of its turns, only for these (Haste). Attack is one attack. */
+  extra_action: z.array(z.enum(["attack", "dash", "disengage", "hide", "utilize"])).optional(),
+  no_reactions: z.boolean().optional(),
+  /** An action or a Bonus Action on its turn, not both (Slow). */
+  action_or_bonus: z.boolean().optional(),
+  /** One attack when it takes the Attack action (Slow). */
+  one_attack: z.boolean().optional(),
+  /** The chance in a hundred that a spell with a Somatic component fails (Slow). */
+  spell_fails: z.int().min(1).max(100).optional(),
+  /** What it has until the end of its next turn, once this ends for whatever reason (Haste). */
+  after: z.strictObject({ condition: z.string(), speed_zero: z.boolean() }).optional(),
+  /** Held in the air: it moves only along what it can hold on to, and floats down (Levitate). */
+  aloft: z.boolean().optional(),
+  /** Dropping to 0 Hit Points leaves it at 1 instead, once (Death Ward). */
+  wards: z.boolean().optional(),
 });
 export type Modifier = z.infer<typeof ModifierSchema>;
 
@@ -1302,6 +1321,8 @@ export const SpellMechanicsSchema = z
         grounded: z.boolean().optional(),
         /** Creatures in the area it spares: the caster, or those the caster picks (`unaffected`). */
         spares: z.enum(["caster", "chosen"]).optional(),
+        /** The caster and its allies don't resist it (Levitate: "an unwilling creature"). */
+        unwilling_only: z.boolean().optional(),
       })
       .nullable()
       .default(null),
@@ -1396,6 +1417,8 @@ export const SpellMechanicsSchema = z
             .enum(["start_of_your_next_turn", "end_of_your_next_turn", "end_of_its_next_turn"])
             .nullable()
             .default(null),
+          /** It repeats the spell's save at the end of each of its turns to end it (Slow). */
+          repeat_save: z.boolean().optional(),
         }).strict(),
       )
       .optional(),
@@ -1412,8 +1435,36 @@ export const SpellMechanicsSchema = z
         unarmored_ac: z.int().min(10).optional(),
         hit_points: z.int().min(1).optional(),
         upcast: z.int().min(0).optional(),
+        /** The first drop to 0 Hit Points leaves it at 1 instead, and ends this (Death Ward). */
+        wards: z.boolean().optional(),
       })
       .optional(),
+    // Our additions, for the effects that many spells share.
+    /**
+     * A condition its targets get without a save (Invisibility). `ends_on_acting`: "immediately
+     * after the target makes an attack roll, deals damage, or casts a spell".
+     */
+    grants: z
+      .strictObject({ condition: z.string(), ends_on_acting: z.boolean().optional() })
+      .optional(),
+    /** Its caster appears in a free space it can see, up to this many feet away (Misty Step). */
+    teleports: z.int().min(5).optional(),
+    /** Ends the ongoing spells on a creature, or an area or wall that lasts (Dispel Magic). */
+    dispels: z.boolean().optional(),
+    /** Cast as a Reaction to a creature casting a spell, which may come to nothing (Counterspell). */
+    counters: z.boolean().optional(),
+    /** Dispel Magic has nothing to end: it can't be dispelled, or it isn't magical any more. */
+    undispellable: z.boolean().optional(),
+    /** Raises its target this many feet, and moves it as far up or down later (Levitate). */
+    levitates: z.int().min(5).optional(),
+    /** On a failed save, moves its target this many feet any way, now and later (Telekinesis). */
+    carries: z.int().min(5).optional(),
+    /** The largest creature it works on. */
+    max_size: z.enum(["tiny", "small", "medium", "large", "huge", "gargantuan"]).optional(),
+    /** Brings back a creature that died in the last `rounds` rounds (Revivify). */
+    revives: z.strictObject({ hp: z.int().min(1), rounds: z.int().min(1) }).optional(),
+    /** An item in the caster's inventory that casting it uses up (Revivify's diamond). */
+    consumes: z.string().optional(),
     /**
      * Cast as a Reaction once an attack is known to hit its caster: this much AC until the start
      * of the caster's next turn, against that attack too (Shield; our addition).
@@ -1428,7 +1479,14 @@ export const SpellMechanicsSchema = z
     /** Its range doubles at character levels 5, 11 and 17 (Spare the Dying; our addition). */
     range_doubles: z.boolean().optional(),
     /** Puts items in the caster's inventory (Goodberry; our addition). */
-    creates: z.strictObject({ item: z.string(), qty: z.int().min(1) }).optional(),
+    creates: z
+      .strictObject({
+        item: z.string(),
+        qty: z.int().min(1),
+        /** What is left of them disappears with a Long Rest. */
+        expires: z.boolean().optional(),
+      })
+      .optional(),
     /** On a hit, pulls the target toward the caster, up to this size (Thorn Whip; our addition). */
     pulls: z.strictObject({ feet: z.int().min(5), sizes: z.array(z.string()) }).optional(),
     /** On a failed save, pushes the target this many feet away (Thunderwave; our addition). */
@@ -1586,6 +1644,22 @@ export const SpellMechanicsSchema = z
         later: z.enum(["save", "damage"]).default("save"),
         /** The later damage's type, when it differs (Wall of Thorns: Slashing). */
         later_type: z.enum(DAMAGE_TYPES).nullable().default(null),
+        // Our additions.
+        /** It can close on itself, as a ring or a dome of up to this radius in feet. */
+        round: z.int().min(5).optional(),
+        /** It stops sight, although not movement (Wall of Fire). */
+        opaque: z.boolean().optional(),
+        /** Every 10 feet of it can be broken, with this AC and as many Hit Points. */
+        breaks: z
+          .strictObject({
+            ac: z.int(),
+            hp: z.int().min(1),
+            immune: z.array(z.enum(DAMAGE_TYPES)).default([]),
+            vulnerable: z.array(z.enum(DAMAGE_TYPES)).default([]),
+          })
+          .optional(),
+        /** A creature it closes in can save to get out with its Reaction (Wall of Stone). */
+        slips_out: z.enum(ABILITIES).optional(),
       })
       .nullable()
       .default(null),

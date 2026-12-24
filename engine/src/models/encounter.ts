@@ -80,6 +80,12 @@ export const EncounterCombatantSchema = z.object({
       up: z.boolean(),
     })
     .optional(),
+  // Our additions, for an action that a spell adds (Haste). `extra_used`: it has taken it this
+  // turn. `first_action`: what it did with its own action, when the added one allows that too.
+  extra_used: z.boolean().optional(),
+  first_action: z.string().optional(),
+  /** The round it died in, for Revivify (our addition). */
+  died: z.int().optional(),
   /** Attacks left in this turn's Attack action (Extra Attack). */
   attacks_left: z.int().min(0).default(0),
   /** Once-per-turn riders already used this turn (Sneak Attack), reset at every turn's start. */
@@ -238,7 +244,7 @@ export const EncounterEffectSchema = z.object({
   /** The only skill the `escape` check can use (Black Tentacles: Athletics); `null`: either. */
   escape_skill: z.enum(["athletics", "acrobatics"]).nullable().default(null),
   /** It also ends when the target takes damage, or when its source is Incapacitated. */
-  ends_on: z.array(z.enum(["damage", "source_incapacitated"])).default([]),
+  ends_on: z.array(z.enum(["damage", "source_incapacitated", "acting"])).default([]),
   /** The target repeats this save at the end of each of its turns, ending it on a success. */
   repeat_save: z
     .object({
@@ -260,6 +266,10 @@ export const EncounterEffectSchema = z.object({
   ends_when_free: z.boolean().optional(),
   /** A grapple's range in feet, when it isn't the reach of the grappler's longest melee attack. */
   range: z.int().optional(),
+  /** The level of the spell it comes from, while that can be dispelled. */
+  level: z.int().optional(),
+  /** It is held in the air meanwhile (Telekinesis). */
+  suspended: z.boolean().optional(),
 });
 export type EncounterEffect = z.infer<typeof EncounterEffectSchema>;
 
@@ -384,6 +394,10 @@ export const SpellMarkSchema = z.object({
   modifier: ModifierSchema.optional(),
   /** It ends with `by`'s Concentration on `label`, even if `ends` would come later. */
   concentration: z.boolean().optional(),
+  // Our additions: the level of its spell, while that can be dispelled, and the save `on` repeats
+  // at the end of each of its turns to end it (Slow).
+  level: z.int().optional(),
+  repeat_save: z.object({ ability: z.enum(ABILITIES), dc: z.int() }).optional(),
 });
 export type SpellMark = z.infer<typeof SpellMarkSchema>;
 
@@ -464,6 +478,29 @@ export const ZoneSchema = z.object({
   concentration: z.boolean().default(false),
   /** A force that attacks (Spiritual Weapon; our addition): the slot it was cast with. */
   force: z.object({ slot_level: z.int(), moves: z.int() }).optional(),
+  // Our additions: the level of its spell, while that can be dispelled; that it stops sight; and
+  // the pieces of a wall that can be broken, whose lines `segments` has too.
+  level: z.int().optional(),
+  opaque: z.boolean().optional(),
+  breaks: z
+    .object({
+      ac: z.int(),
+      immune: z.array(z.string()),
+      vulnerable: z.array(z.string()),
+      sections: z.array(
+        z.object({
+          id: z.string(),
+          hp: z.int().min(1),
+          segments: z.array(
+            z.object({
+              from: z.object({ x: z.int(), y: z.int() }),
+              to: z.object({ x: z.int(), y: z.int() }),
+            }),
+          ),
+        }),
+      ),
+    })
+    .optional(),
   ends: EffectEndSchema.nullable().default(null),
   /** Creatures that saved against it this turn. */
   saved: z.array(z.string()).default([]),
@@ -494,6 +531,8 @@ export const PendingSchema = z.object({
     "parry",
     "redirect",
     "heroic_inspiration",
+    // Our addition: cast Counterspell on the spell a creature is casting.
+    "counterspell",
   ]),
   question: z.string(),
   /** `question` as a message (for translation); absent in documents saved before it. */
@@ -513,6 +552,9 @@ export const PendingSchema = z.object({
       total: z.int().optional(),
       amount: z.int().optional(),
       die: z.boolean().optional(),
+      /** Counterspell: the spell being cast and its level, when `settings.counterspell` tells. */
+      spell: z.string().optional(),
+      level: z.int().optional(),
     })
     .optional(),
 });
@@ -649,6 +691,10 @@ export const EncounterSettingsSchema = z
      * announced, before its roll (the default), or once the roll is known to hit.
      */
     redirect: z.enum(["before_roll", "after_hit"]).optional(),
+    /** Whether who could cast Counterspell is told which spell it is ("unknown" when left out; our addition). */
+    counterspell: z.enum(["unknown", "known"]).optional(),
+    /** Whether Dispel Magic ends a spell on its target alone, as when left out, or everywhere (our addition). */
+    dispel: z.enum(["target", "everywhere"]).optional(),
     /**
      * Frightened counts "while the source of fear is within line of sight": while it's `seen` (the
      * default), or in a straight `line` that nothing on the map blocks, though it's Invisible.
@@ -856,15 +902,26 @@ const CastActionSchema = z.object({
   /**
    * A wall spell's placement: from square `from` to square `to` (its squares), or from grid corner
    * to grid corner for a wall between squares; `side` is Wall of Fire's damaging side, left or
-   * right of the line from `from` to `to`.
+   * right of the line from `from` to `to`, and the side a creature in the way is pushed to. A ring
+   * or a dome has a `center`, a grid corner, and a `radius` in feet instead, and its sides are
+   * `in` and `out` (our addition).
    */
   wall: z
     .object({
-      from: z.object({ x: n, y: n }),
-      to: z.object({ x: n, y: n }),
-      side: z.enum(["left", "right"]).optional(),
+      from: z.object({ x: n, y: n }).optional(),
+      to: z.object({ x: n, y: n }).optional(),
+      center: z.object({ x: n, y: n }).optional(),
+      radius: n.min(5).optional(),
+      side: z.enum(["left", "right", "in", "out"]).optional(),
     })
     .optional(),
+  /**
+   * Where it takes its caster or its target (Misty Step, Telekinesis, Levitate), so many feet above
+   * the ground there with `altitude`; our addition.
+   */
+  to: z.object({ x: n, y: n, altitude: n.min(0).optional() }).optional(),
+  /** The lasting area or wall that Dispel Magic ends, instead of targets; our addition. */
+  zone: z.string().optional(),
   mode: z.enum(["normal", "advantage", "disadvantage"]).optional(),
   /**
    * A follow-up saving throw's other creatures, within its radius of the target (Ice Knife),
@@ -1016,6 +1073,28 @@ export const EncounterActionSchema = z
     /** Answer it: yes, no, or the id of one of its `options` (yes takes the first). */
     z.object({ type: z.literal("decide"), use: z.union([z.boolean(), z.string()]) }),
     z.object({ type: z.literal("remove"), id: z.string() }),
+    /**
+     * Our addition: what a spell its caster still concentrates on does again. Levitate moves its
+     * target up or down, with a Magic action unless that is the caster. Telekinesis takes hold of a
+     * creature again, or of another one, with a Magic action.
+     */
+    z.object({
+      type: z.literal("lift"),
+      force,
+      id: z.string(),
+      spell: z.string(),
+      target: z.string(),
+      to: z.object({ x: n, y: n, altitude: n.min(0).optional() }).optional(),
+    }),
+    /** Our addition: an attack on a section of a wall that can be broken (Wall of Stone). */
+    z.object({
+      type: z.literal("batter"),
+      force,
+      id: z.string(),
+      zone: z.string(),
+      section: z.string(),
+      attack: z.string(),
+    }),
     z.object({
       type: z.literal("roll_initiative"),
       /** Who rolls (default: everyone without an Initiative yet). */

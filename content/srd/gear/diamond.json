@@ -1,0 +1,7 @@
+{
+  "id": "diamond",
+  "name": "Diamond (300 GP)",
+  "source": "srd-5.2.1",
+  "cost": "300 GP",
+  "description": "A diamond worth 300 GP, which the Revivify spell consumes."
+}

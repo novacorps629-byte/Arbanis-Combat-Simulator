@@ -107,6 +107,8 @@ export interface CastOptions {
   succeed?: ReadonlyMap<number, string>;
   /** More damage when an attack roll hits `targets[target]` (Hunter's Mark; our addition). */
   extraOnHit?: (target: number) => readonly DamagePart[];
+  /** Targets (by index) that don't resist: no save, as if it failed (Levitate; our addition). */
+  willing?: ReadonlySet<number>;
   /** Concentration already goes on for this spell (Spiritual Weapon's later attacks). */
   keeps_concentration?: boolean;
 }
@@ -139,6 +141,8 @@ export interface SpellTargetResult {
   readonly name: string;
   readonly attack: SpellAttackRoll | null;
   readonly save: SaveResult | null;
+  /** It let the spell work without a save (our addition). */
+  readonly willing?: boolean;
   /** Damage the target takes, before its own defenses. */
   readonly instances: readonly DamageInstance[];
   readonly critical: boolean;
@@ -255,6 +259,7 @@ export function castSpell(
     saveModesFor,
     succeed,
     extraOnHit,
+    willing,
     keeps_concentration = false,
   }: CastOptions = {},
 ): SpellCastResult {
@@ -602,6 +607,7 @@ export function castSpell(
       magic: true,
       modesFor: saveModesFor,
       succeed,
+      willing,
     });
     shared = resolved.damage;
     // Faerie Fire: "Each creature in the Cube is also outlined if it fails".
@@ -824,9 +830,11 @@ function resolveSave(
     magic?: boolean;
     modesFor?: CastOptions["saveModesFor"];
     succeed?: CastOptions["succeed"];
+    willing?: CastOptions["willing"];
   } = {},
 ): { damage: RolledDamage | null; targets: SpellTargetResult[] } {
-  const saves = targets.map((t, i): SaveResult => {
+  const saves = targets.map((t, i): SaveResult | null => {
+    if (metamagic.willing?.has(i)) return null;
     // Careful Spell: "A chosen creature automatically succeeds on its saving throw".
     const automatic =
       metamagic.succeed?.get(i) ?? (metamagic.careful?.includes(i) ? "Careful Spell" : null);
@@ -867,6 +875,10 @@ function resolveSave(
   });
   const damage = parts.length && targets.length ? rollDamage(parts, { rng }) : null;
   const results = targets.map((target, i) => {
+    if (metamagic.willing?.has(i)) {
+      const conditions = [...effect.conditions];
+      return { ...targetResult(i, target, { conditions }), willing: true };
+    }
     const save = saves[i] as SaveResult;
     let instances = damage ? toInstances(damage) : [];
     const half = () => instances.map((d) => ({ ...d, amount: Math.floor(d.amount / 2) }));

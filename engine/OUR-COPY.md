@@ -49,6 +49,7 @@ The engine's map has no height, light, smoke, doors, windows or marked cover. In
 ## Problems found in the engine, not fixed
 
 - A thin wall gives no cover to someone right behind it: two creatures on either side of one have no cover from each other, and further back it can count as Half. Our own grid gets this right, so it only matters without a `grid`.
+- A line can slip past a wall where it meets another wall or the edge of the map, so someone completely walled off can have less than Total Cover. Our own grid gets this right too.
 
 - Told to move to a square, a creature walks straight at it and is refused when crossing a fallen creature costs too much movement, even if a way round is short enough. `previewMove` and `reachableSquares` then disagree. Until it is fixed, give the move a `path` from `findPath`.
 - Leaving the reach of someone at 0 HP still produces the note that they can make an Opportunity Attack. The attack itself must be left out by whoever runs the fight.

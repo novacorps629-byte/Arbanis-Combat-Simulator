@@ -10,9 +10,9 @@ import {
 } from '../../engine/dist/node.js';
 import { areaSquares, cloud } from '../../src/core/area.js';
 import { engineGrid } from '../../src/core/engine-grid.js';
-import { createGrid, distance, stepBlocked } from '../../src/core/grid.js';
+import { createGrid, distance, standBlocked, stepBlocked } from '../../src/core/grid.js';
 import { createRng, rollDie } from '../../src/core/rng.js';
-import { coverFrom } from '../../src/core/sight.js';
+import { coverFrom, look } from '../../src/core/sight.js';
 import { engineRng, Fight, PARTY, square } from '../engine-trial/fight.js';
 import { drawnMap, forestRoad } from './drawn-map.js';
 
@@ -20,6 +20,9 @@ import { drawnMap, forestRoad } from './drawn-map.js';
 
 test('on flat maps with walls that fill squares, our cover, steps and areas match the engine\'s', () => {
   const rng = createRng(16, 'maps');
+  const degrees = ['none', 'half', 'three-quarters', 'total'];
+  let compared = 0;
+  let sealed = 0;
   const pick = (n) => rollDie(rng, n) - 1;
   for (let i = 0; i < 1000; i++) {
     const drawing = Array.from({ length: 9 }, () =>
@@ -33,7 +36,18 @@ test('on flat maps with walls that fill squares, our cover, steps and areas matc
 
     assert.equal(distance(grid, a, b), gridDistance(a.position, a.size, b.position, b.size), what);
     const theirs = coverDegree(corners, b, walls, [other]);
-    assert.equal(coverFrom(grid, a, b, [other]).degree, theirs.degree.replace('_', '-'), what);
+    // Nobody stands inside a wall. The engine lets lines slip past where a wall meets another wall
+    // or the edge of the map. Ours don't, so there it may give more cover, but only out of sight.
+    if (!standBlocked(grid, a.position, a.size) && !standBlocked(grid, b.position, b.size)) {
+      const mine = coverFrom(grid, a, b, [other]).degree;
+      const engines = theirs.degree.replace('_', '-');
+      compared++;
+      if (mine !== engines) {
+        sealed++;
+        assert.ok(degrees.indexOf(mine) > degrees.indexOf(engines), `${mine}, not ${engines}: ${what}`);
+        assert.equal(look(grid, a, {}, b).sees, false, what);
+      }
+    }
 
     const next = { x: a.position.x + 1, y: a.position.y + pick(2) };
     if (next.x + a.size <= 9 && next.y + a.size <= 9) {
@@ -50,6 +64,7 @@ test('on flat maps with walls that fill squares, our cover, steps and areas matc
         onMap(engineAreaSquares(area, a, placement)), `${what} ${JSON.stringify([area, placement])}`);
     }
   }
+  assert.ok(compared > 300 && sealed < compared * 0.06, `${sealed} of ${compared} differ`);
 });
 
 // --- a fight on our map ---------------------------------------------------------------------------

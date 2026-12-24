@@ -445,7 +445,8 @@
     "value": {
       "creates": {
         "item": "goodberry",
-        "qty": 10
+        "qty": 10,
+        "expires": true
       }
     }
   },
@@ -1838,5 +1839,218 @@
         }
       }
     ]
+  },
+  {
+    "target": "spells/haste",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "modifiers": [
+        {
+          "speed_times": 2,
+          "ac": 2,
+          "rolls": [
+            "save"
+          ],
+          "abilities": [
+            "dex"
+          ],
+          "mode": "advantage",
+          "extra_action": [
+            "attack",
+            "dash",
+            "disengage",
+            "hide",
+            "utilize"
+          ],
+          "after": {
+            "condition": "incapacitated",
+            "speed_zero": true
+          }
+        }
+      ]
+    }
+  },
+  {
+    "target": "spells/slow",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 6,
+      "save": {
+        "ability": "wis",
+        "spares": "chosen"
+      },
+      "area": {
+        "shape": "cube",
+        "size": 40
+      },
+      "modifiers": [
+        {
+          "on": "failed_save",
+          "repeat_save": true,
+          "speed_times": 0.5,
+          "ac": -2,
+          "rolls": [
+            "save"
+          ],
+          "abilities": [
+            "dex"
+          ],
+          "bonus": -2,
+          "no_reactions": true,
+          "action_or_bonus": true,
+          "one_attack": true,
+          "spell_fails": 25
+        }
+      ]
+    }
+  },
+  {
+    "target": "spells/misty-step",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "teleports": 30
+    }
+  },
+  {
+    "target": "spells/invisibility",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "upcast": {
+        "targets": 1
+      },
+      "grants": {
+        "condition": "invisible",
+        "ends_on_acting": true
+      }
+    }
+  },
+  {
+    "target": "spells/counterspell",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "counters": true
+    }
+  },
+  {
+    "target": "spells/dispel-magic",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "dispels": true
+    }
+  },
+  {
+    "target": "spells/levitate",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "save": {
+        "ability": "con",
+        "unwilling_only": true
+      },
+      "levitates": 20,
+      "modifiers": [
+        {
+          "on": "failed_save",
+          "aloft": true
+        }
+      ]
+    }
+  },
+  {
+    "target": "spells/telekinesis",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "save": {
+        "ability": "str"
+      },
+      "carries": 30,
+      "max_size": "huge",
+      "conditions": []
+    }
+  },
+  {
+    "target": "spells/death-ward",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "lasts": {
+        "wards": true
+      }
+    }
+  },
+  {
+    "target": "spells/revivify",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "revives": {
+        "hp": 1,
+        "rounds": 10
+      },
+      "consumes": "diamond"
+    }
+  },
+  {
+    "target": "spells/wall-of-fire",
+    "op": "set",
+    "path": "mechanics.wall",
+    "value": {
+      "length": 60,
+      "side": 10,
+      "later": "damage",
+      "round": 10,
+      "opaque": true
+    }
+  },
+  {
+    "target": "spells/wall-of-force",
+    "op": "set",
+    "path": "mechanics.wall",
+    "value": {
+      "length": 100,
+      "between": true,
+      "round": 10
+    }
+  },
+  {
+    "target": "spells/wall-of-force",
+    "op": "set",
+    "path": "mechanics.undispellable",
+    "value": true
+  },
+  {
+    "target": "spells/wall-of-stone",
+    "op": "set",
+    "path": "mechanics.wall",
+    "value": {
+      "length": 100,
+      "between": true,
+      "round": 10,
+      "opaque": true,
+      "slips_out": "dex",
+      "breaks": {
+        "ac": 15,
+        "hp": 180,
+        "immune": [
+          "poison",
+          "psychic"
+        ],
+        "vulnerable": []
+      }
+    }
   }
 ]

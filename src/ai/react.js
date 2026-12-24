@@ -92,7 +92,7 @@ function holdStill(scene, target, byFate) {
   return gain - 1.5 * price(scene, { limited: true }) + (byFate ? 0.5 : 0);
 }
 
-function afterRoll(scene, { kind, by, target, total, amount, die, moment, feature }, ways, ahead) {
+function afterRoll(scene, { kind, by, target, total, amount, die, moment, feature, level }, ways, ahead) {
   const { me, foes, friends, profile } = scene;
   const [yes] = ways;
   const find = (id) => [...foes, ...friends].find((x) => x.id === id);
@@ -125,10 +125,23 @@ function afterRoll(scene, { kind, by, target, total, amount, die, moment, featur
     }
     return yes;
   }
+  if (kind === 'counterspell') return worthCountering(scene, find(by), level) ? yes : null;
   if (kind === 'before_roll') return profile.spending >= 0.5 ? yes : null;
   if (kind === 'parry' && feature === 'Shield') return worthShielding(scene, find(by)) ? yes : null;
   // Parry, Uncanny Dodge, Legendary Resistance and the like cost little and are always good.
   return yes;
+}
+
+/**
+ * Counterspell costs a slot of level 3 or more and the Reaction, and works on a failed save. Without
+ * knowing which spell it is (`level`), what counts is how dangerous its caster has been.
+ */
+function worthCountering(scene, caster, level) {
+  if (!caster || caster.friend) return false;
+  const fails = failChance(13, caster.save ?? 1);
+  // A turn of its caster is lost, and a high spell does more than its usual turn.
+  const lost = level === undefined ? 1.2 * caster.power : level === 0 ? 0.6 * caster.power : (0.7 + 0.25 * level) * caster.power;
+  return fails * lost * 1.5 > price(scene, { level: 3 }) * 0.8;
 }
 
 /**

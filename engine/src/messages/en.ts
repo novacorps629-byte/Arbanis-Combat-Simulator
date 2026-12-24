@@ -67,6 +67,15 @@ export const MESSAGES_EN = {
   "trait.aura_unplaced":
     "{trait}: each creature within {feet} feet of {name} takes {dice} {type} damage.",
   "trait.aura_damage": "{trait}: {name} takes {dealt, list, plus}.",
+  // Monsters' traits of moving, light and touch (our additions).
+  "trait.berserk":
+    "{name} rolls {roll} for {trait}{goes, select, true { and goes berserk} other {}}.",
+  "trait.calm": "{name} is no longer berserk.",
+  "trait.corroded": "{name}'s {attack} is corroded: -{penalty} to its attack rolls.",
+  "trait.destroyed": "{name}'s {attack} is destroyed by acid.",
+  "trait.sticks": "{name} sticks to {target} ({trait}, escape DC {dc}).",
+  "trait.staked": "{name} is destroyed: {attack} goes through its heart ({trait}).",
+  "trait.bound": "{trait}: {name} takes {amount} of {target}'s damage.",
   "regeneration.dies": "{name} starts its turn at 0 Hit Points and can't regenerate: it dies.",
   "regeneration.blocked": "{name}'s {trait} doesn't work this turn.",
   "regeneration.heals": "{name} regains {amount} Hit Points ({trait}).",

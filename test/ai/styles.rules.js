@@ -33,7 +33,7 @@ test('over whole fights the killer harms, the controller controls and the healer
     const seen = { heals: 0, control: 0, harms: 0 };
     for (const id of ['two-blades', 'the-crowd']) {
       const { setup } = preparePlan(content, id, { set: [`ailsa-kit.profile=${style}-ailsa`] }).parts[0];
-      for (const seed of [1, 2]) {
+      for (const seed of [1, 2, 3, 4]) {
         for (const { type, who, chosen } of playFight(setup, content, seed, {}, {}, 'full').events) {
           if (type !== 'decision' || who !== 'ailsa-kit') continue;
           seen.heals += HEALS.test(chosen);

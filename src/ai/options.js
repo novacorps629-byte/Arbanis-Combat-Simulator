@@ -6,7 +6,7 @@ import { placeArea } from '../core/area.js';
 import { distance, key, parseSquare, spaceSquares } from '../core/grid.js';
 import { coverFrom, look } from '../core/sight.js';
 import { formsOf } from './martial.js';
-import { bestWeapon, caution, dangerAt, feetLeft, feetTo, getsThrough, harm, looksImmune, modeOf, price, ruleWorth, wanted, worth, worthOn } from './score.js';
+import { bestWeapon, caution, dangerAt, feetLeft, feetTo, getsThrough, groundHarm, harm, looksImmune, modeOf, price, ruleWorth, wanted, worth, worthOn } from './score.js';
 
 /** How many places are looked at closely. */
 const CLOSER = 8;
@@ -126,9 +126,17 @@ export function placesOf(scene, moves) {
 /** The harm of getting somewhere: Opportunity Attacks, and areas on the way. */
 export function wayHarm(scene, move, disengaged = false) {
   if (!move) return 0;
-  let damage = 5 * (move.crosses?.length ?? 0);
+  const burnt = (move.crosses ?? []).filter((id) => id.startsWith('burns:'));
+  let damage = 5 * ((move.crosses?.length ?? 0) - burnt.length);
   if (!disengaged) for (const id of move.provokes ?? []) damage += scene.foes.find((x) => x.id === id)?.power ?? 5;
-  return damage ? harm(scene, damage) : 0;
+  // A friend it would burn on the way counts like one caught in an area of effect.
+  const friends = burnt.reduce((sum, id) => {
+    const x = scene.friends.find((y) => `burns:${y.id}` === id);
+    if (!x) return sum;
+    const does = { roll: 'none', damage: { dice: scene.me.minds?.burns ?? 5, flat: 0, types: ['fire'] } };
+    return sum + (1.5 + 2 * scene.profile.teamwork) * worthOn(scene, does, { ...x, friend: false, damage: x.max - x.left, save: 1 });
+  }, 0);
+  return (damage ? harm(scene, damage) : 0) + friends;
 }
 
 /** The range it likes to fight at: its profile's, or the one its best attack has. */
@@ -144,7 +152,13 @@ export function likedRange(scene) {
 export function placeWorth(scene, space, goal, range = likedRange(scene)) {
   const { profile, me, standing, friends, grid, view } = scene;
   const { aggression, teamwork, cunning, priorities } = profile;
-  let sum = -harm(scene, dangerAt(scene, me, space)) * (cover(scene, space) ? 0.85 : 1);
+  let sum = -harm(scene, dangerAt(scene, me, space)) * (cover(scene, space) ? 0.85 : 1) - groundHarm(scene, space);
+  // Fire Form: coming into an enemy's space burns it.
+  if (me.minds?.burns) {
+    const on = (at, x) => distance(grid, at, x.space) === 0;
+    const burnt = standing.filter((x) => on(space, x) && !on(me.space, x));
+    for (const x of burnt) sum += worthOn(scene, { roll: 'none', damage: { dice: me.minds.burns, flat: 0, types: ['fire'] } }, x);
+  }
   if (!standing.length) return sum;
   const unit = worth({ power: Math.max(me.power, 4) }) / TURNS_TO_MATTER;
   const nearest = Math.min(...standing.map((x) => distance(grid, space, x.space)));
@@ -174,9 +188,13 @@ const TURNS_TO_MATTER = 25;
 
 const cover = ({ grid, profile }, { position: { x, y } }) => profile.cunning >= 0.3 && grid.cover.has(key(x, y));
 
+/** Whether the ground is between two spaces, because someone has burrowed. */
+const isBelow = (one, two, feet) => (one.altitude < 0 || two.altitude < 0) && !(one.altitude < 0 && two.altitude < 0 && feet <= 5);
+
 /** Whether a use can reach a target from a space, and with Advantage or not. */
 function aimFrom(scene, use, target, space, threatened) {
   const feet = distance(scene.grid, space, target.x.space);
+  if (target.x !== scene.me && isBelow(space, target.x.space, feet)) return null;
   if (feet > use.reach && !(target.x === scene.me)) return null;
   if (target.does.roll !== 'attack') return 0;
   const ally = scene.friends.some((y) => y !== scene.me && !y.down && y.space && distance(scene.grid, y.space, target.x.space) <= 5);
@@ -251,6 +269,7 @@ function closer(scene, use, target, space, mode) {
 export function bestArea(scene, uses, space) {
   const { grid, me, standing, friends } = scene;
   const best = { main: null, bonus: null, free: null };
+  if (space.altitude < 0) return best;
   for (const use of uses) {
     const { area, range, everyone } = use.entry.does;
     if (!area || everyone) continue;
@@ -267,7 +286,7 @@ export function bestArea(scene, uses, space) {
       const { point } = spot;
       if (point && (point.x < 0 || point.y < 0 || distance(grid, space, { position: { x: Math.floor(point.x), y: Math.floor(point.y) }, size: 1 }) > range)) continue;
       const { squares } = placeArea(grid, area, space, spot);
-      const isIn = (at) => spaceSquares(at).some(({ x, y }) => squares.has(key(x, y)));
+      const isIn = (at) => !(at.altitude < 0) && spaceSquares(at).some(({ x, y }) => squares.has(key(x, y)));
       let value = 0;
       let caught = 0;
       const ids = [];

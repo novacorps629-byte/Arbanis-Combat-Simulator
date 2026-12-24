@@ -4285,7 +4285,7 @@
                 },
                 "altitude": {
                   "type": "integer",
-                  "minimum": 0,
+                  "minimum": -9007199254740991,
                   "maximum": 9007199254740991
                 }
               },
@@ -4531,7 +4531,7 @@
                   },
                   "altitude": {
                     "type": "integer",
-                    "minimum": 0,
+                    "minimum": -9007199254740991,
                     "maximum": 9007199254740991
                   },
                   "jump": {
@@ -4595,7 +4595,7 @@
             },
             "altitude": {
               "type": "integer",
-              "minimum": 0,
+              "minimum": -9007199254740991,
               "maximum": 9007199254740991
             }
           },
@@ -4983,7 +4983,8 @@
                 "walk",
                 "climb",
                 "fly",
-                "swim"
+                "swim",
+                "burrow"
               ]
             },
             "bonus_action": {
@@ -5911,7 +5912,7 @@
                         },
                         "altitude": {
                           "type": "integer",
-                          "minimum": 0,
+                          "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         }
                       },
@@ -6207,7 +6208,7 @@
                           },
                           "altitude": {
                             "type": "integer",
-                            "minimum": 0,
+                            "minimum": -9007199254740991,
                             "maximum": 9007199254740991
                           },
                           "jump": {
@@ -6627,7 +6628,8 @@
                       "enum": [
                         "climb",
                         "fly",
-                        "swim"
+                        "swim",
+                        "burrow"
                       ]
                     },
                     "additionalProperties": {
@@ -7359,7 +7361,7 @@
                 },
                 "altitude": {
                   "type": "integer",
-                  "minimum": 0,
+                  "minimum": -9007199254740991,
                   "maximum": 9007199254740991
                 }
               },

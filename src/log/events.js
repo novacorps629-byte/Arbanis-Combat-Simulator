@@ -233,7 +233,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
     because({ by, why }) {
       cause = why;
       // Coming down from the air is told before what it did.
-      const change = changes.find((x) => x.type === 'moved' && x.id === by && x.from.altitude);
+      const change = changes.find((x) => x.type === 'moved' && x.id === by && x.from.altitude > 0);
       if (change && !placed.has(by) && !(action.type === 'move' && by === actor)) {
         placed.add(by);
         add({ type: 'move', who: by, ...places(change), feet: 0, cause });
@@ -361,7 +361,7 @@ function causeOf(action, nameOf) {
   }
 }
 
-/** Where a move starts and ends, and how many feet up when either is in the air. */
+/** Where a move starts and ends, and how many feet up when either is in the air, or under the ground (below 0). */
 function places({ from, to }) {
   const inAir = from.altitude || to.altitude;
   return {

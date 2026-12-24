@@ -11,9 +11,13 @@ import { listing } from './names.js';
 
 /** Parts of an ability's entry that fights act on. */
 const WORKING = ['attack', 'save', 'casts', 'aura', 'save_advantage', 'attack_advantage', 'no_opportunity_attacks', 'absorbs', 'no_healing',
-  'advantage_aura', 'regeneration', 'fortitude', 'parry', 'redirect', 'uses', 'pack_tactics', 'once_per_round'];
+  'advantage_aura', 'regeneration', 'fortitude', 'parry', 'redirect', 'uses', 'pack_tactics', 'once_per_round',
+  // Moving, light, water and touch.
+  'light_weakness', 'running_water', 'stake', 'shares_space', 'flows', 'incorporeal', 'burrows_rock', 'web_walker', 'ice_walk', 'clings', 'light_drag', 'leap',
+  'entering', 'harmed_by_water', 'corrodes', 'barbed', 'berserk', 'averse_to', 'slowed_by', 'rough_ground', 'blurred', 'always_has', 'reactive', 'magic_proof', 'bound',
+  'adhesive', 'origin'];
 /** Text that changes nothing in a fight on these maps, or that is handled without data. */
-const NOTHING_LOST = /^(?:Amphibious|Limited Amphibiousness|Hold Breath|Water Breathing|Illumination|Mimicry|Legendary Resistance|Evasion|Beast of Burden|Compression|Treasure Sense|Sense Magic|Iron Scent|Ethereal Sight|Telepathic Bond|Probing Telepathy|Shark Telepathy|Shielded Mind|Divine Awareness|Speak with Beasts and Plants|Siege Monster|Soul Bag|Spirit Jar|Wishes|Troll Spawn|Training|Draconic Origin|Vampiric Connection|Forbiddance|Tunneler|Web Walker|Spider Climb|Ice Walk|Standing Leap|Running Leap|Jumper|Heart Sight|Inscrutable|.* Restoration)(?: \(.*)?$/;
+const NOTHING_LOST = /^(?:Amphibious|Limited Amphibiousness|Hold Breath|Water Breathing|Illumination|Mimicry|Legendary Resistance|Evasion|Beast of Burden|Compression|Treasure Sense|Sense Magic|Iron Scent|Ethereal Sight|Telepathic Bond|Probing Telepathy|Shark Telepathy|Shielded Mind|Divine Awareness|Speak with Beasts and Plants|Siege Monster|Soul Bag|Spirit Jar|Wishes|Troll Spawn|Training|Vampiric Connection|Forbiddance|Heart Sight|Inscrutable|.* Restoration)(?: \(.*)?$/;
 /** "The goblin takes the Disengage or Hide action.", which movement.js reads. */
 const QUICK_ACTION = /^The [\w -]+ takes the [\w, ]+ action\.$/;
 /** What an attack's text says after its damage. The goblins' extra damage is in the data. */

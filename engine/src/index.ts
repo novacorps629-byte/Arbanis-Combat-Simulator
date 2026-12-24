@@ -457,6 +457,8 @@ export {
   type TemplateValue,
   type TemplateVars,
 } from "./rules/templates";
+// Monsters' traits (our addition)
+export { depthOf, groundBetween, isBuried, sharesSpace, traitWith } from "./rules/traits";
 // Workflows
 export * as builder from "./services/builder";
 export {
@@ -490,6 +492,7 @@ export {
   type EncounterResult,
   encounterCombatant,
   extraAction,
+  feetApart,
   jumpLimit,
   type MapCover,
   mapCover,

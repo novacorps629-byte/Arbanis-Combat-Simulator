@@ -41,6 +41,16 @@ const SETTINGS = {
   'counterspell.knows': { value: 'unknown', isRight: (value) => ['unknown', 'known'].includes(value) },
   // Q47: whether Dispel Magic ends a spell on its target alone, or on everyone it is on.
   'dispel.ends': { value: 'target', isRight: (value) => ['target', 'everywhere'].includes(value) },
+  // Q51: whom a Shield Guardian is bound to: the first ally on its side wears the amulet, or nobody.
+  'guardian.amulet': { value: 'first_ally', isRight: (value) => ['first_ally', 'nobody'].includes(value) },
+  // Q52: whether a Mimic starts as the 'object' it looks like, so that whoever touches it sticks.
+  'mimic.form': { value: 'object', isRight: (value) => ['object', 'own_form'].includes(value) },
+  // Q53: whether a 'melee_hit' with a Piercing weapon goes through an Incapacitated vampire's heart.
+  'vampire.stake': { value: 'melee_hit', isRight: (value) => ['melee_hit', 'never'].includes(value) },
+  // Q48: a Swarm of Insects climbs or flies, "GM's choice" (page 361).
+  'insects.speed': { value: 'climb', isRight: (value) => ['climb', 'fly'].includes(value) },
+  // The Half-Dragon's Draconic Origin, "GM's choice" (page 297): what its data says, or another type.
+  'halfDragon.origin': { value: 'as_written', isRight: (value) => ['as_written', 'acid', 'cold', 'fire', 'lightning', 'poison'].includes(value) },
   // D38: whether the tactics can tell roughly how dangerous an enemy is by looking at it.
   'tactics.looks': { value: 'rough', isRight: (value) => ['rough', 'nothing'].includes(value) },
   // D9: a run of at most this many fights looks ahead, and a larger one uses the fast tactics.

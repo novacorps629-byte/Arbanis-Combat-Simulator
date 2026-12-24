@@ -298,6 +298,21 @@ export function abilitiesOf(state, who, listed, idOf) {
   );
 }
 
+/** What its traits make of places, for whoever has any: the damage it takes, and the damage it does. */
+function traitPart(state, c) {
+  const def = c.monster === null ? null : monsterOf(state, c);
+  const has = (field) => engine.traitWith(def, field)?.[field];
+  const minds = {
+    light: has('light_weakness'),
+    runningWater: has('running_water'),
+    water: has('harmed_by_water') && average(has('harmed_by_water').dice).dice,
+    inside: has('incorporeal') && average(has('incorporeal').dice).dice,
+    burns: has('entering') && average(has('entering').dice).dice,
+  };
+  const known = Object.fromEntries(Object.entries(minds).filter(([, value]) => value));
+  return Object.keys(known).length ? { minds: known } : {};
+}
+
 /** The parts of a creature that only its own side knows. */
 export function ownPart(state, id) {
   const view = viewOf(state, id);
@@ -318,6 +333,7 @@ export function ownPart(state, id) {
     packTactics: traits.some((trait) => trait.pack_tactics),
     // The Berserker's Bloodied Frenzy and the like.
     attackAdvantage: traits.find((trait) => trait.attack_advantage)?.attack_advantage ?? null,
+    ...traitPart(state, c),
     immunities: [...view.defenses.immunities],
     // The witch whose curses it hunts, as Crann does with Ill-Wishing.
     huntsFor: view.attacks.some((line) => line.hunts_cursed) ? c.summon?.by ?? null : null,

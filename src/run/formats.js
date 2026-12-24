@@ -141,6 +141,15 @@ const mapFormat = group(
       difficult: listOf(square),
       // Deep enough to swim in (page 189).
       water: listOf(square),
+      // The part of the water that flows, such as a river: a vampire can't bear it (page 334).
+      running: listOf(square),
+      // Difficult Terrain (page 181), except for those with Ice Walk.
+      ice: listOf(square),
+      // Lit by the sun, when only part of the map is. It counts as Bright Light.
+      sunlight: listOf(square),
+      // Solid rock, which most burrowers can't dig through (page 178). A wall can be marked too:
+      // then it's natural rock, and those who burrow through rock can pass under it.
+      rock: listOf(square),
       raised: table(square, number({ min: 1, max: 1000 })),
       obscured: table(square, oneOf('light', 'heavy')),
       cover: table(square, oneOf('half', 'three-quarters', 'total')),
@@ -149,6 +158,10 @@ const mapFormat = group(
     walls: listOf(group({ ...line, blocks: listOf(oneOf('move', 'sight'), { min: 1 }) }, { tall: yesNo })),
     doors: listOf(group({ ...line, state: oneOf('open', 'closed') })),
     lights: listOf(group({ at: point, bright: feet, dim: feet })),
+    // The whole map is in sunlight.
+    sunlight: yesNo,
+    // What the ground of the whole map is made of. Left out, it's earth.
+    floor: oneOf('earth', 'rock'),
     picture: group({
       file: simple(
         (v) => typeof v === 'string' && PICTURE.test(v),
@@ -175,7 +188,10 @@ export function checkMap(map) {
         problems.push(`${name} in "${kind}" is off the map, which is ${width} by ${height} squares.`);
       }
       if (names.indexOf(name) !== i) problems.push(`${name} is listed twice in "${kind}".`);
-      if (kind !== 'wall' && squares.wall?.includes(name)) {
+      if (kind === 'running' && !squares.water?.includes(name)) {
+        problems.push(`${name} is in "running" but not in "water". List it in both.`);
+      }
+      if (!['wall', 'rock'].includes(kind) && squares.wall?.includes(name)) {
         problems.push(`${name} is both a wall and in "${kind}". Nobody can be inside a wall.`);
       }
     });

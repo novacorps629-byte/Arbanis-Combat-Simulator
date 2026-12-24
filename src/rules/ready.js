@@ -208,7 +208,7 @@ function choices(state, who, moment) {
   if (action.type === 'move') {
     // The way to a place that goes through danger isn't offered when a safe one is.
     return moveOptions(state, me, null, { apart: true }).filter(({ id }) => !id.endsWith(':short')).map(({ to, altitude, feet, label, provokes, crosses: areas, action: { path } }) => ({
-      id: altitude ? `${to}:${altitude}-up` : to, label: `Readied: ${label}`, to, feet, path,
+      id: altitude < 0 ? `${to}:under` : altitude ? `${to}:${altitude}-up` : to, label: `Readied: ${label}`, to, feet, path,
       ...(altitude ? { altitude } : {}), ...(provokes ? { provokes } : {}), ...(areas ? { crosses: areas } : {}),
     }));
   }

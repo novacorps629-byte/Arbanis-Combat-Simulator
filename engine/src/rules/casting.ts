@@ -542,7 +542,9 @@ export function castSpell(
           rng,
         );
       }
-      const lands = () => roll.d20 === 20 || (!critical_miss && total >= target.armor_class);
+      // Greater Magic Resistance: "the attack rolls of spells automatically miss it" (our addition).
+      const lands = () =>
+        !target.magic_proof && (roll.d20 === 20 || (!critical_miss && total >= target.armor_class));
       let hit = lands();
       let { critical_on_hit } = effective;
       const instead = hit ? redirect?.(index, total) : null;
@@ -570,7 +572,7 @@ export function castSpell(
         target = { ...target, armor_class: target.armor_class + parry.bonus };
         hit = lands();
       }
-      const critical_hit = roll.d20 === 20 || (hit && critical_on_hit);
+      const critical_hit = (roll.d20 === 20 && !target.magic_proof) || (hit && critical_on_hit);
       const { reasons, reason_messages } = effective;
       const attack = {
         ...{ roll, total, hit, critical_hit, critical_miss },
@@ -837,7 +839,9 @@ function resolveSave(
     if (metamagic.willing?.has(i)) return null;
     // Careful Spell: "A chosen creature automatically succeeds on its saving throw".
     const automatic =
-      metamagic.succeed?.get(i) ?? (metamagic.careful?.includes(i) ? "Careful Spell" : null);
+      metamagic.succeed?.get(i) ??
+      (metamagic.careful?.includes(i) ? "Careful Spell" : null) ??
+      (metamagic.magic ? (t.magic_proof ?? null) : null);
     if (automatic) {
       const result: SaveResult = {
         name: t.name,
@@ -890,7 +894,8 @@ function resolveSave(
       !target.conditions.includes("incapacitated");
     if (save.success) instances = effect.on_success === "half" || potent ? half() : [];
     // "it takes no damage if it would normally take half damage on a successful save"
-    if (save.automatic_success) instances = [];
+    // Greater Magic Resistance only succeeds.
+    if (save.automatic_success && save.automatic_success !== target.magic_proof) instances = [];
     if (evasion) instances = save.success ? [] : half();
     const conditions = save.success ? [] : [...effect.conditions];
     return targetResult(i, target, { save, instances, conditions });

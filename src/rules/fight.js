@@ -18,7 +18,7 @@ import { createGrid, key, parseSquare, segmentsMeet, spaceForSize, squareName } 
 import { createStreams, rollDie } from '../core/rng.js';
 import { credit, describeAction } from '../log/events.js';
 import { abilitiesOf, cursersOf, effectOf, isReckless, kindOf, looksOf, ownPart } from './effects.js';
-import { isCharmedBy, isHiddenFrom } from './senses.js';
+import { isCharmedBy, isHiddenFrom, preyOf } from './senses.js';
 import { addTask, answer, ask, carryOn, doNext, lookAfter, question, wouldAsk } from './moments.js';
 import { addFeature, addMore, attackChoices, castWays, featureRefusal, cubesBeside, forcePoints, isHelpful } from './more-options.js';
 import { addBatters, addLifts, offerSpell } from './spell-options.js';
@@ -324,6 +324,11 @@ export const context = (state, rng) => ({
     fear: state.settings['frightened.sight'],
     blindsight: state.settings['blindsight.blinded'],
     dash: state.settings['dash.special'],
+    ...(state.settings['halfDragon.origin'] === 'as_written' ? {} : { origin: state.settings['halfDragon.origin'] }),
+    insects: state.settings['insects.speed'],
+    amulet: state.settings['guardian.amulet'],
+    mimic: state.settings['mimic.form'],
+    stake: state.settings['vampire.stake'],
   },
   empty_handed: state.dropped ?? [],
   ...(rng ? { rng } : {}),
@@ -551,7 +556,10 @@ export function targetRefusal(state, who, action) {
     if ((harms || (action.type === 'feature' && target.side !== me.side)) && isCharmedBy(state, who, id)) {
       return `${target.name} has charmed ${me.name}.`;
     }
-    if (target.side === me.side) {
+    const prey = attacks ? preyOf(state, who) : null;
+    if (prey) {
+      if (!prey.includes(id)) return `${me.name} is berserk, and attacks the nearest creature it can see.`;
+    } else if (target.side === me.side) {
       if (attacks) return `${target.name} is on ${me.name}'s side.`;
     } else if (isDown(state, target) && !state.settings.attackDowned && !state.ruthless.includes(who)) {
       // D15: only ruthless enemies attack someone who is down. An area can still catch them.
@@ -720,11 +728,12 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
       return x.side === me.side || !isHiddenFrom(state, who, id);
     };
     const enemies = (ids) => ids.filter((id) => memberOf(state, id).side !== me.side && canAimAt(id));
+    const prey = preyOf(state, who);
 
     const twoHanded = new Set(viewOf(state, who).attacks.filter((line) => line.two_handed_damage_parts).map((line) => line.name));
     for (const { action, cost, targets } of payable(listed.attacks)) {
       const how = action.thrown ? `${action.attack} (thrown)` : action.attack;
-      for (const target of enemies(targets?.ids ?? [])) {
+      for (const target of prey ? (targets?.ids ?? []).filter((id) => prey.includes(id)) : enemies(targets?.ids ?? [])) {
         const { choose, usual } = attackChoices(state, me, action);
         add({ kind: 'attack', cost, label: `${how} at ${name(target)}`, target, ...choose, action: { ...action, ...usual, target } });
         // A Versatile weapon does more damage in two hands, which leaves none for a Shield (page 90).
@@ -769,10 +778,10 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     for (const entry of payable(listed.spells)) addAimed(entry, 'spell');
     for (const entry of payable(listed.save_actions)) addAimed(entry, 'ability');
 
-    /** A Dash with a Climb, Fly or Swim Speed, when that is more than its Speed (page 179). */
+    /** A Dash with a Climb, Fly, Swim or Burrow Speed, when that is more than its Speed (page 179). */
     function addDashes(how, cost, label) {
       const { budgets } = engine.moverOf(state.encounter, context(state), me, { extra: 0 });
-      for (const speed of ['climb', 'fly', 'swim']) {
+      for (const speed of ['climb', 'fly', 'swim', 'burrow']) {
         if (budgets[speed] <= budgets.walk) continue;
         add({ kind: 'action', cost, label: `Dash with its ${capital(speed)} Speed${label}`, action: { type: 'dash', id: who, speed, ...how } });
       }
@@ -1090,6 +1099,7 @@ export function observe(state, side) {
       conditions: [...view.conditions],
       concentrating: c.monster === null ? state.characters[c.character].state.concentration : c.concentration,
       reactionUsed: c.used.reaction,
+      ...(c.berserk ? { berserk: preyOf(state, c.id) ?? [] } : {}),
     };
     if (c.side === side) {
       return { ...shared, own: true, hp: view.hp, max: view.max_hp, temporary: view.temp_hp, ac: view.armor_class, hurtBy: state.hurtBy[c.id] ?? null, ...ownPart(state, c.id) };

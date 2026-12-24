@@ -8,7 +8,8 @@
 // Everything here comes from observe(): enemies are judged by their looks and by what has
 // happened to them so far, never by their real numbers.
 
-import { createGrid, distance, key, parseSquare, spaceSquares, stepBlocked, stepCost } from '../core/grid.js';
+import { createGrid, distance, groundIn, key, parseSquare, spaceSquares, stepBlocked, stepCost } from '../core/grid.js';
+import { lightAt } from '../core/sight.js';
 import { CONDITIONS } from './profile.js';
 
 /** How many more turns a creature that is up is expected to have. */
@@ -60,12 +61,16 @@ function gridOf({ map, doors, clouds, settings }) {
 }
 
 /** Everything the choice depends on, from what the side can see. */
-export function lookAt(view, who, profile) {
+export function lookAt(view, who, given) {
+  const prey = view.creatures.find(({ id }) => id === who).berserk;
+  // Berserk: whoever is nearest is an enemy, there are no friends, and nothing else matters.
+  const profile = !prey ? given
+    : { ...given, aggression: 1, teamwork: 0, priorities: { ...given.priorities, survive: 0 }, retreat: { ...given.retreat, whenHpBelow: 0, whenLeaderFalls: false } };
   const grid = gridOf(view.ground);
   const { cunning } = profile;
   const mine = view.creatures.find(({ id }) => id === who);
   const creatures = view.creatures.filter(({ id, dead }) => !dead || id === who).map((x) => {
-    const friend = x.side === mine.side;
+    const friend = prey?.length ? !prey.includes(x.id) : x.side === mine.side;
     const at = x.at === null ? null : parseSquare(x.at);
     const space = at && { position: at, size: x.size, altitude: x.altitude ?? 0 };
     const known = x.own
@@ -76,7 +81,7 @@ export function lookAt(view, who, profile) {
   const me = creatures.find(({ id }) => id === who);
   for (const x of creatures) if (x.space) x.near = distance(grid, me.space, x.space);
   const foes = creatures.filter((x) => !x.friend && x.space);
-  const friends = creatures.filter((x) => x.friend);
+  const friends = creatures.filter((x) => x.friend && (!prey?.length || x === me));
   // Friends who died, for a spell that brings them back.
   const fallen = view.creatures.filter((x) => x.dead && x.own && x.id !== who && x.at).map((x) => {
     const space = { position: parseSquare(x.at), size: x.size, altitude: 0 };
@@ -377,17 +382,40 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
 
 /** The damage a creature can expect in a round when it stands in a space. */
 export function dangerAt(scene, who, space) {
+  // Nobody gets at someone who has burrowed.
+  if (space.altitude < 0) return 0;
   let sum = 0;
   for (const x of scene.standing) {
     if (has(x, 'paralyzed', 'stunned', 'unconscious', 'incapacitated', 'petrified')) continue;
     const feet = distance(scene.grid, space, x.space);
     // Next to it, a walk away from it, or only in range of a bow or a spell.
     const reached = feet <= 5 ? 1 : feet <= 35 ? 0.75 : feet <= 65 ? 0.45 : 0.3;
-    sum += x.power * reached;
+    // Up in the air it is out of reach of whoever stands on the ground, and has only that to fear
+    // that flies too or shoots.
+    const above = space.altitude >= 10 && !(x.altitude > 0) && feet > 5 && feet <= 35;
+    sum += x.power * (above ? 0.45 : reached);
   }
   // They won't all go for the same one.
   const others = scene.friends.filter((y) => !y.down && y.space).length;
   return (sum * 1.5) / (0.5 + others);
+}
+
+/** What its own traits make of a space: the damage it will take there, and that its rolls suffer. */
+export function groundHarm(scene, space) {
+  const { me, grid } = scene;
+  if (!me.minds) return 0;
+  const { light, runningWater, water, inside } = me.minds;
+  const under = space.altitude < 0;
+  const ground = groundIn(grid, { ...space.position, altitude: space.altitude }, space.size);
+  let damage = 0;
+  if (runningWater && ground.running) damage += runningWater;
+  if (water && ground.water) damage += water;
+  if (inside && ground.inside) damage += inside;
+  let sum = damage ? harm(scene, damage) : 0;
+  const lit = light && !under && (light.light === 'sunlight' ? ground.sunlit : spaceSquares(space).some(({ x, y }) => lightAt(grid, x, y) === 'bright'));
+  // Attacks with Disadvantage do about a third less.
+  if (lit) sum += 0.3 * worth({ power: Math.max(me.power, 4) }) / TURNS + (light.damage ? harm(scene, light.damage) + 0.02 * light.damage : 0);
+  return sum + 0.02 * damage;
 }
 
 /** How little a creature minds danger. Someone fearless minds none at all. */

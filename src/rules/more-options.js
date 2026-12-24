@@ -76,6 +76,20 @@ export function forcePoints(state, target, from) {
   return points.sort((a, b) => feet(a) - feet(b));
 }
 
+/** Where a Cube, `side` squares wide, starts from a creature and covers a square (Thunderwave), the most centred first. */
+export function cubesBeside(state, me, side, at) {
+  const { position, size } = spaceOf(state, me.id);
+  const points = [];
+  for (let x = at.x - side + 1; x <= at.x; x++) {
+    for (let y = at.y - side + 1; y <= at.y; y++) {
+      const gap = Math.max(position.x - (x + side), x - (position.x + size), position.y - (y + side), y - (position.y + size));
+      if (gap === 0) points.push({ x, y });
+    }
+  }
+  const off = ({ x, y }) => Math.hypot(x + (side - size) / 2 - position.x, y + (side - size) / 2 - position.y);
+  return points.sort((a, b) => off(a) - off(b)).map((point) => ({ point }));
+}
+
 /**
  * The options of one of the engine's feature entries: who it can be used on, and what has to be
  * chosen with it. `add` returns whether the option was allowed.

@@ -32,7 +32,7 @@
 import { around, engineCheck, isDead, isDown, goesWith, memberOf, plain, targetRefusal, viewOf } from './fight.js';
 import { carriesShield } from './hands.js';
 import { addReaction, addTask, ask, doNext, wouldAsk } from './moments.js';
-import { castWays, isHelpful } from './more-options.js';
+import { castWays, cubesBeside, isHelpful } from './more-options.js';
 import { crosses, feetBetween, moveOptions, spaceOf, startMove, withPlace } from './movement.js';
 import { canReact, canSee } from './senses.js';
 
@@ -181,6 +181,7 @@ function waysAt(state, who, action, target) {
   const near = feetBetween(state, spaceOf(state, who), spaceOf(state, target)) <= line.area.size;
   const places = [
     ...(line.area.shape === 'cube' ? [] : [{ point: { x: x + 0.5, y: y + 0.5 } }]),
+    ...(line.area.shape === 'cube' && around(state).catalog.spells[action.spell]?.range === 'Self' ? cubesBeside(state, memberOf(state, who), line.area.size / 5, { x, y }) : []),
     { point: { x, y } },
     ...(near ? [{ toward: { x, y } }, {}] : []),
   ];

@@ -176,6 +176,18 @@ These are in `src/models/content.ts`, `src/models/state.ts`, `src/models/encount
 
 Both are in `src/services/encounter.ts`.
 
+### Corrections to the stage 1 spells (2026-12-24)
+
+Found by comparing the spells with the SRD PDF. `test/rules/spells-srd.rules.js`, outside the engine, has a test for each.
+
+- `pushes` in a spell's mechanics moves whoever fails the save straight away from the caster (Thunderwave).
+- An area can have a `height`, for a Cylinder (Moonbeam: 40 feet). Our own grid uses it; the engine's has no height.
+- `save.grounded` also counts while an area lasts, so Grease leaves creatures in the air alone until they land in it.
+- Faerie Fire gives Advantage only to an attacker who can see the creature.
+- Spare the Dying is listed for targets within its doubled range. Before, only casting it knew the range.
+
+These are in `src/models/content.ts`, `src/models/encounter.ts`, `src/services/encounter.ts` and `src/services/options.ts`, and `schemas/` is regenerated with `npm run content`.
+
 ### Ready, Reactions to a damage roll, special Speeds, jumping and dragging (P19, 2026-12-24)
 
 - **Ready.** A readied action can wait without a target, and can be an action with a save. `release` takes `with`: the target, the targets, the area or the word, chosen when the trigger comes. A readied action with a save spends the Reaction, as an attack does. Holding a spell that needs no Concentration of its own ends when it is let go. A move with `apart` is a readied one: it has the creature's whole Speed, apart from what it moved on its turn. A `release` that is `onward` is one attack of a readied Multiattack: the Reaction is spent with the first, and `with` can name another `attack` for the next. When to ask, and about which trigger, is for our `src/rules/ready.js`.
@@ -190,7 +202,9 @@ The code is in `src/services/encounter.ts`, `src/rules/damage.ts`, `src/rules/sh
 ## Problems found in the engine, not fixed
 
 - Shield isn't offered against Magic Missile. No enemy in stage 1 casts it.
-- Thunderwave's push is only text. Spells with `lasts` work only on characters, not on monsters.
+- Misty Step and Feather Fall are only text. They are in the comparison Wizard's spellbook, but not prepared.
+- Only Moonbeam has the `height` of its Cylinder. The other spells with a Cylinder still have no top.
+- Spells with `lasts` work only on characters, not on monsters.
 - Heroic Inspiration isn't offered for a Death Saving Throw, a check or a damage roll.
 - Arrows and other ammunition aren't counted down. The engine doesn't enforce the Loading rule or changing weapons between attacks. Our `src/rules/hands.js` does, for characters.
 - Magic Weapon on one of several identical weapons, such as Javelins, counts for all of them.

@@ -1486,6 +1486,7 @@ function run(
     !!x.position &&
     !outOfFight(ctx, x) &&
     !(z.area.shape === "emanation" && !z.point && x.id === z.by) &&
+    !(z.save?.grounded && x.altitude > 0) &&
     inArea(squares, gridSpace(ctx, x));
   /** The positioned creatures in a zone. */
   const inZone = (z: Zone): string[] => {
@@ -2403,13 +2404,8 @@ function run(
         );
       }
     }
-    const range = spellTargetRange(spell);
-    if (range === null) return;
-    // Spare the Dying: "The range doubles when you reach levels 5 …, 11 …, and 17".
-    const doubled = spell.mechanics?.range_doubles
-      ? 2 ** (cantripTier(encounterCombatant(e, c.id, ctx).level) - 1)
-      : 1;
-    const limit = range * doubled;
+    const limit = spellTargetRange(spell, encounterCombatant(e, c.id, ctx).level);
+    if (limit === null) return;
     for (const t of targets) {
       const d = checkedFeet(c, t);
       if (d !== null && d > limit) {
@@ -2587,8 +2583,8 @@ function run(
       const why = message("reason.trait", { name: c.name, trait: attackName });
       modes.push(modeReason("advantage", why));
     }
-    // Faerie Fire: Advantage on every attack roll against t.
-    for (const m of e.marks.filter((x) => x.on === t.id && x.kind === "outlined")) {
+    // Faerie Fire: Advantage on every attack roll against t, "if the attacker can see it".
+    for (const m of outlinesSeen(c, t)) {
       modes.push(modeReason("advantage", outlinedReason(m)));
     }
     modes.push(...guardModes(c, t));
@@ -3355,7 +3351,7 @@ function run(
         out.push(modeReason("advantage", markReason(mark)));
       }
       out.push(...traitModes(c, t, allyNextTo(c, t), spell.mechanics?.attack === "melee"));
-      for (const m of e.marks.filter((x) => x.on === t.id && x.kind === "outlined")) {
+      for (const m of outlinesSeen(c, t)) {
         out.push(modeReason("advantage", outlinedReason(m)));
       }
       return out;
@@ -3818,7 +3814,7 @@ function run(
   };
   /**
    * What our own additions to a spell's mechanics do: Magic Weapon, Lesser Restoration, Spare the
-   * Dying, Goodberry, Thorn Whip and Command.
+   * Dying, Goodberry, Thorn Whip, Thunderwave and Command.
    */
   const ownEffects = (
     c: EncounterCombatant,
@@ -3835,6 +3831,16 @@ function run(
       play(c, { type: "add_item", item, qty });
       const name = lookup(ctx.catalog.gear, item)?.name ?? item;
       notes.push(message("spell.creates", { name: c.name, qty, item: name }));
+    }
+    if (m.pushes) {
+      const pushed = r.targets
+        .filter((hit) => hit.save && !hit.save.success)
+        .map((hit) => targets[hit.target] as EncounterCombatant)
+        .filter((t) => !outOfFight(ctx, t));
+      // The farthest first, so that nobody is in the way of someone pushed along with them.
+      const feet = new Map(pushed.map((t) => [t.id, feetBetween(c, t) ?? 0]));
+      pushed.sort((a, b) => (feet.get(b.id) ?? 0) - (feet.get(a.id) ?? 0));
+      for (const t of pushed) displace(t, c, m.pushes);
     }
     for (const hit of r.targets) {
       const t = targets[hit.target] as EncounterCombatant;
@@ -4229,6 +4235,8 @@ function run(
     const by = e.combatants.find((x) => x.id === mark.by)?.name ?? mark.by;
     return message("reason.mark", { label: mark.label, name: by, target: find(mark.on).name });
   };
+  const outlinesSeen = (c: EncounterCombatant, t: EncounterCombatant): SpellMark[] =>
+    canSee(e, ctx, c, t) ? e.marks.filter((m) => m.on === t.id && m.kind === "outlined") : [];
   const outlinedReason = (mark: SpellMark): Message =>
     message("reason.outlined", { label: mark.label, target: find(mark.on).name });
   const helpReason = (by: string, t: EncounterCombatant): Message =>
@@ -6730,8 +6738,12 @@ export function spellRangeFeet(spell: SpellDef): number | null {
 }
 
 /** How far a spell's target can be: its range in feet, 5 for Touch, else `null` (unchecked). */
-export function spellTargetRange(spell: SpellDef): number | null {
-  return spell.range === "Touch" ? 5 : spellRangeFeet(spell);
+export function spellTargetRange(spell: SpellDef, level: number): number | null {
+  const range = spell.range === "Touch" ? 5 : spellRangeFeet(spell);
+  // Spare the Dying: "The range doubles when you reach levels 5 …, 11 …, and 17".
+  return range !== null && spell.mechanics?.range_doubles
+    ? range * 2 ** (cantripTier(level) - 1)
+    : range;
 }
 
 /** Feet between two positioned combatants (nearest squares of their spaces), else `null`. */

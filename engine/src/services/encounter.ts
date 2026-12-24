@@ -2156,6 +2156,7 @@ function run(
       | "escape_by_others"
       | "turn_damage"
       | "ends_when_free"
+      | "range"
       | "level"
       | "suspended"
     >,
@@ -2800,8 +2801,9 @@ function run(
       const at = t.position as GridPoint;
       const to: AirPoint = { x: start.x + along(dx), y: start.y + along(dy), altitude: t.altitude };
       const terrain = terrainOf(e, ctx, t, t.altitude);
-      if (stepBlocked(terrain, at, to, size) || spaceTaken(t, to)) break;
-      if (ctx.grid?.pushBlocked?.({ ...at, altitude: t.altitude }, to, size)) break;
+      const here: AirPoint = { ...at, altitude: t.altitude };
+      if (stepBlocked(terrain, here, to, size) || spaceTaken(t, to)) break;
+      if (ctx.grid?.pushBlocked?.(here, to, size, way)) break;
       const drop = t.altitude ? 0 : (ctx.grid?.drop?.(at, to, size) ?? 0);
       putAt(t, to);
       moved += 5;
@@ -2896,6 +2898,9 @@ function run(
     notes.push(message("move.lands_badly", { name: c.name }));
     applyTo(c, [{ type: "add_condition", condition: "prone" }]);
   };
+  /** How far apart the two can be before a grapple ends (SRD "Grappling", p. 182). */
+  const grappleRange = (hold: EncounterEffect | undefined, by: EncounterCombatant): number =>
+    hold?.range ?? Math.max(5, meleeReach(ctx, e, by) ?? 5);
   /**
    * SRD "Grappled" (p. 182): "The grappler can drag or carry you when it moves". `x` keeps its place
    * beside `c`, which has just stepped there from `left`; else it comes into the space `c` left, or
@@ -2912,7 +2917,10 @@ function run(
     );
     const ground = terrainOf(e, ctx, x, altitude);
     const start = { ...at, altitude };
-    const reach = Math.max(5, meleeReach(ctx, e, c) ?? 5);
+    const hold = e.effects.find(
+      (h) => h.condition === "grappled" && h.target === x.id && h.source === c.id,
+    );
+    const reach = grappleRange(hold, c);
     const fits = (p: GridPoint) => {
       const next = { ...p, altitude };
       const stays = p.x === at.x && p.y === at.y;
@@ -4799,6 +4807,8 @@ function run(
     );
     // "you make … or you cast a spell with a Verbal component": no longer hidden.
     if (/\bV\b/.test(spell.components)) unhide(c, message("why.cast_spell", { spell: spell.name }));
+    // "you make an attack roll" ends it too, without a word spoken (Ice Knife).
+    else if (r.targets.some((hit) => hit.attack)) unhide(c, message("why.attack_roll"));
     const struck = new Set<string>();
     for (const hit of r.targets) {
       const t = targets[hit.target] as EncounterCombatant;
@@ -5760,7 +5770,7 @@ function run(
       const by = e.combatants.find((x) => x.id === hold.source);
       const held = e.combatants.find((x) => x.id === hold.target);
       const apart = by && held ? feetApart(ctx, by, held) : null;
-      if (by && apart !== null && apart > Math.max(5, meleeReach(ctx, e, by) ?? 5)) {
+      if (by && apart !== null && apart > grappleRange(hold, by)) {
         endEffect(hold, message("why.out_of_reach"));
       }
     }
@@ -6212,6 +6222,7 @@ function run(
       };
       const wasIn = new Map([...reachOf].map(([x, reach]) => [x, inReach(x, reach)]));
       const leftReach: EncounterCombatant[] = [];
+      const crawls = conditionsOf(ctx, c).has("prone");
       let zonesBefore = zoneOccupants();
       const zoneSteps = new Map<string, number>();
       const dragSteps = new Map(dragged.map((x) => [x, new Map<string, number>()]));
@@ -6260,8 +6271,10 @@ function run(
         }
         zoneEntries(zonesBefore);
         zonesBefore = zoneOccupants();
-        // Held on the way (Web) or out of the fight: it stops there.
-        if (i < path.length - 1 && (outOfFight(ctx, c) || !canMove(ctx, c, e))) {
+        // Held on the way (Web), out of the fight, or knocked Prone (Grease), so that it could only
+        // crawl on or get up (p. 186): it stops there, with the movement it has left.
+        const fell = !crawls && conditionsOf(ctx, c).has("prone");
+        if (i < path.length - 1 && (fell || outOfFight(ctx, c) || !canMove(ctx, c, e))) {
           notes.push(message("move.stops", { name: c.name, x: square.x, y: square.y }));
           break;
         }
@@ -6370,7 +6383,13 @@ function run(
       takeAction(c, "Dash", action.bonus_action);
       // "If you have a special speed … you can use that speed instead of your Speed".
       const speed = speedOf(ctx, c, e, action.speed);
-      c.extra_movement += speed;
+      const kind = action.speed ?? "walk";
+      if (settings.dash === "own" && kind !== "walk") {
+        const plain = Math.min(speed, speedOf(ctx, c, e));
+        c.extra_movement += plain;
+        const more = (c.extra_special?.[kind] ?? 0) + speed - plain;
+        c.extra_special = { ...c.extra_special, [kind]: more };
+      } else c.extra_movement += speed;
       notes.push(
         message("action.dash", {
           name: c.name,
@@ -6486,6 +6505,7 @@ function run(
           concentration: false,
           ends: null,
           escape_dc: dc,
+          range: 5, // "a target within 5 feet of you", whatever weapon it holds
         });
         if (conditionsOf(ctx, t).has("grappled")) {
           notes.push(message("unarmed.grappled", { target: t.name, name: c.name, dc }));
@@ -6858,9 +6878,13 @@ function run(
       if (c.hidden !== null) fail(message("refusal.already_hidden", { name: c.name }));
       // "behind Three-Quarters Cover or Total Cover … out of any enemy's line of sight"
       if (c.position && !action.obscured) {
-        for (const x of e.combatants) {
-          if (x.id === c.id || x.defeated || outOfFight(ctx, x) || alliesOf(e, x.id, c)) continue;
-          if (!x.position || conditionsOf(ctx, x).has("incapacitated")) continue;
+        const enemies = e.combatants.filter(
+          (x) => x.position && !x.defeated && !outOfFight(ctx, x) && !alliesOf(e, x.id, c),
+        );
+        // Whoever is Paralyzed or Stunned still sees. Someone Unconscious doesn't, but with nobody
+        // else about it still takes cover from them, or Heavily Obscured ground, to hide (p. 183).
+        const awake = enemies.filter((x) => !conditionsOf(ctx, x).has("unconscious"));
+        for (const x of awake.length ? awake : enemies) {
           const cover = coverBetween(e, ctx, x, c).degree;
           if (cover !== "three_quarters" && cover !== "total" && seesSpace(e, ctx, x, c)) {
             fail(message("refusal.see_hiding_needs_three", { other: x.name, name: c.name }));
@@ -8359,6 +8383,7 @@ function resetTurn(c: EncounterCombatant): void {
   c.used = { action: false, bonus_action: false, reaction: false };
   c.moved = 0;
   c.extra_movement = 0;
+  delete c.extra_special;
   delete c.leap;
   delete c.attacked;
   delete c.extra_used;
@@ -8946,6 +8971,7 @@ export function spaceTakenBy(
     (x) =>
       x.id !== c.id &&
       !x.defeated &&
+      !outOfFight(ctx, x) &&
       x.position &&
       gridDistance(to, size, x.position, spaceOf(ctx, x)) === 0 &&
       sameHeight(to.altitude ?? 0, size, x.altitude, spaceOf(ctx, x)),
@@ -9086,7 +9112,7 @@ export function moverOf(
   ctx: EncounterContext,
   c: EncounterCombatant,
   {
-    extra = c.extra_movement,
+    extra,
     drags = [],
   }: { extra?: number /** Ids of creatures it takes along. */; drags?: readonly string[] } = {},
 ): {
@@ -9098,7 +9124,9 @@ export function moverOf(
   const size = spaceOf(ctx, c);
   const budget = (kind: SpeedKind) => {
     const speed = speedOf(ctx, c, e, kind);
-    return speed > 0 ? speed + extra : 0;
+    if (speed <= 0) return 0;
+    if (extra !== undefined) return speed + extra;
+    return speed + c.extra_movement + (kind === "walk" ? 0 : (c.extra_special?.[kind] ?? 0));
   };
   const prone = conditionsOf(ctx, c).has("prone");
   // "Your only movement options are to crawl" or to stand up.

@@ -27,7 +27,14 @@ import { autocomplete, catalog, classBuild, fighterBuild, levelUpIn } from "./he
 const dir = join(import.meta.dirname, "..", "schemas");
 const ajv = new Ajv2020({ allErrors: true, strict: false });
 const load = (name: string) => JSON.parse(readFileSync(join(dir, name), "utf-8"));
-const validator = (name: string) => ajv.compile(load(name));
+// Compiled once each: the schema of the encounter's actions alone takes a quarter of a second, and
+// a test that checks a dozen actions ran out of time on a slow computer.
+const compiled = new Map<string, ReturnType<typeof ajv.compile>>();
+const validator = (name: string) => {
+  const validate = compiled.get(name) ?? ajv.compile(load(name));
+  compiled.set(name, validate);
+  return validate;
+};
 /** The document as it would be saved: plain JSON. */
 const json = (x: unknown) => JSON.parse(JSON.stringify(x));
 const errors = (name: string, doc: unknown) => {

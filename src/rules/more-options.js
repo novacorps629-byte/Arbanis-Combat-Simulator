@@ -10,6 +10,7 @@ import { key, spaceSquares } from '../core/grid.js';
 import { effectOf } from './effects.js';
 import { around, context, isDead, memberOf, viewOf } from './fight.js';
 import { feetBetween, spaceOf } from './movement.js';
+import { isHiddenFrom } from './senses.js';
 
 /** Making Death Saving Throws: at 0 Hit Points, not dead and not Stable. */
 const isDying = (state, { character }) => {
@@ -25,7 +26,7 @@ const sheetOf = (state, { character }) => {
   return engine.computePlaySheet(build, now, around(state).catalog);
 };
 const others = (state, me, { ally }) =>
-  state.encounter.combatants.filter((x) => (x.side === me.side) === ally && x.id !== me.id && !isDead(state, x) && x.position && (ally || x.hidden === null));
+  state.encounter.combatants.filter((x) => (x.side === me.side) === ally && x.id !== me.id && !isDead(state, x) && x.position && (ally || !isHiddenFrom(state, me.id, x.id)));
 
 /** What an option does, in numbers the tactics can weigh: the average damage and healing. */
 const doing = (more) => ({ roll: 'none', damage: { dice: 0, flat: 0, types: [] }, ...more });

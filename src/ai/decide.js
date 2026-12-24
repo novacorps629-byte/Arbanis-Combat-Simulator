@@ -124,6 +124,11 @@ function takeTurn(state, scene, ahead) {
     if (gain > LITTLE) add(patient ? Math.min(gain, first / 2) : gain + first, best.place.move, `${describe(best)}`);
   }
 
+  // Someone has hidden, and there is nobody else to strike: it looks for them (page 183).
+  if (mayAct && !runs && mainBest <= LITTLE) {
+    const option = others.find(({ action }) => action.type === 'search');
+    if (option) add((scene.standing.length ? 0.06 : 0.25) * worth(me) + LITTLE, option, 'to find who is hiding');
+  }
   // Misty Step: a better place without walking there, or without being struck at on the way.
   const step = others.find(({ action, choose }) => action.type === 'cast' && choose?.to?.squares);
   if (step && scene.standing.length && !runs) {

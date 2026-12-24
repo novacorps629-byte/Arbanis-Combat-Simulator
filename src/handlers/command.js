@@ -67,7 +67,7 @@ const isCurrent = ({ state }, who) => state.encounter.order[state.encounter.turn
 
 const feet = (state, who, by, at) => feetBetween(state, spaceOf(state, who, at), spaceOf(state, by));
 
-function standUp(work, who) {
+export function standUp(work, who) {
   const stand = { type: 'stand', id: who };
   if (viewOf(work.state, who).conditions.includes('prone') && !engineCheck(work.state, stand).length) work.act(stand);
 }
@@ -82,7 +82,7 @@ function dash(work, who, action) {
 }
 
 /** Moves to the place it can reach where `score` of the feet to the caster is the least. */
-function goFor(work, who, by, score) {
+export function goFor(work, who, by, score, turned = false) {
   const { state } = work;
   const now = score(feet(state, who, by));
   const { position: goal } = spaceOf(state, by);
@@ -93,5 +93,5 @@ function goFor(work, who, by, score) {
     // The most direct way, even when it isn't the safest.
     .sort((a, b) => a.value - b.value || a.option.feet - b.option.feet ||
       score(straight(a.option.action.path.at(-1))) - score(straight(b.option.action.path.at(-1))))[0];
-  if (best) startMove(work, best.option.action);
+  if (best) startMove(work, best.option.action, undefined, turned);
 }

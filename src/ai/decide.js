@@ -19,7 +19,7 @@ import { martialSteps } from './martial.js';
 import { answerFor } from './react.js';
 import { inOrder, playForward } from './ahead.js';
 import { bestFrom, extrasOf, feetOut, goalOf, goesWith, likedRange, placesOf, placeWorth, plansFor, turnsFor, usesOf, wayHarm, waysOut } from './options.js';
-import { dangerAt, harm, lookAt, price, ruleWorth, worth, worthOn } from './score.js';
+import { dangerAt, harm, lookAt, price, ruleWorth, shareLost, worth, worthOn } from './score.js';
 
 /** Below this, something isn't worth doing. */
 const LITTLE = 0.05;
@@ -82,7 +82,8 @@ function takeTurn(state, scene, ahead) {
   const range = likedRange(scene);
   const worthOf = runs
     ? (space) => -feetOut(scene, out, space) / 5 - harm(scene, dangerAt(scene, me, space))
-    : (space) => placeWorth(scene, space, goal, range);
+    // A familiar is there to Help, and minds the danger less than its few Hit Points say.
+    : (space) => (me.helper ? 0.3 : 1) * placeWorth(scene, space, goal, range);
 
   const prone = me.conditions.includes('prone');
   if (runs && others.some(({ id }) => id === 'move:leave')) {
@@ -134,6 +135,13 @@ function takeTurn(state, scene, ahead) {
     if (gain > LITTLE) add(patient ? Math.min(gain, first / 2) : gain + first, best.place.move, `${describe(best)}`);
   }
 
+  // A phantasm hurts it every turn until it sees through it (Phantasmal Force).
+  const doubt = others.find(({ id }) => id.startsWith('action:study:phantasm'));
+  if (mayAct && doubt) add(doubt.chance * shareLost(18, Math.max(1, me.left), me.max) * worth({ power: Math.max(me.power, 4) }), doubt, 'to see through what hurts it');
+  // Nothing to aim at but an image: it looks at that more closely.
+  const image = others.find(({ action }) => action.type === 'study' && action.zone);
+  if (mayAct && !runs && image && mainBest <= LITTLE) add(image.chance * 0.2 * worth(me) + LITTLE, image, 'to see whether it is real');
+
   // Someone has hidden, and there is nobody else to strike: it looks for them (page 183).
   if (mayAct && !runs && mainBest <= LITTLE) {
     const option = others.find(({ action }) => action.type === 'search');
@@ -174,8 +182,9 @@ function takeTurn(state, scene, ahead) {
     const spent = me.moved > 0 || !moves.length;
     for (const cost of ['bonus_action', 'action']) {
       if (!wantsMore || !spent || (cost === 'action' && (!mayAct || reached))) continue;
-      const option = others.find((o) => o.action.type === 'dash' && o.cost === cost);
-      if (option) add((worth(me) / 12) * (runs ? 3 : 0.4 + profile.aggression) + 0.2, option, runs ? 'to run away' : `to reach ${goal.name}`);
+      // Expeditious Retreat is a Dash as well, for a spell slot.
+      const option = others.find((o) => o.action.type === 'dash' && o.cost === cost) ?? others.find((o) => o.dashes && o.cost === cost);
+      if (option) add((option.dashes ? -price(scene, { level: 1, concentration: true }) : 0) + (worth(me) / 12) * (runs ? 3 : 0.4 + profile.aggression) + 0.2, option, runs ? 'to run away' : `to reach ${goal.name}`);
     }
     if (mayAct && !reached) {
       const option = others.find(({ action }) => action.type === 'dodge');
@@ -375,7 +384,7 @@ function bestStrike(scene, places, { attack = '*', count = scene.me.attacksPerAc
 function flees(scene) {
   const { me, profile } = scene;
   const { whenHpBelow, whenLeaderFalls } = profile.retreat;
-  return me.left < whenHpBelow * me.max || (whenLeaderFalls && leaderless(scene));
+  return me.sent || me.left < whenHpBelow * me.max || (whenLeaderFalls && leaderless(scene));
 }
 /** The leader is whoever looks most dangerous on its side, if that is only one. */
 function leaderless({ view, me }) {

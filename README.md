@@ -146,7 +146,9 @@ The same file offers jumps and dragging. An option with `jumps: true` is a leap,
 
 `src/rules/spell-options.js` offers the spells that need more than a target: a place for Misty Step, someone to lift or carry, a spell for Dispel Magic to end, and where a wall goes. It also offers moving what is already lifted, and breaking a wall. Counterspell is asked as a Reaction, like Shield. The tactics don't cast Wall of Force, Wall of Stone or Goodberry by themselves.
 
-`src/rules/familiars.js` puts a witch's familiar on the map before the fight starts.
+`src/rules/arcane-options.js` does the same for spells of the Wizard and Sorcerer: a weapon for True Strike, a place for an image or a Flaming Sphere, the breath of Dragon's Breath, the blade of Flame Blade, a Study action to see through an image, and touch spells that a familiar delivers. The tactics don't cast Darkness, Darkvision, Spider Climb or Jump by themselves.
+
+`src/rules/familiars.js` puts a familiar on the map before the fight starts: a witch's, or that of a character who knows Find Familiar. For the second, a setup says `"familiar": { "form": "owl", "type": "fey", "at": "D8" }`.
 
 `src/handlers` holds the few rules that data can't describe. `knotted-cord.js` is the witch's charm. `command.js` carries out the word of a Command at the start of the target's turn, and `critical-move.js` offers the Champion's move after a Critical Hit. The Barbarian, Fighter, Monk and Rogue have `free-moves.js` (moves that come with something else, such as Tactical Shift), `retaliation.js`, `monk.js` (Deflect Attacks' redirect and Self-Restoration) and `initiative.js` (what comes back when Initiative is rolled). A creature that dropped its weapons picks them up again as `src/rules/hands.js` says.
 

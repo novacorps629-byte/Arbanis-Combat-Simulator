@@ -70,7 +70,8 @@ export function readableLog(events) {
     },
     attack: (e, turn) => {
       const cover = e.cover ? ` with ${COVER[e.cover.degree]}${e.cover.by ? ` from ${e.cover.by}` : ''}` : '';
-      const result = e.critical ? 'Critical Hit' : e.hit ? 'hits' : e.automaticMiss ? 'natural 1, misses' : 'misses';
+      const result = e.decoy ? `hits, but only a duplicate (${e.decoy.cause}, rolls ${listing(e.decoy.dice)})`
+        : e.critical ? 'Critical Hit' : e.hit ? 'hits' : e.automaticMiss ? 'natural 1, misses' : 'misses';
       const who = e.who === turn ? '' : `${name(e.who)}: `;
       return `${who}${e.with} at ${name(e.target)}, ${test(e, [e.with])} against AC ${e.ac}${e.parry ? ` (${e.parry.ac} from ${e.parry.cause})` : ''}${cover}, ${result}`;
     },

@@ -224,7 +224,7 @@ export function offerHoly(state, me, { action, targets }, offer) {
   } else if (m.clears_fog) {
     // Create or Destroy Water (page 121): a Cube over the fog, from its middle outwards.
     const side = (m.area.size + (m.upcast?.area ?? 0) * (level - spell.level)) / 5;
-    for (const z of state.encounter.zones.filter(({ fog }) => fog)) {
+    for (const z of state.encounter.zones.filter(({ gas }) => gas)) {
       const squares = engine.zoneSquares(state.encounter, z.id, context(state)) ?? [];
       if (!squares.length) continue;
       const mean = (axis) => squares.reduce((sum, at) => sum + at[axis], 0) / squares.length;
@@ -378,8 +378,8 @@ export function lightsOf(state) {
     // Sacred Weapon: "Bright Light in a 20-foot radius and Dim Light 20 feet beyond that" (page 56).
     if (modifier?.hallowed) shed(from(x), 20, 20);
     if (kind === 'outlined') {
-      const { sheds } = Object.values(spells).find(({ name }) => name === label)?.mechanics ?? {};
-      if (sheds) shed(from(x), sheds.bright, sheds.dim);
+      const { glows } = Object.values(spells).find(({ name }) => name === label)?.mechanics ?? {};
+      if (glows) shed(from(x), glows.bright, glows.dim);
     }
   }
   for (const x of encounter.combatants) {
@@ -536,7 +536,6 @@ export function holyEffect(state, me, spell, { free, above, casting }) {
     ...(m.lifts_curses ? { removes: ['curse'], picks: {} } : m.cures ? { removes: m.cures, picks: {} } : {}),
     ...(picks ? { picks } : {}),
     ...(m.zone?.designate ? { sparesFriends: true } : {}),
-    ...(modifiers?.length ? { spell: spell.name } : {}),
     ...(free ? { level: 0, limited: true } : {}),
   };
 }

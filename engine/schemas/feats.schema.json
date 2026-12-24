@@ -2432,6 +2432,11 @@
                       "cannot_attack": {
                         "default": false,
                         "type": "boolean"
+                      },
+                      "delivers": {
+                        "type": "integer",
+                        "minimum": 5,
+                        "maximum": 9007199254740991
                       }
                     },
                     "required": [

@@ -151,8 +151,8 @@ test('packs and their changes are checked', async () => {
   ]);
   const noPack = await problemsWith({ 'content/arbanis/pack.json': null });
   assert.deepEqual(noPack.map(({ file }) => file), ['content/arbanis/pack.json']);
-  const twice = await problemsWith({ 'content/arbanis/monsters/tough.json': captain((c) => { c.id = 'tough'; }) });
-  assert.match(twice[0].message, /^There is already one called "tough"/);
+  // A pack may replace an SRD entry by using its id.
+  assert.deepEqual(await problemsWith({ 'content/arbanis/monsters/tough.json': captain((c) => { c.id = 'tough'; }) }), []);
 });
 
 test('a folder with no content in it is not called fine', () => {

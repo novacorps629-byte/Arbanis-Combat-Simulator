@@ -108,11 +108,7 @@ export async function loadContent(root = HOME) {
       } else if (entry.isDirectory() && engine.TABLE_NAMES.includes(tableName)) {
         const found = readFolder(file, (data) => plainIssues(engine.TABLE_SCHEMAS[tableName], { source: name, ...data }, data));
         for (const [id, { file: from }] of found) {
-          const key = `${tableName}/${id}`;
-          if (engine.lookup(srd[tableName], id) || entryFiles.has(key)) {
-            report(from, `There is already one called "${id}". Give this one its own id, or change the other one in patches.json.`);
-          }
-          entryFiles.set(key, from);
+          entryFiles.set(`${tableName}/${id}`, from); // An entry with the id of an earlier one replaces it.
         }
         pack[tableName] = [...goodOnes(found).values()];
       } else if (entry.name === 'pack.json') {

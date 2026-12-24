@@ -2725,6 +2725,7 @@ function run(
     }
     for (const x of e.combatants) {
       x.riders_used = [];
+      x.last_hit = null; // such as the hit of an Opportunity Attack
       x.cast_this_turn = { slot: false, leveled: false, quickened: false };
     }
     // "Only once per turn": every creature's turn is a new one.
@@ -3719,6 +3720,7 @@ function run(
         target: t.id,
         melee,
         critical: hit.critical_hit,
+        weapon: line?.weapon === true,
       };
       notes.push(
         message("attack.hit", {
@@ -4946,6 +4948,13 @@ function run(
         redirect,
         saveModesFor,
         succeed,
+        // Hunter's Mark, Hex: "whenever you hit it with an attack roll".
+        extraOnHit: (index) =>
+          e.marks.flatMap((x) =>
+            x.kind === "quarry" && x.by === c.id && x.on === targets[index]?.id && x.damage
+              ? [{ dice: x.damage.dice, bonus: 0, type: x.damage.type }]
+              : [],
+          ),
         keeps_concentration: again || !!force?.zone,
         willing: new Set(
           casting?.unwilling_only
@@ -5432,7 +5441,7 @@ function run(
         fail(message("refusal.not_creature_type", { name: t.name, types }));
       }
       if (m.stabilizes && !dying(t)) fail(message("refusal.not_at_zero", { name: t.name }));
-      if (m.weapon_bonus && plainWeapon(t, options.weapon)?.qty !== 1) {
+      if (m.weapon_bonus && !plainWeapon(t, options.weapon)) {
         fail(message("refusal.choose_weapon", { spell: spell.name, name: t.name }));
       }
       if (m.removes) {
@@ -6241,6 +6250,13 @@ function run(
     )
   )
     damager = e.combatants.find((x) => "id" in action && x.id === action.id) ?? null;
+  // A spell cast "immediately after hitting" comes before anything else its caster does.
+  const doer = "id" in action ? e.combatants.find((x) => x.id === action.id) : undefined;
+  if (doer?.last_hit && TOO_LATE.has(action.type)) {
+    const rides =
+      action.type === "cast" && lookup(ctx.catalog.spells, action.spell)?.mechanics?.after_hit;
+    if (!rides) doer.last_hit = null;
+  }
   switch (action.type) {
     case "add_monster": {
       const def =
@@ -7604,7 +7620,15 @@ function run(
       const thrown = action.thrown ? plainWeapon(c, action.attack) : null;
       result = attackOn(c, t, action.attack, action);
       // A thrown weapon leaves the hand: one less to throw (our addition).
-      if (thrown) play(c, { type: "remove_item", id: thrown.id, qty: 1 });
+      if (thrown) {
+        play(c, { type: "remove_item", id: thrown.id, qty: 1 });
+        // Magic Weapon is on one weapon. Of several alike it is the first to be thrown.
+        const gone = e.marks.filter(
+          (m) => m.on === c.id && m.modifier?.weapon?.attack === action.attack,
+        );
+        e.marks = e.marks.filter((m) => !gone.includes(m));
+        modifiersEnd(gone);
+      }
       if (action.technique && (result as AttackResult).hit) {
         openHandTechnique(c, t, attacker, action.technique);
       }
@@ -7904,14 +7928,19 @@ function run(
           }
         }
       }
-      if (f.marks_fate || f.save?.curse) {
-        if (alliesOf(e, c.id, t)) fail(message("refusal.not_an_enemy", { feature: f.name }));
+      if (f.marks_fate || f.save?.curse || f.needs_sight) {
+        if (!f.needs_sight && alliesOf(e, c.id, t))
+          fail(message("refusal.not_an_enemy", { feature: f.name }));
         if (!canSee(e, ctx, c, t)) {
           const told = { name: c.name, target: t.name, what: f.name };
           refuse(message("refusal.cant_see_target", told));
         }
       }
       if (f.save?.curse) checkCurse(c, t, f.name);
+      // "one additional action, except the Magic action": every feature that takes an action is one.
+      if (f.economy === "action" && c.surged) {
+        fail(message("refusal.action_surge_additional_action"));
+      }
       if (f.economy === "reaction") {
         if (e.round === 0) fail(message("refusal.fight_hasnt_started"));
         canAct(c);
@@ -8243,6 +8272,8 @@ function run(
           fail(message("refusal.cast_right_after_hits", { spell: spell.name, name: c.name })))
         : null;
       const hitWith = spell.mechanics?.after_hit_with ?? "melee";
+      if (smite && hitWith !== "melee" && smite.weapon === false)
+        fail(message("refusal.follows_hit_weapon", { spell: spell.name }));
       if (smite && hitWith === "melee" && !smite.melee)
         fail(message("refusal.follows_hit_melee_attack", { spell: spell.name }));
       if (smite && hitWith === "ranged" && smite.melee)
@@ -8769,6 +8800,13 @@ export function outOfFight(ctx: EncounterContext, c: EncounterCombatant): boolea
   if (c.monster !== null) return c.defeated;
   return characterRef(ctx, c).state.dead;
 }
+
+/** What comes between a hit and a spell cast "immediately after" it. */
+const TOO_LATE: ReadonlySet<string> = new Set([
+  ...["attack", "unarmed", "cast", "feature", "save_action", "use_item", "strike", "ready"],
+  ...["move", "stand", "dash", "disengage", "dodge", "hide", "help", "search", "study"],
+  ...["influence", "utilize", "escape", "wake", "move_mark", "move_zone", "lift", "batter"],
+]);
 
 /** The start of a creature's turn: action, Bonus Action, reaction and movement come back. */
 function resetTurn(c: EncounterCombatant): void {

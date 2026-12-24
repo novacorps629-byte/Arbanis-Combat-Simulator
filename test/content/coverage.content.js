@@ -1,4 +1,4 @@
-// The coverage list: everything in the SRD is on it once, and every "works" has its test.
+// The coverage lists: everything in the SRD is on it once, and every "works" has its test.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,6 +11,7 @@ import { coverage, describeCoverage, judge } from '../../src/run/coverage.js';
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const listFile = here('../../content/srd/coverage.json');
 const text = readFileSync(listFile, 'utf8');
+const monstersText = readFileSync(here('../../content/srd/coverage-monsters.json'), 'utf8');
 const found = await coverage();
 const { catalog } = await loadContent();
 const slug = (name) => name.toLowerCase().replaceAll("'", '').replace(/[^a-z0-9]+/g, '-');
@@ -44,11 +45,50 @@ test('all 275 magic items of the SRD are on the list, and only wands, staffs, ro
   assert.deepEqual(found.items.filter(({ mark, note }) => mark === 'no combat use' && !note), []);
 });
 
+test('every ability of the 330 monsters in the SRD is on the list', () => {
+  // Taken from the PDF's own text: in each section, the names are the ones the PDF sets off with a full stop.
+  const pdf = readFileSync(here('srd-monsters.txt'), 'utf8').split(/^== /m).slice(1);
+  assert.equal(pdf.length, 330);
+  assert.equal(found.monsters.length, 1329);
+  const squeeze = (words) => words.replaceAll('\u2019', "'").replaceAll('\u2013', '-').replace(/\s+/g, '');
+  const kinds = { Traits: 'trait', Actions: 'action', 'Bonus Actions': 'Bonus Action', Reactions: 'Reaction', 'Legendary Actions': 'Legendary Action' };
+  for (const block of pdf) {
+    const [heading, ...lines] = block.trim().split('\n');
+    const monster = heading.split(', page ')[0].replaceAll('\u2019', "'");
+    const sections = {};
+    let now;
+    for (const line of lines) {
+      if (line in kinds) sections[(now = kinds[line])] = '';
+      else if (now) sections[now] += `${line}\n`;
+    }
+    const mine = found.monsters.filter(({ owner }) => owner === monster);
+    assert.deepEqual([...new Set(mine.map(({ kind }) => kind))].toSorted(), Object.keys(sections).toSorted(), monster);
+    for (const { name, kind } of mine) assert.ok(squeeze(sections[kind]).includes(squeeze(name)), `${monster}: ${name}`);
+  }
+});
+
+test('a monster\'s ability waits for a piece of the Build Plan, and has the name of its stat block', () => {
+  const problemsAfter = (entry) => {
+    const list = { ...JSON.parse(text), monsters: { ...JSON.parse(monstersText), 'ogre:actions:greatclub': entry } };
+    if (!entry) delete list.monsters['ogre:actions:greatclub'];
+    return judge(list, catalog, (file) => readFileSync(here(`../../${file}`), 'utf8')).problems;
+  };
+  const name = 'Greatclub';
+  assert.deepEqual(problemsAfter({ name, mark: 'missing', piece: 'P31' }), []);
+  assert.deepEqual(problemsAfter({ name, mark: 'missing' }), ['monsters, ogre:actions:greatclub: "piece" should be one of: P30, P31, P32, P33.']);
+  assert.deepEqual(problemsAfter({ name, mark: 'no combat use', piece: 'P31' }), ['monsters, ogre:actions:greatclub: only something missing has a "piece".']);
+  assert.deepEqual(problemsAfter({ name: 'Club', mark: 'no combat use' }), ['monsters, ogre:actions:greatclub: its name is "Greatclub".']);
+  assert.deepEqual(problemsAfter(), ['monsters, ogre:actions:greatclub: it has no mark.']);
+});
+
 test('nothing is on the list twice', () => {
   // JSON would quietly keep the last of two entries with one id, so this reads the lines.
   const ids = [...text.matchAll(/^ {4}"([^"]+)": \{/gm)].map(([, id]) => id);
   assert.equal(new Set(ids).size, ids.length);
   assert.equal(ids.length, found.spells.length + found.features.length + found.options.length + found.items.length);
+  const abilities = [...monstersText.matchAll(/^ {2}"([^"]+)": \{/gm)].map(([, id]) => id);
+  assert.equal(new Set(abilities).size, abilities.length);
+  assert.equal(abilities.length, found.monsters.length);
 });
 
 test('a mark without its test, or a missing entry, is a problem', () => {
@@ -74,9 +114,10 @@ test('a mark without its test, or a missing entry, is a problem', () => {
 
 test('the text says each thing once, with its mark', () => {
   const lines = describeCoverage(found).split('\n');
-  assert.match(lines[0], /^\d+ of 339 spells, \d+ of 232 class features and \d+ of 275 magic items work\.$/);
-  assert.equal(lines.filter((line) => line.startsWith('  ')).length, 339 + 232 + 38 + 275);
+  assert.match(lines[0], /^\d+ of 339 spells, \d+ of 232 class features, \d+ of 275 magic items and \d+ of 1329 abilities of monsters work\.$/);
+  assert.equal(lines.filter((line) => line.startsWith('  ')).length, 339 + 232 + 38 + 275 + 1329);
   assert.ok(lines.includes('  Fireball: works.'));
+  assert.ok(lines.includes('  Bite (action): works.'));
   assert.ok(lines.includes("  Thieves' Cant (level 1): no combat use."));
 });
 

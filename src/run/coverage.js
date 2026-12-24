@@ -1,10 +1,13 @@
-// "sim coverage": one mark for every spell, class feature and magic item of the SRD, from
-// content/srd/coverage.json. That file has four parts:
+// "sim coverage": one mark for every spell, every class feature, every magic item and every ability
+// of a monster in the SRD, from two files. content/srd/coverage.json has four parts:
 //
 //   spells     by spell id
 //   features   by class or subclass, level and name, such as "rogue:1:sneak-attack"
 //   options    the Eldritch Invocations and Metamagic options, which are choices inside a feature
 //   items      by magic item id
+//
+// content/srd/coverage-monsters.json is a fourth, "monsters": every trait, action, Bonus Action,
+// Reaction and Legendary Action, by monster, section and name, such as "troll:traits:regeneration".
 //
 // An entry holds:
 //
@@ -12,6 +15,7 @@
 //   proof    for "works" and "simplified": the tests that prove it, as "file: name of the test"
 //   simple   what the simplified version does or leaves out
 //   plan     for "missing": "full" or "simplified", which is how it will be built
+//   piece    for "missing" at a monster, instead of "plan": the piece of the Build Plan it waits for
 //   note     anything else worth knowing, such as the part that is still missing
 //
 // A mark without its proof is a problem, so nothing counts as working on someone's word alone.
@@ -20,25 +24,40 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COVERAGE_FILE, loadContent } from './content.js';
+import { COVERAGE_FILE, loadContent, MONSTERS_FILE } from './content.js';
 
 const HOME = fileURLToPath(new URL('../../', import.meta.url));
 export const MARKS = ['works', 'simplified', 'no combat use', 'missing'];
 const PROVEN = ['works', 'simplified'];
 const PLANS = ['full', 'simplified'];
-const PARTS = ['spells', 'features', 'options', 'items'];
-const FIELDS = ['name', 'mark', 'plan', 'simple', 'note', 'proof'];
+const PIECES = ['P30', 'P31', 'P32', 'P33'];
+const PARTS = ['spells', 'features', 'options', 'items', 'monsters'];
+const FIELDS = ['name', 'mark', 'plan', 'piece', 'simple', 'note', 'proof'];
+/** The parts of a stat block that hold abilities, and what they are called in an id and in the list. */
+const SECTIONS = {
+  traits: ['traits', 'trait'],
+  actions: ['actions', 'action'],
+  bonus_actions: ['bonus-actions', 'Bonus Action'],
+  reactions: ['reactions', 'Reaction'],
+  legendary_actions: ['legendary-actions', 'Legendary Action'],
+};
+
+/** The id of a monster's ability on the list, such as "troll:traits:regeneration". */
+export const abilityId = (monster, section, name) =>
+  `${monster.id}:${SECTIONS[section][0]}:${name.toLowerCase().replaceAll("'", '').replace(/[^a-z0-9]+/g, '-').replace(/-$/, '')}`;
 
 /** Reads the list, checks it and counts the marks. The first sentence is short enough to be read aloud. */
 export async function coverage(root = HOME) {
   const { catalog, problems } = await loadContent(root);
   if (problems.length) throw new Error('The content has problems, so the list can\'t be made. Run "node bin/sim.js check" to see them.');
-  let list;
-  try {
-    list = JSON.parse(readFileSync(join(root, COVERAGE_FILE), 'utf8'));
-  } catch (error) {
-    throw new Error(`${COVERAGE_FILE} can't be read: ${error.message}`, { cause: error });
-  }
+  const read = (file) => {
+    try {
+      return JSON.parse(readFileSync(join(root, file), 'utf8'));
+    } catch (error) {
+      throw new Error(`${file} can't be read: ${error.message}`, { cause: error });
+    }
+  };
+  const list = { ...read(COVERAGE_FILE), monsters: read(MONSTERS_FILE) };
   const readTest = (file) => (existsSync(join(root, file)) ? readFileSync(join(root, file), 'utf8') : undefined);
   return judge(list, catalog, readTest);
 }
@@ -55,23 +74,28 @@ export function judge(list, catalog, readTest) {
   const options = new Map(srd(catalog.features).map(({ id, name, category }) => [id, { name, category }]));
   const items = new Map(srd(catalog.magic_items).map(({ id, name, category }) => [id, { name, category }]));
 
+  const monsters = new Map(srd(catalog.monsters).flatMap((monster) => Object.entries(SECTIONS).flatMap(([section, [, kind]]) =>
+    monster[section].map(({ name }) => [abilityId(monster, section, name), { name, owner: monster.name, kind }]))));
+
   for (const part of PARTS) {
-    const known = { spells, options, items }[part];
+    const known = { spells, options, items, monsters }[part];
     for (const id of known?.keys() ?? []) {
       if (!list[part]?.[id]) problems.push(`${part}, ${id}: it has no mark.`);
     }
     for (const [id, entry] of Object.entries(list[part] ?? {})) {
       const about = known ? known.get(id) : aboutFeature(id, entry, catalog);
       if (!about) problems.push(`${part}, ${id}: the rules have nothing with this id.`);
-      for (const message of wrongWith(entry, readTest)) problems.push(`${part}, ${id}: ${message}`);
+      else if (part === 'monsters' && entry.name !== about.name) problems.push(`${part}, ${id}: its name is "${about.name}".`);
+      for (const message of wrongWith(entry, part, readTest)) problems.push(`${part}, ${id}: ${message}`);
       entries[part].push({ id, ...about, ...entry });
     }
   }
 
   const counts = Object.fromEntries(PARTS.map((part) => [part, countMarks(entries[part])]));
+  const working = (part, what) => `${counts[part].works + counts[part].simplified} of ${counts[part].all} ${what}`;
   const sentence = problems.length
     ? `The coverage list has ${problems.length} ${problems.length === 1 ? 'problem' : 'problems'}.`
-    : `${counts.spells.works + counts.spells.simplified} of ${counts.spells.all} spells, ${counts.features.works + counts.features.simplified} of ${counts.features.all} class features and ${counts.items.works + counts.items.simplified} of ${counts.items.all} magic items work.`;
+    : `${working('spells', 'spells')}, ${working('features', 'class features')}, ${working('items', 'magic items')} and ${working('monsters', 'abilities of monsters')} work.`;
   return { ok: !problems.length, sentence, counts, ...entries, problems };
 }
 
@@ -82,12 +106,18 @@ function aboutFeature(id, { name }, catalog) {
   return { owner: found.name, class: found.class ?? owner, level: Number(level) };
 }
 
-function wrongWith({ mark, plan, simple, proof, ...others }, readTest) {
+function wrongWith({ mark, plan, piece, simple, proof, ...others }, part, readTest) {
   const wrong = [];
   if (!MARKS.includes(mark)) wrong.push(`the mark should be one of: ${MARKS.join(', ')}.`);
   for (const field of Object.keys(others)) if (!FIELDS.includes(field)) wrong.push(`"${field}" means nothing here.`);
-  if (mark === 'missing' && !PLANS.includes(plan)) wrong.push('"plan" should be "full" or "simplified".');
-  if (mark !== 'missing' && plan) wrong.push('only something missing has a "plan".');
+  if (part === 'monsters') {
+    if (mark === 'missing' && !PIECES.includes(piece)) wrong.push(`"piece" should be one of: ${PIECES.join(', ')}.`);
+    if (plan) wrong.push('a monster\'s ability has a "piece" instead of a "plan".');
+  } else {
+    if (mark === 'missing' && !PLANS.includes(plan)) wrong.push('"plan" should be "full" or "simplified".');
+    if (piece) wrong.push('only a monster\'s ability has a "piece".');
+  }
+  if (mark !== 'missing' && (plan || piece)) wrong.push(`only something missing has a "${plan ? 'plan' : 'piece'}".`);
   const isSimple = mark === 'simplified' || plan === 'simplified';
   if (isSimple !== Boolean(simple)) wrong.push(isSimple ? '"simple" should say what the simplified version does.' : 'it has "simple", but isn\'t simplified.');
   if (PROVEN.includes(mark) !== Boolean(proof?.length)) {
@@ -121,15 +151,18 @@ function countMarks(entries) {
   return counts;
 }
 
-/** The list as text for a person: the sentence, the numbers, then every spell and feature. */
-export function describeCoverage({ ok, sentence, counts, spells, features, options, items, problems }) {
+/** The list as text for a person: the sentence, the numbers, then every spell, feature, item and ability. */
+export function describeCoverage({ ok, sentence, counts, spells, features, options, items, monsters, problems }) {
   if (!ok) return [sentence, '', ...problems].join('\n');
   const lines = [sentence, ''];
-  const titles = { spells: 'Spells', features: 'Class features', options: 'Eldritch Invocations and Metamagic', items: 'Magic items' };
+  const titles = { spells: 'Spells', features: 'Class features', options: 'Eldritch Invocations and Metamagic', items: 'Magic items', monsters: 'Abilities of monsters' };
   for (const part of PARTS) {
     const found = counts[part];
     const marks = MARKS.map((mark) => `${found[mark]} ${mark}`).join(', ');
-    lines.push(`${titles[part]}: ${found.all}. ${marks} (${found['missing, to be simplified']} of those will be simplified).`);
+    const later = part === 'monsters'
+      ? PIECES.map((piece) => `${monsters.filter((entry) => entry.piece === piece).length} in ${piece}`).join(', ')
+      : `${found['missing, to be simplified']} of those will be simplified`;
+    lines.push(`${titles[part]}: ${found.all}. ${marks} (${later}).`);
   }
   const section = (title, entries) => {
     lines.push('', title);
@@ -143,11 +176,14 @@ export function describeCoverage({ ok, sentence, counts, spells, features, optio
   }
   section(titles.options, options);
   section(titles.items, items);
+  for (const owner of new Set(monsters.map((ability) => ability.owner))) {
+    section(owner, monsters.filter((ability) => ability.owner === owner));
+  }
   return lines.join('\n');
 }
 
-function lineFor({ name, owner, level, mark, plan, simple, note }) {
-  const title = owner ? `${name} (level ${level})` : name;
-  const what = plan === 'simplified' ? 'missing, will be simplified' : mark;
+function lineFor({ name, owner, level, kind, mark, plan, piece, simple, note }) {
+  const title = owner ? `${name} (${kind ?? `level ${level}`})` : name;
+  const what = plan === 'simplified' ? 'missing, will be simplified' : piece ? `missing until ${piece}` : mark;
   return [`${title}: ${what}.`, simple, note].filter(Boolean).join(' ');
 }

@@ -38,6 +38,7 @@ export const CONDITIONS = {
   'first-round': ({ round }) => round === 1,
   'ally-down': (_, target) => isAlly(target) && target.down,
   'ally-hp-at-or-below-half': (_, target) => isAlly(target) && target.left <= target.max / 2,
+  'ally-hp-at-or-below-three-quarters': (_, target) => isAlly(target) && target.left <= 0.75 * target.max,
   'self-hp-at-or-below-half': ({ me }) => me.left <= me.max / 2,
   'not-concentrating': ({ me }) => !me.concentrating,
   'enemy-in-reach': ({ me, foes }) => foes.some((x) => x.near <= 5 && !x.down && me),

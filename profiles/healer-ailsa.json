@@ -14,7 +14,7 @@
   "teamwork": 1,
   "cunning": 0.8,
   "rules": [
-    { "if": "ally-hp-at-or-below-half", "do": "heal", "strength": "always", "on": true },
+    { "if": "ally-hp-at-or-below-three-quarters", "do": "heal", "strength": "always", "on": true },
     { "if": "ally-down", "do": "heal", "strength": "always", "on": true }
   ]
 }

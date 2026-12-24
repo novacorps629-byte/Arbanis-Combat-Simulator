@@ -22,6 +22,8 @@ const SETTINGS = {
   'familiar.initiative': { value: 'after_witch', isRight: (value) => ['after_witch', 'own'].includes(value) },
   // D38: whether the tactics can tell roughly how dangerous an enemy is by looking at it.
   'tactics.looks': { value: 'rough', isRight: (value) => ['rough', 'nothing'].includes(value) },
+  // D9: a run of at most this many fights looks ahead, and a larger one uses the fast tactics.
+  'tactics.fullUpTo': { value: 100, isRight: (value) => Number.isInteger(value) && value >= 0 },
 };
 
 /** The settings in full, with any changes given. The grid's own settings go in `grid`. */

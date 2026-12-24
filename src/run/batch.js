@@ -22,6 +22,7 @@ export const FIGHTS_PER_JOB = 5;
  * @param {object} how
  * @param {number} how.fights
  * @param {number|string} how.seed
+ * @param {'fast'|'full'} [how.tactics] instead of the ones that go with the number of fights
  * @param {number} [how.cores] how many cores to use: all of them unless told otherwise
  * @param {string} [how.root] the folder for results
  * @param {string} [how.name] the result's name, when it shouldn't be made from the fight's
@@ -29,14 +30,15 @@ export const FIGHTS_PER_JOB = 5;
  * @param {(done: number) => void} [how.onProgress]
  * @returns {Promise<{ name: string, folder: string, summary: object, seconds: number, cores: number }>}
  */
-export async function runBatch(plan, { fights, seed, cores = availableParallelism(), root = RESULTS, name, contentRoot, onProgress }) {
+export async function runBatch(plan, { fights, seed, tactics: asked, cores = availableParallelism(), root = RESULTS, name, contentRoot, onProgress }) {
   const side = ourSide(plan.parts[0].setup);
+  const tactics = tacticsFor(fights, asked, plan.settings);
   const summary = {
     format: 1,
     simulator: version,
     kind: plan.kind,
     plan,
-    tactics: tacticsFor(fights),
+    tactics,
     seed,
     fights,
     rules: {},
@@ -72,7 +74,7 @@ export async function runBatch(plan, { fights, seed, cores = availableParallelis
     };
     try {
       await Promise.all(Array.from({ length: used }, () => new Promise((resolve, reject) => {
-        const worker = new Worker(new URL('./worker.js', import.meta.url), { workerData: { plan, fights, seed, next, contentRoot } });
+        const worker = new Worker(new URL('./worker.js', import.meta.url), { workerData: { plan, fights, seed, tactics: tactics.used, next, contentRoot } });
         workers.push(worker);
         worker.on('message', (job) => (job.problem ? reject(new Error(job.problem)) : take(job)));
         worker.on('error', reject);

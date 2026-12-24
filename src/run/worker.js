@@ -8,7 +8,7 @@ import { playPlan } from './day.js';
 import { contentFor, seedOf } from './fight.js';
 import { tallyFight } from './tally.js';
 
-const { plan, fights, seed, next, contentRoot } = workerData;
+const { plan, fights, seed, tactics, next, contentRoot } = workerData;
 const content = contentFor(await loadContent(contentRoot), plan);
 
 for (;;) {
@@ -37,7 +37,7 @@ for (;;) {
 
 function play(fight) {
   try {
-    return playPlan(plan, content, seedOf(seed, fight));
+    return playPlan(plan, content, seedOf(seed, fight), tactics);
   } catch (error) {
     throw new Error(`Fight ${fight} of ${plan.name} (seed ${seed}) stopped with a mistake in the simulator: ${error.stack}`);
   }

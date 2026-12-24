@@ -13,7 +13,8 @@ if (command === undefined || command === 'help' || command === '--help') {
 
 node bin/sim.js list setups            also creatures, spells, profiles, maps and results
 node bin/sim.js run the-crowd          play a saved fight 100 times
-                                       (--fights 1000 --seed 7 --set halvard.profile=eager-raiders)
+                                       (--fights 1000 --seed 7 --set halvard.profile=eager-raiders
+                                       --tactics full to look ahead in a large run too)
 node bin/sim.js day the-long-day       play a saved day, with its rests
 node bin/sim.js replay latest --fight 12
                                        print the log of one fight

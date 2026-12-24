@@ -8,6 +8,7 @@ import * as engine from '../../engine/dist/index.js';
 import { decide } from '../../src/ai/decide.js';
 import { readableLog } from '../../src/log/readable.js';
 import { applyOption, legalOptions, observe, RefusedOption } from '../../src/rules/fight.js';
+import { afterFight, shortRest } from '../../src/rules/rest.js';
 import { attack, calmly, changed, content, endTurn, fight, onTurnOf, strike, withDice, withDiceIn } from './arena.js';
 
 const one = (events, type) => {
@@ -121,6 +122,29 @@ test('Exhaustion takes 2 for each level from a Death Saving Throw (pp. 180 and 1
 test('a 1 and a 20 on the die count as they are, whatever the Exhaustion (p. 18)', () => {
   assert.deepEqual(deathSave(1, 1).result, [0, 2]);
   assert.equal(deathSave(20, 3).hp, 1);
+});
+
+test('Exhaustion counts for the Death Saving Throws right after a fight too', () => {
+  const start = changed(fight(['berserker C3'], ['fighter D3']), (copy) => {
+    dying(copy, 'fighter');
+    copy.characters.fighter.state.exhaustion = 2;
+  });
+  const party = afterFight(start, 'right');
+  let told = 0;
+  for (let seed = 1; seed <= 10; seed++) {
+    const rest = shortRest(party, content.catalog, seed);
+    let [failures, successes] = [0, 0];
+    for (const { d20, total, success } of rest.events.filter(({ type }) => type === 'death-save')) {
+      assert.equal(total, d20 - 4);
+      assert.equal(success, d20 === 20 || (d20 > 1 && d20 - 4 >= 10));
+      if (success) successes += 1;
+      else failures += d20 === 1 ? 2 : 1;
+      if (d20 >= 10 && !success) told += 1;
+    }
+    // What the events say is what happened.
+    assert.equal(rest.party.fighter.state.dead, failures >= 3, `seed ${seed}: ${successes} successes, ${failures} failures`);
+  }
+  assert.ok(told, 'a roll of 10 to 13 that fails came up');
 });
 
 // --- first aid ------------------------------------------------------------------------------------

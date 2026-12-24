@@ -16,7 +16,7 @@ import * as engine from '../../engine/dist/index.js';
 import { engineGrid } from '../core/engine-grid.js';
 import { createGrid, key, parseSquare, segmentsMeet, spaceForSize, squareName } from '../core/grid.js';
 import { createStreams, rollDie } from '../core/rng.js';
-import { describeAction } from '../log/events.js';
+import { credit, describeAction } from '../log/events.js';
 import { abilitiesOf, cursersOf, effectOf, kindOf, looksOf, ownPart } from './effects.js';
 import { addTask, answer, ask, carryOn, doNext, question, wouldAsk } from './moments.js';
 import { addFeature, addMore, castWays, forcePoints, isHelpful } from './more-options.js';
@@ -67,8 +67,10 @@ export const follow = (state, from) => {
  * @param {{ catalog, maps: Map, characters: Map }} content from loadContent
  * @param {number|string} seed
  * @param {object} [changes] settings to change, by name (settings.js)
+ * @param {object} [carried] how characters come out of an earlier fight of the same day, by id
+ *   (rest.js). Anyone who isn't in it starts fresh after a Long Rest, with what the setup gives
  */
-export function createFight(setup, content, seed, changes = {}) {
+export function createFight(setup, content, seed, changes = {}, carried = {}) {
   const { catalog } = content;
   const map = content.maps.get(setup.map);
   if (!map) throw new Error(`There is no map called "${setup.map}".`);
@@ -112,24 +114,19 @@ export function createFight(setup, content, seed, changes = {}) {
   const keepers = [];
   for (const side of setup.sides) {
     state.learnt[side.name] = {};
-    for (const { use, at, carry = {}, profile = side.profile, familiar } of side.members) {
+    for (const { use, at, carry = {}, profile = side.profile, id: given, familiar } of side.members) {
       count[use] = (count[use] ?? 0) + 1;
       const several = uses.filter((x) => x === use).length > 1;
-      const id = several ? `${use}-${count[use]}` : use;
+      // In a later fight of a day, everyone keeps the id they had when others aren't there any more.
+      const id = given ?? (several ? `${use}-${count[use]}` : use);
+      const number = id === use ? '' : ` ${id.slice(use.length + 1)}`;
       const build = content.characters.get(use);
       const known = build ? build.name : catalog.monsters[use]?.name;
       if (known === undefined) throw new Error(`There is no creature or character called "${use}".`);
-      const name = several ? `${known || use} ${count[use]}` : known || use;
+      const name = `${known || use}${number}`;
       if (build) {
-        let character = engine.createState(build, catalog);
-        for (const [item, qty] of Object.entries(carry)) {
-          character = engine.applyAction(build, character, catalog, { type: 'add_item', item, qty }).state;
-        }
+        const character = carried[id] ? structuredClone(carried[id]) : rested(build, catalog, carry);
         // The engine keeps what it works out from a character only when it can't change.
-        // Everyone starts rested, so a Human has Heroic Inspiration (page 86).
-        if (engine.resolve(build, catalog).sources.some(({ grants }) => grants.on_long_rest.includes('heroic_inspiration'))) {
-          character = engine.applyAction(build, character, catalog, { type: 'set_inspiration', value: true }).state;
-        }
         state.characters[id] = { build: frozen(structuredClone(build)), state: frozen(character) };
         setUp(state, { type: 'add_character', character: id, id, name, side: side.name });
       } else {
@@ -145,6 +142,11 @@ export function createFight(setup, content, seed, changes = {}) {
   }
   // Once everyone has a place, so that a familiar doesn't take someone else's.
   bringFamiliars(state, keepers, (action) => setUp(state, action));
+  // A familiar is called back between fights, but its spells only come back after a Long Rest.
+  state.encounter = {
+    ...state.encounter,
+    combatants: state.encounter.combatants.map((c) => (c.summon && carried[c.id] ? { ...c, daily_used: { ...carried[c.id].daily_used } } : c)),
+  };
   for (const id in state.profiles) if (content.profiles?.get(state.profiles[id])?.ruthless) state.ruthless.push(id);
 
   const prepared = setup.sides.flatMap(({ name }) => prepare(state, name));
@@ -157,7 +159,9 @@ export function createFight(setup, content, seed, changes = {}) {
       rules: state.rules,
       creatures: state.encounter.combatants.map((c) => {
         const view = viewOf(state, c.id);
-        return { id: c.id, name: c.name, side: c.side, at: squareName(c.position), hp: view.hp, max: view.max_hp, ac: view.armor_class };
+        const has = c.character !== null ? { has: resourcesOf(state, c.character) } : c.summon ? { has: spellsOf(state, c) } : {};
+        const owner = c.summon ? { owner: c.summon.by } : {};
+        return { id: c.id, name: c.name, side: c.side, at: squareName(c.position), hp: view.hp, max: view.max_hp, ac: view.armor_class, ...owner, ...has };
       }),
     },
     ...prepared,
@@ -175,6 +179,19 @@ export function createFight(setup, content, seed, changes = {}) {
   state.over = outcome(state);
   if (state.over) state.opening.push(...stamp(state, [{ type: 'end', ...state.over }], null));
   return state;
+}
+
+/** A character after a Long Rest, with its gear and what else it carries. */
+function rested(build, catalog, carry) {
+  let character = engine.createState(build, catalog);
+  for (const [item, qty] of Object.entries(carry)) {
+    character = engine.applyAction(build, character, catalog, { type: 'add_item', item, qty }).state;
+  }
+  // Everyone starts rested, so a Human has Heroic Inspiration (page 86).
+  if (engine.resolve(build, catalog).sources.some(({ grants }) => grants.on_long_rest.includes('heroic_inspiration'))) {
+    character = engine.applyAction(build, character, catalog, { type: 'set_inspiration', value: true }).state;
+  }
+  return character;
 }
 
 /**
@@ -233,7 +250,41 @@ export function restoreFight(saved, content) {
   return attach(state, content, map);
 }
 
-function frozen(value) {
+/**
+ * What a character has a limited amount of, by the name the log's "resource" events use: spell
+ * slots, features with a number of uses, Hit Dice, and items that are used up.
+ */
+export function resourcesOf(state, character) {
+  const { build, state: now } = state.characters[character];
+  const { catalog } = around(state);
+  const { play } = engine.computePlaySheet(build, now, catalog);
+  const has = {};
+  const add = (key, name, max, spent) => {
+    if (max > 0) has[key] = { name, max, left: max - spent };
+  };
+  for (const { level, total, spent } of play.spell_slots) add(`spell_slot:${level}`, `level ${level} spell slots`, total, spent);
+  if (play.pact_magic) add('pact_slot', 'Pact Magic slots', play.pact_magic.slots, play.pact_magic.spent);
+  for (const { key, name, max, spent } of play.uses) add(`uses:${key}`, name, max, spent);
+  for (const { die, total, spent } of play.hit_dice) add(`hit_dice:${die}`, `d${die} Hit Dice`, total, spent);
+  for (const { item, name, qty, charges, charges_spent: used } of play.inventory) {
+    const gear = catalog.gear[item];
+    if (catalog.magic_items[item]?.category === 'potion' || gear?.restores) add(`item:${item}`, name, qty, 0);
+    else if (charges) add(`item:${item}`, name, charges, used);
+  }
+  return has;
+}
+
+/** The spells a familiar can cast only so often in a day. */
+function spellsOf(state, c) {
+  const { catalog } = around(state);
+  const lines = engine.monsterSpells(monsterOf(state, c)).filter((line) => line.per_day !== null);
+  return Object.fromEntries(lines.map(({ action, spell, per_day: max }) => {
+    const key = `${action}#${spell}`;
+    return [`daily:${key}`, { name: catalog.spells[spell].name, max, left: max - (c.daily_used[key] ?? 0) }];
+  }));
+}
+
+export function frozen(value) {
   if (value === null || typeof value !== 'object') return value;
   Object.values(value).forEach(frozen);
   return Object.freeze(value);
@@ -306,6 +357,7 @@ function run(state, action) {
         nameOf: (kind, id) => nameOf(state, kind, id),
         ending: engine.currentCombatant(state.encounter)?.id ?? null,
       });
+  credit(events, state.encounter, result.encounter);
   return { result, events, dice };
 }
 

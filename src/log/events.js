@@ -276,6 +276,32 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
 
 const DEFENSES = { immunity: 'Immunity', resistance: 'Resistance', vulnerability: 'Vulnerability' };
 
+/**
+ * Says whose doing things are, from the fight before and after an action: who is behind a
+ * condition, a lasting effect or an area (`by`), and which magic had changed the AC that an attack
+ * was rolled against (`guards`). Reports need it to say what an ability changed.
+ */
+export function credit(events, before, after) {
+  const marks = [...after.marks, ...before.marks];
+  for (const event of events) {
+    if (event.type === 'condition' && event.gained) {
+      const effect = after.effects.find((x) => x.target === event.who && x.label === event.cause);
+      if (effect?.source) event.by = effect.source;
+    } else if (event.type === 'effect') {
+      const mark = marks.find((x) => x.kind === 'modifier' && x.on === event.who && x.label === event.effect);
+      if (mark) event.by = mark.by;
+    } else if (event.type === 'zone-added') {
+      const zone = after.zones.find(({ id }) => id === event.zone);
+      if (zone) Object.assign(event, { by: zone.by }, zone.obscures ? { obscures: zone.obscures } : {});
+    } else if (event.type === 'attack') {
+      const guards = before.marks
+        .filter(({ kind, on, modifier }) => kind === 'modifier' && on === event.target && modifier.ac)
+        .map(({ label, by, modifier }) => ({ source: label, by, value: modifier.ac }));
+      if (guards.length) event.guards = guards;
+    }
+  }
+}
+
 const endsWithTurn = (change, ending) =>
   (change.type === 'condition_removed' && change.id === ending) ||
   (['effect_ended', 'modifier_ended'].includes(change.type) && change.target === ending);

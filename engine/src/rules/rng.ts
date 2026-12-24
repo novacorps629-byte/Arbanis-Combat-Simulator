@@ -120,6 +120,21 @@ export type RollNote =
       readonly dice: readonly [];
       readonly why: string;
     }
+  /** The d6s for the duplicates of `by`, before the attack that hit it is told (Mirror Image). */
+  | {
+      readonly kind: "duplicates";
+      readonly by: string;
+      readonly dice: readonly number[];
+      readonly why: string;
+    }
+  /** `by` takes no damage from its fall, because of a spell (Feather Fall). */
+  | {
+      readonly kind: "catches";
+      readonly by: string;
+      readonly target: string;
+      readonly dice: readonly [];
+      readonly why: string;
+    }
   /** A roll of a d100 that can make a spell fail (Slow). */
   | {
       readonly kind: "chance";

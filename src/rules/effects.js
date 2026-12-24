@@ -7,6 +7,8 @@ import { parseDice } from '../core/dice.js';
 import { around, context, memberOf, monsterOf, viewOf } from './fight.js';
 import { holdsWeapon } from './hands.js';
 import { attackChoices, brewsToThrow } from './more-options.js';
+import { wieldEffect, wieldsOf } from './arcane-options.js';
+import { isSentAway } from './senses.js';
 
 /** The average of dice text such as "2d6+3": the dice alone, and what is added to them. */
 function average(text) {
@@ -55,6 +57,7 @@ export function effectOf(state, action) {
   const me = memberOf(state, who);
   if (action.type === 'attack') return attackEffect(viewOf(state, who), action, () => martialChoices(state, me, action));
   if (action.type === 'cast') return spellEffect(state, me, action);
+  if (action.type === 'wield') return wieldEffect(state, me, action);
   if (action.type === 'feature' && me.character !== null) return featureEffect(state, me, action);
   if (action.type === 'use_item') {
     // A thrown brew does what its spell does, with a DC of its own.
@@ -102,7 +105,8 @@ function attackEffect(view, { attack, thrown, light_extra: light, cleave, two_ha
     roll: 'attack', attack, bonus: line.attack_bonus, critical: view.critical_hit_on, melee, damage,
     ...(melee ? { reach: line.reach ?? 5 } : { range: line.range?.normal ?? 0, long: line.range?.long ?? 0 }),
     ...(line.mastery === 'Graze' && line.ability ? { onMiss: Math.max(0, view.modifiers[line.ability]) } : {}),
-    ...(line.too_heavy ? { tooHeavy: true } : {}),
+    // Its own gear gives it Disadvantage: too heavy a weapon, or armor it isn't trained with.
+    ...(line.too_heavy || (view.untrained_armor && ['str', 'dex'].includes(line.ability)) ? { tooHeavy: true } : {}),
     // Extra damage it may ask for, such as Colossus Slayer or Sneak Attack.
     ability: line.ability,
     ...chosen,
@@ -127,7 +131,7 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via }) {
   const level = slot ?? spell.level;
   const above = Math.max(0, level - spell.level);
   // What needs a place, or a spell to end, comes with its options (spell-options.js).
-  if (m.wall || m.teleports || m.dispels || m.revives) return null;
+  if (m.wall || m.teleports || m.dispels || m.revives || m.forms || m.weapon_attack || m.zone?.image || m.zone?.ram) return null;
   const cantrip = spell.level === 0 && m.cantrip_scaling ? 1 + [5, 11, 17].filter((at) => view.level >= at).length : 1;
 
   // Potent Cantrip: a cantrip that misses, or is saved against, still does half its damage.
@@ -135,10 +139,22 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via }) {
   const damage = damageOf(m.damage.map((part) => ({ ...part, bonus: part.bonus + (part.add_modifier ? casting.modifier ?? 0 : 0) })));
   if (m.cantrip_scaling === 'dice') damage.dice *= cantrip;
   for (const part of m.upcast?.damage ?? []) damage.dice += above * average(part.dice).dice;
+  const later = m.later_damage ? average(m.later_damage.dice).dice + above * average(m.later_damage.upcast).dice : 0;
+  // Acid Arrow: "On a miss, the arrow splashes the target with acid for half as much of the initial damage only."
+  const splash = (damage.dice + damage.flat) / 2;
+  damage.dice += later;
+  // Phantasmal Force hurts on each of the caster's turns, until the target sees through it.
+  if (m.phantasm) Object.assign(damage, { dice: 1.5 * average(m.phantasm.dice).dice, types: [m.phantasm.type] });
+  // Flame Blade and Dragon's Breath are for whoever gets them to use, turn after turn.
+  if (m.wielded) {
+    const usual = m.attack ? 0.65 : m.save?.on_success === 'half' ? 1.2 : 0.6;
+    return { roll: 'none', lays: spell.name, damage: { ...NOTHING }, ...(m.damage_types?.length ? { choices: [...m.damage_types] } : {}), arms: usual * (damage.dice + damage.flat), range: spell.range === 'Touch' ? 5 : 0, level, ...(above ? { above } : {}), concentration: spell.concentration };
+  }
   const disciple = level > 0 && view.rules.includes('disciple_of_life') ? 2 + level : 0;
   const heal = m.heal && average(m.heal.dice).dice + above * average(m.upcast?.heal).dice + (m.heal.add_modifier ? casting.modifier ?? 0 : 0) + disciple;
   const mark = m.mark && average(m.mark.dice).dice;
-  const works = damage.dice + damage.flat > 0 || heal || mark || m.conditions.length || m.modifiers?.length || m.zone || m.on_hit.length || m.on_failed_save.length || m.projectiles
+  const temporary = m.temp_hp ? average(m.temp_hp.dice).dice + (m.temp_hp.bonus ?? 0) + above * (m.temp_hp.upcast ?? 0) : 0;
+  const works = damage.dice + damage.flat > 0 || heal || temporary || m.pushes || mark || m.conditions.length || m.modifiers?.length || m.zone || m.on_hit.length || m.on_failed_save.length || m.projectiles
     || m.commands || m.weapon_bonus || m.removes || m.grants || m.lasts?.wards || m.carries;
   if (!works) return null;
   // "Choose a Humanoid that you can see within range."
@@ -146,6 +162,7 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via }) {
   const feet = Number(/^(\d+)/.exec(spell.range)?.[1]) || (spell.range === 'Touch' ? 5 : 0);
   return {
     roll: m.attack ? 'attack' : m.save ? 'save' : 'none',
+    ...(m.modifiers?.length ? { lays: spell.name } : {}),
     ...(m.attack ? { bonus: casting.attack_bonus ?? 0, critical: 20, melee: m.attack === 'melee', ...(potent ? { onMiss: (damage.dice + damage.flat) / 2 } : {}) } : {}),
     ...(m.save ? { ability: m.save.ability, dc: casting.save_dc ?? 10, half: potent || m.save.on_success === 'half' } : {}),
     range: feet,
@@ -155,6 +172,12 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via }) {
     concentration: spell.concentration,
     sight: /you can see/.test(spell.description),
     ...(heal ? { heal } : {}),
+    ...(temporary ? { temporary } : {}),
+    ...(m.half_on_miss ? { onMiss: splash } : {}),
+    ...(m.damage_types?.length ? { choices: [...m.damage_types] } : {}),
+    ...(m.pushes ? { pushes: m.pushes } : {}),
+    // Charm Person: "It does so with Advantage if you or your allies are fighting it."
+    ...(m.save?.advantage_in_fight ? { wary: true } : {}),
     ...(mark ? { mark } : {}),
     ...(m.conditions.length ? { conditions: m.conditions } : {}),
     ...(m.levitates ? { conditions: [{ condition: 'aloft' }] } : {}),
@@ -276,6 +299,7 @@ export function abilitiesOf(state, who, listed, idOf) {
   const pays = { action: economy.action, bonus_action: economy.bonus_action, attack: economy.action || economy.attacks_left > 0 || economy.extra_action.includes('attack'), free: true };
   const attacks = listed.attacks.filter(({ action }) => holdsWeapon(state, who, action));
   const groups = [['attack', attacks], ['spell', listed.spells], ['feature', listed.features], ['ability', listed.save_actions],
+    ['spell', wieldsOf(state, memberOf(state, who))],
     ['feature', brewsToThrow(state, memberOf(state, who)).map((brew) => ({ ...brew, targets: { kind: 'area' } }))]];
   return groups.flatMap(([kind, entries]) =>
     entries.filter(({ cost }) => pays[cost]).flatMap(({ action, cost, label, targets, slot_levels: levels = [], uses }) => {
@@ -314,6 +338,12 @@ export function ownPart(state, id) {
     warded: c.character !== null && (state.characters[c.character].state.lasting ?? []).some(({ spell }) => around(state).catalog.spells[spell]?.mechanics?.lasts?.wards),
     ...martialPart(state, c),
     disengaged: c.disengaged,
+    // A familiar can't attack, but it can take the Help action (page 130).
+    helper: Boolean(c.summon?.cannot_attack),
+    // The spells that are on it already.
+    under: [...new Set(state.encounter.marks.filter(({ on, modifier }) => on === id && modifier).map(({ label }) => label))],
+    // Told by a Suggestion to leave.
+    sent: isSentAway(state, id),
     packTactics: traits.some((trait) => trait.pack_tactics),
     // The Berserker's Bloodied Frenzy and the like.
     attackAdvantage: traits.find((trait) => trait.attack_advantage)?.attack_advantage ?? null,
@@ -323,7 +353,7 @@ export function ownPart(state, id) {
     // Who its Hunter's Mark or Hex is on, and the damage that adds to each hit.
     quarry: state.encounter.marks.filter(({ kind, by, damage }) => kind === 'quarry' && by === id && damage)
       .map(({ on, damage }) => ({ on, damage: average(damage.dice).dice })),
-    strikes: view.attacks.map((line) => {
+    strikes: c.summon?.cannot_attack ? [] : view.attacks.map((line) => {
       const { dice, flat } = damageOf(line.damage_parts);
       return {
         name: line.name, weapon: Boolean(line.weapon), melee: line.kind === 'melee', bonus: line.attack_bonus, damage: dice + flat,

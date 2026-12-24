@@ -146,12 +146,12 @@ export function changeHero(setup, member, field, written, content) {
     recipe.level = Number(written);
     if (recipe.level < catalog.classes[recipe.class].subclass_level) delete recipe.subclass;
   } else if (field === 'with') {
-    const more = readWants(written, content);
+    const more = readWants(written, content, recipe.class);
     recipe.wants = [...new Set([...wants, ...more.wants])];
     recipe.gear = { ...gear, ...more.gear };
     if (more.subclass) recipe.subclass = more.subclass;
   } else if (field === 'without') {
-    const less = readWants(written, content);
+    const less = readWants(written, content, recipe.class);
     for (const id of less.wants) if (!wants.includes(id)) throw new Error(`Nobody asked for ${id.replaceAll('-', ' ')}. The computer chose it. Ask for something else with "${member.use}.with=".`);
     recipe.wants = wants.filter((id) => !less.wants.includes(id));
     recipe.gear = { ...gear, ...Object.fromEntries(Object.keys(less.gear).map((id) => [id, 0])) };
@@ -284,6 +284,8 @@ export function choices(setup, content) {
       const sheet = engine.computePlaySheet(hero.build, withGear(hero.build, engine.createState(hero.build, catalog), catalog, carry), catalog);
       const kind = [`level ${hero.level}`, catalog.species[hero.species].name, hero.subclass ? catalog.subclasses[hero.subclass].name : ''].filter(Boolean).join(', ');
       lines.push(`  ${hero.build.name} (${use}): ${kind}, ${catalog.backgrounds[hero.background].name}. AC ${sheet.armor_class.total}, ${sheet.max_hp.total} Hit Points.${extra} Tactics: ${fights}. ${starts}`);
+      if (sheet.untrained_armor) lines.push(`    Isn't trained with ${sheet.untrained_armor}, so it can't cast spells and has Disadvantage on everything with Strength or Dexterity (SRD page 92).`);
+      if (carry.shield && !sheet.armor_training.includes('shield')) lines.push("    Isn't trained with Shields, so the Shield doesn't help and stays put away.");
       const spells = sheet.spells.map(({ id }) => id);
       if (!spells.length) continue;
       const idle = spells.filter((id) => coverage.spells[id]?.mark === 'no combat use');

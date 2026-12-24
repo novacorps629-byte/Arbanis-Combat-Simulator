@@ -683,7 +683,7 @@ export function combatantOptions(
             dc: line.dc,
             ability: line.ability.toUpperCase(),
           }),
-          "action",
+          line.cost === "bonus_action" ? "bonus_action" : "action",
           targets,
           { uses: daily(line.name) },
         ),

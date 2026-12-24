@@ -386,7 +386,7 @@ function run(state, action) {
         changes: result.events,
         dice: [...(pending?.rolls ?? []), ...result.rolls],
         view,
-        nameOf: (kind, id) => nameOf(state, kind, id),
+        nameOf: (kind, id) => nameOf(state, kind, id, action.id),
         ending: engine.currentCombatant(state.encounter)?.id ?? null,
       });
   credit(events, state.encounter, result.encounter);
@@ -416,13 +416,15 @@ function spreadClouds(state) {
   attach(state, content, content.maps.get(state.map.id));
 }
 
-function nameOf(state, kind, id) {
+/** `who` acts: two characters can have the same feature with a different spell, such as Magic Initiate. */
+function nameOf(state, kind, id, who) {
   const { catalog } = around(state);
   if (kind === 'spell') return catalog.spells[id]?.name ?? id;
   if (kind === 'condition') return catalog.conditions[id]?.name ?? id;
   if (kind === 'item') return (catalog.magic_items[id] ?? catalog.gear[id])?.name ?? id;
   if (kind === 'zone') return state.encounter.zones.find((zone) => zone.id === id)?.label ?? id;
-  for (const c of Object.values(state.characters)) {
+  const own = state.characters[state.encounter.combatants.find((c) => c.id === who)?.character];
+  for (const c of [...(own ? [own] : []), ...Object.values(state.characters)]) {
     const found = engine.computePlaySheet(c.build, c.state, catalog).actions.find(({ key }) => key === id);
     if (found) return found.name;
   }

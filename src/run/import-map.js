@@ -21,14 +21,21 @@ function point(p) {
   return { x: 0, y: 0 };
 }
 
-/** Clip a segment to the rectangle [0,w] x [0,h]. Returns null if wholly outside. */
+/** Snap a coordinate that floating-point rounding put a hair outside the map. */
+function snap(v, max) {
+  if (v < 0 && v > -1e-9) return 0;
+  if (v > max && v < max + 1e-9) return max;
+  return v;
+}
+
+/** Clip a segment to the rectangle [0,w] x [0,h]. Returns null if wholly outside or zero length. */
 function clipSegment(from, to, w, h) {
   let [x1, y1] = from;
   let [x2, y2] = to;
+  // Zero length before clipping: leave it out.
+  if (Math.abs(x1 - x2) < 1e-9 && Math.abs(y1 - y2) < 1e-9) return null;
   const dx = x2 - x1;
   const dy = y2 - y1;
-  const inside = (x, y) => x >= 0 && x <= w && y >= 0 && y <= h;
-  if (inside(x1, y1) && inside(x2, y2)) return { from: [x1, y1], to: [x2, y2] };
   let t0 = 0, t1 = 1;
   const clip = (p, q) => {
     if (p === 0) return q >= 0;
@@ -44,10 +51,13 @@ function clipSegment(from, to, w, h) {
   };
   if (!clip(-dx, x1) || !clip(dx, w - x1) || !clip(-dy, y1) || !clip(dy, h - y1)) return null;
   if (t0 >= t1) return null;
-  const nx1 = x1 + t0 * dx;
-  const ny1 = y1 + t0 * dy;
-  const nx2 = x1 + t1 * dx;
-  const ny2 = y1 + t1 * dy;
+  let nx1 = x1 + t0 * dx;
+  let ny1 = y1 + t0 * dy;
+  let nx2 = x1 + t1 * dx;
+  let ny2 = y1 + t1 * dy;
+  // Snap ends that rounding put a hair outside.
+  nx1 = snap(nx1, w); ny1 = snap(ny1, h);
+  nx2 = snap(nx2, w); ny2 = snap(ny2, h);
   if (Math.abs(nx1 - nx2) < 1e-9 && Math.abs(ny1 - ny2) < 1e-9) return null;
   return { from: [nx1, ny1], to: [nx2, ny2] };
 }

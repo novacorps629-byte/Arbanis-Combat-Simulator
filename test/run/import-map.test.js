@@ -123,6 +123,47 @@ test('a wall that crosses the edge is cut off, and a wall wholly outside is left
   assert.deepEqual(map.walls[0].to, [10, 5.5]);
 });
 
+test('a wall that crosses the edge with awkward numbers is snapped inside', () => {
+  const uvtt = {
+    resolution: { map_origin: { x: 0, y: 0 }, map_size: { x: 10, y: 8 }, pixels_per_grid: 100 },
+    line_of_sight: [
+      [{ x: -0.7885435723064216, y: -3.6268599264237436 }, { x: 19.972525394279174, y: 3.701030279218884 }],
+    ],
+  };
+  const { map } = fromUvtt(uvtt, 'snap-test');
+  assert.equal(map.walls.length, 1);
+  const [fx, fy] = map.walls[0].from;
+  const [tx, ty] = map.walls[0].to;
+  assert.ok(fx >= 0 && fx <= 10 && fy >= 0 && fy <= 8, 'from is on the map');
+  assert.ok(tx >= 0 && tx <= 10 && ty >= 0 && ty <= 8, 'to is on the map');
+});
+
+test('a wall line with the same point twice gives one wall', () => {
+  const uvtt = {
+    resolution: { map_origin: { x: 0, y: 0 }, map_size: { x: 10, y: 8 }, pixels_per_grid: 100 },
+    line_of_sight: [
+      [{ x: 2, y: 2 }, { x: 2, y: 2 }, { x: 2, y: 5 }],
+    ],
+  };
+  const { map } = fromUvtt(uvtt, 'dup-point');
+  assert.equal(map.walls.length, 1);
+  assert.deepEqual(map.walls[0].from, [2, 2]);
+  assert.deepEqual(map.walls[0].to, [2, 5]);
+});
+
+test('a door and a window with both ends at the same point are left out', () => {
+  const uvtt = {
+    resolution: { map_origin: { x: 0, y: 0 }, map_size: { x: 10, y: 8 }, pixels_per_grid: 100 },
+    portals: [
+      { bounds: [{ x: 3, y: 3 }, { x: 3, y: 3 }], closed: true },
+      { bounds: [{ x: 3, y: 3 }, { x: 3, y: 3 }], closed: false },
+    ],
+  };
+  const { map } = fromUvtt(uvtt, 'zero-portal');
+  assert.equal(map.doors.length, 0);
+  assert.equal(map.walls.length, 0);
+});
+
 test('a broken file gives a clear error', () => {
   assert.throws(() => fromUvtt({ resolution: {} }, 'bad'), /missing resolution/);
   assert.throws(() => fromUvtt(null, 'bad'), /not valid Universal VTT/);

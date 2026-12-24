@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { runBatch } from '../../src/run/batch.js';
 import { runCommand } from '../../src/run/commands.js';
 import { loadContent } from '../../src/run/content.js';
-import { preparePlan } from '../../src/run/fight.js';
+import { preparePlan, tacticsFor } from '../../src/run/fight.js';
 import { members, sumOf } from '../../src/run/report.js';
 import { createFight } from '../../src/rules/fight.js';
 import { afterFight, shortRest } from '../../src/rules/rest.js';
@@ -139,6 +139,29 @@ test('--set changes one run and never the saved files, and the first sentence sa
   assert.notEqual(preparePlan(content, 'the-crowd').parts[0].setup.sides[0].members[0].profile, 'eager-raiders');
 });
 
+test('D9: up to 100 fights look ahead and more are fast, unless the command or a setting says otherwise', async () => {
+  assert.equal(tacticsFor(1).used, 'full');
+  assert.equal(tacticsFor(100).used, 'full');
+  assert.equal(tacticsFor(101).used, 'fast');
+  assert.equal(tacticsFor(1000, 'full').used, 'full');
+  assert.equal(tacticsFor(10, undefined, { 'tactics.fullUpTo': 5 }).used, 'fast');
+
+  const run = async (name, ...more) => {
+    const { lines } = await runCommand('run', ['two-blades', '--fights', '2', '--set', 'limits.maxRounds=1', ...more, '--results', root, '--name', name]);
+    const decisions = [];
+    for await (const { parts } of readFights(findResult(name, root))) decisions.push(...parts.flat().filter(({ type }) => type === 'decision'));
+    return { line: lines.find((text) => text.startsWith('Tactics:')), ahead: decisions.some(({ why }) => /looking ahead/.test(why)), used: findResult(name, root).summary.tactics.used };
+  };
+  const small = await run('small');
+  assert.deepEqual([small.used, small.ahead], ['full', true]);
+  assert.match(small.line, /the full tactics, which look ahead/);
+  const asked = await run('asked', '--tactics', 'fast');
+  assert.deepEqual([asked.used, asked.ahead], ['fast', false]);
+  assert.match(asked.line, /the fast tactics.*The command asked for them/);
+  const set = await run('set', '--set', 'tactics.fullUpTo=1');
+  assert.deepEqual([set.used, set.ahead], ['fast', false]);
+});
+
 test('members can be added, left out and moved for one run', () => {
   const plan = preparePlan(content, 'the-crowd', { without: ['P3'], add: ['enemies:tough@Q6'], set: ['halvard.at=F6', 'halvard.preferredRange=5-30'] });
   const [party, enemies] = plan.parts[0].setup.sides;
@@ -153,6 +176,7 @@ test('what a run cannot do is refused in plain words before anything is played',
   const refuse = (args, message) => assert.rejects(runCommand('run', [...args, '--results', root]), message);
   await refuse(['the-dragon'], /There is no saved fight called "the-dragon"/);
   await refuse(['the-crowd', '--fights', 'many'], /has to be a whole number/);
+  await refuse(['the-crowd', '--tactics', 'clever'], /has to be fast or full/);
   await refuse(['the-crowd', '--set', 'gandalf.profile=eager-raiders'], /nothing called "gandalf"/);
   await refuse(['the-crowd', '--set', 'halvard.profile=dancers'], /There is no tactics profile called "dancers"/);
   await refuse(['the-crowd', '--set', 'halvard.aggression=7'], /can't be done/);

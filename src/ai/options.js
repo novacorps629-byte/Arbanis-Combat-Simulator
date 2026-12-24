@@ -5,7 +5,7 @@
 import { placeArea } from '../core/area.js';
 import { distance, key, parseSquare, spaceSquares } from '../core/grid.js';
 import { coverFrom, look } from '../core/sight.js';
-import { caution, dangerAt, feetLeft, feetTo, harm, modeOf, price, ruleWorth, wanted, worth, worthOn } from './score.js';
+import { bestWeapon, caution, dangerAt, feetLeft, feetTo, getsThrough, harm, looksImmune, modeOf, price, ruleWorth, wanted, worth, worthOn } from './score.js';
 
 /** How many places are looked at closely. */
 const CLOSER = 8;
@@ -14,22 +14,71 @@ const COVER = { none: 0, half: 2, 'three-quarters': 5 };
 /** What a use costs, and which of the two actions of a turn it takes. */
 const slotOf = ({ cost }) => (cost === 'bonus_action' ? 'bonus' : cost === 'free' ? 'free' : 'main');
 
+/** Whether something only does good, so that it is for one's own side. */
+const isHelp = (does) => Boolean(does.heal || does.temporary || does.removes || does.weaponBonus || (does.roll === 'none' && does.modifiers?.length));
+
+/**
+ * What other files add to the list, as uses like any other: a potion to drink or hand over, moving
+ * Hunter's Mark, a Spiritual Weapon's next attack, Preserve Life. The list names everyone, also
+ * those it would have to walk to first. Each option says itself what it does.
+ */
+export function extrasOf({ view, me }, options) {
+  const extras = new Map();
+  for (const option of options) {
+    const { id: name, kind, does, cost, target = me.id, action, label } = option;
+    if (!does || does.stabilizes || view.can.some(({ id }) => name.startsWith(id))) continue;
+    const id = option.target ? name.slice(0, -target.length - 1) : name;
+    if (!extras.has(id)) extras.set(id, { id, kind, cost, label, aim: 'creature', does, action, ways: new Map() });
+    extras.get(id).ways.set(target, option);
+  }
+  return [...extras.values()];
+}
+
+/** Something for several at once, such as Preserve Life, says what it does to each of them. */
+function shared(scene, entry) {
+  const all = [...scene.friends, ...scene.foes];
+  const parts = entry.does.parts.map(({ target, does }) => ({ does, x: all.find(({ id }) => id === target) })).filter(({ x }) => x);
+  if (!parts.length) return [];
+  const extra = Math.max(...parts.map((part) => ruleWorth(scene, { ...entry, does: part.does }, part.x))) - price(scene, entry.does);
+  const value = parts.reduce((sum, part) => sum + worthOn(scene, part.does, part.x), 0) + extra;
+  return value > 0 ? [{ x: scene.me, by: [value, value, value], does: entry.does, attacks: 1, extra, parts }] : [];
+}
+
+/** What has to be chosen along with the target: a Command's word, a weapon, a condition to end. */
+function chosenFor(scene, { does }, x) {
+  const { me, friends, grid } = scene;
+  if (does.commands) {
+    // Prone is worth the most when someone stands ready to strike it. Fleeing takes it away from her.
+    const ready = friends.some((y) => y !== me && !y.down && y.space && distance(grid, y.space, x.space) <= 30 && y.strikes.some(({ melee, damage }) => melee && damage >= 5));
+    const word = ready ? 'grovel' : x.near <= 10 ? 'flee' : 'halt';
+    return does.commands.includes(word) ? { word } : { word: does.commands[0] };
+  }
+  if (does.weaponBonus) return { weapon: bestWeapon(x)?.name };
+  if (does.removes) return { condition: does.removes.find((id) => x.conditions.includes(id)) };
+  return null;
+}
+
 /**
  * The uses worth thinking about, each with what it would be worth on each target. The same weapon
  * in worse hands is left out: a Flail never beats a Greatsword at the same reach.
  */
-export function usesOf(scene) {
+export function usesOf(scene, extras = []) {
   const { me, foes, friends, view } = scene;
   const uses = [];
-  for (const entry of view.can) {
+  for (const entry of [...view.can, ...extras]) {
     const { does, kind } = entry;
     if (does.extraAction || does.grants) continue;
-    const helps = does.heal || (does.roll === 'none' && does.modifiers?.length);
+    if (does.parts) {
+      const targets = shared(scene, entry);
+      if (targets.length) uses.push({ entry, slot: slotOf(entry), targets, reach: 0 });
+      continue;
+    }
+    const helps = isHelp(does);
     const cost = price(scene, does);
     const attacks = kind === 'attack' && entry.cost === 'attack' ? me.attacksLeft || me.attacksPerAction : 1;
     const targets = [];
     const consider = helps
-      ? friends.filter((x) => x.space && (entry.aim !== 'self' || x === me))
+      ? friends.filter((x) => x.space && (!entry.ways || entry.ways.has(x.id)) && (entry.aim !== 'self' || x === me))
       : foes.filter((x) => !x.down || (kind === 'attack' && scene.profile.ruthless));
     for (const x of consider) {
       const extra = riders(scene, entry, x);
@@ -39,7 +88,12 @@ export function usesOf(scene) {
       const usual = how(0);
       if (usual <= 0 && !(rule > 0 && (does.heal ? x.left < x.max : usual === 0 && !x.down))) continue;
       const by = fits.roll === 'attack' ? [how(-1), usual, how(1)] : [usual, usual, usual];
-      targets.push({ x, by: by.map((value) => value - cost + rule), change: extra.change, does: fits, attacks, extra: rule - cost });
+      const chosen = chosenFor(scene, entry, x);
+      targets.push({
+        x, by: by.map((value) => value - cost + rule), change: chosen ?? extra.change, does: fits, attacks, extra: rule - cost,
+        // For looking ahead (ahead.js), which rolls instead of taking the average.
+        ...(x.friend ? {} : { dulls: getsThrough(scene, fits, x), immune: looksImmune(scene, fits, x) }),
+      });
     }
     if (targets.length) uses.push({ entry, slot: slotOf(entry), targets, reach: does.melee && does.reach ? does.reach : does.long || does.range || does.reach || 0 });
   }
@@ -143,8 +197,15 @@ function aimFrom(scene, use, target, space, threatened) {
  * sight are worked out, and what can't be seen or is behind Total Cover isn't a target.
  */
 export function bestFrom(scene, uses, space, closely) {
+  const all = choicesFrom(scene, uses, space, closely);
+  const most = (list) => list.reduce((best, one) => (!best || one.value > best.value ? one : best), null);
+  return { main: most(all.main), bonus: most(all.bonus), free: most(all.free) };
+}
+
+/** Everything that can be done from a place, for each part of the turn: each use on each target. */
+function choicesFrom(scene, uses, space, closely) {
   const threatened = scene.standing.some((x) => distance(scene.grid, space, x.space) <= 5);
-  const best = { main: null, bonus: null, free: null };
+  const all = { main: [], bonus: [], free: [] };
   for (const use of uses) {
     if (use.entry.does.area) continue;
     const found = [];
@@ -152,24 +213,27 @@ export function bestFrom(scene, uses, space, closely) {
       const mode = aimFrom(scene, use, target, space, threatened);
       if (mode === null) continue;
       let value = target.by[mode + 1];
+      let behind = 0;
       if (closely && target.x !== scene.me) {
         const seen = closer(scene, use, target, space, mode);
         if (seen === null) continue;
-        value = seen;
+        ({ value, behind } = seen);
       }
-      found.push({ use, target, value });
+      found.push({ use, target, value, behind });
     }
     if (!found.length) continue;
     found.sort((a, b) => b.value - a.value);
     const { count = 1 } = use.entry.does;
-    const taken = found.slice(0, count).filter(({ value }) => value > 0);
-    if (!taken.length) continue;
-    // The price is paid once, however many it is aimed at.
-    const value = taken.reduce((sum, one, i) => sum + one.value - (i ? one.target.extra : 0), 0);
-    const choice = { use, target: taken[0].target, targets: taken.map(({ target }) => target.x.id), value };
-    if (!best[use.slot] || value > best[use.slot].value) best[use.slot] = choice;
+    const taken = found.filter(({ value }) => value > 0);
+    // Each target could come first, with the best of the others when it takes several.
+    for (const first of count > 1 ? taken.slice(0, 1) : taken) {
+      const together = [first, ...taken.filter((one) => one !== first)].slice(0, count);
+      // The price is paid once, however many it is aimed at.
+      const value = together.reduce((sum, one, i) => sum + one.value - (i ? one.target.extra : 0), 0);
+      all[use.slot].push({ use, target: { ...first.target, cover: first.behind }, targets: together.map(({ target }) => target.x.id), value });
+    }
   }
-  return best;
+  return all;
 }
 
 /** The worth of a use on a target with the cover it really has, or null when it can't be aimed. */
@@ -185,8 +249,9 @@ function closer(scene, use, target, space, mode) {
     now = Math.max(-1, mode - 1);
   }
   const harmless = target.x.friend || (degree === 'none' && now === mode);
-  if (harmless) return target.by[now + 1];
-  return worthOn(scene, target.does, target.x, { mode: now, cover: COVER[degree], attacks: target.attacks }) + target.extra;
+  if (harmless) return { value: target.by[now + 1], behind: 0 };
+  const behind = COVER[degree];
+  return { value: worthOn(scene, target.does, target.x, { mode: now, cover: behind, attacks: target.attacks }) + target.extra, behind };
 }
 
 /** The best place for an area of effect used from a space: where it catches enemies and no friends. */
@@ -212,17 +277,20 @@ export function bestArea(scene, uses, space) {
       const isIn = (at) => spaceSquares(at).some(({ x, y }) => squares.has(key(x, y)));
       let value = 0;
       let caught = 0;
+      const ids = [];
       for (const { x, by, extra } of use.targets) {
         if (!isIn(x.space)) continue;
         value += by[1] - (caught ? extra : 0);
         caught++;
+        ids.push(x.id);
       }
       if (!caught) continue;
       for (const x of friends) {
         if (x.down || !x.space || !isIn(x === me ? space : x.space)) continue;
-        value -= 1.5 * worthOn(scene, use.entry.does, { ...x, friend: false, damage: x.max - x.left, save: 1 }) / wanted(scene, { ...x, damage: 0 });
+        if (use.entry.does.roll !== 'none') ids.push(x.id);
+        value -= (1.5 + 2 * scene.profile.teamwork) * worthOn(scene, use.entry.does, { ...x, friend: false, damage: x.max - x.left, save: 1 }) / wanted(scene, { ...x, damage: 0 });
       }
-      if (value > 0 && (!best[use.slot] || value > best[use.slot].value)) best[use.slot] = { use, target: use.targets[0], targets: [], area: spot, value };
+      if (value > 0 && (!best[use.slot] || value > best[use.slot].value)) best[use.slot] = { use, target: use.targets[0], targets: [], area: spot, caught: ids, value };
     }
   }
   return best;
@@ -239,11 +307,14 @@ export function goalOf(scene, uses) {
   return best?.x ?? null;
 }
 
-const takesSlot = (does) => does?.use.entry.kind === 'spell' && does.use.entry.does.level > 0;
-/** What it would do in one turn. Only one spell a turn can take a slot, so two don't add up. */
+const takesSlot = (choice) => choice?.use.entry.kind === 'spell' && choice.use.entry.does.level > 0;
+const holdsOn = (choice) => Boolean(choice?.use.entry.does.concentration);
+/** Only one spell a turn can take a slot, and only one can be concentrated on. */
+const together = (main, bonus) => !(takesSlot(main) && takesSlot(bonus)) && !(holdsOn(main) && holdsOn(bonus));
+/** What it would do in one turn. Where the action and Bonus Action don't go together, only the better counts. */
 function sumOf({ main, bonus, free }) {
   const [one, two] = [main?.value ?? 0, bonus?.value ?? 0];
-  return (takesSlot(main) && takesSlot(bonus) ? Math.max(one, two) : one + two) + (free?.value ?? 0);
+  return (together(main, bonus) ? one + two : Math.max(one, two)) + (free?.value ?? 0);
 }
 const better = (one, two) => Object.fromEntries(['main', 'bonus', 'free'].map((slot) => [slot, (two[slot]?.value ?? -Infinity) > (one[slot]?.value ?? -Infinity) ? two[slot] : one[slot]]));
 
@@ -269,6 +340,44 @@ export function plansFor(scene, uses, places, worthOf, { disengaged = false } = 
     return { place, stand, does, value: stand + sumOf(does) };
   });
   return { here: plans[looked.indexOf(here)], plans: plans.sort((a, b) => b.value - a.value) };
+}
+
+/** How many targets of the action and the Bonus Action are combined, and how many turns come back. */
+const FOR_ACTION = 6;
+const FOR_BONUS = 3;
+
+/**
+ * Whole turns: a place, an action, a Bonus Action and what is free, that go together. Of the places
+ * to do the same things from, only the best is kept.
+ * @param {object[]} plans from plansFor()
+ * @param {number} most how many to give, best first
+ * @returns {{ place: object, stand: number, does: object, value: number }[]}
+ */
+export function turnsFor(scene, uses, plans, most) {
+  const turns = new Map();
+  const areas = uses.filter(({ entry }) => entry.does.area);
+  const nameOf = (choice) => (choice ? `${choice.use.entry.id}>${choice.area ? 'area' : choice.targets.join()}` : '');
+  for (const { place, stand, does } of plans) {
+    const all = choicesFrom(scene, uses, place.space, true);
+    // Every area on its own, or a weaker one would never be compared.
+    for (const use of areas) {
+      const aimed = bestArea(scene, [use], place.space)[use.slot];
+      if (aimed) all[use.slot].push(aimed);
+    }
+    const first = (list, count) => [...list].sort((a, b) => b.value - a.value).slice(0, count);
+    const mains = first(all.main, FOR_ACTION);
+    const bonuses = [...first(all.bonus, FOR_BONUS), null];
+    for (const main of mains.length ? mains : [null]) {
+      for (const bonus of bonuses) {
+        if (!together(main, bonus) || (!main && !bonus)) continue;
+        const turn = { place, stand, does: { main, bonus, free: does.free } };
+        turn.value = stand + sumOf(turn.does);
+        const name = `${nameOf(main)}/${nameOf(bonus)}`;
+        if (!(turns.get(name)?.value >= turn.value)) turns.set(name, turn);
+      }
+    }
+  }
+  return [...turns.values()].sort((a, b) => b.value - a.value).slice(0, most);
 }
 
 /** The squares beside a way off the map, or an empty list when walls stand all around. */

@@ -28,13 +28,13 @@ export function scene(left, right, { profiles: [mine, theirs = {}] = [{}], from 
 }
 
 /** What a creature does until its turn ends, and the state after it. Others' Reactions are left out. */
-export function turn({ state, profiles }) {
+export function turn({ state, profiles }, tactics) {
   const who = whoDecides(state);
   const { turn: now } = state.encounter;
   const done = [];
   const events = [];
   while (state.encounter.turn === now && !state.over && done.length < 40) {
-    const option = decide(state, profiles);
+    const option = decide(state, profiles, tactics);
     if (option.who === who) done.push(option);
     const next = applyOption(state, option);
     events.push(...next.events);
@@ -44,11 +44,11 @@ export function turn({ state, profiles }) {
 }
 
 /** Plays a fight to its end with the tactics on both sides. `look` sees each state and choice. */
-export function playOut({ state, profiles }, look = () => {}) {
+export function playOut({ state, profiles }, look = () => {}, tactics) {
   const events = [...state.opening];
   let steps = 0;
   while (!state.over) {
-    const option = decide(state, profiles);
+    const option = decide(state, profiles, tactics);
     look(state, option);
     const next = applyOption(state, option);
     events.push(...next.events);

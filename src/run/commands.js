@@ -11,7 +11,7 @@ import { findResult, listResults, readFights } from './results.js';
 
 const text = { type: 'string' };
 const many = { type: 'string', multiple: true };
-const RUNNING = { fights: text, seed: text, set: many, add: many, without: many, cores: text, name: text };
+const RUNNING = { fights: text, seed: text, tactics: text, set: many, add: many, without: many, cores: text, name: text };
 
 /** Every command: how it is written, the options it knows, and what it does. */
 const COMMANDS = {
@@ -95,13 +95,15 @@ async function run([said], options, { root, onProgress }, kind) {
   const cores = whole(options.cores, 'cores');
   const { seed: given = '1' } = options;
   const seed = /^\d{1,15}$/.test(given) ? Number(given) : given;
+  const { tactics } = options;
+  if (tactics !== undefined && !['fast', 'full'].includes(tactics)) throw new Error(`"--tactics ${tactics}" has to be fast or full. The full ones look ahead.`);
   if (options.name !== undefined && !/^[a-z0-9][a-z0-9-]*$/.test(options.name)) throw new Error(`"--name ${options.name}" has to be small letters, digits and hyphens.`);
   const [{ loadContent }, { preparePlan }, { runBatch }] = await Promise.all([import('./content.js'), import('./fight.js'), import('./batch.js')]);
   const content = await loadContent();
   if (content.problems.length) throw new Error(`Some content has problems, so nothing was run. Run "sim check" to see them.`);
   const plan = preparePlan(content, said, { ...options, kind });
   const { name, folder, summary, seconds, cores: used } = await runBatch(plan, {
-    fights, seed, cores, root, name: options.name, onProgress: onProgress && ((done) => onProgress(done, fights)),
+    fights, seed, tactics, cores, root, name: options.name, onProgress: onProgress && ((done) => onProgress(done, fights)),
   });
   const each = plan.kind === 'day' ? 'day' : 'fight';
   return {

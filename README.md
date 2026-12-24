@@ -51,6 +51,7 @@ A fight, day or result can be called by its name, its id or the words in its `sa
 - `--set halvard.profile=eager-raiders` gives someone other tactics. The first part can be a creature (`tough-1`), every creature of a kind (`tough`) or a side (`enemies`)
 - `--set halvard.aggression=0.9` changes one part of the tactics: a dial, a priority such as `kill`, `target`, `preferredRange` (written `5-30`), `retreat.whenHpBelow`, or `heal-first=off`
 - `--set halvard.at=C5`, `--set tough.use=bandit` and `--set halvard.carry.potion-of-healing=2` change where someone starts, who they are and what they carry. A newcomer has its own tactics and gear: `--set ailsa-kit.use=comparison-wizard`
+- `--tactics fast` or `--tactics full` chooses the kind of tactics. Without it, a run of up to 100 fights looks ahead and a larger one doesn't (`--set tactics.fullUpTo=50` moves that line). The result names the one used
 - `--set limits.maxRounds=10` changes a setting of `src/rules/settings.js`, and `--set map=old-barn` the map
 - `--add enemies:tough@Q6` adds someone, and `--without P3` leaves out whoever starts there
 
@@ -113,9 +114,13 @@ The same file offers jumps and dragging. An option with `jumps: true` is a leap,
 
 ## The tactics
 
-`decide(state, content.profiles)` in `src/ai/decide.js` chooses an option for whoever has to decide, on their turn or for a Reaction. It uses only what `observe` gives, so it never knows an enemy's true AC or Hit Points: it judges by looks and by what has happened so far. The option has `thinking`: its score, why it was chosen, and the next best two. The log keeps that as a `decision` event.
+`decide(state, content.profiles, 'fast')` in `src/ai/decide.js` chooses an option for whoever has to decide, on their turn or for a Reaction. It uses only what `observe` gives, so it never knows an enemy's true AC or Hit Points: it judges by looks and by what has happened so far. The option has `thinking`: its score, why it was chosen, and the next best two. The log keeps that as a `decision` event.
 
-Everything is scored in one unit, the harm a creature would still do in the fight (`src/ai/score.js`). Hitting, healing, holding someone still and staying out of danger can then be compared. Nothing is tried out with dice, and only the few best places to stand are looked at closely.
+Everything is scored in one unit, the harm a creature would still do in the fight (`src/ai/score.js`). Hitting, healing, holding someone still and staying out of danger can then be compared. Only the few best places to stand are looked at closely.
+
+There are two kinds. The **fast** tactics take the whole turn with the best score. The **full** ones take up to eight of the best whole turns and play each of them forward for two rounds, 40 times, on a small board of their own (`src/ai/ahead.js`). That board holds only what the side has seen, and has its own dice, so the fight's dice never change. It is simpler than the real rules: walls, cover and Opportunity Attacks count when the turns are first scored, and not on the board. Reactions such as Hagstone are weighed the same way (`src/ai/react.js`).
+
+`test/ai/positions.js` has positions with one best move, and `test/ai/planning.rules.js` lists the ones that are missed.
 
 A profile's rules can also cast a spell that lasts for hours, such as Mage Armor, with `"if": "before-fight"`. `createFight` casts it before Initiative and takes the slot.
 
@@ -131,12 +136,13 @@ A profile says how a creature likes to fight. Name one in a setup for a side or 
 | `eager-raiders` | Charge the nearest and gang up |
 | `veteran-duelist`, `raging-berserker`, `walking-armor`, `hit-and-run-goblins`, `road-ambushers`, `road-toughs` | The enemies of the playtest fights |
 | `careful-party`, `careful-halvard`, `careful-thalion`, `careful-karzith`, `careful-ailsa` | The party, as the tactics notes say |
+| `killer-ailsa`, `controller-ailsa`, `healer-ailsa` | Other ways to play Ailsa: for the kill, to hold everyone still, or to look after the party |
 | `crann` | Goes for whoever is under a witch's curse. Crann has it unless a setup says otherwise |
 | `careful-comparison-cleric`, `careful-comparison-druid`, `careful-comparison-wizard` | The three comparison characters, with careful play like the witch's |
 
 A profile can leave settings out. The words that `target` and `rules` may use are in `src/ai/profile.js`, and `sim check` names any it doesn't know. `ruthless: true` lets a creature attack someone who is already down.
 
-`npm run tactics:speed` times 1,000 fights with the tactics on both sides.
+`npm run tactics:speed` times 100 fights with each kind of tactics on both sides.
 
 ## The engine trial
 

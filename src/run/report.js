@@ -60,9 +60,10 @@ const TACTICS = {
   fast: 'the fast tactics, which don\'t look ahead',
   full: 'the full tactics, which look ahead',
 };
-export function tacticsLine({ tactics, fights }) {
-  const wish = tactics.wanted === tactics.used ? '' : ` A run of ${fights} would look ahead (D9), but that isn't built yet (P12).`;
-  return `Tactics: ${TACTICS[tactics.used]}.${wish}`;
+/** Which tactics were used, and why: the command said so, or the number of fights did (D9). */
+export function tacticsLine({ tactics: { used, asked, upTo } }) {
+  const why = asked ? ' The command asked for them.' : upTo === undefined ? '' : ` Runs of up to ${thousands(upTo)} look ahead, unless the command says otherwise.`;
+  return `Tactics: ${TACTICS[used]}.${why}`;
 }
 export const rulesLine = ({ simulator, rules }) =>
   `Simulator ${simulator}. Rules versions: ${Object.entries(rules).map(([name, version]) => `${name} ${version ?? 'without a version'}`).join(', ')}.`;

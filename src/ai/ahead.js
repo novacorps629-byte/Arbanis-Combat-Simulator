@@ -1,0 +1,412 @@
+// Looking ahead: plays the best few turns forward for two rounds, many times each, and says how
+// well each of them turns out.
+//
+// This isn't played with the rules engine, for two reasons. The engine would use the enemies' real
+// AC, Hit Points and saves, which the side doesn't know. And it takes thousands of times longer. So
+// the fight is played on a small board of its own, made from what the side can see: everyone's
+// place, and what they have left, how well they hit and how hard, as far as that can be told. On it
+// everybody makes a quick decision, attacks someone they can get to, and rolls. Walls, cover and
+// Opportunity Attacks are left out there. The tactics have weighed those already (options.js).
+//
+// The rolls are the board's own and are the same for every turn that is compared. They never touch
+// the dice of the fight, and the same situation always gives the same answer.
+
+import { createRng, nextUint32 } from '../core/rng.js';
+import { countsAgainst, TURNS, wanted } from './score.js';
+
+/** How often each turn is played forward: every face of a d20 comes up twice for its first roll. */
+export const TRIES = 40;
+/** How many times everyone gets a turn after the one that is being chosen. */
+const ROUNDS = 2;
+
+const HELPLESS = ['paralyzed', 'stunned', 'unconscious', 'petrified', 'incapacitated'];
+const OPEN = ['blinded', 'paralyzed', 'petrified', 'restrained', 'stunned', 'unconscious'];
+const HINDERED = ['blinded', 'frightened', 'poisoned', 'prone', 'restrained'];
+const STUCK = ['grappled', 'restrained', 'paralyzed', 'stunned', 'unconscious', 'petrified', 'knotted'];
+
+// --- the board --------------------------------------------------------------------------------------
+
+/** What a creature does in a quick turn: how often it attacks, how well and how hard. */
+function habitsOf(scene, x) {
+  if (!x.own) {
+    // `power` is what it does in a turn with the usual misses.
+    const attacks = x.power >= 7 ? 2 : 1;
+    return { attacks, bonus: x.hit, damage: x.power / 0.6 / attacks, reach: 5, range: 60, afar: 0.6 };
+  }
+  let best = { attacks: 1, bonus: 4, damage: 3, reach: 5, range: 0, afar: 0, worth: 0 };
+  let shot = 0;
+  for (const s of x.strikes) {
+    const worth = (8 + s.bonus) * s.damage;
+    if (!s.melee) shot = Math.max(shot, worth);
+    if (worth > best.worth) best = { attacks: x.attacksPerAction, bonus: s.bonus, damage: s.damage, reach: s.melee ? Math.max(5, s.reach) : 5, range: s.melee ? 0 : s.range, afar: 1, worth };
+  }
+  if (!best.range && shot) Object.assign(best, { range: 60, afar: shot / best.worth });
+  if (x === scene.me) {
+    // Someone who casts goes on with what costs nothing.
+    for (const { does } of scene.view.can) {
+      if (does.level > 0 || does.limited || does.area || !(does.damage.dice + does.damage.flat)) continue;
+      const damage = (does.damage.dice + does.damage.flat) * (does.times ?? 1);
+      const bonus = does.roll === 'attack' ? does.bonus : does.dc - 8;
+      if (does.roll !== 'none' && (8 + bonus) * damage > best.worth * (does.attack ? best.attacks : 1)) {
+        best = { attacks: 1, bonus, damage, reach: does.reach ?? 5, range: does.range ?? 0, afar: 1, worth: (8 + bonus) * damage };
+      }
+    }
+  }
+  return best;
+}
+
+/** Everyone as a small set of numbers, and what each of them is worth to the one who chooses. */
+export function boardOf(scene) {
+  const { me, profile, view } = scene;
+  const { priorities, teamwork } = profile;
+  const here = [...scene.friends, ...scene.foes].filter((x) => x.space && !x.dead);
+  const liked = new Map(scene.standing.map((x) => [x.id, wanted(scene, x)]));
+  const usual = [...liked.values()].reduce((sum, w) => sum + w, 0) / Math.max(1, liked.size);
+  const pieces = here.map((x) => ({
+    id: x.id,
+    friend: x.friend,
+    kind: x.kind,
+    x: x.space.position.x + (x.size - 1) / 2,
+    y: x.space.position.y + (x.size - 1) / 2,
+    middle: (x.size - 1) / 2,
+    left: x.down ? 0 : x.left,
+    max: x.max,
+    ac: x.ac,
+    save: x.own ? 2 : x.save,
+    speed: x.own ? x.speed : 30,
+    power: Math.max(x.power, x.friend ? 4 : 1),
+    ...habitsOf(scene, x),
+    dodging: x.dodging,
+    holds: x.conditions.map((condition) => ({ condition, dc: 13, repeats: true, by: null, turns: 9 })),
+    mods: [],
+    told: 0,
+    lost: 0,
+    marked: me.quarry.some(({ on }) => on === x.id) ? me.quarry[0].damage : 0,
+    cares: !x.friend ? 0.5 + 0.5 * Math.min(4, (liked.get(x.id) ?? 0) / usual) : x === me ? priorities.survive / 3 : ((priorities.heal + priorities.protect) / 6) * (0.5 + teamwork),
+  }));
+  // Everybody after the one whose turn it is, round and round.
+  const { order } = view;
+  const now = Math.max(0, order.indexOf(view.turn));
+  const next = [...order.slice(now + 1), ...order.slice(0, now + 1)];
+  const at = new Map(pieces.map(({ id }, i) => [id, i]));
+  return { pieces, me: at.get(me.id), at, turns: next.filter((id) => at.has(id)).map((id) => at.get(id)), priorities };
+}
+
+const copyOf = (board) => {
+  const pieces = board.pieces.map((p) => ({ ...p, holds: p.holds.length ? p.holds.map((h) => ({ ...h })) : [], mods: [] }));
+  return { ...board, pieces };
+};
+
+// --- dice -------------------------------------------------------------------------------------------
+
+/**
+ * The dice of one try. The first few d20s of the turn that is compared go through all faces evenly
+ * over the tries, so that a turn doesn't look good by luck.
+ */
+function diceOf(number) {
+  starts[number] ??= [createRng(number, 'ahead: the turn'), createRng(number, 'ahead: the rounds after it')];
+  const [own, others] = starts[number].map((rng) => ({ ...rng }));
+  let rolled = 0;
+  let rng = own;
+  return {
+    after() { rng = others; },
+    d20() {
+      if (rng === own && rolled < EVEN.length) {
+        const [step, start] = EVEN[rolled++];
+        return ((number * step + start + Math.floor(number / 20) * 3) % 20) + 1;
+      }
+      return (nextUint32(rng) % 20) + 1;
+    },
+    /** Damage or healing around its average. */
+    about: (average) => average * (0.6 + 0.8 * (nextUint32(rng) / 0x100000000)),
+  };
+}
+const EVEN = [[7, 3], [3, 11], [9, 6], [13, 1]];
+/** Where the generators of each try start. Making one takes longer than copying it. */
+const starts = [];
+
+// --- what happens on the board --------------------------------------------------------------------------
+
+const isHeld = (p, names) => p.holds.length > 0 && p.holds.some(({ condition }) => names.includes(condition));
+const feet = (a, b) => 5 * Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+
+function letGo(board, by) {
+  for (const p of board.pieces) {
+    if (p.holds.length) p.holds = p.holds.filter((h) => h.by !== by);
+    if (p.mods.length) p.mods = p.mods.filter((m) => m.by !== by);
+  }
+}
+
+function hurt(board, dice, p, amount) {
+  if (p.left <= 0 || amount <= 0) return;
+  p.left -= amount;
+  if (p.holds.length) p.holds = p.holds.filter((h) => !h.fragile && !(h.onDamage && dice.d20() + p.save >= h.dc));
+  if (p.left <= 0) {
+    p.left = 0;
+    if (p.concentrates) letGo(board, p.id);
+    p.concentrates = false;
+  } else if (p.concentrates && dice.d20() + 2 < Math.max(10, amount / 2)) {
+    p.concentrates = false;
+    letGo(board, p.id);
+  }
+}
+
+/** Dice added to or taken from a roll, and Advantage. */
+function shift(p, roll) {
+  let sum = 0;
+  for (const m of p.mods) if (m.rolls.includes(roll) && !m.against) sum += m.shift;
+  return sum;
+}
+function modes(p, roll) {
+  let mode = 0;
+  for (const m of p.mods) {
+    if (!m.mode || m.against || !m.rolls.includes(roll)) continue;
+    mode += m.mode;
+    if (m.once) m.turns = 0;
+  }
+  if (p.mods.length) p.mods = p.mods.filter(({ turns }) => turns > 0);
+  return mode;
+}
+
+function strike(board, dice, p, target, { bonus, damage, dice: rolled = damage * 0.7, melee, mode = 0, cover = 0, critical = 20 }) {
+  let sum = mode + modes(p, 'attack');
+  if (isHeld(target, OPEN)) sum += 1;
+  if (isHeld(target, ['prone'])) sum += melee ? 1 : -1;
+  if (isHeld(p, HINDERED)) sum -= 1;
+  if (target.dodging) sum -= 1;
+  if (p.eyed) {
+    sum -= 1;
+    p.eyed = false;
+  }
+  let ac = target.ac + cover;
+  for (const m of target.mods) {
+    ac += m.ac;
+    if (m.against && m.mode && countsAgainst(m, p.kind)) sum += m.mode;
+  }
+  let face = dice.d20();
+  if (sum) {
+    const other = dice.d20();
+    face = sum > 0 ? Math.max(face, other) : Math.min(face, other);
+  }
+  if (face !== 20 && (face === 1 || face + bonus + shift(p, 'attack') < ac)) return false;
+  const crit = face >= critical || (melee && isHeld(target, ['paralyzed', 'unconscious']));
+  hurt(board, dice, target, dice.about(damage + (crit ? rolled : 0)) + (p.id === board.pieces[board.me].id ? target.marked : 0));
+  return true;
+}
+
+/** Whether a creature fails a save. */
+function fails(dice, p, { dc, ability }, cover = 0) {
+  if (['str', 'dex'].includes(ability) && isHeld(p, HELPLESS)) return true;
+  const mode = modes(p, 'save');
+  let face = dice.d20();
+  if (mode) face = mode > 0 ? Math.max(face, dice.d20()) : Math.min(face, dice.d20());
+  return face + p.save + shift(p, 'save') + cover < dc;
+}
+
+const averageOf = (text) => {
+  const [count, sides] = text.split('d').map(Number);
+  return ((count || 1) * (sides + 1)) / 2;
+};
+
+/** Puts the conditions and changed rolls of a spell on a creature. */
+function lay(board, me, p, does, only) {
+  const by = does.concentration ? me.id : null;
+  for (const c of does.conditions ?? []) {
+    if (only && !only.includes(c.condition)) continue;
+    if (p.holds.some(({ condition }) => condition === c.condition)) continue;
+    p.holds.push({
+      condition: c.condition, dc: does.dc, by, repeats: Boolean(c.repeat_save), fragile: Boolean(c.ends_on_damage), onDamage: Boolean(c.repeat_on_damage),
+      turns: c.until ? 1 : c.rounds ?? 9, first: Boolean(c.curse), worsens: c.worsens_to ?? null,
+    });
+  }
+  for (const m of does.modifiers ?? []) {
+    p.mods.push({
+      by, rolls: m.rolls ?? [], ac: m.ac ?? 0, against: Boolean(m.against), from_types: m.from_types, once: Boolean(m.once),
+      shift: ((m.dice ? averageOf(m.dice) : 0) + (m.bonus ?? 0)) * (m.sign === 'subtract' ? -1 : 1),
+      mode: m.mode === 'advantage' ? 1 : m.mode === 'disadvantage' ? -1 : 0,
+      turns: m.until ? 2 : 9,
+    });
+  }
+}
+
+/** One use of the turn that is being compared, as decide() would do it. */
+function carryOut(board, dice, me, { use, target, targets, caught }) {
+  const { entry } = use;
+  if (target.parts) {
+    for (const part of target.parts) carryOut(board, dice, me, { use, target: part });
+    return;
+  }
+  const does = target.does ?? entry.does;
+  if (does.concentration) {
+    if (me.concentrates) letGo(board, me.id);
+    me.concentrates = true;
+  }
+  const ids = caught ?? (targets?.length ? targets : [target.x.id]);
+  const aimed = ids.map((id) => board.pieces[board.at.get(id)]).filter(Boolean);
+  const { dice: rolled, flat } = does.damage;
+  const full = rolled + flat;
+  for (const p of aimed) {
+    // An area also catches friends, but help only ever goes to them.
+    if (p.friend && does.roll === 'none') {
+      if (does.heal) {
+        if (p.left <= 0) p.holds = p.holds.filter(({ condition }) => condition === 'prone');
+        p.left = Math.min(p.max, p.left + dice.about(does.heal));
+      }
+      if (does.temporary) p.left += does.temporary;
+      if (does.removes) p.holds = p.holds.filter(({ condition }) => !does.removes.includes(condition));
+      if (does.weaponBonus) {
+        p.bonus += does.weaponBonus;
+        p.damage += does.weaponBonus;
+      }
+      lay(board, me, p, does);
+      continue;
+    }
+    if (p.left <= 0) continue;
+    if (does.mark) {
+      for (const other of board.pieces) other.marked = 0;
+      p.marked = does.mark;
+      continue;
+    }
+    const dulls = target.dulls ?? 1;
+    if (does.roll === 'attack') {
+      const count = (target.attacks ?? 1) * (does.times ?? 1);
+      let on = p;
+      for (let i = 0; i < count; i++) {
+        // What is left of its attacks goes to whoever else stands near.
+        if (on.left <= 0) on = board.pieces.find((q) => !q.friend && q.left > 0 && feet(me, q) <= Math.max(use.reach, 5)) ?? on;
+        if (on.left <= 0) break;
+        const hit = strike(board, dice, me, on, { bonus: does.bonus, damage: full * dulls, dice: rolled * dulls, melee: Boolean(does.melee), cover: target.cover ?? 0, critical: does.critical });
+        if (!hit && does.onMiss) hurt(board, dice, on, does.onMiss);
+      }
+    } else if (does.roll === 'save') {
+      const failed = !target.immune && fails(dice, p, does, does.ability === 'dex' ? target.cover ?? 0 : 0);
+      if (full && (failed || does.half)) hurt(board, dice, p, dice.about(full * dulls) * (failed ? 1 : 0.5));
+      if (failed && p.left > 0) {
+        lay(board, me, p, does);
+        if (does.commands) p.told = 1;
+      }
+    } else if (full) hurt(board, dice, p, dice.about(full * dulls));
+  }
+}
+
+/** A quick turn: get to someone, the one it can hurt the most, and attack. */
+function quickTurn(board, dice, p) {
+  if (p.left <= 0) return;
+  p.dodging = false;
+  p.eyed = p.holds.length > 0 && isHeld(p, ['evil-eye']);
+  if (p.told || isHeld(p, HELPLESS)) {
+    p.lost++;
+    if (p.told) p.holds.push({ condition: 'prone', turns: 1, by: null });
+    p.told = 0;
+  } else {
+    if (p.holds.length) p.holds = p.holds.filter(({ condition, repeats }) => condition !== 'prone' || repeats);
+    const speed = isHeld(p, STUCK) ? 0 : p.speed * (isHeld(p, ['heavy-limbs', 'prone']) ? 0.5 : 1);
+    // Someone who shoots or casts stays where it is, and the others go up to their target.
+    const shoots = p.range > 0 && p.afar === 1;
+    let best = null;
+    for (const q of board.pieces) {
+      if (q.friend === p.friend || q.left <= 0) continue;
+      const far = feet(p, q);
+      const melee = !shoots && far <= speed + p.reach;
+      const reached = melee ? 1 : far <= p.range + speed ? p.afar : 0;
+      // Nobody wakes a sleeper while there is someone else to fight.
+      const asleep = q.holds.some(({ fragile }) => fragile) ? 0.3 : 1;
+      const share = Math.min(1, (p.damage * p.attacks * 0.6) / q.left);
+      const value = reached * asleep * (1 + share + (p.friend ? 0 : 8 / (8 + far)) + (isHeld(q, OPEN) ? 0.4 : 0)) - far / 1000;
+      if (!best || value > best.value) best = { q, value, far, melee, reached };
+    }
+    if (!best) return;
+    const { q, far, melee, reached } = best;
+    const nearer = far - (melee || !p.range ? p.reach : p.range);
+    if (nearer > 0) {
+      const step = Math.min(speed, nearer) / far;
+      p.x += (q.x - p.x) * step;
+      p.y += (q.y - p.y) * step;
+    }
+    if (reached) {
+      const damage = melee || shoots ? p.damage : p.damage * p.afar;
+      for (let i = 0; i < p.attacks && q.left > 0; i++) strike(board, dice, p, q, { bonus: p.bonus, damage, melee });
+    } else p.lost += 0.5;
+  }
+  // What lasts gets another save at the end of the turn, or runs out.
+  if (p.mods.length) p.mods = p.mods.filter((m) => --m.turns > 0);
+  if (!p.holds.length) return;
+  p.holds = p.holds.filter((h) => {
+    if (h.first) {
+      h.first = false;
+      return true;
+    }
+    if (h.repeats && dice.d20() + p.save + shift(p, 'save') >= h.dc) return false;
+    if (h.worsens) {
+      h.condition = h.worsens;
+      h.worsens = null;
+      h.repeats = false;
+    }
+    return --h.turns > 0;
+  });
+}
+
+/** How the board looks for the one who chooses, in the unit of score.js: harm still to be done. */
+function standing(board) {
+  const { kill, control } = board.priorities;
+  let sum = 0;
+  for (const p of board.pieces) {
+    const share = p.left <= 0 ? 0 : 0.5 + 0.5 * Math.min(1.2, p.left / p.max);
+    const worth = p.power * TURNS * share * p.cares;
+    if (p.friend) sum += worth;
+    else sum += ((control - 1) / 3) * 0.6 * p.lost * p.power * p.cares - (0.3 + (0.7 * kill) / 3) * worth;
+  }
+  return sum;
+}
+
+// --- comparing ------------------------------------------------------------------------------------------
+
+/**
+ * How well each turn works out: the average of how things stand two rounds later.
+ * @param {object} scene from lookAt()
+ * @param {object[]} turns whole turns from turnsFor() (options.js)
+ * @returns {number[]} one value for each turn, comparable only with each other
+ */
+export function playForward(scene, turns, { tries = TRIES } = {}) {
+  const start = boardOf(scene);
+  return turns.map((turn) => average(tries, start, (board, dice) => {
+    const me = board.pieces[board.me];
+    if (turn.place.move) {
+      me.x = turn.place.space.position.x + me.middle;
+      me.y = turn.place.space.position.y + me.middle;
+    }
+    for (const part of inOrder(turn.does)) carryOut(board, dice, me, part);
+    if (turn.dodges) me.dodging = true;
+  }));
+}
+
+/** The same for something that happens now, in the middle of someone's turn, such as a hit. */
+export function playFrom(scene, happens, { tries = TRIES } = {}) {
+  return average(tries, boardOf(scene), (board, dice) => happens({
+    dice,
+    hurt: (id, amount) => {
+      const p = board.pieces[board.at.get(id)];
+      if (p) hurt(board, dice, p, amount);
+    },
+  }));
+}
+
+function average(tries, start, begin) {
+  let sum = 0;
+  for (let number = 0; number < tries; number++) {
+    const board = copyOf(start);
+    const dice = diceOf(number);
+    begin(board, dice);
+    dice.after();
+    for (let round = 0; round < ROUNDS; round++) for (const i of board.turns) quickTurn(board, dice, board.pieces[i]);
+    sum += standing(board);
+  }
+  return sum / tries;
+}
+
+/** What helps the rest of the turn comes first, such as Hunter's Mark, and then the action. */
+export function inOrder({ main, bonus, free }) {
+  const does = bonus?.use.entry.does;
+  const early = does && (does.mark || (does.modifiers && does.roll === 'none'));
+  return [free, ...(early ? [bonus, main] : [main, bonus])].filter(Boolean);
+}

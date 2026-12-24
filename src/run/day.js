@@ -8,15 +8,16 @@ import { idsIn } from './members.js';
 /**
  * Plays a plan once: a fight, or a whole day.
  * @param {object} plan from preparePlan
+ * @param {'fast'|'full'} tactics
  * @returns {object[][]} the events of each part that was played, in order
  */
-export function playPlan(plan, content, seed) {
-  if (plan.kind === 'fight') return [playFight(plan.parts[0].setup, content, seed, plan.settings).events];
-  return playDay(plan, content, seed);
+export function playPlan(plan, content, seed, tactics) {
+  if (plan.kind === 'fight') return [playFight(plan.parts[0].setup, content, seed, plan.settings, {}, tactics).events];
+  return playDay(plan, content, seed, tactics);
 }
 
 /** Plays a day until its last fight, or until the party doesn't win one. */
-function playDay(plan, content, seed) {
+function playDay(plan, content, seed, tactics) {
   const parts = [];
   let party = {};
   for (const [i, { setup, rest }] of plan.parts.entries()) {
@@ -36,7 +37,7 @@ function playDay(plan, content, seed) {
       members: s.members.map((m) => ({ ...m, id: ids.get(m) })).filter(({ id }) => s.name !== side || !fallen.includes(id)),
     }));
     const carried = Object.assign({}, ...Object.entries(party).map(([id, { state, familiars }]) => ({ [id]: state, ...familiars })));
-    const { state, events } = playFight({ ...setup, sides }, content, partSeed, plan.settings, carried);
+    const { state, events } = playFight({ ...setup, sides }, content, partSeed, plan.settings, carried, tactics);
     parts.push(events);
     if (state.over.winner !== side) break;
     party = afterFight(state, side);

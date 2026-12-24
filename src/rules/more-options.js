@@ -53,7 +53,7 @@ function forceDoes(state, me, spell, zone) {
 /** Whether a spell only does its targets good, so that it's offered for one's own side alone. */
 export const isHelpful = (mechanics) =>
   Boolean(mechanics) && !mechanics.save && !mechanics.attack &&
-  Boolean(mechanics.heal || mechanics.lasts || mechanics.modifiers?.length || mechanics.removes || mechanics.weapon_bonus || mechanics.stabilizes || mechanics.grants || mechanics.revives);
+  Boolean(mechanics.heal || mechanics.lasts || mechanics.modifiers?.length || mechanics.removes || mechanics.weapon_bonus || mechanics.stabilizes || mechanics.grants || mechanics.revives || mechanics.forms || mechanics.temp_hp);
 
 /**
  * The ways to cast a spell on one target: the word of a Command, the weapon of Magic Weapon, the
@@ -62,6 +62,7 @@ export const isHelpful = (mechanics) =>
  */
 export function castWays(state, mechanics, target) {
   if (mechanics?.commands) return mechanics.commands.map((word) => ({ name: word, change: { word } }));
+  if (mechanics?.forms) return Object.keys(mechanics.forms).map((word) => ({ name: word, change: { word } }));
   if (mechanics?.removes) {
     const { conditions } = engine.encounterCombatant(state.encounter, target, context(state));
     return mechanics.removes.filter((id) => conditions.includes(id)).map((condition) => ({ name: conditionName(state, condition), change: { condition } }));
@@ -296,13 +297,15 @@ function burst(state, me, feature, name, offer) {
 }
 
 /** Moving a lasting area onto an enemy (Moonbeam), where it catches none of one's own side. */
-function moveAreas(state, me, add) {
+function moveAreas(state, me, { add, canPay }) {
   const { encounter } = state;
   const { catalog } = around(state);
   for (const zone of encounter.zones.filter(({ by, point }) => by === me.id && point)) {
-    const feet = catalog.spells[zone.spell]?.mechanics?.zone?.moves;
-    if (!feet) continue;
-    const already = inside(state, zone.area, zone.point);
+    const { moves: feet, quick } = catalog.spells[zone.spell]?.mechanics?.zone ?? {};
+    if (!feet || !canPay[quick ? 'bonus_action' : 'action']) continue;
+    // What burns around a sphere is measured from the sphere's own space.
+    const reaches = (at) => (zone.area.shape === 'emanation' ? withinFeet(state, zone.area, at) : inside(state, zone.area, at));
+    const already = reaches(zone.point);
     const { save } = zone;
     const damage = {
       dice: zone.damage.reduce((sum, { dice }) => sum + (dice ? averageDice(dice) : 0), 0),
@@ -312,13 +315,54 @@ function moveAreas(state, me, add) {
     const does = doing({ roll: 'save', ability: save.ability, dc: save.dc, half: save.on_success === 'half', damage });
     for (const x of others(state, me, { ally: false }).filter((y) => !already(y))) {
       const { position, size } = spaceOf(state, x.id);
-      const point = { x: position.x + size / 2, y: position.y + size / 2 };
-      const isIn = inside(state, zone.area, point);
-      if (sideOf(state, me, true).some(isIn)) continue;
+      // A Flaming Sphere rolls into its space, or as far that way as it gets.
+      const point = zone.ram ? towards(zone.point, position, feet / 5) : { x: position.x + size / 2, y: position.y + size / 2 };
+      const isIn = zone.ram ? (y) => inSpace(state, y, point) : reaches(point);
+      if (sideOf(state, me, true).some(reaches(point))) continue;
       const parts = others(state, me, { ally: false }).filter((y) => isIn(y) && !already(y)).map(({ id }) => ({ target: id, does }));
       add({
-        kind: 'spell', cost: 'action', label: `Move ${zone.label} to ${x.name}`, target: x.id, does: { ...does, parts },
+        kind: 'spell', cost: quick ? 'bonus_action' : 'action', label: `Move ${zone.label} to ${x.name}`, target: x.id, does: { ...does, parts },
         choose: { area: { point: true } }, action: { type: 'move_zone', id: me.id, zone: zone.id, point },
+      });
+    }
+  }
+}
+
+/** Who stands within so many feet of a thing that fills one square. */
+function withinFeet(state, { size }, at) {
+  return (x) => feetBetween(state, { position: at, size: 1, altitude: 0 }, spaceOf(state, x.id)) <= size;
+}
+const inSpace = (state, { id }, at) => spaceSquares(spaceOf(state, id)).some(({ x, y }) => x === at.x && y === at.y);
+
+/** The square on the way from one to another, no further than so many. */
+function towards(from, to, most) {
+  const far = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y));
+  const part = far > most ? most / far : 1;
+  return { x: from.x + Math.trunc((to.x - from.x) * part), y: from.y + Math.trunc((to.y - from.y) * part) };
+}
+
+/** Gust of Wind can blow another way, and a Silent Image can be somewhere else, on a later turn. */
+function turnAreas(state, me, { add, canPay }) {
+  const { spells } = around(state).catalog;
+  const enemies = others(state, me, { ally: false });
+  for (const zone of state.encounter.zones.filter(({ by }) => by === me.id)) {
+    const way = spells[zone.spell]?.mechanics?.zone;
+    if (zone.toward && canPay.bonus_action) {
+      for (const x of enemies) {
+        const point = { ...x.position };
+        const { squares } = placeArea(around(state).map, zone.area, spaceOf(state, me.id), { toward: point });
+        const isIn = (y) => spaceSquares(spaceOf(state, y.id)).some((at) => squares.has(key(at.x, at.y)));
+        if (sideOf(state, me, true).some((y) => y.id !== me.id && isIn(y))) continue;
+        add({
+          kind: 'spell', cost: 'bonus_action', label: `Turn ${zone.label} to ${x.name}`, target: x.id,
+          choose: { area: { point: true } }, action: { type: 'move_zone', id: me.id, zone: zone.id, point },
+        });
+      }
+    }
+    if (way?.anywhere && canPay.action) {
+      add({
+        kind: 'spell', cost: 'action', label: `Move ${zone.label}`, choose: { area: { point: true } },
+        action: { type: 'move_zone', id: me.id, zone: zone.id, point: { ...me.position } },
       });
     }
   }
@@ -374,9 +418,8 @@ export function addMore(state, me, { add, canPay }) {
       }
     }
   }
-  if (canPay.action) {
-    moveAreas(state, me, add);
-  }
+  moveAreas(state, me, { add, canPay });
+  turnAreas(state, me, { add, canPay });
   if (canPay.utilize) {
     for (const item of usable((id) => catalog.gear[id]?.stabilizes)) {
       for (const x of allies) use(item, 'action', `Use a ${nameOf(item)} on ${x.name}`, x.id, { heal: 0, stabilizes: true, range: 5, limited: true });

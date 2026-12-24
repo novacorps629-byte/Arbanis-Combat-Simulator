@@ -121,7 +121,7 @@ test('the tactics play on when their best target has charmed them', () => {
   }
 });
 
-// --- Frightened (p. 182, D91) ---------------------------------------------------------------------
+// --- Frightened (p. 182, D93) ---------------------------------------------------------------------
 
 test('Frightened counts while nothing blocks the line to the source of fear, or by the setting only while it is seen', () => {
   const scared = (settings, ...changes) => {
@@ -141,7 +141,7 @@ test('Frightened counts while nothing blocks the line to the source of fear, or 
   assert.equal(check(scared({}, has('bandit', 'blinded'))), 'disadvantage');
 });
 
-// --- Blinded with Blindsight (p. 177, D90) --------------------------------------------------------
+// --- Blinded with Blindsight (p. 177, D92) --------------------------------------------------------
 
 test('Blinded counts for someone with Blindsight too, unless the setting says otherwise', () => {
   const modes = (settings) => {

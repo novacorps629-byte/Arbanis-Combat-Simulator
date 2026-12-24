@@ -199,7 +199,7 @@ test('D68: a Dash with a Fly Speed gives that much extra movement of any kind, o
   assert.deepEqual(goes({ 'dash.special': 'own' }), [true, false, true, false]);
 });
 
-test('D92: an Opportunity Attack for leaving the longest reach only, or also the 5 feet within it', () => {
+test('D94: an Opportunity Attack for leaving the longest reach only, or also the 5 feet within it', () => {
   const long = Object.values(content.catalog.monsters).find((m) => m.size === 'Medium' && m.actions.some(({ attack: a }) => a?.kind === 'melee' && a.reach === 10));
   const steps = (changes, ...path) => whoDecides(applyOption(onTurnOf(fight([`${long.id} C3`], ['bandit D3'], { changes }), 'bandit'), along('bandit', ...path)).state);
   const each = { 'opportunity.reach': 'each' };

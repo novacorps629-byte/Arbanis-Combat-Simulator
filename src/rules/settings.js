@@ -25,6 +25,10 @@ const SETTINGS = {
   // D58: the first weapon a character uses in a fight was in its hands already, or its hands are
   // 'empty' and it has to draw one.
   'hands.start': { value: 'first_weapon', isRight: (value) => ['first_weapon', 'empty'].includes(value) },
+  // Q42: Frightened counts while the source of fear is 'seen', or in a 'line' that nothing blocks.
+  'frightened.sight': { value: 'seen', isRight: (value) => ['seen', 'line'].includes(value) },
+  // Q41: whether Blinded still changes the attack rolls of and against someone with Blindsight.
+  'blindsight.blinded': { value: 'counts', isRight: (value) => ['counts', 'ignores_blinded'].includes(value) },
   // D22: a witch's familiar acts right after her, or on its own Initiative.
   'familiar.initiative': { value: 'after_witch', isRight: (value) => ['after_witch', 'own'].includes(value) },
   // D38: whether the tactics can tell roughly how dangerous an enemy is by looking at it.

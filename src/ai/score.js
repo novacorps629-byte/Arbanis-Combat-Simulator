@@ -115,7 +115,7 @@ export function modeOf(scene, target, feet, { melee, normal, threatened, ally, t
   if (me.attackAdvantage === 'bloodied_melee' && me.bloodied && melee) up++;
   if (me.attackAdvantage === 'target_damaged' && target.damage > 0) up++;
   if (has(me, ...HINDERED)) down++;
-  if (target.dodging || has(target, 'invisible') || target.seen === false) down++;
+  if ((target.dodging && !has(me, 'invisible')) || has(target, 'invisible') || target.seen === false) down++;
   if (!melee && (threatened || feet > normal)) down++;
   if (tooHeavy) down++;
   return up && down ? 0 : up ? 1 : down ? -1 : 0;

@@ -1174,9 +1174,12 @@ export function makeAttack(
   }
   const lands = () => criticalRoll || (!critical_miss && total >= target.armor_class);
   let hit = lands();
+  let critical_on_hit = effective.critical_on_hit;
   const instead = hit ? options.redirect?.(total) : null;
   if (instead) {
     target = instead;
+    // The ally is the target now, so its own conditions say whether a hit is a Critical Hit.
+    ({ critical_on_hit } = prepareChanged(attacker, attack, target, options).effective);
     hit = lands();
   }
   const reroll = hit
@@ -1197,7 +1200,7 @@ export function makeAttack(
     target = { ...target, armor_class: target.armor_class + parry.bonus };
     hit = lands();
   }
-  const critical_hit = criticalRoll || (hit && effective.critical_on_hit);
+  const critical_hit = criticalRoll || (hit && critical_on_hit);
   const base = {
     attacker: attacker.name,
     target: target.name,

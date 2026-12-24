@@ -109,6 +109,8 @@ export interface AttackLine {
   readonly reach: number | null;
   /** Normal and long range in feet: a ranged or thrown weapon, a monster's ranged attack. */
   readonly range: { readonly normal: number; readonly long: number } | null;
+  /** A Heavy weapon whose user has less than 13 in this ability: Disadvantage (SRD p. 89). */
+  readonly too_heavy?: Ability;
   /** Advantage, and more damage, against creatures its summoner has cursed (Ill-Wishing). */
   readonly hunts_cursed?: boolean;
 }
@@ -1426,10 +1428,9 @@ function attackLine(
   if (w.kind === "ranged") bonus += ctx.rangedBonus.reduce((sum, [, v]) => sum + v, 0);
   bonus += ctx.weaponBonus.reduce((sum, [, v]) => sum + v, 0);
   if (!proficient) notes.push("not proficient");
-  if (w.properties.includes("heavy")) {
-    const needed: Ability = w.kind === "melee" ? "str" : "dex";
-    if (ctx.scores[needed] < 13) notes.push(`Disadvantage (Heavy, ${ABILITY_NAMES[needed]} < 13)`);
-  }
+  const needed: Ability = w.kind === "melee" ? "str" : "dex";
+  const tooHeavy = w.properties.includes("heavy") && ctx.scores[needed] < 13;
+  if (tooHeavy) notes.push(`Disadvantage (Heavy, ${ABILITY_NAMES[needed]} < 13)`);
   if (w.range) notes.push(`range ${w.range}`);
   const twoHandedMelee =
     w.kind === "melee" &&
@@ -1483,6 +1484,7 @@ function attackLine(
     // Reach adds 5 feet; a thrown or ranged weapon has a range ("20/60").
     reach: w.kind === "melee" ? (w.properties.includes("reach") ? 10 : 5) : null,
     range: parseRange(w.range),
+    ...(tooHeavy ? { too_heavy: needed } : {}),
   };
 }
 

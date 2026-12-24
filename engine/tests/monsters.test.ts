@@ -344,7 +344,8 @@ describe("monsters in combat", () => {
 
   it("a monster attacks with its stat block's attacks", () => {
     const dragon = combatantFromMonster(monster("adult-red-dragon"));
-    expect(dragon.attacks.map((a) => a.name)).toEqual(["Rend"]);
+    // The Unarmed Strike is one of the actions every creature has (pp. 177, 190 and 256).
+    expect(dragon.attacks.map((a) => a.name)).toEqual(["Rend", "Unarmed Strike"]);
     const hit = makeAttack(dragon, "Rend", brakka(), { rng: scriptedRng([5, 4, 1, 2]) });
     expect(hit).toMatchObject({ total: 19, hit: true });
     expect(hit.instances).toEqual([

@@ -192,8 +192,8 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         total,
       });
     },
-    death_save({ by, dice: rolled, total }, next) {
-      const mods = takeExtra();
+    death_save({ by, dice: rolled, total, exhaustion }, next) {
+      const mods = [...(exhaustion ? [mod('Exhaustion', exhaustion)] : []), ...takeExtra()];
       const sum = mods.reduce((all, { value }) => all + value, total);
       const success = total === 20 || (total !== 1 && sum >= 10);
       add({ type: 'death-save', who: by ?? next, dice: rolled, d20: total, ...(mods.length ? { mods, total: sum } : {}), success });
@@ -244,8 +244,8 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         type: 'hp',
         who: target,
         change: 'damage',
-        parts: parts.map(({ type, amount, taken }) =>
-          compact({ type, amount, taken, because: taken === amount ? undefined : defenseFor(amount, taken) }),
+        parts: parts.map(({ type, amount, taken, defenses }) =>
+          compact({ type, amount, taken, because: taken === amount ? undefined : defenses.map((d) => DEFENSES[d]).join(' and ') || 'Absorption' }),
         ),
         temporary: absorbed || undefined,
         critical: critical || undefined,
@@ -292,6 +292,8 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
   return events;
 }
 
+const DEFENSES = { immunity: 'Immunity', resistance: 'Resistance', vulnerability: 'Vulnerability' };
+
 /**
  * Says whose doing things are, from the fight before and after an action: who is behind a
  * condition, a lasting effect or an area (`by`), and which magic had changed the AC that an attack
@@ -317,9 +319,6 @@ export function credit(events, before, after) {
     }
   }
 }
-
-const defenseFor = (amount, taken) =>
-  taken === 0 ? 'Immunity' : taken > amount ? 'Vulnerability' : 'Resistance';
 
 const endsWithTurn = (change, ending) =>
   (change.type === 'condition_removed' && change.id === ending) ||
@@ -350,6 +349,7 @@ function causeOf(action, nameOf) {
     case 'lift': return nameOf('spell', action.spell);
     case 'batter': return action.attack;
     case 'wake': return 'Shake awake';
+    case 'help': return action.stabilize ? 'First aid' : 'Help';
     case 'move': return action.drags ? 'Dragging' : 'Move';
     case 'move_mark': return `Move ${action.spell ?? 'the mark'}`;
     case 'effects':

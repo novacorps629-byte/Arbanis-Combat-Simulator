@@ -18,6 +18,11 @@ const SETTINGS = {
   // D41: a creature told to "Drop" by Command has empty hands until its next turn, when it picks
   // weapons up as hands.js says. 'at_once' leaves only the end of its turn.
   'command.drop': { value: 'next_turn', isRight: (value) => ['next_turn', 'at_once'].includes(value) },
+  // D59: a stat block's creature that readies an attack makes all of its Multiattack, or 'one' attack.
+  'ready.attacks': { value: 'multiattack', isRight: (value) => ['multiattack', 'one'].includes(value) },
+  // D58: the first weapon a character uses in a fight was in its hands already, or its hands are
+  // 'empty' and it has to draw one.
+  'hands.start': { value: 'first_weapon', isRight: (value) => ['first_weapon', 'empty'].includes(value) },
   // D22: a witch's familiar acts right after her, or on its own Initiative.
   'familiar.initiative': { value: 'after_witch', isRight: (value) => ['after_witch', 'own'].includes(value) },
   // D38: whether the tactics can tell roughly how dangerous an enemy is by looking at it.

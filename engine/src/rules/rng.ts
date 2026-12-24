@@ -11,6 +11,11 @@ export interface Rng {
   int(min: number, max: number): number;
   /** Told what each roll was for and what came of it, in order, for a log that explains them all. */
   note?(note: RollNote): void;
+  /**
+   * Asked about every damage roll before it's noted: the damage after others' Reactions to it
+   * (Cutting Words), as `lessDamage` gives it. Our addition.
+   */
+  damage?(rolled: RolledDamage): RolledDamage;
 }
 
 /** `dice`: every die it rolled. Ids are combatant ids (`undefined` outside an encounter). */

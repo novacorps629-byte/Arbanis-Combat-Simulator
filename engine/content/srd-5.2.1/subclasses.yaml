@@ -72,7 +72,7 @@
         uses: bardic-inspiration
         range: 60
         modifies_roll:
-          rolls: [attack, check]
+          rolls: [attack, check, damage]
           when: success
           sign: subtract
           die: {progression: Bardic Die}
@@ -748,6 +748,9 @@
           _Climber._ You gain a Climb Speed equal to your Speed.
 
           _Jumper._ You can determine your jump distance using your Dexterity rather than your Strength.
+      effects:
+      - {target: speed.climb, value: 0}
+      rules: [dexterity_jump]
     '9':
       traits:
       - name: Supreme Sneak

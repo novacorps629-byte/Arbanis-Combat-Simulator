@@ -18,7 +18,7 @@ import { holySteps } from './holy.js';
 import { martialSteps } from './martial.js';
 import { answerFor } from './react.js';
 import { inOrder, playForward } from './ahead.js';
-import { bestFrom, extrasOf, feetOut, goalOf, likedRange, placesOf, placeWorth, plansFor, turnsFor, usesOf, wayHarm, waysOut } from './options.js';
+import { bestFrom, extrasOf, feetOut, goalOf, goesWith, likedRange, placesOf, placeWorth, plansFor, turnsFor, usesOf, wayHarm, waysOut } from './options.js';
 import { dangerAt, harm, lookAt, price, ruleWorth, worth, worthOn } from './score.js';
 
 /** Below this, something isn't worth doing. */
@@ -108,14 +108,16 @@ function takeTurn(state, scene, ahead) {
     for (const use of uses.filter((u) => u.slot === slot)) {
       const { everyone } = use.entry.does;
       for (const target of everyone ? use.targets.slice(0, 1) : use.targets) {
-        const one = plansFor(scene, [everyone ? use : { ...use, targets: [target] }], [places[0]], () => 0).here.does[slot];
-        if (!one) continue;
+        // An area can be worth its price for everyone it catches, and not for this one alone.
         const planned = here.does[slot]?.use === use && here.does[slot].target.x === target.x;
-        const whole = planned ? here.does[slot] : one;
+        const whole = planned ? here.does[slot] : plansFor(scene, [everyone ? use : { ...use, targets: [target] }], [places[0]], () => 0).here.does[slot];
+        if (!whole || !goesWith(whole, here.does.main)) continue;
         // What helps the attacks after it, such as Hunter's Mark, comes first.
         const { mark, modifiers } = use.entry.does;
         const early = planned && slot !== 'main' && (mark || modifiers) && whole.value > LITTLE ? here.does.main?.value ?? 0 : 0;
-        add(whole.value + early, optionOf(whole), 'from here');
+        // A smite is for the hit it has just made, and what is free can still come after it.
+        const now = planned && use.entry.does.smites && others.some(({ id }) => id === optionOf(whole).id || id === use.entry.id) ? here.does.free?.value ?? 0 : 0;
+        add(whole.value + early + now, optionOf(whole), 'from here');
       }
     }
   }
@@ -299,7 +301,8 @@ function optionOf({ use, target, targets, area }) {
   if (['spell', 'ability'].includes(entry.kind)) action.targets = aimed ? targets : [];
   else if (aimed) action.target = aimedAt;
   // Everyone in reach at once, as with Intimidating Presence.
-  if (entry.does.everyone) Object.assign(action, { target: targets[0], targets });
+  // Turn Undead is used on oneself, though, and the engine asks for no first target there.
+  if (entry.does.everyone) Object.assign(action, { targets }, entry.aim === 'self' ? {} : { target: targets[0] });
   if (area) action.area = area;
   return {
     id: aimed ? `${entry.id}:${aimedAt}` : entry.id,

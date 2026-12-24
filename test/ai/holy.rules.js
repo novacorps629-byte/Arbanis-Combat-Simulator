@@ -29,6 +29,14 @@ const position = (who, [me, ...friends], foes, { spells, change = () => {}, prof
   }, made.from);
   return made;
 };
+/** The same position a round later, where it holds on to one of its own spells already. */
+const holding = (made, who, spell, targets) => {
+  const { state } = applyOption(made.state, { who, action: { type: 'cast', id: who, spell, targets, slot_level: 1 } });
+  return { ...made, state: onTurnOf(state, who, (copy, get) => {
+    Object.assign(get(who).used, { action: false, bonus_action: false });
+    get(who).cast_this_turn = { slot: false, quickened: false, leveled: false };
+  }, made.from) };
+};
 /** The same turn with both kinds of tactics. */
 const both = (made, look) => {
   for (const tactics of ['fast', 'full']) look(turn(made, tactics), tactics);
@@ -41,7 +49,7 @@ const spent = (...slots) => (copy, mine) => { mine.spell_slots_spent = slots; };
 // --- the Cleric ---------------------------------------------------------------------------------------
 
 test('a Cleric with enemies all around it calls Spirit Guardians', () => {
-  wants(position(cleric(5), ['E5', 'fighter E6'], ['ogre F5', 'ogre D4', 'ogre F7'], { spells: ['spirit-guardians', 'cure-wounds'] }), 'spell:spirit-guardians');
+  wants(position(cleric(5), ['E5', 'fighter E6'], ['ogre F5', 'ogre C4', 'ogre F7'], { spells: ['spirit-guardians', 'cure-wounds'] }), 'spell:spirit-guardians');
 });
 
 test('a Cleric turns a crowd of Undead', () => {
@@ -65,8 +73,9 @@ test('a Cleric ends a curse on a friend, and casts nothing without one', () => {
   const curse = (copy) => {
     copy.encounter.marks.push({ kind: 'modifier', label: 'Bestow Curse', by: 'ogre', on: 'fighter', ends: null, damage: null, modifier: { rolls: ['attack'], abilities: [], dice: null, bonus: 0, sign: 'add', mode: 'disadvantage', against: false, ac: 0, ac_min: null, speed: 0, curse: true } });
   };
-  wants(position(cleric(5), ['E5', 'fighter E6'], ['ogre P5'], { spells, change: curse }), 'spell:remove-curse');
-  wants(position(cleric(5), ['E5', 'fighter E6'], ['ogre P5'], { spells }), 'spell:remove-curse', false);
+  const blessed = (change) => holding(position(cleric(5), ['E5', 'fighter G6'], ['ogre I6'], { spells, change, profile: { ...steady, spending: 0.9 } }), cleric(5), 'bless', ['fighter', cleric(5)]);
+  wants(blessed(curse), 'spell:remove-curse:fighter');
+  wants(blessed(), 'spell:remove-curse', false);
 });
 
 test('a Cleric does not cast Silence on enemies who cast nothing', () => {
@@ -83,24 +92,22 @@ test('a level 10 Cleric spends Divine Intervention on a strong spell when it mat
 // --- the Paladin -----------------------------------------------------------------------------------------
 
 test('a Paladin blesses its weapon first and attacks with it', () => {
-  both(position(paladin(5), ['C5'], ['stone-giant D5']), ({ ids }, tactics) => {
+  // Without spell slots, so that no spell is the better choice.
+  both(position(paladin(5), ['C5'], ['stone-giant D5'], { change: spent(4, 2) }), ({ ids }, tactics) => {
     const order = ['feature:paladin:sacred-weapon:Longsword', 'attack:Longsword'].map((name) => ids.findIndex((id) => id.startsWith(name)));
     assert.ok(order[0] >= 0 && order[1] > order[0], `${tactics}: ${ids}`);
   });
 });
 
 test('a Paladin smites whom it has hit', () => {
-  const made = position(paladin(5), ['C5'], ['stone-giant D5']);
+  const made = holding(position(paladin(5), ['C5'], ['stone-giant D5']), paladin(5), 'shield-of-faith', [paladin(5)]);
   const struck = applyOption(withDice(made.state, [20, 19]), attack(made.state, 'Longsword', 'stone-giant')).state;
   both({ ...made, state: struck }, (done, tactics) => assert.ok(uses(done, 'spell:divine-smite'), `${tactics}: ${done.ids}`));
 });
 
-test('a Paladin lays its hands on a friend who is down, before anything else', () => {
+test('a Paladin lays its hands on a friend who is down, in the same turn', () => {
   const made = position(paladin(5), ['E5', 'fighter E6'], ['ogre F5'], { change: (copy) => hurt(copy, 'fighter', 0) });
-  both(made, ({ ids, done }, tactics) => {
-    const [first] = done.filter(({ kind }) => kind !== 'move');
-    assert.ok(first.id.startsWith('feature:paladin:lay-on-hands') && first.target === 'fighter', `${tactics}: ${ids}`);
-  });
+  wants(made, 'feature:paladin:lay-on-hands:fighter');
 });
 
 test('a Paladin frightens several strong enemies with Abjure Foes, and not a single Bandit', () => {

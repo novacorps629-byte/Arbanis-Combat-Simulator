@@ -55,6 +55,9 @@ function habitsOf(scene, x) {
   return best;
 }
 
+/** What a curse is taken to do, whoever laid it: Disadvantage on attack rolls. */
+const CURSED = { curse: true, by: null, rolls: ['attack'], ac: 0, against: false, once: false, shift: 0, quick: 0, mode: -1, turns: 9, halves: false, more: 0, renews: 0, dodges: 0 };
+
 /** Everyone as a small set of numbers, and what each of them is worth to the one who chooses. */
 export function boardOf(scene) {
   const { me, profile, view } = scene;
@@ -78,7 +81,7 @@ export function boardOf(scene) {
     ...habitsOf(scene, x),
     dodging: x.dodging,
     holds: x.conditions.map((condition) => ({ condition, dc: 13, repeats: true, by: null, turns: 9 })),
-    mods: [],
+    mods: x.curses ? [CURSED] : [],
     told: 0,
     lost: 0,
     marked: me.quarry.some(({ on }) => on === x.id) ? me.quarry[0].damage : 0,
@@ -93,7 +96,7 @@ export function boardOf(scene) {
 }
 
 const copyOf = (board) => {
-  const pieces = board.pieces.map((p) => ({ ...p, holds: p.holds.length ? p.holds.map((h) => ({ ...h })) : [], mods: [] }));
+  const pieces = board.pieces.map((p) => ({ ...p, holds: p.holds.length ? p.holds.map((h) => ({ ...h })) : [], mods: p.mods.length ? p.mods.map((m) => ({ ...m })) : [] }));
   return { ...board, pieces };
 };
 
@@ -216,7 +219,7 @@ function lay(board, me, p, does, only) {
     if (only && !only.includes(c.condition)) continue;
     if (p.holds.some(({ condition }) => condition === c.condition)) continue;
     p.holds.push({
-      condition: c.condition, dc: does.dc, by, repeats: Boolean(c.repeat_save), fragile: Boolean(c.ends_on_damage), onDamage: Boolean(c.repeat_on_damage),
+      condition: c.condition, dc: does.dc, by, repeats: Boolean(c.repeat_save), fragile: Boolean(c.ends_on_damage), dazes: Boolean(c.dazes), onDamage: Boolean(c.repeat_on_damage),
       turns: c.until ? 1 : c.rounds ?? 9, first: Boolean(c.curse), worsens: c.worsens_to ?? null,
     });
   }
@@ -260,7 +263,10 @@ function carryOut(board, dice, me, { use, target, targets, caught }) {
       }
       if (does.revives) p.left = Math.max(p.left, does.revives);
       if (does.temporary) p.left += does.temporary;
-      if (does.removes) p.holds = p.holds.filter(({ condition }) => !does.removes.includes(condition));
+      if (does.removes) {
+        p.holds = p.holds.filter(({ condition }) => !does.removes.includes(condition));
+        if (does.removes.includes('curse')) p.mods = p.mods.filter(({ curse }) => !curse);
+      }
       if (does.weaponBonus) {
         p.bonus += does.weaponBonus;
         p.damage += does.weaponBonus;
@@ -340,8 +346,11 @@ function quickTurn(board, dice, p) {
       if (!best || value > best.value) best = { q, value, far, melee, reached };
     }
     if (!best) return;
-    const { q, far, melee, reached } = best;
+    const { q, far, melee } = best;
+    let { reached } = best;
     const nearer = far - (melee || !p.range ? p.reach : p.range);
+    // After Abjure Foes it can move or attack in a turn, and not both (page 55).
+    if (nearer > 0 && p.holds.some(({ dazes }) => dazes)) reached = 0;
     if (nearer > 0) {
       const step = Math.min(speed, nearer) / far;
       p.x += (q.x - p.x) * step;

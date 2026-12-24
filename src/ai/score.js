@@ -189,13 +189,13 @@ const HOLDS = {
 
 function conditionWorth(target, conditions, chance, others = 1) {
   let best = 0;
-  for (const { condition, repeat_save: repeats, until, rounds, ends_on_damage: fragile } of conditions) {
+  for (const { condition, repeat_save: repeats, until, rounds, ends_on_damage: fragile, dazes } of conditions) {
     if (has(target, condition)) continue;
     // Only those who cast mind the Silence, and there is little gain in sending the last one away.
     if (condition === 'silenced' && !target.spells) continue;
     if (condition === 'gone' && !others) continue;
     const lasts = until || condition === 'prone' ? 1 : repeats ? 1 + chance + chance * chance : Math.min(TURNS, rounds ?? TURNS);
-    best = Math.max(best, (HOLDS[condition] ?? 0.1) * lasts * (fragile ? 0.6 : 1));
+    best = Math.max(best, ((HOLDS[condition] ?? 0.1) + (dazes ? 0.2 : 0)) * lasts * (fragile ? 0.6 : 1));
   }
   return Math.min(TURNS, best) * target.power * chance;
 }
@@ -332,8 +332,8 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
     }
     if (does.temporary > target.temporary && !target.down) sum += care * Math.max(target.power, 4) * TURNS * 0.3 * (does.temporary - target.temporary) / target.max;
     if (does.removes) {
-      // The best that ends: what the condition takes from its next turns.
-      const worst = Math.max(0, ...does.removes.filter((id) => suffers(target, id)).map((id) => (id === 'curse' ? 0.4 : HOLDS[id] ?? 0)));
+      // The best that ends: what the condition takes from its next turns. A curse goes on for longer.
+      const worst = Math.max(0, ...does.removes.filter((id) => suffers(target, id)).map((id) => (id === 'curse' ? 0.8 : HOLDS[id] ?? 0)));
       sum += care * worst * 1.5 * Math.max(target.power, 4);
     }
     if (does.revives && target.dead) sum += care * 0.9 * Math.max(target.power, 4) * TURNS;

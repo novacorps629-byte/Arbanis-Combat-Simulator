@@ -284,7 +284,8 @@ test('Sacred Weapon: Charisma on the attack rolls of one weapon, with Radiant da
   const { cha } = viewOf(start, id).modifiers;
   const { state } = take(start, 'feature:paladin:sacred-weapon:Longsword');
   assert.equal(uses(state, id)['paladin:channel-divinity'], 1);
-  assert.equal(one(state, id).used.action, false);
+  // It is a part of the Attack action, which has begun with it.
+  assert.deepEqual([one(state, id).used.action, one(state, id).attacks_left], [true, 1]);
   const bonus = (from) => { const [x] = only(applyOption(withDice(from, [20, 15]), attack(from, 'Longsword', 'ogre')).events, 'attack'); return x.total - x.d20; };
   assert.equal(bonus(state) - bonus(start), Math.max(1, cha));
   const radiant = structuredClone(attack(state, 'Longsword', 'ogre'));

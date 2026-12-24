@@ -276,7 +276,7 @@ export function offerSacredWeapon(state, me, entry, offer) {
   const bonus = Math.max(1, modifiers.cha);
   for (const { name, kind, weapon } of attacks) {
     if (!weapon || kind !== 'melee' || blessed.length) continue;
-    offer({ weapon: name }, { label: `${entry.label} on the ${name}`, does: doing({ modifiers: [{ rolls: ['attack'], bonus }], limited: true }) });
+    offer({ weapon: name }, { label: `${entry.label} on the ${name}`, does: doing({ modifiers: [{ rolls: ['attack'], bonus }], limited: true, attacking: true }) });
   }
 }
 

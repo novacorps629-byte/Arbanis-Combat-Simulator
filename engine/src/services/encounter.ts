@@ -6426,6 +6426,15 @@ function run(
         : encounterCombatant(e, c.id, ctx).attacks_per_action - 1;
     }
   };
+  /** "When you take the Attack action": what comes with it starts it, with every attack still to make. */
+  const startAttacking = (c: EncounterCombatant): void => {
+    if (e.round === 0 || c.used.action) return;
+    c.used.action = true;
+    c.first_action = "attack";
+    c.attacks_left = lastingSays(e, c.id, "one_attack")
+      ? 1
+      : encounterCombatant(e, c.id, ctx).attacks_per_action;
+  };
   /** One attack a feature granted this turn (Flurry of Blows, War Priest). */
   const spendGranted = (c: EncounterCombatant, attack: string): void => {
     onTurn(c, "attack");
@@ -8550,6 +8559,7 @@ function run(
         }
       }
       if (blade) {
+        startAttacking(c);
         // Sacred Weapon: "For 10 minutes or until you use this feature again, you add your Charisma
         // modifier to attack rolls you make with that weapon (minimum bonus of +1)".
         const { modifiers } = encounterCombatant(e, c.id, ctx);

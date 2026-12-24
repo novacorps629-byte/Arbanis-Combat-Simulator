@@ -436,6 +436,6 @@ function average(tries, start, begin) {
 /** What helps the rest of the turn comes first, such as Hunter's Mark, and then the action. */
 export function inOrder({ main, bonus, free }) {
   const does = bonus?.use.entry.does;
-  const early = does && (does.mark || does.boost || (does.modifiers && does.roll === 'none'));
+  const early = does && (does.mark || does.boost || does.cures || (does.modifiers && does.roll === 'none'));
   return [free, ...(early ? [bonus, main] : [main, bonus])].filter(Boolean);
 }

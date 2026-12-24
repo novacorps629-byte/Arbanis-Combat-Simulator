@@ -107,7 +107,7 @@ const HINDERED = ['blinded', 'frightened', 'poisoned', 'prone', 'restrained'];
 const hunts = (me, target) => Boolean(me.huntsFor) && target.cursedBy.includes(me.huntsFor);
 
 /** Advantage or Disadvantage on an attack from `feet` away, as far as it can be seen. */
-export function modeOf(scene, target, feet, { melee, normal, threatened, ally, tooHeavy, ability }) {
+export function modeOf(scene, target, feet, { melee, normal, threatened, ally, tooHeavy, ability, attack }) {
   const { me } = scene;
   let up = 0;
   let down = 0;
@@ -116,6 +116,9 @@ export function modeOf(scene, target, feet, { melee, normal, threatened, ally, t
   if (has(me, 'invisible')) up++;
   if (me.packTactics && ally) up++;
   if (hunts(me, target)) up++;
+  // An Oathbow is better against its sworn enemy, and everything else worse while that one lives.
+  const oath = me.quarry.find((x) => x.attack);
+  if (oath && attack) oath.attack !== attack ? down++ : oath.on === target.id && up++;
   // Reckless Attack, Steady Aim, and what Vex or Studied Attacks left behind.
   if (me.reckless && ability === 'str') up++;
   if (me.steady || me.sureOf?.includes(target.id)) up++;
@@ -229,6 +232,9 @@ export const bestWeapon = ({ strikes = [] }) =>
 
 const strikeWorth = ({ bonus, damage }) => (clamp(1, 8 + bonus, 19) / 20) * damage;
 
+/** What someone fights with, for the powers of magic items. The attacks of a stat block don't say which are weapons. */
+const armsOf = ({ strikes = [] }) => (strikes.some(({ weapon }) => weapon) ? strikes.filter(({ weapon }) => weapon) : strikes.filter(({ name }) => name !== 'Unarmed Strike'));
+
 /** What the magic items of one's own do for the turns after this one (item-options.js). */
 function itemWorth(scene, does, target) {
   const { me, standing, profile: { priorities } } = scene;
@@ -239,7 +245,7 @@ function itemWorth(scene, does, target) {
   if (boost && !(boost.own && target !== me)) {
     const { weapons, hit, damage, melee, once, brief } = boost;
     const best = (list) => Math.max(0, ...list.map(strikeWorth));
-    const able = target.strikes.filter((s) => s.weapon && (!weapons || weapons.includes(s.name)) && (!melee || s.melee));
+    const able = armsOf(target).filter((s) => (!weapons || weapons.includes(s.name)) && (!melee || s.melee));
     const raised = best(able.map((s) => ({ bonus: s.bonus + hit, damage: s.damage + damage })));
     // Flames on a sword only count when that sword then does more than anything else in its hands.
     const gain = damage < 0 ? raised - best(able) : Math.max(0, raised - best(target.strikes));
@@ -253,7 +259,7 @@ function itemWorth(scene, does, target) {
   }
   // A spell slot that comes back is worth most of what one costs.
   if (does.restores) sum += 0.8 * price(scene, { level: does.restores });
-  const best = bestWeapon(me);
+  const best = bestWeapon({ strikes: armsOf(me).map((s) => ({ ...s, weapon: true })) });
   const near = Math.min(...standing.map((x) => x.near));
   if (does.flies && !me.flies && best?.melee && standing.every((x) => x.space.altitude >= 10)) sum += 0.5 * own;
   if (does.hastens && best?.melee && near > me.speed + 5) sum += 0.15 * own;
@@ -295,7 +301,7 @@ const full = ({ dice, flat }) => dice + flat;
 /** The average damage of one attack, with the chance to miss and to hit critically. */
 function strikeDamage(scene, does, target, mode, cover) {
   const { me } = scene;
-  const marked = me.quarry.find(({ on }) => on === target.id)?.damage ?? 0;
+  const marked = me.quarry.find(({ on, attack }) => on === target.id && (!attack || attack === does.attack))?.damage ?? 0;
   const chance = hitChance(does.bonus, target.ac + cover, mode);
   const more = (mode > 0 ? does.damage.withAdvantage ?? 0 : 0) + (hunts(me, target) ? does.damage.onCursed ?? 0 : 0);
   return chance * (full(does.damage) + more + againstKind(scene, does.damage, target)) + critChance(does.critical ?? 20, mode) * (does.damage.dice + more) + chance * marked + (1 - chance) * (does.onMiss ?? 0);

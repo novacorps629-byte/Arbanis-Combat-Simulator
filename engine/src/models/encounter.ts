@@ -423,6 +423,8 @@ export const SpellMarkSchema = z.object({
   // at the end of each of its turns to end it (Slow).
   level: z.int().optional(),
   repeat_save: z.object({ ability: z.enum(ABILITIES), dc: z.int() }).optional(),
+  /** Only for attacks with this weapon it carries (Oathbow). */
+  item: z.string().optional(),
 });
 export type SpellMark = z.infer<typeof SpellMarkSchema>;
 

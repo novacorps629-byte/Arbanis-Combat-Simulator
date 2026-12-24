@@ -3606,8 +3606,24 @@ function run(
     }
     // Hunter's Mark, Hex: extra damage when its caster hits the marked creature.
     const quarry = e.marks.filter(
-      (m) => m.kind === "quarry" && m.by === c.id && m.on === t.id && m.damage,
+      (m) =>
+        m.kind === "quarry" &&
+        m.by === c.id &&
+        m.on === t.id &&
+        m.damage &&
+        (!m.item || m.item === line?.item),
     );
+    // Oathbow (our addition): Advantage against its sworn enemy, and "While your sworn enemy lives,
+    // you have Disadvantage on attack rolls with all other weapons."
+    for (const m of e.marks) {
+      if (m.kind !== "quarry" || m.by !== c.id || !m.item || outOfFight(ctx, find(m.on))) continue;
+      if (m.item !== line?.item) {
+        const why = message("reason.other_enemy", { name: c.name, item: m.label });
+        if (line && withWeapon(line)) modes.push(modeReason("disadvantage", why));
+      } else if (m.on === t.id) {
+        modes.push(modeReason("advantage", message("reason.sworn_enemy", { name: c.name })));
+      }
+    }
     // Sundering Blow: +5 to the next attack roll against it by another creature.
     const sundered = e.marks.find((m) => m.on === t.id && m.kind === "sundered" && m.by !== c.id);
     if (sundered) notes.push(message("brutal.sundered_bonus", { name: c.name, target: t.name }));
@@ -4692,6 +4708,8 @@ function run(
        * a spell, cast with the item.
        */
       brew?: { dc: number; attack_bonus?: number; modifier?: number; spell?: boolean };
+      /** The item in its inventory that casts it. */
+      item?: string;
       /** Where the caster or the target goes (Misty Step, Telekinesis, Levitate). */
       to?: AirPoint;
       /** What Dispel Magic ends, when it isn't on a creature. */
@@ -5090,6 +5108,7 @@ function run(
           on: t.id,
           ends: null,
           ...(spell.concentration ? {} : { concentration: false }),
+          ...(options.item ? { item: options.item } : {}),
           damage: { ...marking },
         });
         notes.push(
@@ -8355,7 +8374,11 @@ function run(
         unaffected: action.unaffected,
         held: released && releasing?.held,
         ...(through
-          ? { no_slot: true, brew: itemNumbers(c, through.power, !!through.power.spell) }
+          ? {
+              no_slot: true,
+              brew: itemNumbers(c, through.power, !!through.power.spell),
+              item: through.instance.id,
+            }
           : {}),
       });
       if (through) {

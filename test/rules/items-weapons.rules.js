@@ -202,10 +202,14 @@ test('Nine Lives Stealer: a 20 can kill a creature with fewer than 100 Hit Point
   assert.equal(undead.events.some(({ type, cause }) => type === 'save' && cause === 'Life Stealing'), false);
 });
 
-test('Oathbow: its sworn enemy takes 3d6 Piercing damage more', () => {
+test('Oathbow: Advantage and 3d6 Piercing damage more against its sworn enemy, and Disadvantage with other weapons', () => {
   const state = carrying({ oathbow: 1 }, { who: 'ranger', foe: 'ogre H3, bandit J5' });
   const sworn = use(state, 'item:oathbow:swear:ogre').state;
   assert.deepEqual(rolled(use(sworn, 'attack:Oathbow:ogre', [20, 15]).events).slice(1), ['3d6 piercing']);
+  const mode = (start) => use(sworn, start, [20, 15], [20, 14]).events.find(({ type }) => type === 'attack').mode;
+  assert.equal(mode('attack:Oathbow:ogre'), 'advantage');
+  assert.equal(mode('attack:Oathbow:bandit'), undefined);
+  assert.equal(mode('attack:Longbow:ogre'), 'disadvantage');
   assert.equal(rolled(use(sworn, 'attack:Oathbow:bandit', [20, 15]).events).length, 1);
   assert.deepEqual(optionsOf(nextTurn(sworn, 'ranger'), 'item:oathbow'), []);
 });

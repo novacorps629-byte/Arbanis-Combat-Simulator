@@ -339,6 +339,8 @@ export const MESSAGES_EN = {
   "reason.spell_guard": "{name} is guarded against spells",
   "reason.displaced": "{name} isn't where it seems to be",
   "reason.quick_heels": "{name} is too quick",
+  "reason.sworn_enemy": "{name}'s sworn enemy",
+  "reason.other_enemy": "{name} has sworn to use the {item}",
   "reason.is": "{name} is {condition}",
   "reason.is_at":
     "{name} is {condition} ({within_5ft, select, true {within 5 ft} other {beyond 5 ft}})",

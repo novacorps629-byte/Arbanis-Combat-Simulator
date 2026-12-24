@@ -2339,6 +2339,9 @@
                           "ability",
                           "dc"
                         ]
+                      },
+                      "item": {
+                        "type": "string"
                       }
                     },
                     "required": [

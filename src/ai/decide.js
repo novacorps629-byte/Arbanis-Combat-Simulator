@@ -110,8 +110,8 @@ function takeTurn(state, scene, ahead) {
         const planned = here.does[slot]?.use === use && here.does[slot].target.x === target.x;
         const whole = planned ? here.does[slot] : one;
         // What helps the attacks after it, such as Hunter's Mark, comes first.
-        const { mark, modifiers, boost, hastens, flies } = use.entry.does;
-        const early = planned && slot !== 'main' && (mark || modifiers || boost || hastens || flies) && whole.value > LITTLE ? here.does.main?.value ?? 0 : 0;
+        const { mark, modifiers, boost, hastens, flies, cures } = use.entry.does;
+        const early = planned && slot !== 'main' && (mark || modifiers || boost || hastens || flies || (cures && target.x === scene.me)) && whole.value > LITTLE ? here.does.main?.value ?? 0 : 0;
         add(whole.value + early, optionOf(whole), 'from here');
       }
     }

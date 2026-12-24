@@ -27,14 +27,18 @@ export const TARGETS = {
   cursed: "whoever is under a witch's curse",
 };
 
+/** A witch's familiar comes back after the fight, so nobody has to spend a potion on it. */
+const isAlly = (target) => Boolean(target?.friend && !target.huntsFor);
+
 /** When a rule holds. The ones about an ally also say who the rule is for. */
 export const CONDITIONS = {
   always: () => true,
   // For spells that last for hours, such as Mage Armor. createFight casts them, never a turn.
   'before-fight': () => false,
   'first-round': ({ round }) => round === 1,
-  'ally-down': (_, target) => Boolean(target?.friend && target.down),
-  'ally-hp-at-or-below-half': (_, target) => Boolean(target?.friend && target.left <= target.max / 2),
+  'ally-down': (_, target) => isAlly(target) && target.down,
+  'ally-hp-at-or-below-half': (_, target) => isAlly(target) && target.left <= target.max / 2,
+  'ally-hp-at-or-below-three-quarters': (_, target) => isAlly(target) && target.left <= 0.75 * target.max,
   'self-hp-at-or-below-half': ({ me }) => me.left <= me.max / 2,
   'not-concentrating': ({ me }) => !me.concentrating,
   'enemy-in-reach': ({ me, foes }) => foes.some((x) => x.near <= 5 && !x.down && me),

@@ -91,6 +91,7 @@ test('nobody ends a turn with a useful Bonus Action unused', () => {
   const party = ['fighter C3', 'cleric C6', 'ranger C9'];
   const others = [
     ['goblin-boss K3', 'goblin-warrior K6', 'goblin-warrior K9'], ['berserker K3', 'spy K6'], ['priest K3', 'guard K6', 'guard K9'],
+    ['bandit-captain K3', 'tough K6', 'bandit K9'],
   ];
   others.forEach((enemies, i) => {
     const made = scene(party, enemies, { profiles: ['careful-party', styles[i + 1]], seed: i + 1 });

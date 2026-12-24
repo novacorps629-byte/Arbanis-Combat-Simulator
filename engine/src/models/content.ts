@@ -1213,11 +1213,13 @@ export const SPELL_AREAS = ["cone", "cube", "cylinder", "emanation", "line", "sp
 /**
  * An area of effect (SRD "Area of Effect"): `size` is a Sphere's, Cylinder's or Emanation's
  * radius, a Cone's or Line's length, or a Cube's side, in feet; a Line's `width` (5 by default).
+ * A Cylinder's `height` only counts with a caller's `grid`; without one it has no top.
  */
 export const SpellAreaSchema = z.strictObject({
   shape: z.enum(SPELL_AREAS),
   size: z.int().min(1),
   width: z.int().min(1).default(5),
+  height: z.int().min(5).optional(),
 });
 export type SpellArea = z.infer<typeof SpellAreaSchema>;
 
@@ -1282,7 +1284,7 @@ export const SpellMechanicsSchema = z
         disadvantage_types: z.array(z.string()).optional(),
         /** Creatures that don't sleep, or can't be exhausted, succeed (Sleep; our addition). */
         sleepless_succeed: z.boolean().optional(),
-        /** Creatures in the air aren't in the area (Entangle; our addition). */
+        /** Only the ground is in the area, not creatures in the air (Entangle, Grease; our addition). */
         grounded: z.boolean().optional(),
         /** Creatures in the area it spares: the caster, or those the caster picks (`unaffected`). */
         spares: z.enum(["caster", "chosen"]).optional(),
@@ -1415,6 +1417,8 @@ export const SpellMechanicsSchema = z
     creates: z.strictObject({ item: z.string(), qty: z.int().min(1) }).optional(),
     /** On a hit, pulls the target toward the caster, up to this size (Thorn Whip; our addition). */
     pulls: z.strictObject({ feet: z.int().min(5), sizes: z.array(z.string()) }).optional(),
+    /** On a failed save, pushes the target this many feet away (Thunderwave; our addition). */
+    pushes: z.int().min(5).optional(),
     /**
      * A nonmagical weapon of the target, picked with `weapon`, gets this bonus to attack and
      * damage rolls, by the lowest slot level that gives it (Magic Weapon; our addition).

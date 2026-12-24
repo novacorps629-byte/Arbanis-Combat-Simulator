@@ -176,10 +176,24 @@ These are in `src/models/content.ts`, `src/models/state.ts`, `src/models/encount
 
 Both are in `src/services/encounter.ts`.
 
+### Corrections to the stage 1 spells (2026-12-24)
+
+Found by comparing the spells with the SRD PDF. `test/rules/spells-srd.rules.js`, outside the engine, has a test for each.
+
+- `pushes` in a spell's mechanics moves whoever fails the save straight away from the caster (Thunderwave).
+- An area can have a `height`, for a Cylinder (Moonbeam: 40 feet). Our own grid uses it; the engine's has no height.
+- `save.grounded` also counts while an area lasts, so Grease leaves creatures in the air alone until they land in it.
+- Faerie Fire gives Advantage only to an attacker who can see the creature.
+- Spare the Dying is listed for targets within its doubled range. Before, only casting it knew the range.
+
+These are in `src/models/content.ts`, `src/models/encounter.ts`, `src/services/encounter.ts` and `src/services/options.ts`, and `schemas/` is regenerated with `npm run content`.
+
 ## Problems found in the engine, not fixed
 
 - Shield isn't offered against Magic Missile. No enemy in stage 1 casts it.
-- Thunderwave's push is only text. Spells with `lasts` work only on characters, not on monsters.
+- Misty Step and Feather Fall are only text. They are in the comparison Wizard's spellbook, but not prepared.
+- Only Moonbeam has the `height` of its Cylinder. The other spells with a Cylinder still have no top.
+- Spells with `lasts` work only on characters, not on monsters.
 - Heroic Inspiration isn't offered for a Death Saving Throw, a check or a damage roll.
 - Arrows and other ammunition aren't counted down. The Loading rule and changing weapons between attacks aren't enforced either.
 - Magic Weapon on one of several identical weapons, such as Javelins, counts for all of them.

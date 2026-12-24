@@ -21,6 +21,7 @@ import {
   type EffectTarget,
   type FeatureRule,
   type MagicItemDef,
+  type ResourceDef,
   type Size,
   SKILL_ABILITY,
   SKILLS,
@@ -250,6 +251,8 @@ export interface UsesLine {
   readonly max: number;
   readonly recharge: "short" | "long";
   readonly short_rest_regain: number | null;
+  /** The spells one use casts without a slot (Divine Intervention; P22). */
+  readonly casts?: ResourceDef["casts"];
 }
 
 /** An item the character carries (play state), resolved against the catalog. */
@@ -1268,6 +1271,7 @@ function limitedUses(
             max,
             recharge: r.recharge,
             short_rest_regain: r.short_rest_regain,
+            ...(r.casts ? { casts: r.casts } : {}),
           },
           level: src.level,
         });

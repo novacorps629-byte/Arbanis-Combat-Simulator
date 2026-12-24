@@ -44,6 +44,13 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "lent": {
+                    "type": "string",
+                    "enum": [
+                      "resistance",
+                      "immunity"
+                    ]
                   }
                 },
                 "required": [
@@ -132,6 +139,9 @@
               "type": "integer",
               "minimum": -9007199254740991,
               "maximum": 9007199254740991
+            },
+            "advantage": {
+              "type": "boolean"
             }
           },
           "required": [

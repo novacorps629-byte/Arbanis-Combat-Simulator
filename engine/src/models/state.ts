@@ -134,7 +134,14 @@ export const PlayActionSchema = z
       damage_type: z.string().optional(),
       /** …or several, each adjusted for its own type (a Flame Tongue hit: slashing and fire). */
       instances: z
-        .array(z.object({ amount: n.min(0), type: z.string().nullable().optional() }))
+        .array(
+          z.object({
+            amount: n.min(0),
+            type: z.string().nullable().optional(),
+            /** What something else lends it for a while (Warding Bond; P22). */
+            lent: z.enum(["resistance", "immunity"]).optional(),
+          }),
+        )
         .optional(),
       critical: z.boolean().optional(),
     }),
@@ -146,6 +153,8 @@ export const PlayActionSchema = z
       type: z.literal("death_save"),
       roll: n.min(1).max(20).optional(),
       bonus: n.optional(),
+      /** With Advantage, from something that lasts (Beacon of Hope; P22). */
+      advantage: z.boolean().optional(),
     }),
     z.object({ type: z.literal("stabilize") }),
     /** Hit Point Dice to spend, one entry per die; omit `roll` to roll it. */

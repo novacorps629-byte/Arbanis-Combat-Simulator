@@ -171,7 +171,7 @@ export function encounterEvents(
   const modified = (e: Encounter) =>
     new Map(
       e.marks
-        .filter((m) => m.kind === "modifier")
+        .filter((m) => m.kind === "modifier" && !m.aura)
         .map((m) => [JSON.stringify([m.on, m.label]), { target: m.on, label: m.label }]),
     );
   const [mods0, mods1] = [modified(before), modified(after)];

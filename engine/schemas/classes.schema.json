@@ -674,6 +674,30 @@
                     "type": "null"
                   }
                 ]
+              },
+              "casts": {
+                "type": "object",
+                "properties": {
+                  "spells": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "list": {
+                    "type": "string"
+                  },
+                  "max_level": {
+                    "default": 9,
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9
+                  },
+                  "magic_action": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
               }
             },
             "required": [
@@ -1122,7 +1146,15 @@
               "savage_attacker",
               "sleepless",
               "critical_move",
-              "dexterity_jump"
+              "dexterity_jump",
+              "aura_of_protection",
+              "aura_of_courage",
+              "aura_of_devotion",
+              "aura_expansion",
+              "smite_of_protection",
+              "radiant_strikes",
+              "sear_undead",
+              "sustaining_cantrips"
             ]
           }
         },

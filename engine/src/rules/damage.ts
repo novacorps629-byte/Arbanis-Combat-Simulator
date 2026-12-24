@@ -110,7 +110,17 @@ export function rollDamageTwice(
 export interface DamageInstance {
   readonly amount: number;
   readonly type?: string | null;
+  /** Resistance or Immunity that something lends the target for a while (Warding Bond; P22). */
+  readonly lent?: "resistance" | "immunity";
 }
+
+/** The most that damage or healing dice can come to. */
+export const mostOf = (parts: readonly DamagePart[]): number =>
+  parts.reduce((total, p) => {
+    if (!p.dice) return total + p.bonus;
+    const { count, sides } = parseDiceExpression(p.dice);
+    return total + count * sides + p.bonus;
+  }, 0);
 
 /**
  * Damage types the target resists, is vulnerable to, or is immune to. `"all"` in a list means
@@ -136,14 +146,14 @@ export function adjustDamage(
     list.includes("all") || (type !== null && list.includes(type));
   const label = type ?? "all";
   const base = Math.max(0, Math.floor(instance.amount));
-  if (has(defenses.immunities)) {
+  if (has(defenses.immunities) || instance.lent === "immunity") {
     const messages = base ? [message("damage.immunity", { type: label, amount: base })] : [];
     return { amount: 0, applied: ["immunity"], notes: texts(messages), messages };
   }
   let amount = base;
   const applied: DefenseKind[] = [];
   const messages: Message[] = [];
-  if (has(defenses.resistances)) {
+  if (has(defenses.resistances) || instance.lent === "resistance") {
     amount = Math.floor(amount / 2);
     applied.push("resistance");
     messages.push(message("damage.resistance", { type: label, amount: base, after: amount }));

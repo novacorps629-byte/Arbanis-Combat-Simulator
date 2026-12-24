@@ -52,6 +52,8 @@ export interface Way {
   readonly climbs?: boolean;
   readonly flies?: boolean;
   readonly swims?: boolean;
+  /** Difficult Terrain costs it no extra movement (Freedom of Movement; our addition). */
+  readonly sure?: boolean;
 }
 
 /** A square on a path, and how many feet above its ground when flying. */

@@ -131,6 +131,10 @@ export interface Combatant {
   readonly roll_dice?: readonly RollDie[];
   /** Advantage or Disadvantage on its rolls, or on attacks against it, for a while. */
   readonly roll_modes?: readonly RollModeEffect[];
+  /** Advantage on saves against these conditions for a while (Protection from Poison; P22). */
+  readonly save_against?: readonly string[];
+  /** Dice that heal it count as their highest number (Beacon of Hope; P22). */
+  readonly heals_most?: boolean;
   /** It has Heroic Inspiration to spend (a character's; the caller takes it away). */
   readonly heroic_inspiration?: boolean;
 }
@@ -170,7 +174,9 @@ export interface Decision {
     | "parry"
     | "redirect"
     | "heroic_inspiration"
-    | "counterspell";
+    | "counterspell"
+    /** Whom to aim at instead (Sanctuary); no loses the attack or the spell (P22). */
+    | "new_target";
   /** Who decides. */
   readonly combatant: Combatant;
   /** The question for the table, with the roll: "Brakka: Dexterity saving throw 7 vs 15…". */
@@ -862,6 +868,8 @@ export interface AttackResult {
   readonly instances: readonly DamageInstance[];
   /** The damage applied to the target as it is now (a preview; nothing is changed). */
   readonly outcome: DamageResult | null;
+  /** It was never made: a Sanctuary held it back, with nobody else to aim at (P22). */
+  readonly lost?: true;
 }
 
 export interface AttackOptions {
@@ -1396,6 +1404,9 @@ export function rollSavingThrow(
   const before = reactBefore({ kind: "save", roller: combatant }, what, decide);
   const reasons = [...saveModes(combatant, ability), ...modes, ...before.modes];
   if (against.includes("charmed") && combatant.advantages.includes("save_against.charmed")) {
+    reasons.push(modeReason("advantage", message("reason.features", { name: combatant.name })));
+  }
+  if (combatant.save_against?.some((x) => against.includes(x))) {
     reasons.push(modeReason("advantage", message("reason.features", { name: combatant.name })));
   }
   const resolved = resolveMode(mode, reasons);

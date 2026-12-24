@@ -62,6 +62,12 @@ node bin/sim.js list setups            also creatures, spells, profiles, maps an
 node bin/sim.js run the-crowd          play a saved fight 100 times
                                        (--fights 1000 --seed 7 --set halvard.profile=eager-raiders
                                        --tactics full to look ahead in a large run too)
+node bin/sim.js fight "four level 5 characters against two trolls"
+                                       set up a new fight in one line, save it and play it
+                                       (--map stone-yard --name "Troll bridge" --fights 1000)
+node bin/sim.js change <saved fight> --set wizard.level=6
+                                       change a fight that was set up so, and play it again
+                                       (--add enemies:troll --without rogue --map stone-yard)
 node bin/sim.js day the-long-day       play a saved day, with its rests
 node bin/sim.js replay latest --fight 12
                                        print the log of one fight

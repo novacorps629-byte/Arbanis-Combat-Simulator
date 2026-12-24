@@ -688,6 +688,11 @@
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 9007199254740991
+                              },
+                              "height": {
+                                "type": "integer",
+                                "minimum": 5,
+                                "maximum": 9007199254740991
                               }
                             },
                             "required": [
@@ -1441,6 +1446,11 @@
                                 "default": 5,
                                 "type": "integer",
                                 "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "height": {
+                                "type": "integer",
+                                "minimum": 5,
                                 "maximum": 9007199254740991
                               }
                             },
@@ -2196,6 +2206,11 @@
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 9007199254740991
+                              },
+                              "height": {
+                                "type": "integer",
+                                "minimum": 5,
+                                "maximum": 9007199254740991
                               }
                             },
                             "required": [
@@ -2949,6 +2964,11 @@
                                 "default": 5,
                                 "type": "integer",
                                 "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "height": {
+                                "type": "integer",
+                                "minimum": 5,
                                 "maximum": 9007199254740991
                               }
                             },
@@ -3777,6 +3797,11 @@
                                 "default": 5,
                                 "type": "integer",
                                 "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "height": {
+                                "type": "integer",
+                                "minimum": 5,
                                 "maximum": 9007199254740991
                               }
                             },
@@ -4849,6 +4874,11 @@
                                   "type": "integer",
                                   "minimum": 1,
                                   "maximum": 9007199254740991
+                                },
+                                "height": {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 9007199254740991
                                 }
                               },
                               "required": [
@@ -5602,6 +5632,11 @@
                                   "default": 5,
                                   "type": "integer",
                                   "minimum": 1,
+                                  "maximum": 9007199254740991
+                                },
+                                "height": {
+                                  "type": "integer",
+                                  "minimum": 5,
                                   "maximum": 9007199254740991
                                 }
                               },
@@ -6357,6 +6392,11 @@
                                   "type": "integer",
                                   "minimum": 1,
                                   "maximum": 9007199254740991
+                                },
+                                "height": {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 9007199254740991
                                 }
                               },
                               "required": [
@@ -7110,6 +7150,11 @@
                                   "default": 5,
                                   "type": "integer",
                                   "minimum": 1,
+                                  "maximum": 9007199254740991
+                                },
+                                "height": {
+                                  "type": "integer",
+                                  "minimum": 5,
                                   "maximum": 9007199254740991
                                 }
                               },
@@ -7938,6 +7983,11 @@
                                   "default": 5,
                                   "type": "integer",
                                   "minimum": 1,
+                                  "maximum": 9007199254740991
+                                },
+                                "height": {
+                                  "type": "integer",
+                                  "minimum": 5,
                                   "maximum": 9007199254740991
                                 }
                               },

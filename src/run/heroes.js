@@ -147,10 +147,23 @@ function complete(build, how) {
     const isScore = open.key.endsWith('#increase');
     const free = found.options(open).filter((o) => !o.unavailable && (isScore || !picked.includes(o.id))).map(({ id }) => id);
     if (!free.length) throw new Error(`Nothing is left to choose for "${open.key}".`);
-    const next = isScore ? raise(free, picked, build, how) : best(free, how);
+    const next = isScore ? raise(free, picked, build, how) : open.definition.kind === 'ability' ? highest(free, build, how) : best(news(free, found, how), how);
     build = builder.setChoice(build, catalog, open.key, [...picked, next]).build;
   }
   throw new Error('This character has more choices than expected.');
+}
+
+/** The best score, for a choice such as the ability that Magic Initiate casts with (page 87). */
+function highest(free, build, { catalog }) {
+  const { scores } = engine.computeSheet(build, catalog);
+  return free.toSorted((a, b) => scores[b] - scores[a])[0];
+}
+
+/** Without the features it has already, such as a second Agonizing Blast for a lesser cantrip. */
+function news(free, found, { catalog }) {
+  const has = new Set(Object.values(found.build.choices).flat());
+  const others = free.filter((id) => !(catalog.features[id] && has.has(id)));
+  return others.length ? others : free;
 }
 
 function best(free, { order, catalog, marks }) {

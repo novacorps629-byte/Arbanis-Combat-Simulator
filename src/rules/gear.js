@@ -1,6 +1,7 @@
 // What someone does with the things a setup gives it to carry: it puts on armor that is better
-// than what it wears, wears or holds its magic items, and attunes to them, three at most. Page
-// numbers are from the SRD 5.2.1.
+// than what it wears, wears or holds its magic items, and attunes to them, three at most. Armor it
+// isn't trained with goes on too, because someone asked for it: the engine then takes the spells and
+// gives the Disadvantage (SRD page 92), and quick.js says so. Page numbers are from the SRD 5.2.1.
 
 import * as engine from '../../engine/dist/index.js';
 
@@ -75,7 +76,9 @@ export function withGear(build, character, catalog, carry) {
       continue;
     }
     const [before, was] = [state, armorClass()];
-    if (tryTo({ type: 'equip', id: added.id, equipped: true }) && armorClass() < was) state = before;
+    // A Shield that adds nothing, as for someone without training, is only in the way.
+    const isShield = (catalog.armor[added.base ?? item] ?? catalog.armor[item])?.category === 'shield';
+    if (tryTo({ type: 'equip', id: added.id, equipped: true }) && (armorClass() < was || (isShield && armorClass() === was))) state = before;
   }
   return state;
 }

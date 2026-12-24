@@ -8,6 +8,7 @@ import { itemOf, itemTitle } from '../../src/rules/gear.js';
 import { loadContent } from '../../src/run/content.js';
 import { checkSetup } from '../../src/run/formats.js';
 import { carriable } from '../../src/run/content.js';
+import { choices, makeFight, withCharacters } from '../../src/run/quick.js';
 import { readMembers } from '../../src/run/request.js';
 import { unfinishedIn } from '../../src/run/unfinished.js';
 
@@ -86,4 +87,14 @@ test('a result says which items are missing or simplified, for characters and cr
   assert.ok(names(simplified).includes('the Ogre: Cloak of the Bat'));
   const all = [...names(missing), ...names(simplified), ...names(unlisted)].join();
   assert.doesNotMatch(all, /Bag of Holding|Flame Tongue/);
+});
+
+test('a magic Shield helps nobody without training either, and the setup says so (SRD page 92)', () => {
+  const shown = (words) => {
+    const { setup } = makeFight(words, content);
+    return choices(setup, withCharacters(content, [setup])).join('\n');
+  };
+  assert.match(shown('a level 5 wizard with a +1 shield against an ogre'), /Isn't trained with Shields/);
+  assert.doesNotMatch(shown('a level 5 cleric with a +1 shield against an ogre'), /Isn't trained with/);
+  assert.doesNotMatch(shown('a level 5 fighter with a flame tongue greatsword against an ogre'), /Isn't trained with/);
 });

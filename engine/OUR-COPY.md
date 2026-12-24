@@ -305,7 +305,7 @@ These are in `src/services/encounter.ts`, `src/rules/grid.ts`, `src/rules/combat
 
 ### Corrections after the review of P11 (2026-12-24)
 
-- Shield isn't offered to someone who can't cast spells, for example while raging (p. 28).
+- Shield isn't offered to someone who can't cast spells, for example while raging (p. 29).
 - A lasting area that its caster can move, such as Moonbeam's, can't be moved on the turn it appears (p. 151): `fresh` on a zone.
 - Preserve Life needs a way past Total Cover to whoever it heals (pp. 179 and 190).
 - A lasting area can be filled with Dim Light: `light` in a spell's `zone`, and on the zone itself. Only a caller's `grid` can act on it. Ours also gives Dim Light around creatures with a `revealed` mark (Faerie Fire and Starry Wisp).

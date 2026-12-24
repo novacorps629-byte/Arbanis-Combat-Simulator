@@ -23,7 +23,7 @@ const withMap = (map) => ({ ...content, maps: new Map([...content.maps, [map.id,
 const middle = (name) => { const { x, y } = parseSquare(name); return { x: x + 0.5, y: y + 0.5 }; };
 const moonbeam = (state, name) => ({ action: { ...legalOptions(state).find(({ action }) => action.spell === 'moonbeam').action, area: { point: middle(name) } } });
 
-test('nobody casts Shield while they rage (page 28)', () => {
+test('nobody casts Shield while they rage (page 29)', () => {
   const build = structuredClone(character('Rager', 'barbarian', 'sage', { int: 2, con: 1 }, []));
   build.levels = [{ class_id: 'wizard', hp: 4 }, { class_id: 'wizard', hp: 4 }];
   build.choices['class:wizard#cantrips'] = ['fire-bolt', 'ray-of-frost', 'shocking-grasp'];

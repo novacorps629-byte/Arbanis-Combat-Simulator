@@ -75,7 +75,7 @@ function ofCharacter(build, who, carry, { catalog, coverage }, found) {
     if (!features.length) found.unlisted.push({ who, what: `the ${(catalog.classes[id] ?? catalog.subclasses[id]).name}` });
     for (const [key, entry] of features) {
       const [, from, feature] = key.split(':');
-      if (Number(from) > level || !matters(feature, { sheet, chosen, level, catalog, holds })) continue;
+      if (Number(from) > level || !matters(feature, { sheet, chosen, catalog, holds })) continue;
       judge(entry, entry.name, entry.name);
     }
   }
@@ -87,10 +87,9 @@ function ofCharacter(build, who, carry, { catalog, coverage }, found) {
 }
 
 /** Some features are only unfinished for those who made a certain choice. Their notes on the list say which. */
-function matters(feature, { sheet, chosen, level, catalog, holds }) {
-  if (/fighting-style$/.test(feature)) return [...chosen].some((id) => ['great-weapon-fighting', 'two-weapon-fighting', 'blessed-warrior', 'druidic-warrior'].includes(id));
+function matters(feature, { sheet, chosen, catalog, holds }) {
+  if (/fighting-style$/.test(feature)) return [...chosen].some((id) => ['blessed-warrior', 'druidic-warrior'].includes(id));
   if (feature === 'weapon-mastery') return sheet.weapon_masteries.some((id) => holds.includes(id) && catalog.weapons[id]?.mastery === 'nick');
-  if (feature === 'action-surge') return level >= 17;
   // These are judged by the options that were chosen.
   return !['eldritch-invocations', 'metamagic'].includes(feature);
 }

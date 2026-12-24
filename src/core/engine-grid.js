@@ -3,7 +3,7 @@
 
 import { placeArea } from './area.js';
 import { distance, drop, isRough, pushBlocked, standBlocked, stepBlocked, stepCost } from './grid.js';
-import { coverFrom, look } from './sight.js';
+import { coverFrom, lightAt, look } from './sight.js';
 
 /** @param {object} grid from createGrid */
 export function engineGrid(grid) {
@@ -13,7 +13,7 @@ export function engineGrid(grid) {
     standBlocked: (at, size) => standBlocked(grid, at, size),
     stepBlocked: (from, to, size) => stepBlocked(grid, from, to, size),
     stepCost: (from, to, size, mover) => stepCost(grid, from, to, size, mover),
-    pushBlocked: (from, to, size) => pushBlocked(grid, from, to, size),
+    pushBlocked: (from, to, size, way) => pushBlocked(grid, from, to, size, way),
     drop: (from, to, size) => drop(grid, from, to, size),
     difficult: (at, size) => isRough(grid, at, size),
     cover(from, target, creatures, { walls, screens }) {
@@ -22,6 +22,10 @@ export function engineGrid(grid) {
       return { degree: degree.replace('-', '_'), by };
     },
     area: (area, origin, placement, walls) => placeArea(grid, area, origin, placement, walls),
+    light(at, size) {
+      const squares = Array.from({ length: size * size }, (_, i) => lightAt(grid, at.x + (i % size), at.y + Math.floor(i / size)));
+      return ['bright', 'dim'].find((level) => squares.includes(level)) ?? 'dark';
+    },
     look: (viewer, senses, target, walls) => look(grid, viewer, senses, target, walls),
   };
 }

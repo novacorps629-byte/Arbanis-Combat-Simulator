@@ -21,7 +21,7 @@ import { abilitiesOf, cursersOf, effectOf, kindOf, looksOf, ownPart } from './ef
 import { addTask, answer, ask, carryOn, doNext, question, wouldAsk } from './moments.js';
 import { addFeature, addMore, castWays, forcePoints, isHelpful } from './more-options.js';
 import { moveOptions, quickActions, startMove } from './movement.js';
-import { holdsWeapon, useWeapon } from './hands.js';
+import { dropWeapons, holdsWeapon, useWeapon } from './hands.js';
 import { fitsMultiattack, readMultiattack } from './multiattack.js';
 import { bringFamiliars } from './familiars.js';
 import { fightSettings } from './settings.js';
@@ -253,6 +253,7 @@ export const context = (state, rng) => ({
     positions: 'required',
     redirect: state.settings['redirect.timing'],
   },
+  empty_handed: state.dropped ?? [],
   ...(rng ? { rng } : {}),
 });
 
@@ -791,6 +792,7 @@ function workOn(from) {
     const made = encounter.pending ? [] : attackMade(state, started);
     keep(state, done);
     if (!encounter.pending) useWeapon(state, started);
+    if (!encounter.pending) emptyHands(state);
     state.attacks = started.type === 'next_turn' && !encounter.pending ? [] : [...state.attacks, ...made];
     Object.assign(state, learn(state, done.events, started));
     events.push(...done.events);
@@ -816,6 +818,13 @@ addTask('gone', (work, { id }) => {
 addTask('settle', ({ state }) => {
   state.over = outcome(state);
 });
+
+/** "While you have the Unconscious condition ... you drop whatever you're holding" (page 191). */
+function emptyHands(state) {
+  for (const { id } of state.encounter.combatants) {
+    if (!state.dropped?.includes(id) && viewOf(state, id).conditions.includes('unconscious')) dropWeapons(state, id);
+  }
+}
 
 /** The attack an action counts as for Multiattack: its name, or null for an Unarmed Strike. */
 function attackMade(state, { type, attack, id, granted, cleave, light_extra: light, opportunity, reaction }) {

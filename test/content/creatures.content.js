@@ -110,7 +110,10 @@ test("the Cultist Fanatic's spells, save DC and uses are the SRD's", () => {
     spells.map(({ spell, per_day: uses }) => [spell, uses]),
     [['light', null], ['thaumaturgy', null], ['command', 2], ['hold-person', 1]],
   );
-  assert.deepEqual(bonusActions.map(({ name, per_day: uses }) => [name, uses]), [['Spiritual Weapon (2/Day)', 2]]);
+  assert.deepEqual(
+    bonusActions.map(({ name, per_day: uses, casts }) => [name, uses, casts.ability, casts.save_dc, casts.attack_bonus, casts.spells.map(({ spell }) => spell)]),
+    [['Spiritual Weapon (2/Day)', 2, 'wis', 12, 4, ['spiritual-weapon']]],
+  );
 });
 
 test('the traits that change a roll are switched on', () => {

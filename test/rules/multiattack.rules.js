@@ -32,13 +32,11 @@ test('every SRD Multiattack is read, and gives as many attacks as the engine cou
     if (most !== multiattack) different[id] = [multiattack, most];
   }
   // The Clay Golem's third attack needs Hasten (page 274), which is only text so far. The engine
-  // misses the other four (P29). None of these is a stage 1 creature.
+  // misses the other two (P29). None of these is a stage 1 creature.
   assert.deepEqual(different, {
     'clay-golem': [2, 3],
     dryad: [null, 1],
     'mummy-lord': [null, 1],
-    oni: [null, 2],
-    vampire: [null, 2],
   });
 });
 
@@ -64,8 +62,13 @@ test('"or it makes": one way or the other, and none left over (pages 262, 274 an
   assert.deepEqual(attackTurns('medusa', 'D3'), ['Claw, Claw, Snake Hair', 'Poison Ray, Poison Ray, Poison Ray']);
 });
 
+test('the Oni and the Vampire attack twice (pages 312 and 335)', () => {
+  assert.deepEqual(attackTurns('oni', 'E3'), ['Claw, Claw', 'Nightmare Ray, Nightmare Ray']);
+  assert.deepEqual(attackTurns('vampire', 'D3'), ['Grave Strike (Vampire Form Only), Grave Strike (Vampire Form Only)']);
+});
+
 test('the tactics count as many attacks as the text gives', () => {
-  for (const [id, attacks] of [['barbed-devil', 2], ['clay-golem', 2], ['medusa', 3]]) {
+  for (const [id, attacks] of [['barbed-devil', 2], ['clay-golem', 2], ['medusa', 3], ['oni', 2], ['vampire', 2]]) {
     const state = fight([`${id} C3`], ['zombie H8']);
     assert.equal(observe(state, 'left').creatures.find((x) => x.id === id).attacksPerAction, attacks, id);
   }

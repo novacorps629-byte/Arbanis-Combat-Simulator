@@ -24,6 +24,18 @@
     "value": 3
   },
   {
+    "target": "monsters/oni",
+    "op": "set",
+    "path": "multiattack",
+    "value": 2
+  },
+  {
+    "target": "monsters/vampire",
+    "op": "set",
+    "path": "multiattack",
+    "value": 2
+  },
+  {
     "target": "monsters/storm-giant",
     "op": "set",
     "path": "actions.3.save.area",

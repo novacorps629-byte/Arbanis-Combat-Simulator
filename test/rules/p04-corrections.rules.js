@@ -172,7 +172,7 @@ test('the Help action stabilizes on a DC 10 Medicine check (p. 18)', () => {
   }
 });
 
-test('first aid is only for the dying, and only from beside them (Q37)', () => {
+test('first aid is only for the dying, and only from beside them (Q39)', () => {
   const stable = changed(beside(), (copy) => { copy.characters.fighter.state.stable = true; });
   const well = onTurnOf(fight(['berserker H8'], ['fighter C3', 'cleric D3']), 'cleric');
   for (const state of [stable, well, beside('E3')]) assert.deepEqual(firstAid(legalOptions(state)), []);

@@ -18,7 +18,7 @@ const SETTINGS = {
   // D41: a creature told to "Drop" by Command has empty hands until its next turn, when it picks
   // weapons up as hands.js says. 'at_once' leaves only the end of its turn.
   'command.drop': { value: 'next_turn', isRight: (value) => ['next_turn', 'at_once'].includes(value) },
-  // Q37: how near someone must be to stabilize a dying creature with the Help action.
+  // Q39: how near someone must be to stabilize a dying creature with the Help action.
   'firstAid.feet': { value: 5, isRight: (value) => Number.isInteger(value) && value >= 5 },
   // D22: a witch's familiar acts right after her, or on its own Initiative.
   'familiar.initiative': { value: 'after_witch', isRight: (value) => ['after_witch', 'own'].includes(value) },

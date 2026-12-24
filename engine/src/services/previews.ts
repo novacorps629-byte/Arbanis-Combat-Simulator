@@ -65,9 +65,19 @@ export function reachableSquares(
     size: spaceOf(ctx, c),
     maxCost: movement,
   });
+  /** The cheapest way to `to`; it can pass squares it can't end on, such as an ally's. */
+  const pathTo = (to: GridPoint): GridPoint[] => {
+    const path: GridPoint[] = [];
+    let at = found.get(`${to.x},${to.y}`);
+    while (at) {
+      path.unshift({ ...at.point });
+      at = found.get(`${at.from.x},${at.from.y}`);
+    }
+    return path;
+  };
   const squares = [...found.values()]
     .filter(({ point }) => !spaceTakenBy(encounter, ctx, c, point))
-    .map(({ point, cost }) => ({ x: point.x, y: point.y, cost }))
+    .map(({ point, cost }) => ({ x: point.x, y: point.y, cost, path: pathTo(point) }))
     .sort((a, b) => a.cost - b.cost || a.y - b.y || a.x - b.x);
   return { id, movement, squares };
 }

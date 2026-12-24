@@ -238,7 +238,11 @@ export function inspire(
   if (!die || total >= target) return null;
   const question = message("decision.inspiration", { name: c.name, what, total, target, die });
   const use = decide(decision("inspiration", c, question, target - total <= die));
-  return use ? rng.int(1, die) : null;
+  if (!use) return null;
+  const rolled = rng.int(1, die);
+  const why = "Bardic Inspiration";
+  rng.note?.({ kind: "bonus_die", by: c.id, dice: [rolled], total: rolled, why });
+  return rolled;
 }
 
 /**
@@ -265,7 +269,9 @@ export function othersReact(roll: ReactableRoll, what: Message, decide: Decide, 
     if (!decide(decision("roll_reaction", r.by, question, flips && r.against === r.sign < 0))) {
       continue;
     }
-    const amount = (r.die ? rng.int(1, r.die) : 0) + r.bonus;
+    const dice = r.die ? [rng.int(1, r.die)] : [];
+    const amount = (dice[0] ?? 0) + r.bonus;
+    rng.note?.({ kind: "bonus_die", by: r.by.id, dice, total: r.sign * amount, why: r.name });
     total += r.sign * amount;
     r.used?.(amount);
   }
@@ -807,12 +813,16 @@ export function makeAttack(
     inspiration,
     ...(reroll ? { reroll } : {}),
   };
+  const dice = [...roll.rolls, ...(reroll ? [reroll.again] : [])];
+  rng.note?.({ kind: "attack", by: attacker.id, target: target.id, dice, result: base });
   if (!hit) return { ...base, damage: null, riders: [], instances: [], outcome: null };
   let base_parts = line.damage_parts;
   if (light_extra && line.light_extra_damage_parts) base_parts = line.light_extra_damage_parts;
   else if (cleave && line.cleave_damage_parts) base_parts = line.cleave_damage_parts;
   else if (two_handed && line.two_handed_damage_parts) base_parts = line.two_handed_damage_parts;
-  const parts = [...base_parts, ...extra];
+  const parts = [...base_parts, ...extra].filter(
+    (p) => p.when !== "advantage" || roll.mode === "advantage",
+  );
   const damage = rollDamage(parts, { critical: critical_hit, rng });
   const instances = damage.parts.map((p) => ({ amount: p.total, type: p.type }));
   const outcome = takeDamage(
@@ -915,14 +925,21 @@ export function rollSavingThrow(
     mode = "normal",
     decide = recommend,
     modes = [],
+    why,
   }: {
     rng?: Rng;
     mode?: RollMode;
     decide?: Decide;
     /** More reasons for Advantage or Disadvantage (Magic Resistance, Heightened Spell). */
     modes?: readonly ModeReason[];
+    /** What it's for, for `Rng.note`. */
+    why?: string;
   } = {},
 ): SaveResult {
+  const noted = (result: SaveResult, dice: readonly number[]): SaveResult => {
+    rng.note?.({ kind: "save", by: combatant.id, dice, result, why });
+    return result;
+  };
   const bonus = combatant.saving_throws[ability];
   const base = { name: combatant.name, ability, dc, bonus };
   // Legendary Resistance: "If the monster fails a saving throw, it can choose to succeed instead."
@@ -943,7 +960,7 @@ export function rollSavingThrow(
   if (failing) {
     const resisted = resist(null);
     const roll = { rolls: [], d20: 0, mode: "normal" as const };
-    return {
+    const failed: SaveResult = {
       ...base,
       roll,
       total: 0,
@@ -954,9 +971,11 @@ export function rollSavingThrow(
       reason_messages: [],
       inspiration: null,
     };
+    return noted(failed, []);
   }
   const resolved = resolveMode(mode, [...saveModes(combatant, ability), ...modes]);
   let roll = rollD20({ mode: resolved.mode, rng });
+  const dice = [...roll.rolls];
   let total = roll.d20 + bonus;
   const what = message("roll.save", { ability: message(`ability.${ability}`) });
   // Indomitable: "If you fail a saving throw, you can reroll it with a bonus equal to your
@@ -974,6 +993,7 @@ export function rollSavingThrow(
     if (decide(decision("indomitable", combatant, question, dc - bonus - reroll <= 20))) {
       indomitable = true;
       roll = rollD20({ mode: resolved.mode, rng });
+      dice.push(...roll.rolls);
       total = roll.d20 + bonus + reroll;
     }
   }
@@ -981,7 +1001,7 @@ export function rollSavingThrow(
   total += inspiration ?? 0;
   total += othersReact({ kind: "save", roller: combatant, total, target: dc }, what, decide, rng);
   const legendary = total < dc && resist(total);
-  return {
+  const saved: SaveResult = {
     ...base,
     roll,
     total,
@@ -993,6 +1013,7 @@ export function rollSavingThrow(
     reason_messages: resolved.reason_messages,
     inspiration,
   };
+  return noted(saved, dice);
 }
 
 /** Advantage or Disadvantage on `combatant`'s saving throws with `ability` (features, conditions). */
@@ -1235,6 +1256,7 @@ export function rollAbilityCheck(
   const label = message(skill ? `skill.${skill}` : `ability.${ability}`);
   const rolled = message("roll.check", { label });
   let roll = rollD20({ mode: resolved.mode, rng });
+  const dice = roll.rolls;
   // Reliable Talent: "treat a d20 roll of 9 or lower as a 10" with a proficient skill.
   const reliable =
     skill !== null &&
@@ -1257,7 +1279,7 @@ export function rollAbilityCheck(
       rng,
     );
   }
-  return {
+  const result: CheckResult = {
     name: combatant.name,
     ability,
     skill,
@@ -1270,6 +1292,8 @@ export function rollAbilityCheck(
     reason_messages: resolved.reason_messages,
     inspiration,
   };
+  rng.note?.({ kind: "check", by: combatant.id, dice, result });
+  return result;
 }
 
 const FULL_NAMES = {
@@ -1427,16 +1451,18 @@ export function combatantFromMonster(
     ABILITIES.map((a) => [a, abilityModifier(monster.abilities[a])]),
   ) as Record<Ability, number>;
   const parts = (damage: readonly MonsterDamage[]): DamagePart[] =>
-    damage.map((d) =>
-      d.dice === null
-        ? { dice: null, bonus: d.average, type: d.type }
-        : { dice: d.dice, bonus: d.bonus, type: d.type },
-    );
+    damage.map((d) => ({
+      dice: d.dice,
+      bonus: d.dice === null ? d.average : d.bonus,
+      type: d.type,
+      ...(d.when ? { when: d.when } : {}),
+    }));
   const all = [...monster.actions, ...monster.bonus_actions, ...monster.reactions];
   const attacks: AttackLine[] = all.flatMap((action) => {
     const a = action.attack;
     if (!a?.damage.length) return [];
     const damage = parts(a.damage);
+    const always = damage.filter((d) => !d.when);
     const notes = [
       ...(a.reach !== null ? [`reach ${a.reach} ft.`] : []),
       ...(a.range !== null ? [`range ${a.range} ft.`] : []),
@@ -1448,10 +1474,11 @@ export function combatantFromMonster(
         kind: a.kind === "ranged" ? "ranged" : "melee",
         ability: null,
         weapon: false,
-        properties: [],
+        // "Melee or Ranged Attack Roll": it can be thrown.
+        properties: a.kind === "melee_or_ranged" ? ["thrown"] : [],
         riders: [],
         attack_bonus: a.bonus,
-        damage: formatDamage(damage),
+        damage: formatDamage(always),
         damage_type: damage[0]?.type ?? "",
         damage_parts: damage,
         two_handed_damage_parts: null,
@@ -1524,7 +1551,12 @@ export function combatantFromMonster(
     // Multiattack: that many attacks for one action.
     attacks_per_action: monster.multiattack ?? 1,
     spellcasting: monsterSpellcasting(monster, modifiers),
-    advantages: [],
+    // Bloodied Frenzy: "While Bloodied, the berserker has Advantage on … saving throws."
+    advantages:
+      isBloodied(hp, monster.hit_points) &&
+      monster.traits.some((t) => t.save_advantage === "bloodied")
+        ? ABILITIES.map((a) => `save.${a}` as const)
+        : [],
     no_spells: false,
     condition_immunities: monster.condition_immunities,
     magic_resistance: monster.traits.some((t) => t.save_advantage === "magic"),

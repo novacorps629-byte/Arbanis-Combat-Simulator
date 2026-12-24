@@ -8,6 +8,8 @@ migrated when it's loaded.
 ## [Unreleased]
 
 ### Added
+- Our copy only: see OUR-COPY.md (`Rng.note` and `seesSpace`, monster damage `when`, the traits
+  `fortitude` and `save_advantage: bloodied`, and `path` on reachable squares).
 - Spell conditions `repeat_save` and `rounds`, and mechanics `choose_condition` (the cast option
   `condition`): Hold Person, Hold Monster, Hideous Laughter, Weird and Sunburst repeat their saves;
   Blindness/Deafness casts with mechanics.

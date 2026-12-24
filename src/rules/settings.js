@@ -1,0 +1,31 @@
+// The settings of a fight: rules the SRD leaves open, and Allen's rulings. Each one names the
+// ruling or the question it comes from, and the first value is the one used unless changed.
+
+import { gridSettings } from '../core/grid.js';
+
+const yesNo = (value) => typeof value === 'boolean';
+const SETTINGS = {
+  // D16: identical creatures share one Initiative roll in the SRD (page 13), but not here.
+  'initiative.groups': { value: false, isRight: yesNo },
+  // D17: after this many rounds the fight is a draw.
+  'limits.maxRounds': { value: 30, isRight: (value) => Number.isInteger(value) && value > 0 },
+  // D15: whether anyone may attack a creature at 0 Hit Points.
+  attackDowned: { value: false, isRight: yesNo },
+  // Q23: "two Greatsword or Heavy Crossbow attacks" means the same weapon twice, or a mix.
+  'multiattack.either': { value: 'same', isRight: (value) => ['same', 'mixed'].includes(value) },
+};
+
+/** The settings in full, with any changes given. The grid's own settings go in `grid`. */
+export function fightSettings(changes = {}) {
+  const settings = Object.fromEntries(Object.entries(SETTINGS).map(([name, { value }]) => [name, value]));
+  const grid = {};
+  for (const [name, value] of Object.entries(changes)) {
+    if (!Object.hasOwn(SETTINGS, name)) {
+      grid[name] = value;
+      continue;
+    }
+    if (!SETTINGS[name].isRight(value)) throw new Error(`The setting "${name}" can't be ${JSON.stringify(value)}.`);
+    settings[name] = value;
+  }
+  return { ...settings, grid: gridSettings(grid) };
+}

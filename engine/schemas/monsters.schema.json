@@ -531,6 +531,12 @@
                                 "slashing",
                                 "thunder"
                               ]
+                            },
+                            "when": {
+                              "type": "string",
+                              "enum": [
+                                "advantage"
+                              ]
                             }
                           },
                           "required": [
@@ -619,6 +625,12 @@
                                 "radiant",
                                 "slashing",
                                 "thunder"
+                              ]
+                            },
+                            "when": {
+                              "type": "string",
+                              "enum": [
+                                "advantage"
                               ]
                             }
                           },
@@ -780,6 +792,12 @@
                                 "slashing",
                                 "thunder"
                               ]
+                            },
+                            "when": {
+                              "type": "string",
+                              "enum": [
+                                "advantage"
+                              ]
                             }
                           },
                           "required": [
@@ -815,13 +833,50 @@
                   {
                     "type": "string",
                     "enum": [
-                      "magic"
+                      "magic",
+                      "bloodied"
                     ]
                   },
                   {
                     "type": "null"
                   }
                 ]
+              },
+              "fortitude": {
+                "type": "object",
+                "properties": {
+                  "dc": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "stopped_by": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "acid",
+                        "bludgeoning",
+                        "cold",
+                        "fire",
+                        "force",
+                        "lightning",
+                        "necrotic",
+                        "piercing",
+                        "poison",
+                        "psychic",
+                        "radiant",
+                        "slashing",
+                        "thunder"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "dc",
+                  "stopped_by"
+                ],
+                "additionalProperties": false
               },
               "pack_tactics": {
                 "default": false,
@@ -1197,6 +1252,12 @@
                                 "slashing",
                                 "thunder"
                               ]
+                            },
+                            "when": {
+                              "type": "string",
+                              "enum": [
+                                "advantage"
+                              ]
                             }
                           },
                           "required": [
@@ -1285,6 +1346,12 @@
                                 "radiant",
                                 "slashing",
                                 "thunder"
+                              ]
+                            },
+                            "when": {
+                              "type": "string",
+                              "enum": [
+                                "advantage"
                               ]
                             }
                           },
@@ -1446,6 +1513,12 @@
                                 "slashing",
                                 "thunder"
                               ]
+                            },
+                            "when": {
+                              "type": "string",
+                              "enum": [
+                                "advantage"
+                              ]
                             }
                           },
                           "required": [
@@ -1481,13 +1554,50 @@
                   {
                     "type": "string",
                     "enum": [
-                      "magic"
+                      "magic",
+                      "bloodied"
                     ]
                   },
                   {
                     "type": "null"
                   }
                 ]
+              },
+              "fortitude": {
+                "type": "object",
+                "properties": {
+                  "dc": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "stopped_by": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "acid",
+                        "bludgeoning",
+                        "cold",
+                        "fire",
+                        "force",
+                        "lightning",
+                        "necrotic",
+                        "piercing",
+                        "poison",
+                        "psychic",
+                        "radiant",
+                        "slashing",
+                        "thunder"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "dc",
+                  "stopped_by"
+                ],
+                "additionalProperties": false
               },
               "pack_tactics": {
                 "default": false,
@@ -1863,6 +1973,12 @@
                                 "slashing",
                                 "thunder"
                               ]
+                            },
+                            "when": {
+                              "type": "string",
+                              "enum": [
+                                "advantage"
+                              ]
                             }
                           },
                           "required": [
@@ -1951,6 +2067,12 @@
                                 "radiant",
                                 "slashing",
                                 "thunder"
+                              ]
+                            },
+                            "when": {
+                              "type": "string",
+                              "enum": [
+                                "advantage"
                               ]
                             }
                           },
@@ -2112,6 +2234,12 @@
                                 "slashing",
                                 "thunder"
                               ]
+                            },
+                            "when": {
+                              "type": "string",
+                              "enum": [
+                                "advantage"
+                              ]
                             }
                           },
                           "required": [
@@ -2147,13 +2275,50 @@
                   {
                     "type": "string",
                     "enum": [
-                      "magic"
+                      "magic",
+                      "bloodied"
                     ]
                   },
                   {
                     "type": "null"
                   }
                 ]
+              },
+              "fortitude": {
+                "type": "object",
+                "properties": {
+                  "dc": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "stopped_by": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "acid",
+                        "bludgeoning",
+                        "cold",
+                        "fire",
+                        "force",
+                        "lightning",
+                        "necrotic",
+                        "piercing",
+                        "poison",
+                        "psychic",
+                        "radiant",
+                        "slashing",
+                        "thunder"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "dc",
+                  "stopped_by"
+                ],
+                "additionalProperties": false
               },
               "pack_tactics": {
                 "default": false,
@@ -2529,6 +2694,12 @@
                                 "slashing",
                                 "thunder"
                               ]
+                            },
+                            "when": {
+                              "type": "string",
+                              "enum": [
+                                "advantage"
+                              ]
                             }
                           },
                           "required": [
@@ -2617,6 +2788,12 @@
                                 "radiant",
                                 "slashing",
                                 "thunder"
+                              ]
+                            },
+                            "when": {
+                              "type": "string",
+                              "enum": [
+                                "advantage"
                               ]
                             }
                           },
@@ -2778,6 +2955,12 @@
                                 "slashing",
                                 "thunder"
                               ]
+                            },
+                            "when": {
+                              "type": "string",
+                              "enum": [
+                                "advantage"
+                              ]
                             }
                           },
                           "required": [
@@ -2813,13 +2996,50 @@
                   {
                     "type": "string",
                     "enum": [
-                      "magic"
+                      "magic",
+                      "bloodied"
                     ]
                   },
                   {
                     "type": "null"
                   }
                 ]
+              },
+              "fortitude": {
+                "type": "object",
+                "properties": {
+                  "dc": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "stopped_by": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "acid",
+                        "bludgeoning",
+                        "cold",
+                        "fire",
+                        "force",
+                        "lightning",
+                        "necrotic",
+                        "piercing",
+                        "poison",
+                        "psychic",
+                        "radiant",
+                        "slashing",
+                        "thunder"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "dc",
+                  "stopped_by"
+                ],
+                "additionalProperties": false
               },
               "pack_tactics": {
                 "default": false,
@@ -3269,6 +3489,12 @@
                                 "slashing",
                                 "thunder"
                               ]
+                            },
+                            "when": {
+                              "type": "string",
+                              "enum": [
+                                "advantage"
+                              ]
                             }
                           },
                           "required": [
@@ -3357,6 +3583,12 @@
                                 "radiant",
                                 "slashing",
                                 "thunder"
+                              ]
+                            },
+                            "when": {
+                              "type": "string",
+                              "enum": [
+                                "advantage"
                               ]
                             }
                           },
@@ -3518,6 +3750,12 @@
                                 "slashing",
                                 "thunder"
                               ]
+                            },
+                            "when": {
+                              "type": "string",
+                              "enum": [
+                                "advantage"
+                              ]
                             }
                           },
                           "required": [
@@ -3553,13 +3791,50 @@
                   {
                     "type": "string",
                     "enum": [
-                      "magic"
+                      "magic",
+                      "bloodied"
                     ]
                   },
                   {
                     "type": "null"
                   }
                 ]
+              },
+              "fortitude": {
+                "type": "object",
+                "properties": {
+                  "dc": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "stopped_by": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "acid",
+                        "bludgeoning",
+                        "cold",
+                        "fire",
+                        "force",
+                        "lightning",
+                        "necrotic",
+                        "piercing",
+                        "poison",
+                        "psychic",
+                        "radiant",
+                        "slashing",
+                        "thunder"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "dc",
+                  "stopped_by"
+                ],
+                "additionalProperties": false
               },
               "pack_tactics": {
                 "default": false,
@@ -4252,6 +4527,12 @@
                                   "slashing",
                                   "thunder"
                                 ]
+                              },
+                              "when": {
+                                "type": "string",
+                                "enum": [
+                                  "advantage"
+                                ]
                               }
                             },
                             "required": [
@@ -4340,6 +4621,12 @@
                                   "radiant",
                                   "slashing",
                                   "thunder"
+                                ]
+                              },
+                              "when": {
+                                "type": "string",
+                                "enum": [
+                                  "advantage"
                                 ]
                               }
                             },
@@ -4501,6 +4788,12 @@
                                   "slashing",
                                   "thunder"
                                 ]
+                              },
+                              "when": {
+                                "type": "string",
+                                "enum": [
+                                  "advantage"
+                                ]
                               }
                             },
                             "required": [
@@ -4536,13 +4829,50 @@
                     {
                       "type": "string",
                       "enum": [
-                        "magic"
+                        "magic",
+                        "bloodied"
                       ]
                     },
                     {
                       "type": "null"
                     }
                   ]
+                },
+                "fortitude": {
+                  "type": "object",
+                  "properties": {
+                    "dc": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "stopped_by": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "acid",
+                          "bludgeoning",
+                          "cold",
+                          "fire",
+                          "force",
+                          "lightning",
+                          "necrotic",
+                          "piercing",
+                          "poison",
+                          "psychic",
+                          "radiant",
+                          "slashing",
+                          "thunder"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "dc",
+                    "stopped_by"
+                  ],
+                  "additionalProperties": false
                 },
                 "pack_tactics": {
                   "default": false,
@@ -4918,6 +5248,12 @@
                                   "slashing",
                                   "thunder"
                                 ]
+                              },
+                              "when": {
+                                "type": "string",
+                                "enum": [
+                                  "advantage"
+                                ]
                               }
                             },
                             "required": [
@@ -5006,6 +5342,12 @@
                                   "radiant",
                                   "slashing",
                                   "thunder"
+                                ]
+                              },
+                              "when": {
+                                "type": "string",
+                                "enum": [
+                                  "advantage"
                                 ]
                               }
                             },
@@ -5167,6 +5509,12 @@
                                   "slashing",
                                   "thunder"
                                 ]
+                              },
+                              "when": {
+                                "type": "string",
+                                "enum": [
+                                  "advantage"
+                                ]
                               }
                             },
                             "required": [
@@ -5202,13 +5550,50 @@
                     {
                       "type": "string",
                       "enum": [
-                        "magic"
+                        "magic",
+                        "bloodied"
                       ]
                     },
                     {
                       "type": "null"
                     }
                   ]
+                },
+                "fortitude": {
+                  "type": "object",
+                  "properties": {
+                    "dc": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "stopped_by": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "acid",
+                          "bludgeoning",
+                          "cold",
+                          "fire",
+                          "force",
+                          "lightning",
+                          "necrotic",
+                          "piercing",
+                          "poison",
+                          "psychic",
+                          "radiant",
+                          "slashing",
+                          "thunder"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "dc",
+                    "stopped_by"
+                  ],
+                  "additionalProperties": false
                 },
                 "pack_tactics": {
                   "default": false,
@@ -5584,6 +5969,12 @@
                                   "slashing",
                                   "thunder"
                                 ]
+                              },
+                              "when": {
+                                "type": "string",
+                                "enum": [
+                                  "advantage"
+                                ]
                               }
                             },
                             "required": [
@@ -5672,6 +6063,12 @@
                                   "radiant",
                                   "slashing",
                                   "thunder"
+                                ]
+                              },
+                              "when": {
+                                "type": "string",
+                                "enum": [
+                                  "advantage"
                                 ]
                               }
                             },
@@ -5833,6 +6230,12 @@
                                   "slashing",
                                   "thunder"
                                 ]
+                              },
+                              "when": {
+                                "type": "string",
+                                "enum": [
+                                  "advantage"
+                                ]
                               }
                             },
                             "required": [
@@ -5868,13 +6271,50 @@
                     {
                       "type": "string",
                       "enum": [
-                        "magic"
+                        "magic",
+                        "bloodied"
                       ]
                     },
                     {
                       "type": "null"
                     }
                   ]
+                },
+                "fortitude": {
+                  "type": "object",
+                  "properties": {
+                    "dc": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "stopped_by": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "acid",
+                          "bludgeoning",
+                          "cold",
+                          "fire",
+                          "force",
+                          "lightning",
+                          "necrotic",
+                          "piercing",
+                          "poison",
+                          "psychic",
+                          "radiant",
+                          "slashing",
+                          "thunder"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "dc",
+                    "stopped_by"
+                  ],
+                  "additionalProperties": false
                 },
                 "pack_tactics": {
                   "default": false,
@@ -6250,6 +6690,12 @@
                                   "slashing",
                                   "thunder"
                                 ]
+                              },
+                              "when": {
+                                "type": "string",
+                                "enum": [
+                                  "advantage"
+                                ]
                               }
                             },
                             "required": [
@@ -6338,6 +6784,12 @@
                                   "radiant",
                                   "slashing",
                                   "thunder"
+                                ]
+                              },
+                              "when": {
+                                "type": "string",
+                                "enum": [
+                                  "advantage"
                                 ]
                               }
                             },
@@ -6499,6 +6951,12 @@
                                   "slashing",
                                   "thunder"
                                 ]
+                              },
+                              "when": {
+                                "type": "string",
+                                "enum": [
+                                  "advantage"
+                                ]
                               }
                             },
                             "required": [
@@ -6534,13 +6992,50 @@
                     {
                       "type": "string",
                       "enum": [
-                        "magic"
+                        "magic",
+                        "bloodied"
                       ]
                     },
                     {
                       "type": "null"
                     }
                   ]
+                },
+                "fortitude": {
+                  "type": "object",
+                  "properties": {
+                    "dc": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "stopped_by": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "acid",
+                          "bludgeoning",
+                          "cold",
+                          "fire",
+                          "force",
+                          "lightning",
+                          "necrotic",
+                          "piercing",
+                          "poison",
+                          "psychic",
+                          "radiant",
+                          "slashing",
+                          "thunder"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "dc",
+                    "stopped_by"
+                  ],
+                  "additionalProperties": false
                 },
                 "pack_tactics": {
                   "default": false,
@@ -6990,6 +7485,12 @@
                                   "slashing",
                                   "thunder"
                                 ]
+                              },
+                              "when": {
+                                "type": "string",
+                                "enum": [
+                                  "advantage"
+                                ]
                               }
                             },
                             "required": [
@@ -7078,6 +7579,12 @@
                                   "radiant",
                                   "slashing",
                                   "thunder"
+                                ]
+                              },
+                              "when": {
+                                "type": "string",
+                                "enum": [
+                                  "advantage"
                                 ]
                               }
                             },
@@ -7239,6 +7746,12 @@
                                   "slashing",
                                   "thunder"
                                 ]
+                              },
+                              "when": {
+                                "type": "string",
+                                "enum": [
+                                  "advantage"
+                                ]
                               }
                             },
                             "required": [
@@ -7274,13 +7787,50 @@
                     {
                       "type": "string",
                       "enum": [
-                        "magic"
+                        "magic",
+                        "bloodied"
                       ]
                     },
                     {
                       "type": "null"
                     }
                   ]
+                },
+                "fortitude": {
+                  "type": "object",
+                  "properties": {
+                    "dc": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "stopped_by": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "acid",
+                          "bludgeoning",
+                          "cold",
+                          "fire",
+                          "force",
+                          "lightning",
+                          "necrotic",
+                          "piercing",
+                          "poison",
+                          "psychic",
+                          "radiant",
+                          "slashing",
+                          "thunder"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "dc",
+                    "stopped_by"
+                  ],
+                  "additionalProperties": false
                 },
                 "pack_tactics": {
                   "default": false,

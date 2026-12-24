@@ -46,9 +46,36 @@ The engine's map has no height, light, smoke, doors, windows or marked cover. In
 - `src/index.ts`, `src/messages/en.ts`: the new types, and the line in the log.
 - `schemas/`: regenerated with `npm run content`.
 
+### Every die says what it was for (P04, 2026-12-24)
+
+The engine gave the dice of an action as a bare list. The random generator given to it can now have a `note` function. Each roll tells it who rolled, every die, the bonus and the result: attacks, damage, saves, checks, Initiative, Death Saving Throws, Recharge, Hit Dice, healing items, and the dice that Reactions add. It also hears about cover, the damage taken after Resistance and Temporary HP, healing, and where a new turn starts. The event log is made from this. Without a `note` function nothing changes, and the dice are rolled in the same order as before.
+
+- `src/rules/rng.ts`: the notes (`RollNote`), and `passNotes`.
+- `src/rules/combatant.ts`, `src/rules/damage.ts`, `src/rules/casting.ts`, `src/services/play.ts`, `src/services/encounter.ts`: giving them. `rollSavingThrow` takes `why`, for saves that aren't the action's own, such as Concentration.
+
+### Three traits that were only text (P04, 2026-12-24)
+
+- A part of a creature's damage can have `when: advantage`, and then only counts when the attack roll had Advantage (the goblins' extra 1d4). The chances that `options.ts` gives count it the same way.
+- `save_advantage: bloodied` gives Advantage on every save while Bloodied (the Berserker's Bloodied Frenzy).
+- `fortitude` is Undead Fortitude: a Constitution save, DC `dc` plus the damage taken, to drop to 1 Hit Point instead of 0, unless some of the damage is of a type in `stopped_by` or it's a Critical Hit.
+
+`src/models/content.ts`, `src/rules/combatant.ts`, `src/services/encounter.ts` and `src/messages/en.ts`, with `schemas/` regenerated. Our own `content/srd/patches.json` switches them on for the creatures.
+
+### Smaller changes for our layer (P04, 2026-12-24)
+
+- `src/rules/combatant.ts`: a creature's "Melee or Ranged Attack Roll" can be thrown. Before, it could only be used in melee.
+- `src/rules/grid.ts`, `src/services/previews.ts`, `src/models/previews.ts`: every square in `reachableSquares` comes with the `path` of the cheapest way there. This is how we get round the first movement problem listed below.
+- `src/index.ts`: `seesSpace` can be used from outside, to work out what a side can see. The list of public names in `tests/__snapshots__/api.test.ts.snap` has that one name more, updated the way the test's own comment says to.
+- `src/services/play.ts`, `src/services/encounter.ts`: a character's size is looked up without working out the rest of the sheet, because every distance asks for it.
+- `CHANGELOG.md`: one line that points here.
+
 ## Problems found in the engine, not fixed
+
+- The number of attacks in a Multiattack is wrong for a few creatures, none of them in stage 1. It adds up alternatives (Barbed Devil, Clay Golem, Medusa), which our own reading of the text puts right, and it is missing for the Dryad, Mummy Lord, Oni and Vampire. For the Dryad and Mummy Lord that makes no difference. The Oni and Vampire make one attack instead of two until their number is corrected.
+- Damage that Temporary Hit Points take completely causes no Concentration save.
+- A dead character still makes the save at the end of its last turn against an effect such as Hold Person. It changes nothing.
 
 - A thin wall gives no cover to someone right behind it: two creatures on either side of one have no cover from each other, and further back it can count as Half. Our own grid gets this right, so it only matters without a `grid`.
 
-- Told to move to a square, a creature walks straight at it and is refused when crossing a fallen creature costs too much movement, even if a way round is short enough. `previewMove` and `reachableSquares` then disagree. Until it is fixed, give the move a `path` from `findPath`.
+- Told to move to a square, a creature walks straight at it and is refused when crossing a fallen creature costs too much movement, even if a way round is short enough. `previewMove` and `reachableSquares` then disagree. Until it is fixed, give the move the `path` that `reachableSquares` gives.
 - Leaving the reach of someone at 0 HP still produces the note that they can make an Opportunity Attack. The attack itself must be left out by whoever runs the fight.

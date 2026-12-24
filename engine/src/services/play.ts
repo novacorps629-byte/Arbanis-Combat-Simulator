@@ -271,6 +271,13 @@ function playedSheet(build: CharacterBuild, state: CharacterState, catalog: Cata
   return made;
 }
 
+/** `computePlaySheet(…).size` without the rest of the sheet: asked for with every distance. */
+export const playedSize = (
+  build: CharacterBuild,
+  state: CharacterState,
+  catalog: Catalog,
+): PlaySheet["size"] => playedSheet(build, state, catalog).sheet.size;
+
 function deepFreeze(value: unknown): void {
   if (typeof value !== "object" || value === null || Object.isFrozen(value)) return;
   Object.freeze(value);
@@ -910,7 +917,15 @@ export function applyAction(
       // Defy Death (Survivor): "Advantage on Death Saving Throws … when you roll 18–20 on a Death
       // Saving Throw, you gain the benefit of rolling a 20 on it". A roll given by hand is final.
       const defy = sheet.rules.includes("defy_death");
-      const d20 = action.roll ?? (defy ? Math.max(rng.int(1, 20), rng.int(1, 20)) : rng.int(1, 20));
+      const dice = action.roll ? [] : [rng.int(1, 20), ...(defy ? [rng.int(1, 20)] : [])];
+      const d20 = action.roll ?? Math.max(...dice);
+      rng.note?.({
+        kind: "death_save",
+        by: undefined,
+        dice,
+        total: d20,
+        why: "Death Saving Throw",
+      });
       if (d20 === 20 || (defy && d20 >= 18)) {
         s.hp.current = 1;
         regainConsciousness(s, notes);
@@ -955,6 +970,8 @@ export function applyAction(
         const d = spend.roll ?? rng.int(1, spend.die);
         if (d < 1 || d > spend.die) fail(message("refusal.roll_between", { die: spend.die }));
         const gained = Math.max(1, d + sheet.modifiers.con);
+        const dice = spend.roll === undefined ? [d] : [];
+        rng.note?.({ kind: "hit_die", by: undefined, dice, total: gained, why: "Hit Point Die" });
         hp = Math.min(p.hp.max, hp + gained);
         s.hit_dice_spent[String(spend.die)] = spent + 1;
         notes.push(message("rest.hit_die", { die: spend.die, roll: d, hp: gained }));
@@ -1301,7 +1318,10 @@ export function applyAction(
         fail(message("refusal.not_consumable", { item: magic?.name ?? item.item }));
       const def = magic as MagicItemDef;
       if (def.heal) {
-        const healed = action.roll ?? roll(def.heal, rng).total;
+        const rolled = action.roll === undefined ? roll(def.heal, rng) : null;
+        const healed = action.roll ?? rolled?.total ?? 0;
+        const dice = rolled?.rolls ?? [];
+        rng.note?.({ kind: "item", by: undefined, dice, total: healed, why: def.name });
         if (s.dead) fail(message("refusal.character_dead"));
         s.hp.current = Math.min(p.hp.max, current + healed);
         if (s.hp.current >= p.hp.max) s.hp.current = null;

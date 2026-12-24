@@ -965,7 +965,8 @@ function oddsOf(
           : a?.two_handed
             ? (line.two_handed_damage_parts ?? line.damage_parts)
             : line.damage_parts;
-    return { ...odds, ...chances, average_damage: round(onHit(parts, chances)) };
+    const dealt = parts.filter((p) => p.when !== "advantage" || result.roll.mode === "advantage");
+    return { ...odds, ...chances, average_damage: round(onHit(dealt, chances)) };
   }
   if ("automatic_failure" in result) {
     // A save forced by itself (grapple, shove): no damage. A save on demand (`check`) has none.

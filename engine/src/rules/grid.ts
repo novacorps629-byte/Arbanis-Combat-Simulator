@@ -477,9 +477,10 @@ export function reachable(
   terrain: Terrain,
   from: GridPoint,
   { size = 1, maxCost }: { size?: number; maxCost: number },
-): Map<string, { point: GridPoint; cost: number }> {
-  const best = new Map<string, { point: GridPoint; cost: number }>([
-    [key(from), { point: from, cost: 0 }],
+): Map<string, { point: GridPoint; cost: number; from: GridPoint }> {
+  // `from`: the square before it, to walk the cheapest way there.
+  const best = new Map<string, { point: GridPoint; cost: number; from: GridPoint }>([
+    [key(from), { point: from, cost: 0, from }],
   ]);
   // Costs are 5 or 10: a queue per cost level is enough.
   const levels = new Map<number, GridPoint[]>([[0, [from]]]);
@@ -493,7 +494,7 @@ export function reachable(
         if (total > maxCost || total >= (best.get(key(next))?.cost ?? Number.POSITIVE_INFINITY)) {
           continue;
         }
-        best.set(key(next), { point: next, cost: total });
+        best.set(key(next), { point: next, cost: total, from: p });
         levels.set(total, [...(levels.get(total) ?? []), next]);
       }
     }

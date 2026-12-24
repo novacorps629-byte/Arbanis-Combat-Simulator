@@ -59,6 +59,8 @@ export const MESSAGES_EN = {
   "why.zone_save": "{count, plural, one {saves} other {save}}",
   "why.in_its_way": "is in its way",
   "why.saved": "it succeeded on the save",
+  "trait.fortitude":
+    "{trait}: {name} {success, select, true {drops to 1 Hit Point instead} other {fails}} ({save}).",
   "trait.burst": "{trait}: {name} explodes ({ability} DC {dc}).",
   "trait.burst_unplaced":
     "{trait}: each creature within {feet} feet of {name} saves ({ability} DC {dc}).",

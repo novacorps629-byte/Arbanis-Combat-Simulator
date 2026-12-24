@@ -194,7 +194,7 @@ export interface FeatureActionLine {
   readonly summon: { readonly spec: SummonSpec; readonly vars: SummonVars } | null;
   /** A reaction to another creature's d20 roll (Cutting Words), at this level. */
   readonly modifies_roll: {
-    readonly rolls: readonly ("attack" | "save" | "check")[];
+    readonly rolls: readonly ("attack" | "save" | "check" | "damage")[];
     readonly when: "before" | "success" | "failure";
     /** 0: it doesn't change the total (Advantage, or a number in place of the d20). */
     readonly sign: 1 | -1 | 0;

@@ -592,6 +592,8 @@ export const FeatureActionSchema = z.strictObject({
    * you or an ally: the attacker rolls the d20 again and the lower counts. There, `range` is
    * measured to the creature that was hit.
    *
+   * `damage` (our addition): a damage roll, only to `subtract` from it; `when` says nothing there.
+   *
    * `when: before` (our addition) is offered before any die is rolled: `add` or `subtract` as
    * above, `advantage` or `disadvantage`, or `replace`, where the d20 is `bonus` instead of being
    * rolled. `against` limits attack rolls to those aimed at you, or at you or an ally. The reactor
@@ -599,7 +601,7 @@ export const FeatureActionSchema = z.strictObject({
    */
   modifies_roll: z
     .strictObject({
-      rolls: z.array(z.enum(["attack", "save", "check"])).min(1),
+      rolls: z.array(z.enum(["attack", "save", "check", "damage"])).min(1),
       when: z.enum(["before", "success", "failure"]),
       sign: z.enum(["add", "subtract", "reroll", "advantage", "disadvantage", "replace"]),
       against: z.enum(["any", "you", "ally"]).default("any"),

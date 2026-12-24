@@ -44,6 +44,17 @@ export interface RolledDamage {
   readonly unused?: readonly number[];
 }
 
+/** A damage roll with `amount` taken off (our addition): the first parts first, never below 0. */
+export function lessDamage(rolled: RolledDamage, amount: number): RolledDamage {
+  let left = amount;
+  const parts = rolled.parts.map((part) => {
+    const off = Math.min(left, part.total);
+    left -= off;
+    return { ...part, total: part.total - off };
+  });
+  return { ...rolled, parts, total: parts.reduce((n, p) => n + p.total, 0) };
+}
+
 /**
  * Roll every part. A Critical Hit rolls each part's dice twice (not the bonus). A penalty can
  * bring a part to 0 but not below (SRD "Damage Rolls").
@@ -58,7 +69,8 @@ export function rollDamage(
     const result = roll(`${critical ? count * 2 : count}d${sides}`, rng);
     return { ...part, rolls: result.rolls, total: Math.max(0, result.total + part.bonus) };
   });
-  const result = { parts: rolled, total: rolled.reduce((n, p) => n + p.total, 0), critical };
+  const whole = { parts: rolled, total: rolled.reduce((n, p) => n + p.total, 0), critical };
+  const result = rng.damage?.(whole) ?? whole;
   rng.note?.({ kind: "damage", dice: rolled.flatMap((p) => p.rolls), rolled: result });
   return result;
 }
@@ -79,12 +91,13 @@ export function rollDamageTwice(
   const rest = rollDamage(parts.slice(count), { critical, rng: quiet });
   const [used, left] = two.total > one.total ? [two, one] : [one, two];
   const unused = left.parts.flatMap((p) => p.rolls);
-  const result = {
+  const whole = {
     parts: [...used.parts, ...rest.parts],
     total: used.total + rest.total,
     critical,
     unused,
   };
+  const result = rng.damage?.(whole) ?? whole;
   const dice = [...result.parts.flatMap((p) => p.rolls), ...unused];
   rng.note?.({ kind: "damage", dice, rolled: result });
   return result;

@@ -32,10 +32,10 @@ function strikeBack(scene, ways) {
   let best = null;
   for (const option of ways) {
     const target = foes.find(({ id }) => id === option.target);
-    const strike = me.strikes.find(({ name, melee }) => melee && option.id.endsWith(`:${name}`));
+    const strike = me.strikes.find(({ name, melee }) => (melee || option.id.startsWith('ready')) && option.id.endsWith(`:${name}`));
     // Not an attack with a weapon: a push is worth little, and what isn't known is worth trying.
     const value = target && strike
-      ? worthOn(scene, { roll: 'attack', bonus: strike.bonus, melee: true, damage: { dice: strike.damage, flat: 0, types: [] } }, target)
+      ? worthOn(scene, { roll: 'attack', bonus: strike.bonus, melee: strike.melee, damage: { dice: strike.damage, flat: 0, types: [] } }, target)
       : option.id.startsWith('opportunity:') ? 0.01 : 0.5;
     if (value > 0 && (!best || value > best.value)) best = { option, value };
   }

@@ -733,6 +733,7 @@ export const MESSAGES_EN = {
   "decision.heroic_inspiration":
     "{name}: {what} {total} vs {target}. Reroll with Heroic Inspiration?",
   "decision.roll_reaction": "{name}: use {feature} on {roller}'s {what} ({total} vs {target})?",
+  "decision.damage_reaction": "{name}: use {feature} on {roller}'s damage roll ({total} damage)?",
   "decision.before_roll": "{name}: use {feature} before {roller}'s {what}?",
   "decision.parry":
     "{name} is hit by {roller}'s {what} ({total} vs AC {ac}). Use {feature} (+{bonus} AC against it)?",

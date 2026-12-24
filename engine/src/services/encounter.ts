@@ -26,6 +26,7 @@ import {
   type EffectEnd,
   type Encounter,
   type EncounterAction,
+  EncounterActionSchema,
   type EncounterCombatant,
   EncounterCombatantSchema,
   type EncounterEffect,
@@ -97,6 +98,7 @@ import {
   adjustDamage,
   type DamageInstance,
   formatDamage,
+  lessDamage,
   type RolledDamage,
   rollDamage,
   takeDamage,
@@ -636,13 +638,20 @@ function run(
     checkReaction(outer, c, refuse);
     releasing = { id: c.id, held: readied.held };
     notes.push(message("readied.taken", { name: c.name, trigger: readied.trigger }));
-    action = readied.action as EncounterAction;
+    // The target may only be known now.
+    action = EncounterActionSchema.parse({ ...readied.action, ...action.with });
   }
   // A working copy of the characters: several can change in one action (attacker and target).
   const chars: Record<string, CharacterRef> = { ...(outer.characters ?? {}) };
   const ctx: EncounterContext = { ...outer, characters: chars };
   const settings = EncounterSettingsSchema.parse(outer.settings ?? {});
-  const rng = ctx.rng ?? mathRng;
+  const dice = ctx.rng ?? mathRng;
+  /** The dice, and others' Reactions to the damage rolls (`damageReactions`; our addition). */
+  const rng: Rng = {
+    int: (min, max) => dice.int(min, max),
+    ...(dice.note ? { note: (note) => dice.note?.(note) } : {}),
+    damage: (rolled) => damageReactions(rolled),
+  };
   let result: EncounterResult["result"] = null;
   /** An action played by hand: its note, the dice rolled and their notes. */
   const byHand = (
@@ -736,7 +745,8 @@ function run(
    * roll, an addition on an ally's), that sees the creature it needs to. One each per action.
    */
   const reactors = (
-    roll: RollToCome & Pick<ReactableRoll, "hits">,
+    roll: Omit<RollToCome, "kind"> &
+      Pick<ReactableRoll, "hits"> & { kind: RollToCome["kind"] | "damage" },
     before: boolean,
   ): {
     x: EncounterCombatant;
@@ -828,6 +838,47 @@ function run(
           fate,
         }),
     }));
+  /** Whose damage the dice are, while the action of one creature is being carried out. */
+  let damager: EncounterCombatant | null = null;
+  /**
+   * SRD "Cutting Words" (p. 35): "When a creature that you can see within 60 feet of yourself makes
+   * a damage roll … subtract the number rolled from the creature's roll, reducing the damage".
+   */
+  const damageReactions = (rolled: RolledDamage): RolledDamage => {
+    const by = damager;
+    if (!by || e.round === 0) return rolled;
+    // Healing, and what a feature takes off the damage, are rolled like damage.
+    if (!rolled.total || rolled.parts.every((p) => p.type === "healing" || p.type === "none"))
+      return rolled;
+    let left = rolled;
+    const roller = encounterCombatant(e, by.id, ctx);
+    for (const { x, f, m } of reactors({ kind: "damage", roller }, false)) {
+      if (!left.total) break;
+      const view = encounterCombatant(e, x.id, ctx);
+      const most = (m.die ?? 0) + m.bonus;
+      const total = left.total;
+      const names = { name: x.name, feature: f.name, roller: by.name, total };
+      const about = {
+        moment: "damage_rolled",
+        by: by.id,
+        target: null,
+        feature: f.name,
+        total,
+        amount: most,
+        ...(m.die ? { die: true } : {}),
+      } as const;
+      // Wise when all of it is likely to count.
+      const wise = total >= (most + 1) / 2;
+      const question = message("decision.damage_reaction", names);
+      if (!answer(decision("roll_reaction", view, question, wise, { about }))) continue;
+      const die = m.die ? [dice.int(1, m.die)] : [];
+      const amount = (die[0] ?? 0) + m.bonus;
+      dice.note?.({ kind: "bonus_die", by: x.id, dice: die, total: -amount, why: f.name });
+      reacted.push({ by: x.id, key: f.key, name: f.name, amount, sign: -1 });
+      left = lessDamage(left, amount);
+    }
+    return left;
+  };
   /** The same before a roll is made (`when: before`). */
   const beforeReactions = (roll: RollToCome): BeforeReaction[] =>
     reactors(roll, true).map(({ x, f, m }) => ({
@@ -1802,13 +1853,7 @@ function run(
       const spell = c.readied.held ? c.readied.action : null;
       notes.push(message("readied.lost", { name: c.name }));
       c.readied = null;
-      if (spell?.type === "cast") {
-        const name = lookup(ctx.catalog.spells, spell.spell)?.name ?? spell.spell;
-        if (concentrationOf(c) === name) {
-          if (c.monster !== null) c.concentration = null;
-          else play(c, { type: "set_concentration", spell: null });
-        }
-      }
+      if (spell?.type === "cast") stopHolding(c, spell.spell);
     }
     // Dodge lasts, and Help can be used, until the start of the creature's next turn.
     c.dodging = false;
@@ -1966,7 +2011,11 @@ function run(
     if (!dice) return;
     notes.push(message("move.falls", { name: c.name, feet }));
     rng.note?.({ kind: "because", by: c.id, dice: [], why: "Falling" });
+    // Nobody's damage roll, even when someone's push made it fall.
+    const pushing = damager;
+    damager = null;
     const { total } = rollDamage([{ dice: `${dice}d6`, bonus: 0, type: "bludgeoning" }], { rng });
+    damager = pushing;
     const view = encounterCombatant(e, c.id, ctx);
     const hurt = adjustDamage({ amount: total, type: "bludgeoning" }, view.defenses).amount > 0;
     applyTo(c, [{ type: "damage", instances: [{ amount: total, type: "bludgeoning" }] }]);
@@ -4016,6 +4065,13 @@ function run(
     }
     reorder(e, ctx);
   };
+  /** The Concentration that held a readied spell's energy ends. */
+  const stopHolding = (c: EncounterCombatant, spell: string): void => {
+    const name = lookup(ctx.catalog.spells, spell)?.name ?? spell;
+    if (concentrationOf(c) !== name) return;
+    if (c.monster !== null) c.concentration = null;
+    else play(c, { type: "set_concentration", spell: null });
+  };
   /** What the sweep knows about a combatant, as it is now. */
   const sweepFacts = (c: EncounterCombatant): SweepCombatant => {
     const held = c.readied?.held && c.readied.action.type === "cast" ? c.readied.action : null;
@@ -4220,6 +4276,8 @@ function run(
   const turnOf = current()?.id ?? null;
   const windows = e.combatants.filter((x) => x.deflected !== null).map((x) => x.id);
   const usesBefore = turnOf ? turnUses(find(turnOf)) : 0;
+  if (["attack", "cast", "save_action", "strike", "feature", "legendary"].includes(action.type))
+    damager = e.combatants.find((x) => "id" in action && x.id === action.id) ?? null;
   switch (action.type) {
     case "add_monster": {
       const def =
@@ -4436,22 +4494,23 @@ function run(
         break;
       }
       const extra = action.extra ?? null;
-      if (extra === null) onTurn(c, "move");
+      const apart = action.apart ?? null;
+      if (extra === null && apart === null) onTurn(c, "move");
       if (c.defeated) fail(message("refusal.defeated", { name: c.name }));
       const from = c.position;
       if ((action.to || action.path) && !from)
         fail(message("refusal.no_position_place", { name: c.name }));
       if (action.to && action.path) fail(message("refusal.give_square_move_path"));
       // A readied move: up to its Speed, apart from its own turn's movement.
-      const released = releasing?.id === c.id || extra !== null;
+      const released = releasing?.id === c.id || extra !== null || apart !== null;
       const own = speedOf(ctx, c, e);
       const budget =
         extra !== null ? Math.min(extra, own) : released ? own : own + c.extra_movement;
-      const spent = released ? 0 : c.moved;
+      const spent = released ? (apart ?? 0) : c.moved;
       const left = Math.max(0, budget - spent);
       const planned =
         from && (action.to || action.path)
-          ? planMove(e, ctx, c, action, released ? { left, fresh: true } : {})
+          ? planMove(e, ctx, c, action, released ? { left, fresh: true, spent } : {})
           : null;
       const path = planned?.path ?? null;
       const steps = planned?.steps ?? [];
@@ -5324,14 +5383,16 @@ function run(
         refuse(message("refusal.hasnt_recharged", { name: c.name, ability: action.ability }));
       const user = encounterCombatant(e, c.id, ctx);
       const line = user.save_actions.find((a) => a.name === action.ability);
-      if (c.used.action) refuse(message("refusal.already_used_action_turn", { name: c.name }));
+      const readied = releasing?.id === c.id; // the reaction, spent at the end
+      if (c.used.action && !readied)
+        refuse(message("refusal.already_used_action_turn", { name: c.name }));
       if (c.monster !== null)
         spendDaily(c, action.ability, dailyUses(ctx, c, action.ability), action.ability);
       const targets = line
         ? saveTargets(c, line, action.area, action.targets)
         : (action.targets ?? []);
       result = saveEffectOn(c, user, action.ability, targets, action.cover, !!action.area);
-      c.used.action = true;
+      if (!readied) c.used.action = true;
       if (line?.recharge) c.expended.push(action.ability);
       break;
     }
@@ -6012,6 +6073,10 @@ function run(
     const c = find(releasing.id);
     c.used.reaction = true;
     c.readied = null;
+    // Once released, only a spell that needs Concentration itself goes on needing it.
+    if (releasing.held && action.type === "cast") {
+      if (!lookup(ctx.catalog.spells, action.spell)?.concentration) stopHolding(c, action.spell);
+    }
   }
   // Dark One's Blessing: "When you reduce an enemy to 0 Hit Points … You also gain this benefit
   // if someone else reduces an enemy within 10 feet of you to 0 Hit Points."
@@ -6999,7 +7064,8 @@ export function planMove(
   {
     left = Math.max(0, speedOf(ctx, c, e) + c.extra_movement - c.moved),
     fresh = false,
-  }: { left?: number; fresh?: boolean } = {},
+    spent: before = fresh ? 0 : c.moved,
+  }: { left?: number; fresh?: boolean; spent?: number } = {},
 ): { path: AirPoint[]; steps: number[]; kinds: SpeedKind[]; over: boolean } {
   const from = c.position ?? fail(message("refusal.no_position_place", { name: c.name }));
   if (move.to && move.path) fail(message("refusal.give_square_move_path"));
@@ -7008,7 +7074,7 @@ export function planMove(
   const mover = moverOf(e, ctx, c, fresh ? { extra: 0 } : {});
   const costs = (path: AirPoint[]) => {
     let at: AirPoint = { ...from, altitude: c.altitude };
-    let spent = fresh ? 0 : c.moved;
+    let spent = before;
     let over = false;
     const steps: number[] = [];
     const kinds: SpeedKind[] = [];

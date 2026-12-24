@@ -72,7 +72,7 @@
         uses: bardic-inspiration
         range: 60
         modifies_roll:
-          rolls: [attack, check]
+          rolls: [attack, check, damage]
           when: success
           sign: subtract
           die: {progression: Bardic Die}

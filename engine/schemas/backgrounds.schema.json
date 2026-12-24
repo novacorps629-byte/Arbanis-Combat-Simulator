@@ -1597,7 +1597,8 @@
                           "enum": [
                             "attack",
                             "save",
-                            "check"
+                            "check",
+                            "damage"
                           ]
                         }
                       },

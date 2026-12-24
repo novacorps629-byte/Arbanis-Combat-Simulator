@@ -32,7 +32,7 @@ export const spaceOf = (state, id, at = placeOf(memberOf(state, id))) => ({
 export const feetBetween = (state, one, two) => around(state).grid.distance(one, two);
 
 /** The state with one creature somewhere else, to ask what would be true there. */
-function withPlace(state, id, at) {
+export function withPlace(state, id, at) {
   const c = memberOf(state, id);
   if (samePlace(placeOf(c), at)) return state;
   const moved = { ...c, position: { x: at.x, y: at.y }, altitude: at.altitude ?? 0 };
@@ -113,22 +113,25 @@ addReaction({
 /**
  * Starts a creature's own move along a path. All of it has to be allowed before any of it is
  * done. The rest happens in carryOn, which stops whenever someone can react.
+ * @param {number} [apart] for a readied move: the feet of it taken so far. It is up to the
+ *   creature's Speed, apart from its turn's movement
  */
-export function startMove(work, { id, path }) {
-  const reasons = engineCheck(work.state, { type: 'move', id, path });
+export function startMove(work, { id, path }, apart) {
+  const own = apart === undefined ? {} : { apart };
+  const reasons = engineCheck(work.state, { type: 'move', id, path, ...own });
   if (reasons.length) throw new RefusedOption(reasons);
-  doNext(work, { kind: 'move', id, from: placeOf(memberOf(work.state, id)), path });
+  doNext(work, { kind: 'move', id, from: placeOf(memberOf(work.state, id)), path, ...own });
 }
 
 /** The steps of a path as moments, with whether the mover flies each one. */
-function stepsOf(state, id, path) {
+function stepsOf(state, id, path, apart) {
   const c = memberOf(state, id);
-  const mover = engine.moverOf(state.encounter, context(state), c);
+  const mover = engine.moverOf(state.encounter, context(state), c, apart === undefined ? {} : { extra: 0 });
   let from = placeOf(c);
-  let { spent } = mover;
+  let spent = apart ?? mover.spent;
   return path.map((to) => {
     const { cost, kind } = mover.step(from, to, spent);
-    const step = { mover: id, from, to, flies: kind === 'fly' };
+    const step = { mover: id, from, to, flies: kind === 'fly', cost };
     spent += cost;
     from = to;
     return step;
@@ -140,10 +143,11 @@ function stepsOf(state, id, path) {
  * has just taken if that may have brought it into a reach, and `asked` whether everyone has been
  * asked about the next step.
  */
-addTask('move', (work, { kind, id, from, path, came, asked, prone }) => {
+addTask('move', (work, { kind, id, from, path, came, asked, prone, apart }) => {
   const { state } = work;
   const c = memberOf(state, id);
-  const rest = { kind, id, from, path, prone: prone ?? viewOf(state, id).conditions.includes('prone') };
+  const own = apart === undefined ? {} : { apart };
+  const rest = { kind, id, from, path, ...own, prone: prone ?? viewOf(state, id).conditions.includes('prone') };
   if (came && samePlace(placeOf(c), from) && wouldAsk(state, { kind: 'enters_reach', ...came })) {
     ask(work, { kind: 'enters_reach', ...came }, rest);
     return;
@@ -152,12 +156,13 @@ addTask('move', (work, { kind, id, from, path, came, asked, prone }) => {
   // It was stopped, moved, slowed or knocked down on the way. It's still its turn, so it can
   // choose again what to do with the movement it has left.
   const changed = !samePlace(placeOf(c), from) || (!rest.prone && viewOf(state, id).conditions.includes('prone'));
-  if (changed || engineCheck(state, { type: 'move', id, path }).length) {
+  if (changed || engineCheck(state, { type: 'move', id, path, ...own }).length) {
     work.events.push({ type: 'stopped', who: id, at: squareName(c.position), short: squareName(path.at(-1)) });
     return;
   }
 
-  const steps = stepsOf(state, id, path);
+  const costed = stepsOf(state, id, path, apart);
+  const steps = costed.map(({ cost, ...step }) => step);
   const leaving = (step) => ({ kind: 'leaves_reach', ...step });
   if (!asked && wouldAsk(state, leaving(steps[0]))) {
     ask(work, leaving(steps[0]), { ...rest, asked: true });
@@ -175,8 +180,10 @@ addTask('move', (work, { kind, id, from, path, came, asked, prone }) => {
   const last = steps[length - 1];
   const left = path.slice(length);
   // A choice in the middle, such as after a save, comes before the rest.
-  doNext(work, { ...rest, from: last.to, path: left, came: last });
-  work.act({ type: 'move', id, path: path.slice(0, length), ...(left.length ? { onward: true } : {}) });
+  const feet = costed.slice(0, length).reduce((sum, { cost }) => sum + cost, 0);
+  const gone = apart === undefined ? {} : { apart: apart + feet };
+  doNext(work, { ...rest, ...gone, from: last.to, path: left, came: last });
+  work.act({ type: 'move', id, path: path.slice(0, length), ...(apart === undefined ? {} : { apart, feet }), ...(left.length ? { onward: true } : {}) });
 });
 
 // --- where it can go ----------------------------------------------------------------------------
@@ -190,11 +197,13 @@ const HEIGHTS = [0, 5, 10];
  * Opportunity Attack, or getting into an area that harms. An enemy in hiding isn't warned about.
  * @param {number} [extra] for a move that a feature gives: up to this many feet, whatever it has
  *   moved already, and without provoking anyone
+ * @param {{ apart?: boolean }} [how] `apart` for a readied move: its whole Speed, whatever it has
+ *   moved already. It provokes like any other
  */
-export function moveOptions(state, me, extra = null) {
+export function moveOptions(state, me, extra = null, { apart = false } = {}) {
   const ctx = context(state);
-  const mover = engine.moverOf(state.encounter, ctx, me, extra === null ? {} : { extra: 0 });
-  const spent = extra === null ? mover.spent : mover.budgets.walk - extra;
+  const mover = engine.moverOf(state.encounter, ctx, me, extra === null && !apart ? {} : { extra: 0 });
+  const spent = apart ? 0 : extra === null ? mover.spent : mover.budgets.walk - extra;
   const speeds = Object.values(mover.budgets).filter((feet) => feet > spent);
   if (!speeds.length) return [];
   const from = placeOf(me);

@@ -39553,7 +39553,8 @@
                             "modifies_roll": {
                                 "rolls": [
                                     "attack",
-                                    "check"
+                                    "check",
+                                    "damage"
                                 ],
                                 "when": "success",
                                 "sign": "subtract",

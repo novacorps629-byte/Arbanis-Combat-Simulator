@@ -60,13 +60,13 @@ export function readableLog(events) {
       const way = `${e.from}${up(e.fromUp)} to ${e.to}${up(e.toUp)}`.replace(/,$/, '');
       if (e.cause === 'Falling') return `${name(e.who)} falls from ${way}`;
       // Being pushed uses none of its movement, so there are no feet to give.
-      return e.cause ? `${e.cause} moves ${name(e.who)} ${way}` : `moves ${way} (${e.free ? 'free, without provoking' : `${e.feet} feet`})`;
+      return e.cause ? `${e.cause} moves ${name(e.who)} ${way}` : `moves ${way} (${e.free ? 'free, without provoking' : `${e.feet} feet${e.readied ? ' of a readied move' : ''}`})`;
     },
     left: (e) => `${name(e.who)} leaves the map from ${e.from}`,
     stopped: (e) => `${name(e.who)} stops at ${e.at} on the way to ${e.short}`,
     action: (e, turn) => {
       const at = [e.target, ...(e.targets ?? [])].filter((id) => id && id !== e.who).map(name);
-      return `${e.who === turn ? '' : `${name(e.who)}: `}${e.does}${e.choice ? ` (${e.choice})` : ''}${at.length ? ` at ${listing(at)}` : ''}${e.level ? ` (level ${e.level})` : ''}`;
+      return `${e.who === turn ? '' : `${name(e.who)}: `}${e.does}${e.choice ? ` (${e.choice})` : ''}${at.length ? ` at ${listing(at)}` : ''}${e.level ? ` (level ${e.level})` : ''}${e.until ? `, ${e.until}` : ''}`;
     },
     attack: (e, turn) => {
       const cover = e.cover ? ` with ${COVER[e.cover.degree]}${e.cover.by ? ` from ${e.cover.by}` : ''}` : '';
@@ -80,7 +80,8 @@ export function readableLog(events) {
         return `${rolled}${total} ${type}${because ? ` because ${because}` : ''}`;
       });
       const unused = e.unused ? ` (Savage Attacker didn't use ${listing(e.unused)})` : '';
-      return `${parts.join(' plus ')}${parts.length > 1 ? `, ${e.total} damage` : ' damage'}${unused}`;
+      const less = e.less ? `, less ${listing(e.less.map(({ source, value }) => `${-value} from ${source}`))}` : '';
+      return `${parts.join(' plus ')}${less}${parts.length > 1 || less ? `, ${e.total} damage` : ' damage'}${unused}`;
     },
     hp: (e) => {
       const c = creatures.get(e.who);

@@ -25,6 +25,7 @@ import { holdsWeapon, useWeapon } from './hands.js';
 import { fitsMultiattack, readMultiattack } from './multiattack.js';
 import { bringFamiliars } from './familiars.js';
 import { fightSettings } from './settings.js';
+import { addReadied, describeTrigger, readyRefusal, releasedAction } from './ready.js';
 import { endTurn } from './turns.js';
 import '../handlers/command.js';
 import '../handlers/knotted-cord.js';
@@ -297,7 +298,7 @@ function run(state, action) {
   const events = result.pending
     ? [{ type: 'choice', who: result.pending.combatant, kind: result.pending.kind, question: result.pending.question }]
     : describeAction({
-        action: action.type === 'decide' ? pending.action : action,
+        action: releasedAction(state, action.type === 'decide' ? pending.action : action),
         notes,
         changes: result.events,
         dice: [...(pending?.rolls ?? []), ...result.rolls],
@@ -400,6 +401,7 @@ const ALLOWED = {
   stand: [],
   lie: [],
   leave: [],
+  ready: ['trigger', 'action'],
 };
 const FEATURE_REFUSED = ['force', 'cover', 'mode'];
 
@@ -437,6 +439,19 @@ function refusal(state, action) {
   if (action.type === 'move' && !(Array.isArray(action.path) && action.path.length)) return 'A move needs a "path" of squares.';
   if (action.type === 'lie') return lyingRefusal(state, me);
   if (action.type === 'leave') return leavingRefusal(state, me);
+  if (action.type === 'ready') return readyRefusal(state, who, action);
+  const wrong = targetRefusal(state, who, action);
+  if (wrong) return wrong;
+  const { mechanics } = (action.type === 'cast' && around(state).catalog.spells[action.spell]) || {};
+  const { shape } = mechanics?.area ?? {};
+  const { point } = action.area ?? {};
+  if (shape === 'cube' && point && !(Number.isInteger(point.x) && Number.isInteger(point.y))) return 'A Cube is placed by a square, not by a point inside one.';
+  return action.type === 'attack' || action.type === 'unarmed' ? multiattackRefusal(state, me, action) : null;
+}
+
+/** Why a creature can't aim this at whom it is aimed at, or with what it holds, or null. */
+export function targetRefusal(state, who, action) {
+  const me = memberOf(state, who);
   const attacks = action.type === 'attack' || action.type === 'unarmed';
   const { mechanics } = (action.type === 'cast' && around(state).catalog.spells[action.spell]) || {};
   const harms = attacks || ['save_action', 'strike'].includes(action.type) || mechanics?.damage?.length > 0 || Boolean(mechanics?.save || mechanics?.attack);
@@ -455,12 +470,9 @@ function refusal(state, action) {
       return `${target.name} is at 0 Hit Points, and this fight's settings leave the fallen alone.`;
     }
   }
-  const { shape } = mechanics?.area ?? {};
-  const { point } = action.area ?? {};
-  if (shape === 'cube' && point && !(Number.isInteger(point.x) && Number.isInteger(point.y))) return 'A Cube is placed by a square, not by a point inside one.';
   if (action.two_handed && carriesShield(state, me)) return `${me.name} has a Shield in one hand.`;
   if (action.type === 'attack' && !holdsWeapon(state, who, action)) return `${me.name} dropped its weapons, and can't pick up the ${plain(action.attack)} yet.`;
-  return attacks ? multiattackRefusal(state, me, action) : null;
+  return null;
 }
 
 function carriesShield(state, { character }) {
@@ -529,7 +541,14 @@ export function whyNot(state, option) {
   return engineCheck(state, action);
 }
 
-export function engineCheck(state, action) {
+export function engineCheck(state, asked) {
+  return checked(state, inEngine(state, asked));
+}
+
+/** The engine takes a trigger as words. */
+const inEngine = (state, action) => (action.type === 'ready' ? { ...action, trigger: describeTrigger(state, action.trigger) } : action);
+
+function checked(state, action) {
   const asked = context(state);
   // The trial answers every choice itself. If it stopped at one, such as a Reaction before a roll,
   // it would miss what is only refused afterwards, such as a spell with no slot left.
@@ -700,6 +719,8 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
       } else offer(undefined, {}, more);
     }
 
+    if (economy.action && !me.readied) addReadied(state, me, listed, add);
+
     if (moves) options.push(...moveOptions(state, me));
     add({ kind: 'move', cost: 'movement', label: 'Leave the map', action: { type: 'leave', id: who } });
   }
@@ -756,7 +777,10 @@ export function applyOption(state, option) {
     doNext(work, { kind: 'gone', id: action.id });
     endTurn(work);
   }
-  else if (action.type === 'move') startMove(work, action);
+  else if (action.type === 'ready') {
+    work.act(inEngine(state, action));
+    work.state.readied = { ...state.readied, [action.id]: action.trigger };
+  } else if (action.type === 'move') startMove(work, action);
   else if (action.type === 'lie') {
     work.events.push({ type: 'action', who: action.id, does: 'Drop Prone' });
     work.act({ type: 'effects', id: action.id, actions: [{ type: 'add_condition', condition: 'prone' }] });
@@ -787,7 +811,7 @@ function workOn(from) {
       state.over = { winner: null, reason: 'rounds', rounds: state.encounter.round };
       return;
     }
-    const started = pendingOf(state)?.action ?? action;
+    const started = releasedAction(state, pendingOf(state)?.action ?? action);
     const made = encounter.pending ? [] : attackMade(state, started);
     keep(state, done);
     if (!encounter.pending) useWeapon(state, started);
@@ -795,6 +819,10 @@ function workOn(from) {
     Object.assign(state, learn(state, done.events, started));
     events.push(...done.events);
     if (encounter.pending) return;
+    // And to an attack or a spell, once all of it is done.
+    const attacks = ['attack', 'unarmed'].includes(started.type) || done.events.some(({ type, who }) => type === 'attack' && who === started.id);
+    const acted = { kind: 'acted', who: started.id, attacks, casts: started.type === 'cast' };
+    if ((attacks || acted.casts) && wouldAsk(state, acted)) ask(work, acted, { kind: 'after-acting' });
     // Someone may react to a creature falling to 0 Hit Points before the fight is called over.
     for (const { who } of done.events.filter(({ type, from, to }) => type === 'hp' && from > 0 && to === 0)) {
       const moment = { kind: 'dropped', who, by: started.id ?? null };

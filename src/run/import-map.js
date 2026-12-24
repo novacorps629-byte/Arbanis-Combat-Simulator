@@ -21,16 +21,48 @@ function point(p) {
   return { x: 0, y: 0 };
 }
 
-/** Turn a list of points into line segments, origin subtracted, clamped to the map. */
+/** Clip a segment to the rectangle [0,w] x [0,h]. Returns null if wholly outside. */
+function clipSegment(from, to, w, h) {
+  let [x1, y1] = from;
+  let [x2, y2] = to;
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const inside = (x, y) => x >= 0 && x <= w && y >= 0 && y <= h;
+  if (inside(x1, y1) && inside(x2, y2)) return { from: [x1, y1], to: [x2, y2] };
+  let t0 = 0, t1 = 1;
+  const clip = (p, q) => {
+    if (p === 0) return q >= 0;
+    const t = q / p;
+    if (p < 0) {
+      if (t > t1) return false;
+      if (t > t0) t0 = t;
+    } else {
+      if (t < t0) return false;
+      if (t < t1) t1 = t;
+    }
+    return true;
+  };
+  if (!clip(-dx, x1) || !clip(dx, w - x1) || !clip(-dy, y1) || !clip(dy, h - y1)) return null;
+  if (t0 >= t1) return null;
+  const nx1 = x1 + t0 * dx;
+  const ny1 = y1 + t0 * dy;
+  const nx2 = x1 + t1 * dx;
+  const ny2 = y1 + t1 * dy;
+  if (Math.abs(nx1 - nx2) < 1e-9 && Math.abs(ny1 - ny2) < 1e-9) return null;
+  return { from: [nx1, ny1], to: [nx2, ny2] };
+}
+
+/** Turn a list of points into line segments, origin subtracted, cut off at the map edge. */
 function segments(points, origin, size) {
   const segs = [];
-  const clamp = (n, max) => Math.max(0, Math.min(max, n));
+  const [w, h] = size;
   for (let i = 0; i < points.length - 1; i += 1) {
     const a = point(points[i]);
     const b = point(points[i + 1]);
-    const from = [clamp(a.x - origin.x, size[0]), clamp(a.y - origin.y, size[1])];
-    const to = [clamp(b.x - origin.x, size[0]), clamp(b.y - origin.y, size[1])];
-    if (from[0] !== to[0] || from[1] !== to[1]) segs.push({ from, to });
+    const from = [a.x - origin.x, a.y - origin.y];
+    const to = [b.x - origin.x, b.y - origin.y];
+    const clipped = clipSegment(from, to, w, h);
+    if (clipped) segs.push(clipped);
   }
   return segs;
 }
@@ -71,16 +103,12 @@ export function fromUvtt(uvtt, name, imageFile = `${name}.png`) {
     const b = point(bounds[1]);
     const from = [a.x - origin.x, a.y - origin.y];
     const to = [b.x - origin.x, b.y - origin.y];
-    // Clamp portal ends too
-    from[0] = Math.max(0, Math.min(size[0], from[0]));
-    from[1] = Math.max(0, Math.min(size[1], from[1]));
-    to[0] = Math.max(0, Math.min(size[0], to[0]));
-    to[1] = Math.max(0, Math.min(size[1], to[1]));
-    if (from[0] === to[0] && from[1] === to[1]) continue;
+    const clipped = clipSegment(from, to, size[0], size[1]);
+    if (!clipped) continue;
     if (portal.closed === true) {
-      doors.push({ from, to, state: 'closed' });
+      doors.push({ from: clipped.from, to: clipped.to, state: 'closed' });
     } else {
-      walls.push({ from, to, blocks: ['move'], tall: true });
+      walls.push({ from: clipped.from, to: clipped.to, blocks: ['move'], tall: true });
     }
   }
 

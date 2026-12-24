@@ -108,6 +108,21 @@ test('a creature cannot walk or see through an imported wall and can use an open
   assert.equal(look(grid, eyesWindow, {}, beyondWindow).sees, true);
 });
 
+
+test('a wall that crosses the edge is cut off, and a wall wholly outside is left out', () => {
+  const uvtt = {
+    resolution: { map_origin: { x: 0, y: 0 }, map_size: { x: 10, y: 8 }, pixels_per_grid: 100 },
+    line_of_sight: [
+      [{ x: 5, y: 3 }, { x: 15, y: 8 }], // crosses the right edge at (10, 5.5)
+      [{ x: 12, y: 9 }, { x: 15, y: 10 }], // wholly outside
+    ],
+  };
+  const { map } = fromUvtt(uvtt, 'clip-test');
+  assert.equal(map.walls.length, 1);
+  assert.deepEqual(map.walls[0].from, [5, 3]);
+  assert.deepEqual(map.walls[0].to, [10, 5.5]);
+});
+
 test('a broken file gives a clear error', () => {
   assert.throws(() => fromUvtt({ resolution: {} }, 'bad'), /missing resolution/);
   assert.throws(() => fromUvtt(null, 'bad'), /not valid Universal VTT/);

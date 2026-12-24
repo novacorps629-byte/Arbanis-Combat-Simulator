@@ -25,7 +25,7 @@ function redirects(state, who) {
   const feature = sheetOf(state, me).actions.find((action) => action.after_damage_reduced);
   if (!feature) return [];
   const { grid } = around(state);
-  const hidden = (x) => x.hidden !== null || !engine.canSee(state.encounter, context(state), me, x);
+  const hidden = (x) => !engine.canSee(state.encounter, context(state), me, x);
   const covered = (x) => !me.deflected.melee && grid.cover(spaceOf(state, who), spaceOf(state, x.id), [], { walls: [], screens: [] }).degree === 'total';
   return state.encounter.combatants
     .filter((x) => x.side !== me.side && x.position && !isDead(state, x) && !hidden(x) && !covered(x) && !isCharmedBy(state, who, x.id))

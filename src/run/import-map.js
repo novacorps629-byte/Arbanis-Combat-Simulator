@@ -2,12 +2,17 @@
 // Points in a UVTT file are in squares. map_origin is subtracted from every one.
 // line_of_sight becomes walls that block movement and sight.
 // objects_line_of_sight becomes barriers that block only movement (furniture, D28).
+// Some programs, such as Arkenforge, leave line_of_sight empty and put walls and furniture together
+// in objects_line_of_sight. Then a line that ends somewhere else is a wall, and a line that comes
+// back to its start goes round an object, so it stays furniture.
 // A portal with closed true is a door. One with closed false is a window: blocks movement,
 // marked tall so flyers cannot pass it (D35), and gives Half Cover behind it (D28).
+// Arkenforge draws round a door with several portals. They become one door, so that it opens as one.
 // Lights: range is in squares (confirmed from UVTT docs), converted to feet.
 // Difficult Terrain, cover and height are not recorded; the importer says so.
 // The picture is saved as its own file and never goes into the fight state or the log.
 // The picture already starts at map_origin, so its offset is [0, 0].
+// A file without a picture gives a map without one.
 
 import { createGrid, stepBlocked } from '../core/grid.js';
 import { checkMap } from './formats.js';
@@ -77,11 +82,56 @@ function segments(points, origin, size) {
   return segs;
 }
 
+const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+/** True when a line comes back to where it started, as the outline of an object does. */
+function isOutline(line) {
+  return line.length > 2 && distance(point(line[0]), point(line.at(-1))) < 1e-3;
+}
+
+/**
+ * The two ends of each closed portal. Portals that follow on from each other and turn back towards
+ * the first one's start are the outline of a single door, which is its longest side. Two halves of
+ * a double door don't turn back, so they stay two doors.
+ */
+function doorLines(portals) {
+  const chains = [];
+  for (const portal of portals) {
+    const bounds = portal.bounds ?? [];
+    if (portal.closed !== true || bounds.length < 2) continue;
+    const side = { a: point(bounds[0]), b: point(bounds[1]) };
+    const chain = chains.at(-1);
+    if (chain && distance(chain.at(-1).b, side.a) < 1e-3) chain.push(side);
+    else chains.push([side]);
+  }
+  return chains.flatMap((chain) => {
+    const longest = chain.reduce((best, side) => (distance(side.a, side.b) > distance(best.a, best.b) ? side : best));
+    const turnsBack = chain.length > 2 && distance(chain[0].a, chain.at(-1).b) < distance(longest.a, longest.b) / 2;
+    return turnsBack ? [longest] : chain;
+  });
+}
+
+/** Whether opening a door lets a Medium creature step somewhere it couldn't. */
+function doorLetsThrough(map, i) {
+  const shut = createGrid(map);
+  const open = createGrid(map, { doors: { [i]: 'open' } });
+  const { from, to } = map.doors[i];
+  const range = (axis) => {
+    const start = Math.max(0, Math.floor(Math.min(from[axis], to[axis])) - 1);
+    const end = Math.min(map.size[axis] - 1, Math.ceil(Math.max(from[axis], to[axis])));
+    return Array.from({ length: Math.max(0, end - start + 1) }, (_, n) => start + n);
+  };
+  return range(0).some((x) => range(1).some((y) => [{ x: x + 1, y }, { x, y: y + 1 }].some((next) =>
+    next.x < map.size[0] && next.y < map.size[1]
+    && stepBlocked(shut, { x, y }, next) !== null && stepBlocked(open, { x, y }, next) === null)));
+}
+
 /**
  * Import a Universal VTT JSON object.
  * @param {object} uvtt parsed .uvtt, .dd2vtt or .df2vtt
  * @param {string} name id for the map
- * @param {string} [imageFile] name of the picture file that will be saved beside the JSON
+ * @param {string} [imageFile] name of the picture file that will be saved beside the JSON.
+ *   Only used when the file has a picture in it
  * @returns {{ map: object, notes: string[] }}
  */
 export function fromUvtt(uvtt, name, imageFile = `${name}.png`) {
@@ -101,24 +151,23 @@ export function fromUvtt(uvtt, name, imageFile = `${name}.png`) {
       walls.push({ ...seg, blocks: ['move', 'sight'] });
     }
   }
+  const wallsAmongObjects = walls.length === 0;
+  const amongObjects = { walls: 0, outlines: 0 };
   for (const line of uvtt.objects_line_of_sight ?? []) {
-    for (const seg of segments(line, origin, size)) {
-      walls.push({ ...seg, blocks: ['move'] });
+    const isWall = wallsAmongObjects && !isOutline(line);
+    const segs = segments(line, origin, size);
+    if (segs.length) amongObjects[isWall ? 'walls' : 'outlines'] += 1;
+    for (const seg of segs) {
+      walls.push({ ...seg, blocks: isWall ? ['move', 'sight'] : ['move'] });
     }
   }
+  for (const { a, b } of doorLines(uvtt.portals ?? [])) {
+    for (const seg of segments([a, b], origin, size)) doors.push({ ...seg, state: 'closed' });
+  }
   for (const portal of uvtt.portals ?? []) {
-    const bounds = portal.bounds ?? [];
-    if (bounds.length < 2) continue;
-    const a = point(bounds[0]);
-    const b = point(bounds[1]);
-    const from = [a.x - origin.x, a.y - origin.y];
-    const to = [b.x - origin.x, b.y - origin.y];
-    const clipped = clipSegment(from, to, size[0], size[1]);
-    if (!clipped) continue;
-    if (portal.closed === true) {
-      doors.push({ from: clipped.from, to: clipped.to, state: 'closed' });
-    } else {
-      walls.push({ from: clipped.from, to: clipped.to, blocks: ['move'], tall: true });
+    if (portal.closed === true) continue;
+    for (const seg of segments((portal.bounds ?? []).slice(0, 2), origin, size)) {
+      walls.push({ ...seg, blocks: ['move'], tall: true });
     }
   }
 
@@ -146,19 +195,34 @@ export function fromUvtt(uvtt, name, imageFile = `${name}.png`) {
     walls,
     doors,
     lights,
-    picture: {
+  };
+  if (uvtt.image) {
+    map.picture = {
       file: imageFile,
       pixelsPerSquare: res.pixels_per_grid,
       offset: [0, 0], // picture already starts at map_origin
-    },
-  };
+    };
+  }
 
   const problems = checkMap(map);
   if (problems.length) throw new Error(`Imported map is not valid: ${problems.join(' ')}`);
 
+  const notes = [];
+  if (!uvtt.image) notes.push('The file has no picture in it, so the map has none.');
+  if (wallsAmongObjects && amongObjects.walls + amongObjects.outlines > 0) {
+    notes.push(`The file doesn't say which of its lines are walls. Lines that end somewhere else became walls (${amongObjects.walls}), and lines that come back to their start became furniture, which can be seen over (${amongObjects.outlines}). A room or pillar drawn as a closed shape needs "sight" added to its "blocks" by hand.`);
+  }
+
+  const stuck = doors.filter((_, i) => !doorLetsThrough(map, i));
+  if (stuck.length) {
+    const where = stuck.map(({ from, to }) => `(${from.map((v) => +v.toFixed(2)).join(', ')}) to (${to.map((v) => +v.toFixed(2)).join(', ')})`);
+    notes.push(`Nobody can walk through these doors even when they are open, because the wall beside them is in the way of every square: ${where.join('; ')}. A door has to leave the middle of a square clear, so widen or move it in the JSON, and the walls beside it.`);
+  }
+
   return {
     map,
     notes: [
+      ...notes,
       'Universal VTT files do not record Difficult Terrain, cover or height. Add those by hand in the JSON until the marking page (P42) exists.',
       'Light range is in squares; bright is half the range in feet (a guess), dim the full range.',
     ],

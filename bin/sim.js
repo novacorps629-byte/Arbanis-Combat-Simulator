@@ -3,6 +3,7 @@
 
 import { readFileSync } from 'node:fs';
 import { check, describe } from '../src/run/check.js';
+import { coverage, describeCoverage } from '../src/run/coverage.js';
 import { isCommand, runCommand } from '../src/run/commands.js';
 
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
@@ -21,6 +22,7 @@ node bin/sim.js ask latest             what can be asked about a result
 node bin/sim.js ask latest --count second-wind --where changed-result
 node bin/sim.js compare <result> <result>
 node bin/sim.js check                  check every content file
+node bin/sim.js coverage               list which class features and spells work so far
 node bin/sim.js --version              print the version
 node bin/sim.js --help                 print this help
 
@@ -34,6 +36,15 @@ Every command first says one sentence that can be read aloud. Add --json for the
   try {
     const result = await check(folder);
     console.log(options.includes('--json') ? JSON.stringify(result, null, 2) : describe(result));
+    if (!result.ok) process.exitCode = 1;
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
+} else if (command === 'coverage') {
+  try {
+    const result = await coverage();
+    console.log(process.argv.includes('--json') ? JSON.stringify(result, null, 2) : describeCoverage(result));
     if (!result.ok) process.exitCode = 1;
   } catch (error) {
     console.error(error.message);

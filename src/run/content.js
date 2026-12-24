@@ -5,6 +5,8 @@
 //   content/arbanis/   Allen's material
 //     pack.json                   the pack's id, version and source
 //     patches.json                small changes to entries that are loaded earlier
+//     magic-items.json            what magic items do beyond the engine's data, by item, each with
+//                                 its page in the SRD
 //     monsters/<id>.json          one folder per kind of entry: monsters, spells, feats...
 //     characters/<id>.json        character builds
 //   content/maps/      maps, with their pictures beside them
@@ -130,7 +132,18 @@ export async function loadContent(root = HOME) {
         data.forEach((patch, i) => {
           for (const message of plainIssues(engine.PatchSchema, patch)) report(file, `Change ${i + 1}: ${message}`);
         });
-        pack.patches = data;
+        pack.changes = data;
+      } else if (entry.name === 'magic-items.json') {
+        const data = read(file);
+        if (data === undefined) continue;
+        if (data === null || typeof data !== 'object' || Array.isArray(data)) {
+          report(file, `This should be a group of items in { }, but it is ${show(data)}.`);
+          continue;
+        }
+        for (const [id, { page }] of Object.entries(data)) {
+          if (!Number.isInteger(page)) report(file, `${id}: "page" is missing. It is where the SRD describes the item.`);
+        }
+        pack.itemChanges = Object.entries(data).flatMap(([id, item]) => itemPatches(id, item));
       } else if (file === COVERAGE_FILE) {
         // Not rules, but the list of what works. "sim coverage" checks it.
         coverage = read(file) ?? coverage;
@@ -139,6 +152,7 @@ export async function loadContent(root = HOME) {
       }
     }
     if (Object.keys(pack).length === 1) continue;
+    if (pack.changes || pack.itemChanges) pack.patches = [...(pack.changes ?? []), ...(pack.itemChanges ?? [])];
     if (!pack.manifest) report(`${folder}/pack.json`, 'This file is missing. It gives the pack its id, version and source.');
     packs.push(pack);
   }
@@ -230,6 +244,15 @@ export async function loadContent(root = HOME) {
     coverage,
     problems,
   };
+}
+
+/** One item of magic-items.json as changes to the engine's item. What it grants is set key by key. */
+function itemPatches(id, { page, grants = {}, ...item }) {
+  const set = (path, value) => ({ target: `magic_items/${id}`, op: 'set', path, value });
+  return [
+    ...Object.entries(grants).map(([key, value]) => set(`grants.${key}`, value)),
+    ...Object.entries(item).map(([key, value]) => set(key, value)),
+  ];
 }
 
 /** Rules for before a fight that aren't about a spell that lasts for hours. */
@@ -329,11 +352,14 @@ function explainLink(line, packs, entryFiles) {
   const [, where, what] = /^(\S+(?: \([^)]*\))*):\s+([\s\S]*)$/.exec(line) ?? [null, '', line];
   const patched = packs.find(({ manifest }) => where.startsWith(`${manifest?.id}/patches`));
   const words = where.split(/[^a-z0-9-]+/);
+  const index = Number(/\[(\d+)\]/.exec(where)?.[1]);
+  const inItems = patched && index >= (patched.changes?.length ?? 0);
   const file = patched
-    ? `content/${patched.name}/patches.json`
+    ? `content/${patched.name}/${inItems ? 'magic-items' : 'patches'}.json`
     : [...entryFiles].find(([key]) => words.includes(key.split('/')[1]))?.[1];
 
-  const place = patched ? `Change ${Number(/\[(\d+)\]/.exec(where)?.[1]) + 1}: ` : '';
+  let place = patched ? `Change ${index + 1}: ` : '';
+  if (inItems) place = `${patched.patches[index].target.split('/')[1]}: `;
   const missing = /^unknown (.+) '(.+)'$/.exec(what);
   const nothingToPatch = /^no (\S+) '(.+)' loaded before this pack$/.exec(what);
   let message = what.replace(/✖ /g, '').replace(/\s*→ at (\S+)/g, ' ("$1")').replace(/\s*\n\s*/g, ' ').trim();

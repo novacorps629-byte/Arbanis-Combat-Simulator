@@ -387,6 +387,20 @@ export function combatantOptions(
       );
     }
     if (!turn) continue;
+    // Scimitar of Speed and Dancing Sword (our addition).
+    if (line.bonus_attack) {
+      const far = Math.max(reach ?? 5, line.bonus_attack);
+      const near = candidates(far);
+      const again = message("label.attack_bonus", { attack: label });
+      attacks.push(
+        entry(
+          { ...base, target: near[0] ?? "", bonus: true },
+          again,
+          "bonus_action",
+          creature(far, near),
+        ),
+      );
+    }
     if (line.properties.includes("light") && c.light_attacks.length && !c.light_extra_used) {
       const nick = line.mastery === "Nick";
       attacks.push(

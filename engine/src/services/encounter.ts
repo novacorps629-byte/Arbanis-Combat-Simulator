@@ -3030,6 +3030,7 @@ function run(
       within_5ft?: boolean;
       ally_adjacent?: boolean;
       opportunity?: boolean;
+      bonus?: boolean;
     },
   ) => {
     const modes: ModeReason[] = [];
@@ -3048,7 +3049,9 @@ function run(
     within_5ft ??= distance <= 5;
     if (!ranged) {
       // An Opportunity Attack happens just before the target leaves the reach.
-      const reach = line.reach ?? 5;
+      // Dancing Sword: it flies to its target (our addition).
+      const flies = (options.bonus && line.bonus_attack) || 0;
+      const reach = Math.max(line.reach ?? 5, flies);
       if (!options.opportunity && distance > reach) {
         refuse(
           message("refusal.feet_away_out_reach", {

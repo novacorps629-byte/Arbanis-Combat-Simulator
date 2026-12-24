@@ -90,15 +90,27 @@ const doesMore = (h: ItemHit): boolean =>
  * rest is left in `on_hit`. `on` says which of the item's toggles are active.
  */
 export function withItemHits(
-  line: AttackLine,
+  bare: AttackLine,
   magic: MagicItemDef,
   on: (toggle: string) => boolean,
   variant: string | null,
 ): AttackLine {
-  const hits = (magic.on_hit ?? [])
+  let line = bare;
+  const all = (magic.on_hit ?? [])
     .filter((h) => !h.while_active || on(h.while_active))
     // Ammunition of Slaying: "creatures of a particular type", the kind of the item.
     .map((h) => ({ ...h, versus: h.versus.map((t) => (t === "$variant" ? (variant ?? "") : t)) }));
+  // A plain bonus isn't damage of its own (Defender: its +3 less).
+  const plain = (h: ItemHit): boolean =>
+    h.type === "weapon" &&
+    !h.dice &&
+    !h.on_20 &&
+    !h.thrown &&
+    !h.versus.length &&
+    !h.not_versus.length &&
+    !doesMore(h);
+  for (const h of all.filter(plain)) line = withBonus(line, h.attack, h.bonus);
+  const hits = all.filter((h) => !plain(h));
   const change = magic.weapon;
   const parts = hits
     .filter((h) => h.dice !== null || h.bonus !== 0)

@@ -972,6 +972,7 @@ export const MESSAGES_EN = {
   "label.damage": "{dice} {type}",
   "label.attack_thrown": "{attack} (thrown, {normal}/{long} ft)",
   "label.attack_opportunity": "{attack} (Opportunity Attack)",
+  "label.attack_bonus": "{attack}, as a Bonus Action",
   "label.attack_light": "{attack} (Light extra attack)",
   "label.attack_cleave": "{attack} (Cleave)",
   "label.attack_granted": "{attack} (granted)",

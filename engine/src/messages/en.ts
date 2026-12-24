@@ -596,6 +596,8 @@ export const MESSAGES_EN = {
     "The extra attack must be made with a different Light weapon than {attack}",
   "refusal.already_used_bonus_action": "{name} has already used its bonus action this turn",
   "refusal.opportunity_attack_melee_attack": "An Opportunity Attack is a melee attack",
+  "refusal.opportunity_attack_no_spell":
+    "An Opportunity Attack is made with a weapon or an Unarmed Strike, not with a spell attack",
   "refusal.cant_make_opportunity_attacks":
     "{name} can't make Opportunity Attacks (Staggering Blow)",
   "refusal.disengaged_movement_doesnt_provoke":

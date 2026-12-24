@@ -2178,6 +2178,7 @@ export function combatantFromMonster(
         reach: a.kind === "ranged" ? null : (a.reach ?? 5),
         range: parseRange(a.range),
         ...(a.hunts_cursed ? { hunts_cursed: true } : {}),
+        ...(a.spell_attack ? { spell_attack: true } : {}),
       },
     ];
   });

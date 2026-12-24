@@ -115,6 +115,8 @@ export interface AttackLine {
   readonly too_heavy?: Ability;
   /** Advantage, and more damage, against creatures its summoner has cursed (Ill-Wishing). */
   readonly hunts_cursed?: boolean;
+  /** A spell attack of a creature's own, such as Ill-Wishing (our addition). */
+  readonly spell_attack?: boolean;
   /** A Monk weapon: Simple Melee, or Martial Melee with the Light property (p. 50). */
   readonly monk_weapon?: boolean;
 }
@@ -289,6 +291,7 @@ export interface UsesLine {
   readonly max: number;
   readonly recharge: "short" | "long";
   readonly short_rest_regain: number | null;
+  readonly long_rest_regain: number | null;
 }
 
 /** An item the character carries (play state), resolved against the catalog. */
@@ -1474,6 +1477,7 @@ function limitedUses(
             max,
             recharge: r.recharge,
             short_rest_regain: r.short_rest_regain,
+            long_rest_regain: r.long_rest_regain,
           },
           level: src.level,
         });

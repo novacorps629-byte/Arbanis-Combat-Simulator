@@ -260,6 +260,17 @@ test('unfinished abilities come from the coverage list as it is now', () => {
   assert.ok(!isNamed(mark('works')));
 });
 
+test('a feature that is only unfinished for some choices is named for those who made them', () => {
+  const missing = (said) => {
+    const { setup } = makeFight(said, content);
+    const characters = new Map(Object.entries(setup.characters).map(([id, { build }]) => [id, build]));
+    return unfinishedIn(setup, { ...content, characters }).missing.map(({ what }) => what);
+  };
+  assert.ok(!missing('a level 5 fighter against a bandit').some((what) => /Fighting Style|Weapon Mastery|Action Surge/.test(what)));
+  assert.ok(missing('a level 5 fighter with two weapon fighting against a bandit').includes('Fighting Style'));
+  assert.ok(missing('a level 17 fighter against a bandit').includes('Action Surge'));
+});
+
 test('unfinished abilities of creatures come from their stat blocks', () => {
   const missing = (use) => unfinishedIn({ sides: [{ members: [{ use }] }] }, content).missing.map(({ what }) => what);
   assert.deepEqual(missing('troll'), ['Loathsome Limbs', 'Charge']);

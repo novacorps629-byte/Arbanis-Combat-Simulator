@@ -68,6 +68,7 @@ function ofCharacter(build, who, carry, { catalog, coverage }, found) {
   const sheet = engine.computeSheet(build, catalog);
   const level = build.levels.length + 1;
   const chosen = new Set(Object.values(build.choices).flat());
+  const holds = [...carry, ...engine.createState(build, catalog).inventory.map(({ item }) => item)];
   const judge = (entry, what, name) => {
     if (!entry) found.unlisted.push({ who, what: name });
     else if (entry.mark === 'missing') found.missing.push({ who, what, ...(entry.note ? { note: entry.note } : {}) });
@@ -79,7 +80,7 @@ function ofCharacter(build, who, carry, { catalog, coverage }, found) {
     if (!features.length) found.unlisted.push({ who, what: `the ${(catalog.classes[id] ?? catalog.subclasses[id]).name}` });
     for (const [key, entry] of features) {
       const [, from, feature] = key.split(':');
-      if (Number(from) > level || !matters(feature, { sheet, chosen, level, catalog })) continue;
+      if (Number(from) > level || !matters(feature, { sheet, chosen, level, catalog, holds })) continue;
       judge(entry, entry.name, entry.name);
     }
   }
@@ -91,9 +92,9 @@ function ofCharacter(build, who, carry, { catalog, coverage }, found) {
 }
 
 /** Some features are only unfinished for those who made a certain choice. Their notes on the list say which. */
-function matters(feature, { sheet, chosen, level, catalog }) {
+function matters(feature, { sheet, chosen, level, catalog, holds }) {
   if (/fighting-style$/.test(feature)) return [...chosen].some((id) => ['great-weapon-fighting', 'two-weapon-fighting', 'blessed-warrior', 'druidic-warrior'].includes(id));
-  if (feature === 'weapon-mastery') return sheet.weapon_masteries.some((id) => catalog.weapons[id]?.mastery === 'nick');
+  if (feature === 'weapon-mastery') return sheet.weapon_masteries.some((id) => holds.includes(id) && catalog.weapons[id]?.mastery === 'nick');
   if (feature === 'action-surge') return level >= 17;
   // These are judged by the options that were chosen.
   return !['eldritch-invocations', 'metamagic'].includes(feature);

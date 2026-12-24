@@ -360,7 +360,9 @@ function want(hero, said, { catalog }) {
     if (base && kind !== 'shield') add(base.id);
     return;
   }
-  const found = find(rest, [...GEAR, ...SKILLS]);
+  // "Two weapon fighting" isn't two of something.
+  const whole = find(said.trim(), SKILLS);
+  const found = whole ?? find(rest, [...GEAR, ...SKILLS]);
   if (!found) throw new Error(`There is no item, spell or feat called "${rest}".`);
   if (GEAR.includes(found.table)) add(found.id, count);
   else if (found.table === 'subclasses') hero.subclass = found.id;

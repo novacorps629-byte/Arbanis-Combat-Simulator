@@ -101,18 +101,19 @@ for (const who of ['bandit-captain', 'bandit-captain-hand-crossbow', 'warrior-ve
 
 // --- "drops whatever it is holding", p. 116 ----------------------------------------------------------------
 
+// The Unarmed Strike needs no weapon, so it is always left (pp. 190 and 256).
 const attacksWhenEmpty = (who) => {
   const start = changed(onTurnOf(fight(['karzith C3'], [`${who} D3`]), who), (copy) => { copy.dropped = [who]; });
   return legalOptions(start).filter((o) => o.action.type === 'attack').map((o) => o.action.attack);
 };
 
-test('Command disarms the Cultist of its Ritual Sickle', () => assert.deepEqual(attacksWhenEmpty('cultist'), []));
+test('Command disarms the Cultist of its Ritual Sickle', () => assert.deepEqual(attacksWhenEmpty('cultist'), ['Unarmed Strike']));
 
 // Equipment that isn't in the Gear entry is still equipment (p. 255).
-test('Command disarms the Cultist Fanatic of its Pact Blade', () => assert.deepEqual(attacksWhenEmpty('cultist-fanatic'), []));
+test('Command disarms the Cultist Fanatic of its Pact Blade', () => assert.deepEqual(attacksWhenEmpty('cultist-fanatic'), ['Unarmed Strike']));
 
 test('every stage 1 creature drops its weapons, and none of its natural ones', () => {
-  for (const who of ['tough', 'bandit', 'bandit-captain', 'warrior-veteran', 'berserker', 'goblin-warrior', 'goblin-boss', 'skeleton']) assert.deepEqual(attacksWhenEmpty(who), [], who);
+  for (const who of ['tough', 'bandit', 'bandit-captain', 'warrior-veteran', 'berserker', 'goblin-warrior', 'goblin-boss', 'skeleton']) assert.deepEqual(attacksWhenEmpty(who), ['Unarmed Strike'], who);
   assert.ok(attacksWhenEmpty('zombie').includes('Slam'));
   assert.ok(attacksWhenEmpty('animated-armor').includes('Slam'));
   assert.ok(attacksWhenEmpty('raven').includes('Beak'));

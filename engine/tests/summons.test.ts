@@ -125,6 +125,7 @@ describe("Giant Insect", () => {
     expect(view.attacks.map((a) => [a.name, a.attack_bonus])).toEqual([
       ["Poison Jab", attack],
       ["Web Bolt", attack],
+      ["Unarmed Strike", 6],
     ]);
     expect(s.encounter().order).toEqual(["wren", "giant-insect", "goblin-warrior"]);
     s.act([], { type: "next_turn" });
@@ -138,7 +139,7 @@ describe("Giant Insect", () => {
     expect(view.armor_class).toBe(17);
     expect(s.get("giant-insect")?.hp).toBe(50);
     expect(view.attacks_per_action).toBe(3);
-    expect(view.attacks.map((a) => a.name)).toEqual(["Poison Jab"]);
+    expect(view.attacks.map((a) => a.name)).toEqual(["Poison Jab", "Unarmed Strike"]);
     expect(s.def("giant-insect").speed).toEqual({ walk: 40, climb: 40, fly: 40 });
   });
 

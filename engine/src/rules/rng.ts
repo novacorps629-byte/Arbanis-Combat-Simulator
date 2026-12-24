@@ -1,5 +1,5 @@
 import type { AttackResult, CheckResult, RollMode, SaveResult } from "./combatant";
-import type { RolledDamage } from "./damage";
+import type { DefenseKind, RolledDamage } from "./damage";
 
 /**
  * Random number sources. Every function that rolls dice takes an optional `Rng`, so tests,
@@ -59,6 +59,8 @@ export type RollNote =
       readonly total: number;
       /** The feature, item or ability it was for. */
       readonly why: string;
+      /** What Exhaustion takes off a Death Saving Throw, when it does; `total` is without it. */
+      readonly exhaustion?: number;
     }
   /** Not a roll: `by` swapped places with `with`, with the feature `why` (Redirect Attack). */
   | {
@@ -82,7 +84,13 @@ export type RollNote =
       readonly target: string;
       readonly dice: readonly [];
       readonly critical: boolean;
-      readonly parts: readonly { type: string | null; amount: number; taken: number }[];
+      readonly parts: readonly {
+        type: string | null;
+        amount: number;
+        taken: number;
+        /** Which of the target's defenses changed it. */
+        defenses: readonly DefenseKind[];
+      }[];
       readonly absorbed: number;
       readonly from: number;
       readonly to: number;

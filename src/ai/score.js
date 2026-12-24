@@ -102,7 +102,7 @@ const HINDERED = ['blinded', 'frightened', 'poisoned', 'prone', 'restrained'];
 const hunts = (me, target) => Boolean(me.huntsFor) && target.cursedBy.includes(me.huntsFor);
 
 /** Advantage or Disadvantage on an attack from `feet` away, as far as it can be seen. */
-export function modeOf(scene, target, feet, { melee, normal, threatened, ally }) {
+export function modeOf(scene, target, feet, { melee, normal, threatened, ally, tooHeavy }) {
   const { me } = scene;
   let up = 0;
   let down = 0;
@@ -117,6 +117,7 @@ export function modeOf(scene, target, feet, { melee, normal, threatened, ally })
   if (has(me, ...HINDERED)) down++;
   if (target.dodging || has(target, 'invisible') || target.seen === false) down++;
   if (!melee && (threatened || feet > normal)) down++;
+  if (tooHeavy) down++;
   return up && down ? 0 : up ? 1 : down ? -1 : 0;
 }
 

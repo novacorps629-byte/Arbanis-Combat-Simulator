@@ -318,6 +318,10 @@
             "default": false,
             "type": "boolean"
           },
+          "light_extra_used": {
+            "default": false,
+            "type": "boolean"
+          },
           "cleave": {
             "default": null,
             "anyOf": [
@@ -1173,6 +1177,9 @@
                               "stealth",
                               "survival"
                             ]
+                          },
+                          "stabilize": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -3564,6 +3571,9 @@
                 "stealth",
                 "survival"
               ]
+            },
+            "stabilize": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -4646,6 +4656,9 @@
                         "stealth",
                         "survival"
                       ]
+                    },
+                    "stabilize": {
+                      "type": "boolean"
                     }
                   },
                   "required": [

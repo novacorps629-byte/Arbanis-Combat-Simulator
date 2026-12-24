@@ -48,7 +48,7 @@ describe("public API", () => {
       }
     };
     visit(join(root, "index.ts"));
-    const reached = [...seen].map((f) => relative(root, f));
+    const reached = [...seen].map((f) => relative(root, f).replaceAll("\\", "/"));
     expect(reached).toContain("services/encounter.ts");
     expect(reached.filter((f) => f === "content/srd.ts" || f.endsWith(".json"))).toEqual([]);
   });

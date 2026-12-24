@@ -31,6 +31,10 @@ Not covered yet: the reactor being able to see the creature that was hit, and a 
 
 The engine worked out every character's whole sheet again each time it needed any number from it, many times an action. `src/services/play.ts` now keeps the sheet for each build and for the parts of the state it depends on (choices, inventory, conditions, exhaustion, active features). HP and spent resources are still read fresh each time. The same seeds give the same logs, byte for byte, with and without this change, and fights run about eight times faster.
 
+### One engine test corrected for Windows (P02, 2026-12-24)
+
+`tests/api.test.ts` compared file names written with `/` against Windows names written with `\`, so it failed on Windows whatever the engine did (839 of 840 passed there). The names are now turned into the `/` form first. What the test checks is the same, and on Windows it now really checks it.
+
 ## Problems found in the engine, not fixed
 
 - Told to move to a square, a creature walks straight at it and is refused when crossing a fallen creature costs too much movement, even if a way round is short enough. `previewMove` and `reachableSquares` then disagree. Until it is fixed, give the move a `path` from `findPath`.

@@ -18,6 +18,7 @@ import { createGrid, key, parseSquare, squareName } from '../core/grid.js';
 import { createStreams, rollDie } from '../core/rng.js';
 import { describeAction } from '../log/events.js';
 import { addTask, answer, ask, carryOn, question, wouldAsk } from './moments.js';
+import { moveOptions, quickActions, startMove } from './movement.js';
 import { fitsMultiattack, readMultiattack } from './multiattack.js';
 import { fightSettings } from './settings.js';
 import { endTurn } from './turns.js';
@@ -35,7 +36,7 @@ const FORMAT = 2;
 
 /** What a state needs and doesn't hold: the content, and the map as the engine reads it. */
 const surroundings = new WeakMap();
-function around(state) {
+export function around(state) {
   const found = surroundings.get(state);
   if (!found) throw new Error('This state was read from a file. Give it to restoreFight with the content first.');
   return found;
@@ -45,7 +46,7 @@ const attach = (state, content, map) => {
   surroundings.set(state, { content, catalog: content.catalog, grid: engineGrid(grid) });
   return state;
 };
-const follow = (state, from) => {
+export const follow = (state, from) => {
   surroundings.set(state, around(from));
   return state;
 };
@@ -194,10 +195,10 @@ export const context = (state, rng) => ({
   ...(rng ? { rng } : {}),
 });
 
-const memberOf = (state, id) => state.encounter.combatants.find((c) => c.id === id);
+export const memberOf = (state, id) => state.encounter.combatants.find((c) => c.id === id);
 
 /** A creature as it is now, with its conditions, items and features counted. */
-function viewOf(state, id) {
+export function viewOf(state, id) {
   const view = engine.encounterCombatant(state.encounter, id, context(state));
   return { ...view, isMonster: memberOf(state, id).monster !== null };
 }
@@ -295,7 +296,7 @@ export function whoDecides(state) {
   return pendingOf(state)?.combatant ?? question(state)?.who ?? engine.currentCombatant(state.encounter)?.id ?? null;
 }
 
-const isDown = (state, c) => {
+export const isDown = (state, c) => {
   if (c.character === null) return c.defeated || c.hp === 0;
   const { hp, dead } = state.characters[c.character].state;
   return dead || hp.current === 0;
@@ -316,11 +317,12 @@ const ALLOWED = {
   move: ['path'],
   help: ['target'],
   escape: ['effect'],
-  dash: [],
-  disengage: [],
+  dash: ['bonus_action', 'speed'],
+  disengage: ['bonus_action'],
   dodge: [],
-  hide: [],
+  hide: ['bonus_action'],
   stand: [],
+  lie: [],
 };
 const FEATURE_REFUSED = ['force', 'cover', 'mode'];
 
@@ -352,6 +354,11 @@ function refusal(state, action) {
   }
 
   const me = memberOf(state, who);
+  if (action.bonus_action && !quickActions(state, who).includes(action.type)) {
+    return `${me.name} can't take the ${capital(action.type)} action as a Bonus Action.`;
+  }
+  if (action.type === 'move' && !(Array.isArray(action.path) && action.path.length)) return 'A move needs a "path" of squares.';
+  if (action.type === 'lie') return lyingRefusal(state, me);
   const attacks = action.type === 'attack' || action.type === 'unarmed';
   const { mechanics } = (action.type === 'cast' && around(state).catalog.spells[action.spell]) || {};
   const harms = attacks || action.type === 'save_action' || mechanics?.damage?.length > 0 || Boolean(mechanics?.save || mechanics?.attack);
@@ -371,6 +378,15 @@ function refusal(state, action) {
     }
   }
   return attacks ? multiattackRefusal(state, me, action) : null;
+}
+
+const capital = (word) => word[0].toUpperCase() + word.slice(1);
+
+/** Dropping Prone is free, but not at Speed 0 (page 14). */
+function lyingRefusal(state, me) {
+  if (viewOf(state, me.id).conditions.includes('prone')) return `${me.name} is already Prone.`;
+  const { budgets } = engine.moverOf(state.encounter, context(state), me, { extra: 0 });
+  return Object.values(budgets).some((feet) => feet > 0) ? null : `${me.name}'s Speed is 0.`;
 }
 
 /** Multiattack: the attacks after the first must be ones its own text allows. */
@@ -400,11 +416,11 @@ export function whyNot(state, option) {
   const action = actionOf(option);
   const ours = refusal(state, action);
   if (ours) return [ours];
-  if (['decide', 'react', 'next_turn'].includes(action.type)) return [];
+  if (['decide', 'react', 'next_turn', 'lie'].includes(action.type)) return [];
   return engineCheck(state, action);
 }
 
-function engineCheck(state, action) {
+export function engineCheck(state, action) {
   const asked = context(state);
   // The trial answers every choice itself. If it stopped at one, such as a Reaction before a roll,
   // it would miss what is only refused afterwards, such as a spell with no slot left.
@@ -426,7 +442,9 @@ const actionOf = (option) => {
  * stands. One with `choose` can also be changed first, by editing its `action`: other `targets`
  * (up to `count`), another `slot_level`, or another place for its `area`.
  * @returns {{ id: string, who: string, kind: string, cost: string, label: string, target?: string,
- *   to?: string, feet?: number, choose?: object, action: object }[]}
+ *   to?: string, feet?: number, altitude?: number, provokes?: string[], crosses?: string[],
+ *   choose?: object, action: object }[]} a move that isn't safe says whose reach it leaves
+ *   (`provokes`) and which areas it goes through (`crosses`)
  */
 export function legalOptions(state) {
   const who = whoDecides(state);
@@ -453,7 +471,7 @@ export function legalOptions(state) {
   const me = memberOf(state, who);
   const options = [];
   const add = (option) => {
-    if (refusal(state, option.action) || engineCheck(state, option.action).length) return false;
+    if (whyNot(state, option).length) return false;
     options.push({ id: optionId(option), who, ...option });
     return true;
   };
@@ -484,9 +502,9 @@ export function legalOptions(state) {
     }
     for (const entry of payable(listed.standard)) {
       const { action, cost, targets } = entry;
-      if (!Object.hasOwn(ALLOWED, action.type) || action.type === 'move' || action.shove === 'push') continue;
+      if (!Object.hasOwn(ALLOWED, action.type) || action.type === 'move') continue;
       if (action.type === 'unarmed' || action.type === 'help') {
-        const does = { grapple: 'Grapple', shove: 'Knock down' }[action.option] ?? 'Help against';
+        const does = { grapple: 'Grapple', prone: 'Knock down', push: 'Push' }[action.shove ?? action.option] ?? 'Help against';
         for (const target of enemies(targets.ids)) {
           add({ kind: action.type === 'help' ? 'action' : 'attack', cost, label: `${does} ${name(target)}`, target, action: { ...action, target } });
         }
@@ -494,6 +512,17 @@ export function legalOptions(state) {
         const kind = action.type === 'stand' ? 'move' : 'action';
         add({ kind, cost, label: entry.label, action });
       }
+    }
+    if (canPay.action) addDashes({}, 'action', '');
+    if (canPay.bonus_action) {
+      for (const type of quickActions(state, who)) {
+        const label = `${capital(type)} as a Bonus Action`;
+        add({ kind: 'action', cost: 'bonus_action', label, action: { type, id: who, bonus_action: true } });
+        if (type === 'dash') addDashes({ bonus_action: true }, 'bonus_action', ' as a Bonus Action');
+      }
+    }
+    if (!viewOf(state, who).conditions.includes('prone')) {
+      add({ kind: 'move', cost: 'none', label: 'Drop Prone', action: { type: 'lie', id: who } });
     }
     for (const entry of payable(listed.features)) {
       const { action, cost, targets } = entry;
@@ -505,6 +534,15 @@ export function legalOptions(state) {
     }
     for (const entry of payable(listed.spells)) addAimed(entry, 'spell');
     for (const entry of payable(listed.save_actions)) addAimed(entry, 'ability');
+
+    /** A Dash with a Climb or Fly Speed, when that is more than its Speed (page 179). */
+    function addDashes(how, cost, label) {
+      const { budgets } = engine.moverOf(state.encounter, context(state), me, { extra: 0 });
+      for (const speed of ['climb', 'fly']) {
+        if (budgets[speed] <= budgets.walk) continue;
+        add({ kind: 'action', cost, label: `Dash with its ${capital(speed)} Speed${label}`, action: { type: 'dash', id: who, speed, ...how } });
+      }
+    }
 
     /** A spell or a monster's ability: one option for each first target, or one for an area. */
     function addAimed({ action, cost, label, targets, slot_levels: levels = [] }, kind) {
@@ -535,34 +573,16 @@ export function legalOptions(state) {
       } else offer(undefined, {}, more);
     }
 
-    options.push(...moves(state, me));
+    options.push(...moveOptions(state, me));
   }
   options.push({ id: 'end-turn', who, kind: 'end-turn', cost: 'none', label: 'End the turn', action: { type: 'next_turn' } });
   return options;
 }
 
-/** Every square it can move to, by the cheapest way there. */
-function moves(state, me) {
-  const { squares } = engine.reachableSquares(state.encounter, me.id, context(state));
-  return squares.map(({ x, y, cost, path }) => {
-    const to = squareName({ x, y });
-    return {
-      id: `move:${to}`,
-      who: me.id,
-      kind: 'move',
-      cost: 'movement',
-      label: `Move to ${to} (${cost} feet)`,
-      to,
-      feet: cost,
-      action: { type: 'move', id: me.id, path },
-    };
-  });
-}
-
 const optionId = ({ kind, target, action }) =>
   [kind, action.attack ?? action.spell ?? action.feature ?? action.ability ?? action.shove ?? action.option ?? action.type,
     ...['thrown', 'light_extra', 'cleave', 'granted'].filter((key) => action[key]),
-    action.effect, action.via, action.level, target].filter((part) => part !== undefined).join(':');
+    action.effect, action.via, action.level, action.speed, action.bonus_action && 'bonus', target].filter((part) => part !== undefined && part !== false).join(':');
 
 // --- taking an option ---------------------------------------------------------------------------
 
@@ -588,7 +608,11 @@ export function applyOption(state, option) {
     work.events.push({ type: 'answer', who, kind, use: action.use });
     work.act(action);
   } else if (action.type === 'next_turn') endTurn(work);
-  else work.act(action);
+  else if (action.type === 'move') startMove(work, action);
+  else if (action.type === 'lie') {
+    work.events.push({ type: 'action', who: action.id, does: 'Drop Prone' });
+    work.act({ type: 'effects', id: action.id, actions: [{ type: 'add_condition', condition: 'prone' }] });
+  } else work.act(action);
   carryOn(work);
   if (work.state.over) work.events.push({ type: 'end', ...work.state.over });
   return { state: work.state, events: stamp(work.state, work.events, before) };
@@ -720,6 +744,7 @@ export function observe(state, side) {
       down: isDown(state, c),
       dead: isDead(state, c),
       bloodied: view.bloodied,
+      ...(c.altitude ? { altitude: c.altitude } : {}),
       conditions: [...view.conditions],
       concentrating: c.monster === null ? state.characters[c.character].state.concentration : c.concentration,
       reactionUsed: c.used.reaction,

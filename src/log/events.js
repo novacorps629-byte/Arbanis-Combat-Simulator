@@ -14,6 +14,8 @@ const compact = (event) => {
   for (const key in event) if (event[key] === undefined || event[key] === null) delete event[key];
   return event;
 };
+/** The engine's word for what a fall's damage comes from. */
+const FALLING = 'Falling';
 const mod = (source, value) => ({ source, value });
 const sum = (mods) => mods.reduce((total, { value }) => total + value, 0);
 
@@ -74,7 +76,8 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
     return all;
   };
 
-  const swapped = new Set();
+  /** Whose being moved has been told already. */
+  const placed = new Set();
   const write = {
     attack({ by, target, dice: rolled, result }) {
       const line = view(by).attacks.find(({ name }) => name === result.attack);
@@ -110,7 +113,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
     damage({ rolled }) {
       add({
         type: 'damage',
-        who: actor,
+        who: cause === FALLING ? undefined : actor,
         cause,
         critical: rolled.critical || undefined,
         parts: rolled.parts.map((part) =>
@@ -197,8 +200,17 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
     swap({ by, with: other, why }) {
       for (const id of [by, other]) {
         const change = changes.find(({ type, id: who }) => type === 'moved' && who === id);
-        swapped.add(id);
-        if (change) add({ type: 'move', who: id, from: squareName(change.from), to: squareName(change.to), feet: 0, cause: why });
+        placed.add(id);
+        if (change) add({ type: 'move', who: id, ...places(change), feet: 0, cause: why });
+      }
+    },
+    because({ by, why }) {
+      cause = why;
+      // Coming down from the air is told before what it did.
+      const change = changes.find((x) => x.type === 'moved' && x.id === by && x.from.altitude);
+      if (change && !placed.has(by) && !(action.type === 'move' && by === actor)) {
+        placed.add(by);
+        add({ type: 'move', who: by, ...places(change), feet: 0, cause });
       }
     },
     taken: ({ target, parts, absorbed, critical, from, to }) =>
@@ -245,7 +257,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
       }
       continue;
     }
-    if (change.type === 'moved' && swapped.has(change.id)) continue;
+    if (change.type === 'moved' && placed.has(change.id)) continue;
     writeChange(change, add, nameOf, changes, cause);
   }
 
@@ -285,6 +297,16 @@ function causeOf(action, nameOf) {
   }
 }
 
+/** Where a move starts and ends, and how many feet up when either is in the air. */
+function places({ from, to }) {
+  const inAir = from.altitude || to.altitude;
+  return {
+    from: squareName(from),
+    to: squareName(to),
+    ...(inAir ? { fromUp: from.altitude ?? 0, toUp: to.altitude ?? 0 } : {}),
+  };
+}
+
 /** What the creature chose, when the rolls that follow don't already say it. */
 function openingEvent(action, changes, nameOf) {
   const { type, id: who } = action;
@@ -294,13 +316,12 @@ function openingEvent(action, changes, nameOf) {
     return {
       type: 'move',
       who,
-      from: squareName(moved.from),
-      to: squareName(moved.to),
+      ...places(moved),
       path: action.path?.map(squareName),
       feet: moved.feet,
     };
   }
-  if (['attack', 'next_turn', 'roll_initiative', 'start'].includes(type)) return null;
+  if (['attack', 'effects', 'next_turn', 'roll_initiative', 'start'].includes(type)) return null;
   return {
     type: 'action',
     who,
@@ -345,7 +366,7 @@ function writeChange(change, add, nameOf, changes, cause) {
       break;
     case 'moved':
       // The mover's own move is told already; this is someone being moved.
-      if (cause !== 'Move') add({ type: 'move', who: change.id, from: squareName(change.from), to: squareName(change.to), feet: change.feet, cause });
+      if (cause !== 'Move') add({ type: 'move', who: change.id, ...places(change), feet: change.feet, cause });
       break;
     default:
   }

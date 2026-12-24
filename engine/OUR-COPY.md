@@ -69,11 +69,27 @@ The engine gave the dice of an action as a bare list. The random generator given
 - `src/services/play.ts`, `src/services/encounter.ts`: a character's size is looked up without working out the rest of the sheet, because every distance asks for it.
 - `CHANGELOG.md`: one line that points here.
 
+### Climbing, flying, crawling, falling and pushes (P05, 2026-12-24)
+
+The engine only spent walking Speed on flat ground, let a Prone creature walk, and described a push without moving anyone.
+
+- `src/models/encounter.ts`: a creature has an `altitude`, feet above the ground under it. The squares of a `path`, and `place`, can have one too. A move can be `onward`: a piece of a longer one, which may end in a space it's only passing through. `dash` takes a `speed`.
+- `src/rules/grid.ts`: what a step costs when crawling, climbing with a Climb Speed, or flying. A caller's `grid` is told which of these it is, and can answer two more questions: whether the ground stops a push, and how far it drops.
+- `src/services/encounter.ts`: `speedOf` gives each Speed. `moverOf` says what a step takes, with the cheapest Speed that still has movement left, and is what the engine's own moves use. A Frightened creature can't step closer to what it fears. Pushes from Shove, the Push mastery, Open Hand Technique and Forceful Blow move the target straight away, square by square, until something is in the way, and count as entering areas. A creature falls when it's pushed over a drop of 10 feet or more, or when it's in the air and Prone, Incapacitated, without a Fly Speed or at 0 HP. Falling does 1d6 for each 10 feet. A Grapple ends when the two are too far apart. Ending a turn in another creature's space gives the Prone condition.
+- Told to move to a square, a creature now walks round a fallen one when crossing it would cost too much. This was a problem listed below.
+- `src/rules/areas.ts`: an area from a caller's `grid` can say whether it reaches a creature in the air.
+- `src/rules/rng.ts`: the note `because`, for dice that come from falling and not from the action.
+- `src/models/events.ts`, `src/services/events.ts`: the `moved` event gives the altitude, and comes for going straight up or down.
+- `src/index.ts`: `moverOf`, `spaceTakenBy` and `zoneArea` can be used from outside, and are in the list of public names.
+- `src/messages/en.ts`: the lines in the log. `schemas/`: regenerated.
+
+In the trial's Fight 1, one of the ten saved fights changed (seed 7): a Prone Cleric walked 30 feet there, and now has to crawl. Its fingerprint was saved again. The other nine are the same, die for die.
+
 ### Reactions for monsters, and before a roll (P06, 2026-12-24)
 
 The engine could only stop for a character's Reaction after a roll. An action can now also stop for these, in initiative order from the creature whose turn it is:
 
-- **Parry.** A monster's action can have `parry`, the number it adds to its AC against one melee attack that hits it. It is asked only when that would make the attack miss, as its trigger is the hit and the attack roll is known. The engine doesn't track what a creature holds, so its weapon is taken to be in its hand.
+- **Parry.** A monster's action can have `parry`, the number it adds to its AC against one melee attack that hits it. It is asked for every such hit except a natural 20, and `recommended` says whether it would make the attack miss. The engine doesn't track what a creature holds, so its weapon is taken to be in its hand.
 - **Redirect Attack.** A monster's action can have `redirect`. The creature swaps places with a Small or Medium ally within 5 feet, and that ally is the target instead. The new setting `redirect` says whether it is asked before the roll or once the attack is known to hit.
 - **Before a roll.** `modifies_roll` takes `when: before`, and then the reaction is asked for before any die is rolled. It can give Advantage or Disadvantage, or replace the d20 with a set number (`sign: replace`). `against` limits it to rolls aimed at the reactor, and `sees` says whom it must see.
 
@@ -115,5 +131,7 @@ A spell can have `modifiers`, and the new action `modify` gives one directly. A 
 - A thin wall gives no cover to someone right behind it: two creatures on either side of one have no cover from each other, and further back it can count as Half. Our own grid gets this right, so it only matters without a `grid`.
 - A line can slip past a wall where it meets another wall or the edge of the map, so someone completely walled off can have less than Total Cover. Our own grid gets this right too.
 
-- Told to move to a square, a creature walks straight at it and is refused when crossing a fallen creature costs too much movement, even if a way round is short enough. `previewMove` and `reachableSquares` then disagree. Until it is fixed, give the move the `path` that `reachableSquares` gives.
 - Leaving the reach of someone at 0 HP still produces the note that they can make an Opportunity Attack. The attack itself must be left out by whoever runs the fight.
+- It also names enemies that can't see the mover, and it names them after the whole move. `src/rules/movement.js` sends a move in pieces and works out Opportunity Attacks itself, so none of this matters to our fights.
+- Dragging a creature that is Grappled isn't covered: a Grapple ends when the two are more than the reach apart. Characters have no Climb or Fly Speed, though a few features give one.
+- An area that lasts can't be aimed at a point in the air. It does tell whether a creature in the air is inside it.

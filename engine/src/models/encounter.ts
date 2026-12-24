@@ -146,6 +146,8 @@ export const EncounterCombatantSchema = z.object({
    * when positions aren't used: then the caller says what's within 5 feet or in range.
    */
   position: z.object({ x: z.int(), y: z.int() }).nullable().default(null),
+  /** Feet it is above the ground under it, when it is flying. */
+  altitude: z.int().min(0).default(0),
   /**
    * Hidden (the Hide action): its Stealth check's total, the DC to find it with Perception; it has
    * the Invisible condition while hidden. `null`: not hidden.
@@ -822,10 +824,16 @@ const MoveActionSchema = z.object({
   id: z.string(),
   feet: n.min(0).optional(),
   to: z.object({ x: n, y: n }).optional(),
+  /**
+   * Each square after the one it's on. With `altitude` it flies there, so many feet above the
+   * ground; the same square again with another `altitude` is straight up or down.
+   */
   path: z
-    .array(z.object({ x: n, y: n }))
+    .array(z.object({ x: n, y: n, altitude: n.min(0).optional() }))
     .min(1)
     .optional(),
+  /** The path is only the first part of a longer move: it can end in another creature's space. */
+  onward: z.boolean().optional(),
 });
 
 const HelpActionSchema = z.object({
@@ -901,7 +909,13 @@ export const EncounterActionSchema = z
      */
     MoveActionSchema,
     /** Put a combatant on a square without spending movement (setup, a shove, a teleport). */
-    z.object({ type: z.literal("place"), id: z.string(), x: n, y: n }),
+    z.object({
+      type: z.literal("place"),
+      id: z.string(),
+      x: n,
+      y: n,
+      altitude: n.min(0).optional(),
+    }),
     /** Make squares Difficult Terrain, blocked (can't be entered) or clear again (the GM's). */
     z.object({
       type: z.literal("set_terrain"),
@@ -960,6 +974,8 @@ export const EncounterActionSchema = z
       type: z.literal("dash"),
       force,
       id: z.string(),
+      /** Which of its speeds it adds (default: its Speed). */
+      speed: z.enum(["walk", "climb", "fly"]).optional(),
       bonus_action: z.boolean().optional(),
     }),
     /** The Disengage action: its movement doesn't provoke Opportunity Attacks this turn. */

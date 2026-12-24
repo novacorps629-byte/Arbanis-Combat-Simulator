@@ -3,6 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { squareName } from '../../src/core/grid.js';
 import { applyOption, isOver, legalOptions, restoreFight, whoDecides, whyNot } from '../../src/rules/fight.js';
 import { addReaction, question } from '../../src/rules/moments.js';
 import { readableLog } from '../../src/log/readable.js';
@@ -10,6 +11,8 @@ import { changed, content, endTurn, fight, homebrew, onTurnOf, strike, withDice 
 
 const only = (events, type) => events.filter((event) => event.type === type);
 const at = (state, id) => state.encounter.combatants.find((c) => c.id === id);
+/** The Berserker's Opportunity Attack with a d20 of `roll`. */
+const strikeBack = (state, roll) => answer(withDice(state, [20, roll]), 'opportunity:Greataxe');
 const answer = (state, id) => applyOption(state, legalOptions(state).find((o) => o.id === id));
 
 // --- Parry (pp. 262, 337) -------------------------------------------------------------------------
@@ -230,4 +233,20 @@ test('a creature falling to 0 Hit Points is asked about before the fight is call
     assert.equal(isOver(done.state).winner, 'left');
     assert.equal(done.events.at(-1).type, 'end');
   });
+});
+
+// --- together with movement ---------------------------------------------------------------------------
+
+test('an Opportunity Attack can be parried, and the move then goes on', () => {
+  const start = onTurnOf(fight(['warrior-veteran C3'], ['berserker D3']), 'warrior-veteran');
+  const asked = answer(start, 'move:A3').state;
+  assert.equal(whoDecides(asked), 'berserker');
+  // The Berserker has +5 to hit, so a 12 makes 17, just enough for AC 17.
+  const hit = strikeBack(asked, 12);
+  assert.equal(hit.state.encounter.pending.kind, 'parry');
+  assert.equal(whoDecides(hit.state), 'warrior-veteran');
+  const { state, events } = answer(hit.state, 'use');
+  assert.equal(only(events, 'attack')[0].hit, false);
+  assert.equal(squareName(at(state, 'warrior-veteran').position), 'A3');
+  assert.deepEqual([at(state, 'warrior-veteran').used.reaction, at(state, 'berserker').used.reaction], [true, true]);
 });

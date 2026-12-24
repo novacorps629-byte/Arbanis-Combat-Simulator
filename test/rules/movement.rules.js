@@ -313,6 +313,9 @@ test('D35: a flyer in Fight 4 is not offered the squares the trees stand on', ()
 test('Flyby provokes nothing in the air, and does on foot', () => {
   const state = onTurnOf(fight(['hippogriff C3'], ['zombie E3']), 'hippogriff');
   assert.equal(whoDecides(applyOption(state, along('hippogriff', 'B3^5', 'A3^5')).state), 'hippogriff');
+  // It flies low when that costs no more, so it only goes on foot when it has to crawl.
+  const lying = changed(state, (copy, c) => prone(copy, c('hippogriff')));
+  assert.equal(whoDecides(applyOption(lying, along('hippogriff', 'B3', 'A3')).state), 'zombie');
 });
 
 test('a flyer knocked Prone in the air falls, and takes 1d6 for each 10 feet (p. 182)', () => {

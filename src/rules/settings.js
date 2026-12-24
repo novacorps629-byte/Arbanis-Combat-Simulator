@@ -29,6 +29,12 @@ const SETTINGS = {
   'frightened.sight': { value: 'seen', isRight: (value) => ['seen', 'line'].includes(value) },
   // Q41: whether Blinded still changes the attack rolls of and against someone with Blindsight.
   'blindsight.blinded': { value: 'counts', isRight: (value) => ['counts', 'ignores_blinded'].includes(value) },
+  // D68: whether the extra movement of a Dash with a Fly, Climb or Swim Speed is for 'any' movement,
+  // or for its 'own' speed only.
+  'dash.special': { value: 'any', isRight: (value) => ['any', 'own'].includes(value) },
+  // Q44: whether someone with a weapon that reaches 10 feet can make an Opportunity Attack only when
+  // a creature leaves its 'longest' reach, or also when it leaves the 5 feet of 'each' shorter one.
+  'opportunity.reach': { value: 'longest', isRight: (value) => ['longest', 'each'].includes(value) },
   // D22: a witch's familiar acts right after her, or on its own Initiative.
   'familiar.initiative': { value: 'after_witch', isRight: (value) => ['after_witch', 'own'].includes(value) },
   // Q46: whether someone who could cast Counterspell knows which spell it would stop.

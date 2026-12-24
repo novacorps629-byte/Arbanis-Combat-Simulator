@@ -34,7 +34,7 @@ import { carriesShield } from './hands.js';
 import { addReaction, addTask, ask, doNext, wouldAsk } from './moments.js';
 import { castWays, cubesBeside, isHelpful } from './more-options.js';
 import { crosses, feetBetween, moveOptions, spaceOf, startMove, withPlace } from './movement.js';
-import { canReact, canSee } from './senses.js';
+import { canReact, canSee, isHiddenFrom } from './senses.js';
 
 /** What a readied action may say. The rest is chosen at the trigger. */
 const HOLDS = {
@@ -209,7 +209,7 @@ function choices(state, who, moment) {
   const name = action.attack ?? (action.spell && around(state).catalog.spells[action.spell].name) ?? action.ability ??
     { grapple: 'Grapple', prone: 'Knock down', push: 'Push' }[action.shove ?? action.option];
   return state.encounter.combatants
-    .filter((x) => (x.side === me.side) === helps && x.position && !isDead(state, x) && (helps || x.hidden === null))
+    .filter((x) => (x.side === me.side) === helps && x.position && !isDead(state, x) && (helps || !isHiddenFrom(state, who, x.id)))
     .sort((a, b) => Number(b.id === by) - Number(a.id === by))
     .flatMap((x) => waysAt(state, who, action, x.id).map(({ name: way, change }) => ({
       id: [x.id, way, name].filter(Boolean).join(':'), label: `Readied: ${name}${way ? ` (${way})` : ''} at ${x.name}`, target: x.id, change,
@@ -253,7 +253,7 @@ function attacksAfter(state, who, made) {
   const { attacks } = viewOf(state, who);
   const names = [...new Set(attacks.map(({ name }) => name))].filter((name) => goesWith(state, me, made, plain(name)));
   return state.encounter.combatants
-    .filter((x) => x.side !== me.side && x.position && x.hidden === null && !isDead(state, x))
+    .filter((x) => x.side !== me.side && x.position && !isHiddenFrom(state, who, x.id) && !isDead(state, x))
     .flatMap((x) => names.flatMap((attack) => {
       const ways = [false, true].map((thrown) => ({ target: x.id, attack, thrown }));
       const change = ways.find((way) =>

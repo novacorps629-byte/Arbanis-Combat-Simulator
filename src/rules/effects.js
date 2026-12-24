@@ -47,7 +47,8 @@ const sheetOf = (state, id) => {
  *   onMiss?: number, heal?: number, temporary?: number, conditions?: object[], modifiers?: object[], mark?: number,
  *   marks?: string[], count?: number, times?: number, area?: object, zone?: boolean,
  *   concentration?: boolean, level?: number, limited?: boolean, creatureTypes?: string[],
- *   extraAction?: boolean, attack?: string } | null} distances are in feet
+ *   extraAction?: boolean, attack?: string, commands?: string[], weaponBonus?: number, removes?: string[],
+ *   sleepless?: boolean } | null} distances are in feet
  */
 export function effectOf(state, action) {
   const who = action.id;
@@ -113,7 +114,8 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via }) {
   for (const part of m.upcast?.damage ?? []) damage.dice += above * average(part.dice).dice;
   const heal = m.heal && average(m.heal.dice).dice + above * average(m.upcast?.heal).dice + (m.heal.add_modifier ? casting.modifier ?? 0 : 0);
   const mark = m.mark && average(m.mark.dice).dice;
-  const works = damage.dice + damage.flat > 0 || heal || mark || m.conditions.length || m.modifiers?.length || m.zone || m.on_hit.length || m.on_failed_save.length || m.projectiles;
+  const works = damage.dice + damage.flat > 0 || heal || mark || m.conditions.length || m.modifiers?.length || m.zone || m.on_hit.length || m.on_failed_save.length || m.projectiles
+    || m.commands || m.weapon_bonus || m.removes;
   if (!works) return null;
   // "Choose a Humanoid that you can see within range."
   const only = /^(?:Choose|You attempt to \w+) (?:a|one) (Humanoid|Beast|Undead|Construct)\b/.exec(spell.description)?.[1];
@@ -136,6 +138,12 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via }) {
     ...(m.projectiles ? { times: m.projectiles.count + above * m.projectiles.upcast } : m.cantrip_scaling === 'beams' ? { times: cantrip } : {}),
     ...(m.area && !m.force ? { area: m.area } : {}),
     ...(m.zone ? { zone: true } : {}),
+    // Command, Magic Weapon, and the conditions that Lesser Restoration ends.
+    ...(m.commands ? { commands: m.commands } : {}),
+    ...(m.weapon_bonus ? { weaponBonus: m.weapon_bonus.filter((step) => step.level <= level).at(-1)?.bonus ?? 0 } : {}),
+    ...(m.removes ? { removes: m.removes } : {}),
+    // Those who never sleep, or are immune to Exhaustion, always save against it.
+    ...(m.save?.sleepless_succeed ? { sleepless: true } : {}),
     ...(only ? { creatureTypes: [only.toLowerCase()] } : {}),
   };
 }
@@ -158,7 +166,7 @@ function featureEffect(state, me, { feature }) {
     damage: save?.damage ? damageOf([{ dice: save.damage.dice, bonus: save.damage.bonus, type: save.damage.types?.[0] }]) : { ...NOTHING },
     limited: f.uses !== null,
     ...(heal ? { heal } : {}),
-    ...(save?.conditions.length ? { conditions: save.conditions.map((condition) => ({ condition, rounds: save.rounds, ends_on_damage: save.ends_on.includes('damage'), ...(save.curse ? { repeat_save: true } : {}) })) } : {}),
+    ...(save?.conditions.length ? { conditions: save.conditions.map((condition) => ({ condition, rounds: save.rounds, ends_on_damage: save.ends_on.includes('damage'), ...(save.curse ? { repeat_save: true, curse: true } : {}) })) } : {}),
     ...(f.marks_fate ? { marks: ['fated'] } : {}),
     ...(f.area ? { area: f.area } : {}),
     ...(f.extra_action ? { extraAction: true } : {}),
@@ -209,10 +217,16 @@ export function abilitiesOf(state, who, listed, idOf) {
       if (kind === 'spell' && action.slot_level && levels.length === 0 && !uses) return [];
       // The options for a spell's force (Spiritual Weapon) come with a place for it, and say this themselves.
       if (kind === 'spell' && around(state).catalog.spells[action.spell].mechanics?.force) return [];
-      const does = effectOf(state, action);
-      if (!does) return [];
-      const { target, targets: aimed, ...rest } = action;
-      return [{ id: idOf({ kind, action }), kind, cost, ...(kind === 'feature' ? { label } : {}), action: rest, aim: targets?.kind ?? 'self', does }];
+      // A spell with each slot that makes it stronger, the lowest first.
+      const { upcast } = (kind === 'spell' && around(state).catalog.spells[action.spell].mechanics) || {};
+      const higher = !uses && (upcast?.damage.length || upcast?.heal || upcast?.targets || upcast?.projectiles) ? levels.slice(1) : [];
+      return [action, ...higher.map((level) => ({ ...action, slot_level: level }))].flatMap((way, i) => {
+        const does = effectOf(state, way);
+        if (!does) return [];
+        const { target, targets: aimed, ...rest } = way;
+        const id = idOf({ kind, action });
+        return [{ id: i ? `${id}:slot-${way.slot_level}` : id, kind, cost, ...(kind === 'feature' ? { label } : {}), action: rest, aim: targets?.kind ?? 'self', does }];
+      });
     }),
   );
 }
@@ -242,7 +256,7 @@ export function ownPart(state, id) {
     strikes: view.attacks.map((line) => {
       const { dice, flat } = damageOf(line.damage_parts);
       return {
-        name: line.name, melee: line.kind === 'melee', bonus: line.attack_bonus, damage: dice + flat,
+        name: line.name, weapon: Boolean(line.weapon), melee: line.kind === 'melee', bonus: line.attack_bonus, damage: dice + flat,
         reach: line.reach ?? 0, range: line.range?.normal ?? 0,
       };
     }),

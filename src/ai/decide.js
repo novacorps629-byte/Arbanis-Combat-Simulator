@@ -1,20 +1,31 @@
-// The fast tactics: chooses one option at a time, from what the creature's side can see.
+// The tactics: chooses one option at a time, from what the creature's side can see.
 //
-//   decide(state, profiles)  the option to take now, with the reasons in its `thinking`
+//   decide(state, profiles)            the option to take now, with the reasons in its `thinking`
+//   decide(state, profiles, 'full')    the same, after playing the best few turns forward
+//
+// Both weigh whole turns: where to stand, the action, the Bonus Action and what is free. The fast
+// tactics take the turn with the best odds. The full ones look ahead first (ahead.js), and only do so
+// when there is more than one turn worth comparing.
 //
 // Nothing is remembered between two choices. After each step the whole turn is thought through
-// again, so a miss, a Reaction or a friend falling changes the plan. Looking ahead is another
-// piece (P12), and so is planning a caster's whole turn.
+// again, so a miss, a Reaction or a friend falling changes the plan.
 
 import { legalOptions, observe, whoDecides, whyNot } from '../rules/fight.js';
 import { distance } from '../core/grid.js';
 import { fullProfile } from './profile.js';
 import { answerFor } from './react.js';
-import { feetOut, goalOf, likedRange, placesOf, placeWorth, plansFor, usesOf, wayHarm, waysOut } from './options.js';
+import { inOrder, playForward } from './ahead.js';
+import { bottlesOf, feetOut, goalOf, likedRange, placesOf, placeWorth, plansFor, turnsFor, usesOf, wayHarm, waysOut } from './options.js';
 import { dangerAt, harm, lookAt, price, ruleWorth, worth, worthOn } from './score.js';
 
 /** Below this, something isn't worth doing. */
 const LITTLE = 0.05;
+/** How many whole turns are played forward. */
+const COMPARED = 8;
+/** More than any score: what one of the profile's "always" rules asks for (score.js). */
+const ALWAYS = 500;
+/** How much of the first impression counts beside what looking ahead says. */
+const IMPRESSION = 0.25;
 const round = (value) => Math.round(value * 100) / 100;
 
 /** The profile of a creature: the one of its own, of its kind, or an ordinary one. */
@@ -24,18 +35,21 @@ const profileOf = (state, id, profiles) => fullProfile(profiles?.get(state.profi
  * @param {object} state the fight
  * @param {Map<string, object>} [profiles] the tactics profiles by name (content.profiles). To
  *   change someone's settings during a fight, give another map
+ * @param {'fast'|'full'} [tactics] whether to look ahead
  * @returns {object} an option for applyOption
  */
-export function decide(state, profiles) {
+export function decide(state, profiles, tactics = 'fast') {
+  if (!['fast', 'full'].includes(tactics)) throw new Error(`There are no "${tactics}" tactics. They are "fast" or "full".`);
   const who = whoDecides(state);
   if (who === null) throw new Error('The fight is over, so there is nothing to choose.');
   const { side } = state.encounter.combatants.find(({ id }) => id === who);
   const scene = lookAt(observe(state, side), who, profileOf(state, who, profiles));
-  if (scene.view.choice) return answerFor(scene, legalOptions(state));
-  return takeTurn(state, scene);
+  const ahead = tactics === 'full';
+  if (scene.view.choice) return answerFor(scene, legalOptions(state), ahead);
+  return takeTurn(state, scene, ahead);
 }
 
-function takeTurn(state, scene) {
+function takeTurn(state, scene, ahead) {
   const { me, profile } = scene;
   const end = { id: 'end-turn', who: me.id, kind: 'end-turn', cost: 'none', label: 'End the turn', action: { type: 'next_turn' } };
   if (!scene.view.can.length && !me.speed) return end;
@@ -53,15 +67,16 @@ function takeTurn(state, scene) {
   // With nowhere to run to, it fights on.
   const runs = out.length > 0;
   // Whoever runs keeps its action for running, and not for one more attack.
-  const uses = usesOf(scene).filter(({ slot }) => !runs || slot !== 'main');
+  const listed = legalOptions(state, { tried: false });
+  const others = listed.filter(({ to }) => !to);
+  const bottles = bottlesOf(others);
+  const uses = usesOf(scene, bottles).filter(({ slot }) => !runs || slot !== 'main');
   const goal = scene.standing.length ? goalOf(scene, uses) : null;
   const range = likedRange(scene);
   const worthOf = runs
     ? (space) => -feetOut(scene, out, space) / 5 - harm(scene, dangerAt(scene, me, space))
     : (space) => placeWorth(scene, space, goal, range);
 
-  const listed = legalOptions(state, { tried: false });
-  const others = listed.filter(({ to }) => !to);
   const prone = me.conditions.includes('prone');
   if (runs && others.some(({ id }) => id === 'move:leave')) {
     add(1000, others.find(({ id }) => id === 'move:leave'), 'leaves the fight');
@@ -77,6 +92,9 @@ function takeTurn(state, scene) {
   const places = placesOf(scene, isMindless(profile) ? shortest(moves) : moves);
   const { here, plans } = plansFor(scene, uses, places, worthOf);
   const [best] = plans;
+  // What is free can be spent already, such as Marked Fate, which works once a round.
+  const isLeft = (use) => use.slot !== 'free' || use.targets.some((target) => !whyNot(state, { who: me.id, ...optionOf({ use, target, targets: [target.x.id] }) }).length);
+  const compared = ahead && !runs && scene.standing.length ? compare(scene, uses.filter(isLeft), plansFor(scene, uses.filter(isLeft), places, worthOf).plans) : [];
 
   for (const slot of ['free', 'bonus', 'main']) {
     // Every use it has from here, not only the best, so that the next best can be tried.
@@ -84,10 +102,11 @@ function takeTurn(state, scene) {
       for (const target of use.targets) {
         const one = plansFor(scene, [{ ...use, targets: [target] }], [places[0]], () => 0).here.does[slot];
         if (!one) continue;
-        const whole = here.does[slot]?.use === use && here.does[slot].target === target ? here.does[slot] : one;
+        const planned = here.does[slot]?.use === use && here.does[slot].target.x === target.x;
+        const whole = planned ? here.does[slot] : one;
         // What helps the attacks after it, such as Hunter's Mark, comes first.
         const { mark, modifiers } = use.entry.does;
-        const early = slot !== 'main' && (mark || modifiers) && whole.value > LITTLE ? here.does.main?.value ?? 0 : 0;
+        const early = planned && slot !== 'main' && (mark || modifiers) && whole.value > LITTLE ? here.does.main?.value ?? 0 : 0;
         add(whole.value + early, optionOf(whole), 'from here');
       }
     }
@@ -151,9 +170,9 @@ function takeTurn(state, scene) {
       if (option && extra > 0) add(extra - price(scene, entry.does) + ruleWorth(scene, entry, null), option, 'to attack once more');
     }
   }
-  // What other files add to the list, such as drinking a potion, says what it does itself.
+  // What other files add to the list, such as moving Hunter's Mark, says what it does itself.
   for (const option of others) {
-    if (!option.does || scene.view.can.some(({ id }) => option.id.startsWith(id))) continue;
+    if (!option.does || bottles.some(({ ways }) => [...ways.values()].includes(option)) || scene.view.can.some(({ id }) => option.id.startsWith(id))) continue;
     const target = [...scene.friends, ...scene.foes].find(({ id }) => id === (option.target ?? me.id));
     if (!target) continue;
     const value = worthOn(scene, option.does, target) + ruleWorth(scene, option, target) - price(scene, option.does);
@@ -161,6 +180,16 @@ function takeTurn(state, scene) {
   }
 
   steps.sort((a, b) => b.value - a.value);
+  if (compared.length) {
+    // Other things, such as getting up or acting again, keep their turn when they are worth more.
+    const rest = steps.find(({ why }) => !PLANNED.test(why));
+    for (const [i, turn] of compared.entries()) {
+      if (rest?.value > Math.max(turn.value, 0) + LITTLE) break;
+      const step = stepOf(scene, turn, here, me);
+      const option = step && allowed(state, step);
+      if (option) return { ...option, thinking: comparison(option, compared.slice(i)) };
+    }
+  }
   const refused = new Set();
   const thinking = (chosen) => {
     const rest = steps.filter((step) => !refused.has(step) && step.option.id !== chosen.option.id).slice(0, 2);
@@ -179,9 +208,54 @@ function takeTurn(state, scene) {
   return end;
 }
 
+/** The reasons of steps that belong to a whole turn, which looking ahead has compared. */
+const PLANNED = /^(from here|for |despite the danger)/;
+
+/** The best whole turns, played forward and sorted by how they turn out. */
+function compare(scene, uses, plans) {
+  let turns = turnsFor(scene, uses, plans, COMPARED);
+  if (!turns.length) return [];
+  // An "always" rule isn't up for discussion, only how to follow it.
+  const [{ value: most }] = turns;
+  if (most > ALWAYS) turns = turns.filter(({ value }) => value > most - ALWAYS);
+  if (turns.length < 2) return [];
+  const results = playForward(scene, turns);
+  return turns.map((turn, i) => {
+    const { main, bonus, free } = turn.does;
+    // The board knows nothing of prices, rules, walls or the danger on the way.
+    const costs = [main, bonus, free].reduce((sum, choice) => sum + (choice?.target.extra ?? 0), 0);
+    return { ...turn, score: results[i] + costs + turn.stand + IMPRESSION * (turn.value - turn.stand - costs) };
+  }).sort((a, b) => b.score - a.score);
+}
+
+/** The next step of a whole turn: what can be done from here as well as from there, then the move. */
+function stepOf(scene, { place, does }, here, me) {
+  const parts = inOrder(does);
+  if (place === here.place) return { who: me.id, ...optionOf(parts[0]) };
+  for (const part of parts) {
+    if (part.area) continue;
+    const now = plansFor(scene, [{ ...part.use, targets: [part.use.targets.find(({ x }) => x === part.target.x)] }], [here.place], () => 0).here.does[part.use.slot];
+    if (now && now.value >= part.value - LITTLE && now.targets.length === part.targets.length) return { who: me.id, ...optionOf(now) };
+  }
+  return place.move && { who: me.id, ...place.move };
+}
+
+const turnTitle = ({ does }) => inOrder(does).map((choice) => optionOf(choice).label).join(', then ');
+/** What looking ahead found, for the log: the scores can only be compared with each other. */
+const comparison = (option, [first, ...rest]) => ({
+  chosen: option.label,
+  score: round(first.score),
+  why: `after looking ahead: ${turnTitle(first)}`,
+  next: rest.slice(0, 2).map((turn) => ({ label: turnTitle(turn), score: round(turn.score) })),
+});
+
 /** A use from a place, as an option for applyOption. */
 function optionOf({ use, target, targets, area }) {
   const { entry } = use;
+  if (entry.ways) {
+    const { who, does, ...option } = entry.ways.get(target.x.id);
+    return option;
+  }
   const action = { ...entry.action, ...target.change };
   const { id: aimedAt, name } = target.x;
   const aimed = !area && entry.aim !== 'self';
@@ -192,7 +266,7 @@ function optionOf({ use, target, targets, area }) {
     id: aimed ? `${entry.id}:${aimedAt}` : entry.id,
     kind: entry.kind,
     cost: entry.cost,
-    label: aimed ? `${titleOf(entry)} at ${name}` : titleOf(entry),
+    label: `${titleOf(entry)}${target.change?.word ? ` (${target.change.word})` : ''}${aimed ? ` at ${name}` : ''}`,
     ...(aimed ? { target: aimedAt } : {}),
     action,
   };
@@ -210,11 +284,12 @@ function allowed(state, option) {
   return null;
 }
 
-const titleOf = ({ does, action, kind, label }) => {
+const titleOf = ({ id, does, action, kind, label }) => {
   if (label) return label;
   if (kind === 'attack') return `${does.attack}${action.thrown ? ' (thrown)' : ''}`;
   const words = (action.spell ?? action.ability ?? action.feature.split(':').at(-1)).replaceAll('-', ' ');
-  return `${words[0].toUpperCase()}${words.slice(1)}`;
+  const how = id.includes(':slot-') ? ` (level ${action.slot_level} slot)` : '';
+  return `${words[0].toUpperCase()}${words.slice(1)}${how}`;
 };
 const describe = ({ does, place }) => {
   const { main, bonus } = does;

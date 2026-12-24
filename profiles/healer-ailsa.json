@@ -1,0 +1,20 @@
+{
+  "id": "healer-ailsa",
+  "name": "Ailsa, looking after the party",
+  "type": "profile",
+  "source": "Build Plan, P12 and P14",
+  "sayAs": ["healer Ailsa"],
+  "priorities": { "heal": 5, "protect": 5, "survive": 3, "control": 2, "kill": 1 },
+  "focusFire": 0.5,
+  "target": ["most-dangerous"],
+  "aggression": 0.3,
+  "preferredRange": [15, 60],
+  "retreat": { "whenHpBelow": 0, "whenLeaderFalls": false },
+  "spending": 0.8,
+  "teamwork": 1,
+  "cunning": 0.8,
+  "rules": [
+    { "if": "ally-hp-at-or-below-half", "do": "heal", "strength": "always", "on": true },
+    { "if": "ally-down", "do": "heal", "strength": "always", "on": true }
+  ]
+}

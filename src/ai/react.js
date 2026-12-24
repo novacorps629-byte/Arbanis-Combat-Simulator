@@ -1,16 +1,18 @@
 // Choices outside a creature's own turn: Reactions, and what to do after a roll.
 
+import { distance } from '../core/grid.js';
 import { goalOf, likedRange, placesOf, placeWorth, usesOf, wayHarm } from './options.js';
-import { shareLost, wanted, worth, worthOn } from './score.js';
+import { playFrom } from './ahead.js';
+import { hitChance, price, shareLost, wanted, worth, worthOn } from './score.js';
 
 /** @param {object[]} options from legalOptions: ways to say yes, and one to say no */
-export function answerFor(scene, options) {
+export function answerFor(scene, options, ahead = false) {
   const no = options.find(({ id }) => id === 'decline') ?? options.at(-1);
   const ways = options.filter((option) => option !== no);
   if (!ways.length) return no;
   const { asked } = scene.view;
   if (ways.every(({ to }) => to)) return stepAside(scene, ways) ?? no;
-  const chosen = asked ? afterRoll(scene, asked, ways) : strikeBack(scene, ways);
+  const chosen = asked ? afterRoll(scene, asked, ways, ahead) : strikeBack(scene, ways);
   return chosen ?? no;
 }
 
@@ -32,7 +34,14 @@ function strikeBack(scene, ways) {
   let best = null;
   for (const option of ways) {
     const target = foes.find(({ id }) => id === option.target);
+    // Someone who died of another Opportunity Attack on the same step is still listed.
+    if (option.target && !target) continue;
     const strike = me.strikes.find(({ name, melee }) => melee && option.id.endsWith(`:${name}`));
+    const cord = option.id.startsWith('knotted-cord') && target ? holdStill(scene, target, option.id.endsWith(':fate')) : null;
+    if (cord !== null) {
+      if (cord > 0 && (!best || cord > best.value)) best = { option, value: cord };
+      continue;
+    }
     // Not an attack with a weapon: a push is worth little, and what isn't known is worth trying.
     const value = target && strike
       ? worthOn(scene, { roll: 'attack', bonus: strike.bonus, melee: true, damage: { dice: strike.damage, flat: 0, types: [] } }, target)
@@ -42,7 +51,46 @@ function strikeBack(scene, ways) {
   return best?.option;
 }
 
-function afterRoll(scene, { kind, by, target, total, amount, die, moment }, ways) {
+/** What someone's hit does on average, judged by how dangerous it is. */
+const hitOf = ({ power }) => power / 0.6 / (power >= 7 ? 2 : 1);
+
+/**
+ * Whether a hit is worth a charm charge, as with Hagstone: a reroll that keeps the lower die. How
+ * well the first roll hit makes no difference to the second. What counts is how likely the new
+ * one misses, and how much the hit would hurt. So a scratch is let through, and a hit that drops a
+ * friend, or takes it below half, is not.
+ */
+function mattersEnough(scene, roller, aimed, ahead) {
+  const { profile } = scene;
+  const misses = 1 - hitChance(roller.hit, aimed.ac);
+  const damage = hitOf(roller);
+  // A charge comes back only after a long rest, and there are three at most.
+  const cost = 1.5 * price(scene, { limited: true });
+  const care = ((profile.priorities.protect + profile.priorities.heal) / 6) * (0.5 + profile.teamwork);
+  const lost = shareLost(damage, Math.max(1, aimed.left), aimed.max) * worth({ power: Math.max(aimed.power, 4) }) * care;
+  if (!ahead || !aimed.space) return misses * lost > cost;
+  const letIt = playFrom(scene, ({ hurt, dice }) => hurt(aimed.id, dice.about(damage)));
+  const stopped = playFrom(scene, ({ hurt, dice }) => {
+    if (dice.d20() > 20 * misses) hurt(aimed.id, dice.about(damage));
+  });
+  return stopped - letIt > cost;
+}
+
+/**
+ * Knotted Cord: what it is worth that an enemy can't get any further. It still attacks whoever is
+ * beside it, so it only helps when friends can strike it there, or when it was on its way to
+ * someone weaker than the witch.
+ */
+function holdStill(scene, target, byFate) {
+  const { me, friends, grid } = scene;
+  const near = friends.filter((y) => y !== me && !y.down && y.space && distance(grid, y.space, target.space) <= 35 && y.strikes.some(({ melee, damage }) => melee && damage >= 5));
+  const passing = scene.view.choice === 'enters_reach' && friends.some((y) => y !== me && !y.down && y.space && y.left < me.left && y.power >= 4);
+  const gain = 0.6 * worth(target) * (0.25 * Math.min(2, near.length) + (passing ? 0.2 : 0));
+  // A use of Marked Fate leaves the Reaction for something else, such as Hagstone.
+  return gain - 1.5 * price(scene, { limited: true }) + (byFate ? 0.5 : 0);
+}
+
+function afterRoll(scene, { kind, by, target, total, amount, die, moment }, ways, ahead) {
   const { me, foes, friends, profile } = scene;
   const [yes] = ways;
   const find = (id) => [...foes, ...friends].find((x) => x.id === id);
@@ -71,9 +119,7 @@ function afterRoll(scene, { kind, by, target, total, amount, die, moment }, ways
       return total - swing < aimed.ac ? yes : null;
     }
     if (aimed?.friend && roller && !roller.friend && moment?.startsWith('attack')) {
-      // Not on a scratch, when what it uses is hard to get back.
-      const lost = shareLost(roller.power, Math.max(1, aimed.left), aimed.max);
-      return lost > 0.25 * (1.2 - profile.spending) ? yes : null;
+      return mattersEnough(scene, roller, aimed, ahead) ? yes : null;
     }
     return yes;
   }

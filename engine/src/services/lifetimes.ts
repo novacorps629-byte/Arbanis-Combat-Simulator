@@ -123,6 +123,7 @@ export function sweepOutcome(facts: {
   // Concentration (Hunter's Mark) ends with it.
   const marks = facts.marks.flatMap((m, i) => {
     if (!present(m.on)) return [];
+    if (m.kind === "curse_resisted") return [i];
     if (m.kind !== "quarry" && m.ends !== null && !m.concentration) return [i];
     return byId.get(m.by)?.concentration === m.label ? [i] : [];
   });

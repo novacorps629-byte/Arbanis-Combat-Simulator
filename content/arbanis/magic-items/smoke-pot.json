@@ -1,0 +1,13 @@
+{
+  "id": "smoke-pot",
+  "name": "Smoke Pot",
+  "source": "arbanis",
+  "category": "potion",
+  "rarity": "Common",
+  "consumable": true,
+  "description": "A witch's brew. As an action you throw it up to 30 feet. Smoke heavily obscures a 20-foot-radius Sphere, without Concentration.",
+  "throws": {
+    "spell": "smoke-pot",
+    "dc": 13
+  }
+}

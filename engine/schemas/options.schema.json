@@ -5072,6 +5072,30 @@
             },
             "target": {
               "type": "string"
+            },
+            "area": {
+              "type": "object",
+              "properties": {
+                "point": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "number",
+                      "multipleOf": 0.5
+                    },
+                    "y": {
+                      "type": "number",
+                      "multipleOf": 0.5
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
             }
           },
           "required": [
@@ -5788,6 +5812,13 @@
                         },
                         "creature_type": {
                           "type": "string"
+                        },
+                        "turn": {
+                          "type": "string",
+                          "enum": [
+                            "after_caster",
+                            "own"
+                          ]
                         }
                       },
                       "additionalProperties": false
@@ -6470,9 +6501,19 @@
                 },
                 "creature_type": {
                   "type": "string"
+                },
+                "turn": {
+                  "type": "string",
+                  "enum": [
+                    "after_caster",
+                    "own"
+                  ]
                 }
               },
               "additionalProperties": false
+            },
+            "fate": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -6838,6 +6879,13 @@
                 },
                 "creature_type": {
                   "type": "string"
+                },
+                "turn": {
+                  "type": "string",
+                  "enum": [
+                    "after_caster",
+                    "own"
+                  ]
                 }
               },
               "additionalProperties": false

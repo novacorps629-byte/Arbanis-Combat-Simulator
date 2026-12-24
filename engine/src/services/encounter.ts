@@ -630,16 +630,19 @@ function run(
     notes.push(message("override.applied", { reason }));
   };
   // `release`: the readied action, taken with the reaction (checked here, spent at the end).
-  let releasing: { id: string; held: boolean } | null = null;
+  let releasing: { id: string; held: boolean; onward: boolean } | null = null;
   if (action.type === "release") {
     const id = action.id;
     const c =
       e.combatants.find((x) => x.id === id) ??
       fail(message("refusal.no_combatant_encounter", { id }));
     const readied = c.readied ?? fail(message("refusal.nothing_readied", { name: c.name }));
-    checkReaction(outer, c, refuse);
-    releasing = { id: c.id, held: readied.held };
-    notes.push(message("readied.taken", { name: c.name, trigger: readied.trigger }));
+    // The later attacks of a readied Multiattack are part of the same Reaction.
+    if (!readied.made) {
+      checkReaction(outer, c, refuse);
+      notes.push(message("readied.taken", { name: c.name, trigger: readied.trigger }));
+    }
+    releasing = { id: c.id, held: readied.held, onward: action.onward ?? false };
     // The target may only be known now.
     action = EncounterActionSchema.parse({ ...readied.action, ...action.with });
   }
@@ -1855,7 +1858,7 @@ function run(
     // A readied action lasts until the start of its next turn; a held spell is lost.
     if (c.readied) {
       const spell = c.readied.held ? c.readied.action : null;
-      notes.push(message("readied.lost", { name: c.name }));
+      if (!c.readied.made) notes.push(message("readied.lost", { name: c.name }));
       c.readied = null;
       if (spell?.type === "cast") stopHolding(c, spell.spell);
     }
@@ -6178,7 +6181,8 @@ function run(
   if (releasing) {
     const c = find(releasing.id);
     c.used.reaction = true;
-    c.readied = null;
+    c.readied =
+      releasing.onward && c.readied ? { ...c.readied, made: (c.readied.made ?? 0) + 1 } : null;
     // Once released, only a spell that needs Concentration itself goes on needing it.
     if (releasing.held && action.type === "cast") {
       if (!lookup(ctx.catalog.spells, action.spell)?.concentration) stopHolding(c, action.spell);

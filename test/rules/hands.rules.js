@@ -108,7 +108,7 @@ test('the weapon in hand counts for Opportunity Attacks until the next turn', ()
   assert.equal(next.hands.fighter.left, 1);
 });
 
-test('hands.start says whether its first weapon was in hand (Q38)', () => {
+test('hands.start says whether its first weapon was in hand (D58)', () => {
   const start = (changes) => fighter(['longsword'], 1, { changes });
   assert.equal(miss(start(), 'Longsword').hands.fighter.left, 2);
   assert.equal(miss(start({ 'hands.start': 'empty' }), 'Longsword').hands.fighter.left, 1);

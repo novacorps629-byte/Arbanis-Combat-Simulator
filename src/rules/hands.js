@@ -16,7 +16,7 @@
 // What it has to put away is worked out when it is needed, oldest first. Interactions that are left
 // over count until its next turn, because it could have ended its turn with the other weapon in
 // hand: that matters for Opportunity Attacks. The first weapon a character uses in a fight counts
-// as in hand already (Q38, the setting "hands.start").
+// as in hand already (D58, the setting "hands.start").
 //
 // A stat block's creature isn't limited: it "might ignore" the rules for its equipment (page 255),
 // and D32 has it follow the words of its Multiattack. Only after it has dropped its weapons is it

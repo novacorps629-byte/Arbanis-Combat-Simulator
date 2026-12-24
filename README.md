@@ -95,7 +95,7 @@ The settings, with the rulings they come from, are in `src/rules/settings.js`.
 
 The same file offers jumps and dragging. An option with `jumps: true` is a leap, listed only where it saves movement, crosses ground that can't be walked, or brings a flyer within reach. An option with `drags` takes along the creatures it has Grappled. The tactics leave dragging alone.
 
-`src/rules/ready.js` has the Ready action. A readied attack, spell or move names its trigger, and when that comes the creature is asked, as for any Reaction. The triggers are: a creature coming within reach, attacking, casting a spell, falling to 0 Hit Points or ending its turn.
+`src/rules/ready.js` has the Ready action. A readied attack, spell or move names its trigger, and when that comes the creature is asked, as for any Reaction. The triggers are: a creature coming within reach, attacking, casting a spell, falling to 0 Hit Points or ending its turn. A creature with Multiattack readies all of it: after each attack it is asked for the next one.
 
 `src/rules/hands.js` keeps track of what each character holds. Changing weapons takes the one free swap that comes with each attack of the Attack action, or the turn's one free interaction, and a weapon with the Loading property fires once in an action, Bonus Action or Reaction.
 

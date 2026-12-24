@@ -565,16 +565,20 @@ function leavingRefusal(state, me) {
 /** Multiattack: the attacks after the first must be ones its own text allows. */
 function multiattackRefusal(state, me, action) {
   if (me.monster === null || !me.attacks_left) return null;
-  const allowed = multiattackOf(state, me);
   const next = action.type === 'attack' ? plain(action.attack) : null;
-  if (!allowed) return null;
-  const made = [...state.attacks, next];
-  if (made.every((name) => name !== null) && fitsMultiattack(allowed, made)) return null;
+  if (goesWith(state, me, state.attacks, next)) return null;
   return `${me.name}'s Multiattack doesn't allow ${next ?? 'that'} after ${state.attacks.map((x) => x ?? 'an Unarmed Strike').join(' and ')}.`;
 }
 
+/** Whether a creature's Multiattack lets this attack follow those it has made. Null is an Unarmed Strike. */
+export function goesWith(state, me, made, next) {
+  const allowed = multiattackOf(state, me);
+  const all = [...made, next];
+  return !allowed || (all.every((name) => name !== null) && fitsMultiattack(allowed, all));
+}
+
 /** "Bite (Wolf or Hybrid Form Only)" is called "Bite" in a Multiattack. */
-const plain = (name) => name.replace(/ \(.*\)$/, '');
+export const plain = (name) => name.replace(/ \(.*\)$/, '');
 
 function multiattackOf(state, me) {
   const def = monsterOf(state, me);

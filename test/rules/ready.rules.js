@@ -2,10 +2,11 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { builder, encounterCombatant } from '../../engine/dist/index.js';
 import { squareName } from '../../src/core/grid.js';
 import { readableLog } from '../../src/log/readable.js';
 import { applyOption, legalOptions, restoreFight, whoDecides, whyNot } from '../../src/rules/fight.js';
-import { calmly, changed, content, endTurn, fight, frozen, onTurnOf, withDice } from './arena.js';
+import { calmly, changed, content, endTurn, fight, frozen, onTurnOf, withDice, withDiceIn } from './arena.js';
 
 const get = (state, id) => state.encounter.combatants.find((c) => c.id === id);
 const at = (state, id) => squareName(get(state, id).position);
@@ -97,12 +98,53 @@ test('Ready takes the action, and only an action', () => {
   assert.match(refused((a) => { a.action.attack = 'Excalibur'; }), /no attack called/);
 });
 
-test('it is one attack, even with Extra Attack or Multiattack (Q37)', () => {
-  const state = waiting(['berserker C3'], ['bandit H3'], 'Greataxe');
-  const asked = take(state, 'move:D3').state;
-  const after = take(withDice(asked, [20, 2]), 'ready:bandit:Greataxe').state;
-  assert.equal(get(after, 'berserker').attacks_left, 0);
+test('a character with Extra Attack readies one attack, because that is for its own turn (p. 48)', () => {
+  let build = content.characters.get('fighter');
+  for (let level = 4; level <= 5; level++) build = builder.levelUp(build, content.catalog, 'fighter').build;
+  const from = { ...content, characters: new Map([...content.characters, ['veteran', build]]) };
+  const start = onTurnOf(fight(['veteran C3'], ['bandit H3'], { from }), 'veteran', () => {}, from);
+  assert.equal(encounterCombatant(start.encounter, 'veteran', { catalog: content.catalog, characters: start.characters }).attacks_per_action, 2);
+  const readied = onTurnOf(ready(start, 'Greatsword').state, 'bandit', () => {}, from);
+  // It misses, and keeps its Heroic Inspiration.
+  const missed = take(withDiceIn(from, take(readied, 'move:D3').state, [20, 2]), 'ready:bandit:Greatsword').state;
+  const after = take(missed, 'decline').state;
   assert.equal(whoDecides(after), 'bandit');
+});
+
+const captain = (more = [], set) => {
+  const [who, ...rest] = ['bandit-captain C3', 'fighter D3', ...more];
+  const readied = ready(onTurnOf(fight([who], [...rest, 'berserker H3']), 'bandit-captain', set), 'Scimitar', { on: 'near', feet: 5 }).state;
+  return take(onTurnOf(readied, 'berserker'), 'move:D4').state;
+};
+
+test('a stat block\'s creature makes its whole Multiattack with one Reaction (D59)', () => {
+  const option = pick(onTurnOf(fight(['bandit-captain C3'], ['fighter D3']), 'bandit-captain'), 'ready:Scimitar');
+  assert.match(option.label, /^Ready: Multiattack, starting with Scimitar/);
+  const asked = captain();
+  assert.equal(whoDecides(asked), 'bandit-captain');
+  const one = take(withDice(asked, [20, 2]), 'ready:berserker:Scimitar').state;
+  assert.equal(get(one, 'bandit-captain').used.reaction, true);
+  assert.equal(whoDecides(one), 'bandit-captain');
+  // It can choose another target and another of its attacks, as on its own turn.
+  assert.deepEqual(ids(one).toSorted(), ['decline', 'ready-again:berserker:Pistol', 'ready-again:berserker:Scimitar', 'ready-again:fighter:Pistol', 'ready-again:fighter:Scimitar']);
+  const two = take(withDice(restoreFight(JSON.parse(JSON.stringify(one)), content), [20, 2]), 'ready-again:fighter:Scimitar');
+  assert.deepEqual(only(two.events, 'attack').map(({ target }) => target), ['fighter']);
+  assert.equal(whoDecides(two.state), 'berserker', 'two attacks are all it has');
+});
+
+test('it can stop halfway, and then nothing is left of it', () => {
+  const one = take(withDice(captain(), [20, 2]), 'ready:berserker:Scimitar').state;
+  const stopped = take(one, 'decline').state;
+  assert.equal(whoDecides(stopped), 'berserker');
+  // Not even with another Reaction.
+  const fresh = changed(stopped, (_, c) => { c('berserker').moved = 0; c('bandit-captain').used.reaction = false; });
+  const away = calmly(fresh, pick(fresh, 'move:F4')).state;
+  assert.equal(whoDecides(take(away, 'move:D4').state), 'berserker');
+});
+
+test('the setting ready.attacks can keep it at one attack', () => {
+  const one = take(withDice(captain([], (copy) => { copy.settings['ready.attacks'] = 'one'; }), [20, 2]), 'ready:berserker:Scimitar').state;
+  assert.equal(whoDecides(one), 'berserker');
 });
 
 test('a bow waits for someone to come into range or into sight', () => {

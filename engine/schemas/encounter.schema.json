@@ -1186,6 +1186,11 @@
                   "held": {
                     "default": false,
                     "type": "boolean"
+                  },
+                  "made": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
                   }
                 },
                 "required": [
@@ -4722,9 +4727,18 @@
                 },
                 "condition": {
                   "type": "string"
+                },
+                "attack": {
+                  "type": "string"
+                },
+                "thrown": {
+                  "type": "boolean"
                 }
               },
               "additionalProperties": false
+            },
+            "onward": {
+              "type": "boolean"
             }
           },
           "required": [

@@ -25,12 +25,13 @@
 // lets go of what is readied at the start of the creature's next turn. The triggers are ours, in
 // the state's `readied`.
 //
-// It is one attack: Extra Attack is for the Attack action "on your turn", and Q37 in Rulings asks
-// the same of Multiattack.
+// For a character it is one attack, because Extra Attack is for the Attack action "on your turn". A
+// stat block's creature makes the rest of its Multiattack too (D59, the setting "ready.attacks").
+// After each attack it is asked for the next one, all with the same Reaction.
 
-import { around, engineCheck, isDead, isDown, memberOf, targetRefusal, viewOf } from './fight.js';
+import { around, engineCheck, isDead, isDown, goesWith, memberOf, plain, targetRefusal, viewOf } from './fight.js';
 import { carriesShield } from './hands.js';
-import { addReaction, addTask } from './moments.js';
+import { addReaction, addTask, ask, doNext, wouldAsk } from './moments.js';
 import { castWays, isHelpful } from './more-options.js';
 import { crosses, feetBetween, moveOptions, spaceOf, startMove, withPlace } from './movement.js';
 import { canReact, canSee } from './senses.js';
@@ -102,7 +103,8 @@ export function addReadied(state, me, listed, add) {
     if (light || cleave || granted || seen.has(`${attack}${thrown}`)) continue;
     seen.add(`${attack}${thrown}`);
     const action = { type: 'attack', attack, ...(thrown ? { thrown } : {}) };
-    offer(`${attack}${thrown ? ':thrown' : ''}`, `${attack}${thrown ? ' (thrown)' : ''}`, { on: 'target' }, action);
+    const all = attacksOf(state, me.id) > 1 ? 'Multiattack, starting with ' : '';
+    offer(`${attack}${thrown ? ':thrown' : ''}`, `${all}${attack}${thrown ? ' (thrown)' : ''}`, { on: 'target' }, action);
     if (twoHanded.has(attack) && !thrown) offer(`${attack}:two_handed`, `${attack} (two hands)`, { on: 'target' }, { ...action, two_handed: true });
   }
   offer('grapple', 'Grapple', { on: 'target' }, { type: 'unarmed', option: 'grapple' });
@@ -150,6 +152,12 @@ function setOff(state, who, trigger, action, moment) {
   return happened[trigger.on]() ? by : null;
 }
 
+/** How many attacks a readied attack is. */
+function attacksOf(state, who) {
+  const whole = memberOf(state, who).monster !== null && state.settings['ready.attacks'] === 'multiattack';
+  return whole ? viewOf(state, who).attacks_per_action : 1;
+}
+
 /** The ways to aim a readied action at one creature, as the engine's `with`. */
 function waysAt(state, who, action, target) {
   const { position } = memberOf(state, target);
@@ -184,7 +192,7 @@ function waysAt(state, who, action, target) {
 function choices(state, who, moment) {
   const { readied } = memberOf(state, who);
   const trigger = state.readied?.[who];
-  if (!readied || !trigger || isDown(state, memberOf(state, who)) || !canReact(state, who)) return [];
+  if (!readied || readied.made || !trigger || isDown(state, memberOf(state, who)) || !canReact(state, who)) return [];
   const { action } = readied;
   const by = setOff(state, who, trigger, action, moment);
   if (by === null) return [];
@@ -215,7 +223,10 @@ for (const moment of ['enters_reach', 'acted', 'dropped', 'turn_ends']) {
     take(work, who, now, choice) {
       const { change, path } = choices(work.state, who, now).find(({ id }) => id === choice);
       if (!path) {
-        work.act({ type: 'release', id: who, with: change });
+        const { action } = memberOf(work.state, who).readied;
+        const onward = action.type === 'attack' && attacksOf(work.state, who) > 1;
+        if (onward) doNext(work, { kind: 'attack-again', who, made: [plain(action.attack)] });
+        work.act({ type: 'release', id: who, with: change, ...(onward ? { onward } : {}) });
         return;
       }
       // It is the creature's own movement, so it can provoke, and stops like any other.
@@ -224,6 +235,44 @@ for (const moment of ['enters_reach', 'acted', 'dropped', 'turn_ends']) {
     },
   });
 }
+
+// --- the rest of a Multiattack --------------------------------------------------------------------
+
+addTask('attack-again', (work, { who, made }) => {
+  const moment = { kind: 'attack_again', who, made };
+  if (made.length < attacksOf(work.state, who) && wouldAsk(work.state, moment)) ask(work, moment, { kind: 'after-acting' });
+});
+
+/** The attacks that can follow those it has made, on whoever is in reach now. */
+function attacksAfter(state, who, made) {
+  const me = memberOf(state, who);
+  // It is asked once for each attack, and not at all when it can't act any more.
+  if (me.readied?.made !== made.length || !me.position || isDown(state, me)) return [];
+  if (viewOf(state, who).conditions.includes('incapacitated')) return [];
+  const { attacks } = viewOf(state, who);
+  const names = [...new Set(attacks.map(({ name }) => name))].filter((name) => goesWith(state, me, made, plain(name)));
+  return state.encounter.combatants
+    .filter((x) => x.side !== me.side && x.position && x.hidden === null && !isDead(state, x))
+    .flatMap((x) => names.flatMap((attack) => {
+      const ways = [false, true].map((thrown) => ({ target: x.id, attack, thrown }));
+      const change = ways.find((way) =>
+        !targetRefusal(state, who, { ...me.readied.action, ...way, reaction: true }) &&
+        !engineCheck(state, { type: 'release', id: who, with: way }).length);
+      return change ? [{ id: `${x.id}:${attack}`, label: `Multiattack: ${attack}${change.thrown ? ' (thrown)' : ''} at ${x.name}`, target: x.id, change }] : [];
+    }));
+}
+
+addReaction({
+  id: 'ready-again',
+  moment: 'attack_again',
+  choices: (state, who, moment) =>
+    (who === moment.who ? attacksAfter(state, who, moment.made).map(({ change, ...choice }) => choice) : []),
+  take(work, who, { made }, choice) {
+    const { change } = attacksAfter(work.state, who, made).find(({ id }) => id === choice);
+    doNext(work, { kind: 'attack-again', who, made: [...made, plain(change.attack)] });
+    work.act({ type: 'release', id: who, with: change, onward: true });
+  },
+});
 
 /** Nothing is left to do once everyone has reacted to an attack or a spell. */
 addTask('after-acting', () => {});

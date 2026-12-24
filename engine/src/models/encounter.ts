@@ -178,6 +178,8 @@ export const EncounterCombatantSchema = z.object({
       trigger: z.string(),
       action: z.lazy(() => ReadiedActionSchema),
       held: z.boolean().default(false),
+      /** Attacks of a readied Multiattack made so far, while more can follow (our addition). */
+      made: z.int().optional(),
     })
     .nullable()
     .default(null),
@@ -1231,8 +1233,13 @@ export const EncounterActionSchema = z
           area: PlacementSchema.optional(),
           word: z.string().optional(),
           condition: z.string().optional(),
+          /** Another attack of the same Multiattack. */
+          attack: z.string().optional(),
+          thrown: z.boolean().optional(),
         })
         .optional(),
+      /** More attacks of the same Reaction can follow: a readied Multiattack (our addition). */
+      onward: z.boolean().optional(),
     }),
     /**
      * Apply play actions to a combatant (what `makeAttack`, `castSpell` and `useSaveAction` return):

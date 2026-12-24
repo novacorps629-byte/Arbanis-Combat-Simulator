@@ -2018,9 +2018,18 @@
                 },
                 "condition": {
                   "type": "string"
+                },
+                "attack": {
+                  "type": "string"
+                },
+                "thrown": {
+                  "type": "boolean"
                 }
               },
               "additionalProperties": false
+            },
+            "onward": {
+              "type": "boolean"
             }
           },
           "required": [

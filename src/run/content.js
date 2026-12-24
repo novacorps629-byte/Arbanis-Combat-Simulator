@@ -38,7 +38,7 @@ export async function loadEngine() {
 /**
  * Loads all the content in a folder (this repository, unless told otherwise).
  * @returns {Promise<{ catalog: object, maps: Map, setups: Map, days: Map, profiles: Map, characters: Map,
- *   problems: { file: string, message: string }[] }>} `catalog` holds the engine's SRD with our
+ *   coverage: object, problems: { file: string, message: string }[] }>} `catalog` holds the engine's SRD with our
  *   packs on top. When a pack has problems it is left out, so check `problems` first.
  */
 export async function loadContent(root = HOME) {
@@ -91,6 +91,7 @@ export async function loadContent(root = HOME) {
   // --- the packs, in the engine's formats ---
   const srd = engine.createCatalog(engine.srdPack);
   const packs = [];
+  let coverage = { spells: {}, features: {}, options: {} };
   const entryFiles = new Map(); // "monsters/tough" to the file it comes from
   const characterFiles = new Map();
   for (const entry of list('content')) {
@@ -131,7 +132,8 @@ export async function loadContent(root = HOME) {
         });
         pack.patches = data;
       } else if (file === COVERAGE_FILE) {
-        continue; // Not rules, but the list of what works. "sim coverage" reads and checks it.
+        // Not rules, but the list of what works. "sim coverage" checks it.
+        coverage = read(file) ?? coverage;
       } else {
         report(file, "The simulator doesn't read this. A pack holds pack.json, patches.json and folders such as monsters and spells.");
       }
@@ -198,7 +200,7 @@ export async function loadContent(root = HOME) {
     if (data?.type === 'day') return []; // Checked below, once every fight is known.
     // The map's own mistakes come first: nothing on it can be checked until they are fixed.
     if (brokenMaps.includes(data?.map)) return [`Its map, "${data.map}", has mistakes that need fixing first.`];
-    return checkSetup(data, { maps: goodOnes(maps), profiles, sizes, items });
+    return checkSetup(data, { maps: goodOnes(maps), profiles, sizes, items, readBuild: engine.parseBuild });
   });
   const [setups, days] = [false, true].map((isDay) => new Map([...saved].filter(([, { data }]) => (data?.type === 'day') === isDay)));
   for (const found of days.values()) {
@@ -225,6 +227,7 @@ export async function loadContent(root = HOME) {
     days: goodOnes(days),
     profiles: goodOnes(profiles),
     characters: goodOnes(characterFiles),
+    coverage,
     problems,
   };
 }

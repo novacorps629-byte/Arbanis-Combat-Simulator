@@ -824,7 +824,7 @@ function listedFor(state, who) {
 const optionId = ({ kind, target, action }) =>
   [kind, NAMED_BY_TYPE.includes(action.type) ? action.type : action.attack ?? action.spell ?? action.feature ?? action.ability ?? action.item ?? action.shove ?? action.option ?? action.type,
     ...['thrown', 'two_handed', 'light_extra', 'cleave', 'granted'].filter((key) => action[key]),
-    action.word, action.weapon, action.condition, action.damage_type, action.zone, action.effect, action.via, action.level, action.speed, action.bonus_action && 'bonus', target].filter((part) => part !== undefined && part !== false).join(':');
+    action.wall && (action.wall.center ? `around-${squareName(action.wall.center)}` : ['straight', action.wall.side].filter(Boolean).join('-')), action.word, action.weapon, action.condition, action.damage_type, action.zone, action.effect, action.via, action.level, action.speed, action.bonus_action && 'bonus', target].filter((part) => part !== undefined && part !== false).join(':');
 
 // --- taking an option ---------------------------------------------------------------------------
 

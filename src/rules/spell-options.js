@@ -108,7 +108,7 @@ function walls(state, me, spell, slot, offer) {
     for (const x of enemies) {
       const wall = { center: { ...x.position }, radius: round, side: 'in' };
       const does = burnt(state, me, wall, spell, slot);
-      offer(x.id, { targets: [], wall }, { way: 'around', choose, ...(does ? { does } : {}) });
+      offer(undefined, { targets: [], wall }, { way: `around ${x.name}`, choose, ...(does ? { does } : {}) });
     }
   }
   const { position: from } = me;

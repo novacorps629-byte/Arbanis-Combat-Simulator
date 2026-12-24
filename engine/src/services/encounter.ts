@@ -1082,7 +1082,10 @@ function run(
       const range = way && spellRangeFeet(way.spell);
       if (!way || (feetApart(ctx, x, c) ?? 0) > (range || 60) || !canSee(e, ctx, x, c)) continue;
       // Nobody is asked about a spell that turns out not to be allowed.
-      if (!tested) run(encounter, asked, { ...outer, rng: AVERAGE, trial: true }, [], []);
+      if (!tested) {
+        const alone = { ...settings, decisions: "auto" as const, decisions_by: {} };
+        run(encounter, asked, { ...outer, rng: AVERAGE, trial: true, settings: alone }, [], []);
+      }
       tested = true;
       const known = settings.counterspell === "known";
       const question = message("decision.counterspell", {

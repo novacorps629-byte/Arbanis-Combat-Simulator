@@ -436,9 +436,13 @@ function withModifiers(e: Encounter, c: EncounterCombatant, view: Combatant): Co
     condition_immunities: [...view.condition_immunities, ...nothing],
     save_against: all("save_against"),
     heals_most: on.some(({ modifier: m }) => m.heals_most),
-    attacks: weapons.size
+    attacks: (weapons.size
       ? view.attacks.map((a) => withWeaponBonus(a, weapons.get(a.name) ?? 0))
-      : view.attacks,
+      : view.attacks
+    ).map((a) => {
+      const holy = on.find(({ modifier: m }) => m.hallowed?.attack === a.name)?.modifier.hallowed;
+      return holy && a.weapon ? { ...a, attack_bonus: a.attack_bonus + holy.bonus } : a;
+    }),
     armor_class: Math.max(floor, ac),
     roll_dice: on
       .filter(({ modifier: m }) => m.rolls.length && (m.dice || m.bonus))
@@ -3176,8 +3180,11 @@ function run(
     // Entangle spares its caster and creatures in the air; Sleep, those its caster doesn't choose.
     const { spares, grounded } = spell.mechanics?.save ?? {};
     const picks = spell.mechanics?.picks === true;
+    // "Each Humanoid in a 20-foot-radius Sphere" (Calm Emotions).
+    const kinds = spell.mechanics?.only_types?.map((x) => x.toLowerCase());
     const reached = ids.filter(
       (id) =>
+        (!kinds || kinds.includes(creatureTypeOf(ctx, find(id)).toLowerCase())) &&
         !(spares === "caster" && id === c.id) &&
         !((spares === "chosen" || picks) && unaffected.includes(id)) &&
         !(grounded && find(id).altitude > 0),
@@ -3199,7 +3206,8 @@ function run(
   };
   /** A zone's point out of a positioned caster's spell range is refused. */
   const checkZonePoint = (c: EncounterCombatant, spell: SpellDef, point?: GridPoint) => {
-    const reach = spellRangeFeet(spell);
+    // Before a fight its caster had the time to walk there (Glyph of Warding).
+    const reach = e.round === 0 && spell.mechanics?.before_fight ? null : spellRangeFeet(spell);
     if (point && reach !== null) offMap(c);
     if (!point || !c.position || reach === null) return;
     const at = { x: Math.floor(point.x), y: Math.floor(point.y) };
@@ -3309,6 +3317,42 @@ function run(
     if (trait === "always") return false;
     return !(trait === "flying" && (c.position ? flying : (def.speed.fly ?? 0) > 0));
   };
+  /** Sacred Weapon: "you cause it to deal its normal damage type or Radiant damage" (p. 57). */
+  const withRadiance = (
+    c: EncounterCombatant,
+    attacker: Combatant,
+    attackName: string,
+  ): Combatant => {
+    if (!modifiersOn(e, c.id).some(({ modifier: m }) => m.hallowed?.attack === attackName)) {
+      fail(message("refusal.not_hallowed", { name: c.name, attack: attackName }));
+    }
+    const shines = <T extends AttackLine["damage_parts"] | null>(parts: T, own: string) =>
+      (parts?.map((p) => (p.type === own ? { ...p, type: "radiant" } : p)) ?? null) as T;
+    const attacks = attacker.attacks.map((a) => {
+      if (a.name !== attackName) return a;
+      const own = a.damage_type ?? "";
+      return {
+        ...a,
+        damage_type: "radiant",
+        damage_parts: shines(a.damage_parts, own),
+        two_handed_damage_parts: shines(a.two_handed_damage_parts, own),
+        light_extra_damage_parts: shines(a.light_extra_damage_parts, own),
+        cleave_damage_parts: shines(a.cleave_damage_parts, own),
+      };
+    });
+    return { ...attacker, attacks };
+  };
+  /**
+   * Life Bond: "When you regain Hit Points from a level 1+ spell, the steed regains the same number
+   * of Hit Points if you're within 5 feet of it."
+   */
+  const lifeBond = (t: EncounterCombatant, done: readonly PlayAction[]): void => {
+    const steed = e.combatants.find((x) => x.id === t.rides);
+    if (!steed || steed.defeated) return;
+    for (const a of done) {
+      if (a.type === "heal" && a.amount) applyTo(steed, [{ type: "heal", amount: a.amount }]);
+    }
+  };
   /** Bestow Curse: "If you deal damage to the target with an attack roll or a spell" (p. 113). */
   const hexed = (
     c: EncounterCombatant | undefined,
@@ -3349,10 +3393,12 @@ function run(
       opportunity?: boolean;
       cunning?: readonly CunningStrike[];
       brutal?: readonly ("forceful" | "hamstring" | "staggering" | "sundering")[];
+      radiant?: boolean;
     },
   ): AttackResult => {
     let t = announced;
     let attacker = encounterCombatant(e, c.id, ctx);
+    if (options.radiant) attacker = withRadiance(c, attacker, attackName);
     const strikes = strikeOptions(c, attacker, attackName, options);
     const line = attacker.attacks.find((a) => a.name === attackName);
     const melee = line?.kind === "melee" && !options.thrown;
@@ -4847,6 +4893,7 @@ function run(
       struck.add(t.id);
       applyTo(t, hit.actions);
       hexed(c, t, hit.actions);
+      if (t.rides && spell.level >= 1) lifeBond(t, hit.actions);
       if (hit.on_hit.length && !outOfFight(ctx, t)) {
         e.marks = e.marks.filter((m) => !(m.on === t.id && m.label === spell.name));
         for (const kind of hit.on_hit) {
@@ -4892,6 +4939,15 @@ function run(
     }
     // Bless, Shield of Faith: what changes on the targets while the spell lasts.
     const changes = spell.mechanics?.modifiers ?? [];
+    if (changes.some((x) => x.shares_damage)) {
+      // Warding Bond "ends if the spell is cast again on either of the connected creatures".
+      const both = [c.id, ...targets.map((t) => t.id)];
+      const over = e.marks.filter(
+        (m) => m.modifier?.shares_damage && (both.includes(m.on) || both.includes(m.by)),
+      );
+      e.marks = e.marks.filter((m) => !over.includes(m));
+      modifiersEnd(over);
+    }
     if (changes.length) {
       const lasts = durationRounds(spell);
       const whole: EffectEnd | null = lasts
@@ -5084,7 +5140,6 @@ function run(
         damage: zone?.flat_damage
           ? [{ dice: null, bonus: zone.flat_damage.amount, type: zone.flat_damage.type }]
           : r.damage_parts.map((d) => ({ ...d, type: wallSpec?.later_type ?? d.type })),
-        ...lastingArea(zone, options),
         conditions: m.conditions.filter((x) => x.on === "failed_save").map((x) => x.condition),
         escape_dc: escapeDc,
         escape_skill: hold,
@@ -5111,6 +5166,7 @@ function run(
         ends: rounds ? { at: "start", of: c.id, count: rounds, skip_current: false } : null,
         // The save on casting counts as this turn's.
         saved: r.targets.map((x) => (targets[x.target] as EncounterCombatant).id),
+        ...lastingArea(zone, options),
       });
       const when = triggers
         .filter((t) => t !== "move")
@@ -5166,12 +5222,23 @@ function run(
   /** What P22's lasting areas have besides their save and damage. */
   const lastingArea = (
     zone: NonNullable<SpellDef["mechanics"]>["zone"],
-    picked: { choice?: string; creature_types?: readonly string[] },
+    picked: { choice?: string; creature_types?: readonly string[]; point?: GridPoint },
   ): Partial<Zone> => {
     if (!zone) return {};
     const { aura, flat_damage: flat, keeps_out: types, light, bursts } = zone;
     const kept = types?.filter((x) => picked.creature_types?.includes(x));
+    // Control Water (p. 118): the whirlpool is "up to 50 feet wide at the top"; the flood only
+    // raises the water, which the caller's map must know.
+    const pool = zone.water && picked.choice === "whirlpool";
+    const flood = zone.water && picked.choice === "flood";
     return {
+      ...(pool && picked.point
+        ? {
+            area: { shape: "sphere" as const, size: 25, width: 5 },
+            point: { x: picked.point.x + 10, y: picked.point.y + 10 },
+          }
+        : {}),
+      ...(flood ? { triggers: [], save: null, damage: [] } : {}),
       ...(aura ? { aura: { ...aura, modifier: ModifierSchema.parse(aura.modifier) } } : {}),
       ...(zone.enemies_only ? { enemies_only: true } : {}),
       ...(flat ? { pool: flat.pool } : {}),
@@ -5272,7 +5339,14 @@ function run(
   ): void => {
     const m = spell.mechanics;
     if (!m) return;
-    if (m.choose_ability && !m.choose_ability.includes(options.ability as Ability)) {
+    const needsAbility =
+      !m.choices ||
+      m.modifiers?.some((x) => x.chosen_ability && x.choice === options.choice) === true;
+    if (
+      m.choose_ability &&
+      needsAbility &&
+      !m.choose_ability.includes(options.ability as Ability)
+    ) {
       const { choose_ability: abilities } = m;
       fail(message("refusal.choose_ability", { spell: spell.name, abilities }));
     }
@@ -5282,6 +5356,14 @@ function run(
     const kinds = m.zone?.keeps_out;
     if (kinds && !options.creature_types?.some((x) => kinds.includes(x))) {
       fail(message("refusal.choose_types", { spell: spell.name, types: kinds }));
+    }
+    if (m.modifiers?.some((x) => x.shares_damage) && targets.includes(c)) {
+      fail(message("refusal.used_another_creature", { feature: spell.name }));
+    }
+    for (const t of m.rests ? targets : []) {
+      // "A creature can't be affected by this spell again until that creature finishes a Long Rest."
+      if (t.character !== null && characterRef(ctx, t).state.prayed_for)
+        fail(message("refusal.prayed_for", { spell: spell.name, name: t.name }));
     }
     for (const t of m.lifts_curses ? targets : []) {
       if (!curseLabels(t).length) fail(message("refusal.not_cursed", { name: t.name }));
@@ -5411,12 +5493,83 @@ function run(
     rng.note?.({ kind: "away", by: t.id, dice: [], why: away.spell, to: { ...t.position } });
     notes.push(message("away.back", { name: t.name, spell: away.spell }));
   };
+  /** The attack line of a held Melee weapon, as the Attack action begins (Sacred Weapon). */
+  const hallowable = (c: EncounterCombatant, attack: string | undefined): string => {
+    const line = encounterCombatant(e, c.id, ctx).attacks.find((a) => a.name === attack);
+    if (!line?.weapon || line.kind !== "melee")
+      fail(message("refusal.choose_melee_weapon", { name: c.name }));
+    // "When you take the Attack action": now, or with attacks of it left.
+    if (e.round > 0 && !hasOwnAction(e, c) && c.attacks_left === 0) {
+      refuse(message("refusal.economy_used_turn", { name: c.name, what: "action" }));
+    }
+    return line.name;
+  };
+  /** What the Cleric's and the Paladin's features add to a spell once it is cast (P22). */
+  const afterCasting = (
+    c: EncounterCombatant,
+    spell: SpellDef,
+    cast: SpellCastResult,
+    vitality: string | undefined,
+  ): void => {
+    if (c.character === null) return;
+    const ref = characterRef(ctx, c);
+    const sheet = computePlaySheet(ref.build, ref.state, ctx.catalog);
+    // Smite of Protection (p. 57): "Whenever you cast Divine Smite, you and your allies have Half
+    // Cover while in your Aura of Protection … until the start of your next turn."
+    if (spell.id === "divine-smite" && sheet.rules.includes("smite_of_protection")) {
+      const ends = { at: "start" as const, of: c.id, count: 1, skip_current: false };
+      const modifier = ModifierSchema.parse({ aura_cover: true });
+      addModifiers(c, c.id, "Smite of Protection", [{ modifier, ends }], false);
+    }
+    // Improved Blessed Strikes (p. 38): "When you cast a Cleric cantrip and deal damage to a
+    // creature with it, you can give vitality to yourself or another creature within 60 feet".
+    const hurt = cast.targets.some((hit) =>
+      hit.actions.some(
+        (a) => a.type === "damage" && (a.instances ?? []).some((d) => d.amount > 0),
+      ),
+    );
+    if (
+      spell.level === 0 &&
+      hurt &&
+      spell.lists.includes("cleric") &&
+      sheet.rules.includes("sustaining_cantrips")
+    ) {
+      const t = vitality ? find(vitality) : c;
+      const d = t === c ? null : checkedFeet(c, t);
+      const feature = "Improved Blessed Strikes";
+      if (d !== null && d > 60) {
+        refuse(message("refusal.feet_away_out_range_3", { other: t.name, d, feature, range: 60 }));
+      }
+      const amount = 2 * sheet.modifiers.wis;
+      if (amount > encounterCombatant(e, t.id, ctx).temp_hp) {
+        applyTo(t, [{ type: "set_temp_hp", amount }]);
+        notes.push(message("modifier.temp_hp", { label: feature, name: t.name, amount }));
+      }
+    } else if (vitality) fail(message("refusal.no_vitality", { name: c.name, spell: spell.name }));
+  };
+  /**
+   * Its rider is on the steed as soon as it appears, in the nearest place with room for both (our
+   * simplification of Find Steed, which Allen approved: the two stay together).
+   */
+  const mountUp = (c: EncounterCombatant, steed: EncounterCombatant): void => {
+    if (!c.position) return;
+    c.rides = steed.id;
+    const at = nearestPlace(c, 60, () => true) ?? c.position;
+    putAt(c, { ...at, altitude: c.altitude });
+    notes.push(message("steed.mounted", { name: c.name, steed: steed.name }));
+  };
+  /** The standing steed under `c`, on whose turn it acts (mounted combat, SRD p. 16). */
+  const steedOf = (c: EncounterCombatant): EncounterCombatant => {
+    const steed = c.rides ? e.combatants.find((x) => x.id === c.rides) : undefined;
+    if (!steed || steed.defeated) fail(message("refusal.no_steed", { name: c.name }));
+    return steed;
+  };
   /** The feature use that casts a spell instead of a slot, checked (P22). */
   const freeCast = (
     c: EncounterCombatant,
     spell: SpellDef,
     key: string,
-  ): { key: string; magic_action: boolean } => {
+  ): { key: string; magic_action: boolean; rests: number } => {
     const ref = c.character === null ? null : characterRef(ctx, c);
     const sheet = ref ? computePlaySheet(ref.build, ref.state, ctx.catalog) : null;
     const use = sheet?.limited_uses.find((x) => x.key === key);
@@ -5424,7 +5577,13 @@ function run(
     if (!use || !casts || !castableWith(casts, spell)) {
       fail(message("refusal.not_cast_with", { name: c.name, spell: spell.name, use: key }));
     }
-    return { key, magic_action: casts.magic_action === true };
+    // "you can't use Divine Intervention again until you finish 2d4 Long Rests" (p. 38).
+    const rests = asWish(casts, spell) && casts.wish ? roll(casts.wish.long_rests, rng).total : 0;
+    return { key, magic_action: casts.magic_action === true, rests };
+  };
+  const characterRestSheet = (t: EncounterCombatant) => {
+    const ref = characterRef(ctx, t);
+    return computePlaySheet(ref.build, ref.state, ctx.catalog);
   };
   /** Whether it is Exhaustion that is to be taken off, and it has any. */
   const exhausted = (t: EncounterCombatant, condition: string | undefined): boolean =>
@@ -5619,6 +5778,21 @@ function run(
       for (const condition of m.cures ?? []) {
         if (conditionsOf(ctx, t).has(condition))
           cure(t, condition, message("why.restored", { spell: spell.name }));
+      }
+      if (m.rests && t.character !== null && !outOfFight(ctx, t)) {
+        // Prayer of Healing (p. 154): "gain the benefits of a Short Rest". It spends the Hit Point
+        // Dice that it has a use for.
+        const { play: now, modifiers } = characterRestSheet(t);
+        let missing = now.hp.max - now.hp.current;
+        const hit_dice: { die: number }[] = [];
+        for (const { die, total, spent } of now.hit_dice) {
+          const most = Math.max(1, (die + 1) / 2 + modifiers.con);
+          for (let i = spent; i < total && missing >= most; i++) {
+            hit_dice.push({ die });
+            missing -= most;
+          }
+        }
+        applyTo(t, [{ type: "short_rest", hit_dice }, { type: "prayed_for" }]);
       }
       if (m.lifts_curses) for (const x of curseLabels(t)) endSpell(x.by, x.label, t.id);
       if (m.burns && !outOfFight(ctx, t)) {
@@ -5940,6 +6114,13 @@ function run(
       );
       if (ending) dismiss(x, message(`why.${ending.why}` as const));
     }
+    // Without its steed a rider is on its own feet, or falling.
+    for (const x of e.combatants) {
+      const steed = x.rides ? e.combatants.find((y) => y.id === x.rides) : undefined;
+      if (!x.rides || (steed && !steed.defeated)) continue;
+      delete x.rides;
+      fallFromAir();
+    }
     const outcome = sweepOutcome({
       combatants: e.combatants.map(sweepFacts),
       masteries: e.masteries,
@@ -6150,7 +6331,8 @@ function run(
 
   // Daze (Devious Strikes): moving, an action and a Bonus Action used on its turn, counted.
   const dazedNow = (x: EncounterCombatant) =>
-    e.marks.some((m) => m.kind === "dazed" && m.on === x.id && !m.ends?.skip_current);
+    e.marks.some((m) => m.kind === "dazed" && m.on === x.id && !m.ends?.skip_current) ||
+    e.effects.some((y) => y.dazes && y.target === x.id && !shrugsOff(e, x.id, y.condition));
   /** Above 0 Hit Points, from the documents as they are (no sheet computed). */
   const standing = (x: EncounterCombatant): boolean => {
     if (x.defeated) return false;
@@ -6599,6 +6781,8 @@ function run(
     }
     case "dash": {
       const c = find(action.id);
+      // A rider goes no faster on its own legs: the steed is what dashes.
+      if (c.rides) fail(message("refusal.steed_moves", { name: c.name }));
       takeAction(c, "Dash", action.bonus_action);
       // "If you have a special speed … you can use that speed instead of your Speed".
       const speed = speedOf(ctx, c, e, action.speed);
@@ -6609,6 +6793,138 @@ function run(
           feet: Math.max(0, speed + c.extra_movement - c.moved),
         }),
       );
+      break;
+    }
+    case "steed": {
+      const c = find(action.id);
+      onTurn(c, "act");
+      canAct(c);
+      const steed = steedOf(c);
+      const vars = steed.summon?.vars ?? {};
+      const type = creatureTypeOf(ctx, steed).toLowerCase();
+      const spend = (what: "action" | "bonus_action", kind?: string): void => {
+        if (kind && type !== kind) fail(message("refusal.steed_cant", { name: steed.name }));
+        if (steed.used[what])
+          refuse(message("refusal.economy_used_turn", { name: steed.name, what }));
+        // "Recharges after a Long Rest".
+        if (kind) spendDaily(steed, action.does, 1, action.does);
+        steed.used[what] = true;
+      };
+      // "it has only three action options during that turn: Dash, Disengage, and Dodge" (p. 16).
+      if (action.does === "dash") {
+        spend("action");
+        const speed = speedOf(ctx, c, e);
+        c.extra_movement += speed;
+        const feet = Math.max(0, speed + c.extra_movement - c.moved);
+        notes.push(message("action.dash", { name: steed.name, feet }));
+      } else if (action.does === "disengage") {
+        spend("action");
+        c.disengaged = true;
+        steed.disengaged = true;
+        notes.push(message("action.disengage", { name: steed.name }));
+      } else if (action.does === "dodge") {
+        spend("action");
+        steed.dodging = true;
+        notes.push(message("action.dodge", { name: steed.name }));
+      } else if (action.does === "healing_touch") {
+        // "One creature within 5 feet of the steed regains … 2d8 plus the spell's level."
+        const t = find(action.target ?? c.id);
+        const d = t === c || t === steed ? 0 : checkedFeet(steed, t);
+        if (d !== null && d > 5) {
+          const told = { other: t.name, d, feature: "Healing Touch", range: 5 };
+          refuse(message("refusal.feet_away_out_range_3", told));
+        }
+        spend("bonus_action", "celestial");
+        const bonus = Number(vars.spell_level ?? 2);
+        const amount = healing(t, [{ dice: "2d8", bonus, type: "healing" }]);
+        applyTo(t, [{ type: "heal", amount }]);
+        notes.push(message("feature.heals", { name: t.name, amount }));
+      } else if (action.does === "fey_step") {
+        // "The steed teleports, along with its rider, to an unoccupied space … up to 60 feet away".
+        const step = { name: "Fey Step", mechanics: { teleports: 60 } } as unknown as SpellDef;
+        checkTeleport(c, step, action.to);
+        spend("bonus_action", "fey");
+        teleport(c, action.to as AirPoint);
+      } else {
+        const t = find(action.target ?? "");
+        const d = checkedFeet(steed, t);
+        if (d !== null && d > 60) {
+          const told = { other: t.name, d, feature: "Fell Glare", range: 60 };
+          refuse(message("refusal.feet_away_out_range_3", told));
+        }
+        if (!canSee(e, ctx, steed, t)) {
+          const told = { name: steed.name, target: t.name, what: "Fell Glare" };
+          refuse(message("refusal.cant_see_target", told));
+        }
+        spend("bonus_action", "fiend");
+        const view = guarded(steed, t, encounterCombatant(e, t.id, ctx));
+        const save = rollSavingThrow(view, "wis", Number(vars.spell_dc ?? 10), {
+          rng,
+          decide,
+          why: "Fell Glare",
+          against: ["frightened"],
+        });
+        result = save;
+        spendLegendaryResistance(t, save);
+        const told = { name: t.name, label: "Fell Glare", save: saveText(save) };
+        notes.push(message("effect.repeat_save", told));
+        if (!save.success && !view.condition_immunities.includes("frightened")) {
+          applyTo(t, [{ type: "add_condition", condition: "frightened" }]);
+          const ends = { at: "end" as const, of: c.id, count: 1, skip_current: true };
+          const what = { source: steed.id, label: "Fell Glare", concentration: false, ends };
+          addEffects(t, ["frightened"], what);
+        }
+      }
+      break;
+    }
+    case "invoke": {
+      // Dispel Evil and Good (p. 124): a Magic action that ends the spell early.
+      const c = find(action.id);
+      const t = find(action.target);
+      const spell =
+        lookup(ctx.catalog.spells, action.spell) ??
+        fail(message("refusal.unknown_spell", { spell: action.spell }));
+      const { invokes } = spell.mechanics ?? {};
+      if (!invokes?.uses.includes(action.use) || concentrationOf(c) !== spell.name) {
+        fail(message("refusal.nothing_to_invoke", { name: c.name, spell: spell.name }));
+      }
+      const kin = (x: EncounterCombatant | undefined) =>
+        !!x && invokes.types.some((y) => y.toLowerCase() === creatureTypeOf(ctx, x).toLowerCase());
+      const d = t === c ? 0 : checkedFeet(c, t);
+      if (d !== null && d > 5) {
+        const told = { other: t.name, d, feature: spell.name, range: 5 };
+        refuse(message("refusal.feet_away_out_range_3", told));
+      }
+      const holds = e.effects.filter(
+        (x) =>
+          x.target === t.id &&
+          ["charmed", "frightened"].includes(x.condition) &&
+          kin(e.combatants.find((y) => y.id === x.source)),
+      );
+      if (action.use === "break_enchantment" ? !holds.length : !kin(t)) {
+        fail(message("refusal.nothing_to_invoke", { name: c.name, spell: spell.name }));
+      }
+      if (action.use === "dismissal" && !canSee(e, ctx, c, t)) {
+        const told = { name: c.name, target: t.name, what: spell.name };
+        refuse(message("refusal.cant_see_target", told));
+      }
+      onTurn(c, "act");
+      canAct(c);
+      if (c.surged) fail(message("refusal.action_surge_additional_action"));
+      takeAction(c, spell.name);
+      const dc = spellDc(c, spell);
+      endSpell(c.id, spell.name);
+      if (action.use === "break_enchantment") {
+        for (const x of holds) endEffect(x, message("why.restored", { spell: spell.name }));
+      } else {
+        const view = guardedFromSpell(c, t, encounterCombatant(e, t.id, ctx));
+        const save = rollSavingThrow(view, "cha", dc, { rng, decide, why: spell.name });
+        result = save;
+        spendLegendaryResistance(t, save);
+        const told = { name: t.name, label: spell.name, save: saveText(save) };
+        notes.push(message("effect.repeat_save", told));
+        if (!save.success) goneForGood(t, spell.name);
+      }
       break;
     }
     case "land":
@@ -6731,6 +7047,30 @@ function run(
     }
     case "escape": {
       const c = find(action.id);
+      if (action.slip) {
+        // Freedom of Movement (p. 132): "The target can also spend 5 feet of movement to
+        // automatically escape from nonmagical restraints, such as manacles or a creature that is
+        // Grappling it."
+        onTurn(c, "move");
+        const free = modifiersOn(e, c.id).some(({ modifier: m }) => m.slips_free);
+        const holds = e.effects.filter(
+          (x) =>
+            x.target === c.id &&
+            x.escape_dc !== null &&
+            ["grappled", "restrained"].includes(x.condition) &&
+            !Object.values(ctx.catalog.spells).some((y) => y.name === x.label),
+        );
+        if (!free || !holds.length)
+          fail(message("refusal.no_grapple_hold_escape", { name: c.name }));
+        for (const x of holds) endEffect(x, message("why.escaped"));
+        const own = speedOf(ctx, c, e) + c.extra_movement;
+        if (own - c.moved < 5) {
+          const left = Math.max(0, own - c.moved);
+          refuse(message("refusal.move_more_feet_turn", { name: c.name, left }));
+        }
+        c.moved += 5;
+        break;
+      }
       const held = action.target ? find(action.target) : c;
       const holds = e.effects.filter(
         (x) =>
@@ -7735,7 +8075,29 @@ function run(
           c,
           targets.map(({ id }) => id),
         );
+      if (f.most !== undefined && new Set(targets).size > f.most) {
+        fail(message("refusal.too_many_targets", { feature: f.name, most: f.most }));
+      }
+      const touched = action.cures ?? [];
+      if (touched.length) {
+        // Restoring Touch (Paladin, p. 56): "one or more of the following conditions", 5 points each.
+        const rules = computePlaySheet(ref.build, ref.state, ctx.catalog).rules;
+        const all = ["blinded", "charmed", "deafened", "frightened", "paralyzed", "stunned"];
+        const wrong = touched.find((x) => !all.includes(x) || !conditionsOf(ctx, t).has(x));
+        if (!rules.includes("restoring_touch") || !f.heal?.pooled || !f.uses || wrong) {
+          fail(message("refusal.no_restoring_touch", { name: c.name, target: t.name }));
+        }
+      }
+      if (f.slot_restores !== undefined) {
+        const { uses } = computePlaySheet(ref.build, ref.state, ctx.catalog).play;
+        const spent = uses.find((u) => u.key === f.uses)?.spent ?? 0;
+        if (!spent) fail(message("refusal.nothing_spent", { feature: f.name }));
+      }
+      const blade = f.hallows ? hallowable(c, action.weapon) : null;
       for (const x of targets) {
+        if (f.sees && !canSee(e, ctx, c, x)) {
+          refuse(message("refusal.cant_see_target", { name: c.name, target: x.name, what: f.name }));
+        }
         if (f.many && x === c)
           fail(message("refusal.doesnt_affect", { feature: f.name, name: c.name }));
         // A redirect: "within 5 feet of yourself if the attack was a melee attack or … within 60
@@ -7815,7 +8177,30 @@ function run(
       notes.push(
         message("feature.used", { name: c.name, feature: f.name, count: on.length, targets: on }),
       );
-      play(c, { type: "use_feature", key: f.key, amount: action.amount, level: action.level });
+      if (f.slot_restores !== undefined) {
+        // Holy Nimbus: "You can also restore your use of it by expending a level 5 spell slot".
+        play(c, { type: "spend_slot", level: f.slot_restores });
+        if (f.uses) play(c, { type: "restore_use", key: f.uses });
+        break;
+      }
+      if (!(touched.length && action.amount === undefined)) {
+        play(c, { type: "use_feature", key: f.key, amount: action.amount, level: action.level });
+      }
+      if (touched.length && f.uses) {
+        play(c, { type: "use", key: f.uses, amount: 5 * touched.length });
+        for (const condition of touched) {
+          cure(t, condition, message("why.restored", { spell: f.name }));
+        }
+      }
+      if (blade) {
+        // Sacred Weapon: "For 10 minutes or until you use this feature again, you add your Charisma
+        // modifier to attack rolls you make with that weapon (minimum bonus of +1)".
+        const { modifiers } = encounterCombatant(e, c.id, ctx);
+        const hallowed = { attack: blade, bonus: Math.max(1, modifiers.cha) };
+        const ends = { at: "start" as const, of: c.id, count: 100, skip_current: false };
+        const modifier = ModifierSchema.parse({ hallowed });
+        addModifiers(c, c.id, f.name, [{ modifier, ends }], false);
+      }
       if (f.once_per_turn) c.features_used.push(f.key);
       // A spell cast through the feature, its uses spent instead of a slot (Wild Companion).
       if (f.cast) {
@@ -7844,12 +8229,11 @@ function run(
         applyTo(x, [{ type: "heal", amount }]);
         notes.push(message("feature.heals", { name: x.name, amount }));
       }
-      if (f.heal && f.target !== "self" && !(f.area && !action.target)) {
+      const heals = !(touched.length && action.amount === undefined);
+      if (f.heal && heals && f.target !== "self" && !(f.area && !action.target)) {
         const amount = f.heal.pooled
           ? (action.amount as number)
-          : rollDamage([{ dice: f.heal.dice, bonus: f.heal.bonus, type: "healing" }], {
-              rng,
-            }).total;
+          : healing(t, [{ dice: f.heal.dice, bonus: f.heal.bonus, type: "healing" }]);
         applyTo(t, [{ type: "heal", amount }]);
         notes.push(message("feature.heals", { name: t.name, amount }));
       }
@@ -7889,6 +8273,18 @@ function run(
           : fs.rounds
             ? { at: "start", of: c.id, count: fs.rounds, skip_current: false }
             : { at: "start", of: c.id, count: 1, skip_current: false };
+        // Sear Undead (Cleric, p. 38): "you can roll a number of d8s equal to your Wisdom modifier
+        // (minimum of 1d8) … Each Undead that fails its saving throw against that use of Turn
+        // Undead takes Radiant damage equal to the roll's total. This damage doesn't end the turn
+        // effect": it is dealt before the conditions start.
+        const own = computePlaySheet(ref.build, ref.state, ctx.catalog);
+        const sears = f.key.endsWith(":turn-undead") && own.rules.includes("sear_undead");
+        const seared = sears
+          ? rollDamage(
+              [{ dice: `${Math.max(1, own.modifiers.wis)}d8`, bonus: 0, type: "radiant" }],
+              { rng },
+            ).total
+          : 0;
         for (const x of targets) {
           const cover = f.area
             ? coverFor(c, x, undefined, { area: true, relevant: fs.ability === "dex" })
@@ -7922,6 +8318,12 @@ function run(
           spendLegendaryResistance(x, save);
           if (amount > 0)
             applyTo(x, [{ type: "damage", instances: [{ amount, type: damageType }] }]);
+          if (seared && !save.success) {
+            const instances = [{ amount: seared, type: "radiant" }];
+            const told = { label: "Sear Undead", name: x.name, dealt: dealtMsg(instances) };
+            notes.push(message("effect.turn_damage", told));
+            applyTo(x, [{ type: "damage", instances }]);
+          }
           if (!save.success && conditions.length && !outOfFight(ctx, x)) {
             applyTo(
               x,
@@ -7933,6 +8335,7 @@ function run(
               concentration: false,
               ends: { ...ends },
               ends_on: [...fs.ends_on],
+              ...(fs.dazes ? { dazes: true } : {}),
               ...(fs.curse
                 ? { repeat_save: { ability: fs.ability, dc: fs.dc, too_soon: true } }
                 : {}),
@@ -8165,14 +8568,19 @@ function run(
       if (silent && /\bV\b/.test(said) && !(released && releasing?.held)) {
         fail(message("refusal.silenced", { name: c.name, label: silent.label }));
       }
+      // A spell on its caster alone needs nobody named (Divine Favor).
+      const onSelf = /^Self$/i.test(cast.range) && cast.mechanics?.targets === 1 && !smite;
       const harmful = cast.mechanics?.attack || cast.mechanics?.save || cast.mechanics?.damage.length;
-      const struckAt = caught ?? action.targets ?? [];
+      const struckAt = caught ?? action.targets ?? (onSelf ? [c.id] : []);
       const foes = struckAt.filter((x) => x !== c.id && !alliesOf(e, x, c));
       if (harmful && foes[0] && indifferent(c)) {
         const target = find(foes[0]).name;
         fail(message("refusal.indifferent", { name: c.name, target }));
       }
-      if (free) play(c, { type: "use", key: free.key });
+      if (free) {
+        const { key, rests } = free;
+        play(c, { type: "use", key, ...(rests ? { long_rests: rests } : {}) });
+      }
       let aimed = struckAt;
       if (!(released && releasing?.held)) {
         const components = said;
@@ -8261,8 +8669,11 @@ function run(
         if (meta?.option === "extended" && spell.concentration) c.extended_spell = spell.name;
       } else if (spell.concentration && c.extended_spell === spell.name) c.extended_spell = null;
       if (!outside) c.cast_this_turn = afterCast(c.cast_this_turn, thisCast);
+      afterCasting(c, spell, result as SpellCastResult, action.vitality);
       if (spell.mechanics?.summon) {
         summonCreatures(c, spell, result as SpellCastResult, action.summon);
+        const steed = e.combatants.find((x) => x.summon?.by === c.id && x.summon.source === spell.id);
+        if (steed?.summon?.template === "otherworldly-steed") mountUp(c, steed);
       } else if (action.summon) {
         fail(message("refusal.summon_choice", { spell: spell.name, detail: "it summons nothing" }));
       }
@@ -9050,11 +9461,24 @@ function durationRounds(spell: SpellDef): number | null {
 /** Whether `c` is an ally of combatant `id`: on its side (combatants without a side are all allies). */
 /** Whether a feature's use can cast this spell (Divine Intervention: a Cleric spell; P22). */
 export function castableWith(casts: NonNullable<ResourceDef["casts"]>, spell: SpellDef): boolean {
+  return usually(casts, spell) || asWish(casts, spell);
+}
+
+/** Without a Wish. */
+function usually(casts: NonNullable<ResourceDef["casts"]>, spell: SpellDef): boolean {
   if (spell.level > casts.max_level || spell.level < 1) return false;
   if (casts.magic_action && castingEconomy(spell) === "reaction") return false;
   if (casts.spells) return casts.spells.includes(spell.id);
   return !casts.list || spell.lists.includes(casts.list);
 }
+
+/** Only as a Wish: "The basic use of this spell is to duplicate any other spell of level 8 or lower." */
+const asWish = (casts: NonNullable<ResourceDef["casts"]>, spell: SpellDef): boolean =>
+  !!casts.wish &&
+  !usually(casts, spell) &&
+  spell.level >= 1 &&
+  spell.level <= casts.wish.max_level &&
+  castingEconomy(spell) !== "reaction";
 
 export function alliesOf(e: Encounter, id: string, c: EncounterCombatant): boolean {
   const other = e.combatants.find((x) => x.id === id);

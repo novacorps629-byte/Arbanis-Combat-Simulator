@@ -165,6 +165,7 @@ export interface FeatureActionLine {
     /** A witch's curse: `FeatureActionSchema` says what that means. */
     readonly curse: boolean;
     readonly until_its_turn: boolean;
+    readonly dazes?: boolean;
   } | null;
   /** It marks its target for `fate` (Marked Fate). */
   readonly marks_fate: boolean;
@@ -174,6 +175,11 @@ export interface FeatureActionLine {
   /** The area its save falls on, starting at its user (Breath Weapon). */
   readonly area: SpellArea | null;
   readonly many: boolean;
+  /** P22 (`FeatureActionSchema` says what they mean); `most` as a number. */
+  readonly most?: number;
+  readonly sees?: boolean;
+  readonly hallows?: boolean;
+  readonly slot_restores?: number;
   readonly creature_types: readonly string[];
   readonly removes: readonly string[];
   /** The damage its reaction takes off an attack that hits (Deflect Attacks). */
@@ -927,12 +933,17 @@ export function computeSheet(
             on_success: a.save.on_success,
             curse: a.save.curse ?? false,
             until_its_turn: a.save.until_its_turn ?? false,
+            ...(a.save.dazes ? { dazes: true } : {}),
           },
           marks_fate: a.marks_fate ?? false,
           fate: a.fate ? `${scope}:${a.fate}` : null,
           range: a.range,
           area: a.area ?? null,
           many: a.many,
+          ...(a.most ? { most: Math.max(1, mod[a.most]) } : {}),
+          ...(a.sees ? { sees: true } : {}),
+          ...(a.hallows ? { hallows: true } : {}),
+          ...(a.slot_restores ? { slot_restores: a.slot_restores } : {}),
           creature_types: a.creature_types,
           removes: a.removes,
           reduces_attack_damage: a.reduces_attack_damage && {

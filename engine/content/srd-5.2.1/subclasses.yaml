@@ -619,25 +619,25 @@
       - level: 17
         grants:
           spells: [commune, flame-strike]
-      toggles:
+      actions:
       - id: sacred-weapon
         name: Sacred Weapon
+        economy: free
         uses: channel-divinity
-        rounds: 100
-        grants:
-          effects:
-          - {target: attack.weapon, value: cha, min: 1}
+        hallows: true
     '7':
       traits:
       - name: Aura of Devotion
         text: You and your allies have Immunity to the Charmed condition while in your Aura of Protection.
           If a Charmed ally enters the aura, that condition has no effect on that ally while there.
+      rules: [aura_of_devotion]
     '15':
       traits:
       - name: Smite of Protection
         text: Your magical smite now radiates protective energy. Whenever you cast _Divine Smite_, you
           and your allies have Half Cover while in your Aura of Protection. The aura has this benefit
           until the start of your next turn.
+      rules: [smite_of_protection]
     '20':
       traits:
       - name: Holy Nimbus
@@ -649,6 +649,23 @@
           _Radiant Damage._ Whenever an enemy starts its turn in the aura, that creature takes Radiant damage equal to your Charisma modifier plus your Proficiency Bonus.
 
           _Sunlight._ The aura is filled with Bright Light that is sunlight.
+      resources:
+      - id: holy-nimbus
+        name: Holy Nimbus
+        max: {value: 1}
+        recharge: long
+      toggles:
+      - id: holy-nimbus
+        name: Holy Nimbus
+        uses: holy-nimbus
+        rounds: 100
+        grants: {}
+      actions:
+      - id: holy-nimbus-restore
+        name: Holy Nimbus (restore with a spell slot)
+        economy: free
+        uses: holy-nimbus
+        slot_restores: 5
 - id: hunter
   name: Hunter
   class: ranger

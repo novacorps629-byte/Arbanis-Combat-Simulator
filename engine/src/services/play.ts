@@ -1059,7 +1059,12 @@ export function applyAction(
       s.spell_slots_spent = [];
       s.spell_slots_created = []; // "Any spell slot you create … vanishes when you finish a Long Rest"
       s.pact_slots_spent = 0;
-      s.uses_spent = {};
+      // A Wish keeps Divine Intervention away for 2d4 Long Rests, this one included (P22).
+      const owed = Object.entries(s.uses_owed ?? {}).filter(([, rests]) => rests > 1);
+      s.uses_spent = Object.fromEntries(owed.map(([key]) => [key, 1]));
+      delete s.uses_owed;
+      if (owed.length) s.uses_owed = Object.fromEntries(owed.map(([key, n]) => [key, n - 1]));
+      delete s.prayed_for;
       if (s.exhaustion > 0) {
         s.exhaustion -= 1;
         notes.push(message("rest.exhaustion", { level: s.exhaustion }));
@@ -1105,8 +1110,13 @@ export function applyAction(
       if (use.spent + amount > use.max)
         fail(message("refusal.uses_left_count", { name: use.name, left: use.max - use.spent }));
       s.uses_spent[use.key] = use.spent + amount;
+      if (action.long_rests)
+        s.uses_owed = { ...s.uses_owed, [use.key]: action.long_rests };
       break;
     }
+    case "prayed_for":
+      s.prayed_for = true;
+      break;
     case "use_feature": {
       const feature =
         sheet.actions.find((a) => a.key === action.key) ??

@@ -517,6 +517,25 @@
                   },
                   "magic_action": {
                     "type": "boolean"
+                  },
+                  "wish": {
+                    "type": "object",
+                    "properties": {
+                      "max_level": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 8
+                      },
+                      "long_rests": {
+                        "type": "string",
+                        "pattern": "^\\d+d\\d+$"
+                      }
+                    },
+                    "required": [
+                      "max_level",
+                      "long_rests"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "additionalProperties": false
@@ -976,7 +995,8 @@
               "smite_of_protection",
               "radiant_strikes",
               "sear_undead",
-              "sustaining_cantrips"
+              "sustaining_cantrips",
+              "restoring_touch"
             ]
           }
         },
@@ -1451,6 +1471,9 @@
                       "curse": {
                         "type": "boolean"
                       },
+                      "dazes": {
+                        "type": "boolean"
+                      },
                       "until_its_turn": {
                         "type": "boolean"
                       }
@@ -1525,6 +1548,28 @@
               "many": {
                 "default": false,
                 "type": "boolean"
+              },
+              "most": {
+                "type": "string",
+                "enum": [
+                  "str",
+                  "dex",
+                  "con",
+                  "int",
+                  "wis",
+                  "cha"
+                ]
+              },
+              "sees": {
+                "type": "boolean"
+              },
+              "hallows": {
+                "type": "boolean"
+              },
+              "slot_restores": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9
               },
               "creature_types": {
                 "default": [],

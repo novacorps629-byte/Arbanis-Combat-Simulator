@@ -876,6 +876,8 @@ const AttackActionSchema = z.object({
   light_extra: z.boolean().optional(),
   cleave: z.boolean().optional(),
   mastery: z.boolean().optional(),
+  /** Radiant damage instead of the weapon's own type, with Sacred Weapon on it (P22). */
+  radiant: z.boolean().optional(),
   /** One of the attacks a feature granted this turn (Flurry of Blows). */
   granted: z.boolean().optional(),
   /** Throw a melee weapon with the Thrown property: a ranged attack at its range. */

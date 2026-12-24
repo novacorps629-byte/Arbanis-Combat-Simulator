@@ -639,6 +639,9 @@
                                       "mastery": {
                                         "type": "boolean"
                                       },
+                                      "radiant": {
+                                        "type": "boolean"
+                                      },
                                       "granted": {
                                         "type": "boolean"
                                       },
@@ -2328,6 +2331,24 @@
                           },
                           "aura_cover": {
                             "type": "boolean"
+                          },
+                          "hallowed": {
+                            "type": "object",
+                            "properties": {
+                              "attack": {
+                                "type": "string"
+                              },
+                              "bonus": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "attack",
+                              "bonus"
+                            ],
+                            "additionalProperties": false
                           }
                         }
                       },
@@ -3307,6 +3328,24 @@
                               },
                               "aura_cover": {
                                 "type": "boolean"
+                              },
+                              "hallowed": {
+                                "type": "object",
+                                "properties": {
+                                  "attack": {
+                                    "type": "string"
+                                  },
+                                  "bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "attack",
+                                  "bonus"
+                                ],
+                                "additionalProperties": false
                               }
                             }
                           }
@@ -3962,6 +4001,20 @@
                       "minimum": 0,
                       "maximum": 9007199254740991
                     }
+                  },
+                  "uses_owed": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "prayed_for": {
+                    "type": "boolean"
                   },
                   "choices": {
                     "default": {},
@@ -5614,6 +5667,9 @@
                     "mastery": {
                       "type": "boolean"
                     },
+                    "radiant": {
+                      "type": "boolean"
+                    },
                     "granted": {
                       "type": "boolean"
                     },
@@ -6882,6 +6938,24 @@
                   },
                   "aura_cover": {
                     "type": "boolean"
+                  },
+                  "hallowed": {
+                    "type": "object",
+                    "properties": {
+                      "attack": {
+                        "type": "string"
+                      },
+                      "bonus": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "attack",
+                      "bonus"
+                    ],
+                    "additionalProperties": false
                   }
                 }
               }
@@ -6987,6 +7061,9 @@
               "type": "boolean"
             },
             "mastery": {
+              "type": "boolean"
+            },
+            "radiant": {
               "type": "boolean"
             },
             "granted": {
@@ -8245,6 +8322,11 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 9007199254740991
+            },
+            "long_rests": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
             }
           },
           "required": [
@@ -8423,6 +8505,18 @@
           "required": [
             "type",
             "spell"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "prayed_for"
+            }
+          },
+          "required": [
+            "type"
           ]
         },
         {

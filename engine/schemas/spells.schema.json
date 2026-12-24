@@ -938,6 +938,24 @@
               "aura_cover": {
                 "type": "boolean"
               },
+              "hallowed": {
+                "type": "object",
+                "properties": {
+                  "attack": {
+                    "type": "string"
+                  },
+                  "bonus": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "attack",
+                  "bonus"
+                ],
+                "additionalProperties": false
+              },
               "on": {
                 "default": "target",
                 "type": "string",
@@ -1092,6 +1110,26 @@
         },
         "picks": {
           "type": "boolean"
+        },
+        "sheds": {
+          "type": "object",
+          "properties": {
+            "bright": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "dim": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "bright",
+            "dim"
+          ],
+          "additionalProperties": false
         },
         "clears_fog": {
           "type": "boolean"
@@ -2101,6 +2139,24 @@
                         },
                         "aura_cover": {
                           "type": "boolean"
+                        },
+                        "hallowed": {
+                          "type": "object",
+                          "properties": {
+                            "attack": {
+                              "type": "string"
+                            },
+                            "bonus": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "attack",
+                            "bonus"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "additionalProperties": false

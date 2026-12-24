@@ -342,6 +342,8 @@ export const FEATURE_RULES = [
   // Sear Undead, and the Temporary Hit Points of Improved Blessed Strikes (Cleric, P22).
   "sear_undead",
   "sustaining_cantrips",
+  // Lay On Hands ends more conditions (P22).
+  "restoring_touch",
 ] as const;
 export type FeatureRule = (typeof FEATURE_RULES)[number];
 
@@ -556,6 +558,8 @@ export const FeatureActionSchema = z.strictObject({
        * turns, except that the first can't end it. The user has to see the target.
        */
       curse: z.boolean().optional(),
+      /** While it lasts, only one of moving, an action or a Bonus Action a turn (Abjure Foes; P22). */
+      dazes: z.boolean().optional(),
       /** The conditions last until the start of the target's next turn (Knotted Cord; our addition). */
       until_its_turn: z.boolean().optional(),
     })
@@ -581,6 +585,14 @@ export const FeatureActionSchema = z.strictObject({
   area: z.lazy(() => SpellAreaSchema).optional(),
   /** It affects several creatures at once (`targets`), of these creature types if any. */
   many: z.boolean().default(false),
+  /** With `many`: at most this ability's modifier of them, and at least one (Abjure Foes; P22). */
+  most: z.enum(ABILITIES).optional(),
+  /** With `many`: its user must see them (Abjure Foes; P22). */
+  sees: z.boolean().optional(),
+  /** It goes on one held Melee weapon as the Attack action begins (Sacred Weapon; P22). */
+  hallows: z.boolean().optional(),
+  /** A spell slot of this level brings back the use it spends (Holy Nimbus; P22). */
+  slot_restores: z.int().min(1).max(9).optional(),
   creature_types: z.array(z.string()).default([]),
   /** Conditions it ends on the target (Lay On Hands: Poisoned). */
   removes: z.array(z.string()).default([]),
@@ -753,6 +765,11 @@ export const ResourceSchema = z.strictObject({
       list: z.string().optional(),
       max_level: z.int().min(0).max(9).default(9),
       magic_action: z.boolean().optional(),
+      /**
+       * It can be Wish instead, for any spell of up to this level; then it takes this many Long
+       * Rests before its use comes back (Greater Divine Intervention).
+       */
+      wish: z.strictObject({ max_level: z.int().min(1).max(8), long_rests: Dice }).optional(),
     })
     .optional(),
 });
@@ -1357,6 +1374,11 @@ export const ModifierSchema = z.object({
   revives: z.int().min(1).optional(),
   /** The Aura of Protection of whoever has this gives Half Cover (Smite of Protection). */
   aura_cover: z.boolean().optional(),
+  /**
+   * This attack line gets a bonus on its attack rolls alone, and its hits can deal Radiant damage
+   * instead of the weapon's own type (Sacred Weapon). It sheds light.
+   */
+  hallowed: z.strictObject({ attack: z.string(), bonus: z.int() }).optional(),
 });
 export type Modifier = z.infer<typeof ModifierSchema>;
 
@@ -1547,6 +1569,8 @@ export const SpellMechanicsSchema = z
       .optional(),
     /** Its caster picks up to `targets` creatures in its area (Mass Cure Wounds). */
     picks: z.boolean().optional(),
+    /** The creature it is on sheds this light, in feet (Shining Smite). */
+    sheds: z.strictObject({ bright: z.int().min(0), dim: z.int().min(0) }).optional(),
     /** Clears fog out of its area (Create or Destroy Water). */
     clears_fog: z.boolean().optional(),
     /** Its targets get the benefits of a Short Rest too, once a day (Prayer of Healing). */

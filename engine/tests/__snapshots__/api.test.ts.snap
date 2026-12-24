@@ -251,6 +251,7 @@ exports[`public API > srd-rules-engine 1`] = `
   "validateBuild",
   "validateReferences",
   "validateState",
+  "zoneArea",
   "zoneSquares",
 ]
 `;
@@ -517,6 +518,7 @@ exports[`public API > srd-rules-engine/node 1`] = `
   "validateBuild",
   "validateReferences",
   "validateState",
+  "zoneArea",
   "zoneSquares",
 ]
 `;

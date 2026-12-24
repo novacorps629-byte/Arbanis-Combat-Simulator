@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyOption, createFight, isOver, legalOptions, observe, RefusedOption, restoreFight, whoDecides, whyNot } from '../../src/rules/fight.js';
-import { attack, changed, content, endTurn, fight, frozen, onTurnOf, play, simple, strike, withDice } from './arena.js';
+import { attack, calmly, changed, content, endTurn, fight, frozen, onTurnOf, play, simple, strike, withDice } from './arena.js';
 import { catalog as trialCatalog, PARTY } from '../engine-trial/fight.js';
 
 const only = (events, type) => events.filter((event) => event.type === type);
@@ -292,7 +292,7 @@ test('a turn has one action, one move that can be split, and gives them back nex
   state = strike(withDice(state, [20, 2]), 'Scimitar', 'berserker').state;
   assert.ok(!legalOptions(state).some((o) => o.kind === 'attack' || o.id === 'action:dash'));
   assert.equal(Math.max(...legalOptions(state).filter((o) => o.to).map((o) => o.feet)), 20);
-  state = applyOption(state, move('D3')).state;
+  state = calmly(state, move('D3')).state;
   state = endTurn(endTurn(state).state).state;
   assert.equal(whoDecides(state), 'bandit');
   assert.ok(legalOptions(state).some((o) => o.id === 'action:dash'));
@@ -451,22 +451,27 @@ test('every listed option can be taken, never changes the state it came from, an
         const { events } = result;
         for (const e of events) {
           assert.notEqual(e.type, 'unexplained-dice', JSON.stringify([option, events]));
-          if (e.type === 'move' && e.who === option.who && option.feet) assert.equal(e.feet, option.feet);
           if (e.mods && e.dice?.length) {
             assert.equal(e.mods.reduce((sum, m) => sum + m.value, e.d20), e.total, JSON.stringify(e));
             assert.ok(!e.mods.some((m) => m.source === 'other effects'), JSON.stringify(e));
           }
         }
+        if (option.to) {
+          // However often it stops to ask, a move goes all the way if nobody reacts.
+          const moves = only(calmly(state, option).events, 'move').filter((e) => e.who === option.who);
+          assert.equal(moves.reduce((sum, e) => sum + e.feet, 0), option.feet);
+          assert.equal(moves.at(-1).to, option.to);
+        }
         return result;
       });
       // Attacks and spells first, then a walk about.
-      const good = results.filter((r, i) => r && ['attack', 'spell', 'ability', 'feature', 'choice'].includes(options[i].kind));
+      const good = results.filter((r, i) => r && ['attack', 'spell', 'ability', 'feature', 'choice', 'reaction'].includes(options[i].kind));
       const pool = good.length ? good : results.filter(Boolean);
       state = pool[pick++ % pool.length].state;
     }
   }
   assert.ok(taken > 1000, `${taken} options taken`);
-  for (const kind of ['attack', 'action', 'move', 'spell', 'feature', 'end-turn']) assert.ok(kinds.has(kind), kind);
+  for (const kind of ['attack', 'action', 'move', 'spell', 'feature', 'reaction', 'end-turn']) assert.ok(kinds.has(kind), kind);
 });
 
 // --- what a side can know -------------------------------------------------------------------------------------

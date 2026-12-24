@@ -15,7 +15,7 @@ export function answerFor(scene, options, ahead = false) {
   if (ways.every(({ to }) => to)) return stepAside(scene, ways) ?? no;
   const own = martialAnswer(scene, ways);
   if (own !== undefined) return own ?? no;
-  const chosen = asked ? afterRoll(scene, asked, ways, ahead) : strikeBack(scene, ways);
+  const chosen = asked ? afterRoll(scene, asked, ways, no, ahead) : strikeBack(scene, ways);
   return chosen ?? no;
 }
 
@@ -63,8 +63,9 @@ const hitOf = ({ power }) => power / 0.6 / (power >= 7 ? 2 : 1);
  * well the first roll hit makes no difference to the second. What counts is how likely the new
  * one misses, and how much the hit would hurt. So a scratch is let through, and a hit that drops a
  * friend, or takes it below half, is not.
+ * @returns {{ gain: number, cost: number }} it is worth it when the gain is more than the cost
  */
-function mattersEnough(scene, roller, aimed, ahead) {
+function weighCharge(scene, roller, aimed, ahead) {
   const { profile } = scene;
   const misses = 1 - hitChance(roller.hit, aimed.ac);
   const damage = hitOf(roller);
@@ -74,12 +75,12 @@ function mattersEnough(scene, roller, aimed, ahead) {
   // Nobody is quite indifferent: a friend who falls is a loss to a killer too.
   const care = 0.5 + 0.5 * ((profile.priorities.protect + profile.priorities.heal) / 6) * (0.5 + profile.teamwork);
   const lost = shareLost(damage, Math.max(1, aimed.left), aimed.max) * worth({ power: Math.max(aimed.power, 4) }) * care;
-  if (!ahead || !aimed.space) return misses * lost > cost;
+  if (!ahead || !aimed.space) return { gain: misses * lost, cost };
   const letIt = playFrom(scene, ({ hurt, dice }) => hurt(aimed.id, dice.about(damage)));
   const stopped = playFrom(scene, ({ hurt, dice }) => {
     if (dice.d20() > 20 * misses) hurt(aimed.id, dice.about(damage));
   });
-  return stopped - letIt > cost;
+  return { gain: stopped - letIt, cost };
 }
 
 /**
@@ -96,7 +97,7 @@ function holdStill(scene, target, byFate) {
   return gain - 1.5 * price(scene, { limited: true }) + (byFate ? 0.5 : 0);
 }
 
-function afterRoll(scene, { kind, by, target, total, amount, die, moment, feature, level }, ways, ahead) {
+function afterRoll(scene, { kind, by, target, total, amount, die, moment, feature, level }, ways, no, ahead) {
   const { me, foes, friends, profile } = scene;
   const [yes] = ways;
   const find = (id) => [...foes, ...friends].find((x) => x.id === id);
@@ -125,7 +126,16 @@ function afterRoll(scene, { kind, by, target, total, amount, die, moment, featur
       return total - swing < aimed.ac ? yes : null;
     }
     if (aimed?.friend && roller && !roller.friend && moment?.startsWith('attack')) {
-      return mattersEnough(scene, roller, aimed, ahead) ? yes : null;
+      const { gain, cost } = weighCharge(scene, roller, aimed, ahead);
+      const uses = gain > cost;
+      // Kept for the log, as for a choice on its own turn.
+      const thinking = {
+        chosen: uses ? `React to ${roller.name}'s attack on ${aimed.name}` : `Let ${roller.name}'s attack on ${aimed.name} through`,
+        score: Math.round((uses ? gain : cost) * 100) / 100,
+        why: `stopping it is worth ${gain.toFixed(1)}, and what it takes is worth ${cost.toFixed(1)}`,
+        next: [],
+      };
+      return { ...(uses ? yes : no), thinking };
     }
     return yes;
   }

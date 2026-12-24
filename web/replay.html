@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fight replay</title>
+<meta name="claude:search" content="A replay of Dungeons and Dragons fights on a battle map. Step through each turn, see what happened and why the computer chose it, and mark a turn with what should have happened. A white page with the grid map on top, blue and red tokens, and the log beside it.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1217);--ink:light-dark(#10131a,#e9ecf1);--soft:light-dark(#565d69,#a4acb8);--line:light-dark(#d4d8df,#2e3541);--panel:light-dark(#f3f5f8,#181d25);--grid:light-dark(#c5cad3,#343c49);--rough:light-dark(#8b7a55,#a8966c);--ground:light-dark(#fbfbfa,#141922);--ours:light-dark(#0b4f8a,#5aa9ea);--theirs:light-dark(#b3121d,#f2727a);--on:light-dark(#fff,#0f1217);--good:light-dark(#17703c,#63c98b);--mark:light-dark(#ffd84a,#e8bd2a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:clip}
+main{max-width:1280px;margin:auto;padding:16px max(16px,2vw) 48px}
+h1{font-size:28px;line-height:1.1;margin:0}h2{font-size:18px;margin:0 0 6px}p{margin:0}
+.soft{color:var(--soft);font-size:15px}
+.top{display:grid;gap:10px;margin-bottom:14px}
+button,select,textarea{font:inherit;color:inherit}
+button,select{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:6px 14px;cursor:pointer}
+button:hover{border-color:var(--ink)}button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--ours);outline-offset:2px}
+button.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.fights{display:flex;flex-wrap:wrap;gap:8px}
+.fights button{text-align:start}.fights [aria-pressed=true]{background:var(--ours);border-color:var(--ours);color:var(--on)}
+.play{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:20px;align-items:start}
+.board{overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--ground)}
+.board svg{display:block;width:100%;height:auto}
+.steer{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:10px 0 4px}
+.steer button{padding:6px 2px;font-size:15px}
+input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--ours)}
+.now{background:var(--panel);border-radius:8px;padding:14px 16px;margin-bottom:14px}
+.now ul{margin:6px 0 0;padding-left:18px}.now li{margin:3px 0;overflow-wrap:anywhere}
+.why{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.next{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;margin:8px 0 0;font-size:15px}
+.next dt{overflow-wrap:anywhere}.next dd{margin:0;color:var(--soft);text-align:end}
+.form{display:grid;gap:8px;margin-top:12px}
+textarea{width:100%;min-height:84px;font-size:16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.who{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.who li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;padding:7px 0;border-bottom:1px solid var(--line)}
+.who .bar{grid-column:1/-1;height:6px;border-radius:3px;background:var(--line);overflow:hidden}.who .bar i{display:block;height:100%}
+.who small{grid-column:1/-1;color:var(--soft);font-size:14px}.who .out{opacity:.55}
+section{margin-top:26px}
+.marks{padding:0;list-style:none;display:grid;gap:8px;margin:10px 0}
+.marks li{border:1px solid var(--line);border-left:8px solid var(--mark);border-radius:8px;padding:10px 12px;display:grid;gap:6px;overflow-wrap:anywhere}
+.log h3{font-size:16px;margin:16px 0 4px}
+.log button{display:block;width:100%;text-align:start;border:0;border-radius:6px;padding:8px 10px;min-height:0;background:none;overflow-wrap:anywhere}
+.log button:hover{background:var(--panel)}.log [aria-current]{background:var(--panel);box-shadow:inset 0 0 0 2px var(--ours)}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+footer{margin-top:32px;color:var(--soft);font-size:14px}a{color:var(--ours)}
+@media(max-width:860px){.play{grid-template-columns:minmax(0,1fr)}h1{font-size:24px}}
+@media(max-width:480px){.steer button{font-size:14px}.fights button{flex:1 1 40%}}
+</style>
+</head>
+<body>
+<main>
+<div class="top">
+  <h1 id="title">Fight replay</h1>
+  <div class="fights" id="fights" role="group" aria-label="Fights"></div>
+  <p id="about" class="soft"></p>
+</div>
+<div class="play">
+  <div>
+    <div class="board" id="board"></div>
+    <div class="steer">
+      <button id="turn-back" title="Shift and left arrow">Previous turn</button>
+      <button id="step-back" title="Left arrow">Back</button>
+      <button id="run" class="main">Play</button>
+      <button id="step-on" title="Right arrow">Next</button>
+      <button id="turn-on" title="Shift and right arrow">Next turn</button>
+    </div>
+    <input type="range" id="slider" min="0" value="0" aria-label="Step of the fight">
+    <p id="where"></p>
+    <p class="soft">Blue is the party and red the enemies. The green ring is Hit Points left. A yellow ring marks whose turn it is, and a yellow dot someone with a condition. ½ and ¾ are cover, +5 is raised ground, and small peaks are Difficult Terrain. A dashed arrow is a miss.</p>
+  </div>
+  <div>
+    <div class="now">
+      <h2 id="what"></h2>
+      <ul id="said"></ul>
+      <div class="why" id="why"></div>
+      <div class="form">
+        <button id="mark" class="main">Mark this turn</button>
+        <form id="form" hidden class="form">
+          <label for="about-what">What was wrong?</label>
+          <select id="about-what"></select>
+          <label for="says">What should have happened?</label>
+          <textarea id="says"></textarea>
+          <div class="row"><button class="main" id="save">Save the mark</button><button type="button" id="cancel">Cancel</button></div>
+        </form>
+      </div>
+    </div>
+    <ul class="who" id="who"></ul>
+  </div>
+</div>
+<section>
+  <h2>Your marks</h2>
+  <p class="soft" id="no-marks">None yet. When a turn was played badly, press "Mark this turn" and write what should have happened.</p>
+  <ul class="marks" id="marks"></ul>
+  <div class="row"><button id="copy" class="main" hidden>Copy my marks</button><span id="copied" role="status" class="soft"></span></div>
+  <textarea id="text" readonly hidden aria-label="Your marks as text"></textarea>
+</section>
+<section>
+  <details class="log" id="log-box"><summary>The whole log</summary><div id="log"></div></details>
+</section>
+<footer>
+  <p id="made"></p>
+  <p>Uses <a href="https://github.com/luigibrb/srd-rules-engine">srd-rules-engine</a> by Luigi Barba and contributors, MIT License. This work includes material from the <a href="https://www.dndbeyond.com/srd">System Reference Document 5.2.1</a> by Wizards of the Coast LLC, licensed under <a href="https://creativecommons.org/licenses/by/4.0/legalcode">CC BY 4.0</a>.</p>
+</footer>
+</main>
+<script type="application/json" id="data">"DATA"</script>
+<script>
+{
+/* FRAMES */
+
+const data = JSON.parse(document.getElementById('data').textContent);
+const $ = (id) => document.getElementById(id);
+const esc = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const SIZE = 40; // one square, in the drawing's own units
+const EDGE = 22; // room for the names of rows and columns
+
+// A day has several fights, and each is shown by itself.
+const shows = data.fights.flatMap((fight, i) => fight.parts.map((part) => ({
+  fight: i, ...part, about: fight.about, name: fight.name, side: fight.side, reference: fight.reference,
+  title: fight.parts.length > 1 ? `${fight.title}, part ${part.part}` : fight.title,
+})));
+
+// What someone has marked stays in this browser until it is copied.
+const store = {
+  key: `arbanis-marks-${data.id}`,
+  read() { try { return JSON.parse(localStorage.getItem(this.key)) ?? []; } catch { return []; } },
+  write(marks) { try { localStorage.setItem(this.key, JSON.stringify(marks)); } catch { /* It still works until the page is closed. */ } },
+};
+let marks = store.read();
+
+let show, steps, frames, now = 0, timer = null;
+const nameOf = (id) => show.events[0].creatures.find((c) => c.id === id)?.name ?? id;
+const isOurs = (c) => c.side === show.side;
+const possessive = (name) => (name.endsWith('s') ? `${name}'` : `${name}'s`);
+
+function open(i) {
+  stop();
+  show = shows[i];
+  steps = stepsOf(show.events);
+  frames = framesOf(show.events, steps);
+  now = 0;
+  $('title').textContent = show.name;
+  $('about').textContent = show.about;
+  $('fights').innerHTML = shows.map((s, n) => `<button aria-pressed="${n === i}" data-show="${n}">${esc(s.title)}</button>`).join('');
+  $('slider').max = steps.length - 1;
+  const { simulator, tactics, seed, fight, rules } = show.reference;
+  $('made').textContent = `Seed ${seed}, number ${fight}, the ${tactics} tactics${tactics === 'full' ? ', which look ahead' : ", which don't look ahead"}. Simulator ${simulator}. Rules versions: ${Object.entries(rules).map((x) => x.join(' ')).join(', ')}.`;
+  writeLog();
+  draw();
+}
+
+// --- the map ---------------------------------------------------------------------------------------
+
+const middleOf = ({ square, size = 1 }) => {
+  const { x, y } = placeOf(square);
+  return { x: (x + size / 2) * SIZE, y: (y + size / 2) * SIZE };
+};
+const box = (square, attributes) => {
+  const { x, y } = placeOf(square);
+  return `<rect x="${x * SIZE}" y="${y * SIZE}" width="${SIZE}" height="${SIZE}" ${attributes}/>`;
+};
+const COVER = { half: '½', 'three-quarters': '¾', total: '■' };
+
+/** What never changes during a fight. */
+function ground(map) {
+  const [w, h] = map.size;
+  const { wall = [], difficult = [], raised = {}, obscured = {}, cover = {}, water = [] } = map.squares ?? {};
+  let out = `<rect width="${w * SIZE}" height="${h * SIZE}" fill="var(--ground)"/>`;
+  if (map.picture) {
+    // The picture is drawn at its own size: so many of its pixels go in a square.
+    const { data: href, pixelsPerSquare: pixels, offset = [0, 0] } = map.picture;
+    out += `<image id="picture" href="${esc(href)}" data-pixels="${Number(pixels)}" x="${-offset[0] / pixels * SIZE}" y="${-offset[1] / pixels * SIZE}" width="${w * SIZE}" height="${h * SIZE}" preserveAspectRatio="none"/>`;
+  }
+  out += difficult.map((s) => box(s, 'fill="url(#rough)"')).join('');
+  out += water.map((s) => box(s, 'fill="var(--ours)" fill-opacity=".22"')).join('');
+  out += Object.entries(raised).map(([s, feet]) => box(s, `fill="var(--rough)" fill-opacity="${Math.min(.5, .14 + feet / 60)}"`)).join('');
+  out += Object.entries(obscured).map(([s, how]) => box(s, `fill="var(--soft)" fill-opacity="${how === 'heavy' ? .5 : .25}"`)).join('');
+  for (let x = 0; x <= w; x++) out += `<path d="M${x * SIZE} 0V${h * SIZE}" stroke="var(--grid)"/>`;
+  for (let y = 0; y <= h; y++) out += `<path d="M0 ${y * SIZE}H${w * SIZE}" stroke="var(--grid)"/>`;
+  out += wall.map((s) => box(s, 'fill="var(--ink)"')).join('');
+  const small = (s, text, dy) => { const { x, y } = placeOf(s); return `<text x="${(x + 1) * SIZE - 3}" y="${y * SIZE + dy}" text-anchor="end" font-size="10" fill="var(--soft)">${text}</text>`; };
+  out += Object.entries(cover).map(([s, how]) => small(s, COVER[how] ?? '', 10)).join('');
+  out += Object.entries(raised).map(([s, feet]) => small(s, `+${Number(feet)}`, SIZE - 3)).join('');
+  const line = ({ from, to }, attributes) => `<path d="M${from[0] * SIZE} ${from[1] * SIZE}L${to[0] * SIZE} ${to[1] * SIZE}" fill="none" stroke-linecap="round" ${attributes}/>`;
+  // A wall that can be seen past, such as a tree or a window, is thinner.
+  out += (map.walls ?? []).map((x) => line(x, x.blocks?.includes('sight') === false ? 'stroke="var(--rough)" stroke-width="3"' : 'stroke="var(--ink)" stroke-width="5"')).join('');
+  out += (map.doors ?? []).map((x) => line(x, `stroke="var(--good)" stroke-width="5"${x.state === 'open' ? ' stroke-dasharray="4 9"' : ''}`)).join('');
+  return out;
+}
+
+const shortName = (name) => {
+  const [, word, number] = /^(.*?)(?: (\d+))?$/.exec(name);
+  const initials = word.split(' ').length > 1 ? word.split(' ').map((w) => w[0]).join('').slice(0, 2) : word.slice(0, number ? 1 : 2);
+  return initials + (number ?? '');
+};
+
+function token(c, turn) {
+  const { x, y } = middleOf({ square: c.at, size: c.size });
+  const r = c.size * SIZE / 2 - 5;
+  const color = isOurs(c) ? 'var(--ours)' : 'var(--theirs)';
+  if (c.dead) return `<g opacity=".45"><title>${esc(c.name)}, dead</title><path d="M${x - 9} ${y - 9}l18 18m0 -18l-18 18" stroke="${color}" stroke-width="4" stroke-linecap="round"/></g>`;
+  const round = 2 * Math.PI * r;
+  const left = Math.max(0, c.hp / c.max);
+  const text = shortName(c.name);
+  return `<g>
+    <title>${esc(c.name)}, ${c.hp} of ${c.max} Hit Points${c.conditions.length ? `, ${esc(c.conditions.join(', '))}` : ''}</title>
+    ${turn ? `<circle cx="${x}" cy="${y}" r="${r + 4}" fill="var(--mark)"/>` : ''}
+    <circle cx="${x}" cy="${y}" r="${r}" fill="${c.hp ? color : 'var(--ground)'}" stroke="var(--line)" stroke-width="4"/>
+    <circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="var(--good)" stroke-width="4" stroke-dasharray="${round * left} ${round}" transform="rotate(-90 ${x} ${y})"/>
+    <text x="${x}" y="${y + 5}" text-anchor="middle" font-size="${c.size > 1 ? 18 : text.length > 2 ? 12 : 14}" font-weight="700" fill="${c.hp ? 'var(--on)' : color}">${esc(text)}</text>
+    ${c.up ? `<text x="${x}" y="${y - r + 1}" text-anchor="middle" font-size="10" font-weight="700" fill="var(--ink)">↑${c.up}</text>` : ''}
+    ${c.conditions.length && c.hp ? `<circle cx="${x + r * .75}" cy="${y - r * .75}" r="6" fill="var(--mark)" stroke="var(--ink)"/>` : ''}
+  </g>`;
+}
+
+function overlay(drawn) {
+  const numbers = new Map(); // several on one creature are told one above the other
+  return drawn.map((d) => {
+    if (d.kind === 'move') {
+      const way = d.squares.map((square) => middleOf({ square, size: d.size })).map(({ x, y }) => `${x},${y}`).join(' ');
+      return `<polyline points="${way}" fill="none" stroke="var(--ink)" stroke-width="3" stroke-dasharray="${d.forced ? '2 6' : '7 5'}" stroke-linecap="round" opacity=".75"/>`;
+    }
+    if (d.kind === 'aim') {
+      const [a, b] = [middleOf(d.from), middleOf(d.to)];
+      const far = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      const cut = Math.min(far / 2, 17);
+      const end = { x: b.x - (b.x - a.x) / far * cut, y: b.y - (b.y - a.y) / far * cut };
+      return `<line x1="${a.x}" y1="${a.y}" x2="${end.x}" y2="${end.y}" stroke="var(--ink)" stroke-width="${d.hit ? 3.5 : 2}"${d.hit ? '' : ' stroke-dasharray="3 5"'} marker-end="url(#tip)"/>`;
+    }
+    const { x, y } = middleOf(d);
+    const above = numbers.get(d.who) ?? 0;
+    numbers.set(d.who, above + 1);
+    return `<text x="${x}" y="${y - 20 - above * 17 < 14 ? y + 34 + above * 17 : y - 20 - above * 17}" text-anchor="middle" font-size="19" font-weight="800" fill="var(--${d.change < 0 ? 'theirs' : 'good'})" stroke="var(--bg)" stroke-width="4" paint-order="stroke">${d.change > 0 ? '+' : '−'}${Math.abs(d.change)}</text>`;
+  }).join('');
+}
+
+let drawnFor = null;
+function drawMap({ frame, drawn }) {
+  const map = data.maps[show.map];
+  const [w, h] = map.size;
+  // The ground is only made once for each fight, because its picture can be large.
+  if (drawnFor !== show) {
+    drawnFor = show;
+    const names = [...Array(w).keys()].map((x) => `<text x="${(x + .5) * SIZE}" y="-7" text-anchor="middle">${columnName(x)}</text>`).join('')
+      + [...Array(h).keys()].map((y) => `<text x="-6" y="${(y + .5) * SIZE + 4}" text-anchor="end">${y + 1}</text>`).join('');
+    // On a small screen a large map keeps squares big enough to read, and scrolls.
+    $('board').innerHTML = `<svg viewBox="${-EDGE} ${-EDGE} ${w * SIZE + EDGE + 4} ${h * SIZE + EDGE + 4}" style="min-width:${w * 21}px" role="img" aria-label="The map">
+      <defs><pattern id="rough" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M2 7l3 -4l3 4" fill="none" stroke="var(--rough)" stroke-opacity=".55"/></pattern>
+      <marker id="tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--ink)"/></marker>
+      <clipPath id="edge"><rect width="${w * SIZE}" height="${h * SIZE}"/></clipPath></defs>
+      <g font-size="12" fill="var(--soft)">${names}</g><g clip-path="url(#edge)">${ground(map)}</g><g id="live"></g></svg>`;
+    if (map.picture) {
+      const picture = new Image();
+      picture.onload = () => {
+        const shown = $('picture');
+        shown?.setAttribute('width', picture.naturalWidth / shown.dataset.pixels * SIZE);
+        shown?.setAttribute('height', picture.naturalHeight / shown.dataset.pixels * SIZE);
+      };
+      picture.src = map.picture.data;
+    }
+  }
+  const creatures = Object.values(frame.creatures).filter((c) => !c.gone);
+  // Whoever is down lies under whoever stands.
+  creatures.sort((a, b) => Number(!a.dead) - Number(!b.dead) || Number(a.hp > 0) - Number(b.hp > 0));
+  const areas = Object.values(frame.zones).map((zone) => {
+    const color = frame.creatures[zone.by] && !isOurs(frame.creatures[zone.by]) ? 'var(--theirs)' : 'var(--ours)';
+    const inside = zone.squares.filter((s) => { const { x, y } = placeOf(s); return x < w && y < h; });
+    if (!inside.length) return '';
+    const { x, y } = placeOf(inside[0]);
+    return inside.map((s) => box(s, `fill="${color}" fill-opacity=".2"`)).join('') + `<text x="${x * SIZE + 3}" y="${y * SIZE + 13}" font-size="12" font-weight="700" fill="${color}" stroke="var(--bg)" stroke-width="3" paint-order="stroke">${esc(zone.label)}</text>`;
+  }).join('');
+  $('live').innerHTML = areas + creatures.map((c) => token(c, c.id === frame.turn)).join('') + overlay(drawn);
+}
+
+// --- beside the map ----------------------------------------------------------------------------------
+
+const REASONS = [
+  [/^after looking ahead: (.*)$/, (plan) => `It played its best turns forward and this one came out best. The plan: ${plan}.`],
+  [/^from here$/, () => 'This was the best thing to do from this square.'],
+  [/^for (.*) at (.*)$/, (what, whom) => `It moves to a better square for ${what} at ${whom}.`],
+  [/^despite the danger$/, () => 'The square is better, even with the attacks it may take on the way.'],
+  [/^for a better place$/, () => 'The square is better or safer.'],
+];
+const reasonFor = (why) => {
+  for (const [pattern, say] of REASONS) {
+    const found = pattern.exec(why);
+    if (found) return say(...found.slice(1));
+  }
+  return `${why[0].toUpperCase()}${why.slice(1)}.`;
+};
+
+function drawWhy(step) {
+  const { decision } = step;
+  if (!decision) {
+    $('why').innerHTML = `<p class="soft">${now === 0 ? 'Press Next to start.' : 'This happens by itself, so there was nothing to choose.'}</p>`;
+    return;
+  }
+  const next = decision.next.map(({ label, score }) => `<dt>${esc(label)}</dt><dd>${(decision.score - score).toFixed(1)} worse</dd>`).join('');
+  $('why').innerHTML = `<h2>Why ${esc(nameOf(decision.who))} did this</h2><p><b>${esc(decision.chosen)}</b></p><p>${esc(reasonFor(decision.why))}</p>${
+    next ? `<p class="soft" style="margin-top:8px">The next best, on the computer's own scale:</p><dl class="next">${next}</dl>` : ''}`;
+}
+
+function draw() {
+  const step = steps[now];
+  const { frame, drawn } = frames[now];
+  drawMap(frames[now], drawn);
+  $('slider').value = now;
+  const events = show.events.slice(step.from, step.to);
+  const start = now === 0;
+  $('what').textContent = start ? 'Before the fight' : `Round ${step.round}, ${possessive(nameOf(step.turn))} turn`;
+  $('where').textContent = `Step ${now + 1} of ${steps.length}${frame.over ? `. ${frame.over.winner ? `The ${frame.over.winner} won` : 'A draw'}.` : ''}`;
+  const said = events.filter(({ say }) => say).map(({ say }) => say);
+  if (start) {
+    said.unshift(...(show.before ?? []).map((text) => `Short Rest: ${text}`));
+    const order = events.find(({ type }) => type === 'order');
+    if (order) said.push(`Order: ${order.order.map(nameOf).join(', ')}`);
+  } else if (step.starts) said.unshift(`${possessive(nameOf(step.turn))} turn starts`);
+  $('said').innerHTML = said.map((text) => `<li>${esc(text)}</li>`).join('') || '<li>Nothing else happened.</li>';
+  drawWhy(step);
+  $('who').innerHTML = Object.values(frame.creatures).map((c) => {
+    const state = c.gone ? 'left the map' : c.dead ? 'dead' : c.hp === 0 ? (c.stable ? 'down, Stable' : 'down') : '';
+    const more = [
+      state, ...c.conditions.filter((x) => !(c.hp === 0 && ['Unconscious', 'Prone'].includes(x))), ...c.effects,
+      c.concentration && `concentrating on ${c.concentration}`, c.temporary && `${c.temporary} Temporary HP`,
+      isOurs(c) && c.hp > 0 && Object.values(c.has).filter(({ name }) => !/Hit Dice|Healer/.test(name)).map(({ name, left, max }) => `${name} ${left}/${max}`).join(', '),
+    ].filter(Boolean).join(' · ');
+    return `<li class="${c.dead || c.gone ? 'out' : ''}"><span style="color:var(--${isOurs(c) ? 'ours' : 'theirs'})"><b>${esc(c.name)}</b></span><span>${c.hp}/${c.max} HP, AC ${c.ac}</span>
+      <span class="bar"><i style="width:${100 * c.hp / c.max}%;background:var(--${isOurs(c) ? 'ours' : 'theirs'})"></i></span>${more ? `<small>${esc(more)}</small>` : ''}</li>`;
+  }).join('');
+  $('step-back').disabled = $('turn-back').disabled = now === 0;
+  $('step-on').disabled = $('turn-on').disabled = now === steps.length - 1;
+  $('mark').hidden = start || !$('form').hidden;
+  for (const old of $('log').querySelectorAll('[aria-current]')) old.removeAttribute('aria-current');
+  $('log').querySelector(`[data-step="${turnStart(now)}"]`)?.setAttribute('aria-current', 'true');
+}
+
+function writeLog() {
+  let round = 0;
+  $('log').innerHTML = steps.map((step, i) => {
+    if (!step.starts) return '';
+    let end = i + 1;
+    while (end < steps.length && !steps[end].starts) end++;
+    const said = show.events.slice(step.from, steps[end - 1].to).filter(({ say }) => say).map(({ say }) => say).join('; ').replaceAll('; (', ' (');
+    const head = step.round === round ? '' : `<h3>Round ${round = step.round}</h3>`;
+    return `${head}<button data-step="${i}"><b>${esc(nameOf(step.turn))}:</b> ${esc(said || 'nothing')}.</button>`;
+  }).join('');
+}
+
+// --- going through it ----------------------------------------------------------------------------------
+
+const turnStart = (i) => { while (i > 0 && !steps[i].starts) i--; return i; };
+function go(to) {
+  to = Math.max(0, Math.min(steps.length - 1, to));
+  if (to === now) return;
+  now = to;
+  closeForm();
+  draw();
+}
+const nextTurn = () => { const to = steps.findIndex((s, i) => i > now && s.starts); go(to < 0 ? steps.length - 1 : to); };
+const lastTurn = () => { const from = turnStart(now); go(from < now ? from : turnStart(now - 1)); };
+function stop() { clearInterval(timer); timer = null; $('run').textContent = 'Play'; }
+function run() {
+  if (timer) return stop();
+  if (now === steps.length - 1) go(0);
+  $('run').textContent = 'Pause';
+  timer = setInterval(() => { if (now === steps.length - 1) stop(); else go(now + 1); }, 1800);
+}
+$('step-on').onclick = () => { stop(); go(now + 1); };
+$('step-back').onclick = () => { stop(); go(now - 1); };
+$('turn-on').onclick = () => { stop(); nextTurn(); };
+$('turn-back').onclick = () => { stop(); lastTurn(); };
+$('run').onclick = run;
+$('slider').oninput = (e) => { stop(); go(Number(e.target.value)); };
+$('fights').onclick = (e) => { const to = e.target.closest('[data-show]')?.dataset.show; if (to) { closeForm(); open(Number(to)); } };
+$('log').onclick = (e) => { const to = e.target.closest('[data-step]')?.dataset.step; if (to) { stop(); go(Number(to)); $('board').scrollIntoView({ block: 'nearest' }); } };
+addEventListener('keydown', (e) => {
+  if (/^(TEXTAREA|SELECT|INPUT)$/.test(e.target.tagName) || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+  e.preventDefault();
+  stop();
+  if (e.shiftKey) (e.key === 'ArrowRight' ? nextTurn : lastTurn)();
+  else go(now + (e.key === 'ArrowRight' ? 1 : -1));
+});
+
+// --- marks ------------------------------------------------------------------------------------------------
+
+function closeForm() { $('form').hidden = true; $('mark').hidden = now === 0; $('says').value = ''; }
+$('mark').onclick = () => {
+  stop();
+  const step = steps[now];
+  const start = show.events[steps[turnStart(now)].from];
+  const base = { show: shows.indexOf(show), fight: show.fight, part: show.part, turn: start.n, round: step.round, step: now };
+  const choices = [{ ...base, who: step.turn, label: `The whole of ${possessive(nameOf(step.turn))} turn` }];
+  if (step.decision) choices.push({ ...base, who: step.decision.who, event: step.decision.n, label: `Only this choice of ${nameOf(step.decision.who)}: ${step.decision.chosen}` });
+  $('about-what').innerHTML = choices.map((c, i) => `<option value="${i}">${esc(c.label)}</option>`).join('');
+  // A Reaction in someone else's turn is what is wrong, not that turn.
+  $('about-what').value = choices.length > 1 && choices[1].who !== step.turn ? 1 : 0;
+  $('form').choices = choices;
+  $('form').hidden = false;
+  $('mark').hidden = true;
+  $('says').focus();
+};
+$('cancel').onclick = closeForm;
+$('form').onsubmit = (e) => {
+  e.preventDefault();
+  const says = $('says').value.trim();
+  if (!says) return $('says').focus();
+  marks.push({ ...$('form').choices[$('about-what').value], says });
+  store.write(marks);
+  closeForm();
+  drawMarks();
+};
+
+/** The marks to paste: words for people, and one line that "sim marks" reads. */
+function textOfMarks() {
+  const used = [...new Set(marks.map(({ fight }) => fight))];
+  const told = marks.map((m, i) => `${i + 1}. ${data.fights[m.fight].name}, number ${data.fights[m.fight].reference.fight}, round ${m.round}. ${m.label}. Should have: ${m.says}`);
+  const line = { fights: used.map((i) => data.fights[i].reference), marks: marks.map(({ fight, part, turn, event, who, round, says }) => ({ fight: used.indexOf(fight), part, turn, event, who, round, says })) };
+  return `Marks from the replay page\n${told.join('\n')}\n\narbanis-marks:${JSON.stringify(line)}\n`;
+}
+function drawMarks() {
+  $('no-marks').hidden = marks.length > 0;
+  $('copy').hidden = marks.length === 0;
+  $('text').hidden = true;
+  $('copied').textContent = '';
+  $('marks').innerHTML = marks.map((m, i) => `<li><span class="soft">${esc(shows[m.show].title)}, round ${m.round}. ${esc(m.label)}</span><span>${esc(m.says)}</span>
+    <span class="row"><button data-see="${i}">Show it</button><button data-drop="${i}">Remove</button></span></li>`).join('');
+}
+$('marks').onclick = (e) => {
+  const { see, drop } = e.target.dataset;
+  if (see !== undefined) { open(marks[see].show); go(marks[see].step); $('title').scrollIntoView(); }
+  if (drop !== undefined) { marks.splice(drop, 1); store.write(marks); drawMarks(); }
+};
+$('copy').onclick = async () => {
+  const text = textOfMarks();
+  $('text').value = text;
+  try {
+    await navigator.clipboard.writeText(text);
+    $('copied').textContent = 'Copied. Paste it into the chat.';
+  } catch {
+    // Not every browser lets a page copy, so the text can be copied by hand.
+    $('text').hidden = false;
+    $('text').select();
+    $('copied').textContent = 'Copy the text below and paste it into the chat.';
+  }
+};
+
+drawMarks();
+open(0);
+}
+</script>
+</body>
+</html>

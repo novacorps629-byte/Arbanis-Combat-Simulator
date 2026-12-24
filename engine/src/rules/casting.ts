@@ -105,6 +105,8 @@ export interface CastOptions {
   saveModesFor?: (target: number) => readonly ModeReason[];
   /** Targets (by index) that succeed on the save without a roll, and why (Sleep: Trance). */
   succeed?: ReadonlyMap<number, string>;
+  /** More damage when an attack roll hits `targets[target]` (Hunter's Mark; our addition). */
+  extraOnHit?: (target: number) => readonly DamagePart[];
   /** Targets (by index) that don't resist: no save, as if it failed (Levitate; our addition). */
   willing?: ReadonlySet<number>;
   /** Whether a duplicate of `targets[target]` takes the hit instead (Mirror Image; ours). */
@@ -265,6 +267,7 @@ export function castSpell(
     condition,
     saveModesFor,
     succeed,
+    extraOnHit,
     willing,
     decoyFor,
     leapFrom,
@@ -594,9 +597,10 @@ export function castSpell(
       const names = { attacker: caster.name, target: target.name, attack: spell.name };
       const result = { ...names, attack_bonus: bonus, target_ac: target.armor_class, ...attack };
       rng.note?.({ kind: "attack", by: caster.id, target: target.id, dice, result });
+      const more_on_hit = hit ? (extraOnHit?.(index) ?? []) : [];
       const rolled =
-        (hit || (!decoy && (potent || m.half_on_miss))) && parts.length
-          ? rollDamage(partsFor(beam === 0), {
+        (hit || (!decoy && (potent || m.half_on_miss))) && (parts.length || more_on_hit.length)
+          ? rollDamage([...partsFor(beam === 0), ...more_on_hit], {
               critical: critical_hit,
               rng,
               ...(m.bursts ? { bursts: Math.max(0, modifier) } : {}),

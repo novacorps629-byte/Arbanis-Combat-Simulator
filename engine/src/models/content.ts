@@ -626,6 +626,8 @@ export const FeatureActionSchema = z.strictObject({
    * addition). Once a round, so also `once_per_turn`.
    */
   marks_fate: z.boolean().optional(),
+  /** Its user has to see its target (Divine Spark; our addition). */
+  needs_sight: z.boolean().optional(),
   /**
    * Against a creature its user has marked with `marks_fate`, this Reaction can spend a use of this
    * resource instead of the Reaction (the Seer's charms; our addition).
@@ -1779,7 +1781,10 @@ export const SpellMechanicsSchema = z
      */
     /** Cast right after hitting the target with a melee attack this turn (Divine Smite). */
     after_hit: z.boolean().default(false),
-    /** The hit `after_hit` follows: a melee attack (the smites), a ranged one, or either. */
+    /**
+     * The hit `after_hit` follows: a melee attack (the smites, also with an Unarmed Strike), a
+     * ranged one, or either with a weapon (Ensnaring Strike).
+     */
     after_hit_with: z.enum(["melee", "ranged", "any"]).default("melee"),
     /**
      * Its save also falls on each creature within this many feet of the target (after a hit:

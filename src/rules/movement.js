@@ -77,6 +77,19 @@ const UNARMED = [
   { id: 'push', label: 'Push', action: { option: 'shove', shove: 'push' } },
 ];
 
+/**
+ * The extra damage an attack made with a Reaction can have, such as Colossus Slayer: "once per
+ * turn" also counts on someone else's turn. `allowed` says whether the attack can be made with it.
+ * @returns {{ rider: string, type?: string }[]}
+ */
+export function ridersFor(state, who, attack, allowed) {
+  const { riders = [] } = viewOf(state, who).attacks.find(({ name }) => name === attack) ?? {};
+  return riders.reduce((chosen, { id, type }) => {
+    const more = [...chosen, { rider: id, ...(typeof type === 'string' ? {} : { type: type[0] }) }];
+    return allowed(more) ? more : chosen;
+  }, []);
+}
+
 /** What a creature can do as an Opportunity Attack, as the engine's actions by name. */
 function opportunities(state, who, moment) {
   const { mover, from } = moment;
@@ -103,7 +116,12 @@ function opportunities(state, who, moment) {
   ];
   // The engine leaves an Unarmed Strike's Reaction to us, so what forbids an Opportunity Attack
   // with a weapon is looked for here too.
-  return !mayStrikeAway(state, who) ? [] : choices.filter(({ action }) => engineCheck(there, action).length === 0);
+  if (!mayStrikeAway(state, who)) return [];
+  const allowed = (action) => engineCheck(there, action).length === 0;
+  return choices.filter(({ action }) => allowed(action)).map(({ action, ...choice }) => {
+    const riders = action.type === 'attack' ? ridersFor(there, who, action.attack, (list) => allowed({ ...action, riders: list })) : [];
+    return { ...choice, action: { ...action, ...(riders.length ? { riders } : {}) } };
+  });
 }
 
 addReaction({
@@ -117,6 +135,12 @@ addReaction({
   },
 });
 
+// --- turned Undead ------------------------------------------------------------------------------
+
+/** Who has turned a creature with Turn Undead (page 37), or undefined. */
+export const turnedBy = (state, id) => state.encounter.effects
+  .find(({ target, label, condition }) => target === id && label === 'Turn Undead' && condition === 'frightened')?.source;
+
 // --- moving -------------------------------------------------------------------------------------
 
 /**
@@ -124,12 +148,13 @@ addReaction({
  * done. The rest happens in carryOn, which stops whenever someone can react.
  * @param {number} [apart] for a readied move: the feet of it taken so far. It is up to the
  *   creature's Speed, apart from its turn's movement
+ * @param {boolean} [turned] for the flight of a turned creature, which ends when it no longer is
  */
-export function startMove(work, { id, path, drags }, apart) {
+export function startMove(work, { id, path, drags }, apart, turned = false) {
   const own = { ...(apart === undefined ? {} : { apart }), ...(drags ? { drags } : {}) };
   const reasons = engineCheck(work.state, { type: 'move', id, path, ...own });
   if (reasons.length) throw new RefusedOption(reasons);
-  doNext(work, { kind: 'move', id, from: placeOf(memberOf(work.state, id)), path, ...own });
+  doNext(work, { kind: 'move', id, from: placeOf(memberOf(work.state, id)), path, ...own, ...(turned ? { turned } : {}) });
 }
 
 /** The steps of a path as moments, with whether the mover flies each one. */
@@ -152,11 +177,11 @@ function stepsOf(state, id, path, { apart, drags }) {
  * has just taken if that may have brought it into a reach, and `asked` whether everyone has been
  * asked about the next step.
  */
-addTask('move', (work, { kind, id, from, path, came, asked, prone, apart, drags }) => {
+addTask('move', (work, { kind, id, from, path, came, asked, prone, apart, drags, turned }) => {
   const { state } = work;
   const c = memberOf(state, id);
   const own = { ...(apart === undefined ? {} : { apart }), ...(drags ? { drags } : {}) };
-  const rest = { kind, id, from, path, ...own, prone: prone ?? viewOf(state, id).conditions.includes('prone') };
+  const rest = { kind, id, from, path, ...own, ...(turned ? { turned } : {}), prone: prone ?? viewOf(state, id).conditions.includes('prone') };
   if (came && samePlace(placeOf(c), from) && wouldAsk(state, { kind: 'enters_reach', ...came })) {
     ask(work, { kind: 'enters_reach', ...came }, rest);
     return;
@@ -176,9 +201,9 @@ addTask('move', (work, { kind, id, from, path, came, asked, prone, apart, drags 
     land();
     return;
   }
-  // It was stopped, moved, slowed or knocked down on the way. It's still its turn, so it can
+  // It was stopped, moved, slowed, knocked down or freed from Turn Undead on the way. It's still its turn, so it can
   // choose again what to do with the movement it has left.
-  const changed = !samePlace(placeOf(c), from) || (!rest.prone && viewOf(state, id).conditions.includes('prone'));
+  const changed = !samePlace(placeOf(c), from) || (turned && !turnedBy(state, id)) || (!rest.prone && viewOf(state, id).conditions.includes('prone'));
   if (changed || engineCheck(state, { type: 'move', id, path, ...own }).length) {
     work.events.push({ type: 'stopped', who: id, at: squareName(c.position), short: squareName(path.at(-1)) });
     land();

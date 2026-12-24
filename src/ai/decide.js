@@ -154,10 +154,14 @@ function takeTurn(state, scene) {
   // What other files add to the list, such as drinking a potion, says what it does itself.
   for (const option of others) {
     if (!option.does || scene.view.can.some(({ id }) => option.id.startsWith(id))) continue;
-    const target = [...scene.friends, ...scene.foes].find(({ id }) => id === (option.target ?? me.id));
-    if (!target) continue;
-    const value = worthOn(scene, option.does, target) + ruleWorth(scene, option, target) - price(scene, option.does);
-    add(value, option, 'from here');
+    // Something for several at once, such as Preserve Life, says what it does to each.
+    const parts = (option.does.parts ?? [{ target: option.target ?? me.id, does: option.does }])
+      .map(({ target, does }) => ({ does, x: [...scene.friends, ...scene.foes].find(({ id }) => id === target) }))
+      .filter(({ x }) => x);
+    if (!parts.length) continue;
+    const does = parts.reduce((sum, part) => sum + worthOn(scene, part.does, part.x), 0);
+    const rule = Math.max(...parts.map((part) => ruleWorth(scene, { ...option, does: part.does }, part.x)));
+    add(does + rule - price(scene, option.does), option, 'from here');
   }
 
   steps.sort((a, b) => b.value - a.value);

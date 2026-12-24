@@ -158,8 +158,21 @@ What the build kit witch needs, as new fields that change nothing for content wi
 
 The rest is in `src/services/encounter.ts`, `src/services/lifetimes.ts`, `src/services/options.ts`, `src/rules/sheet.ts`, `src/rules/combatant.ts`, `src/rules/damage.ts` and `src/content/catalog.ts`. `src/messages/en.ts` has the lines, and `schemas/` is regenerated with `npm run content`.
 
+### Spells that last for hours, Shield and shared healing (P11, 2026-12-24)
+
+- `lasts` in a spell's mechanics is for Mage Armor and Aid, which outlast a fight. A character's state keeps them in `lasting`, and `add_lasting` and `remove_lasting` change it. The sheet works out Armor Class and maximum Hit Points from it. A Long Rest ends them, and putting on armor ends Mage Armor. `lasting` is part of the key in `playedSheet`.
+- `shields` is for the spell Shield: a decision of the kind `parry`, for melee and ranged hits, that takes a spell slot and lasts until the start of the caster's next turn.
+- `save.disadvantage_types` (Shatter against a Construct) and `zone.moves` (Moonbeam). `move_zone` takes the zone's caster as `id`, who then pays with a Magic action.
+- A feature's action can have a Sphere at a point, leave creatures out and heal one creature in it (Land's Aid), and can share out Hit Points among the Bloodied, none past half (`shares`, Preserve Life).
+- `short_rest` takes `recover_slots` for Arcane Recovery.
+- Darts, rays and beams left over after a target is defeated are lost. Before, the engine stopped with an error.
+
+These are in `src/models/content.ts`, `src/models/state.ts`, `src/models/encounter.ts`, `src/rules/sheet.ts`, `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/services/play.ts`, `src/services/encounter.ts` and `src/services/events.ts`. `src/messages/en.ts` has the lines, and `schemas/` is regenerated with `npm run content`. The tests are in `test/rules/comparison.rules.js`, outside the engine.
+
 ## Problems found in the engine, not fixed
 
+- Shield isn't offered against Magic Missile. No enemy in stage 1 casts it.
+- Thunderwave's push is only text. Spells with `lasts` work only on characters, not on monsters.
 - Heroic Inspiration isn't offered for a Death Saving Throw, a check or a damage roll.
 - Arrows and other ammunition aren't counted down. The Loading rule and changing weapons between attacks aren't enforced either.
 - Magic Weapon on one of several identical weapons, such as Javelins, counts for all of them.

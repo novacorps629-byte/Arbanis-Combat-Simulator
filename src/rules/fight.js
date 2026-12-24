@@ -163,12 +163,7 @@ export function createFight(setup, content, seed, changes = {}, carried = {}) {
       map: map.id,
       seed,
       rules: state.rules,
-      creatures: state.encounter.combatants.map((c) => {
-        const view = viewOf(state, c.id);
-        const has = c.character !== null ? { has: resourcesOf(state, c.character) } : c.summon ? { has: spellsOf(state, c) } : {};
-        const owner = c.summon ? { owner: c.summon.by } : {};
-        return { id: c.id, name: c.name, side: c.side, at: squareName(c.position), hp: view.hp, max: view.max_hp, ac: view.armor_class, ...owner, ...has };
-      }),
+      creatures: state.encounter.combatants.map((c) => introduce(state, c)),
     },
     ...prepared,
   ];
@@ -285,6 +280,14 @@ function spellsOf(state, c) {
     const key = `${action}#${spell}`;
     return [`daily:${key}`, { name: catalog.spells[spell].name, max, left: max - (c.daily_used[key] ?? 0) }];
   }));
+}
+
+/** Who a creature is, for the log. */
+export function introduce(state, c) {
+  const view = viewOf(state, c.id);
+  const has = c.character !== null ? { has: resourcesOf(state, c.character) } : c.summon ? { has: spellsOf(state, c) } : {};
+  const owner = c.summon ? { owner: c.summon.by } : {};
+  return { id: c.id, name: c.name, side: c.side, at: squareName(c.position), hp: view.hp, max: view.max_hp, ac: view.armor_class, ...owner, ...has };
 }
 
 export function frozen(value) {
@@ -837,7 +840,7 @@ function listedFor(state, who) {
 const optionId = ({ kind, target, action }) =>
   [kind, NAMED_BY_TYPE.includes(action.type) ? action.type : action.attack ?? action.spell ?? action.feature ?? action.ability ?? action.item ?? action.shove ?? action.option ?? action.type,
     ...['thrown', 'two_handed', 'light_extra', 'cleave', 'granted'].filter((key) => action[key]),
-    action.wall && (action.wall.center ? `around-${squareName(action.wall.center)}` : ['straight', action.wall.side].filter(Boolean).join('-')), action.word, action.weapon, action.condition, action.damage_type, action.zone, action.effect, action.via, action.level, action.speed, action.bonus_action && 'bonus', target].filter((part) => part !== undefined && part !== false).join(':');
+    action.wall && (action.wall.center ? `around-${squareName(action.wall.center)}` : ['straight', action.wall.side].filter(Boolean).join('-')), action.word, action.weapon, action.summon?.forms[0], action.condition, action.damage_type, action.zone, action.effect, action.via, action.level, action.speed, action.bonus_action && 'bonus', target].filter((part) => part !== undefined && part !== false).join(':');
 
 // --- taking an option ---------------------------------------------------------------------------
 

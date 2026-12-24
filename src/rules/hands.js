@@ -35,7 +35,7 @@ const isCharacter = (state, who) => memberOf(state, who).monster === null;
 export function dropWeapons(state, who) {
   forget(state, who);
   state.dropped = [...(state.dropped ?? []), who];
-  // Shillelagh ends "if you let go of the weapon" (page 161).
+  // Shillelagh ends "if you let go of the weapon" (page 162).
   const { encounter } = state;
   const lets = ({ on, modifier }) => on === who && modifier?.weapon?.imbued;
   if (encounter.marks.some(lets)) state.encounter = { ...encounter, marks: encounter.marks.filter((mark) => !lets(mark)) };

@@ -43,9 +43,12 @@ export function estimate(x, { round, cunning }) {
   return { ac, max, left: Math.max(1, max - x.damage), power: Math.max(power, usual.power / 2), hit: usual.hit, save: usual.save };
 }
 
+/** The damage to expect from a turn of attacks, whoever they are at. */
+const struck = ({ bonus, damage }, attacks) => clamp(0.05, (8 + bonus) / 20, 0.95) * damage * attacks;
+
 /** The best its own attacks do in a turn, or what someone of its level should do. */
 function ownPower(x) {
-  const strikes = x.strikes.map(({ bonus, damage }) => clamp(0.05, (8 + bonus) / 20, 0.95) * damage * x.attacksPerAction);
+  const strikes = x.strikes.map((strike) => struck(strike, x.attacksPerAction));
   return Math.max(0, ...strikes, x.concentrating ? 6 : 0);
 }
 
@@ -176,6 +179,8 @@ const HOLDS = {
   paralyzed: 1.5, stunned: 1.2, unconscious: 1.3, petrified: 1, incapacitated: 1, restrained: 0.45,
   blinded: 0.5, frightened: 0.4, poisoned: 0.35, charmed: 0.3, prone: 0.25, grappled: 0.15, deafened: 0,
   'evil-eye': 0.35, 'heavy-limbs': 0.25, aloft: 0.6,
+  // In the thick of Plant Growth, a creature hardly gets anywhere.
+  mired: 0.25,
 };
 
 function conditionWorth(target, conditions, chance) {
@@ -209,6 +214,8 @@ function modifierWorth(target, modifiers, danger, foes = []) {
     if (m.extra_action && target.friend) sum += (0.8 / Math.max(1, target.attacksPerAction)) * worth(target) - 0.5 * target.power;
     if (m.one_attack && !target.friend) sum += (target.power >= 7 ? 0.4 : 0.1) * worth(target);
     if (m.speed_times < 1 && !target.friend) sum += 0.1 * worth(target);
+    // Barkskin: at least this AC, which is nothing for whoever has it already.
+    if (m.ac_min && target.friend) sum += (Math.max(0, m.ac_min - target.ac) / 20) * 1.6 * danger * lasts;
     if (m.ac) sum += ((target.friend ? m.ac : -m.ac) / 20) * 1.6 * danger * lasts;
   }
   return sum;
@@ -286,6 +293,16 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
     if (does.weaponBonus && !target.down) {
       const { damage = 0 } = bestWeapon(target) ?? {};
       sum += (priorities.kill / 3) * does.weaponBonus * (0.05 * damage + 0.6) * (damage ? target.attacksPerAction * TURNS : 0);
+    }
+    // Shillelagh: what the better weapon adds to its turns.
+    if (does.strike) sum += (priorities.kill / 3) * Math.max(0, struck(does.strike, target.attacksPerAction) - ownPower(target)) * TURNS * 0.8;
+    // Giant Insect: one more on its side, for as long as it and the spell last.
+    if (does.summons) sum += (priorities.kill / 3) * struck(does.summons, does.summons.attacks) * TURNS * 0.8;
+    // Antilife Shell: nobody who lives comes close.
+    if (does.shell && scene.standing.length) {
+      const kept = scene.standing.filter(({ kind }) => !does.shell.except.some((type) => kind.startsWith(type))).length / scene.standing.length;
+      const risk = Math.min(1, dangerAt(scene, target, target.space) / Math.max(1, target.left));
+      sum += (priorities.survive / 3) * 0.6 * kept * risk * worth({ power: Math.max(target.power, 4) });
     }
     const helps = (does.modifiers ?? []).filter(({ on = 'target' }) => on === 'target');
     if (helps.length && !target.down && does.roll === 'none') {

@@ -6,7 +6,7 @@ import * as engine from '../../engine/dist/index.js';
 import { placeArea } from '../core/area.js';
 import { key, parseSquare, spaceSquares, squareName, standBlocked } from '../core/grid.js';
 import { effectOf } from './effects.js';
-import { around, context, isDead, memberOf, viewOf } from './fight.js';
+import { around, context, introduce, isDead, memberOf, viewOf } from './fight.js';
 import { addTask } from './moments.js';
 import { feetBetween, spaceOf } from './movement.js';
 
@@ -53,7 +53,7 @@ const insideOf = (state, area, origin, point) => {
 
 // --- creatures that a spell brings ------------------------------------------------------------------
 
-/** Giant Insect is Large (page 138): two squares wide. */
+/** Giant Insect is Large (page 136): two squares wide. */
 const BROUGHT = 2;
 
 /** A spell that brings a creature needs a free place for it that its caster can see, within range. */
@@ -73,7 +73,9 @@ addTask('arrives', (work, { by, spell, to }) => {
   for (const { id, position, summon } of work.state.encounter.combatants) {
     if (position || summon?.by !== by || summon.source !== spell) continue;
     const at = isFree(work.state, to, BROUGHT) ? to : placesNear(work.state, by, BROUGHT, 60)[0];
-    if (at) work.act({ type: 'place', id, x: at.x, y: at.y });
+    if (!at) continue;
+    work.act({ type: 'place', id, x: at.x, y: at.y });
+    work.events.push({ type: 'arrives', who: id, creature: introduce(work.state, memberOf(work.state, id)) });
   }
 });
 
@@ -86,7 +88,7 @@ function summons(state, me, { spell, slot, range }, offer) {
   const beside = enemy && placesNear(state, enemy.id, BROUGHT, 5).find((at) => near.some(({ x, y }) => x === at.x && y === at.y));
   const { attack_bonus: bonus = 0 } = viewOf(state, me.id).spellcasting[0] ?? {};
   for (const form of mechanics.summon.forms) {
-    // Poison Jab (page 138): 1d6 + 3 and the spell's level, and 1d4, half the spell's level of times.
+    // Poison Jab (page 136): 1d6 + 3 and the spell's level, and 1d4, half the spell's level of times.
     const does = { roll: 'none', damage: nothing, range, level: slot, concentration: true, summons: { bonus, damage: 9 + slot, attacks: Math.floor(slot / 2), hp: 30 + 10 * (slot - 4) } };
     offer(undefined, { targets: [], summon: { forms: [form.id] }, to: beside ?? near[0] }, { way: form.name, choose: { to: { feet: range, squares: near.map(squareName) } }, does });
   }

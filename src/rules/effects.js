@@ -15,6 +15,11 @@ function average(text) {
   const { groups, modifier } = parseDice(text);
   return { dice: groups.reduce((sum, { sign, count, sides }) => sum + (sign * count * (sides + 1)) / 2, 0), flat: modifier };
 }
+/**
+ * Spells whose options say themselves what they do, because it depends on where they are put or on
+ * what somebody holds (spell-options.js and nature.js).
+ */
+export const describesItself = (m) => Boolean(m?.force || m?.imbues || m?.heats_metal || m?.tends_plants || m?.zone?.moves_along || m?.zone?.plants || m?.zone?.bars_except || m?.summon);
 const NOTHING = { dice: 0, flat: 0, types: [] };
 
 /** Parts of damage together. A part that only counts sometimes is given on its own. */
@@ -223,8 +228,7 @@ export function abilitiesOf(state, who, listed, idOf) {
     entries.filter(({ cost }) => pays[cost]).flatMap(({ action, cost, label, targets, slot_levels: levels = [], uses }) => {
       if (uses && uses.left < 1) return [];
       if (kind === 'spell' && action.slot_level && levels.length === 0 && !uses) return [];
-      // The options for a spell's force (Spiritual Weapon) come with a place for it, and say this themselves.
-      if (kind === 'spell' && around(state).catalog.spells[action.spell].mechanics?.force) return [];
+      if (kind === 'spell' && describesItself(around(state).catalog.spells[action.spell].mechanics)) return [];
       // A spell with each slot that makes it stronger, the lowest first.
       const { upcast } = (kind === 'spell' && around(state).catalog.spells[action.spell].mechanics) || {};
       const higher = !uses && (upcast?.damage.length || upcast?.heal || upcast?.targets || upcast?.projectiles) ? levels.slice(1) : [];

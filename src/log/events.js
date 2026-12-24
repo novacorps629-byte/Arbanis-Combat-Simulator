@@ -396,7 +396,7 @@ function openingEvent(action, changes, nameOf) {
       ...(action.apart === undefined ? {} : { feet: action.feet, readied: true }),
     };
   }
-  if (['attack', 'batter', 'effects', 'use', 'land', 'next_turn', 'remove', 'roll_initiative', 'start'].includes(type)) return null;
+  if (['attack', 'batter', 'effects', 'use', 'land', 'next_turn', 'place', 'remove', 'roll_initiative', 'start'].includes(type)) return null;
   return {
     type: 'action',
     who,
@@ -443,7 +443,8 @@ function writeChange(change, add, nameOf, changes, cause) {
       break;
     case 'moved':
       // The mover's own move is told already; this is someone being moved.
-      if (cause !== 'Move') add({ type: 'move', who: change.id, ...places(change), feet: change.feet, cause });
+      // Somebody new comes from nowhere: the event "arrives" says where it stands.
+      if (cause !== 'Move' && change.from) add({ type: 'move', who: change.id, ...places(change), feet: change.feet, cause });
       break;
     default:
   }

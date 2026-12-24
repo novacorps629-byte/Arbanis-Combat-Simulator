@@ -156,7 +156,8 @@ export async function loadContent(root = HOME) {
       for (const line of error.message.split(/\n(?!\s)/)) report(...explainLink(line, packs, entryFiles));
     }
   }
-  for (const creature of Object.values(catalog.monsters)) {
+  // Without our packs the engine's creatures still have the mistakes that patches.json corrects.
+  for (const creature of catalog === srd ? [] : Object.values(catalog.monsters)) {
     const file = entryFiles.get(`monsters/${creature.id}`) ?? `${SRD_FILE}/monsters.yaml`;
     for (const message of checkCreature(creature, (id) => Boolean(engine.lookup(catalog.spells, id)))) {
       report(file, `${creature.name}: ${message}`);

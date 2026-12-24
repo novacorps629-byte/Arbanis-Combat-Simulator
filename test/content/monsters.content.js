@@ -118,6 +118,14 @@ test('every stat block is the same as in the SRD PDF, number by number and word 
   }
 });
 
+test('an immunity with a condition of its own counts in a fight (pages 305 and 334)', () => {
+  // The Archmage casts Mind Blank before combat. The Vampire Familiar can only be Charmed by its own master.
+  for (const id of ['archmage', 'vampire-familiar']) {
+    const { condition_immunities: immune, defenses_note: note } = catalog.monsters[id];
+    assert.ok(immune.includes('charmed') && note.includes('Charmed ('), id);
+  }
+});
+
 test('every use a day is the one in the name', () => {
   for (const monster of monsters) {
     for (const { name, per_day: uses } of [...monster.actions, ...monster.bonus_actions, ...monster.reactions]) {

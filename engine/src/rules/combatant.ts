@@ -275,10 +275,12 @@ export interface RollModeEffect {
   readonly against: boolean;
 }
 
-/** Parry: `bonus` more AC against the melee attack that hit. */
+/** Parry: `bonus` more AC against the melee attack that hit. Shield: against any attack. */
 export interface ParryReaction {
   readonly name: string;
   readonly bonus: number;
+  /** The AC stays for later attacks (Shield). */
+  readonly lasts?: boolean;
   readonly used: () => void;
 }
 

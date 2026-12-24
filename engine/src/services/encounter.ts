@@ -877,6 +877,42 @@ function run(
     };
   };
   /**
+   * A character's Shield, while it can react and cast it: "Until the start of your next turn, you
+   * have a +5 bonus to AC, including against the triggering attack". It takes the lowest slot left.
+   */
+  const shieldOf = (t: EncounterCombatant): ParryReaction | null => {
+    if (t.character === null || e.round === 0 || !hasReaction(t)) return null;
+    // "On a turn, you can expend only one spell slot to cast a spell."
+    if (t.cast_this_turn.slot) return null;
+    const ref = characterRef(ctx, t);
+    const sheet = computePlaySheet(ref.build, ref.state, ctx.catalog);
+    const spell = sheet.spells
+      .map((x) => lookup(ctx.catalog.spells, x.id))
+      .find((x) => x?.mechanics?.shields);
+    const bonus = spell?.mechanics?.shields;
+    const slot = sheet.play.spell_slots.find((x) => x.level >= 1 && x.spent < x.total);
+    if (!spell || !bonus || !slot) return null;
+    return {
+      name: spell.name,
+      bonus,
+      lasts: true,
+      used: () => {
+        t.used.reaction = true;
+        t.cast_this_turn = afterCast(t.cast_this_turn, {
+          level: spell.level,
+          slotted: true,
+          quickened: false,
+        });
+        play(t, { type: "spend_slot", level: slot.level });
+        const modifier = ModifierSchema.parse({ ac: bonus });
+        const ends = { at: "start" as const, of: t.id, count: 1, skip_current: false };
+        addModifiers(t, t.id, spell.name, [{ modifier, ends }], false);
+        notes.push(message("reaction.shield", { name: t.name, spell: spell.name, bonus }));
+        unhide(t, message("why.cast_spell", { spell: spell.name }));
+      },
+    };
+  };
+  /**
    * Redirect Attack: `t` may swap places with an ally next to it, who becomes the target of `c`'s
    * attack. Returns that ally. `total` is the roll that hits, or `null` before the roll; the
    * settings say which of the two it is asked at.
@@ -2484,7 +2520,7 @@ function run(
         ],
         forgo_advantage: strikes.forgo_advantage,
         bonus: sundered ? 5 : 0,
-        parry: melee ? parryOf(t) : null,
+        parry: (melee ? parryOf(t) : null) ?? shieldOf(t),
         savage,
         cursed,
         redirected: t !== announced,
@@ -3107,9 +3143,15 @@ function run(
     }
     const saveModesFor = (index: number): ModeReason[] => {
       const t = targets[index] as EncounterCombatant;
-      return casting?.advantage_sizes?.includes(sizeOf(ctx, t) ?? "")
-        ? [modeReason("advantage", message("reason.large", { name: t.name }))]
-        : [];
+      const type = creatureTypeOf(ctx, t);
+      return [
+        ...(casting?.advantage_sizes?.includes(sizeOf(ctx, t) ?? "")
+          ? [modeReason("advantage", message("reason.large", { name: t.name }))]
+          : []),
+        ...(casting?.disadvantage_types?.some((x) => x.toLowerCase() === type.toLowerCase())
+          ? [modeReason("disadvantage", message("reason.type", { name: t.name, type }))]
+          : []),
+      ];
     };
     const nearbyViews = nearby.map((t) =>
       withCover(encounterCombatant(e, t.id, ctx), cover?.[t.id]),
@@ -3243,7 +3285,10 @@ function run(
         modesFor,
         within_5ft,
         nearby: nearbyViews,
-        parryFor: (index) => parryOf(targets[index] as EncounterCombatant),
+        parryFor: (index) => {
+          const t = targets[index] as EncounterCombatant;
+          return (spell.mechanics?.attack === "melee" ? parryOf(t) : null) ?? shieldOf(t);
+        },
         redirect,
         saveModesFor,
         succeed,
@@ -3278,11 +3323,15 @@ function run(
     );
     // "you make … or you cast a spell with a Verbal component": no longer hidden.
     if (/\bV\b/.test(spell.components)) unhide(c, message("why.cast_spell", { spell: spell.name }));
+    const struck = new Set<string>();
     for (const hit of r.targets) {
       const t = targets[hit.target] as EncounterCombatant;
       useInspiration(c, hit.attack?.inspiration);
       spendLegendaryResistance(t, hit.save);
       notes.push(targetNote(t.name, hit, views[hit.target]?.armor_class));
+      // Darts and rays after the one that defeated it (Magic Missile, Scorching Ray) are lost.
+      if (struck.has(t.id) && t.monster !== null && t.defeated) continue;
+      struck.add(t.id);
       applyTo(t, hit.actions);
       if (hit.on_hit.length && !outOfFight(ctx, t)) {
         e.marks = e.marks.filter((m) => !(m.on === t.id && m.label === spell.name));
@@ -3609,6 +3658,21 @@ function run(
       fail(message("refusal.cant_cast", { name: c.name, spell: spell.name }));
     }
     for (const t of targets) {
+      if (m.lasts) {
+        // It is kept with the character, so that it is still there in the next fight.
+        if (t.character === null) {
+          fail(message("refusal.only_characters", { spell: spell.name, name: t.name }));
+        }
+        const { state } = characterRef(ctx, t);
+        const armored = state.inventory.some(
+          (i) =>
+            i.equipped &&
+            (lookup(ctx.catalog.armor, i.base ?? i.item)?.category ?? "shield") !== "shield",
+        );
+        if (m.lasts.unarmored_ac && armored) {
+          fail(message("refusal.wears_armor", { name: t.name }));
+        }
+      }
       const type = creatureTypeOf(ctx, t).toLowerCase();
       if (m.only_types && !m.only_types.some((x) => x.toLowerCase() === type)) {
         fail(message("refusal.not_creature_type", { name: t.name, types: m.only_types }));
@@ -3658,6 +3722,10 @@ function run(
     for (const hit of r.targets) {
       const t = targets[hit.target] as EncounterCombatant;
       const failed = hit.save !== null && !hit.save.success;
+      if (m.lasts) {
+        applyTo(t, [{ type: "add_lasting", spell: spell.id, slot_level: level }]);
+        notes.push(message("spell.lasts", { spell: spell.name, name: t.name }));
+      }
       if (m.stabilizes) {
         applyTo(t, [{ type: "stabilize" }]);
         notes.push(message("spell.stabilizes", { name: t.name }));
@@ -3746,6 +3814,44 @@ function run(
     }
   };
   /** A monster action's daily uses ("(2/Day)"): refused when spent, else counted. */
+  /**
+   * Preserve Life: "Choose Bloodied creatures within 30 feet of yourself (which can include you),
+   * and divide those Hit Points among them. This feature can restore a creature to no more than
+   * half its Hit Point maximum."
+   */
+  const divide = (
+    c: EncounterCombatant,
+    f: FeatureActionLine,
+    given: Readonly<Record<string, number>>,
+  ): [EncounterCombatant, number][] => {
+    const list = Object.entries(given).map(([id, amount]): [EncounterCombatant, number] => [
+      find(id),
+      amount,
+    ]);
+    if (!list.length) fail(message("refusal.affects_several_creatures_give", { feature: f.name }));
+    const most = f.shares ?? 0;
+    if (list.reduce((sum, [, amount]) => sum + amount, 0) > most) {
+      fail(message("refusal.shares_too_much", { feature: f.name, most }));
+    }
+    for (const [x, amount] of list) {
+      const { hp, max_hp } = encounterCombatant(e, x.id, ctx);
+      if (hp + amount > Math.floor(max_hp / 2)) {
+        fail(message("refusal.shares_past_half", { feature: f.name, name: x.name }));
+      }
+      const d = x === c || f.range === null ? null : checkedFeet(c, x);
+      if (d !== null && d > (f.range as number)) {
+        refuse(
+          message("refusal.feet_away_out_range_3", {
+            other: x.name,
+            d,
+            feature: f.name,
+            range: f.range as number,
+          }),
+        );
+      }
+    }
+    return list;
+  };
   const spendDaily = (c: EncounterCombatant, key: string, perDay: number | null, what: string) => {
     if (perDay === null) return;
     const used = c.daily_used[key] ?? 0;
@@ -5036,6 +5142,17 @@ function run(
       if (!z.point) fail(message("refusal.moves_caster", { label: z.label }));
       if (action.onto && !z.ram)
         fail(message("refusal.doesnt_make_creature_save", { label: z.label }));
+      if (action.id !== undefined) {
+        const c = find(action.id);
+        const feet = lookup(ctx.catalog.spells, z.spell)?.mechanics?.zone?.moves;
+        if (!feet || z.by !== c.id) fail(message("refusal.cant_move_zone", { label: z.label }));
+        const [from, to] = [z.point as GridPoint, action.point];
+        const far = 5 * Math.ceil(Math.max(Math.abs(from.x - to.x), Math.abs(from.y - to.y)));
+        if (far > (feet as number)) {
+          refuse(message("refusal.zone_too_far", { label: z.label, feet: feet as number }));
+        }
+        takeAction(c, `move ${z.label}`);
+      }
       const before = zoneOccupants();
       z.point = { ...action.point };
       notes.push(message("zone.moves", { label: z.label, x: action.point.x, y: action.point.y }));
@@ -5424,11 +5541,19 @@ function run(
       if (f.target === "other" && t === c)
         fail(message("refusal.used_another_creature", { feature: f.name }));
       // A feature that affects several creatures (Turn Undead) takes `targets`.
-      if (f.area && !action.area?.toward) {
+      const sphere = f.area?.shape === "sphere";
+      if (f.area && !sphere && !action.area?.toward) {
         fail(message("rule.needs_direction_square_toward", { shape: f.area.shape }));
       }
-      const targets = f.area
-        ? areaTargets(c, f.area, { toward: action.area?.toward }, null, f.name).map(find)
+      const { point, toward } = action.area ?? {};
+      const within =
+        f.area && areaTargets(c, f.area, sphere ? { point } : { toward }, f.range, f.name);
+      if (sphere && action.target && !within?.includes(t.id)) {
+        fail(message("refusal.not_in_area", { name: t.name, feature: f.name }));
+      }
+      const shares = f.shares ? divide(c, f, action.shares ?? {}) : null;
+      const targets = within
+        ? within.filter((id) => !(sphere && action.unaffected?.includes(id))).map(find)
         : f.many
           ? (
               action.targets ??
@@ -5440,7 +5565,7 @@ function run(
           fail(message("refusal.doesnt_affect", { feature: f.name, name: c.name }));
         // A redirect: "within 5 feet of yourself if the attack was a melee attack or … within 60
         // feet of yourself … if the attack was a ranged attack".
-        const range = deflected ? (deflected.melee ? 5 : 60) : f.range;
+        const range = deflected ? (deflected.melee ? 5 : 60) : f.area ? null : f.range;
         const d = range === null ? null : checkedFeet(c, x);
         if (range !== null && d !== null && d > range) {
           refuse(
@@ -5540,7 +5665,11 @@ function run(
         );
       }
 
-      if (f.heal && f.target !== "self") {
+      for (const [x, amount] of shares ?? []) {
+        applyTo(x, [{ type: "heal", amount }]);
+        notes.push(message("feature.heals", { name: x.name, amount }));
+      }
+      if (f.heal && f.target !== "self" && !(f.area && !action.target)) {
         const amount = f.heal.pooled
           ? (action.amount as number)
           : rollDamage([{ dice: f.heal.dice, bonus: f.heal.bonus, type: "healing" }], {

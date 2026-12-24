@@ -239,7 +239,12 @@ export function goalOf(scene, uses) {
   return best?.x ?? null;
 }
 
-const sumOf = ({ main, bonus, free }) => (main?.value ?? 0) + (bonus?.value ?? 0) + (free?.value ?? 0);
+const takesSlot = (does) => does?.use.entry.kind === 'spell' && does.use.entry.does.level > 0;
+/** What it would do in one turn. Only one spell a turn can take a slot, so two don't add up. */
+function sumOf({ main, bonus, free }) {
+  const [one, two] = [main?.value ?? 0, bonus?.value ?? 0];
+  return (takesSlot(main) && takesSlot(bonus) ? Math.max(one, two) : one + two) + (free?.value ?? 0);
+}
 const better = (one, two) => Object.fromEntries(['main', 'bonus', 'free'].map((slot) => [slot, (two[slot]?.value ?? -Infinity) > (one[slot]?.value ?? -Infinity) ? two[slot] : one[slot]]));
 
 /**

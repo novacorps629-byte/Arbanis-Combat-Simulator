@@ -845,6 +845,8 @@ export const ResourceSchema = z.strictObject({
   recharge: z.enum(["short", "long"]),
   /** For `long` resources that also regain some uses on a Short Rest (Rage: 1). */
   short_rest_regain: z.int().nullable().default(null),
+  /** For `long` resources that regain only this many uses on a Long Rest (our addition). */
+  long_rest_regain: z.int().min(1).nullable().default(null),
 });
 export type ResourceDef = z.infer<typeof ResourceSchema>;
 
@@ -908,8 +910,13 @@ export interface ChoiceDef {
   /**
    * A list that grows with the class and can be changed freely (SRD: "after a Long Rest"):
    * `count` / `max_spell_level` by the source class's current level (20 values each).
+   * `count_ability` adds that ability's modifier to `count`, minimum 1 (our addition).
    */
-  scaling: { count: number[] | null; max_spell_level: number[] | null } | null;
+  scaling: {
+    count: number[] | null;
+    count_ability: Ability | null;
+    max_spell_level: number[] | null;
+  } | null;
   /**
    * The picks can be replaced one at a time later (SRD: "whenever you gain a level, you can
    * replace one…"): `class_level` at each later level in the source's class, `any_level` at every
@@ -1070,6 +1077,7 @@ export const ChoiceDefSchema: z.ZodType<ChoiceDef, unknown> = z
         scaling: z
           .strictObject({
             count: z.array(z.int().min(0)).length(20).nullable().default(null),
+            count_ability: z.enum(ABILITIES).nullable().default(null),
             max_spell_level: z.array(z.int().min(0).max(9)).length(20).nullable().default(null),
           })
           .nullable()
@@ -2155,6 +2163,8 @@ export const MonsterActionSchema = z.strictObject({
        * with `when: cursed` count (Ill-Wishing; our addition).
        */
       hunts_cursed: z.boolean().optional(),
+      /** An attack roll of a spell, and no weapon, so no Opportunity Attack (our addition). */
+      spell_attack: z.boolean().optional(),
     })
     .nullable()
     .default(null),

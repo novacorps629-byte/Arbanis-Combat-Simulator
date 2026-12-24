@@ -51,9 +51,9 @@ export function crosses(state, who, { mover, from, to }, reach) {
   return before === after ? null : before ? 'out' : 'in';
 }
 
-/** Feet a creature reaches: its longest melee attack, or 5 for an Unarmed Strike (page 15). */
+/** Feet a creature reaches for an Opportunity Attack: with its longest melee weapon, or 5 for an Unarmed Strike (page 15). */
 export function reachOf(state, id) {
-  const melee = viewOf(state, id).attacks.filter(({ name, kind }) => kind === 'melee' && holdsWeapon(state, id, { attack: name, opportunity: true }));
+  const melee = viewOf(state, id).attacks.filter(({ name, kind, spell_attack: spell }) => kind === 'melee' && !spell && holdsWeapon(state, id, { attack: name, opportunity: true }));
   return Math.max(5, ...melee.map(({ reach }) => reach ?? 5));
 }
 
@@ -102,8 +102,8 @@ function opportunities(state, who, moment) {
   if (!canSee(there, who, mover)) return [];
   const feet = feetBetween(there, spaceOf(there, who), spaceOf(there, mover));
   const name = memberOf(state, mover).name;
-  const attacks = viewOf(state, who).attacks.filter(({ name: attack, kind, reach }) =>
-    kind === 'melee' && feet <= (reach ?? 5) && holdsWeapon(state, who, { attack, opportunity: true }));
+  const attacks = viewOf(state, who).attacks.filter(({ name: attack, kind, reach, spell_attack: spell }) =>
+    kind === 'melee' && !spell && feet <= (reach ?? 5) && holdsWeapon(state, who, { attack, opportunity: true }));
   const choices = [
     ...[...new Set(attacks.map((line) => line.name))].map((attack) => ({
       id: attack, label: `Opportunity Attack: ${attack} at ${name}`,

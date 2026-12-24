@@ -16,10 +16,12 @@ const repeat = (count, names) => Array.from({ length: count }, () => names);
  * @param {string[]} known the names of the creature's attacks
  * @param {'same'|'mixed'} either what "two Greatsword or Heavy Crossbow attacks" means: both with
  *   the same weapon, or each with either (D32)
+ * @param {number | null} heads the number of attacks in the creature's data. Only used for the Hydra, whose
+ *   text says "as many Bite attacks as it has heads" and which "has five heads" (page 300)
  * @returns {string[][][] | null} the ways to do it. Each is a list of attacks, and each attack is
  *   the names it can be made with. Null when the text can't be read.
  */
-export function readMultiattack(text, known, either = 'same') {
+export function readMultiattack(text, known, either = 'same', heads = null) {
   const [sentence, ...rest] = text.replaceAll('_', '').split(/\.\s+|\.$/);
   const ways = [];
   for (const part of sentence.split(/,? or it makes /)) {
@@ -39,6 +41,8 @@ export function readMultiattack(text, known, either = 'same') {
       if (either === 'mixed') add([repeat(NUMBERS[count], names)]);
       else add(names.map((name) => repeat(NUMBERS[count], [name])));
     }
+    const each = /\bas many ([A-Z][\w' -]*?) attacks as it has heads\b/.exec(part);
+    if (each && heads) add([repeat(heads, [each[1]])]);
     ways.push(...found.filter((way) => way.length));
   }
   if (!ways.length || !ways.flat(2).every((name) => known.includes(name))) return null;

@@ -337,6 +337,8 @@ export const FEATURE_RULES = [
   "sorcery_incarnate",
   "arcane_apotheosis",
   "overchannel",
+  // Summon Dragon needs no Material component, and Concentration only if its caster wants (P24).
+  "dragon_companion",
   // Its jumps go by Dexterity (Second-Story Work).
   "dexterity_jump",
   // The Paladin's aura and what grows in it, and Radiant Strikes (P22).
@@ -850,6 +852,10 @@ export const ResourceSchema = z.strictObject({
        * Rests before its use comes back (Greater Divine Intervention).
        */
       wish: z.strictObject({ max_level: z.int().min(1).max(8), long_rests: Dice }).optional(),
+      /** The spell picked with this choice of the same feature (Signature Spells; P24). */
+      chosen: z.strictObject({ choice: z.string(), second: z.boolean().optional() }).optional(),
+      /** Its use isn't spent, and the casting time must be an action (Spell Mastery; P24). */
+      at_will: z.boolean().optional(),
     })
     .optional(),
 });

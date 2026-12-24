@@ -229,6 +229,9 @@
                       "bounded": {
                         "type": "boolean"
                       },
+                      "free_metamagic": {
+                        "type": "boolean"
+                      },
                       "resized": {
                         "type": "integer",
                         "minimum": -1,
@@ -1129,6 +1132,57 @@
                                         "required": [
                                           "option"
                                         ]
+                                      },
+                                      "metamagic_more": {
+                                        "type": "object",
+                                        "properties": {
+                                          "option": {
+                                            "type": "string",
+                                            "enum": [
+                                              "careful",
+                                              "distant",
+                                              "extended",
+                                              "heightened",
+                                              "quickened",
+                                              "subtle",
+                                              "transmuted",
+                                              "twinned"
+                                            ]
+                                          },
+                                          "targets": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "damage_type": {
+                                            "type": "string",
+                                            "enum": [
+                                              "acid",
+                                              "bludgeoning",
+                                              "cold",
+                                              "fire",
+                                              "force",
+                                              "lightning",
+                                              "necrotic",
+                                              "piercing",
+                                              "poison",
+                                              "psychic",
+                                              "radiant",
+                                              "slashing",
+                                              "thunder"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "option"
+                                        ]
+                                      },
+                                      "unbound": {
+                                        "type": "boolean"
+                                      },
+                                      "overchannel": {
+                                        "type": "boolean"
                                       },
                                       "weapon": {
                                         "type": "string"
@@ -4035,7 +4089,9 @@
                             "counterspell",
                             "new_target",
                             "feather_fall",
-                            "leap"
+                            "leap",
+                            "empowered_spell",
+                            "seeking_spell"
                           ]
                         },
                         "question": {
@@ -6652,6 +6708,57 @@
                         "option"
                       ]
                     },
+                    "metamagic_more": {
+                      "type": "object",
+                      "properties": {
+                        "option": {
+                          "type": "string",
+                          "enum": [
+                            "careful",
+                            "distant",
+                            "extended",
+                            "heightened",
+                            "quickened",
+                            "subtle",
+                            "transmuted",
+                            "twinned"
+                          ]
+                        },
+                        "targets": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "damage_type": {
+                          "type": "string",
+                          "enum": [
+                            "acid",
+                            "bludgeoning",
+                            "cold",
+                            "fire",
+                            "force",
+                            "lightning",
+                            "necrotic",
+                            "piercing",
+                            "poison",
+                            "psychic",
+                            "radiant",
+                            "slashing",
+                            "thunder"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "option"
+                      ]
+                    },
+                    "unbound": {
+                      "type": "boolean"
+                    },
+                    "overchannel": {
+                      "type": "boolean"
+                    },
                     "weapon": {
                       "type": "string"
                     },
@@ -8446,6 +8553,57 @@
                 "option"
               ]
             },
+            "metamagic_more": {
+              "type": "object",
+              "properties": {
+                "option": {
+                  "type": "string",
+                  "enum": [
+                    "careful",
+                    "distant",
+                    "extended",
+                    "heightened",
+                    "quickened",
+                    "subtle",
+                    "transmuted",
+                    "twinned"
+                  ]
+                },
+                "targets": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "damage_type": {
+                  "type": "string",
+                  "enum": [
+                    "acid",
+                    "bludgeoning",
+                    "cold",
+                    "fire",
+                    "force",
+                    "lightning",
+                    "necrotic",
+                    "piercing",
+                    "poison",
+                    "psychic",
+                    "radiant",
+                    "slashing",
+                    "thunder"
+                  ]
+                }
+              },
+              "required": [
+                "option"
+              ]
+            },
+            "unbound": {
+              "type": "boolean"
+            },
+            "overchannel": {
+              "type": "boolean"
+            },
             "weapon": {
               "type": "string"
             },
@@ -8891,6 +9049,9 @@
                   },
                   "ignores_resistance": {
                     "type": "boolean"
+                  },
+                  "unstoppable": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -9041,6 +9202,9 @@
                 "minimum": 1,
                 "maximum": 9
               }
+            },
+            "recover_points": {
+              "type": "boolean"
             }
           },
           "required": [

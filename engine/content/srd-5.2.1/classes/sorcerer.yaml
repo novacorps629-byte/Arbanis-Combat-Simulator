@@ -89,6 +89,9 @@ features:
       name: Innate Sorcery
       max: {value: 2}
       recharge: long
+    actions:
+    # Our additions (P24): the features of a turn as actions.
+    - {id: innate-sorcery, name: Innate Sorcery, economy: bonus_action, activates: innate-sorcery}
   '2':
     traits:
     - name: Font of Magic
@@ -234,6 +237,11 @@ features:
       text: When you finish a Short Rest, you can regain expended Sorcery Points, but no more than a number
         equal to half your Sorcerer level (round down). Once you use this feature, you can't do so again
         until you finish a Long Rest.
+    resources:
+    - id: sorcerous-restoration
+      name: Sorcerous Restoration
+      max: {value: 1}
+      recharge: long
     choices:
     - id: prepared
       label: Sorcerer prepared spells
@@ -260,6 +268,15 @@ features:
         If you have no uses of Innate Sorcery left, you can use it if you spend 2 Sorcery Points when you take the Bonus Action to activate it.
 
         In addition, while your Innate Sorcery feature is active, you can use up to two of your Metamagic options on each spell you cast.
+    rules: [sorcery_incarnate]
+    actions:
+    - id: sorcery-incarnate
+      name: Innate Sorcery for 2 Sorcery Points
+      economy: bonus_action
+      uses: sorcery-points
+      cost: 2
+      restores: {resource: innate-sorcery, up_to: 1}
+      activates: innate-sorcery
     choices:
     - id: prepared
       label: Sorcerer prepared spells
@@ -411,6 +428,7 @@ features:
     - name: Arcane Apotheosis
       text: While your Innate Sorcery feature is active, you can use one Metamagic option on each of your
         turns without spending Sorcery Points on it.
+    rules: [arcane_apotheosis]
     choices:
     - id: prepared
       label: Sorcerer prepared spells

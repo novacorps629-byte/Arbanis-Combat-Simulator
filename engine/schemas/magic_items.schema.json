@@ -966,6 +966,24 @@
                       "long_rests"
                     ],
                     "additionalProperties": false
+                  },
+                  "chosen": {
+                    "type": "object",
+                    "properties": {
+                      "choice": {
+                        "type": "string"
+                      },
+                      "second": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "choice"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "at_will": {
+                    "type": "boolean"
                   }
                 },
                 "additionalProperties": false
@@ -1418,6 +1436,10 @@
               "savage_attacker",
               "sleepless",
               "critical_move",
+              "sorcery_incarnate",
+              "arcane_apotheosis",
+              "overchannel",
+              "dragon_companion",
               "dexterity_jump",
               "aura_of_protection",
               "aura_of_courage",

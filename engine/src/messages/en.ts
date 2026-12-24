@@ -431,6 +431,9 @@ export const MESSAGES_EN = {
   "metamagic.used":
     "{name} uses {option} ({cost} Sorcery {cost, plural, one {Point} other {Points}}).",
   "refusal.one_metamagic": "{name} can use one Metamagic option on a spell",
+  "refusal.needs_concentration": "{name} can't cast {spell} without Concentration",
+  "rest.sorcerous_restoration":
+    "Sorcerous Restoration: {points, plural, one {# Sorcery Point} other {# Sorcery Points}} back.",
   "refusal.no_overchannel": "{name} doesn't have Overchannel",
   "refusal.overchannel_spell":
     "Overchannel works on a Wizard spell that deals damage, cast with a spell slot of levels 1 to 5, and not on {spell} cast this way",

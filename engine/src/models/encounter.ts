@@ -1093,6 +1093,8 @@ const CastActionSchema = z.object({
       damage_type: z.enum(DAMAGE_TYPES).optional(),
     })
     .optional(),
+  /** Summon Dragon for 1 minute without Concentration (Dragon Companion; P24). */
+  unbound: z.boolean().optional(),
   /** All of its damage dice show their highest number (Overchannel, SRD p. 83; ours for P24). */
   overchannel: z.boolean().optional(),
   /** The weapon (its attack line) a spell like Magic Weapon goes on; our addition. */

@@ -6267,7 +6267,8 @@ function run(
     c: EncounterCombatant,
     spell: SpellDef,
     key: string,
-  ): { key: string; magic_action: boolean; rests: number } => {
+    level?: number,
+  ): { key: string; magic_action: boolean; at_will: boolean; rests: number } => {
     const ref = c.character === null ? null : characterRef(ctx, c);
     const sheet = ref ? computePlaySheet(ref.build, ref.state, ctx.catalog) : null;
     const use = sheet?.limited_uses.find((x) => x.key === key);
@@ -6283,7 +6284,11 @@ function run(
       const why = `${use.name}: Long Rests until it can be used again`;
       rng.note?.({ kind: "item", by: c.id, dice: rolled.rolls, total: rests, why });
     }
-    return { key, magic_action: casts.magic_action === true, rests };
+    // "you can cast them at their lowest level without expending a spell slot" (p. 79; P24)
+    if (level !== undefined && level !== spell.level) {
+      fail(message("refusal.fixed_level", { name: c.name, spell: spell.name, level: spell.level }));
+    }
+    return { key, magic_action: casts.magic_action === true, at_will: !!casts.at_will, rests };
   };
   const characterRestSheet = (t: EncounterCombatant) => {
     const ref = characterRef(ctx, t);
@@ -7381,7 +7386,6 @@ function run(
     to: GridPoint | undefined,
   ): void => {
     if (f.while_active) c.extended = true; // "Take a Bonus Action to extend your Rage" (SRD p. 28)
-    if (f.activates) applyTo(c, [{ type: "activate", key: f.activates }]);
     if (f.restores) {
       const { key, up_to } = f.restores;
       const ref = characterRef(ctx, c);
@@ -7394,6 +7398,8 @@ function run(
       play(c, { type: "restore_use", key, amount });
       notes.push(message("feature.restores", { name: c.name, amount, uses: use?.name ?? key }));
     }
+    // Sorcery Points can bring back a use right as it is used (Sorcery Incarnate, Dragon Wings; P24).
+    if (f.activates) applyTo(c, [{ type: "activate", key: f.activates }]);
     if (f.temp_hp) {
       const part = [{ dice: f.temp_hp, bonus: 0, type: "healing" }];
       const amount = rollDamage(part, { rng }).total;
@@ -9794,7 +9800,7 @@ function run(
       const quickened = !!metaOf("quickened");
       const plainCast: SpellDef = second?.spell ?? first?.spell ?? spell;
       // Divine Intervention and the like cast it with a use of their own, not with a slot (P22).
-      const free = action.free ? freeCast(c, spell, action.free) : null;
+      const free = action.free ? freeCast(c, spell, action.free, slot_level) : null;
       if (free?.magic_action) what = "action";
       const longer = spell.mechanics?.longer
         ?.filter((x) => x.level <= (slot_level ?? spell.level))
@@ -9804,8 +9810,16 @@ function run(
         what = "bonus_action";
       }
       // One spell slot per turn; Quickened Spell and level 1+ spells.
-      const cast: SpellDef = longer
-        ? { ...plainCast, duration: longer.duration, concentration: longer.concentration }
+      // Dragon Companion (Draconic Sorcery, p. 70; P24): "you can modify it so that it doesn't
+      // require Concentration. If you do so, the spell's duration becomes 1 minute".
+      if (action.unbound) {
+        const may = c.character !== null && characterRestSheet(c).rules.includes("dragon_companion");
+        if (!may || spell.id !== "summon-dragon")
+          fail(message("refusal.needs_concentration", { name: c.name, spell: spell.name }));
+      }
+      const lasts = longer ?? (action.unbound ? { duration: "1 minute", concentration: false } : null);
+      const cast: SpellDef = lasts
+        ? { ...plainCast, duration: lasts.duration, concentration: lasts.concentration }
         : plainCast;
       const slotted =
         c.character !== null && spell.level > 0 && !free && !(released && releasing?.held);
@@ -9954,7 +9968,7 @@ function run(
       }
       if (free) {
         const { key, rests } = free;
-        play(c, { type: "use", key, ...(rests ? { long_rests: rests } : {}) });
+        if (!free.at_will) play(c, { type: "use", key, ...(rests ? { long_rests: rests } : {}) });
       }
       let aimed = struckAt;
       if (!(released && releasing?.held)) {
@@ -10967,6 +10981,8 @@ export function castableWith(casts: NonNullable<ResourceDef["casts"]>, spell: Sp
 function usually(casts: NonNullable<ResourceDef["casts"]>, spell: SpellDef): boolean {
   if (spell.level > casts.max_level || spell.level < 1) return false;
   if (casts.magic_action && /^Reaction/i.test(spell.casting_time)) return false;
+  // Spell Mastery: spells "that have a casting time of an action" (Wizard, p. 79; P24).
+  if (casts.at_will && !/^Action/i.test(spell.casting_time)) return false;
   if (casts.spells) return casts.spells.includes(spell.id);
   return !casts.list || spell.lists.includes(casts.list);
 }

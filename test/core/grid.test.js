@@ -162,6 +162,14 @@ test('D34: a creature 10 feet up passes over the wagon, but nobody comes down in
   assert.ok(stepBlocked(createGrid(forestRoad(), { settings: { 'barriers.flyOver': 'never' } }), up('F3', 10), up('F4', 10)));
 });
 
+test('D35: trees and windows stop flyers at any height', () => {
+  const map = forestRoad();
+  const grid = createGrid({ ...map, walls: map.walls.map((w) => ({ ...w, tall: true })) });
+  const up = (name, altitude) => ({ ...at(name).position, altitude });
+  for (const altitude of [0, 10, 60]) assert.ok(stepBlocked(grid, up('F3', altitude), up('F4', altitude)));
+  assert.equal(grid.furniture.size, 0);
+});
+
 test('D34: walls still stop flyers, and a room with a window is not furniture', () => {
   const box = (last) => [[[1, 1], [3, 1]], [[3, 1], [3, 3]], [[3, 3], [1, 3]], [[1, 3], [1, 1], last]]
     .map(([from, to, blocks]) => ({ from, to, blocks: blocks ?? ['move', 'sight'] }));

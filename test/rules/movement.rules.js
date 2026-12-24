@@ -304,6 +304,12 @@ test('D34: a flyer goes over the wagon in Fight 5 and is not offered a landing i
   assert.equal(at(take(state, 'move:F4:10-up').state, 'hawk'), 'F4');
 });
 
+test('D35: a flyer in Fight 4 is not offered the squares the trees stand on', () => {
+  const state = onTurnOf(fight(['hawk F2'], ['zombie A12'], { map: 'light-woodland-16x12' }), 'hawk');
+  assert.ok(has(state, 'move:F4') && has(state, 'move:G3:10-up'));
+  assert.ok(!['move:F3', 'move:F3:5-up', 'move:F3:10-up'].some((id) => has(state, id)));
+});
+
 test('Flyby provokes nothing in the air, and does on foot', () => {
   const state = onTurnOf(fight(['hippogriff C3'], ['zombie E3']), 'hippogriff');
   assert.equal(whoDecides(applyOption(state, along('hippogriff', 'B3^5', 'A3^5')).state), 'hippogriff');

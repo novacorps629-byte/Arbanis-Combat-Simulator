@@ -103,7 +103,7 @@ export function createGrid(map, { doors = {}, clouds = [], settings = {} } = {})
 
   const corner = ([x, y]) => ({ x, y });
   const walls = (map.walls ?? []).map((w) => ({
-    from: corner(w.from), to: corner(w.to), blocks: w.blocks ?? ['move', 'sight'],
+    from: corner(w.from), to: corner(w.to), blocks: w.blocks ?? ['move', 'sight'], tall: w.tall ?? false,
   }));
   (map.doors ?? []).forEach((door, i) => {
     if ((doors[i] ?? door.state ?? 'closed') === 'closed') {
@@ -159,9 +159,10 @@ export function createGrid(map, { doors = {}, clouds = [], settings = {} } = {})
   return grid;
 }
 
-const isBarrier = (wall) => !wall.blocks.includes('sight');
+/** What a creature high enough can pass over: not walls, nor what is marked tall, such as trees (D35). */
+const isLow = (wall) => !wall.blocks.includes('sight') && !wall.tall;
 
-/** The squares that furniture stands on: those shut in by walls that stop only movement. */
+/** The squares that furniture stands on: those shut in by low walls that stop only movement. */
 function furnitureSquares(grid) {
   const furniture = new Set();
   if (!grid.barriers.length) return furniture;
@@ -179,7 +180,7 @@ function furnitureSquares(grid) {
           const next = { x: at.x + dx, y: at.y + dy };
           const walls = wallsBetween(grid, at, next);
           if (walls.length) {
-            shutIn &&= walls.every(isBarrier);
+            shutIn &&= walls.every(isLow);
           } else if (next.x < 0 || next.y < 0 || next.x >= grid.width || next.y >= grid.height || grid.wallSquares.has(key(next.x, next.y))) {
             shutIn = false;
           } else if (!seen.has(key(next.x, next.y))) {
@@ -270,7 +271,7 @@ export function standBlocked(grid, position, size = 1, altitude = position.altit
   for (const { x, y } of size > 1 ? spaceSquares({ position, size }) : []) {
     for (const next of [{ x: x + 1, y }, { x, y: y + 1 }]) {
       if (next.x === position.x + size || next.y === position.y + size) continue;
-      if (wallsBetween(grid, { x, y }, next).some((w) => !(isBarrier(w) && passesOver(grid, altitude)))) return `a wall is between ${squareName({ x, y })} and ${squareName(next)}`;
+      if (wallsBetween(grid, { x, y }, next).some((w) => !(isLow(w) && passesOver(grid, altitude)))) return `a wall is between ${squareName({ x, y })} and ${squareName(next)}`;
     }
   }
   return null;
@@ -297,7 +298,7 @@ export function stepBlocked(grid, from, to, size = 1) {
     }
     // Someone who fell onto furniture can get off it again.
     const passes = over || grid.furniture.has(key(x, y));
-    if (wallsBetween(grid, { x, y }, next).some((w) => !(isBarrier(w) && passes))) {
+    if (wallsBetween(grid, { x, y }, next).some((w) => !(isLow(w) && passes))) {
       return `a wall is between ${squareName({ x, y })} and ${squareName(next)}`;
     }
   }

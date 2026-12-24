@@ -143,7 +143,8 @@ const mapFormat = group(
       obscured: table(square, oneOf('light', 'heavy')),
       cover: table(square, oneOf('half', 'three-quarters', 'total')),
     }),
-    walls: listOf(group({ ...line, blocks: listOf(oneOf('move', 'sight'), { min: 1 }) })),
+    // "tall" marks what nobody can fly over, such as a tree or a window (D35).
+    walls: listOf(group({ ...line, blocks: listOf(oneOf('move', 'sight'), { min: 1 }) }, { tall: yesNo })),
     doors: listOf(group({ ...line, state: oneOf('open', 'closed') })),
     lights: listOf(group({ at: point, bright: feet, dim: feet })),
     picture: group({

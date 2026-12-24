@@ -934,9 +934,9 @@ Where the SRD is silent or ambiguous, the engine picks a reading and lists it he
 
 - Bloodied uses the current Hit Point maximum (after any reduction), and an odd maximum's half
   isn't rounded: 3 of 7 is Bloodied, 4 isn't (the SRD says "half its Hit Points or fewer").
-- Damage that Temporary Hit Points absorb entirely calls for no Concentration save and causes no
-  Death Saving Throw failure, and the Concentration DC uses the damage that got past them (the
-  SRD says "if you take damage"; this keeps Temporary Hit Points a full buffer).
+- Damage that Temporary Hit Points absorb entirely causes no Death Saving Throw failure. It does
+  call for a Concentration save, and the Concentration DC uses all the damage dealt (the SRD says
+  "if you take damage"; changed in our copy, see OUR-COPY.md).
 - A magic weapon's damage bonus still applies to fixed damage (only the ability modifier is
   excluded).
 - A roll in an extended critical range (19 with Improved Critical) is a Critical Hit and so hits

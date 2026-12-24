@@ -56,6 +56,18 @@ test('a Concentration save after 22 damage is DC 11, and after 9 damage DC 10', 
   }
 });
 
+test('damage that Temporary Hit Points take completely still calls for a Concentration save (D37)', () => {
+  for (const [amount, dc] of [[5, 10], [24, 12]]) {
+    const state = changed(holding(), (copy) => { copy.characters.cleric.state.hp.temp = 30; });
+    const notes = [];
+    const rng = { int: () => 1, note: (note) => notes.push(note) };
+    const { states } = engine.applyEncounterAction(state.encounter, { type: 'effects', id: 'cleric', actions: [{ type: 'damage', amount }] }, { ...context(state), rng });
+    assert.equal(notes.find(({ kind }) => kind === 'save').result.dc, dc);
+    assert.equal(states.cleric.hp.temp, 30 - amount);
+    assert.equal(states.cleric.concentration, null);
+  }
+});
+
 test('Incapacitated and 0 Hit Points end Concentration', () => {
   const stunned = act(holding(), { type: 'effects', id: 'cleric', actions: [{ type: 'add_condition', condition: 'stunned' }] });
   assert.equal(stunned.characters.cleric.state.concentration, null);

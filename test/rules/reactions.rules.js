@@ -106,7 +106,7 @@ test('a redirect needs a Small or Medium ally within 5 feet that is still up, an
   assert.ok(!asks(changed(goblins(), (_, get) => get('bandit').conditions.push('invisible'))));
 });
 
-test('Q27: with the setting on, the Boss redirects once the roll is known to hit', () => {
+test('D36: with the setting on, the Boss redirects once the roll is known to hit', () => {
   const later = () => goblins(undefined, { 'redirect.timing': 'after_hit' });
   assert.equal(strike(withDice(later(), [20, 13]), 'Scimitar', 'goblin-boss').state.encounter.pending, null, 'a 16 misses AC 17');
   const asked = strike(withDice(later(), [20, 14], [6, 4]), 'Scimitar', 'goblin-boss');

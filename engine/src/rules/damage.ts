@@ -149,8 +149,8 @@ export function isBloodied(hp: number, maxHp: number): boolean {
  * target's defenses, Temporary Hit Points absorb the total first, then Hit Points drop.
  *
  * Interpretations (flagged in docs/ARCHITECTURE.md): damage fully absorbed by Temporary Hit
- * Points causes no Concentration save and no Death Saving Throw failure, and the Concentration
- * DC uses the damage that got past them.
+ * Points causes no Death Saving Throw failure. It does call for a Concentration save, and the DC
+ * uses all the damage dealt (ruling D37).
  */
 export function takeDamage(
   vitals: Vitals,
@@ -176,7 +176,7 @@ export function takeDamage(
     dropped_to_zero: false,
     died: false,
     death_save_failures: 0,
-    concentration_dc: rest > 0 ? Math.min(30, Math.max(10, Math.floor(rest / 2))) : null,
+    concentration_dc: dealt > 0 ? Math.min(30, Math.max(10, Math.floor(dealt / 2))) : null,
   };
   const done = (more: Partial<DamageResult>, last?: Message): DamageResult => {
     const all = last ? [...messages, last] : messages;

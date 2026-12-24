@@ -99,6 +99,10 @@ A spell can have `modifiers`, and the new action `modify` gives one directly. A 
 
 `src/rules/combatant.ts`, `src/services/encounter.ts`: a Petrified monster now has Resistance to all damage and can't be Poisoned, as the condition says. Before, only characters did.
 
+### Concentration and Temporary Hit Points (P06, 2026-12-24)
+
+`src/rules/damage.ts`: any damage taken calls for a Concentration save, also when Temporary Hit Points take all of it, and the DC counts all the damage. Before, only the damage that got past them counted. Allen decided this (D37 in Rulings). `docs/ARCHITECTURE.md` says so too, and `tests/damage.test.ts` has a test for it.
+
 `src/messages/en.ts` has the lines for all of P06, and `schemas/` and `src/content/data/` are regenerated with `npm run content`.
 
 ## Problems found in the engine, not fixed
@@ -106,7 +110,6 @@ A spell can have `modifiers`, and the new action `modify` gives one directly. A 
 - A monster can't have Exhaustion. Only characters can.
 - Reactions to a damage roll, such as Cutting Words on damage, aren't offered. Only the creature taking the damage can react to it.
 - The number of attacks in a Multiattack is wrong for a few creatures, none of them in stage 1. It adds up alternatives (Barbed Devil, Clay Golem, Medusa), which our own reading of the text puts right, and it is missing for the Dryad, Mummy Lord, Oni and Vampire. For the Dryad and Mummy Lord that makes no difference. The Oni and Vampire make one attack instead of two until their number is corrected.
-- Damage that Temporary Hit Points take completely causes no Concentration save.
 - A dead character still makes the save at the end of its last turn against an effect such as Hold Person. It changes nothing.
 
 - A thin wall gives no cover to someone right behind it: two creatures on either side of one have no cover from each other, and further back it can count as Half. Our own grid gets this right, so it only matters without a `grid`.

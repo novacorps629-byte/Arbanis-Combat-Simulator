@@ -13,7 +13,7 @@ export function engineGrid(grid) {
     standBlocked: (at, size) => standBlocked(grid, at, size),
     stepBlocked: (from, to, size) => stepBlocked(grid, from, to, size),
     stepCost: (from, to, size, mover) => stepCost(grid, from, to, size, mover),
-    pushBlocked: (from, to, size) => pushBlocked(grid, from, to, size),
+    pushBlocked: (from, to, size, way) => pushBlocked(grid, from, to, size, way),
     drop: (from, to, size) => drop(grid, from, to, size),
     difficult: (at, size) => isRough(grid, at, size),
     cover(from, target, creatures, { walls, screens }) {

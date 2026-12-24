@@ -12,6 +12,16 @@ const find = (state, id) => state.encounter.combatants.find((c) => c.id === id);
 export const canSee = (state, viewer, target) =>
   engine.canSee(state.encounter, context(state), find(state, viewer), find(state, target));
 
+/**
+ * Whether a creature has hidden from another. Hiding gives the Invisible condition (page 183), and
+ * Blindsight and Truesight see through that, so whoever has them there still knows where it is.
+ */
+export const isHiddenFrom = (state, viewer, target) => find(state, target).hidden !== null && !canSee(state, viewer, target);
+
+/** What a mark such as Shocking Grasp's stops: no Opportunity Attacks for now. */
+export const mayStrikeAway = (state, id) =>
+  !state.encounter.marks.some(({ kind, on }) => on === id && ['staggered', 'no_opportunity_attacks'].includes(kind));
+
 /** Whether a creature is Charmed by another, which it then can't attack (page 178). */
 export const isCharmedBy = (state, who, charmer) =>
   state.encounter.effects.some((x) => x.condition === 'charmed' && x.target === who && x.source === charmer);

@@ -721,6 +721,33 @@
                   }
                 ]
               },
+              "parry": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "redirect": {
+                "type": "object",
+                "properties": {
+                  "within": {
+                    "type": "integer",
+                    "minimum": 5,
+                    "maximum": 9007199254740991
+                  },
+                  "sizes": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "within",
+                  "sizes"
+                ],
+                "additionalProperties": false
+              },
               "trigger": {
                 "default": null,
                 "anyOf": [
@@ -1441,6 +1468,33 @@
                     "type": "null"
                   }
                 ]
+              },
+              "parry": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "redirect": {
+                "type": "object",
+                "properties": {
+                  "within": {
+                    "type": "integer",
+                    "minimum": 5,
+                    "maximum": 9007199254740991
+                  },
+                  "sizes": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "within",
+                  "sizes"
+                ],
+                "additionalProperties": false
               },
               "trigger": {
                 "default": null,
@@ -2163,6 +2217,33 @@
                   }
                 ]
               },
+              "parry": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "redirect": {
+                "type": "object",
+                "properties": {
+                  "within": {
+                    "type": "integer",
+                    "minimum": 5,
+                    "maximum": 9007199254740991
+                  },
+                  "sizes": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "within",
+                  "sizes"
+                ],
+                "additionalProperties": false
+              },
               "trigger": {
                 "default": null,
                 "anyOf": [
@@ -2883,6 +2964,33 @@
                     "type": "null"
                   }
                 ]
+              },
+              "parry": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "redirect": {
+                "type": "object",
+                "properties": {
+                  "within": {
+                    "type": "integer",
+                    "minimum": 5,
+                    "maximum": 9007199254740991
+                  },
+                  "sizes": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "within",
+                  "sizes"
+                ],
+                "additionalProperties": false
               },
               "trigger": {
                 "default": null,
@@ -3678,6 +3786,33 @@
                     "type": "null"
                   }
                 ]
+              },
+              "parry": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "redirect": {
+                "type": "object",
+                "properties": {
+                  "within": {
+                    "type": "integer",
+                    "minimum": 5,
+                    "maximum": 9007199254740991
+                  },
+                  "sizes": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "within",
+                  "sizes"
+                ],
+                "additionalProperties": false
               },
               "trigger": {
                 "default": null,
@@ -4717,6 +4852,33 @@
                     }
                   ]
                 },
+                "parry": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "redirect": {
+                  "type": "object",
+                  "properties": {
+                    "within": {
+                      "type": "integer",
+                      "minimum": 5,
+                      "maximum": 9007199254740991
+                    },
+                    "sizes": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "within",
+                    "sizes"
+                  ],
+                  "additionalProperties": false
+                },
                 "trigger": {
                   "default": null,
                   "anyOf": [
@@ -5437,6 +5599,33 @@
                       "type": "null"
                     }
                   ]
+                },
+                "parry": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "redirect": {
+                  "type": "object",
+                  "properties": {
+                    "within": {
+                      "type": "integer",
+                      "minimum": 5,
+                      "maximum": 9007199254740991
+                    },
+                    "sizes": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "within",
+                    "sizes"
+                  ],
+                  "additionalProperties": false
                 },
                 "trigger": {
                   "default": null,
@@ -6159,6 +6348,33 @@
                     }
                   ]
                 },
+                "parry": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "redirect": {
+                  "type": "object",
+                  "properties": {
+                    "within": {
+                      "type": "integer",
+                      "minimum": 5,
+                      "maximum": 9007199254740991
+                    },
+                    "sizes": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "within",
+                    "sizes"
+                  ],
+                  "additionalProperties": false
+                },
                 "trigger": {
                   "default": null,
                   "anyOf": [
@@ -6879,6 +7095,33 @@
                       "type": "null"
                     }
                   ]
+                },
+                "parry": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "redirect": {
+                  "type": "object",
+                  "properties": {
+                    "within": {
+                      "type": "integer",
+                      "minimum": 5,
+                      "maximum": 9007199254740991
+                    },
+                    "sizes": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "within",
+                    "sizes"
+                  ],
+                  "additionalProperties": false
                 },
                 "trigger": {
                   "default": null,
@@ -7674,6 +7917,33 @@
                       "type": "null"
                     }
                   ]
+                },
+                "parry": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "redirect": {
+                  "type": "object",
+                  "properties": {
+                    "within": {
+                      "type": "integer",
+                      "minimum": 5,
+                      "maximum": 9007199254740991
+                    },
+                    "sizes": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "within",
+                    "sizes"
+                  ],
+                  "additionalProperties": false
                 },
                 "trigger": {
                   "default": null,

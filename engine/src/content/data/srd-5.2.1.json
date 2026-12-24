@@ -39557,6 +39557,8 @@
                                 ],
                                 "when": "success",
                                 "sign": "subtract",
+                                "against": "any",
+                                "sees": true,
                                 "die": {
                                     "progression": "Bardic Die"
                                 },

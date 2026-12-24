@@ -49,6 +49,10 @@ export interface Senses {
   readonly blindsight: number;
   readonly darkvision: number;
   readonly truesight: number;
+  /** It has the Blinded condition: only Blindsight helps. */
+  readonly blinded?: boolean;
+  /** What it looks at has the Invisible condition: only Blindsight or Truesight helps. */
+  readonly invisible?: boolean;
 }
 
 /**

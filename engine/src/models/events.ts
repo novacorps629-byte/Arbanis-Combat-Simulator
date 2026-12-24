@@ -73,6 +73,9 @@ export const EncounterEventSchema = z
       label: z.string(),
     }),
     z.object({ type: z.literal("effect_ended"), effect: z.string(), target: z.string() }),
+    /** Something that changes a creature's rolls, AC or Speed for a while began or ended. */
+    z.object({ type: z.literal("modifier_added"), target: z.string(), label: z.string() }),
+    z.object({ type: z.literal("modifier_ended"), target: z.string(), label: z.string() }),
     z.object({ type: z.literal("zone_added"), zone: z.string(), label: z.string() }),
     z.object({ type: z.literal("zone_moved"), zone: z.string(), to: square.nullable() }),
     z.object({ type: z.literal("zone_ended"), zone: z.string() }),

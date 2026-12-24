@@ -680,6 +680,21 @@ export const MESSAGES_EN = {
   "decision.inspiration":
     "{name}: {what} {total} vs {target}. Add the Bardic Inspiration die (d{die})?",
   "decision.roll_reaction": "{name}: use {feature} on {roller}'s {what} ({total} vs {target})?",
+  "decision.before_roll": "{name}: use {feature} before {roller}'s {what}?",
+  "decision.parry":
+    "{name} is hit by {roller}'s {what} ({total} vs AC {ac}). Use {feature} (+{bonus} AC against it)?",
+  "decision.redirect":
+    "{name}: {roller} attacks with {attack}{hits, select, true {, and it hits} other {}}. Use {feature} to swap places with an ally, who becomes the target?",
+  "reaction.parry": "{name} uses {feature}: +{bonus} AC against this attack.",
+  "reaction.before": "{name} uses {feature} before the roll.",
+  "reaction.redirect": "{name} uses {feature}: it swaps places with {ally}, who is now the target.",
+  "reason.reaction": "{name}'s {feature}",
+  "reason.lasting": "{label} on {name}",
+  "modifier.starts": "{label} now affects {target}.",
+  "modifier.ends": "{label} no longer affects {target}.",
+  "refusal.cant_see_target": "{name} can't see {target}, and {what} needs that",
+  "refusal.modifier_needs_end": "Give the effect a duration, or make it depend on Concentration",
+  "refusal.not_an_option": "'{option}' isn't one of the choices",
   "reaction.roll": "{name} uses {feature}: {amount} to the roll.",
   "reaction.reroll":
     "{name} uses {feature}: the d20 is rolled again, {from} then {again}, and the lower counts.",

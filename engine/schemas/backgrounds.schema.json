@@ -1522,6 +1522,7 @@
                       "when": {
                         "type": "string",
                         "enum": [
+                          "before",
                           "success",
                           "failure"
                         ]
@@ -1531,8 +1532,24 @@
                         "enum": [
                           "add",
                           "subtract",
-                          "reroll"
+                          "reroll",
+                          "advantage",
+                          "disadvantage",
+                          "replace"
                         ]
+                      },
+                      "against": {
+                        "default": "any",
+                        "type": "string",
+                        "enum": [
+                          "any",
+                          "you",
+                          "ally"
+                        ]
+                      },
+                      "sees": {
+                        "default": true,
+                        "type": "boolean"
                       },
                       "die": {
                         "default": null,

@@ -25,8 +25,8 @@ const added = (mods, named = true) =>
     .join('');
 
 /** The d20s and what they add up to: "17 and 4 with Advantage, 17 + 3 = 20". */
-function test({ dice, mode, why, d20, mods = [], total = d20, reroll }, quiet = []) {
-  let text = '';
+function test({ dice, mode, why, d20, mods = [], total = d20, reroll, replaced }, quiet = []) {
+  let text = replaced ? `${replaced} makes the d20 ${d20}, ` : '';
   const first = reroll ? dice.slice(0, -1) : dice;
   if (first.length > 1) {
     const how = mode === 'advantage' ? 'Advantage' : 'Disadvantage';
@@ -55,6 +55,7 @@ export function readableLog(events) {
     initiative: (e) => `${name(e.who)} ${test(e, ['Initiative'])}`,
     move: (e) => {
       creatures.get(e.who).at = e.to;
+      if (e.cause && !e.feet) return `${e.cause} moves ${name(e.who)} ${e.from} to ${e.to}`;
       return `${e.cause ? `${e.cause} moves ${name(e.who)}` : 'moves'} ${e.from} to ${e.to} (${e.feet} feet)`;
     },
     action: (e, turn) => {
@@ -65,7 +66,7 @@ export function readableLog(events) {
       const cover = e.cover ? ` with ${COVER[e.cover.degree]}${e.cover.by ? ` from ${e.cover.by}` : ''}` : '';
       const result = e.critical ? 'Critical Hit' : e.hit ? 'hits' : e.automaticMiss ? 'natural 1, misses' : 'misses';
       const who = e.who === turn ? '' : `${name(e.who)}: `;
-      return `${who}${e.with} at ${name(e.target)}, ${test(e, [e.with])} against AC ${e.ac}${cover}, ${result}`;
+      return `${who}${e.with} at ${name(e.target)}, ${test(e, [e.with])} against AC ${e.ac}${e.parry ? ` (${e.parry.ac} from ${e.parry.cause})` : ''}${cover}, ${result}`;
     },
     damage: (e) => {
       const parts = e.parts.map(({ type, formula, dice, mods, total, because }) => {
@@ -89,7 +90,7 @@ export function readableLog(events) {
     save: (e) => {
       const about = `${name(e.who)} ${ABILITIES[e.ability]} save${e.cause ? ` for ${e.cause}` : ''}`;
       const result = e.success ? 'succeeds' : 'fails';
-      if (!e.dice.length) return `${about} ${result} automatically (${e.automatic})`;
+      if (e.d20 === undefined) return `${about} ${result} automatically (${e.automatic})`;
       return `${about}, ${test(e, [`${e.ability} save`])} against DC ${e.dc}, ${result}${e.legendaryResistance ? ' with Legendary Resistance' : ''}`;
     },
     check: (e) => {
@@ -104,10 +105,11 @@ export function readableLog(events) {
     recharge: (e) => `${e.ability} recharge, rolls ${e.total}`,
     roll: (e) => `${e.cause}, rolls ${listing(e.dice)}, ${e.total}`,
     condition: (e) => `${name(e.who)} ${e.gained ? 'is now' : 'is no longer'} ${e.condition}`,
+    effect: (e) => `${e.effect} ${e.gained ? 'now affects' : 'no longer affects'} ${name(e.who)}`,
     status: (e) => `${name(e.who)} ${STATUS[e.status]}`,
     concentration: (e) => `${name(e.who)} ${e.on ? `concentrates on ${e.on}` : `stops concentrating on ${e.ended}`}`,
     choice: (e) => `${name(e.who)} has a choice: ${e.question}`,
-    answer: (e) => `${name(e.who)} says ${e.use ? 'yes' : 'no'}`,
+    answer: (e) => `${name(e.who)} says ${typeof e.use === 'string' ? `yes, with ${name(e.use)}` : e.use ? 'yes' : 'no'}`,
     reaction: (e) => (e.used === null ? `${name(e.who)} doesn't react` : `${name(e.who)} reacts: ${e.label}`),
     'zone-added': (e) => `${e.label} appears`,
     'zone-ended': () => 'an area ends',

@@ -36,7 +36,7 @@ import {
   rollDamage,
   takeDamage,
 } from "./damage";
-import { abilityModifier } from "./dice";
+import { abilityModifier, roll as rollDice } from "./dice";
 import { spaceForSize } from "./grid";
 import { message, plainMessage, RuleError, texts } from "./messages";
 import { mathRng, type Rng } from "./rng";
@@ -126,6 +126,10 @@ export interface Combatant {
    * left; `null` without it.
    */
   readonly indomitable?: number | null;
+  /** Dice on its rolls for a while (Bless, Bane). */
+  readonly roll_dice?: readonly RollDie[];
+  /** Advantage or Disadvantage on its rolls, or on attacks against it, for a while. */
+  readonly roll_modes?: readonly RollModeEffect[];
 }
 
 /** An ability modifier added to the damage of matching spells, worked out (`bonus`). */
@@ -158,7 +162,10 @@ export interface Decision {
     | "indomitable"
     | "deflect_attacks"
     | "relentless_rage"
-    | "roll_reaction";
+    | "roll_reaction"
+    | "before_roll"
+    | "parry"
+    | "redirect";
   /** Who decides. */
   readonly combatant: Combatant;
   /** The question for the table, with the roll: "Brakka: Dexterity saving throw 7 vs 15…". */
@@ -166,6 +173,35 @@ export interface Decision {
   /** `question` as a message (for translation). */
   readonly message: Message;
   readonly recommended: boolean;
+  /**
+   * More ways than yes: one is picked by its id (Redirect Attack: which ally). The first is the
+   * one a plain yes takes.
+   */
+  readonly options?: readonly DecisionOption[];
+  /** What it's about, as data a program can weigh. */
+  readonly about?: DecisionAbout;
+}
+
+/** One way to say yes to a decision. */
+export interface DecisionOption {
+  readonly id: string;
+  readonly label: string;
+}
+
+/** The moment a decision interrupts: who acts (`by`), on whom, and the feature it would use. */
+export interface DecisionAbout {
+  readonly moment:
+    | "attack_declared"
+    | "attack_rolled"
+    | "attack_hits"
+    | "save_declared"
+    | "save_rolled"
+    | "check_declared"
+    | "check_rolled"
+    | "damage";
+  readonly by: string | null;
+  readonly target: string | null;
+  readonly feature: string;
 }
 
 /** A decision asking `message` (its text is the `question`). */
@@ -174,9 +210,11 @@ export function decision(
   combatant: Combatant,
   message: Message,
   recommended: boolean,
+  more: Pick<Decision, "options" | "about"> = {},
 ): Decision {
-  return { kind, combatant, question: message.text, message, recommended };
+  return { kind, combatant, question: message.text, message, recommended, ...more };
 }
+
 /** A d20 roll others can react to, after the roller's own choices and before its outcome. */
 export interface ReactableRoll {
   readonly kind: "attack" | "save" | "check";
@@ -186,6 +224,54 @@ export interface ReactableRoll {
   readonly target: number;
   /** The creature an attack is known to hit: only rerolls (Hagstone) are offered then. */
   readonly hits?: Combatant;
+  /** Whom an attack is aimed at. */
+  readonly at?: Combatant;
+}
+
+/** A d20 roll about to be made. */
+export type RollToCome = Pick<ReactableRoll, "kind" | "roller" | "at">;
+
+/** What a reaction before a roll does to it: Advantage or Disadvantage, a die, or a d20 set. */
+export interface BeforeReaction {
+  readonly by: Combatant;
+  readonly name: string;
+  readonly mode: "advantage" | "disadvantage" | null;
+  /** `die` and `bonus` are added or subtracted (0: no change to the total). */
+  readonly sign: 1 | -1 | 0;
+  readonly die: number | null;
+  readonly bonus: number;
+  /** The d20 is this number instead of being rolled. */
+  readonly d20: number | null;
+  readonly used?: (amount: number) => void;
+}
+
+/** A die added to or taken from a creature's rolls for a while (Bless, Bane). */
+export interface RollDie {
+  readonly label: string;
+  readonly rolls: readonly ReactableRoll["kind"][];
+  /** Only with these abilities (saves and checks); empty: any. */
+  readonly abilities: readonly Ability[];
+  readonly dice: string | null;
+  readonly bonus: number;
+  readonly sign: 1 | -1;
+}
+
+/** Advantage or Disadvantage that lasts for a while, on some of a creature's rolls. */
+export interface RollModeEffect {
+  readonly label: string;
+  readonly mode: "advantage" | "disadvantage";
+  readonly rolls: readonly ReactableRoll["kind"][];
+  /** Only with these abilities (saves and checks); empty: any. */
+  readonly abilities: readonly Ability[];
+  /** On attack rolls against it instead of its own. */
+  readonly against: boolean;
+}
+
+/** Parry: `bonus` more AC against the melee attack that hit. */
+export interface ParryReaction {
+  readonly name: string;
+  readonly bonus: number;
+  readonly used: () => void;
 }
 
 /**
@@ -222,6 +308,8 @@ export interface HitReroll {
  */
 export type Decide = ((decision: Decision) => boolean) & {
   readonly reactions?: (roll: ReactableRoll) => readonly RollReaction[];
+  /** Reactions to a roll about to be made, each asked as a `before_roll` decision. */
+  readonly before?: (roll: RollToCome) => readonly BeforeReaction[];
 };
 const recommend: Decide = (d) => d.recommended;
 
@@ -245,6 +333,82 @@ export function inspire(
   return rolled;
 }
 
+/** What reactions taken before a roll do to it (`reactBefore`). */
+interface BeforeRoll {
+  readonly modes: ModeReason[];
+  readonly dice: RollDie[];
+  readonly d20: { readonly value: number; readonly why: string } | null;
+}
+
+/** Ask who reacts to a roll about to be made, before any die of it is rolled. */
+export function reactBefore(roll: RollToCome, what: Message, decide: Decide): BeforeRoll {
+  const modes: ModeReason[] = [];
+  const dice: RollDie[] = [];
+  let d20: BeforeRoll["d20"] = null;
+  for (const r of decide.before?.(roll) ?? []) {
+    if (r.d20 !== null && d20) continue;
+    const question = message("decision.before_roll", {
+      name: r.by.name,
+      feature: r.name,
+      roller: roll.roller.name,
+      what,
+    });
+    const about = {
+      moment: `${roll.kind}_declared`,
+      by: roll.roller.id ?? null,
+      target: roll.at?.id ?? null,
+      feature: r.name,
+    } as const;
+    if (!decide(decision("before_roll", r.by, question, true, { about }))) continue;
+    if (r.mode) {
+      modes.push(
+        modeReason(r.mode, message("reason.reaction", { name: r.by.name, feature: r.name })),
+      );
+    }
+    if (r.sign !== 0) {
+      const die = r.die ? `1d${r.die}` : null;
+      dice.push({
+        label: r.name,
+        rolls: [roll.kind],
+        abilities: [],
+        dice: die,
+        bonus: r.bonus,
+        sign: r.sign,
+      });
+    }
+    if (r.d20 !== null) d20 = { value: r.d20, why: r.name };
+    r.used?.(r.sign * r.bonus);
+  }
+  return { modes, dice, d20 };
+}
+
+/** Roll the d20, or take the number a reaction put in its place (no die is rolled then). */
+export function d20Or(set: BeforeRoll["d20"], mode: RollMode, rng: Rng): D20Roll {
+  return set
+    ? { rolls: [], d20: set.value, mode: "normal", replaced: set.why }
+    : rollD20({ mode, rng });
+}
+
+/** Roll the dice that last on `c`'s rolls of this kind (Bless, Bane): how much they change it. */
+export function lastingDice(
+  c: Combatant,
+  kind: RollDie["rolls"][number],
+  ability: Ability | null,
+  more: readonly RollDie[],
+  rng: Rng,
+): number {
+  let change = 0;
+  for (const d of [...(c.roll_dice ?? []), ...more]) {
+    if (!d.rolls.includes(kind)) continue;
+    if (d.abilities.length && (!ability || !d.abilities.includes(ability))) continue;
+    const rolled = d.dice ? rollDice(d.dice, rng) : null;
+    const total = d.sign * ((rolled?.total ?? 0) + d.bonus);
+    rng.note?.({ kind: "bonus_die", by: c.id, dice: rolled?.rolls ?? [], total, why: d.label });
+    change += total;
+  }
+  return change;
+}
+
 /**
  * Other creatures' reactions to a d20 roll that `decide` offers, each asked in turn: a success
  * an enemy can spoil (subtract), a failure an ally can save (add). Recommended when it can turn
@@ -266,7 +430,14 @@ export function othersReact(roll: ReactableRoll, what: Message, decide: Decide, 
       total,
       target: roll.target,
     });
-    if (!decide(decision("roll_reaction", r.by, question, flips && r.against === r.sign < 0))) {
+    const about = {
+      moment: `${roll.kind}_rolled`,
+      by: roll.roller.id ?? null,
+      target: roll.at?.id ?? null,
+      feature: r.name,
+    } as const;
+    const wise = flips && r.against === r.sign < 0;
+    if (!decide(decision("roll_reaction", r.by, question, wise, { about }))) {
       continue;
     }
     const dice = r.die ? [rng.int(1, r.die)] : [];
@@ -300,7 +471,13 @@ export function rerollHit(
       total,
       target: target.armor_class,
     });
-    if (!decide(decision("roll_reaction", r.by, question, true))) continue;
+    const about = {
+      moment: "attack_hits",
+      by: attacker.id ?? null,
+      target: target.id ?? null,
+      feature: r.name,
+    } as const;
+    if (!decide(decision("roll_reaction", r.by, question, true, { about }))) continue;
     const again = rng.int(1, 20);
     const lower = Math.min(d20, again);
     const reroll = { by: r.by.name, feature: r.name, from: d20, again, d20: lower };
@@ -308,6 +485,41 @@ export function rerollHit(
     return reroll;
   }
   return null;
+}
+
+/**
+ * Parry: the target of a melee attack that hits it may add to its AC against that attack. Asked
+ * whatever the total, since the creature doesn't know it; recommended when it makes the attack
+ * miss. A natural 20 hits whatever the AC, so nothing is asked then.
+ */
+export function parryHit(
+  attacker: Combatant,
+  target: Combatant,
+  { d20, total }: { d20: number; total: number },
+  what: Message,
+  parry: ParryReaction | null | undefined,
+  decide: Decide,
+): { feature: string; bonus: number } | null {
+  if (!parry || d20 === 20) return null;
+  const question = message("decision.parry", {
+    name: target.name,
+    feature: parry.name,
+    roller: attacker.name,
+    what,
+    total,
+    ac: target.armor_class,
+    bonus: parry.bonus,
+  });
+  const about = {
+    moment: "attack_hits",
+    by: attacker.id ?? null,
+    target: target.id ?? null,
+    feature: parry.name,
+  } as const;
+  const wise = total < target.armor_class + parry.bonus;
+  if (!decide(decision("parry", target, question, wise, { about }))) return null;
+  parry.used();
+  return { feature: parry.name, bonus: parry.bonus };
 }
 
 /** A legendary action: an attack it makes, an action it uses, a saving throw effect, or text. */
@@ -370,6 +582,19 @@ export function expandConditions(ids: readonly string[], table: Table<ConditionD
   };
   for (const id of ids) add(id);
   return out;
+}
+
+/** The reasons `c`'s lasting effects give for Advantage or Disadvantage on a roll. */
+function lastingModes(
+  c: Combatant,
+  kind: ReactableRoll["kind"],
+  ability: Ability | null,
+  against = false,
+): ModeReason[] {
+  return (c.roll_modes ?? [])
+    .filter((x) => x.against === against && x.rolls.includes(kind))
+    .filter((x) => !x.abilities.length || (ability !== null && x.abilities.includes(ability)))
+    .map((x) => modeReason(x.mode, message("reason.lasting", { name: c.name, label: x.label })));
 }
 
 /** What a creature's conditions (implied ones included) do to its rolls and to rolls against it. */
@@ -507,6 +732,8 @@ export function attackMode(
       reasons.push(modeReason(c.mode, why));
     }
   }
+  reasons.push(...lastingModes(attacker, "attack", null));
+  if (target) reasons.push(...lastingModes(target, "attack", null, true));
   const resolved = resolveMode(mode, reasons);
   const critical_on_hit =
     target !== null && within_5ft && target.condition_rolls.critical_within_5ft.length > 0;
@@ -537,6 +764,8 @@ export interface D20Roll {
   /** The die that counts. */
   readonly d20: number;
   readonly mode: RollMode;
+  /** The reaction that put a number in place of the roll, if one did. */
+  readonly replaced?: string;
 }
 
 /** Roll a d20 for a D20 Test: two dice and the higher (Advantage) or lower (Disadvantage). */
@@ -577,6 +806,8 @@ export interface AttackResult {
   readonly inspiration: number | null;
   /** The d20 rolled again because of a reaction (Hagstone): `roll.d20` is the lower one. */
   readonly reroll?: HitReroll;
+  /** AC added by a reaction after the hit (Parry); `target_ac` includes it. */
+  readonly parry?: { readonly feature: string; readonly bonus: number };
   /** The damage rolled on a hit. */
   readonly damage: RolledDamage | null;
   /** Names of the riders added to the damage. */
@@ -623,6 +854,15 @@ export interface AttackOptions {
   forgo_advantage?: boolean;
   /** A flat bonus to the attack roll (Sundering Blow: +5). */
   bonus?: number;
+  /** The target's reaction to being hit by it (Parry). */
+  parry?: ParryReaction | null;
+  /**
+   * Asked once the attack is known to hit: someone else it hits instead, or `null` (Redirect
+   * Attack, read as coming after the roll). The same roll counts against the new target.
+   */
+  redirect?: (total: number) => Combatant | null;
+  /** The target isn't the one the attack was announced against (Redirect Attack before the roll). */
+  redirected?: boolean;
 }
 
 /** Check an attack and work out its mode, rider damage and extra damage, before any roll. */
@@ -728,6 +968,36 @@ function prepareAttack(
   return { line, effective, extra, riderNames };
 }
 
+/** Throws why an attack can't be made as asked, before anyone reacts to it. */
+export function checkAttack(
+  attacker: Combatant,
+  attack: string,
+  target: Combatant,
+  options: AttackOptions,
+): void {
+  prepareAttack(attacker, attack, target, options);
+}
+
+/**
+ * `prepareAttack` once a reaction has changed the attack. It was allowed when it was announced, so
+ * what no longer fits (Sneak Attack against a new target, or with Disadvantage) is left out
+ * instead of refusing it.
+ */
+function prepareChanged(
+  attacker: Combatant,
+  attack: string | AttackLine,
+  target: Combatant,
+  options: AttackOptions,
+) {
+  try {
+    return prepareAttack(attacker, attack, target, options);
+  } catch (error) {
+    if (!(error instanceof RuleError)) throw error;
+    const plain = { riders: [], forgo: [], extra_damage: [], forgo_advantage: false };
+    return prepareAttack(attacker, attack, target, { ...options, ...plain });
+  }
+}
+
 /**
  * Make one attack with one of the attacker's attack lines (by name, or the line itself).
  *
@@ -739,9 +1009,10 @@ function prepareAttack(
 export function makeAttack(
   attacker: Combatant,
   attack: string | AttackLine,
-  target: Combatant,
+  aimed: Combatant,
   options: AttackOptions = {},
 ): AttackResult {
+  let target = aimed;
   const {
     rng = mathRng,
     two_handed = false,
@@ -750,9 +1021,22 @@ export function makeAttack(
     decide = recommend,
     bonus = 0,
   } = options;
-  const { line, effective, extra, riderNames } = prepareAttack(attacker, attack, target, options);
-  let roll = rollD20({ mode: effective.mode, rng });
+  // Refused before anyone is asked, so that nobody reacts to an attack that can't be made.
+  const announced = (options.redirected ? prepareChanged : prepareAttack)(
+    attacker,
+    attack,
+    target,
+    options,
+  );
+  const what = message("roll.attack_with", { attack: announced.line.name });
+  const before = reactBefore({ kind: "attack", roller: attacker, at: target }, what, decide);
+  const { line, effective, extra, riderNames } = prepareChanged(attacker, attack, target, {
+    ...options,
+    modes: [...(options.modes ?? []), ...before.modes],
+  });
+  let roll = d20Or(before.d20, effective.mode, rng);
   let total = roll.d20 + line.attack_bonus + bonus;
+  total += lastingDice(attacker, "attack", line.ability, before.dice, rng);
   let critical_miss = roll.d20 === 1;
   const crits = () => !critical_miss && roll.d20 >= Math.min(20, attacker.critical_hit_on);
   let criticalRoll = crits();
@@ -760,40 +1044,39 @@ export function makeAttack(
   const inspiration =
     criticalRoll || critical_miss
       ? null
-      : inspire(
-          attacker,
-          total,
-          target.armor_class,
-          message("roll.attack_with", { attack: line.name }),
-          decide,
-          rng,
-        );
+      : inspire(attacker, total, target.armor_class, what, decide, rng);
   total += inspiration ?? 0;
   if (!criticalRoll && !critical_miss) {
     total += othersReact(
-      { kind: "attack", roller: attacker, total, target: target.armor_class },
-      message("roll.attack_with", { attack: line.name }),
+      { kind: "attack", roller: attacker, total, target: target.armor_class, at: target },
+      what,
       decide,
       rng,
     );
   }
   const lands = () => criticalRoll || (!critical_miss && total >= target.armor_class);
   let hit = lands();
+  const instead = hit ? options.redirect?.(total) : null;
+  if (instead) {
+    target = instead;
+    hit = lands();
+  }
   const reroll = hit
-    ? rerollHit(
-        attacker,
-        target,
-        { d20: roll.d20, total },
-        message("roll.attack_with", { attack: line.name }),
-        decide,
-        rng,
-      )
+    ? rerollHit(attacker, target, { d20: roll.d20, total }, what, decide, rng)
     : null;
   if (reroll) {
     total += reroll.d20 - roll.d20;
     roll = { ...roll, d20: reroll.d20 };
     critical_miss = roll.d20 === 1;
     criticalRoll = crits();
+    hit = lands();
+  }
+  const canParry = hit && !criticalRoll && !instead;
+  const parry = canParry
+    ? parryHit(attacker, target, { d20: roll.d20, total }, what, options.parry, decide)
+    : null;
+  if (parry) {
+    target = { ...target, armor_class: target.armor_class + parry.bonus };
     hit = lands();
   }
   const critical_hit = criticalRoll || (hit && effective.critical_on_hit);
@@ -812,6 +1095,7 @@ export function makeAttack(
     reason_messages: effective.reason_messages,
     inspiration,
     ...(reroll ? { reroll } : {}),
+    ...(parry ? { parry } : {}),
   };
   const dice = [...roll.rolls, ...(reroll ? [reroll.again] : [])];
   rng.note?.({ kind: "attack", by: attacker.id, target: target.id, dice, result: base });
@@ -973,11 +1257,14 @@ export function rollSavingThrow(
     };
     return noted(failed, []);
   }
-  const resolved = resolveMode(mode, [...saveModes(combatant, ability), ...modes]);
-  let roll = rollD20({ mode: resolved.mode, rng });
-  const dice = [...roll.rolls];
-  let total = roll.d20 + bonus;
   const what = message("roll.save", { ability: message(`ability.${ability}`) });
+  const before = reactBefore({ kind: "save", roller: combatant }, what, decide);
+  const reasons = [...saveModes(combatant, ability), ...modes, ...before.modes];
+  const resolved = resolveMode(mode, reasons);
+  let roll = d20Or(before.d20, resolved.mode, rng);
+  const dice = [...roll.rolls];
+  const lasting = lastingDice(combatant, "save", ability, before.dice, rng);
+  let total = roll.d20 + bonus + lasting;
   // Indomitable: "If you fail a saving throw, you can reroll it with a bonus equal to your
   // Fighter level. You must use the new roll."
   let indomitable = false;
@@ -990,11 +1277,11 @@ export function rollSavingThrow(
       dc,
       bonus: reroll,
     });
-    if (decide(decision("indomitable", combatant, question, dc - bonus - reroll <= 20))) {
+    if (decide(decision("indomitable", combatant, question, dc - bonus - reroll - lasting <= 20))) {
       indomitable = true;
       roll = rollD20({ mode: resolved.mode, rng });
       dice.push(...roll.rolls);
-      total = roll.d20 + bonus + reroll;
+      total = roll.d20 + bonus + reroll + lasting;
     }
   }
   const inspiration = inspire(combatant, total, dc, what, decide, rng);
@@ -1022,6 +1309,7 @@ function saveModes(combatant: Combatant, ability: Ability): ModeReason[] {
   if (combatant.advantages.includes(`save.${ability}`)) {
     reasons.push(modeReason("advantage", message("reason.features", { name: combatant.name })));
   }
+  reasons.push(...lastingModes(combatant, "save", ability));
   const hindered = combatant.condition_rolls.save_disadvantage[ability];
   if (hindered) {
     reasons.push(
@@ -1247,15 +1535,17 @@ export function rollAbilityCheck(
   if (combatant.advantages.includes(`check.${ability}`)) {
     reasons.push(modeReason("advantage", message("reason.features", { name: combatant.name })));
   }
+  reasons.push(...lastingModes(combatant, "check", ability));
   for (const c of combatant.condition_rolls.ability_checks) {
     reasons.push(
       modeReason(c.mode, message("reason.is", { name: combatant.name, condition: c.condition })),
     );
   }
-  const resolved = resolveMode(mode, reasons);
   const label = message(skill ? `skill.${skill}` : `ability.${ability}`);
   const rolled = message("roll.check", { label });
-  let roll = rollD20({ mode: resolved.mode, rng });
+  const before = reactBefore({ kind: "check", roller: combatant }, rolled, decide);
+  const resolved = resolveMode(mode, [...reasons, ...before.modes]);
+  let roll = d20Or(before.d20, resolved.mode, rng);
   const dice = roll.rolls;
   // Reliable Talent: "treat a d20 roll of 9 or lower as a 10" with a proficient skill.
   const reliable =
@@ -1268,7 +1558,7 @@ export function rollAbilityCheck(
     resolved.reasons.push(why.text);
     resolved.reason_messages.push(why);
   }
-  let total = roll.d20 + bonus;
+  let total = roll.d20 + bonus + lastingDice(combatant, "check", ability, before.dice, rng);
   const inspiration = dc === null ? null : inspire(combatant, total, dc, rolled, decide, rng);
   total += inspiration ?? 0;
   if (dc !== null) {

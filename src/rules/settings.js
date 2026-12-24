@@ -13,6 +13,8 @@ const SETTINGS = {
   attackDowned: { value: false, isRight: yesNo },
   // D32: "two Greatsword or Heavy Crossbow attacks" means the same weapon twice, or a mix.
   'multiattack.either': { value: 'same', isRight: (value) => ['same', 'mixed'].includes(value) },
+  // Q25: whether the Goblin Boss chooses to redirect an attack before its roll, or once it hits.
+  'redirect.timing': { value: 'before_roll', isRight: (value) => ['before_roll', 'after_hit'].includes(value) },
 };
 
 /** The settings in full, with any changes given. The grid's own settings go in `grid`. */

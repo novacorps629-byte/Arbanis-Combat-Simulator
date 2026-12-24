@@ -118,5 +118,59 @@
         "radiant"
       ]
     }
+  },
+  {
+    "target": "monsters/bandit-captain",
+    "op": "set",
+    "path": "reactions.0.parry",
+    "value": 2
+  },
+  {
+    "target": "monsters/erinyes",
+    "op": "set",
+    "path": "reactions.0.parry",
+    "value": 4
+  },
+  {
+    "target": "monsters/gladiator",
+    "op": "set",
+    "path": "reactions.0.parry",
+    "value": 3
+  },
+  {
+    "target": "monsters/goblin-boss",
+    "op": "set",
+    "path": "reactions.0.redirect",
+    "value": {
+      "within": 5,
+      "sizes": [
+        "small",
+        "medium"
+      ]
+    }
+  },
+  {
+    "target": "monsters/knight",
+    "op": "set",
+    "path": "reactions.0.parry",
+    "value": 2
+  },
+  {
+    "target": "monsters/marilith",
+    "op": "set",
+    "path": "reactions.0.parry",
+    "value": 5
+  },
+  {
+    "target": "monsters/noble",
+    "op": "set",
+    "path": "reactions.0.parry",
+    "value": 2
+  },
+  {
+    "target": "monsters/warrior-veteran",
+    "op": "set",
+    "path": "reactions.0.parry",
+    "value": 2
   }
 ]

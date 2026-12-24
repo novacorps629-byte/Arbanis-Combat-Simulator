@@ -478,6 +478,8 @@ export {
   applyEncounterAction,
   type CharacterRef,
   type Cover,
+  canReact,
+  canSee,
   combatantPassivePerception,
   createEncounter,
   currentCombatant,

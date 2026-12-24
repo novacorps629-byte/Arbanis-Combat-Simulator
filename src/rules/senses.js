@@ -1,0 +1,16 @@
+// Who can see whom, and who can take a Reaction, in a fight.
+
+import * as engine from '../../engine/dist/index.js';
+import { context } from './fight.js';
+
+const find = (state, id) => state.encounter.combatants.find((c) => c.id === id);
+
+/**
+ * Whether one creature can see another: past walls, smoke and darkness, not Blinded, and through
+ * the Invisible condition only with Blindsight or Truesight (pages 177, 184 and 190).
+ */
+export const canSee = (state, viewer, target) =>
+  engine.canSee(state.encounter, context(state), find(state, viewer), find(state, target));
+
+/** Whether a creature could take a Reaction now: it has one left, and isn't Incapacitated or dead. */
+export const canReact = (state, id) => engine.canReact(state.encounter, context(state), id);

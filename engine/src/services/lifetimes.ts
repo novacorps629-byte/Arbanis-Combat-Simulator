@@ -101,6 +101,8 @@ export function sweepOutcome(facts: {
     readonly label: string;
     /** `null`: it lasts while `by` concentrates on `label` (Hunter's Mark, Faerie Fire). */
     readonly ends?: unknown;
+    /** It ends with that Concentration even when `ends` is set (Bless). */
+    readonly concentration?: boolean;
   }[];
   readonly zones: readonly {
     readonly id: string;
@@ -121,7 +123,7 @@ export function sweepOutcome(facts: {
   // Concentration (Hunter's Mark) ends with it.
   const marks = facts.marks.flatMap((m, i) => {
     if (!present(m.on)) return [];
-    if (m.kind !== "quarry" && m.ends !== null) return [i];
+    if (m.kind !== "quarry" && m.ends !== null && !m.concentration) return [i];
     return byId.get(m.by)?.concentration === m.label ? [i] : [];
   });
   const zones: { id: string; reason: SweepReason }[] = [];

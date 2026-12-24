@@ -4,6 +4,10 @@
 //
 // It acts on its own turn, right after hers (D22), unless the setting "familiar.initiative" gives
 // it an Initiative of its own. At 0 Hit Points it is out of the fight, like any other creature.
+//
+// Whoever has the Find Familiar spell can start a fight with one too, when the setup says which form
+// it has. It was cast as a Ritual on an earlier day, so it takes no spell slot. It rolls its own
+// Initiative and can't attack (page 134).
 
 import * as engine from '../../engine/dist/index.js';
 import { parseSquare } from '../core/grid.js';
@@ -11,7 +15,7 @@ import { around, context, memberOf } from './fight.js';
 
 /**
  * Brings the familiar of everyone who has one.
- * @param {{ id: string, familiar?: { at?: string, profile?: string } }[]} keepers the characters,
+ * @param {{ id: string, familiar?: { form?: string, type?: string, at?: string, profile?: string } }[]} keepers the characters,
  *   with what the setup says about the familiar of each. Without a square it starts beside them,
  *   and without a profile it has the one with its own name, such as "crann", if there is one
  * @param {(action: object) => void} act runs an action that rolls nothing
@@ -21,6 +25,10 @@ export function bringFamiliars(state, keepers, act) {
   const turn = state.settings['familiar.initiative'] === 'own' ? 'own' : 'after_caster';
   for (const { id, familiar = {} } of keepers) {
     const { build, state: now } = state.characters[id];
+    if (familiar.form !== undefined) {
+      callFamiliar(state, id, familiar, act);
+      continue;
+    }
     for (const { key, economy, summon } of engine.computePlaySheet(build, now, catalog).actions) {
       if (economy !== 'before_fight' || !summon) continue;
       const [{ id: form, summon: template }] = summon.spec.forms;
@@ -31,6 +39,22 @@ export function bringFamiliars(state, keepers, act) {
       if (profile !== undefined) state.profiles[who] = profile;
     }
   }
+}
+
+/** The familiar of someone who knows Find Familiar. */
+function callFamiliar(state, id, { form, at, type = 'fey', profile }, act) {
+  const { catalog } = around(state);
+  const { build, state: now } = state.characters[id];
+  const { name } = memberOf(state, id);
+  const spell = engine.computePlaySheet(build, now, catalog).spells
+    .find((line) => catalog.spells[line.id].mechanics?.summon?.delivers);
+  if (!spell) throw new Error(`${name} doesn't know Find Familiar, so it can't start with a familiar.`);
+  const { forms } = catalog.spells[spell.id].mechanics.summon;
+  if (!forms.some((x) => x.id === form)) throw new Error(`A familiar can't be a "${form}". It can be a ${forms.map((x) => x.id).join(', ')}.`);
+  act({ type: 'cast', id, spell: spell.id, targets: [], summon: { forms: [form], creature_type: type } });
+  const { id: who } = state.encounter.combatants.at(-1);
+  act({ type: 'place', id: who, ...(at ? parseSquare(at) : beside(state, id)) });
+  if (profile !== undefined) state.profiles[who] = profile;
 }
 
 /** The nearest free square to someone. Of two as near, the one further up and to the left. */

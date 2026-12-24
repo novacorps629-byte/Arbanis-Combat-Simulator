@@ -130,6 +130,17 @@ function afterRoll(scene, { kind, by, target, total, amount, die, moment, featur
     }
     return yes;
   }
+  if (kind === 'leap') {
+    // Chromatic Orb goes on to the enemy it wants most, and never to a friend.
+    const next = ways.map((option) => ({ option, x: foes.find(({ id }) => option.id === `use:${id}`) })).filter(({ x }) => x && !x.down);
+    next.sort((a, b) => wanted(scene, b.x) * worth(b.x) - wanted(scene, a.x) * worth(a.x));
+    return next[0]?.option ?? null;
+  }
+  // Magic Missile always hits: three darts, and Shield stops them all.
+  if (kind === 'parry' && moment === 'missiles') {
+    const saved = shareLost(10.5, Math.max(1, me.left), me.max) * worth({ power: Math.max(me.power, 4) });
+    return (profile.priorities.survive / 3) * saved > price(scene, { level: 1 }) ? yes : null;
+  }
   if (kind === 'counterspell') return worthCountering(scene, find(by), level) ? yes : null;
   if (kind === 'before_roll') return profile.spending >= 0.5 ? yes : null;
   if (kind === 'parry' && feature === 'Shield') return worthShielding(scene, find(by)) ? yes : null;

@@ -61,6 +61,8 @@ export interface AirPoint extends GridPoint {
   readonly altitude?: number;
   /** It gets there in a leap. */
   readonly jump?: true;
+  /** The leap is the Jump spell's, and this is so many squares into it (our addition). */
+  readonly bound?: number;
 }
 
 /** Special senses (SRD "Special Senses"): their ranges in feet, 0 without one. */
@@ -91,8 +93,8 @@ export interface CallerGrid {
   ): number;
   /** Where plants grow, for the spells that need them (our addition). */
   readonly plants?: ReadonlySet<string>;
-  /** Whether ground between two squares is too high to be pushed over. */
-  pushBlocked?(from: AirPoint, to: AirPoint, size: number): boolean;
+  /** Whether ground between two squares is too high to be pushed over, or pulled. */
+  pushBlocked?(from: AirPoint, to: AirPoint, size: number, way?: "push" | "pull"): boolean;
   /** Feet the ground falls away between two squares, for someone moved without climbing down. */
   drop?(from: GridPoint, to: GridPoint, size: number): number;
   /** Whether any of a space is Difficult Terrain, for someone who lands there. */

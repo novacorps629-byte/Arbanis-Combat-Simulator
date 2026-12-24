@@ -58,6 +58,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
   // Extra dice and cover are noted before the roll they change, so they wait here for it.
   let extra = [];
   let cover = null;
+  let duplicates = null;
   const takeExtra = () => {
     const mods = extra;
     extra = [];
@@ -84,6 +85,8 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
       const bonus = bonusParts(view(by), result.attack_bonus, { source: result.attack, ability: line?.ability });
       const seen = cover?.target === target ? cover : null;
       cover = null;
+      const copies = duplicates;
+      duplicates = null;
       cause = result.attack;
       add({
         type: 'attack',
@@ -108,6 +111,9 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         cover: seen && { degree: seen.degree, by: seen.by ?? undefined, ac: COVER_AC[seen.degree] },
         hit: result.hit,
         critical: result.critical_hit || undefined,
+        // The hit fell on one of the target's duplicates instead (Mirror Image).
+        decoy: result.decoy && copies ? { cause: copies.why, dice: copies.dice } : undefined,
+        duplicates: !result.decoy && copies ? { cause: copies.why, dice: copies.dice } : undefined,
         automaticMiss: result.critical_miss || undefined,
       });
     },
@@ -219,6 +225,10 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
     drops: ({ who, why }) => add({ type: 'drops', who, cause: why }),
     shape: ({ who, form, why }) => add({ type: 'shape', who, form, cause: why }),
     reacts: ({ by, target, why }) => add({ type: 'reaction', who: by, moment: 'casts', used: why, target, label: `${why} at ${view(target).name}'s spell` }),
+    duplicates: (note) => {
+      duplicates = note;
+    },
+    catches: ({ by, target, why }) => add({ type: 'reaction', who: by, moment: 'falls', used: why, target, label: `${why} for ${view(target).name}` }),
     chance: ({ by, dice: rolled, total, why }) => add({ type: 'roll', who: by, cause: `${why}, a d100 for a Somatic spell`, dice: rolled, total }),
     fizzles: ({ by, why }) => add({ type: 'spell-stopped', who: by, cause: why }),
     teleports({ by, from, to }) {
@@ -355,6 +365,7 @@ function causeOf(action, nameOf) {
     case 'batter': return action.attack;
     case 'shift': return 'Wild Shape';
     case 'wake': return 'Shake awake';
+    case 'wield': return nameOf('spell', action.spell);
     case 'help': return action.stabilize ? 'First aid' : 'Help';
     case 'move': return action.drags ? 'Dragging' : 'Move';
     case 'move_mark': return `Move ${action.spell ?? 'the mark'}`;

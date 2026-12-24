@@ -18,12 +18,13 @@ import { createGrid, key, parseSquare, segmentsMeet, spaceForSize, squareName } 
 import { createStreams, rollDie } from '../core/rng.js';
 import { credit, describeAction } from '../log/events.js';
 import { abilitiesOf, cursersOf, effectOf, isReckless, kindOf, looksOf, ownPart } from './effects.js';
-import { isCharmedBy } from './senses.js';
+import { isCharmedBy, isHiddenFrom, isSentAway } from './senses.js';
 import { addTask, answer, ask, carryOn, doNext, lookAfter, question, wouldAsk } from './moments.js';
 import { addFeature, addMore, recoverable, attackChoices, castWays, featureRefusal, cubesBeside, forcePoints, isHelpful } from './more-options.js';
 import { addNature, arrivalRefusal, offerNature, treeRefusal } from './nature.js';
 import { addBatters, addLifts, offerSpell } from './spell-options.js';
 import { addShapes, shapeOf, shapeRefusal } from './shapes.js';
+import { addArcane } from './arcane-options.js';
 import { feetBetween, moveOptions, quickActions, spaceOf, specialMoves, startMove } from './movement.js';
 import { carriesShield, dropWeapons, holdsWeapon, useWeapon } from './hands.js';
 import { fitsMultiattack, readMultiattack } from './multiattack.js';
@@ -328,6 +329,9 @@ export const context = (state, rng) => ({
     dispel: state.settings['dispel.ends'],
     fear: state.settings['frightened.sight'],
     blindsight: state.settings['blindsight.blinded'],
+    dash: state.settings['dash.special'],
+    images: state.settings['images.caster'] === 'knows' ? 'caster_knows' : 'caster_fooled',
+    wind: state.settings['wind.turned'],
   },
   empty_handed: state.dropped ?? [],
   ...(rng ? { rng } : {}),
@@ -462,10 +466,12 @@ const isConscious = (state, c) => !isDown(state, c) && !viewOf(state, c.id).cond
 const ALLOWED = {
   attack: ['target', 'attack', 'two_handed', 'riders', 'light_extra', 'cleave', 'granted', 'thrown', 'mastery', 'cunning', 'brutal', 'technique', 'force_damage', 'horde'],
   unarmed: ['target', 'option', 'shove', 'granted'],
-  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'form', 'except', 'recovery'],
+  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'form', 'except', 'recovery', 'through', 'two_handed'],
   again: ['spell', 'area'],
   stride: ['from', 'to'],
   shift: ['form'],
+  wield: ['spell', 'targets', 'area', 'word'],
+  study: ['zone', 'phantasm'],
   lift: ['spell', 'target', 'to'],
   batter: ['zone', 'section', 'attack'],
   feature: null,
@@ -483,11 +489,14 @@ const ALLOWED = {
   disengage: ['bonus_action'],
   dodge: [],
   hide: ['bonus_action'],
+  search: [],
   stand: [],
   lie: [],
   leave: [],
   ready: ['trigger', 'action'],
 };
+/** What someone may do whom a Suggestion has told to leave. */
+const GOING = ['move', 'land', 'dash', 'disengage', 'dodge', 'stand', 'leave'];
 const FEATURE_REFUSED = ['force', 'cover', 'mode'];
 
 /** Our own rules on top of the engine's. Returns why not, or null. */
@@ -518,6 +527,7 @@ function refusal(state, action) {
   }
 
   const me = memberOf(state, who);
+  if (isSentAway(state, who) && !GOING.includes(action.type)) return `${me.name} only wants to leave.`;
   // Fast Hands lets the engine take the Utilize action so.
   if (action.bonus_action && action.type !== 'use_item' && !quickActions(state, who).includes(action.type)) {
     return `${me.name} can't take the ${capital(action.type)} action as a Bonus Action.`;
@@ -569,6 +579,9 @@ export function targetRefusal(state, who, action) {
     }
   }
   if (action.two_handed && carriesShield(state, who)) return `${me.name} has a Shield in one hand.`;
+  if (action.type === 'cast' && action.weapon && mechanics?.weapon_attack && !holdsWeapon(state, who, strikeOf(action))) {
+    return `${me.name} can't use the ${action.weapon} now. It has to be in hand.`;
+  }
   if (attacks && !holdsWeapon(state, who, action)) {
     if (action.type === 'unarmed') return `${me.name} has no hand free to grapple with.`;
     if (state.dropped?.includes(who) || me.monster !== null) return `${me.name} dropped its weapons, and can't pick up the ${plain(action.attack)} yet.`;
@@ -576,6 +589,9 @@ export function targetRefusal(state, who, action) {
   }
   return null;
 }
+
+/** True Strike's attack is made with a weapon in hand, and isn't part of the Attack action. */
+const strikeOf = ({ id, weapon, two_handed: twoHanded }) => ({ type: 'attack', id, attack: weapon, granted: true, ...(twoHanded ? { two_handed: true } : {}) });
 
 const capital = (word) => word[0].toUpperCase() + word.slice(1);
 
@@ -728,7 +744,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     const canAimAt = (id) => {
       const x = memberOf(state, id);
       // Someone hidden can't be picked from a list: that would give their place away.
-      return x.side === me.side || x.hidden === null;
+      return x.side === me.side || !isHiddenFrom(state, who, id);
     };
     const enemies = (ids) => ids.filter((id) => memberOf(state, id).side !== me.side && canAimAt(id));
 
@@ -747,6 +763,8 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     for (const entry of payable(listed.standard)) {
       const { action, cost, targets } = entry;
       if (!Object.hasOwn(ALLOWED, action.type) || action.type === 'move') continue;
+      // Perception finds whoever's hiding it equals or beats (pages 183 and 187). There is nothing else to find.
+      if (action.type === 'search' && !state.encounter.combatants.some((x) => x.side !== me.side && !isDead(state, x) && isHiddenFrom(state, who, x.id))) continue;
       if (action.type === 'unarmed' || action.type === 'help') {
         const does = { grapple: 'Grapple', prone: 'Knock down', push: 'Push' }[action.shove ?? action.option] ?? 'Help against';
         for (const target of enemies(targets.ids)) {
@@ -777,7 +795,9 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     addBatters(state, me, { add, canPay });
     addShapes(state, me, { add, canPay });
     addNature(state, me, { add, canPay });
-    for (const entry of payable([...listed.spells, ...recoverable(state, me, listed.spells)])) addAimed(entry, 'spell');
+    const spells = payable([...listed.spells, ...recoverable(state, me, listed.spells)]);
+    addArcane(state, me, payable(listed.spells), { add, canPay });
+    for (const entry of spells) addAimed(entry, 'spell');
     for (const entry of payable(listed.save_actions)) addAimed(entry, 'ability');
 
     /** A Dash with a Climb, Fly or Swim Speed, when that is more than its Speed (page 179). */
@@ -801,6 +821,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
           label: `${label}${way ? ` (${way})` : ''}${target === undefined ? '' : ` at ${name(target)}`}`,
           ...(does ? { does } : {}),
           ...(mechanics?.no_combat_effect ? { noEffect: true } : {}),
+          ...(mechanics?.dashes ? { dashes: true } : {}),
           ...(target === undefined ? {} : { target }),
           ...(Object.keys(choose).length ? { choose } : {}),
           action: { ...action, ...change },
@@ -817,7 +838,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
         // The caster picks who sleeps, and spares its own side.
         const spared = mechanics?.save?.spares === 'chosen' ? { unaffected: state.encounter.combatants.filter(({ side }) => side === me.side).map(({ id }) => id) } : {};
         // Shown aimed at the first enemy it can reach.
-        const aims = state.encounter.combatants.filter((x) => x.side !== me.side && !isDead(state, x) && x.hidden === null);
+        const aims = state.encounter.combatants.filter((x) => x.side !== me.side && !isDead(state, x) && !isHiddenFrom(state, who, x.id));
         // A Cube is placed by its corner square, a Sphere by the point in its middle.
         const cube = targets.area?.shape === 'cube';
         const middle = cube ? [] : [{ x: 0.5, y: 0.5 }];
@@ -864,7 +885,7 @@ function listedFor(state, who) {
 }
 
 const optionId = ({ kind, target, action }) =>
-  [kind, NAMED_BY_TYPE.includes(action.type) ? action.type : action.attack ?? action.spell ?? action.feature ?? action.ability ?? action.item ?? action.shove ?? action.option ?? action.type,
+  [kind, action.type === 'wield' && 'wield', NAMED_BY_TYPE.includes(action.type) ? action.type : action.attack ?? action.spell ?? action.feature ?? action.ability ?? action.item ?? action.shove ?? action.option ?? action.type,
     ...['thrown', 'two_handed', 'light_extra', 'cleave', 'horde', 'granted', 'recovery'].filter((key) => action[key]),
     action.wall && (action.wall.center ? `around-${squareName(action.wall.center)}` : ['straight', action.wall.side].filter(Boolean).join('-')), action.word, action.weapon, action.summon?.forms[0], action.condition, action.damage_type, action.zone, action.effect, action.via, action.level, action.speed, action.bonus_action && 'bonus', target].filter((part) => part !== undefined && part !== false).join(':');
 
@@ -941,7 +962,8 @@ function workOn(from) {
     const before = follow({ ...state }, state);
     const made = encounter.pending ? [] : attackMade(state, started);
     keep(state, done);
-    if (!encounter.pending) useWeapon(state, started, before);
+    const { weapon_attack: strikes } = around(state).catalog.spells[started.spell]?.mechanics ?? {};
+    if (!encounter.pending) useWeapon(state, started.type === 'cast' && strikes ? strikeOf(started) : started, before);
     if (!encounter.pending) emptyHands(state);
     // Heat Metal: what burns its hands falls to the ground.
     if (!encounter.pending) for (const { type, who } of done.events) if (type === 'drops') dropWeapons(state, who);
@@ -1038,7 +1060,7 @@ function learn(state, events, action) {
     if (event.type === 'damage') dealer = event.who ?? null;
     if (event.type === 'attack' && sideOf(event.who) !== sideOf(event.target)) {
       // A natural 1 or 20 says nothing about AC. Cover is seen, so it is taken off.
-      if (event.d20 === 1 || event.critical || event.parry) continue;
+      if (event.d20 === 1 || event.critical || event.parry || event.decoy) continue;
       const total = event.total - (event.cover?.ac ?? 0);
       update(sideOf(event.who), event.target, (old) => {
         // When the AC has changed, such as after Shield, the newest attack counts.
@@ -1094,10 +1116,11 @@ export function observe(state, side) {
   const own = encounter.combatants.filter((c) => c.side === side);
   const eyes = own.filter((c) => isConscious(state, c));
   // Blindsight and Truesight count too (pages 177 and 190).
-  const sees = (target) => target.hidden === null && eyes.some((c) => engine.canSee(encounter, context(state), c, target));
+  const sees = (target) => eyes.some((c) => engine.canSee(encounter, context(state), c, target));
 
   const creatures = encounter.combatants.map((c) => {
     const view = viewOf(state, c.id);
+    const lost = c.side !== side && c.hidden !== null && !sees(c);
     const shared = {
       id: c.id,
       name: c.name,
@@ -1114,7 +1137,9 @@ export function observe(state, side) {
       // Anyone can see that a blow would wake it, as after the Rogue's Knock Out or Sleep.
       wakes: encounter.effects.some(({ target, condition, ends_on: ends }) => target === c.id && condition === 'unconscious' && ends.includes('damage')),
       // Unseen isn't unknown: only someone who has hidden can't be placed (page 14).
-      at: c.side !== side && c.hidden !== null ? null : squareName(c.position),
+      // Charmed by this side, so that it leaves everyone on it alone, until they hurt it.
+      tamed: encounter.marks.some(({ on, by, modifier }) => on === c.id && modifier?.charmed && memberOf(state, by)?.side === side),
+      at: lost ? null : squareName(c.position),
       down: isDown(state, c),
       dead: isDead(state, c),
       bloodied: view.bloodied,
@@ -1128,7 +1153,7 @@ export function observe(state, side) {
     }
     const known = { ...(state.learnt[side][c.id] ?? UNKNOWN), ...loreOf(state, side, c, state.learnt[side][c.id]) };
     // Being Invisible from hiding would say more than the side knows.
-    if (c.hidden !== null) shared.conditions = [];
+    if (lost) shared.conditions = [];
     return { ...shared, own: false, seen: sees(c), ...known };
   });
   const who = whoDecides(state);

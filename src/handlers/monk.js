@@ -12,6 +12,7 @@ import * as engine from '../../engine/dist/index.js';
 import { around, context, engineCheck, isDead, memberOf, viewOf } from '../rules/fight.js';
 import { addAfter, addReaction, addTask, ask, noteOnMoment, wouldAsk } from '../rules/moments.js';
 import { spaceOf } from '../rules/movement.js';
+import { isCharmedBy } from '../rules/senses.js';
 
 const sheetOf = (state, { character }) => {
   const { build, state: now } = state.characters[character];
@@ -27,7 +28,7 @@ function redirects(state, who) {
   const hidden = (x) => x.hidden !== null || !engine.canSee(state.encounter, context(state), me, x);
   const covered = (x) => !me.deflected.melee && grid.cover(spaceOf(state, who), spaceOf(state, x.id), [], { walls: [], screens: [] }).degree === 'total';
   return state.encounter.combatants
-    .filter((x) => x.side !== me.side && x.position && !isDead(state, x) && !hidden(x) && !covered(x))
+    .filter((x) => x.side !== me.side && x.position && !isDead(state, x) && !hidden(x) && !covered(x) && !isCharmedBy(state, who, x.id))
     .map((x) => ({ id: x.id, label: `${feature.name} at ${x.name}`, action: { type: 'feature', id: who, feature: feature.key, target: x.id } }))
     .filter(({ action }) => !engineCheck(state, action).length);
 }

@@ -9,12 +9,12 @@ import { engineCheck, isDown, memberOf, viewOf } from '../rules/fight.js';
 import { holdsWeapon } from '../rules/hands.js';
 import { addAfter, addReaction, addTask, ask, wouldAsk } from '../rules/moments.js';
 import { feetBetween, spaceOf } from '../rules/movement.js';
-import { canReact } from '../rules/senses.js';
+import { canReact, isCharmedBy } from '../rules/senses.js';
 
 function answers(state, who, { by }) {
   const [me, them] = [memberOf(state, who), memberOf(state, by)];
   if (me.character === null || !them?.position || !me.position || isDown(state, me) || isDown(state, them)) return [];
-  if (!canReact(state, who) || !viewOf(state, who).rules.includes('retaliation')) return [];
+  if (isCharmedBy(state, who, by) || !canReact(state, who) || !viewOf(state, who).rules.includes('retaliation')) return [];
   if (feetBetween(state, spaceOf(state, who), spaceOf(state, by)) > 5) return [];
   const names = viewOf(state, who).attacks
     .filter(({ name, kind }) => kind === 'melee' && holdsWeapon(state, who, { attack: name, opportunity: true }))

@@ -144,7 +144,7 @@ The same file offers jumps and dragging. An option with `jumps: true` is a leap,
 
 `src/rules/familiars.js` puts a witch's familiar on the map before the fight starts.
 
-`src/handlers` holds the few rules that data can't describe. `knotted-cord.js` is the witch's charm. `command.js` carries out the word of a Command at the start of the target's turn, and `critical-move.js` offers the Champion's move after a Critical Hit. A creature that dropped its weapons picks them up again as `src/rules/hands.js` says.
+`src/handlers` holds the few rules that data can't describe. `knotted-cord.js` is the witch's charm. `command.js` carries out the word of a Command at the start of the target's turn, and `critical-move.js` offers the Champion's move after a Critical Hit. The Barbarian, Fighter, Monk and Rogue have `free-moves.js` (moves that come with something else, such as Tactical Shift), `retaliation.js`, `monk.js` (Deflect Attacks' redirect and Self-Restoration) and `initiative.js` (what comes back when Initiative is rolled). A creature that dropped its weapons picks them up again as `src/rules/hands.js` says.
 
 `src/log/events.js` turns what the engine says into events, and `readableLog(events)` in `src/log/readable.js` turns a fight's events into the log people read. If a die were ever rolled without a reason, the log would show it as `unexplained-dice`.
 
@@ -155,6 +155,8 @@ The same file offers jumps and dragging. An option with `jumps: true` is a leap,
 Everything is scored in one unit, the harm a creature would still do in the fight (`src/ai/score.js`). Hitting, healing, holding someone still and staying out of danger can then be compared. Only the few best places to stand are looked at closely.
 
 There are two kinds. The **fast** tactics take the whole turn with the best score. The **full** ones take up to eight of the best whole turns and play each of them forward for two rounds, 40 times, on a small board of their own (`src/ai/ahead.js`). That board holds only what the side has seen, and has its own dice, so the fight's dice never change. It is simpler than the real rules: walls, cover and Opportunity Attacks count when the turns are first scored, and not on the board. Reactions such as Hagstone are weighed the same way (`src/ai/react.js`).
+
+`src/ai/martial.js` has what the Barbarian, Fighter, Monk and Rogue do: when to rage, attack recklessly or aim, and which Cunning Strike, Brutal Strike or mastery property goes with an attack. `test/ai/martial.rules.js` has their test positions.
 
 `test/ai/positions.js` has positions with one best move, and `test/ai/planning.rules.js` lists the ones that are missed.
 

@@ -212,6 +212,33 @@ The code is in `src/services/encounter.ts`, `src/rules/damage.ts`, `src/rules/sh
 
 These are in `src/services/encounter.ts`, `src/services/options.ts`, `src/services/play.ts`, `src/rules/combatant.ts`, `src/rules/sheet.ts`, `src/rules/damage.ts`, `src/rules/rng.ts` and `src/models/encounter.ts`. `src/messages/en.ts` has the lines, and `schemas/` is regenerated with `npm run content`. Four expectations in `tests/monsters.test.ts`, `tests/options.test.ts` and `tests/summons.test.ts` list the Unarmed Strike now. The new tests are in `test/rules/p04-corrections.rules.js`, outside the engine.
 
+### Corrections after the review of P06 (2026-12-24)
+
+- A monster's Concentration ends when it is Incapacitated or drops to 0 Hit Points, without a save (p. 179). Before, only a character's did.
+- A grapple ends when the grappler dies (p. 182), also when it is a monster or a character killed outright.
+- Dodge doesn't hinder an attacker that the dodging creature can't see (p. 181).
+- Someone Charmed can't catch the charmer in an area that deals damage or forces a save, or aim a feature with a save at it (pp. 178 and 190). The rest of the condition is in our `src/rules`.
+- A Petrified character can't be Poisoned (p. 186). The section "Petrified monsters" above says characters had this already, but they didn't.
+- An attack that is redirected once it is known to hit is a Critical Hit if the new target is Paralyzed or Unconscious and within 5 feet (p. 290).
+- Two new settings for what the SRD leaves open: `fear` (whether Frightened needs the source to be seen) and `blindsight` (whether Blinded still changes the attack rolls of someone with Blindsight).
+
+These are in `src/services/encounter.ts`, `src/services/lifetimes.ts`, `src/rules/combatant.ts`, `src/rules/casting.ts`, `src/rules/sheet.ts`, `src/models/encounter.ts` and `src/messages/en.ts`. `schemas/` is regenerated. The tests are in `test/rules/p06-corrections.rules.js`, outside the engine.
+
+### The Barbarian, Fighter, Monk and Rogue (P21, 2026-12-24)
+
+Many features of these four classes and their SRD subclasses were only text, or worked only in part. `content/srd-5.2.1` now has data for them in `classes`, `subclasses.yaml` and `feats.yaml`, and the code reads it. The pages are in the comments.
+
+- **Features in the data.** A feature's action can start or need an active effect (`activates`, `while_active`), be only for the first attack roll or the start of a turn (`first_attack`, `turn_start`), give uses back (`restores`), give Temporary Hit Points (`temp_hp`), double jumps, take a friend along, need a hit with an Unarmed Strike or Monk weapon (`after_hit_with`), teleport, make Invisible, or have a save that is repeated. The economy `initiative` is for what happens when Initiative is rolled. Of two features with the same key, the one from the higher level counts, so Flurry of Blows changes at level 10.
+- **Rage** is entered and extended with actions of its own. Only an attack roll against an enemy, a save forced on an enemy, or that Bonus Action extends it. Before, any Bonus Action did. Persistent Rage needs none of them.
+- **Rolls.** Primal Knowledge, Indomitable Might, Tactical Mind, Disciplined Survivor, Stroke of Luck (a 20 on an attack roll is a Critical Hit), Peerless Aim and Slow Fall are asked about, or count, as the roll is made. Elusive takes Advantage away.
+- **Damage.** Great Weapon Fighting counts a 1 or 2 as a 3, Overwhelming Strike adds its score on a 20, and `ignores_resistance` gets past Resistance.
+- **Attacks.** Tactical Master, Studied Attacks, Steady Aim, Empowered Strikes, and which hits were made with an Unarmed Strike or a Monk weapon. A Brutal Strike is one a turn. A Monk's Grapple and Shove use the better of Strength and Dexterity. Uncanny Dodge needs an attacker that is seen.
+- **Turns.** Heroic Warrior, Fleet Step, Blink Steps, Supreme Sneak (looked at as the turn ends), Quivering Palm's vibrations as a mark, and Thief's Reflexes: the Rogue is twice in `order` in the first round.
+- **Moves on a map.** With `positions: required`, the engine no longer adds Withdraw and Forceful Blow to a creature's movement. Whoever runs the fight makes those moves right after the attack.
+- **Boons.** Combat Prowess, Dimensional Travel, Fate, Irresistible Offense, the Night Spirit and Truesight. A caller's `grid` can say how bright a space is, in `light`, for the Night Spirit.
+
+The code is in `src/models`, `src/rules/combatant.ts`, `src/rules/damage.ts`, `src/rules/sheet.ts`, `src/rules/grid.ts`, `src/services` (`encounter.ts`, `play.ts`, `events.ts`, `options.ts`, `by-hand.ts`, `lifetimes.ts`) and `src/messages/en.ts`. `schemas/` is regenerated with `npm run content`. The tests are in `test/rules/martial-classes.rules.js`, outside the engine.
+
 ## Problems found in the engine, not fixed
 
 - Shield isn't offered against Magic Missile. No enemy in stage 1 casts it.

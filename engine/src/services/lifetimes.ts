@@ -154,7 +154,7 @@ export function effectEnding(
   if (!target) return { why: "target_left" };
   if (!target.conditions.has(effect.condition)) return { why: "forget" };
   if (effect.source && !source) return { why: "source_left" };
-  if (effect.condition === "grappled" && source?.conditions.has("incapacitated")) {
+  if (effect.condition === "grappled" && (source?.conditions.has("incapacitated") || source?.out)) {
     return { why: "source_incapacitated", name: source.id };
   }
   if (

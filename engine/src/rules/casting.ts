@@ -489,10 +489,11 @@ export function castSpell(
       const shot = shots.get(index) ?? 0;
       shots.set(index, shot + 1);
       // Conditions change the roll like a weapon attack's; a melee spell attack is within 5 ft.
+      const near = () => within_5ft?.[index] ?? m.attack === "melee";
       const effective = attackMode(caster, target, {
         spell: true,
         mode,
-        within_5ft: within_5ft?.[index] ?? m.attack === "melee",
+        within_5ft: near(),
         modes: [
           ...(m.attack === "ranged" ? modes : []),
           ...(modesFor?.(index, shot) ?? []),
@@ -535,10 +536,14 @@ export function castSpell(
       }
       const lands = () => roll.d20 === 20 || (!critical_miss && total >= target.armor_class);
       let hit = lands();
+      let { critical_on_hit } = effective;
       const instead = hit ? redirect?.(index, total) : null;
       if (instead != null) {
         index = instead;
         target = targets[index] as Combatant;
+        // The ally is the target now, so its own conditions say whether a hit is a Critical Hit.
+        const now = attackMode(caster, target, { spell: true, within_5ft: near() });
+        ({ critical_on_hit } = now);
         hit = lands();
       }
       const reroll = hit
@@ -557,7 +562,7 @@ export function castSpell(
         target = { ...target, armor_class: target.armor_class + parry.bonus };
         hit = lands();
       }
-      const critical_hit = roll.d20 === 20 || (hit && effective.critical_on_hit);
+      const critical_hit = roll.d20 === 20 || (hit && critical_on_hit);
       const { reasons, reason_messages } = effective;
       const attack = {
         ...{ roll, total, hit, critical_hit, critical_miss },

@@ -243,6 +243,18 @@ The code is in `src/services/encounter.ts`, `src/services/options.ts`, `src/serv
 
 These are in `src/services/encounter.ts`, `src/services/lifetimes.ts`, `src/rules/combatant.ts`, `src/rules/casting.ts`, `src/rules/sheet.ts`, `src/models/encounter.ts` and `src/messages/en.ts`. `schemas/` is regenerated. The tests are in `test/rules/p06-corrections.rules.js`, outside the engine.
 
+### Corrections after the review of P05 (2026-12-24)
+
+- Hide needs cover or Heavily Obscured ground from every enemy that isn't Unconscious, also from those Paralyzed or Stunned, who still see (p. 183). When all enemies are Unconscious, it needs that from one of them all the same.
+- An attack roll made with a spell ends hiding, also when the spell has no Verbal component, such as Ice Knife (p. 183).
+- A dead character no longer takes up its space (p. 191). Someone at 0 Hit Points who is alive still does.
+- A push or pull through the air goes over low furniture, as flying does.
+- Whoever falls Prone in the middle of a move stops there, with the movement it has left (p. 186).
+- A grapple made with an Unarmed Strike has a range of 5 feet, whatever the grappler's weapons reach (pp. 182 and 190). An effect can say so with the new field `range`.
+- Two settings for what the SRD leaves open: `dash` (whether a Dash with a Fly, Climb or Swim Speed adds to every kind of movement or only to its own), and the grid can now tell a pull, which goes uphill (D67), from a push, which does not (`pushBlocked`).
+
+These are in `src/services/encounter.ts`, `src/models/encounter.ts` and `src/rules/grid.ts`. `schemas/` is regenerated. The tests are in `test/rules/p05-corrections.rules.js`, outside the engine.
+
 ## Problems found in the engine, not fixed
 
 - Shield isn't offered against Magic Missile. No enemy in stage 1 casts it.
@@ -256,7 +268,9 @@ These are in `src/services/encounter.ts`, `src/services/lifetimes.ts`, `src/rule
 
 - A monster can't have Exhaustion. Only characters can.
 - A few spells in stat blocks are only text, because the importer doesn't read "casts the _..._ spell" and some other wordings. The Cultist Fanatic's Spiritual Weapon is corrected in `content/srd/patches.json`. Still to do, none of them in stage 1: Cloaker, Cloud Giant (Misty Step), Dust Mephit, Ghost, Pit Fiend, Stone Golem, Succubus, Unicorn and the hags' Coven Magic.
-- The number of attacks in a Multiattack is wrong for a few creatures, none of them in stage 1. It adds up alternatives (Barbed Devil, Clay Golem, Medusa), which our own reading of the text puts right, and it is missing for the Dryad, Mummy Lord, Oni and Vampire. For the Dryad and Mummy Lord that makes no difference. The Oni and Vampire make one attack instead of two until their number is corrected.
+- The number of attacks in a Multiattack is wrong for a few creatures, none of them in stage 1. It adds up alternatives for the Barbed Devil, Clay Golem and Medusa, which is corrected in `content/srd/patches.json`. The Clay Golem has 2, because its Hasten is only text: when Hasten works, it needs 3 in the turns it uses it. It is missing for five more. The Oni and Vampire have theirs, 2, in the same file. The Dryad, Hydra and Mummy Lord are left to P29. For the Dryad and Mummy Lord that makes no difference, but the Hydra makes one attack instead of one for each head.
+- The Storm Giant's Lightning Storm had no area, and the Giant Ape's Boulder Toss no range. Both are corrected in `content/srd/patches.json`. Two saves still have no area, because they last and an area alone wouldn't make them work: the Djinni's Create Whirlwind and the Pit Fiend's Fear Aura.
+- What a Multiattack does besides attacks is only text: "uses Constrict", or "can replace one attack with a use of Spellcasting". The creature can do it as its whole action instead. That is so for 57 of the 177 SRD stat blocks with a Multiattack.
 - A dead character still makes the save at the end of its last turn against an effect such as Hold Person. It changes nothing.
 
 - A thin wall gives no cover to someone right behind it: two creatures on either side of one have no cover from each other, and further back it can count as Half. Our own grid gets this right, so it only matters without a `grid`.

@@ -5125,6 +5125,9 @@
             }
           ]
         },
+        "includes_self": {
+          "type": "boolean"
+        },
         "projectiles": {
           "default": null,
           "anyOf": [

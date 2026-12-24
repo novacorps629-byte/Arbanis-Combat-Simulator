@@ -1658,6 +1658,8 @@ export const SpellMechanicsSchema = z
     /** The caster picks one of `conditions` when casting (Blindness/Deafness). */
     choose_condition: z.boolean().default(false),
     area: SpellAreaSchema.nullable().default(null),
+    /** Its Emanation also takes in whoever uses it (Dust of Disappearance; our addition). */
+    includes_self: z.boolean().optional(),
     /**
      * Darts or rays (Magic Missile, Scorching Ray): `count`, plus `upcast` per slot level above
      * the spell's. Each is a spell attack with `attack`, else it hits automatically; aimed at one

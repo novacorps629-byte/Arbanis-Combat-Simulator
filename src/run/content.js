@@ -215,7 +215,7 @@ export async function loadContent(root = HOME) {
     if (data?.type === 'day') return []; // Checked below, once every fight is known.
     // The map's own mistakes come first: nothing on it can be checked until they are fixed.
     if (brokenMaps.includes(data?.map)) return [`Its map, "${data.map}", has mistakes that need fixing first.`];
-    return checkSetup(data, { maps: goodOnes(maps), profiles, sizes, items, readItem: (written) => itemOf(written, catalog), magic: catalog.magic_items, creatures: catalog.monsters, readBuild: engine.parseBuild });
+    return checkSetup(data, { maps: goodOnes(maps), profiles, sizes, items, ...carriable(catalog), readBuild: engine.parseBuild });
   });
   const [setups, days] = [false, true].map((isDay) => new Map([...saved].filter(([, { data }]) => (data?.type === 'day') === isDay)));
   for (const found of days.values()) {
@@ -246,6 +246,9 @@ export async function loadContent(root = HOME) {
     problems,
   };
 }
+
+/** What checkSetup needs to know about what someone carries. */
+export const carriable = (catalog) => ({ readItem: (written) => itemOf(written, catalog), magic: catalog.magic_items, creatures: catalog.monsters });
 
 /** One item of magic-items.json as changes to the engine's item. What it grants is set key by key. */
 function itemPatches(id, { page, grants = {}, ...item }) {

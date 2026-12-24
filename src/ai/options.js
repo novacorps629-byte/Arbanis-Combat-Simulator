@@ -279,7 +279,7 @@ export function bestArea(scene, uses, space) {
       }
       if (!caught) continue;
       for (const x of friends) {
-        if (x.down || !x.space || !isIn(x === me ? space : x.space)) continue;
+        if (x.down || !x.space || !(isIn(x === me ? space : x.space) || (x === me && use.entry.does.onSelf))) continue;
         if (use.entry.does.roll !== 'none') ids.push(x.id);
         value -= (1.5 + 2 * scene.profile.teamwork) * worthOn(scene, use.entry.does, { ...x, friend: false, damage: x.max - x.left, save: 1 }) / wanted(scene, { ...x, damage: 0 });
       }

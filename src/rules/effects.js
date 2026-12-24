@@ -188,6 +188,7 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via }, from = nul
     ...(m.targets ? { count: m.targets + above * (m.upcast?.targets ?? 0) } : {}),
     ...(m.projectiles ? { times: m.projectiles.count + above * m.projectiles.upcast } : m.cantrip_scaling === 'beams' ? { times: cantrip } : {}),
     ...(m.area && !m.force ? { area: m.area } : {}),
+    ...(m.includes_self ? { onSelf: true } : {}),
     ...(m.zone ? { zone: true } : {}),
     // Command, Magic Weapon, and the conditions that Lesser Restoration ends.
     ...(m.commands ? { commands: m.commands } : {}),

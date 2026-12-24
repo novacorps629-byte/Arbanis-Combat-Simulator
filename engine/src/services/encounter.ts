@@ -3317,6 +3317,7 @@ function run(
     notes.push(areaNote(spell.name, area, ids));
     // Entangle spares its caster and creatures in the air; Sleep, those its caster doesn't choose.
     const { spares, grounded } = spell.mechanics?.save ?? {};
+    if (spell.mechanics?.includes_self && !ids.includes(c.id)) ids.push(c.id);
     const reached = ids.filter(
       (id) =>
         !(spares === "caster" && id === c.id) &&
@@ -3392,6 +3393,12 @@ function run(
     return sheet.actions.find((a) => a.halves_attack_damage)?.name ?? null;
   };
   /** `t`'s feature that reduces an attack's damage as its reaction (Deflect Attacks), if usable. */
+  /**
+   * Whether an attack is made with a weapon. A stat block's attack only has the weapon's name, such
+   * as "Light Crossbow" (our addition).
+   */
+  const withWeapon = (line: AttackLine): boolean =>
+    line.weapon || Object.values(ctx.catalog.weapons).some((w) => w.name === line.name);
   const reactionThatReduces = (t: EncounterCombatant, weapon: boolean, melee: boolean) => {
     if (t.character === null || !hasReaction(t)) return null;
     const ref = characterRef(ctx, t);
@@ -3727,7 +3734,7 @@ function run(
         notes.push(message("reaction.halves", { name: t.name, reaction: dodge }));
       }
       // Deflect Attacks: the target's reaction takes 1d10 + modifiers off the attack's damage.
-      const deflect = reactionThatReduces(t, line?.weapon !== false, melee);
+      const deflect = reactionThatReduces(t, !!line && withWeapon(line), melee);
       if (
         deflect &&
         (!deflect.types.length || instances.some((d) => deflect.types.includes(d.type ?? "")))
@@ -3762,11 +3769,8 @@ function run(
           }
         }
       }
-      // Shield of Missile Attraction (our addition). A stat block's attack only has the name of its
-      // weapon, such as "Light Crossbow".
-      const bows = Object.values(ctx.catalog.weapons).filter((w) => w.kind === "ranged");
-      const shot =
-        line?.kind === "ranged" && (line.weapon || bows.some((w) => w.name === line.name));
+      // Shield of Missile Attraction (our addition).
+      const shot = line?.kind === "ranged" && withWeapon(line);
       const halved = shot && target.rules.includes("missile_resistance");
       const resistances = halved ? { resistances: ["all"] } : {};
       applyTo(t, [{ type: "damage", instances, critical: hit.critical_hit, ...resistances }]);
@@ -5268,7 +5272,7 @@ function run(
         notes.push(message("zone.lasts_move", { spell: spell.name, id }));
       }
     }
-    if (placedWall) wallRises(c, spell, placedWall, r.save_dc ?? spellDc(c, spell));
+    if (placedWall) wallRises(c, spell, placedWall, r.save_dc ?? brew?.dc ?? spellDc(c, spell));
     // What Dispel Magic can end later: "Any ongoing spell".
     if (
       (brew === undefined || brew.spell) &&

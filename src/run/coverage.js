@@ -1,9 +1,10 @@
-// "sim coverage": one mark for every spell and every class feature of the SRD, from
-// content/srd/coverage.json. That file has three parts:
+// "sim coverage": one mark for every spell, class feature and magic item of the SRD, from
+// content/srd/coverage.json. That file has four parts:
 //
 //   spells     by spell id
 //   features   by class or subclass, level and name, such as "rogue:1:sneak-attack"
 //   options    the Eldritch Invocations and Metamagic options, which are choices inside a feature
+//   items      by magic item id
 //
 // An entry holds:
 //
@@ -25,7 +26,7 @@ const HOME = fileURLToPath(new URL('../../', import.meta.url));
 export const MARKS = ['works', 'simplified', 'no combat use', 'missing'];
 const PROVEN = ['works', 'simplified'];
 const PLANS = ['full', 'simplified'];
-const PARTS = ['spells', 'features', 'options'];
+const PARTS = ['spells', 'features', 'options', 'items'];
 const FIELDS = ['name', 'mark', 'plan', 'simple', 'note', 'proof'];
 
 /** Reads the list, checks it and counts the marks. The first sentence is short enough to be read aloud. */
@@ -50,11 +51,12 @@ export function judge(list, catalog, readTest) {
   const problems = [];
   const entries = Object.fromEntries(PARTS.map((part) => [part, []]));
   const srd = (table) => Object.values(table).filter(({ source }) => source === 'srd-5.2.1');
-  const spells = new Map(srd(catalog.spells).map((spell) => [spell.id, { name: spell.name, level: spell.level }]));
+  const spells = new Map(srd(catalog.spells).filter((spell) => !spell.item_power).map((spell) => [spell.id, { name: spell.name, level: spell.level }]));
   const options = new Map(srd(catalog.features).map(({ id, name, category }) => [id, { name, category }]));
+  const items = new Map(srd(catalog.magic_items).map(({ id, name, category }) => [id, { name, category }]));
 
   for (const part of PARTS) {
-    const known = { spells, options }[part];
+    const known = { spells, options, items }[part];
     for (const id of known?.keys() ?? []) {
       if (!list[part]?.[id]) problems.push(`${part}, ${id}: it has no mark.`);
     }
@@ -69,7 +71,7 @@ export function judge(list, catalog, readTest) {
   const counts = Object.fromEntries(PARTS.map((part) => [part, countMarks(entries[part])]));
   const sentence = problems.length
     ? `The coverage list has ${problems.length} ${problems.length === 1 ? 'problem' : 'problems'}.`
-    : `${counts.spells.works + counts.spells.simplified} of ${counts.spells.all} spells and ${counts.features.works + counts.features.simplified} of ${counts.features.all} class features work.`;
+    : `${counts.spells.works + counts.spells.simplified} of ${counts.spells.all} spells, ${counts.features.works + counts.features.simplified} of ${counts.features.all} class features and ${counts.items.works + counts.items.simplified} of ${counts.items.all} magic items work.`;
   return { ok: !problems.length, sentence, counts, ...entries, problems };
 }
 
@@ -120,10 +122,10 @@ function countMarks(entries) {
 }
 
 /** The list as text for a person: the sentence, the numbers, then every spell and feature. */
-export function describeCoverage({ ok, sentence, counts, spells, features, options, problems }) {
+export function describeCoverage({ ok, sentence, counts, spells, features, options, items, problems }) {
   if (!ok) return [sentence, '', ...problems].join('\n');
   const lines = [sentence, ''];
-  const titles = { spells: 'Spells', features: 'Class features', options: 'Eldritch Invocations and Metamagic' };
+  const titles = { spells: 'Spells', features: 'Class features', options: 'Eldritch Invocations and Metamagic', items: 'Magic items' };
   for (const part of PARTS) {
     const found = counts[part];
     const marks = MARKS.map((mark) => `${found[mark]} ${mark}`).join(', ');
@@ -140,6 +142,7 @@ export function describeCoverage({ ok, sentence, counts, spells, features, optio
     section(owner, features.filter((feature) => feature.owner === owner));
   }
   section(titles.options, options);
+  section(titles.items, items);
   return lines.join('\n');
 }
 

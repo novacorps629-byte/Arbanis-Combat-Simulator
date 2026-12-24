@@ -29,8 +29,8 @@ function weaponOf(state) {
   return `attack:${legalOptions(state).find(({ kind, action }) => kind === 'attack' && action.attack && !own.has(action.attack)).action.attack}`;
 }
 
-for (const plus of [1, 2, 3]) {
-  test(`a weapon of +${plus} and ammunition of +${plus} add to the attack and the damage`, () => {
+test('weapons and ammunition of +1, +2 and +3 add to the attack and the damage', () => {
+  for (const plus of [1, 2, 3]) {
     const sword = use(carrying({ [`weapon-${plus}:longsword`]: 1 }), `attack:Longsword, +${plus}:ogre`, [20, 10]);
     assert.deepEqual(rolled(sword.events), [`1d8+${3 + plus} slashing`]);
     assert.equal(sword.events.find(({ type }) => type === 'attack').total, 10 + 3 + 2 + plus);
@@ -40,8 +40,8 @@ for (const plus of [1, 2, 3]) {
     const shot = applyOption(withDice(state, [20, 10]), bow);
     assert.deepEqual(rolled(shot.events), [`1d6+${2 + plus} piercing`]);
     assert.equal(shot.events.find(({ type }) => type === 'attack').total, 10 + 2 + 2 + plus);
-  });
-}
+  }
+});
 
 test('Ammunition of Slaying deals 6d10 Force damage to its kind of creature, half on a save', () => {
   const shoot = (kind) => {

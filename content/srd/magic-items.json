@@ -410,7 +410,7 @@
         "does": {
           "range": "Self",
           "duration": "5 minutes",
-          "mechanics": { "area": { "shape": "emanation", "size": 10 }, "grants": { "condition": "invisible", "ends_on_acting": true } }
+          "mechanics": { "area": { "shape": "emanation", "size": 10 }, "includes_self": true, "grants": { "condition": "invisible", "ends_on_acting": true } }
         }
       }
     ]
@@ -453,6 +453,7 @@
           "mechanics": {
             "save": { "ability": "con", "succeed_types": [ "construct", "elemental", "ooze", "plant", "undead" ] },
             "area": { "shape": "emanation", "size": 30 },
+            "includes_self": true,
             "conditions": [ { "condition": "incapacitated", "on": "failed_save", "repeat_save": true } ]
           }
         }

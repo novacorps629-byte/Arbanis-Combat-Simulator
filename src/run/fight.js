@@ -11,7 +11,9 @@
 
 import { decide } from '../ai/decide.js';
 import { applyOption, createFight } from '../rules/fight.js';
+import { itemTitle } from '../rules/gear.js';
 import { fightSettings } from '../rules/settings.js';
+import { carriable } from './content.js';
 import { checkDay, checkProfile, checkSetup } from './formats.js';
 import { idsIn } from './members.js';
 import { findNamed, listing, plainly } from './names.js';
@@ -74,7 +76,7 @@ export function preparePlan(content, said, { set = [], add = [], without = [], k
   const problems = [];
   const sizes = new Map([...Object.values(content.catalog.monsters).map(({ id, size }) => [id, size]), ...[...content.characters.keys()].map((id) => [id, 'Medium'])]);
   const items = new Set(['weapons', 'armor', 'gear', 'tools', 'magic_items'].flatMap((name) => Object.keys(content.catalog[name])));
-  for (const setup of setups) problems.push(...checkSetup(setup, { maps: content.maps, profiles, sizes, items }));
+  for (const setup of setups) problems.push(...checkSetup(setup, { maps: content.maps, profiles, sizes, items, ...carriable(content.catalog) }));
   const all = withCharacters(content, setups);
   if (isDay) problems.push(...checkDay({ ...saved, parts: saved.parts.map(({ without: _, ...part }) => part) }, all));
   if (problems.length) throw new Error([`${plan.name} can't be run like this:`, ...new Set(problems)].join('\n'));
@@ -207,7 +209,7 @@ function applySet(content, plan, setups, profiles, text) {
       rememberItem(setup, member, item, value);
       if (value === 0) delete member.carry[item];
     }
-    return done(`with ${whose} carrying ${written} ${plainly(item)}`);
+    return done(`with ${whose} carrying ${written} ${item.includes(':') ? itemTitle(item, content.catalog) : plainly(item)}`);
   }
 
   // Anything else is a part of the tactics profile, changed in a copy of it.

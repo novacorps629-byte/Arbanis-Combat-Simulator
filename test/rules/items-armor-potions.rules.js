@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { applyOption, legalOptions } from '../../src/rules/fight.js';
 import { character } from '../engine-trial/fight.js';
 import { content, strike, withDice } from './arena.js';
-import { carrying, creature, effectsOn, nextTurn, optionsOf, rolled, seen, use } from './items.js';
+import { carrying, creature, effectsOn, nextTurn, optionsOf, rolled, seen, sheet, use } from './items.js';
 
 const ac = (carry, more) => seen(carrying(carry, more), more?.who).ac;
 /** The Hit Points an attack takes from the fighter, for each kind of damage it dealt: [rolled, taken]. */
@@ -21,13 +21,13 @@ content.characters.set('caster', character('Caster', 'wizard', 'sage', { int: 2,
 
 // --- armor -------------------------------------------------------------------------------------------
 
-for (const plus of [1, 2, 3]) {
-  test(`armor and a Shield of +${plus} add to Armor Class`, () => {
+test('armor and Shields of +1, +2 and +3 add to Armor Class', () => {
+  for (const plus of [1, 2, 3]) {
     // Plate Armor is 18, and Defense adds 1. A Shield is 2.
     assert.equal(ac({ [`armor-${plus}:plate-armor`]: 1 }), 18 + 1 + plus);
     assert.equal(ac({ [`shield-${plus}`]: 1 }) - ac({}), 2 + plus);
-  });
-}
+  }
+});
 
 test('Adamantine Armor turns a Critical Hit into a normal hit', () => {
   const crit = (carry) => {
@@ -80,11 +80,8 @@ test('armor and shields that add to Armor Class: Demon Armor, Dwarven Plate, Elv
 });
 
 test('Mithral Armor asks for no Strength and gives no Disadvantage on Stealth', () => {
-  const ranger = (item) => {
-    const state = carrying({ [item]: 1 }, { who: 'fighter' });
-    return state.characters.fighter.state.inventory.some(({ item: id, equipped }) => item.startsWith(id) && equipped);
-  };
-  assert.equal(ranger('mithral-armor:plate-armor'), true);
+  const loud = (item) => sheet(carrying({ [item]: 1 })).warnings.some((x) => /Stealth/.test(x));
+  assert.deepEqual([loud('plate-armor'), loud('mithral-armor:plate-armor')], [true, false]);
 });
 
 test('Arrow-Catching Shield: 2 more Armor Class against ranged attacks', () => {

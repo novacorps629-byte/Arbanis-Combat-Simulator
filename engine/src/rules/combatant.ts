@@ -135,6 +135,16 @@ export interface Combatant {
   readonly roll_modes?: readonly RollModeEffect[];
   /** It has Heroic Inspiration to spend (a character's; the caller takes it away). */
   readonly heroic_inspiration?: boolean;
+  // Our additions, for the martial classes (P21).
+  /** Its Strength score (Indomitable Might). */
+  readonly strength?: number;
+  /** Damage it adds when it rolls a 20 for an attack (Overwhelming Strike). */
+  readonly overwhelming_strike?: number | null;
+  /** It can still use these: Second Wind, a Focus Point, Stroke of Luck, Peerless Aim. */
+  readonly tactical_mind?: boolean;
+  readonly disciplined_survivor?: boolean;
+  readonly stroke_of_luck?: boolean;
+  readonly peerless_aim?: boolean;
 }
 
 /** An ability modifier added to the damage of matching spells, worked out (`bonus`). */
@@ -172,6 +182,12 @@ export interface Decision {
     | "parry"
     | "redirect"
     | "heroic_inspiration"
+    // Our additions, for the martial classes (P21).
+    | "tactical_mind"
+    | "disciplined_survivor"
+    | "stroke_of_luck"
+    | "peerless_aim"
+    | "slow_fall"
     | "counterspell";
   /** Who decides. */
   readonly combatant: Combatant;
@@ -303,6 +319,8 @@ export interface RollReaction {
   readonly name: string;
   readonly sign: 1 | -1;
   readonly die: number | null;
+  /** How many of them (Improve Fate: 2; our addition). */
+  readonly dice?: number;
   readonly bonus: number;
   /** Whether the reactor wants this roll to fail (an enemy's) or succeed (an ally's). */
   readonly against: boolean;
@@ -401,6 +419,33 @@ export function reactBefore(roll: RollToCome, what: Message, decide: Decide): Be
   return { modes, dice, d20 };
 }
 
+/**
+ * Stroke of Luck (SRD p. 63; our addition): "If you fail a D20 Test, you can turn the roll into a
+ * 20." Spending it is the caller's, when it answers yes. Returns the new roll, or `null`.
+ */
+function lucky(
+  c: Combatant,
+  roll: D20Roll,
+  { kind, total, target, at }: Omit<ReactableRoll, "roller" | "hits">,
+  what: Message,
+  decide: Decide,
+): { roll: D20Roll; total: number } | null {
+  if (!c.stroke_of_luck || roll.replaced === LUCK) return null;
+  const raised = total - roll.d20 + 20;
+  const question = message("decision.stroke_of_luck", { name: c.name, what, total, target });
+  const about = {
+    moment: `${kind}_rolled`,
+    by: c.id ?? null,
+    target: at?.id ?? null,
+    feature: LUCK,
+    total,
+  } as const;
+  const helps = kind === "attack" || raised >= target;
+  if (!decide(decision("stroke_of_luck", c, question, helps, { about }))) return null;
+  return { roll: { ...roll, d20: 20, replaced: LUCK }, total: raised };
+}
+const LUCK = "Stroke of Luck";
+
 /** Roll the d20, or take the number a reaction put in its place (no die is rolled then). */
 export function d20Or(set: BeforeRoll["d20"], mode: RollMode, rng: Rng): D20Roll {
   return set
@@ -439,7 +484,8 @@ export function othersReact(roll: ReactableRoll, what: Message, decide: Decide, 
     const succeeds = total >= roll.target;
     // Only on the outcome it changes: a subtraction on a success, an addition on a failure.
     if (r.sign < 0 !== succeeds) continue;
-    const most = (r.die ?? 0) + r.bonus;
+    const count = r.dice ?? 1;
+    const most = (r.die ?? 0) * count + r.bonus;
     const flips = r.sign < 0 ? total - most < roll.target : total + most >= roll.target;
     const question = message("decision.roll_reaction", {
       name: r.by.name,
@@ -462,8 +508,9 @@ export function othersReact(roll: ReactableRoll, what: Message, decide: Decide, 
     if (!decide(decision("roll_reaction", r.by, question, wise, { about }))) {
       continue;
     }
-    const dice = r.die ? [rng.int(1, r.die)] : [];
-    const amount = (dice[0] ?? 0) + r.bonus;
+    const { die } = r;
+    const dice = die ? Array.from({ length: count }, () => rng.int(1, die)) : [];
+    const amount = dice.reduce((n, d) => n + d, r.bonus);
     rng.note?.({ kind: "bonus_die", by: r.by.id, dice, total: r.sign * amount, why: r.name });
     total += r.sign * amount;
     r.used?.(amount);
@@ -780,7 +827,16 @@ export function attackMode(
   }
   reasons.push(...lastingModes(attacker, "attack", null));
   if (target) reasons.push(...lastingModes(target, "attack", null, true));
-  const resolved = resolveMode(mode, reasons);
+  // Elusive (p. 63; our addition): "No attack roll can have Advantage against you unless you have
+  // the Incapacitated condition."
+  const elusive =
+    target?.rules.includes("elusive") === true && !target.conditions.includes("incapacitated");
+  const resolved = elusive
+    ? resolveMode(
+        mode === "advantage" ? "normal" : mode,
+        reasons.filter((x) => x.mode !== "advantage"),
+      )
+    : resolveMode(mode, reasons);
   const critical_on_hit =
     target !== null && within_5ft && target.condition_rolls.critical_within_5ft.length > 0;
   return { ...resolved, critical_on_hit };
@@ -856,6 +912,8 @@ export interface AttackResult {
   readonly reroll?: HitReroll;
   /** AC added by a reaction after the hit (Parry); `target_ac` includes it. */
   readonly parry?: { readonly feature: string; readonly bonus: number };
+  /** Peerless Aim made this miss a hit (our addition). */
+  readonly peerless_aim?: boolean;
   /** The damage rolled on a hit. */
   readonly damage: RolledDamage | null;
   /** Names of the riders added to the damage. */
@@ -918,6 +976,8 @@ export interface AttackOptions {
   savage?: boolean;
   /** The target is under a curse the attack hunts, so parts with `when: cursed` count. */
   cursed?: boolean;
+  /** The weapon is thrown, so not held in two hands (our addition). */
+  thrown?: boolean;
 }
 
 /**
@@ -1193,6 +1253,18 @@ export function makeAttack(
   }
   const lands = () => criticalRoll || (!critical_miss && total >= target.armor_class);
   let hit = lands();
+  // Stroke of Luck: a 20 on the d20 is a Critical Hit.
+  const tryLuck = () => {
+    if (hit) return;
+    const about = { kind: "attack", total, target: target.armor_class, at: target } as const;
+    const luck = lucky(attacker, roll, about, what, decide);
+    if (!luck) return;
+    ({ roll, total } = luck);
+    critical_miss = false;
+    criticalRoll = crits();
+    hit = lands();
+  };
+  tryLuck();
   let critical_on_hit = effective.critical_on_hit;
   const instead = hit ? options.redirect?.(total) : null;
   if (instead) {
@@ -1218,6 +1290,29 @@ export function makeAttack(
   if (parry) {
     target = { ...target, armor_class: target.armor_class + parry.bonus };
     hit = lands();
+    tryLuck();
+  }
+  // Peerless Aim (p. 88; our addition): "When you miss with an attack roll, you can hit instead."
+  let aimed_true = false;
+  if (!hit && attacker.peerless_aim) {
+    const question = message("decision.peerless_aim", {
+      name: attacker.name,
+      what,
+      total,
+      target: target.armor_class,
+    });
+    const about = {
+      moment: "attack_rolled",
+      by: attacker.id ?? null,
+      target: target.id ?? null,
+      feature: "Peerless Aim",
+      total,
+    } as const;
+    if (decide(decision("peerless_aim", attacker, question, true, { about }))) {
+      hit = true;
+      aimed_true = true;
+      critical_miss = false;
+    }
   }
   const critical_hit = criticalRoll || (hit && critical_on_hit);
   const base = {
@@ -1237,6 +1332,7 @@ export function makeAttack(
     ...(heroic ? { heroic: { from: heroic.from, again: heroic.again } } : {}),
     ...(reroll ? { reroll } : {}),
     ...(parry ? { parry } : {}),
+    ...(aimed_true ? { peerless_aim: true } : {}),
   };
   const dice = [...first, ...(heroic ? [heroic.again] : []), ...(reroll ? [reroll.again] : [])];
   rng.note?.({ kind: "attack", by: attacker.id, target: target.id, dice, result: base });
@@ -1248,10 +1344,29 @@ export function makeAttack(
   const parts = [...base_parts, ...extra].filter(
     (p) => !p.when || (p.when === "cursed" ? options.cursed : roll.mode === "advantage"),
   );
+  // Overwhelming Strike (p. 88; our addition): "When you roll a 20 on the d20 for an attack roll".
+  if (attacker.overwhelming_strike && roll.d20 === 20) {
+    parts.push({ dice: null, bonus: attacker.overwhelming_strike, type: line.damage_type });
+  }
+  // Great Weapon Fighting (p. 87; our addition): "When you roll damage for an attack you make with a
+  // Melee weapon that you are holding with two hands, you can treat any 1 or 2 on a damage die as
+  // a 3 … The weapon must have the Two-Handed or Versatile property".
+  const both = line.properties.includes("two-handed") || two_handed;
+  const great =
+    attacker.rules.includes("great_weapon_fighting") &&
+    line.weapon &&
+    line.kind === "melee" &&
+    both;
+  const least = great && !options.thrown ? 3 : 1;
   const damage = options.savage
-    ? rollDamageTwice(parts, base_parts.length, { critical: critical_hit, rng })
-    : rollDamage(parts, { critical: critical_hit, rng });
-  const instances = damage.parts.map((p) => ({ amount: p.total, type: p.type }));
+    ? rollDamageTwice(parts, base_parts.length, { critical: critical_hit, rng, least })
+    : rollDamage(parts, { critical: critical_hit, rng, least });
+  const ignores = attacker.rules.includes("overcome_defenses");
+  const instances = damage.parts.map((p) => ({
+    amount: p.total,
+    type: p.type,
+    ...(ignores && PHYSICAL.includes(p.type) ? { ignores_resistance: true } : {}),
+  }));
   const outcome = takeDamage(
     { hp: target.hp, temp: target.temp_hp, max: target.max_hp },
     instances,
@@ -1260,6 +1375,9 @@ export function makeAttack(
   );
   return { ...base, damage, riders: riderNames, instances, outcome };
 }
+
+/** The damage that always gets past Resistance with Overcome Defenses (p. 88; our addition). */
+export const PHYSICAL: readonly string[] = ["bludgeoning", "piercing", "slashing"];
 
 /** One attack's dice rolled without a target (`rollAttack`). */
 export interface AttackDice {
@@ -1435,6 +1553,25 @@ export function rollSavingThrow(
       total = roll.d20 + bonus + reroll + lasting;
     }
   }
+  // Disciplined Survivor (p. 51; our addition): "whenever you make a saving throw and fail, you can
+  // expend 1 Focus Point to reroll it, and you must use the new roll."
+  if (total < dc && combatant.disciplined_survivor) {
+    const question = message("decision.disciplined_survivor", {
+      name: combatant.name,
+      what,
+      total,
+      dc,
+    });
+    const can = dc - bonus - lasting <= 20;
+    if (decide(decision("disciplined_survivor", combatant, question, can))) {
+      const more = indomitable ? (reroll ?? 0) : 0;
+      roll = rollD20({ mode: resolved.mode, rng });
+      dice.push(...roll.rolls);
+      total = roll.d20 + bonus + more + lasting;
+    }
+  }
+  const might = mightOf(combatant, ability, total, dc, rng);
+  total += might;
   const heroic =
     total < dc
       ? rerollInspired(combatant, roll, { kind: "save", total, target: dc }, what, decide, rng)
@@ -1446,6 +1583,9 @@ export function rollSavingThrow(
   const inspiration = inspire(combatant, total, dc, what, decide, rng);
   total += inspiration ?? 0;
   total += othersReact({ kind: "save", roller: combatant, total, target: dc }, what, decide, rng);
+  const luck =
+    total < dc ? lucky(combatant, roll, { kind: "save", total, target: dc }, what, decide) : null;
+  if (luck) ({ roll, total } = luck);
   const legendary = total < dc && resist(total);
   const saved: SaveResult = {
     ...base,
@@ -1462,6 +1602,29 @@ export function rollSavingThrow(
   };
   return noted(saved, dice);
 }
+
+/**
+ * Indomitable Might (p. 30; our addition): "If your total for a Strength check or Strength saving
+ * throw is less than your Strength score, you can use that score in place of the total." What it
+ * adds to a roll: nothing where the score isn't enough, so that rerolls can still be used.
+ */
+function mightOf(c: Combatant, ability: Ability, total: number, dc: number | null, rng: Rng) {
+  const score = c.strength ?? 0;
+  if (ability !== "str" || !c.rules.includes("indomitable_might") || total >= score) return 0;
+  if (dc !== null && (total >= dc || score < dc)) return 0;
+  const more = score - total;
+  rng.note?.({ kind: "bonus_die", by: c.id, dice: [], total: more, why: "Indomitable Might" });
+  return more;
+}
+
+/** Skills that can be a Strength check while raging (Primal Knowledge, p. 29; our addition). */
+const PRIMAL: readonly string[] = [
+  "acrobatics",
+  "intimidation",
+  "perception",
+  "stealth",
+  "survival",
+];
 
 /** Advantage or Disadvantage on `combatant`'s saving throws with `ability` (features, conditions). */
 function saveModes(combatant: Combatant, ability: Ability): ModeReason[] {
@@ -1672,6 +1835,8 @@ export interface CheckResult {
   readonly inspiration: number | null;
   /** The d20 rolled again with Heroic Inspiration: the die it replaced, and the new one. */
   readonly heroic?: { readonly from: number; readonly again: number };
+  /** Tactical Mind was used, and whether that made it a success, which takes a Second Wind. */
+  readonly tactical_mind?: boolean;
 }
 
 /**
@@ -1692,8 +1857,14 @@ export function rollAbilityCheck(
   }: { rng?: Rng; mode?: RollMode; modes?: readonly ModeReason[]; decide?: Decide } = {},
 ): CheckResult {
   const skill = "skill" in what ? what.skill : null;
-  const ability = skill ? SKILL_ABILITY[skill] : (what as { ability: Ability }).ability;
-  const bonus = (skill ? combatant.skills[skill] : undefined) ?? combatant.ability_checks[ability];
+  let ability = skill ? SKILL_ABILITY[skill] : (what as { ability: Ability }).ability;
+  let bonus = (skill ? combatant.skills[skill] : undefined) ?? combatant.ability_checks[ability];
+  // Primal Knowledge: made as a Strength check when that is better. A Rage gives those Advantage,
+  // which is worth about 3 on the roll.
+  if (skill && PRIMAL.includes(skill) && combatant.rules.includes("primal_knowledge")) {
+    const strong = bonus - combatant.modifiers[ability] + combatant.modifiers.str;
+    if (strong + 3 >= bonus) [ability, bonus] = ["str", strong];
+  }
   const reasons: ModeReason[] = [...modes];
   if (
     combatant.advantages.includes(`check.${ability}`) ||
@@ -1725,6 +1896,26 @@ export function rollAbilityCheck(
     resolved.reason_messages.push(why);
   }
   let total = roll.d20 + bonus + lastingDice(combatant, "check", ability, before.dice, rng);
+  total += mightOf(combatant, ability, total, dc, rng);
+  // Tactical Mind (p. 48; our addition): "When you fail an ability check, you can expend a use of
+  // your Second Wind … you roll 1d10 and add the number rolled to the ability check, potentially
+  // turning it into a success. If the check still fails, this use of Second Wind isn't expended."
+  let tactical: boolean | null = null;
+  if (dc !== null && total < dc && combatant.tactical_mind) {
+    const question = message("decision.tactical_mind", {
+      name: combatant.name,
+      what: rolled,
+      total,
+      dc,
+    });
+    if (decide(decision("tactical_mind", combatant, question, dc - total <= 10))) {
+      const d10 = rng.int(1, 10);
+      const why = "Tactical Mind";
+      rng.note?.({ kind: "bonus_die", by: combatant.id, dice: [d10], total: d10, why });
+      total += d10;
+      tactical = total >= dc;
+    }
+  }
   const heroic =
     dc !== null && total < dc
       ? rerollInspired(combatant, roll, { kind: "check", total, target: dc }, rolled, decide, rng)
@@ -1743,10 +1934,16 @@ export function rollAbilityCheck(
       rng,
     );
   }
+  const luck =
+    dc !== null && total < dc
+      ? lucky(combatant, roll, { kind: "check", total, target: dc }, rolled, decide)
+      : null;
+  if (luck) ({ roll, total } = luck);
   const result: CheckResult = {
     name: combatant.name,
     ability,
     skill,
+    ...(tactical === null ? {} : { tactical_mind: tactical }),
     dc,
     bonus,
     roll,

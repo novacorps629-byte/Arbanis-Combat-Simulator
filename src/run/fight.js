@@ -16,6 +16,7 @@ import { checkDay, checkProfile, checkSetup } from './formats.js';
 import { idsIn } from './members.js';
 import { findNamed, listing, plainly } from './names.js';
 import { arrange, changeHero, HERO_FIELDS, isQuick, joinFight, prune, rememberItem, tacticsOf, withCharacters } from './quick.js';
+import { giveItems } from './request.js';
 import { unfinishedIn } from './unfinished.js';
 
 /** The side that the results are about: the one called "party", or else the first. */
@@ -167,6 +168,11 @@ function applySet(content, plan, setups, profiles, text) {
 
   if (HERO_FIELDS.includes(field)) {
     const heroes = chosen.filter(({ setup, member }) => setup.characters?.[member.use]);
+    if (field === 'with' && heroes.length < chosen.length) {
+      giveItems(chosen.filter((x) => !heroes.includes(x)).map(({ member }) => member), written.toLowerCase(), content);
+      for (const { setup, member } of heroes) changeHero(setup, member, field, written, content);
+      return done(`with ${whose} with ${written}`);
+    }
     if (!heroes.length) throw new Error(`${whose} can't get another ${field}. Only ready-made characters can.`);
     for (const { setup, member } of heroes) changeHero(setup, member, field, written, content);
     return done(`with ${['with', 'without'].includes(field) ? `${whose} ${field} ${written}` : `${its} ${field} set to ${written}`}`);

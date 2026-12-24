@@ -7,7 +7,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as engine from '../../engine/dist/index.js';
-import { withGear } from '../rules/gear.js';
+import { itemTitle, unattuned, withGear } from '../rules/gear.js';
 import { makeHero, staysBack } from './heroes.js';
 import { findNamed, listing, slug } from './names.js';
 import { placesFor } from './places.js';
@@ -274,16 +274,18 @@ export function choices(setup, content) {
       const fights = `${profiles.get(profile)?.name ?? profile ?? 'ordinary'} (${profile ?? 'no profile'})`;
       const starts = `Start${group.length === 1 ? 's' : ''} at ${listing(group.map(({ at }) => at))}.`;
       const hero = setup.characters?.[use];
-      const carried = listing(Object.entries(carry).map(([id, n]) => (n > 1 ? `${n} ${plural(itemName(id, catalog))}` : itemName(id, catalog))));
+      const carried = listing(Object.entries(carry).map(([id, n]) => (n > 1 ? `${n} ${plural(itemTitle(id, catalog))}` : itemTitle(id, catalog))));
       const extra = carried ? ` Carries ${carried} besides starting equipment.` : '';
       if (!hero) {
         const called = content.characters.get(use)?.name ?? (group.length === 1 ? catalog.monsters[use].name : `${group.length} ${plural(catalog.monsters[use].name)}`);
         lines.push(`  ${called}.${extra} Tactics: ${fights}. ${starts}`);
         continue;
       }
-      const sheet = engine.computePlaySheet(hero.build, withGear(hero.build, engine.createState(hero.build, catalog), catalog, carry), catalog);
+      const state = withGear(hero.build, engine.createState(hero.build, catalog), catalog, carry);
+      const sheet = engine.computePlaySheet(hero.build, state, catalog);
+      const useless = unattuned(state, catalog);
       const kind = [`level ${hero.level}`, catalog.species[hero.species].name, hero.subclass ? catalog.subclasses[hero.subclass].name : ''].filter(Boolean).join(', ');
-      lines.push(`  ${hero.build.name} (${use}): ${kind}, ${catalog.backgrounds[hero.background].name}. AC ${sheet.armor_class.total}, ${sheet.max_hp.total} Hit Points.${extra} Tactics: ${fights}. ${starts}`);
+      lines.push(`  ${hero.build.name} (${use}): ${kind}, ${catalog.backgrounds[hero.background].name}. AC ${sheet.armor_class.total}, ${sheet.max_hp.total} Hit Points.${extra}${useless.length ? ` Can't attune to ${listing(useless)}, so ${useless.length === 1 ? 'it does' : 'they do'} little or nothing.` : ''} Tactics: ${fights}. ${starts}`);
       const spells = sheet.spells.map(({ id }) => id);
       if (!spells.length) continue;
       const idle = spells.filter((id) => coverage.spells[id]?.mark === 'no combat use');
@@ -293,7 +295,6 @@ export function choices(setup, content) {
   lines.push(`Map: ${maps.get(setup.map).name}.`);
   return lines;
 }
-const itemName = (id, catalog) => ['weapons', 'armor', 'gear', 'magic_items'].map((table) => catalog[table][id]?.name).find(Boolean)?.replace(/^(.*), (\+\d)$/, '$2 $1') ?? id;
 
 // --- saving ----------------------------------------------------------------------------------
 

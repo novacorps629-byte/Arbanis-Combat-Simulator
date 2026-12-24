@@ -8,10 +8,33 @@ const WORN = ['armor', 'weapon', 'ring', 'rod', 'staff', 'wand', 'wondrous'];
 /** "You can be attuned to no more than three magic items at a time" (page 206). */
 const MOST_ATTUNED = 3;
 
-/** An item as a setup names it: "flame-tongue", or "ring-of-resistance:fire" for one of its kinds. */
-export function itemOf(written) {
-  const [item, variant] = written.split(':');
-  return { item, ...(variant ? { variant } : {}) };
+/**
+ * An item as a setup names it: "flame-tongue", "ring-of-resistance:fire" for one of its kinds, or
+ * "flame-tongue:greatsword" to say which ordinary weapon or armor it is.
+ * @returns {{ item: string, variant?: string, base?: string, problem?: string }} `problem` says what is
+ *   wrong with the name, in words
+ */
+export function itemOf(written, catalog) {
+  const [item, ...words] = written.split(':');
+  const magic = catalog.magic_items[item];
+  if (!magic && !['weapons', 'armor', 'gear', 'tools'].some((table) => catalog[table][item])) return { item, problem: `There is no item called "${item}".` };
+  const kinds = (magic?.variants ?? []).map(({ id }) => id);
+  const found = { item };
+  for (const word of words) {
+    if (kinds.includes(word)) found.variant = word;
+    else if (magic && engine.magicItemBases(catalog, item).includes(word)) found.base = word;
+    else return { ...found, problem: `"${word}" isn't a kind of "${item}".` };
+  }
+  if (kinds.length && !found.variant) return { ...found, problem: `Say which kind of "${item}" it is: ${kinds.map((kind) => `"${item}:${kind}"`).join(', ')}.` };
+  return found;
+}
+
+/** What to call it: "Flame Tongue (Greatsword)", "Potion of Resistance (Fire)". */
+export function itemTitle(written, catalog) {
+  const { item, variant = null, base } = itemOf(written, catalog);
+  if (!catalog.magic_items[item]) return ['weapons', 'armor', 'gear', 'tools'].map((table) => catalog[table][item]?.name).find(Boolean) ?? item;
+  const [{ name }] = engine.carriedItems({ inventory: [{ id: 'i1', item, variant, base, qty: 1, equipped: false, attuned: false, charges_spent: 0 }] }, catalog);
+  return name.replace(/^(.*), (\+\d)$/, '$2 $1');
 }
 
 /**
@@ -36,11 +59,12 @@ export function withGear(build, character, catalog, carry) {
   };
   const armorClass = () => engine.computePlaySheet(build, state, catalog).armor_class.total;
   // Ordinary things first, so that "a +1 weapon" can be the longsword that comes with it.
-  const isMagic = (written) => Number(Boolean(catalog.magic_items[itemOf(written).item]));
+  const isMagic = (written) => Number(Boolean(catalog.magic_items[written.split(':')[0]]));
   for (const [written, qty] of Object.entries(carry).sort(([a], [b]) => isMagic(a) - isMagic(b))) {
-    const { item, variant } = itemOf(written);
+    const { item, variant, base: said, problem } = itemOf(written, catalog);
+    if (problem) throw new Error(problem);
     const magic = catalog.magic_items[item];
-    const base = magic?.base ? baseFor(magic, build, state, catalog, carry) : null;
+    const base = said ?? (magic?.base ? baseFor(magic, build, state, catalog, carry) : null);
     act({ type: 'add_item', item, qty, ...(variant ? { variant } : {}), ...(base ? { base } : {}) });
     const added = state.inventory.findLast((x) => x.item === item && !x.equipped);
     const isArmor = Boolean(catalog.armor[item]) || magic?.category === 'armor';
@@ -115,8 +139,9 @@ export function itemsFor(monster, catalog, carry) {
   let attuned = 0;
   const worn = new Set();
   return Object.entries(carry).map(([written, qty], i) => {
-    const { item, variant = null } = itemOf(written);
+    const { item, variant = null, base, problem } = itemOf(written, catalog);
     const magic = catalog.magic_items[item];
+    if (problem) throw new Error(problem);
     if (!magic) throw new Error(`${monster.name} can't carry "${item}". A creature has what its stat block says, and only magic items can be given to it besides.`);
     // Only a Wizard can attune to a Robe of the Archmagi, and nobody with a stat block is one.
     const fits = magic.attunement && attuned < MOST_ATTUNED && !magic.attunement_classes.length
@@ -125,7 +150,7 @@ export function itemsFor(monster, catalog, carry) {
     const kind = ['armor', 'shield'].includes(magic.base?.kind) ? magic.base.kind : null;
     const equipped = WORN.includes(magic.category) && !(kind && worn.has(kind));
     if (kind && equipped) worn.add(kind);
-    return { id: `i${i + 1}`, item, base: monsterBase(magic, wielded, catalog), variant, qty, equipped, attuned: fits, charges_spent: 0, notes: '' };
+    return { id: `i${i + 1}`, item, base: base ?? monsterBase(magic, wielded, catalog), variant, qty, equipped, attuned: fits, charges_spent: 0, notes: '' };
   });
 }
 

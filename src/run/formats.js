@@ -38,7 +38,7 @@ const id = simple(
 );
 
 const itemName = simple(
-  (v) => typeof v === 'string' && v.split(':').length < 3 && v.split(':').every((part) => ID.test(part)),
+  (v) => typeof v === 'string' && v.split(':').length < 4 && v.split(':').every((part) => ID.test(part)),
   'an item, such as "flame-tongue", or "ring-of-resistance:fire" for one of its kinds',
 );
 
@@ -213,7 +213,7 @@ export function checkMap(map) {
 /** A character made for this setup alone (heroes.js): what was asked for, and what came out. */
 const madeCharacter = group(
   { class: id, level: number({ min: 1, max: 20, whole: true }), build: simple(isObject, 'a character build') },
-  { species: id, background: id, subclass: id, wants: listOf(id), gear: table(id, number({ min: 0, max: 1000, whole: true })) },
+  { species: id, background: id, subclass: id, wants: listOf(id), gear: table(itemName, number({ min: 0, max: 1000, whole: true })) },
 );
 
 const setupFormat = group(
@@ -260,8 +260,8 @@ const spaceOf = (size = '') => ({ large: 2, huge: 3, gargantuan: 4 })[size.toLow
 
 /**
  * Checks a setup. `known` holds what it may name: `maps` and `profiles` by id, `sizes` (each
- * creature's and character's size, by id) and `items` (a set of ids), with the `kinds` of those that
- * have several, the `magic` ones and the `creatures` with a stat block. `readBuild`, when given,
+ * creature's and character's size, by id) and `items` (a set of ids), `readItem`, which says
+ * what is wrong with an item's kind, the `magic` ones and the `creatures` with a stat block. `readBuild`, when given,
  * throws for a character build that can't be read.
  */
 export function checkSetup(setup, known) {
@@ -302,10 +302,11 @@ export function checkSetup(setup, known) {
         problems.push(`There is no creature or character called "${member.use}".`);
       }
       for (const item of Object.keys(member.carry ?? {})) {
-        const kinds = known.kinds?.get(item.split(':')[0]);
-        if (kinds && !known.items.has(item)) problems.push(`Say which kind of "${item.split(':')[0]}" ${who} carries: ${kinds.map((kind) => `"${item.split(':')[0]}:${kind}"`).join(', ')}.`);
-        else if (!known.items.has(item)) problems.push(`There is no item called "${item}", carried by ${who}.`);
-        else if (known.creatures?.[member.use] && !known.magic[item.split(':')[0]]) problems.push(`${who} can't carry "${item}". A creature has what its stat block says, and only magic items can be given to it besides.`);
+        const [name] = item.split(':');
+        const { problem } = known.items.has(name) && known.magic?.[name] ? known.readItem(item) : {};
+        if (!known.items.has(name) || (item !== name && !known.magic?.[name])) problems.push(`There is no item called "${item}", carried by ${who}.`);
+        else if (problem) problems.push(`${problem} It is carried by ${who}.`);
+        else if (known.creatures?.[member.use] && !known.magic[name]) problems.push(`${who} can't carry "${item}". A creature has what its stat block says, and only magic items can be given to it besides.`);
       }
       const corner = squareAt(member.at);
       const space = spaceOf(sizes.get(member.use));

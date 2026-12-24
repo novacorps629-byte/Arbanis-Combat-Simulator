@@ -16,6 +16,7 @@ import { coverFrom } from '../core/sight.js';
 import { fullProfile } from './profile.js';
 import { holySteps } from './holy.js';
 import { martialSteps } from './martial.js';
+import { wildSteps } from './wild.js';
 import { answerFor } from './react.js';
 import { inOrder, playForward } from './ahead.js';
 import { bestFrom, extrasOf, feetOut, goalOf, goesWith, likedRange, placesOf, placeWorth, plansFor, turnsFor, usesOf, wayHarm, waysOut } from './options.js';
@@ -222,7 +223,11 @@ function takeTurn(state, scene, ahead) {
     // For a steed's Dash and Disengage: nobody it can get to, or no way there without being struck at.
     const wants = goal !== null && mayAct && mainBest <= LITTLE && feetWanted(scene, goal, range) > 0;
     const unsafe = !me.disengaged && best !== here && Boolean(best.place.move?.provokes?.length);
-    for (const { first, value, option, why } of [...martialSteps(scene, known), ...holySteps(scene, { options: others, wants, unsafe })]) {
+    for (const { first, value, option, why } of [
+      ...martialSteps(scene, known),
+      ...holySteps(scene, { options: others, wants, unsafe }),
+      ...wildSteps(scene, { options: others, elsewhere: mainBest, acted }),
+    ]) {
       add(first && value > LITTLE ? top + value : value, option, why);
     }
   }

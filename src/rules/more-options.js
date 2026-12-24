@@ -11,6 +11,7 @@ import { effectOf } from './effects.js';
 import { around, context, isDead, memberOf, viewOf } from './fight.js';
 import { canShine, holyWays, offerLayOnHands, offerSacredWeapon } from './holy.js';
 import { feetBetween, spaceOf } from './movement.js';
+import { offerCompanion } from './nature.js';
 import { isHiddenFrom } from './senses.js';
 
 /** Making Death Saving Throws: at 0 Hit Points, not dead and not Stable. */
@@ -115,7 +116,20 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
   const types = feature.save?.damage?.types ?? [];
 
   // Offered at its own moment, as an attack's follow-up or after a roll.
-  if (feature.teleports || feature.modifies_roll || feature.after_damage_reduced) return;
+  if (feature.teleports || feature.modifies_roll || feature.after_damage_reduced || feature.spreads_mark) return;
+  if (feature.key === 'druid:wild-companion') {
+    offerCompanion(state, me, entry, add);
+    return;
+  }
+  if (feature.restores?.for_slot) {
+    // Wild Resurgence (page 43): a spell slot, of any level, for a use of Wild Shape.
+    for (const { level } of sheetOf(state, me).play.spell_slots) offer({ level }, { label: `${entry.label} (level ${level})` });
+    return;
+  }
+  if (feature.shelters) {
+    shelter(state, me, feature, offer);
+    return;
+  }
   if (feature.carries) {
     // "you can choose a willing creature within 5 feet of yourself that is Large or smaller" (page 51).
     offer({ target: undefined });
@@ -307,6 +321,36 @@ function burst(state, me, feature, name, offer) {
   }
 }
 
+/**
+ * Nature's Sanctuary (page 46): where the Cube covers the most of its user's side, and the Bonus
+ * Action that moves it along with them.
+ */
+function shelter(state, me, feature, offer, from = null) {
+  const area = { shape: 'cube', size: feature.shelters.size };
+  const allies = sideOf(state, me, true).filter((x) => !isDead(state, x));
+  const spots = allies.flatMap(({ position: { x, y } }) => [0, 1, 2].flatMap((dx) => [0, 1, 2].map((dy) => ({ x: x - dx, y: y - dy }))));
+  const covered = (point) => (point ? allies.filter(inside(state, area, point)) : []);
+  const now = covered(from).length;
+  const tried = new Set();
+  for (const point of spots.toSorted((a, b) => covered(b).length - covered(a).length)) {
+    if (tried.has(key(point.x, point.y)) || (from && covered(point).length <= now)) continue;
+    tried.add(key(point.x, point.y));
+    const parts = covered(point).map(({ id }) => ({ target: id, does: doing({ shelters: true }) }));
+    if (offer({ area: { point } }, { choose: { area: { ...area, range: feature.range } }, does: doing({ shelters: true, limited: !from, parts }) })) return;
+  }
+}
+
+/** The Circle of the Land's spells that Natural Recovery casts without a slot (page 46). */
+export function recoverable(state, me, spells) {
+  const sheet = sheetOf(state, me);
+  if (!sheet?.recovery_spells.length || !sheet.play.uses.some(({ key: name, spent, max }) => name === 'druid:natural-recovery-spell' && spent < max)) return [];
+  return spells.filter(({ action }) => sheet.recovery_spells.includes(action.spell) && around(state).catalog.spells[action.spell].level > 0)
+    .map((entry) => {
+      const { slot_level: slot, pact, ...action } = entry.action;
+      return { ...entry, label: `${around(state).catalog.spells[action.spell].name} (Natural Recovery)`, slot_levels: [], action: { ...action, recovery: true } };
+    });
+}
+
 /** Moving a lasting area onto an enemy (Moonbeam), where it catches none of one's own side. */
 function moveAreas(state, me, { add, canPay }) {
   const { encounter } = state;
@@ -467,6 +511,10 @@ export function addMore(state, me, { add, canPay }) {
   }
 
   if (!canPay.bonus_action) return;
+  for (const zone of encounter.zones.filter(({ by, shelters }) => by === me.id && shelters)) {
+    shelter(state, me, { shelters: { size: zone.area.size }, range: zone.shelters.range }, ({ area: { point } }, more) =>
+      add({ kind: 'feature', cost: 'bonus_action', label: `Move ${zone.label}`, ...more, action: { type: 'move_zone', id: me.id, zone: zone.id, point } }), zone.point);
+  }
   for (const { label } of encounter.marks.filter(({ kind, by }) => kind === 'quarry' && by === me.id)) {
     const spell = Object.values(catalog.spells).find(({ name }) => name === label);
     for (const x of enemies) {

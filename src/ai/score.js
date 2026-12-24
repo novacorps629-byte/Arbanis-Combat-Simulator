@@ -43,9 +43,12 @@ export function estimate(x, { round, cunning }) {
   return { ac, max, left: Math.max(1, max - x.damage), power: Math.max(power, usual.power / 2), hit: usual.hit, save: usual.save };
 }
 
+/** The damage to expect from a turn of attacks, whoever they are at. */
+export const struck = ({ bonus, damage }, attacks) => clamp(0.05, (8 + bonus) / 20, 0.95) * damage * attacks;
+
 /** The best its own attacks do in a turn, or what someone of its level should do. */
 function ownPower(x) {
-  const strikes = x.strikes.map(({ bonus, damage }) => clamp(0.05, (8 + bonus) / 20, 0.95) * damage * x.attacksPerAction);
+  const strikes = x.strikes.map((strike) => struck(strike, x.attacksPerAction));
   return Math.max(0, ...strikes, x.concentrating ? 6 : 0);
 }
 
@@ -146,6 +149,8 @@ export function shareLost(damage, left, max) {
 /** What a creature will still do in the fight. */
 export const worth = (x) => x.power * TURNS;
 
+const isHarmless = (x) => !x.friend && x.shape?.source === 'polymorph' && x.looks !== null && x.looks <= 1;
+
 /** How much a profile wants this target, from about half to several times the usual. */
 export function wanted(scene, x) {
   const { profile, me, standing, friends } = scene;
@@ -172,6 +177,8 @@ export function wanted(scene, x) {
     if (fits[word]) factor += fits[word]() ? weight[i] ?? 0.25 : 0;
     else if (x.id === word || x.id.replace(/-\d+$/, '') === word) factor += 6;
   });
+  // Hurting a friend's Polymorph would only bring the enemy back. When nobody else is left, it has to.
+  if (cunning >= 0.25 && isHarmless(x) && !standing.every(isHarmless)) return 0.1;
   if (cunning >= 0.6 && x.concentrating) factor += 0.3;
   // Someone who does nothing for now is best left alone while others fight on.
   if (cunning >= 0.25 && x.calm && standing.some((y) => !y.calm)) factor *= 0.25;
@@ -187,6 +194,10 @@ const HOLDS = {
   'evil-eye': 0.35, 'heavy-limbs': 0.25, aloft: 0.6,
   // Banishment and Calm Emotions take its turns, and Silence some of a caster's spells.
   gone: 1, calm: 0.8, silenced: 0.6,
+  // In the thick of Plant Growth, a creature hardly gets anywhere.
+  mired: 0.25,
+  // Polymorph makes a harmless Beast of it, until that Beast's Hit Points are gone.
+  shaped: 1.3,
 };
 
 function conditionWorth(target, conditions, chance, others = 1) {
@@ -235,6 +246,8 @@ function modifierWorth(target, modifiers, danger, foes = []) {
     if (m.sees_invisible && target.friend && foes.some((x) => has(x, 'invisible') && x.seen === false)) sum += 0.4 * worth(target);
     if (m.speed_times < 1 && !target.friend) sum += 0.1 * worth(target);
     sum += holyWorth(target, m, danger);
+    // Barkskin: at least this AC, which is nothing for whoever has it already.
+    if (m.ac_min && target.friend) sum += (Math.max(0, m.ac_min - target.ac) / 20) * 1.6 * danger * lasts;
     if (m.ac) sum += ((target.friend ? m.ac : -m.ac) / 20) * 1.6 * danger * lasts;
   }
   return sum;
@@ -285,12 +298,15 @@ export function price(scene, { level = 0, above = 0, limited = false, concentrat
 const CONSTRUCT = { damage: ['poison', 'psychic'], conditions: ['charmed', 'frightened', 'paralyzed', 'petrified', 'poisoned'] };
 const noticesKind = ({ profile }) => profile.cunning >= 0.25;
 /** Whether a creature is taken to be safe from what a save would do to it, by its kind. */
-export const looksImmune = (scene, does, { kind, friend }) =>
+export const looksImmune = (scene, does, { kind, friend, immuneTo }) =>
+  // Hunter's Lore tells for sure.
+  (!friend && immuneTo?.length > 0 && does.conditions?.length > 0 && does.conditions.every(({ condition }) => immuneTo.includes(condition))) ||
   !friend && noticesKind(scene) && Boolean(does.sleepless ? kind.startsWith('construct') || kind.startsWith('undead')
     : does.conditions?.length && kind.startsWith('construct') && does.conditions.every(({ condition }) => CONSTRUCT.conditions.includes(condition)));
 /** How much of the damage gets through, from what has been seen and what is known of its kind. */
 export function getsThrough(scene, { damage: { types }, choices }, target) {
   const knows = (type) => target.shrugs?.includes(type) || (noticesKind(scene) && target.kind.startsWith('construct') && CONSTRUCT.damage.includes(type));
+  if ((choices ?? types).some((type) => target.weakTo?.includes(type))) return 2;
   // Whoever chooses the damage type takes one that works.
   if (choices) return choices.every(knows) ? 0.3 : 1;
   return types.length > 0 && types.every(knows) ? 0.3 : 1;
@@ -371,8 +387,24 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
       const { damage = 0 } = bestWeapon(target) ?? {};
       sum += (priorities.kill / 3) * does.weaponBonus * (0.05 * damage + 0.6) * (damage ? target.attacksPerAction * TURNS : 0);
     }
+    // Nature's Sanctuary: Half Cover.
+    if (does.shelters && !target.down) {
+      const guard = (target === me ? priorities.survive : priorities.protect * (0.5 + teamwork)) / 3;
+      sum += guard * modifierWorth(target, [{ ac: 2 }], dangerAt(scene, target, target.space) * 1.5);
+    }
+    // Shillelagh: what the better weapon adds to its turns.
+    if (does.strike) sum += (priorities.kill / 3) * Math.max(0, struck(does.strike, target.attacksPerAction) - ownPower(target)) * TURNS * 0.8;
+    // Giant Insect: one more on its side, for as long as it and the spell last.
+    if (does.summons) sum += (priorities.kill / 3) * struck(does.summons, does.summons.attacks) * TURNS * 0.8;
+    // Antilife Shell: nobody who lives comes close.
+    if (does.shell && scene.standing.length) {
+      const kept = scene.standing.filter(({ kind }) => !does.shell.except.some((type) => kind.startsWith(type))).length / scene.standing.length;
+      const risk = Math.min(1, dangerAt(scene, target, target.space) / Math.max(1, target.left));
+      sum += (priorities.survive / 3) * 0.6 * kept * risk * worth({ power: Math.max(target.power, 4) });
+    }
     // Its own Sanctuary would end with its next attack or spell, so it is for the end of a turn.
     const helps = (does.modifiers ?? []).filter(({ on = 'target', sanctuary }) => on === 'target' && !(sanctuary && target === me && !me.used.action));
+    // Casting it once more on someone it is on changes nothing.
     if (helps.length && !target.down && does.roll === 'none' && !target.under?.includes(does.lays)) {
       const guard = (target === me ? priorities.survive : priorities.protect * (0.5 + teamwork)) / 3;
       sum += guard * modifierWorth(target, helps, dangerAt(scene, target, target.space) * 1.5, scene.standing);
@@ -408,6 +440,8 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
     expected = full(does.damage) * (chance + (does.half ? (1 - chance) / 2 : 0));
   } else expected = full(does.damage);
   expected *= attacks * (does.times ?? 1) * dulls;
+  // Call Lightning, Heat Metal, Conjure Animals: again on later turns, instead of an attack or with it.
+  if (does.keeps) expected += 0.6 * (TURNS - 1) * (does.keeps === 'action' ? Math.max(0, expected - me.power) : expected);
 
   const { left, max } = target;
   let sum = (priorities.kill / 3) * shareLost(expected, left, max) * worth(target);
@@ -429,7 +463,7 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
   const least = (does.modifiers ?? []).filter(({ on }) => on === 'saved');
   if (least.length) sum += control * (1 - chance) * modifierWorth(target, least, worth(target));
   // Charm Person and Suggestion take someone out of the fight, as long as nobody hurts it.
-  const charm = hinders.find(({ charmed }) => charmed);
+  const charm = hinders.find(({ charmed }) => charmed && charmed !== 'charmer');
   if (charm && !target.tamed) sum += control * chance * (charm.charmed === 'leaves' ? 0.9 : 0.75) * worth(target) * (target.damage > 0 ? 0.8 : 1);
   // Gust of Wind: whoever has to walk back loses some of its attacks.
   if (does.pushes && target.near <= 15) sum += control * chance * (does.pushes / 50) * target.power;

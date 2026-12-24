@@ -1,0 +1,78 @@
+// The tactics of the Druid and the Ranger (SRD 5.2.1 pages 41 to 46 and 58 to 61): when another
+// shape is worth taking, or giving to a friend, what to trade for spell slots, and whom Superior
+// Hunter's Prey hurts. The numbers of a form come with its option (shapes.js).
+
+import { distance } from '../core/grid.js';
+import { price, struck, TURNS, worthOn } from './score.js';
+
+/** The best attack a form could make this turn, and how much that is worth. */
+function bestStrikeOf(scene, { attacks, strikes, speed }) {
+  let best = 0;
+  for (const { melee, bonus, damage } of strikes) {
+    const does = { roll: 'attack', bonus, critical: 20, melee, damage: { dice: damage, flat: 0, types: [] } };
+    for (const x of scene.standing) {
+      const near = distance(scene.grid, scene.me.space, x.space) <= (melee ? speed + 5 : 60);
+      if (near) best = Math.max(best, worthOn(scene, does, x, { attacks }));
+    }
+  }
+  return best;
+}
+const powerOf = ({ attacks, strikes }) => Math.max(0, ...strikes.map((strike) => struck(strike, attacks)));
+const cushion = (scene, amount, x) => worthOn(scene, { roll: 'none', damage: { dice: 0, flat: 0, types: [] }, temporary: amount }, x);
+
+/**
+ * What to do about shapes and spell slots before the rest of a turn.
+ * @param {object} turn see martialSteps: `elsewhere` is the worth of the best turn as it is now
+ */
+export function wildSteps(scene, { options, elsewhere, acted }) {
+  const { me, standing, friends, view, profile } = scene;
+  const steps = [];
+  if (!standing.length) return steps;
+
+  // Wild Shape: when its attacks beat what else there is to do, spells too, for as long as the
+  // fight may last. With Beast Spells nothing is given up, so its Temporary Hit Points are enough.
+  if (!acted && !me.shape) {
+    const cost = price(scene, { limited: true });
+    let best = null;
+    for (const option of options.filter(({ id, does }) => id.startsWith('shape:') && does?.shape)) {
+      const { shape } = option.does;
+      const more = bestStrikeOf(scene, shape) - elsewhere;
+      const armor = ((shape.ac - me.ac) / 20) * 0.5 * me.power;
+      const value = (shape.casts ? Math.max(0, more) : more) * TURNS * 0.6 + cushion(scene, shape.temporary, me) + armor - cost;
+      if (value > 0 && !(best?.value >= value)) best = { option, value };
+    }
+    if (best) steps.push({ first: true, value: best.value, option: best.option, why: 'to fight in another shape' });
+  }
+
+  // Polymorph on a friend: a strong Beast with Hit Points of its own, for someone who does less.
+  for (const option of options.filter(({ action, does }) => action.type === 'cast' && does?.shape)) {
+    const x = friends.find(({ id }) => id === option.target);
+    if (!x?.space || x.down || x.shape || x.concentrating) continue;
+    const { shape, range, level, concentration } = option.does;
+    if (x !== me && distance(scene.grid, me.space, x.space) > range) continue;
+    const gain = (profile.priorities.kill / 3) * (powerOf(shape) - x.power) * TURNS * 0.6 + (x.left <= x.max / 2 ? 2 : 1) * cushion(scene, shape.temporary, x);
+    steps.push({ value: gain - price(scene, { level, concentration }), option, why: `to make ${x.name} a ${shape.name}` });
+  }
+
+  // A use of Wild Shape for a spell slot, once there is no better one left (page 43).
+  const left = Math.max(0, ...view.can.filter(({ kind }) => kind === 'spell').map(({ does }) => does.level ?? 0));
+  if (!acted && !me.shape) {
+    const trades = options.filter(({ action }) => action.feature === 'druid:nature-magician').sort((a, b) => b.action.level - a.action.level);
+    if (trades.length && left < Math.min(5, trades[0].action.level)) steps.push({ first: true, value: 1, option: trades[0], why: 'to have one more strong spell' });
+    const small = options.find(({ action }) => action.feature === 'druid:wild-resurgence-slot');
+    if (small && left === 0) steps.push({ first: true, value: 0.5, option: small, why: 'to have one more spell' });
+  }
+  return steps;
+}
+
+/** Superior Hunter's Prey: whoever it does the most to. Undefined for any other question. */
+export function wildAnswer(scene, ways) {
+  if (!ways[0].id.startsWith('hunters-prey:')) return undefined;
+  const { damage = 3.5 } = scene.me.quarry[0] ?? {};
+  const does = { roll: 'none', damage: { dice: damage, flat: 0, types: ['force'] } };
+  const worthOf = ({ target }) => {
+    const x = scene.foes.find(({ id }) => id === target);
+    return x ? worthOn(scene, does, x) : 0;
+  };
+  return ways.reduce((best, way) => (worthOf(way) > worthOf(best) ? way : best));
+}

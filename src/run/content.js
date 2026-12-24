@@ -1,7 +1,8 @@
 // Reads every content file and checks it. Creatures, spells and classes are in the engine's
 // formats, one entry per file; maps, setups and profiles are in ours (formats.js).
 //
-//   content/srd/       corrections to the engine's SRD data, and coverage.json (coverage.js)
+//   content/srd/       corrections to the engine's SRD data, and the two lists of what works
+//                      (coverage.json and coverage-monsters.json, see coverage.js)
 //   content/arbanis/   Allen's material
 //     pack.json                   the pack's id, version and source
 //     patches.json                small changes to entries that are loaded earlier
@@ -20,6 +21,7 @@ import { checkDay, checkMap, checkProfile, checkSetup, ID, show } from './format
 const HOME = fileURLToPath(new URL('../../', import.meta.url));
 const PACKS = ['srd', 'arbanis'];
 export const COVERAGE_FILE = 'content/srd/coverage.json';
+export const MONSTERS_FILE = 'content/srd/coverage-monsters.json';
 const SRD_FILE = 'engine/content/srd-5.2.1';
 
 /** The rules engine. Our own copy has to be built once before it can be used. */
@@ -91,7 +93,7 @@ export async function loadContent(root = HOME) {
   // --- the packs, in the engine's formats ---
   const srd = engine.createCatalog(engine.srdPack);
   const packs = [];
-  let coverage = { spells: {}, features: {}, options: {} };
+  let coverage = { spells: {}, features: {}, options: {}, monsters: {} };
   const entryFiles = new Map(); // "monsters/tough" to the file it comes from
   const characterFiles = new Map();
   for (const entry of list('content')) {
@@ -133,7 +135,9 @@ export async function loadContent(root = HOME) {
         pack.patches = data;
       } else if (file === COVERAGE_FILE) {
         // Not rules, but the list of what works. "sim coverage" checks it.
-        coverage = read(file) ?? coverage;
+        coverage = { ...coverage, ...read(file) };
+      } else if (file === MONSTERS_FILE) {
+        coverage = { ...coverage, monsters: read(file) ?? {} };
       } else {
         report(file, "The simulator doesn't read this. A pack holds pack.json, patches.json and folders such as monsters and spells.");
       }

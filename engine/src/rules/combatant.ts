@@ -90,8 +90,10 @@ export interface Combatant {
   readonly spellcasting: readonly CombatantSpellcasting[];
   /** Advantage on saving throws or checks (`save.str` while raging). */
   readonly advantages: readonly AdvantageTarget[];
-  /** Can't cast spells or concentrate (Rage). */
+  /** Can't cast spells or concentrate (Rage), or can't cast in armor it isn't trained with. */
   readonly no_spells: boolean;
+  /** Armor worn without training: Disadvantage on every Strength and Dexterity test (SRD p. 92). */
+  readonly untrained_armor?: string | null;
   /** Conditions it can't have (a monster's Immunities). */
   readonly condition_immunities: readonly string[];
   /** Advantage on saving throws against spells (Magic Resistance). */
@@ -1023,11 +1025,22 @@ export function rerollInspired(
   };
 }
 
-/** SRD p. 89: Disadvantage with a Heavy weapon in hands too weak for it. */
-function heavyModes({ name }: Combatant, line: AttackLine): ModeReason[] {
-  if (!line.too_heavy) return [];
+/** SRD p. 92: Disadvantage on a D20 Test with Strength or Dexterity in armor without training. */
+export function armorModes(c: Combatant, ability: Ability | null | undefined): ModeReason[] {
+  if (!c.untrained_armor || (ability !== "str" && ability !== "dex")) return [];
+  const why = message("reason.untrained_armor", { name: c.name, armor: c.untrained_armor });
+  return [modeReason("disadvantage", why)];
+}
+
+/** What the attacker's own gear does to an attack: a weapon too heavy for it, armor without training. */
+function gearModes(attacker: Combatant, line: AttackLine): ModeReason[] {
+  const untrained = armorModes(attacker, line.ability);
+  // SRD p. 89: Disadvantage with a Heavy weapon in hands too weak for it.
+  if (!line.too_heavy) return untrained;
+  const { name } = attacker;
   const ability = message(`ability.${line.too_heavy}`);
   return [
+    ...untrained,
     modeReason("disadvantage", message("reason.too_heavy", { attack: line.name, name, ability })),
   ];
 }
@@ -1063,7 +1076,7 @@ function prepareAttack(
     mode,
     within_5ft: within_5ft ?? line.kind === "melee",
     against_source_of,
-    modes: [...modes, ...heavyModes(attacker, line)],
+    modes: [...modes, ...gearModes(attacker, line)],
     ability: line.ability,
   });
   if (forgo_advantage && moded.mode === "disadvantage") {
@@ -1619,7 +1632,7 @@ function saveModes(combatant: Combatant, ability: Ability): ModeReason[] {
   if (combatant.advantages.includes(`save.${ability}`)) {
     reasons.push(modeReason("advantage", message("reason.features", { name: combatant.name })));
   }
-  reasons.push(...lastingModes(combatant, "save", ability));
+  reasons.push(...armorModes(combatant, ability), ...lastingModes(combatant, "save", ability));
   const hindered = combatant.condition_rolls.save_disadvantage[ability];
   if (hindered) {
     reasons.push(
@@ -1776,7 +1789,7 @@ export function rollD20Test(
   const moded = attackMode(combatant, null, {
     mode,
     within_5ft: line.kind === "melee",
-    modes: heavyModes(combatant, line),
+    modes: gearModes(combatant, line),
     ability: line.ability,
   });
   const roll = rollD20({ mode: moded.mode, rng });
@@ -1859,7 +1872,7 @@ export function rollAbilityCheck(
   ) {
     reasons.push(modeReason("advantage", message("reason.features", { name: combatant.name })));
   }
-  reasons.push(...lastingModes(combatant, "check", ability));
+  reasons.push(...armorModes(combatant, ability), ...lastingModes(combatant, "check", ability));
   for (const c of combatant.condition_rolls.ability_checks) {
     reasons.push(
       modeReason(c.mode, message("reason.is", { name: combatant.name, condition: c.condition })),

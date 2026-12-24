@@ -477,6 +477,7 @@ export {
 } from "./services/by-hand";
 export {
   applyEncounterAction,
+  boundsOf,
   type CharacterRef,
   type Cover,
   canReact,

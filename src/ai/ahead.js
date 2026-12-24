@@ -19,7 +19,7 @@ export const TRIES = 40;
 /** How many times everyone gets a turn after the one that is being chosen. */
 const ROUNDS = 2;
 
-const HELPLESS = ['paralyzed', 'stunned', 'unconscious', 'petrified', 'incapacitated'];
+const HELPLESS = ['paralyzed', 'stunned', 'unconscious', 'petrified', 'incapacitated', 'tamed'];
 const OPEN = ['blinded', 'paralyzed', 'petrified', 'restrained', 'stunned', 'unconscious'];
 const HINDERED = ['blinded', 'frightened', 'poisoned', 'prone', 'restrained'];
 const STUCK = ['aloft', 'grappled', 'restrained', 'paralyzed', 'stunned', 'unconscious', 'petrified', 'knotted'];
@@ -189,6 +189,13 @@ function strike(board, dice, p, target, { bonus, damage, dice: rolled = damage *
     face = sum > 0 ? Math.max(face, other) : Math.min(face, other);
   }
   if (face !== 20 && (face === 1 || face + bonus + shift(p, 'attack') < ac)) return false;
+  // Mirror Image: any d6 of 3 or more, one for each duplicate.
+  const image = target.mods.find((m) => m.copies > 0);
+  if (image && dice.d20() > 20 / 3 ** image.copies) {
+    image.copies--;
+    return false;
+  }
+  damage += p.mods.reduce((sum, m) => sum + m.adds, 0);
   const crit = face >= critical || (melee && isHeld(target, ['paralyzed', 'unconscious']));
   hurt(board, dice, target, dice.about(damage + (crit ? rolled : 0)) + (p.id === board.pieces[board.me].id ? target.marked : 0));
   return true;
@@ -220,7 +227,12 @@ function lay(board, me, p, does, only) {
     });
   }
   for (const m of does.modifiers ?? []) {
+    if (m.on === 'saved') continue;
+    // Someone charmed leaves the fight alone until it is hurt.
+    if (m.charmed) p.holds.push({ condition: 'tamed', dc: does.dc, by, repeats: false, fragile: true, onDamage: false, turns: 9, first: false, worsens: null });
     p.mods.push({
+      copies: m.duplicates ?? 0,
+      adds: m.weapon_dice ? averageOf(m.weapon_dice.dice) * (m.weapon_dice.sign === 'subtract' ? -1 : 1) : m.weaker ? -averageOf(m.weaker) : 0,
       by, rolls: m.rolls ?? [], ac: m.ac ?? 0, against: Boolean(m.against), from_types: m.from_types, once: Boolean(m.once),
       shift: ((m.dice ? averageOf(m.dice) : 0) + (m.bonus ?? 0)) * (m.sign === 'subtract' ? -1 : 1),
       quick: Boolean(m.extra_action) ? 1 : m.one_attack ? -1 : 0,
@@ -253,6 +265,7 @@ function carryOut(board, dice, me, { use, target, targets, caught }) {
     if (me.concentrates) letGo(board, me.id);
     me.concentrates = true;
   }
+  const by = does.concentration ? me.id : null;
   const ids = caught ?? (targets?.length ? targets : [target.x.id]);
   const aimed = ids.map((id) => board.pieces[board.at.get(id)]).filter(Boolean);
   const { dice: rolled, flat } = does.damage;
@@ -266,6 +279,8 @@ function carryOut(board, dice, me, { use, target, targets, caught }) {
       }
       if (does.revives) p.left = Math.max(p.left, does.revives);
       if (does.temporary) p.left += does.temporary;
+      if (does.arms > p.damage * p.attacks * 0.65) Object.assign(p, { attacks: 1, damage: does.arms / 0.65 });
+      if (does.veils) p.mods.push({ by, rolls: ['attack'], ac: 0, against: true, shift: 0, quick: 0, copies: 0, adds: 0, mode: -1, turns: 3 });
       if (does.removes) p.holds = p.holds.filter(({ condition }) => !does.removes.includes(condition));
       if (does.weaponBonus) {
         p.bonus += does.weaponBonus;
@@ -281,6 +296,10 @@ function carryOut(board, dice, me, { use, target, targets, caught }) {
       continue;
     }
     if (p.left <= 0) continue;
+    if (does.aids) {
+      p.mods.push({ by: null, rolls: ['attack'], ac: 0, against: true, shift: 0, quick: 0, copies: 0, adds: 0, mode: 1, turns: 1 });
+      continue;
+    }
     if (does.mark) {
       for (const other of board.pieces) other.marked = 0;
       p.marked = does.mark;

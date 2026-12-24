@@ -508,6 +508,8 @@ export const SummonSpecSchema = z.strictObject({
   all: z.boolean().optional(),
   /** It can't attack ("A familiar can't attack"). */
   cannot_attack: z.boolean().default(false),
+  /** Its summoner's spells with a range of touch can come from it, this many feet away (ours). */
+  delivers: z.int().min(5).optional(),
 });
 export type SummonSpec = z.infer<typeof SummonSpecSchema>;
 
@@ -1409,10 +1411,63 @@ export const ModifierSchema = z.object({
   condition_immunities: z.array(z.string()).optional(),
   /** Its Strength is this, unless it is higher already (Potion of Giant Strength). */
   strength: z.int().optional(),
-  /** Dice its weapons and Unarmed Strikes add to their damage, or take from it (Potion of Growth). */
+  // For the spells of the Wizard and Sorcerer (P23).
+  /** Darkvision up to this many feet (Darkvision). */
+  darkvision: z.int().min(5).optional(),
+  /** It sees Invisible creatures as if they were visible (See Invisibility). */
+  sees_invisible: z.boolean().optional(),
+  /** With `against`: attackers with one of these senses in range aren't hindered (Blur). */
+  unless_senses: z.array(z.enum(["blindsight", "truesight"])).optional(),
+  /** Duplicates left that a hit can fall on instead (Mirror Image). */
+  duplicates: z.int().min(1).optional(),
+  /** Dice taken off each of its damage rolls (Ray of Enfeeblement). */
+  weaker: Dice.optional(),
+  /** Dice added to, or taken from, the damage of its weapons and Unarmed Strikes (Enlarge). */
   weapon_dice: z.strictObject({ dice: Dice, sign: z.enum(["add", "subtract"]) }).optional(),
+  /** Its size is one category larger or smaller (Enlarge/Reduce). */
+  size: z.int().min(-1).max(1).optional(),
+  /** It can take the Dash action as a Bonus Action (Expeditious Retreat). */
+  dashes: z.boolean().optional(),
+  /** Once a turn it can jump this many feet for 10 feet of movement (Jump). */
+  bounds: z.int().min(5).optional(),
+  /**
+   * While Charmed it attacks nobody on its caster's side (`friend`), or leaves the fight too
+   * (`leaves`), until that side damages it (Charm Person, Suggestion).
+   */
+  charmed: z.enum(["friend", "leaves"]).optional(),
+  /** Spells whose damage it doesn't take, by id (Shield: Magic Missile). */
+  spared_by: z.array(z.string()).optional(),
+  /** Its Unarmed Strike: this die, with its caster's modifier and attack bonus (Alter Self). */
+  unarmed: z
+    .strictObject({
+      dice: Dice,
+      type: z.enum(DAMAGE_TYPES),
+      attack_bonus: z.int().optional(),
+      modifier: z.int().optional(),
+    })
+    .optional(),
+  /** What it can do again with a Magic action, as it was cast (Flame Blade, Dragon's Breath). */
+  wields: z
+    .strictObject({
+      spell: z.string(),
+      slot_level: z.int(),
+      dc: z.int(),
+      damage_type: z.enum(DAMAGE_TYPES).optional(),
+    })
+    .optional(),
 });
 export type Modifier = z.infer<typeof ModifierSchema>;
+
+/** A modifier in a spell's mechanics: whom it goes on, and for how long. */
+const SpellModifierSchema = ModifierSchema.extend({
+  on: z.enum(["target", "hit", "failed_save", "saved"]).default("target"),
+  until: z
+    .enum(["start_of_your_next_turn", "end_of_your_next_turn", "end_of_its_next_turn"])
+    .nullable()
+    .default(null),
+  /** It repeats the spell's save at the end of each of its turns to end it (Slow). */
+  repeat_save: z.boolean().optional(),
+}).strict();
 
 /** What a spell's hit or failed save leaves on a creature (`on_hit`, `on_failed_save`). */
 export const SPELL_MARKS = [
@@ -1422,6 +1477,8 @@ export const SPELL_MARKS = [
   "no_healing",
   "revealed",
   "outlined",
+  // Our addition (Mind Spike).
+  "tracked",
 ] as const;
 
 /**
@@ -1453,6 +1510,8 @@ export const SpellMechanicsSchema = z
         spares: z.enum(["caster", "chosen"]).optional(),
         /** The caster and its allies don't resist it (Levitate: "an unwilling creature"). */
         unwilling_only: z.boolean().optional(),
+        /** Creatures the caster's side is fighting have Advantage (Charm Person). */
+        advantage_in_fight: z.boolean().optional(),
       })
       .nullable()
       .default(null),
@@ -1544,21 +1603,58 @@ export const SpellMechanicsSchema = z
      * What changes on the spell's targets for a while (`ModifierSchema`): on every target, or only
      * when hit or on a failed save. It lasts as long as the spell, unless `until` says otherwise.
      */
-    modifiers: z
-      .array(
-        ModifierSchema.extend({
-          on: z.enum(["target", "hit", "failed_save"]).default("target"),
-          until: z
-            .enum(["start_of_your_next_turn", "end_of_your_next_turn", "end_of_its_next_turn"])
-            .nullable()
-            .default(null),
-          /** It repeats the spell's save at the end of each of its turns to end it (Slow). */
-          repeat_save: z.boolean().optional(),
-        }).strict(),
-      )
-      .optional(),
+    modifiers: z.array(SpellModifierSchema).optional(),
     /** It ends, with its Concentration, once it holds nobody (Ensnaring Strike; our addition). */
     ends_when_free: z.boolean().optional(),
+    // Our additions, for the spells of the Wizard and Sorcerer (P23).
+    /**
+     * The caster picks one of these with `word`, each with what it changes (Enlarge/Reduce). With
+     * `reforms`, a Magic action later swaps it for another (Alter Self).
+     */
+    forms: z.record(z.string(), z.array(SpellModifierSchema)).optional(),
+    reforms: z.boolean().optional(),
+    /**
+     * Casting it only puts its magic on the target. Its attack, save and damage are for the Magic
+     * action that whoever has it can take later (Flame Blade, Dragon's Breath).
+     */
+    wielded: z.boolean().optional(),
+    /**
+     * One attack with a weapon of the caster's (`weapon`), with its spellcasting ability, for the
+     * weapon's damage type or `type`; `extra` dice of `type` for each cantrip upgrade (True Strike).
+     */
+    weapon_attack: z.strictObject({ type: z.enum(DAMAGE_TYPES), extra: Dice }).optional(),
+    /** Each die that shows its highest number adds one more, up to the caster's modifier. */
+    bursts: z.boolean().optional(),
+    /**
+     * Two dice alike make it leap to another creature within this many feet, at most once for each
+     * level of its slot, and to each creature once (Chromatic Orb).
+     */
+    leaps: z.int().min(5).optional(),
+    /** A miss still does half of its damage (Acid Arrow). */
+    half_on_miss: z.boolean().optional(),
+    /** On a hit, damage at the end of the target's next turn, `upcast` more for each level. */
+    later_damage: z
+      .strictObject({ dice: Dice, type: z.enum(DAMAGE_TYPES), upcast: Dice.optional() })
+      .optional(),
+    /**
+     * Temporary Hit Points for each target, `upcast` more for each slot level above the spell's
+     * (False Life, Potion of Heroism).
+     */
+    temp_hp: z
+      .strictObject({
+        dice: Dice.nullable().default(null),
+        bonus: z.int().min(0).default(0),
+        upcast: z.int().min(0).default(0),
+      })
+      .optional(),
+    /** Its caster takes the Dash action as part of it (Expeditious Retreat). */
+    dashes: z.boolean().optional(),
+    /** Cast as a Reaction to creatures falling, up to this many, who take no damage (Feather Fall). */
+    catches: z.int().min(1).optional(),
+    /** On a failed save, this damage on each of its caster's turns, until seen through. */
+    phantasm: z.strictObject({ dice: Dice, type: z.enum(DAMAGE_TYPES) }).optional(),
+    /** Light it sheds, in feet from whoever or whatever has it. Darkness puts it out. */
+    sheds: z.int().min(0).optional(),
     /**
      * What it changes on a character for hours: through fights and Short Rests, until a Long Rest
      * (our addition). `unarmored_ac`: its base AC plus Dexterity while it wears no armor (Mage
@@ -1596,10 +1692,6 @@ export const SpellMechanicsSchema = z
     carries: z.int().min(5).optional(),
     /** The largest creature it works on. */
     max_size: z.enum(["tiny", "small", "medium", "large", "huge", "gargantuan"]).optional(),
-    /** Temporary Hit Points for each target (Potion of Heroism). */
-    temp_hp: z
-      .strictObject({ dice: Dice.nullable().default(null), bonus: z.int().default(0) })
-      .optional(),
     /** Exhaustion levels its targets lose (Potion of Vitality). */
     rests: z.boolean().optional(),
     /** Every one of these conditions ends (Elixir of Health). */
@@ -1746,6 +1838,19 @@ export const SpellMechanicsSchema = z
         speed_halved: z.boolean().default(false),
         /** Its caster can take a Magic action to move it this many feet (Moonbeam; our addition). */
         moves: z.int().min(5).optional(),
+        /** Moving or turning it is a Bonus Action instead (Flaming Sphere, Gust of Wind). */
+        quick: z.boolean().optional(),
+        /** It can be put anywhere in the spell's range, instead of so many feet away. */
+        anywhere: z.boolean().optional(),
+        /** An image that nobody sees past until they touch it or see through it (Silent Image). */
+        image: z.boolean().optional(),
+        /**
+         * Wind along a Line from its caster, whom it follows. Coming closer to the caster in it
+         * takes twice the movement, and it ends gas and vapor in its way (Gust of Wind).
+         */
+        wind: z.boolean().optional(),
+        /** Gas or vapor, which wind disperses (Fog Cloud). */
+        gas: z.boolean().optional(),
       })
       .nullable()
       .default(null),

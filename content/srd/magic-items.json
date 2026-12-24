@@ -1226,7 +1226,15 @@
           "duration": "1 hour",
           "mechanics": {
             "targets": 1,
-            "modifiers": [ { "rolls": [ "check", "save" ], "abilities": [ "str" ], "mode": "disadvantage", "weapon_dice": { "dice": "1d4", "sign": "subtract" } } ]
+            "modifiers": [
+              {
+                "rolls": [ "check", "save" ],
+                "abilities": [ "str" ],
+                "mode": "disadvantage",
+                "size": -1,
+                "weapon_dice": { "dice": "1d4", "sign": "subtract" }
+              }
+            ]
           }
         }
       }
@@ -1309,7 +1317,15 @@
           "duration": "10 minutes",
           "mechanics": {
             "targets": 1,
-            "modifiers": [ { "rolls": [ "check", "save" ], "abilities": [ "str" ], "mode": "advantage", "weapon_dice": { "dice": "1d4", "sign": "add" } } ]
+            "modifiers": [
+              {
+                "rolls": [ "check", "save" ],
+                "abilities": [ "str" ],
+                "mode": "advantage",
+                "size": 1,
+                "weapon_dice": { "dice": "1d4", "sign": "add" }
+              }
+            ]
           }
         }
       }
@@ -1565,6 +1581,7 @@
         }
       },
       { "id": "chain-lightning", "name": "Chain Lightning", "spell": "chain-lightning", "dc": 18, "cost": 3, "variants": [ "air" ] },
+      { "id": "gust-of-wind", "name": "Gust of Wind", "spell": "gust-of-wind", "dc": 18, "cost": 2, "variants": [ "air" ] },
       { "id": "wind-wall", "name": "Wind Wall", "spell": "wind-wall", "dc": 18, "cost": 1, "variants": [ "air" ] },
       { "id": "wall-of-stone", "name": "Wall of Stone", "spell": "wall-of-stone", "dc": 18, "cost": 3, "variants": [ "earth" ] },
       { "id": "burning-hands", "name": "Burning Hands", "spell": "burning-hands", "dc": 18, "cost": 1, "variants": [ "fire" ] },
@@ -1585,6 +1602,17 @@
         "id": "vanish",
         "name": "Turn Invisible",
         "does": { "range": "Self", "duration": "24 hours", "mechanics": { "targets": 1, "grants": { "condition": "invisible" } } }
+      }
+    ]
+  },
+  "ring-of-jumping": {
+    "page": 238,
+    "powers": [
+      {
+        "id": "jump",
+        "name": "Jump",
+        "economy": "bonus_action",
+        "does": { "range": "Self", "duration": "1 minute", "level": 1, "mechanics": { "targets": 1, "modifiers": [ { "bounds": 30 } ] } }
       }
     ]
   },
@@ -1900,23 +1928,7 @@
   "vicious-weapon": { "page": 250, "on_hit": [ { "name": "Vicious", "dice": "2d6" } ] },
   "vorpal-sword": { "page": 250, "weapon": { "ignores_resistance": true }, "on_hit": [ { "name": "Vorpal", "on_20": true, "beheads": 30 } ] },
   "weapon-of-warning": { "page": 253, "grants": { "advantages": [ "initiative" ] } },
-  "wind-fan": {
-    "page": 253,
-    "powers": [
-      {
-        "id": "gust",
-        "name": "Gust of Wind",
-        "dc": 13,
-        "uses": 1,
-        "does": {
-          "range": "Self",
-          "duration": "Instantaneous",
-          "level": 2,
-          "mechanics": { "save": { "ability": "str" }, "area": { "shape": "line", "size": 60 }, "pushes": 15 }
-        }
-      }
-    ]
-  },
+  "wind-fan": { "page": 253, "powers": [ { "id": "gust", "name": "Gust of Wind", "spell": "gust-of-wind", "dc": 13, "uses": 1 } ] },
   "winged-boots": {
     "page": 253,
     "charges": 4,

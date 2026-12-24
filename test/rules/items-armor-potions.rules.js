@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyOption, legalOptions } from '../../src/rules/fight.js';
+import { applyOption, legalOptions, viewOf } from '../../src/rules/fight.js';
 import { character } from '../engine-trial/fight.js';
 import { content, strike, withDice } from './arena.js';
 import { carrying, creature, effectsOn, nextTurn, optionsOf, rolled, seen, sheet, use } from './items.js';
@@ -159,11 +159,16 @@ test('Potion of Climbing: a Climb Speed equal to the Speed', () => {
   assert.ok(state.encounter.marks.some(({ on, modifier }) => on === 'fighter' && modifier?.speeds?.climb));
 });
 
-test('Potion of Diminution and Potion of Growth: 1d4 less or more damage, and Strength saves', () => {
+test('Potion of Diminution and Potion of Growth: 1d4 less or more damage, Strength saves, and the size', () => {
+  const size = (item) => viewOf(drink(item).state, 'fighter').size.toLowerCase();
+  assert.equal(size('potion-of-growth'), 'large');
+  assert.equal(size('potion-of-diminution'), 'small');
   const damage = (item) => rolled(use(use(carrying({ [item]: 1 }), `item:${item}`).state, 'attack:Greatsword', [20, 15]).events).join();
   assert.equal(damage('potion-of-growth'), '2d6+3 slashing,1d4 slashing');
   // The roll of the 1d4 is taken off the damage.
-  assert.match(damage('potion-of-diminution'), /^2d6(?:\+[-12]+)? slashing$/);
+  const { events } = use(use(carrying({ 'potion-of-diminution': 1 }), 'item:potion-of-diminution').state, 'attack:Greatsword', [20, 15]);
+  const [less] = events.find(({ type }) => type === 'damage').less;
+  assert.ok(less.value <= -1 && less.value >= -4, JSON.stringify(less));
 });
 
 test('Potion of Flying: a Fly Speed equal to the Speed', () => {

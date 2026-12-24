@@ -183,6 +183,7 @@ does('Ring of Animal Influence casts Animal Friendship with DC 13', 'ring-of-ani
 does('Ring of Djinni Summoning calls a djinni for an hour with Concentration', 'ring-of-djinni-summoning', 'summon', { joins: ['Djinni'], spent: [1] }, { also: ({ state }) => assert.equal(seen(state).concentrating, 'Ring of Djinni Summoning') });
 does('Ring of Elemental Command charms an Elemental with DC 18', 'ring-of-elemental-command:air', 'compel', { saves: ['air-elemental wis 18'], conditions: ['air-elemental Charmed'] }, { foe: 'air-elemental E3' });
 does('Ring of Elemental Command casts its spells for charges, with DC 18', 'ring-of-elemental-command:fire', 'fireball', { saves: ['ogre dex 18'], damage: ['8d6 fire'], spent: [2] }, { foe: 'ogre J3', point: FAR });
+does('Ring of Elemental Command: a Gust of Wind takes 2 charges', 'ring-of-elemental-command:air', 'gust-of-wind', { saves: ['ogre str 18'], spent: [2] });
 does('Ring of Elemental Command: a Wall of Stone has DC 18 too', 'ring-of-elemental-command:earth', 'wall-of-stone', { saves: ['ogre dex 18'], spent: [3] });
 does('Ring of Invisibility', 'ring-of-invisibility', 'vanish', { conditions: ['fighter Invisible'] }, {
   also: ({ state }) => assert.ok(effectsOn(use(nextTurn(state), 'attack:Greatsword', [20, 15]).state, 'fighter').includes('invisible'), 'it lasts'),
@@ -270,7 +271,7 @@ does('Dust of Disappearance makes everyone within 10 feet Invisible, its user to
 does('Dust of Dryness: 10d6 Necrotic damage to a Water Elemental, DC 13', 'dust-of-dryness', 'pinch', { saves: ['water-elemental con 13'], damage: ['10d6 necrotic'], spent: [1] }, { foe: 'water-elemental D3' });
 does('Dust of Sneezing and Choking: everyone within 30 feet saves with DC 15, its user too', 'dust-of-sneezing-and-choking', 'throw', { saves: ['fighter con 15', 'ogre con 15'], conditions: ['ogre Incapacitated'] });
 does('Eversmoking Bottle: heavy smoke for 60 feet', 'eversmoking-bottle', 'open', { spent: [1] }, { also: ({ state }) => assert.equal(state.encounter.zones.length, 1) });
-does('Eyes of Charming cast Charm Person with DC 13', 'eyes-of-charming', 'charm', { saves: ['bandit wis 13'], conditions: ['bandit Charmed'], spent: [1] }, { foe: 'bandit D3' });
+does('Eyes of Charming cast Charm Person with DC 13', 'eyes-of-charming', 'charm', { saves: ['bandit wis 13'], conditions: ['bandit Charmed'], spent: [1] }, { foe: 'bandit D3', dice: [[20, 1], [20, 1]] });
 does('Feather Token: a whip strikes with +9 for 1d6+5 Force damage', 'feather-token', 'whip', { damage: ['1d6+5 force'] }, { foe: 'ogre E3', dice: [[20, 15]], also: ({ events }) => assert.equal(events.find(({ type }) => type === 'attack').total, 24) });
 does('Gem of Brightness: a beam blinds one creature for a charge, DC 15', 'gem-of-brightness', 'beam', { saves: ['ogre con 15'], conditions: ['ogre Blinded'], spent: [1] });
 does('Gem of Brightness: a flare blinds a Cone of 30 feet for 5 charges', 'gem-of-brightness', 'flare', { saves: ['ogre con 15'], conditions: ['ogre Blinded'], spent: [5] });
@@ -313,6 +314,13 @@ does('Robe of Scintillating Colors stuns the enemies within 30 feet, DC 15', 'ro
 does('Robe of Stars casts Magic Missile at level 5 for a star', 'robe-of-stars', 'star', { damage: ['1d4+1 force'], spent: [1] }, {
   // Level 5 makes seven darts of 1d4+1.
   also: ({ events }) => assert.equal(events.filter(({ type, who }) => type === 'hp' && who === 'ogre').reduce((sum, { from, to }) => sum + from - to, 0) >= 14, true),
+});
+test('Ring of Jumping casts Jump on its wearer as a Bonus Action', () => {
+  const jumps = (state) => optionsOf(state, 'jump:I3').filter(({ feet }) => feet === 10).length;
+  const state = carrying({ 'ring-of-jumping': 1 }, { foe: 'ogre M3' });
+  const { state: after } = use(state, 'item:ring-of-jumping');
+  assert.equal(seen(after).used.bonusAction, true);
+  assert.deepEqual([jumps(state), jumps(after)], [0, 1]);
 });
 does('Rope of Entanglement restrains a creature within 20 feet, DC 15', 'rope-of-entanglement', 'entangle', { saves: ['ogre dex 15'], conditions: ['ogre Restrained'] });
 does('Talisman of Pure Good: a fissure swallows who fails a save of DC 20', 'talisman-of-pure-good', 'fissure', { saves: ['ogre dex 20'], dead: ['ogre'], spent: [1] }, { who: 'cleric' });

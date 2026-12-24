@@ -4936,6 +4936,9 @@
                 "stealth",
                 "survival"
               ]
+            },
+            "stabilize": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -5951,6 +5954,9 @@
                         "stealth",
                         "survival"
                       ]
+                    },
+                    "stabilize": {
+                      "type": "boolean"
                     }
                   },
                   "required": [

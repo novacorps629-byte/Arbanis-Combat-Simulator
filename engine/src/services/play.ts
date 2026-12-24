@@ -966,12 +966,15 @@ export function applyAction(
       const defy = sheet.rules.includes("defy_death");
       const dice = action.roll ? [] : [rng.int(1, 20), ...(defy ? [rng.int(1, 20)] : [])];
       const d20 = action.roll ?? Math.max(...dice);
+      // A Death Saving Throw is a D20 Test, which Exhaustion reduces by 2 per level (p. 180-181).
+      const tired = s.exhaustion ? -2 * s.exhaustion : 0;
       rng.note?.({
         kind: "death_save",
         by: undefined,
         dice,
         total: d20,
         why: "Death Saving Throw",
+        ...(tired ? { exhaustion: tired } : {}),
       });
       if (d20 === 20 || (defy && d20 >= 18)) {
         s.hp.current = 1;
@@ -980,7 +983,7 @@ export function applyAction(
         break;
       }
       if (d20 === 1) s.death_saves.failures = Math.min(3, s.death_saves.failures + 2);
-      else if (d20 + (action.bonus ?? 0) >= 10) s.death_saves.successes += 1;
+      else if (d20 + (action.bonus ?? 0) + tired >= 10) s.death_saves.successes += 1;
       else s.death_saves.failures += 1;
       notes.push(
         message("death_save.rolled", {

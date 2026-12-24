@@ -215,6 +215,7 @@ describe("combatantOptions: out of turn", () => {
     const available = all(o).filter((x) => x.available);
     expect(available.map((x) => [x.label, x.cost])).toEqual([
       ["Scimitar +4 · 1d6+2 slashing (Opportunity Attack)", "reaction"],
+      ["Unarmed Strike +1 · 0 bludgeoning (Opportunity Attack)", "reaction"],
     ]);
     expect(find(o.attacks, "Scimitar").reason).toBe(
       "It isn't Goblin Warrior's turn: only a reaction can attack",

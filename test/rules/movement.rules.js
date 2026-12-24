@@ -70,7 +70,7 @@ test('leaving a reach stops the move first, and the attack comes before the step
   assert.equal(whoDecides(asked), 'berserker');
   assert.equal(at(asked, 'bandit'), 'C3', 'it has not left yet');
   assert.deepEqual(legalOptions(asked).map(({ id }) => id),
-    ['opportunity:Greataxe', 'opportunity:grapple', 'opportunity:prone', 'opportunity:push', 'decline']);
+    ['opportunity:Greataxe', 'opportunity:Unarmed Strike', 'opportunity:grapple', 'opportunity:prone', 'opportunity:push', 'decline']);
   // A miss: the attack's natural 2, and then the move goes on.
   const { state, events } = take(withDice(asked, [20, 2]), 'opportunity:Greataxe');
   assert.deepEqual(events.map(({ type }) => type), ['reaction', 'attack', 'move']);

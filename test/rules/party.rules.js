@@ -431,7 +431,7 @@ test('Command: what is dropped can\'t make an Opportunity Attack until the next 
   assert.deepEqual(state.dropped, ['bandit']);
   const away = legalOptions(state).find(({ to }) => to === 'B3');
   const asked = applyOption(state, away).state;
-  assert.deepEqual(ids(asked), ['opportunity:grapple', 'opportunity:prone', 'opportunity:push', 'decline']);
+  assert.deepEqual(ids(asked), ['opportunity:Unarmed Strike', 'opportunity:grapple', 'opportunity:prone', 'opportunity:push', 'decline']);
   const armed = changed(state, (copy) => { copy.dropped = []; });
   assert.ok(ids(applyOption(armed, away).state).includes('opportunity:Scimitar'));
   const kinder = changed(told, (copy) => { copy.settings['command.drop'] = 'at_once'; });
@@ -463,7 +463,7 @@ test('after a Drop, a monster gets one weapon back on its turn, and a character 
   const left = [...new Set(legalOptions(armed).filter((o) => o.action.type === 'attack').map((o) => o.action.attack))];
   assert.deepEqual(left, [first], 'its Multiattack goes on with the one it has');
   assert.match(whyNot(armed, { action: { type: 'attack', id: 'bandit-captain', attack: second, target: 'karzith' } }).join(), /dropped/);
-  assert.ok(observe(armed, 'right').can.every(({ action }) => action.type !== 'attack' || action.attack === first));
+  assert.ok(observe(armed, 'right').can.every(({ action }) => action.type !== 'attack' || [first, 'Unarmed Strike'].includes(action.attack)), 'and it can always hit unarmed');
 
   const halvard = emptyHanded(scene(['karzith D3', 'halvard E4'], ['bandit E3'], 'karzith'), 'halvard');
   assert.deepEqual(halvard.regained.halvard, { weapons: [], free: true });

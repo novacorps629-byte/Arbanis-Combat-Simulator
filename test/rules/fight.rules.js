@@ -315,7 +315,7 @@ const attacksOf = (state) =>
 
 test('Multiattack: a Bandit Captain mixes its weapons, and a Veteran keeps to one (D32)', () => {
   const captain = onTurnOf(fight(['bandit-captain C3'], ['berserker D3']), 'bandit-captain');
-  assert.deepEqual(attacksOf(captain), ['Pistol', 'Scimitar', 'grapple', 'shove']);
+  assert.deepEqual(attacksOf(captain), ['Pistol', 'Scimitar', 'Unarmed Strike', 'grapple', 'shove']);
   const second = strike(captain, 'Scimitar', 'berserker').state;
   assert.deepEqual(attacksOf(second), ['Pistol', 'Scimitar']);
   assert.deepEqual(attacksOf(strike(second, 'Pistol', 'berserker').state), []);

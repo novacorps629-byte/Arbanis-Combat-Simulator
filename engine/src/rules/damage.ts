@@ -10,6 +10,9 @@ import { parseDiceExpression, roll, signed } from "./dice";
 import { message, texts } from "./messages";
 import { mathRng, type Rng } from "./rng";
 
+/** What can change the damage a creature takes. */
+export type DefenseKind = "immunity" | "resistance" | "vulnerability";
+
 /** One part of an attack's damage: `dice` (or none, for a fixed amount) + `bonus`, of a type. */
 export interface DamagePart {
   /** `1d8`, `2d6`; `null` for fixed damage (an Unarmed Strike without Martial Arts). */
@@ -114,7 +117,7 @@ export interface Defenses {
 export function adjustDamage(
   instance: DamageInstance,
   defenses: Defenses = {},
-): { amount: number; notes: string[]; messages: Message[] } {
+): { amount: number; applied: DefenseKind[]; notes: string[]; messages: Message[] } {
   const type = instance.type?.toLowerCase() ?? null;
   const has = (list: readonly string[] = []) =>
     list.includes("all") || (type !== null && list.includes(type));
@@ -122,19 +125,22 @@ export function adjustDamage(
   const base = Math.max(0, Math.floor(instance.amount));
   if (has(defenses.immunities)) {
     const messages = base ? [message("damage.immunity", { type: label, amount: base })] : [];
-    return { amount: 0, notes: texts(messages), messages };
+    return { amount: 0, applied: ["immunity"], notes: texts(messages), messages };
   }
   let amount = base;
+  const applied: DefenseKind[] = [];
   const messages: Message[] = [];
   if (has(defenses.resistances)) {
     amount = Math.floor(amount / 2);
+    applied.push("resistance");
     messages.push(message("damage.resistance", { type: label, amount: base, after: amount }));
   }
   if (has(defenses.vulnerabilities)) {
     messages.push(message("damage.vulnerability", { type: label, amount, after: amount * 2 }));
     amount *= 2;
+    applied.push("vulnerability");
   }
-  return { amount, notes: texts(messages), messages };
+  return { amount, applied, notes: texts(messages), messages };
 }
 
 /** What a creature has before taking damage. */

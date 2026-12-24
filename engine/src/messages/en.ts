@@ -318,6 +318,7 @@ export const MESSAGES_EN = {
   "reason.beyond_range": "{name} is beyond normal range ({feet} ft)",
   "reason.cant_see": "{name} can't see {target}",
   "reason.within_5ft": "{name} is within 5 ft",
+  "reason.too_heavy": "{attack} is Heavy, and {name}'s {ability} is below 13",
   "reason.help": "{name} Helps",
   "reason.help_against": "{name} Helps against {target}",
   "reason.vex": "Vex ({name}'s last hit on {target})",
@@ -531,6 +532,8 @@ export const MESSAGES_EN = {
     "{name} hasn't hit a creature with a Cleave weapon this turn",
   "refusal.cleave_attack_made": "The Cleave attack is made with {attack}",
   "refusal.cleave_attack_against_second": "The Cleave attack is against a second creature",
+  "refusal.already_made_light_extra_attack":
+    "{name} has already made the Light property's extra attack this turn",
   "refusal.isnt_light_weapon": "{attack} isn't a Light weapon",
   "refusal.hasnt_attacked_light_weapon":
     "{name} hasn't attacked with a Light weapon in the Attack action this turn",

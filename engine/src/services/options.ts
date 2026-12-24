@@ -377,8 +377,8 @@ export function combatantOptions(
       );
     }
     if (!turn) continue;
-    if (line.properties.includes("light") && c.light_attacks.length) {
-      const nick = line.mastery === "Nick" && !c.nick_used;
+    if (line.properties.includes("light") && c.light_attacks.length && !c.light_extra_used) {
+      const nick = line.mastery === "Nick";
       attacks.push(
         entry(
           { ...base, target: first, light_extra: true },

@@ -113,6 +113,8 @@ export const EncounterCombatantSchema = z.object({
   light_attacks: z.array(z.string()).default([]),
   /** Made the Light property's extra attack as part of the Attack action this turn (Nick). */
   nick_used: z.boolean().default(false),
+  /** Made the Light property's extra attack this turn, with Nick or as a Bonus Action. */
+  light_extra_used: z.boolean().default(false),
   /** A hit this turn that allows a Cleave attack (the weapon and the creature hit), until used. */
   cleave: z.object({ attack: z.string(), target: z.string() }).nullable().default(null),
   /** Made its Cleave attack this turn. */
@@ -885,6 +887,8 @@ const HelpActionSchema = z.object({
   id: z.string(),
   target: z.string(),
   skill: z.enum(SKILLS).optional(),
+  /** First aid: try to stabilize the target, which is dying at 0 Hit Points (our addition). */
+  stabilize: z.boolean().optional(),
 });
 
 /** What the Ready action can hold for the reaction. */
@@ -1204,8 +1208,8 @@ export const EncounterActionSchema = z
      * (`opportunity: true`: an Opportunity Attack, melee only, refused against a Disengaged
      * target). `light_extra: true` is the Light property's extra attack: a Bonus Action after
      * attacking with a Light weapon in the Attack action, with a different Light weapon, without a
-     * positive ability modifier on damage (with a Nick weapon: part of the Attack action, once per
-     * turn). `cleave: true` is the Cleave mastery's attack against a second creature after a hit.
+     * positive ability modifier on damage (with a Nick weapon: part of the Attack action), once per
+     * turn. `cleave: true` is the Cleave mastery's attack against a second creature after a hit.
      * The weapon's mastery property applies unless `mastery: false`. Once-per-turn riders are
      * enforced; an attack roll extends Rage; Help against the target is used up.
      */

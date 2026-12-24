@@ -1099,10 +1099,16 @@ function run(
     const after = encounterCombatant(e, c.id, ctx);
     const instances = a.instances ?? [{ amount: a.amount ?? 0, type: a.damage_type ?? null }];
     const absorbs = c.monster !== null && monsterDef(ctx, c).traits.find((t) => t.absorbs)?.absorbs;
+    const takenOf = ({ amount, applied }: ReturnType<typeof adjustDamage>) => ({
+      taken: amount,
+      defenses: applied,
+    });
     const parts = instances.map((d) => ({
       type: d.type ?? null,
       amount: d.amount,
-      taken: absorbs && d.type === absorbs ? 0 : adjustDamage(d, before.defenses).amount,
+      ...(absorbs && d.type === absorbs
+        ? { taken: 0, defenses: [] }
+        : takenOf(adjustDamage(d, before.defenses))),
     }));
     rng.note({
       kind: "taken",
@@ -1742,6 +1748,7 @@ function run(
     c.disengaged = false;
     c.light_attacks = [];
     c.nick_used = false;
+    c.light_extra_used = false;
     c.cleave = null;
     c.cleave_used = false;
     c.surged = false;
@@ -2134,7 +2141,8 @@ function run(
         modes.push(modeReason("disadvantage", message("reason.within_5ft", { name: near.name })));
     }
     ally_adjacent ??= e.combatants.some((x) => {
-      if (x.id === c.id || x.id === t.id || x.defeated || !alliesOf(e, x.id, c)) return false;
+      if (x.id === c.id || x.id === t.id || outOfFight(ctx, x) || !alliesOf(e, x.id, c))
+        return false;
       const d = feetBetween(x, t);
       return d !== null && d <= 5 && !conditionsOf(ctx, x).has("incapacitated");
     });
@@ -2327,7 +2335,8 @@ function run(
   /** An ally of `c`, not Incapacitated, within 5 feet of `t` (Sneak Attack, Pack Tactics). */
   const allyNextTo = (c: EncounterCombatant, t: EncounterCombatant): boolean =>
     e.combatants.some((x) => {
-      if (x.id === c.id || x.id === t.id || x.defeated || !alliesOf(e, x.id, c)) return false;
+      if (x.id === c.id || x.id === t.id || outOfFight(ctx, x) || !alliesOf(e, x.id, c))
+        return false;
       const d = feetBetween(x, t);
       return d !== null && d <= 5 && !conditionsOf(ctx, x).has("incapacitated");
     });
@@ -4289,7 +4298,8 @@ function run(
       for (const id of ids) {
         const c = find(id);
         const bonus = initiativeBonus(ctx, c);
-        const key = action.group && c.monster ? c.monster : null;
+        // SRD p. 13: "a group of identical creatures". Those on another side are another group.
+        const key = action.group && c.monster ? `${c.side ?? ""}/${c.monster}` : null;
         let d20 = key !== null ? groupRolls.get(key) : undefined;
         if (d20 === undefined) {
           // Surprised: Disadvantage; conditions too (Invisible: Advantage, Incapacitated:
@@ -4643,6 +4653,17 @@ function run(
       const c = find(action.id);
       const t = find(action.target);
       if (t.id === c.id) fail(message("refusal.cant_help_itself", { name: c.name }));
+      if (action.stabilize) {
+        // SRD p. 18: "You can take the Help action to try to stabilize a creature with 0 Hit
+        // Points, which requires a successful DC 10 Wisdom (Medicine) check."
+        if (!dying(t)) fail(message("refusal.not_at_zero", { name: t.name }));
+        takeAction(c, "Help");
+        if (checkRoll(c, { skill: "medicine" }, 10).success) {
+          applyTo(t, [{ type: "stabilize" }]);
+          notes.push(message("spell.stabilizes", { name: t.name }));
+        }
+        break;
+      }
       if (action.skill) {
         if (!alliesOf(e, c.id, t))
           fail(message("refusal.isnt_ally", { target: t.name, name: c.name }));
@@ -5271,13 +5292,18 @@ function run(
         if (same < 2 && c.light_attacks.every((name) => name === action.attack)) {
           fail(message("refusal.extra_attack_must_made", { attack: action.attack }));
         }
-        // Nick: "as part of the Attack action instead of as a Bonus Action", once per turn.
-        if (line?.mastery === "Nick" && action.mastery !== false && !c.nick_used) {
+        // Nick: "as part of the Attack action instead of as a Bonus Action".
+        const nick = line?.mastery === "Nick" && action.mastery !== false;
+        if (!nick && c.used.bonus_action)
+          refuse(message("refusal.already_used_bonus_action", { name: c.name }));
+        // SRD p. 90: "You can make this extra attack only once per turn", with Nick or without.
+        if (c.light_extra_used)
+          refuse(message("refusal.already_made_light_extra_attack", { name: c.name }));
+        c.light_extra_used = true;
+        if (nick) {
           c.nick_used = true;
           notes.push(message("mastery.nick", { name: c.name }));
         } else {
-          if (c.used.bonus_action)
-            refuse(message("refusal.already_used_bonus_action", { name: c.name }));
           c.used.bonus_action = true;
         }
       } else {
@@ -6649,7 +6675,7 @@ export function enemiesWithin5(
   c: EncounterCombatant,
 ): EncounterCombatant[] {
   return e.combatants.filter((x) => {
-    if (x.id === c.id || x.defeated || alliesOf(e, x.id, c)) return false;
+    if (x.id === c.id || outOfFight(ctx, x) || alliesOf(e, x.id, c)) return false;
     const d = feetApart(ctx, c, x);
     if (d === null || d > 5 || conditionsOf(ctx, x).has("incapacitated")) return false;
     return canSee(e, ctx, x, c);

@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyOption, legalOptions, observe, viewOf, whyNot } from '../../src/rules/fight.js';
-import { attack, changed, content, fight, onTurnOf, withDice } from './arena.js';
+import { attack, changed, content, endTurn, fight, onTurnOf, withDice } from './arena.js';
 import { hero, mage } from './heroes.js';
 
 const only = (events, type) => events.filter((event) => event.type === type);
@@ -433,4 +433,19 @@ test('Spiritual Weapon, Moonbeam and Ensnaring Strike do more from a higher slot
   const hit = applyOption(withDice(vines, [20, 19]), attack(vines, 'Dagger', 'ogre')).state;
   const held = cast(hit, 'ensnaring-strike', { slot_level: 3 }, [20, 1], [20, 1]).state;
   assert.deepEqual(rolled(applyOption(held, { action: { type: 'next_turn' } }).events), ['3d6 piercing']);
+});
+test('Protection from Evil and Good: Advantage on a new save against a condition from such a creature', () => {
+  const mode = (source, isProtected) => {
+    let state = onTurnOf(fight(['karzith C3'], ['zombie J3', 'bandit J4']), 'karzith');
+    if (isProtected) state = applyOption(state, legalOptions(state).find(({ id }) => id === 'feature:feat:magic-initiate@background:acolyte:spell:karzith')).state;
+    const scared = changed(state, (copy) => {
+      copy.characters.karzith.state.conditions.push('frightened');
+      copy.encounter.effects.push({
+        id: 'effect-99', target: 'karzith', condition: 'frightened', source, label: 'Dread', concentration: false, ends: null,
+        escape_dc: null, escape_skill: null, ends_on: [], repeat_save: { ability: 'wis', dc: 15 },
+      });
+    });
+    return only(endTurn(scared).events, 'save')[0].mode;
+  };
+  assert.deepEqual([mode('zombie', true), mode('zombie', false), mode('bandit', true)], ['advantage', undefined, undefined]);
 });

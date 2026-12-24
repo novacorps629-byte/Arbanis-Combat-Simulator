@@ -6,7 +6,7 @@ import { placeArea } from '../core/area.js';
 import { distance, key, parseSquare, spaceSquares } from '../core/grid.js';
 import { coverFrom, look } from '../core/sight.js';
 import { formsOf } from './martial.js';
-import { bestWeapon, caution, dangerAt, feetLeft, feetTo, getsThrough, groundHarm, harm, looksImmune, modeOf, price, ruleWorth, wanted, worth, worthOn } from './score.js';
+import { bestWeapon, caution, dangerAt, feetLeft, feetTo, getsThrough, groundHarm, harm, looksImmune, modeOf, price, ruleWorth, typeFor, wanted, worth, worthOn } from './score.js';
 
 /** How many places are looked at closely. */
 const CLOSER = 8;
@@ -16,7 +16,7 @@ const COVER = { none: 0, half: 2, 'three-quarters': 5 };
 const slotOf = ({ cost }) => (cost === 'bonus_action' ? 'bonus' : cost === 'free' ? 'free' : 'main');
 
 /** Whether something only does good, so that it is for one's own side. */
-const isHelp = (does) => Boolean(does.heal || does.temporary || does.removes || does.weaponBonus || does.hides || does.wards || does.revives || (does.roll === 'none' && does.modifiers?.length));
+const isHelp = (does) => Boolean(does.heal || does.temporary || does.removes || does.weaponBonus || does.hides || does.arms || does.veils || does.wards || does.revives || (does.roll === 'none' && does.modifiers?.length));
 
 /**
  * What other files add to the list, as uses like any other: a potion to drink or hand over, moving
@@ -26,9 +26,11 @@ const isHelp = (does) => Boolean(does.heal || does.temporary || does.removes || 
 export function extrasOf({ view, me }, options) {
   const extras = new Map();
   for (const option of options) {
-    const { id: name, kind, does, cost, target = me.id, action, label } = option;
+    const { id: name, kind, does, cost, action, label } = option;
+    // Something for several at once is one use of its own, whoever it is named after.
+    const target = does?.parts ? me.id : option.target ?? me.id;
     if (!does || does.stabilizes || view.can.some(({ id }) => name.startsWith(id))) continue;
-    const id = option.target ? name.slice(0, -target.length - 1) : name;
+    const id = option.target && !does.parts ? name.slice(0, -target.length - 1) : name;
     if (!extras.has(id)) extras.set(id, { id, kind, cost, label, aim: 'creature', does, action, ways: new Map() });
     extras.get(id).ways.set(target, option);
   }
@@ -56,8 +58,13 @@ function chosenFor(scene, { does }, x) {
   }
   if (does.weaponBonus) return { weapon: bestWeapon(x)?.name };
   if (does.removes) return { condition: does.removes.find((id) => x.conditions.includes(id)) };
+  // Dragon's Breath is given to a friend, for the enemy who is nearest.
+  if (does.choices) return { damage_type: typeFor(does, x.friend ? scene.standing.reduce((a, b) => (a && a.near <= b.near ? a : b), null) ?? {} : x) };
   return null;
 }
+
+/** The Help action, for a familiar: against an enemy within 5 feet of it (page 183). */
+const HELP = { id: 'action:help', kind: 'action', cost: 'action', label: 'Help', aim: 'creature', does: { roll: 'none', aids: true, range: 5, damage: { dice: 0, flat: 0, types: [] } } };
 
 /**
  * The uses worth thinking about, each with what it would be worth on each target. The same weapon
@@ -66,7 +73,8 @@ function chosenFor(scene, { does }, x) {
 export function usesOf(scene, extras = []) {
   const { me, foes, friends, view } = scene;
   const uses = [];
-  for (const entry of [...view.can, ...extras]) {
+  const help = me.helper && !me.used.action ? [{ ...HELP, action: { type: 'help', id: me.id } }] : [];
+  for (const entry of [...view.can, ...extras, ...help]) {
     const { does, kind } = entry;
     if (does.extraAction || does.grants) continue;
     if (does.parts) {
@@ -82,7 +90,7 @@ export function usesOf(scene, extras = []) {
       : does.dispels ? [...friends, ...foes].filter((x) => x.space && entry.ways?.has(x.id))
       : helps
       ? friends.filter((x) => x.space && (!entry.ways || entry.ways.has(x.id)) && (entry.aim !== 'self' || x === me))
-      : foes.filter((x) => !x.down || (kind === 'attack' && scene.profile.ruthless));
+      : foes.filter((x) => (!entry.ways || entry.ways.has(x.id)) && (!x.down || (kind === 'attack' && scene.profile.ruthless)));
     for (const x of consider) {
       // Some features only work on those it has hit, or done something else to, already.
       if (does.only && !does.only.includes(x.id)) continue;

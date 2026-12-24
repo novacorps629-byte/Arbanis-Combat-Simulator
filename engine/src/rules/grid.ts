@@ -89,6 +89,8 @@ export interface AirPoint extends GridPoint {
   readonly altitude?: number;
   /** It gets there in a leap. */
   readonly jump?: true;
+  /** The leap is the Jump spell's, and this is so many squares into it (our addition). */
+  readonly bound?: number;
 }
 
 /** Special senses (SRD "Special Senses"): their ranges in feet, 0 without one. */

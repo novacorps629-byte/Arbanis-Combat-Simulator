@@ -51,6 +51,11 @@ const SETTINGS = {
   'insects.speed': { value: 'climb', isRight: (value) => ['climb', 'fly'].includes(value) },
   // The Half-Dragon's Draconic Origin, "GM's choice" (page 297): what its data says, or another type.
   'halfDragon.origin': { value: 'as_written', isRight: (value) => ['as_written', 'acid', 'cold', 'fire', 'lightning', 'poison'].includes(value) },
+  // D90: whether whoever casts an image, such as Silent Image, sees through it from the start.
+  'images.caster': { value: 'knows', isRight: (value) => ['knows', 'fooled'].includes(value) },
+  // D91: a Gust of Wind that is turned makes those it now blows on save at the end of their turn, or
+  // 'at_once' as well.
+  'wind.turned': { value: 'end_of_turn', isRight: (value) => ['end_of_turn', 'at_once'].includes(value) },
   // D38: whether the tactics can tell roughly how dangerous an enemy is by looking at it.
   'tactics.looks': { value: 'rough', isRight: (value) => ['rough', 'nothing'].includes(value) },
   // D9: a run of at most this many fights looks ahead, and a larger one uses the fast tactics.

@@ -139,11 +139,15 @@ export type EffectOp = (typeof EFFECT_OPS)[number];
 /** Effect targets the sheet reads, besides the per-skill, per-save and per-score ones. */
 const EFFECT_TARGET_NAMES = [
   "ac",
+  /** Only against ranged attack rolls (Arrow-Catching Shield; our addition). */
+  "ac.ranged",
   "attack.critical",
   "attack.ranged",
   "attacks",
   "checks",
   "darkvision",
+  /** Our addition (Boon of Truesight). */
+  "truesight",
   "hp_per_class_level",
   "hp_per_level",
   "initiative",
@@ -198,6 +202,8 @@ export const EffectSchema = z.strictObject({
   op: z.enum(EFFECT_OPS).default("add"),
   value: z.union([z.int(), z.literal("prof"), z.literal("half_prof"), z.enum(ABILITIES)]),
   min: z.int().nullable().default(null),
+  /** `add` to an ability score, no higher than this (Belt of Dwarvenkind: 20; our addition). */
+  cap: z.int().optional(),
   when: z
     .enum(EFFECT_CONDITIONS, {
       error: (issue) => `unknown effect condition '${String(issue.input)}' (see docs/CONTENT.md)`,
@@ -283,6 +289,8 @@ export const DamageRiderSchema = z.strictObject({
       weapon: z.boolean().default(false),
       /** Any of these weapon properties or kinds (`finesse`, `ranged`). */
       any_of: z.array(z.string()).default([]),
+      /** Only these weapons (Bracers of Archery; our addition). */
+      weapons: z.array(z.string()).optional(),
     })
     .prefault({}),
   automatic: z.boolean().default(false),
@@ -332,6 +340,31 @@ export const FEATURE_RULES = [
   "critical_move",
   // Its jumps go by Dexterity (Second-Story Work).
   "dexterity_jump",
+  // Our additions, for magic items (P45). Critical Hits against it are normal hits (Adamantine
+  // Armor). Advantage on saves against spells (Mantle of Spell Resistance), and Disadvantage on
+  // spell attacks against it (Spellguard Shield).
+  "no_criticals",
+  "spell_resistance",
+  "spell_guard",
+  // Attacks against it have Disadvantage until it takes damage (Cloak of Displacement).
+  "displaced",
+  // Difficult Terrain costs it nothing more (Ring of Free Action).
+  "sure_footed",
+  // Magic can't slow it, or make it Paralyzed or Restrained (the same ring).
+  "free_action",
+  // Magic Missile does nothing to it (Brooch of Shielding).
+  "missile_proof",
+  // A failed Dexterity save can be a success, for a charge and its Reaction (Ring of Evasion).
+  "evasion_charges",
+  // Its Speed is doubled, and Opportunity Attacks against it have Disadvantage (Boots of Speed).
+  "quick_heels",
+  // Cold damage it takes is 2d8 less (Ring of Warmth).
+  "warmth",
+  // A spell of level 7 or lower that it saves against does nothing (Ring of Spell Turning).
+  "spell_turning",
+  // Its Death Saving Throws are at least 10, and its Hit Dice heal twice as much (Periapt of Wound
+  // Closure).
+  "wound_closure",
 ] as const;
 export type FeatureRule = (typeof FEATURE_RULES)[number];
 
@@ -857,6 +890,9 @@ export interface Grants {
   weapon_proficiencies: string[];
   feats: FeatGrant[];
   resistances: string[];
+  /** Our additions, for magic items (Armor of Vulnerability). */
+  immunities?: string[];
+  vulnerabilities?: string[];
   cantrips: string[];
   /** Spells you always have prepared (Hunter's Mark, Speak with Animals…). */
   spells: string[];
@@ -1006,6 +1042,8 @@ export const GrantsSchema: z.ZodType<Grants, unknown> = z
       weapon_proficiencies: z.array(z.string()).default([]),
       feats: z.array(FeatGrantSchema).default([]),
       resistances: z.array(z.string()).default([]),
+      immunities: z.array(z.string()).optional(),
+      vulnerabilities: z.array(z.string()).optional(),
       cantrips: z.array(z.string()).default([]),
       spells: z.array(z.string()).default([]),
       expanded_spells: z.array(z.string()).default([]),
@@ -1281,6 +1319,16 @@ export const ModifierSchema = z.object({
   aloft: z.boolean().optional(),
   /** Dropping to 0 Hit Points leaves it at 1 instead, once (Death Ward). */
   wards: z.boolean().optional(),
+  // For magic items (P45).
+  /** Damage it has Resistance or Immunity to meanwhile (Potion of Resistance). */
+  resistances: z.array(z.enum(DAMAGE_TYPES)).optional(),
+  immunities: z.array(z.enum(DAMAGE_TYPES)).optional(),
+  /** Conditions it can't get meanwhile. */
+  condition_immunities: z.array(z.string()).optional(),
+  /** Its Strength is this, unless it is higher already (Potion of Giant Strength). */
+  strength: z.int().optional(),
+  /** Dice its weapons and Unarmed Strikes add to their damage, or take from it (Potion of Growth). */
+  weapon_dice: z.strictObject({ dice: Dice, sign: z.enum(["add", "subtract"]) }).optional(),
 });
 export type Modifier = z.infer<typeof ModifierSchema>;
 
@@ -1459,6 +1507,18 @@ export const SpellMechanicsSchema = z
     carries: z.int().min(5).optional(),
     /** The largest creature it works on. */
     max_size: z.enum(["tiny", "small", "medium", "large", "huge", "gargantuan"]).optional(),
+    /** Temporary Hit Points for each target (Potion of Heroism). */
+    temp_hp: z
+      .strictObject({ dice: Dice.nullable().default(null), bonus: z.int().default(0) })
+      .optional(),
+    /** Exhaustion levels its targets lose (Potion of Vitality). */
+    rests: z.boolean().optional(),
+    /** Every one of these conditions ends (Elixir of Health). */
+    cures: z.array(z.string()).optional(),
+    /** A failed save is the end of a creature; a success only deals this damage (Talismans). */
+    slays: z.strictObject({ dice: Dice.nullable(), type: z.enum(DAMAGE_TYPES) }).optional(),
+    /** Its caster regains a spent slot of this level or lower (Pearl of Power). */
+    restores_slot: z.int().min(1).max(9).optional(),
     /** Brings back a creature that died in the last `rounds` rounds (Revivify). */
     revives: z.strictObject({ hp: z.int().min(1), rounds: z.int().min(1) }).optional(),
     /** An item in the caster's inventory that casting it uses up (Revivify's diamond). */
@@ -1689,6 +1749,8 @@ export const SpellDefSchema = z.strictObject({
   components: z.string(),
   duration: z.string(),
   concentration: z.boolean().default(false),
+  /** Not a spell, but what a magic item does, written like one (`ItemPowerSchema`; our addition). */
+  item_power: z.boolean().optional(),
   /** What the spell does, as data; `null` while it's only text. */
   mechanics: SpellMechanicsSchema.nullable().default(null),
 });
@@ -1752,6 +1814,116 @@ export const MAGIC_ITEM_CATEGORIES = [
 ] as const;
 
 /**
+ * Something a magic item lets its holder do (our addition, P45): cast a spell, do something written
+ * like one (`does`), or switch one of the item's toggles on or off.
+ */
+export const ItemPowerSchema = z
+  .strictObject({
+    id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
+    name: z.string(),
+    /** `utilize`: an action that isn't the Magic action. `free`: no action, on its turn. */
+    economy: z.enum(["action", "utilize", "bonus_action", "free"]).default("action"),
+    /** A spell, cast without a slot or components, at `level` if that is higher than its own. */
+    spell: z.string().optional(),
+    level: z.int().min(1).max(9).optional(),
+    /** Written like a spell. */
+    does: z
+      .strictObject({
+        range: z.string().default("Self"),
+        duration: z.string().default("Instantaneous"),
+        concentration: z.boolean().default(false),
+        /** Its level: each charge above the least counts as a level more (`upcast`). */
+        level: z.int().min(0).max(9).default(0),
+        mechanics: SpellMechanicsSchema,
+      })
+      .optional(),
+    /** The toggle of the same item (its `grants.toggles`) that it switches. */
+    toggles: z.string().optional(),
+    /** Only while this toggle is active. */
+    while_active: z.string().optional(),
+    /** The item's save DC and attack bonus; without them, the holder's own spellcasting. */
+    dc: z.int().optional(),
+    attack_bonus: z.int().optional(),
+    /** Charges it takes, and the most it can take: each one more counts as a level higher. */
+    cost: z.int().min(0).default(0),
+    most: z.int().min(1).optional(),
+    /** How often, until a Long Rest (which stands for the next dawn) or a Short Rest too. */
+    uses: z.int().min(1).optional(),
+    recharge: z.enum(["short", "long", "never"]).default("long"),
+    /** Powers with the same word share their uses. */
+    shares: z.string().optional(),
+    /** One of the item is gone afterwards (a potion). */
+    uses_up: z.boolean().default(false),
+    /** Only for these classes, or for these kinds of the item. */
+    classes: z.array(z.string()).default([]),
+    variants: z.array(z.string()).optional(),
+  })
+  .refine(
+    (p) => [p.spell, p.does, p.toggles].filter((x) => x !== undefined).length === 1,
+    "a power casts a `spell`, `does` something, or `toggles` something: one of them",
+  );
+export type ItemPower = z.infer<typeof ItemPowerSchema>;
+
+/** What a hit with a magic weapon or a piece of magic ammunition does more (our addition, P45). */
+export const ItemHitSchema = z.strictObject({
+  name: z.string(),
+  /** A bonus to the attack roll, and extra damage; `weapon`: of the weapon's type. */
+  attack: z.int().default(0),
+  dice: Dice.nullable().default(null),
+  bonus: z.int().default(0),
+  type: z.union([z.literal("weapon"), z.enum(DAMAGE_TYPES)]).default("weapon"),
+  /** Only against creatures of these types, or not against these. */
+  versus: z.array(z.string()).default([]),
+  not_versus: z.array(z.string()).default([]),
+  /** Only when the d20 shows a 20. Its damage isn't doubled when it has no dice. */
+  on_20: z.boolean().default(false),
+  /** Only while a toggle of the item is active, or only when the weapon is thrown. */
+  while_active: z.string().optional(),
+  thrown: z.boolean().default(false),
+  /** Beyond the damage: only if the target has this many Hit Points or fewer after the hit. */
+  hp_at_most: z.int().min(1).optional(),
+  /** …or had this many or fewer before it (Nine Lives Stealer). */
+  hp_before: z.int().min(1).optional(),
+  /** Killing the target takes a charge, and it does nothing without one (Nine Lives Stealer). */
+  charge: z.boolean().default(false),
+  /** The toggle of `while_active` ends with it (Dagger of Venom). */
+  ends_toggle: z.boolean().default(false),
+  save: z
+    .strictObject({
+      ability: z.enum(ABILITIES),
+      dc: z.int(),
+      /** Damage on a failed save, and half of it on a success. */
+      damage: z
+        .strictObject({ dice: Dice, type: z.enum(DAMAGE_TYPES), half: z.boolean() })
+        .optional(),
+      conditions: z.array(z.string()).default([]),
+      /** How long, in rounds; without it, until the end of the attacker's next turn. */
+      rounds: z.int().min(1).optional(),
+      repeats: z.boolean().default(false),
+      ends_on_damage: z.boolean().default(false),
+      /** What a success still does until the end of the attacker's next turn (Mace of Disruption). */
+      on_success: z.array(z.string()).default([]),
+      /** The target dies. */
+      kills: z.boolean().default(false),
+      /** Pushed this far. */
+      pushes: z.int().min(5).optional(),
+      /** It can't regain Hit Points while the effect lasts. */
+      no_healing: z.boolean().default(false),
+      /** Every creature this near the target saves too, but not the attacker. */
+      radius: z.int().min(5).optional(),
+    })
+    .optional(),
+  /** Without a save: it dies, or takes this many Exhaustion levels. */
+  kills: z.boolean().default(false),
+  /** It loses its head, or takes this much more damage if that wouldn't kill it (Vorpal Sword). */
+  beheads: z.int().min(1).optional(),
+  exhaustion: z.int().min(1).optional(),
+  /** The attacker gains Temporary Hit Points equal to this extra damage dealt. */
+  drains: z.boolean().default(false),
+});
+export type ItemHit = z.infer<typeof ItemHitSchema>;
+
+/**
  * A magic item. Armor, weapons and some staffs are magic versions of a mundane item: `base`
  * says which ones, and each item in an inventory records the one it is. While the item is
  * active (worn or held, and attuned if it requires Attunement) its `grants` apply, and `bonus`
@@ -1803,6 +1975,30 @@ export const MagicItemSchema = z.strictObject({
    * (Smoke Pot, Sleep Dust; our addition).
    */
   throws: z.strictObject({ spell: z.string(), dc: z.int() }).optional(),
+  /** What its holder can do with it, and what its hits do more (our additions, P45). */
+  powers: z.array(ItemPowerSchema).optional(),
+  on_hit: z.array(ItemHitSchema).optional(),
+  /** Charges it regains with a Long Rest, which stands for the next dawn; `all`: every one. */
+  regains: z.union([z.literal("all"), z.string().regex(/^\d+d\d+(\+\d+)?$/)]).optional(),
+  /** What it changes about the weapon it is made from. */
+  weapon: z
+    .strictObject({
+      damage: Dice.optional(),
+      versatile_damage: Dice.optional(),
+      damage_type: z.enum(DAMAGE_TYPES).optional(),
+      /** More properties, and the range it can be thrown (`20/60`). */
+      properties: z.array(z.string()).optional(),
+      range: z.string().optional(),
+      /** It needs no ammunition. */
+      no_ammunition: z.boolean().optional(),
+      /** It ignores Resistance to its damage (Vorpal Sword). */
+      ignores_resistance: z.boolean().optional(),
+      /** Each throw takes a charge (Hammer of Thunderbolts). */
+      throw_charge: z.boolean().optional(),
+      /** One attack with it can be a Bonus Action, at this range in feet (Scimitar of Speed: 5). */
+      bonus_attack: z.int().min(5).optional(),
+    })
+    .optional(),
   /** Kinds of this item; each inventory item picks one (Ring of Resistance: the damage type). */
   variants: z
     .array(z.strictObject({ id: z.string(), name: z.string(), grants: GrantsSchema.prefault({}) }))

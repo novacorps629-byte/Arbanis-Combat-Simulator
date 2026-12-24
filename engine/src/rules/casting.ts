@@ -408,7 +408,7 @@ export function castSpell(
       : withBonus;
   };
   // Potent Cantrip: a cantrip that misses or is saved against still deals half damage.
-  const potent = cantrip && caster.rules.includes("potent_cantrip");
+  const potent = cantrip && !spell.item_power && caster.rules.includes("potent_cantrip");
 
   if (by_hand) {
     // The caster's dice only: an attack roll per beam or ray with its damage, else the damage
@@ -859,7 +859,7 @@ function resolveSave(
       modes.push(modeReason("disadvantage", message("reason.heightened")));
     }
     // Magic Resistance: "Advantage on saving throws against spells".
-    if (metamagic.magic && t.magic_resistance) {
+    if (metamagic.magic && (t.magic_resistance || t.rules.includes("spell_resistance"))) {
       modes.push(modeReason("advantage", message("reason.magic_resistance", { name: t.name })));
     }
     return rollSavingThrow(t, effect.ability, effect.dc, {

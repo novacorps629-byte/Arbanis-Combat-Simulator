@@ -20,8 +20,25 @@ export interface DamagePart {
   readonly bonus: number;
   readonly type: string;
   /** Only dealt when the attack roll had Advantage (the goblins' extra 1d4). */
-  readonly when?: "advantage" | "cursed";
+  readonly when?: "advantage" | "cursed" | "twenty";
+  // Our additions, for magic weapons (P45).
+  /** Not the weapon's own damage, but what its magic adds. */
+  readonly extra?: true;
+  /** Only against creatures of these types, or not against these; only when thrown. */
+  readonly versus?: readonly string[];
+  readonly not_versus?: readonly string[];
+  readonly thrown?: boolean;
 }
+
+/** Whether a part always counts, whoever is hit and however. */
+export const isPlain = (p: DamagePart): boolean =>
+  !p.when && !p.versus?.length && !p.not_versus?.length && !p.thrown;
+
+/** Whether a part counts against a creature of this type, for a weapon that is thrown or not. */
+export const countsAgainst = (p: DamagePart, foe: string, thrown: boolean): boolean =>
+  (!p.versus?.length || p.versus.includes(foe)) &&
+  !p.not_versus?.includes(foe) &&
+  (!p.thrown || thrown);
 
 /** `1d8+3`, `1d6-1`, `4` (fixed); several parts joined with ` + `: `1d8+3 + 2d6`. */
 export function formatDamage(parts: readonly DamagePart[]): string {
@@ -110,6 +127,8 @@ export function rollDamageTwice(
 export interface DamageInstance {
   readonly amount: number;
   readonly type?: string | null;
+  /** Resistance doesn't lessen it (Overcome Defenses; our addition). */
+  readonly ignores_resistance?: boolean;
 }
 
 /**
@@ -143,7 +162,7 @@ export function adjustDamage(
   let amount = base;
   const applied: DefenseKind[] = [];
   const messages: Message[] = [];
-  if (has(defenses.resistances)) {
+  if (has(defenses.resistances) && !instance.ignores_resistance) {
     amount = Math.floor(amount / 2);
     applied.push("resistance");
     messages.push(message("damage.resistance", { type: label, amount: base, after: amount }));

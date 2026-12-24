@@ -330,6 +330,8 @@ export function createCatalog(...args: unknown[]): Catalog {
     });
   });
 
+  if (wanted("spells") && wanted("magic_items")) addItemPowers(tables);
+
   if (!creation) errors.push("No pack provides the character creation rules (`creation`)");
   if (errors.length) throw new ContentError(errors.join("\n"));
 
@@ -344,6 +346,37 @@ export function createCatalog(...args: unknown[]): Catalog {
   } as unknown as Catalog);
   validateReferences(catalog);
   return catalog;
+}
+
+/**
+ * What a magic item's power does is written like a spell, and is one for everything that targets,
+ * rolls and lasts: it gets a place among the spells, marked `item_power` (our addition, P45).
+ */
+function addItemPowers(tables: Record<TableName, Record<string, unknown>>): void {
+  for (const item of Object.values(tables.magic_items) as MagicItemDef[]) {
+    for (const power of item.powers ?? []) {
+      if (!power.does) continue;
+      const { level, range, duration, concentration, mechanics } = power.does;
+      const id = `${item.id}--${power.id}`;
+      tables.spells[id] = {
+        id,
+        name: power.name,
+        source: item.source,
+        description: "",
+        level,
+        school: "",
+        lists: [],
+        casting_time: power.economy === "bonus_action" ? "Bonus Action" : "Action",
+        ritual: false,
+        range,
+        components: "",
+        duration,
+        concentration,
+        item_power: true,
+        mechanics,
+      } satisfies SpellDef;
+    }
+  }
 }
 
 /** Throw `ContentError` if any id referenced by content doesn't exist. */

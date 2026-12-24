@@ -10,7 +10,7 @@
 
 import { type Catalog, lookup } from "../content/catalog";
 import type { CharacterBuild } from "../models/build";
-import type { ConditionDef, MagicItemDef } from "../models/content";
+import type { ConditionDef, ItemPower, MagicItemDef } from "../models/content";
 import type { Message } from "../models/messages";
 import type { OptionReason } from "../models/options";
 import {
@@ -160,7 +160,10 @@ function restChoiceKeys(res: Resolution): Set<string> {
 }
 
 /** Resolve inventory entries against the catalog: names, bases, whether their magic works. */
-export function carriedItems(state: CharacterState, catalog: Catalog): CarriedItem[] {
+export function carriedItems(
+  state: { readonly inventory: readonly ItemInstance[] },
+  catalog: Catalog,
+): CarriedItem[] {
   return state.inventory.map((i) => {
     const magic = lookup(catalog.magic_items, i.item) ?? null;
     const base = magic ? (i.base ?? onlyBase(magic)) : i.item;
@@ -177,6 +180,7 @@ export function carriedItems(state: CharacterState, catalog: Catalog): CarriedIt
       active,
       attuned: i.attuned,
       variant: i.variant,
+      charges_left: magic?.charges == null ? null : magic.charges - i.charges_spent,
     };
   });
 }
@@ -438,11 +442,12 @@ export function spellSlots(
 function characterDefenses(
   sheet: DerivedSheet,
   conditions: ReadonlySet<string>,
+  more: Pick<Defenses, "resistances" | "immunities"> = {},
 ): Required<Defenses> {
-  const resistances = conditions.has("petrified")
-    ? [...sheet.resistances, "all"]
-    : [...sheet.resistances];
-  return { resistances, vulnerabilities: [], immunities: [] };
+  const resistances = [...sheet.resistances, ...(more.resistances ?? [])];
+  if (conditions.has("petrified")) resistances.push("all");
+  const immunities = [...sheet.immunities, ...(more.immunities ?? [])];
+  return { resistances, vulnerabilities: sheet.vulnerabilities, immunities };
 }
 
 /**
@@ -509,6 +514,7 @@ export function combatantFromCharacter(
     heroic_inspiration: sheet.play.heroic_inspiration,
     // Indomitable (a named rule): the Fighter level, while a use is left.
     indomitable: sheet.rules.includes("indomitable") ? indomitableBonus(sheet) : null,
+    ranged_ac: sheet.ranged_ac,
     spellcasting: sheet.spellcasting.flatMap((line) =>
       line.ability === null || line.save_dc === null || line.attack_bonus === null
         ? []
@@ -880,7 +886,7 @@ export function applyAction(
       const hit = takeDamage(
         { hp: current, temp: s.hp.temp, max: p.hp.max },
         action.instances ?? [{ amount: action.amount ?? 0, type: action.damage_type ?? null }],
-        characterDefenses(sheet, conditionsNow),
+        characterDefenses(sheet, conditionsNow, action),
         { critical: action.critical },
       );
       notes.push(...hit.messages);
@@ -1043,6 +1049,7 @@ export function applyAction(
           s.uses_spent[u.key] = Math.max(0, spent - u.short_rest_regain);
       }
       s.pact_slots_spent = 0;
+      for (const i of s.inventory) restoreUses(i, catalog, "short");
       if (action.recover_slots?.length) recoverSlots(action.recover_slots, s, sheet, notes);
       notes.push(message("rest.short"));
       break;
@@ -1064,6 +1071,7 @@ export function applyAction(
         s.exhaustion -= 1;
         notes.push(message("rest.exhaustion", { level: s.exhaustion }));
       }
+      for (const i of s.inventory) rechargeItem(i, catalog, rng);
       const played = resolve(playBuild(build, state, catalog), catalog);
       if (played.sources.some((src) => src.grants.on_long_rest.includes("heroic_inspiration"))) {
         s.heroic_inspiration = true;
@@ -1420,6 +1428,14 @@ export function applyAction(
       item.charges_spent = action.spent;
       break;
     }
+    case "spend_power": {
+      const item = needItem(action.id);
+      const magic =
+        lookup(catalog.magic_items, item.item) ??
+        fail(message("refusal.not_magic", { item: item.item }));
+      spendPower(s, item, magic, action.power, action.charges ?? 0, fail);
+      break;
+    }
     case "buy": {
       const qty = action.qty ?? 1;
       const def = itemPrice(catalog, action.item);
@@ -1596,6 +1612,61 @@ function endToggles(s: CharacterState, sheet: PlaySheet, notes: Message[], why: 
     notes.push(message("toggle.ends", { toggle: name, why }));
   }
   s.active = [];
+}
+
+/** How often one of an item's powers was used since it came back, by what counts its uses. */
+export const usesOfPower = (power: ItemPower): string => power.shares ?? power.id;
+
+/** Takes what a magic item's power costs from it: charges, a use, or the item (our addition). */
+export function spendPower(
+  s: { inventory: ItemInstance[] },
+  item: ItemInstance,
+  magic: MagicItemDef,
+  powerId: string | undefined,
+  charges: number,
+  fail: (why: Message) => never,
+): void {
+  const power = magic.powers?.find((x) => x.id === powerId);
+  if (powerId !== undefined && !power) {
+    fail(message("refusal.no_power", { item: magic.name, power: powerId }));
+  }
+  if (charges > (magic.charges ?? 0) - item.charges_spent) {
+    fail(message("refusal.no_charges_left", { item: magic.name }));
+  }
+  item.charges_spent += charges;
+  if (power?.uses !== undefined) {
+    const key = usesOfPower(power);
+    const spent = item.powers_spent?.[key] ?? 0;
+    if (spent >= power.uses) fail(message("refusal.no_uses_left", { toggle: power.name }));
+    item.powers_spent = { ...item.powers_spent, [key]: spent + 1 };
+  }
+  if (!power?.uses_up) return;
+  if (item.qty > 1) item.qty -= 1;
+  else s.inventory = s.inventory.filter((i) => i.id !== item.id);
+}
+
+/** Gives an item's powers back the uses that this rest restores. */
+function restoreUses(item: ItemInstance, catalog: Catalog, rest: "short" | "long"): void {
+  if (!item.powers_spent) return;
+  const powers = lookup(catalog.magic_items, item.item)?.powers ?? [];
+  const kept = Object.entries(item.powers_spent).filter(([key]) =>
+    powers.some(
+      (p) =>
+        usesOfPower(p) === key &&
+        (p.recharge === "never" || (rest === "short" && p.recharge === "long")),
+    ),
+  );
+  if (kept.length) item.powers_spent = Object.fromEntries(kept);
+  else delete item.powers_spent;
+}
+
+/** A Long Rest stands for the next dawn, when most magic items regain charges and uses. */
+function rechargeItem(item: ItemInstance, catalog: Catalog, rng: Rng): void {
+  restoreUses(item, catalog, "long");
+  const regains = lookup(catalog.magic_items, item.item)?.regains;
+  if (!regains || !item.charges_spent) return;
+  const back = regains === "all" ? item.charges_spent : roll(regains, rng).total;
+  item.charges_spent = Math.max(0, item.charges_spent - back);
 }
 
 function regainConsciousness(s: CharacterState, notes: Message[]): void {

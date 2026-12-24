@@ -26,12 +26,14 @@ import {
 } from "../models/content";
 import type { Message } from "../models/messages";
 import {
+  countsAgainst,
   type DamageInstance,
   type DamagePart,
   type DamageResult,
   type Defenses,
   formatDamage,
   isBloodied,
+  isPlain,
   type RolledDamage,
   rollDamage,
   rollDamageTwice,
@@ -133,6 +135,8 @@ export interface Combatant {
   readonly roll_modes?: readonly RollModeEffect[];
   /** It has Heroic Inspiration to spend (a character's; the caller takes it away). */
   readonly heroic_inspiration?: boolean;
+  /** AC it has only against ranged attack rolls (Arrow-Catching Shield; our addition). */
+  readonly ranged_ac?: number;
 }
 
 /** An ability modifier added to the damage of matching spells, worked out (`bonus`). */
@@ -916,6 +920,10 @@ export interface AttackOptions {
   savage?: boolean;
   /** The target is under a curse the attack hunts, so parts with `when: cursed` count. */
   cursed?: boolean;
+  /** The weapon is thrown, so not held in two hands (our addition). */
+  thrown?: boolean;
+  /** The target's creature type, for what a weapon does to some (Dragon Slayer; our addition). */
+  foe?: string;
 }
 
 /**
@@ -1206,7 +1214,9 @@ export function makeAttack(
     target = { ...target, armor_class: target.armor_class + parry.bonus };
     hit = lands();
   }
-  const critical_hit = criticalRoll || (hit && critical_on_hit);
+  // Adamantine Armor (our addition): "any Critical Hit against you becomes a normal hit".
+  const critical_hit =
+    (criticalRoll || (hit && critical_on_hit)) && !target.rules.includes("no_criticals");
   const base = {
     attacker: attacker.name,
     target: target.name,
@@ -1232,13 +1242,24 @@ export function makeAttack(
   if (light_extra && line.light_extra_damage_parts) base_parts = line.light_extra_damage_parts;
   else if (cleave && line.cleave_damage_parts) base_parts = line.cleave_damage_parts;
   else if (two_handed && line.two_handed_damage_parts) base_parts = line.two_handed_damage_parts;
-  const parts = [...base_parts, ...extra].filter(
-    (p) => !p.when || (p.when === "cursed" ? options.cursed : roll.mode === "advantage"),
-  );
+  const whens = {
+    advantage: roll.mode === "advantage",
+    cursed: options.cursed,
+    twenty: roll.d20 === 20,
+  };
+  const counts = (p: DamagePart) =>
+    (!p.when || whens[p.when]) && countsAgainst(p, options.foe ?? "", options.thrown ?? false);
+  const parts = [...base_parts, ...extra].filter(counts);
+  const own = base_parts.filter((p) => !p.extra && counts(p)).length;
   const damage = options.savage
-    ? rollDamageTwice(parts, base_parts.length, { critical: critical_hit, rng })
+    ? rollDamageTwice(parts, own, { critical: critical_hit, rng })
     : rollDamage(parts, { critical: critical_hit, rng });
-  const instances = damage.parts.map((p) => ({ amount: p.total, type: p.type }));
+  const ignores = line.ignores_resistance;
+  const instances = damage.parts.map((p) => ({
+    amount: p.total,
+    type: p.type,
+    ...(ignores && p.type === line.damage_type ? { ignores_resistance: true } : {}),
+  }));
   const outcome = takeDamage(
     { hp: target.hp, temp: target.temp_hp, max: target.max_hp },
     instances,
@@ -1286,7 +1307,7 @@ export function rollAttack(
   if (light_extra && line.light_extra_damage_parts) base_parts = line.light_extra_damage_parts;
   else if (cleave && line.cleave_damage_parts) base_parts = line.cleave_damage_parts;
   else if (two_handed && line.two_handed_damage_parts) base_parts = line.two_handed_damage_parts;
-  const parts = [...base_parts, ...extra];
+  const parts = [...base_parts.filter(isPlain), ...extra];
   return {
     attack: line.name,
     roll,

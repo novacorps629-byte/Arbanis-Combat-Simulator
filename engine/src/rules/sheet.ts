@@ -20,6 +20,7 @@ import {
   type EffectOp,
   type EffectTarget,
   type FeatureRule,
+  type ItemHit,
   type MagicItemDef,
   type Size,
   SKILL_ABILITY,
@@ -33,9 +34,10 @@ import {
 } from "../models/content";
 import { MAX_ATTUNED } from "../models/state";
 import { finalScores } from "./ability-scores";
-import { type ActiveSource, mergeGrants, type Resolution, resolve } from "./build-resolution";
+import { type ActiveSource, type Resolution, resolve } from "./build-resolution";
 import { type DamagePart, formatDamage } from "./damage";
 import { abilityModifier, proficiencyBonus } from "./dice";
+import { changedWeapon, itemGrants, withAmmunition, withItemHits } from "./items";
 import type { SummonVars } from "./summons";
 import { isMonkWeapon, isWeaponProficient, parseRange } from "./weapons";
 
@@ -113,6 +115,18 @@ export interface AttackLine {
   readonly too_heavy?: Ability;
   /** Advantage, and more damage, against creatures its summoner has cursed (Ill-Wishing). */
   readonly hunts_cursed?: boolean;
+  // Our additions, for magic weapons (P45): the inventory entries of the weapon and of the magic
+  // ammunition, and what a hit does besides damage.
+  readonly item?: string;
+  readonly ammunition?: string;
+  /** The kind of weapon (`longsword`). */
+  readonly base?: string;
+  readonly on_hit?: readonly ItemHit[];
+  readonly ignores_resistance?: boolean;
+  /** Throwing it takes one of the weapon's charges. */
+  readonly throw_charge?: boolean;
+  /** One attack with it can be a Bonus Action, against a creature this many feet away. */
+  readonly bonus_attack?: number;
 }
 
 /** A feature used in a turn, with its numbers worked out for the character. */
@@ -266,6 +280,8 @@ export interface CarriedItem {
   readonly active: boolean;
   readonly attuned: boolean;
   readonly variant: string | null;
+  /** Charges it has left; `null` without any. */
+  readonly charges_left?: number | null;
 }
 
 /** What play state changes on the sheet: carried items, conditions, Exhaustion. */
@@ -318,6 +334,8 @@ export interface DerivedSheet {
   readonly special_speeds: Readonly<Record<"climb" | "fly" | "swim", number>>;
   readonly size: Size | null;
   readonly darkvision: number;
+  /** Feet of Truesight, 0 without it (Boon of Truesight; our addition). */
+  readonly truesight: number;
   /** How many magic items it can attune to (3, or more from a feature). */
   readonly attunement_max: number;
   readonly saving_throws: Readonly<Record<Ability, SaveLine>>;
@@ -336,6 +354,11 @@ export interface DerivedSheet {
   readonly languages: Readonly<Record<string, string>>;
   readonly resistances: readonly string[];
   /** Conditions it can't have now (Mindless Rage, while raging). */
+  /** Damage it takes none or twice of, from magic items (our additions). */
+  readonly immunities: readonly string[];
+  readonly vulnerabilities: readonly string[];
+  /** AC it has only against ranged attack rolls (Arrow-Catching Shield; our addition). */
+  readonly ranged_ac: number;
   readonly condition_immunities: readonly string[];
   /** Advantage on saving throws or checks (`save.str`), with where it comes from. */
   readonly advantages: readonly { readonly target: AdvantageTarget; readonly source: string }[];
@@ -439,18 +462,21 @@ export function computeSheet(
   const scores = { ...res.abilityScores() };
   // Active magic items act as extra sources (Ring of Protection, Gauntlets of Ogre Power…),
   // and so do active toggles (Rage).
-  const toggleDefs = res.sources.flatMap((src) =>
+  // A magic item's own toggles too, such as Boots of Speed (our addition).
+  const items: ActiveSource[] = (play?.items ?? [])
+    .filter((i) => i.active && i.magic)
+    .map((i) => ({
+      ...itemSource,
+      key: `item:${i.id}`,
+      name: i.name,
+      grants: itemGrants(i.magic as MagicItemDef, i.variant),
+      level,
+    }));
+  const toggleDefs = [...res.sources, ...items].flatMap((src) =>
     src.grants.toggles.map((toggle) => ({ key: `${usesScope(src)}:${toggle.id}`, toggle, src })),
   );
   const itemSources: ActiveSource[] = [
-    ...(play?.items ?? [])
-      .filter((i) => i.active && i.magic)
-      .map((i) => {
-        const magic = i.magic as MagicItemDef;
-        const variant = magic.variants.find((v) => v.id === i.variant);
-        const grants = variant ? mergeGrants(magic.grants, variant.grants) : magic.grants;
-        return { ...itemSource, key: `item:${i.id}`, name: i.name, grants, level };
-      }),
+    ...items,
     ...toggleDefs
       .filter((t) => play?.active?.has(t.key))
       .map((t) => ({
@@ -466,6 +492,14 @@ export function computeSheet(
       if (ability && typeof e.value === "number" && (e.op === "max" || e.op === "set")) {
         scores[ability] = e.op === "set" ? e.value : Math.max(scores[ability], e.value);
       }
+    }
+  }
+  // "Your Constitution increases by 2, to a maximum of 20" (Belt of Dwarvenkind; our addition).
+  for (const { grants } of itemSources) {
+    for (const { target, op, value, cap } of grants.effects) {
+      const ability = /^score\.(\w+)$/.exec(target)?.[1] as Ability | undefined;
+      if (!ability || typeof value !== "number" || op !== "add") continue;
+      scores[ability] = Math.max(scores[ability], Math.min(cap ?? 30, scores[ability] + value));
     }
   }
   const mod = mapAbilities((a) => abilityModifier(scores[a]));
@@ -488,7 +522,12 @@ export function computeSheet(
     }
   }
   const gp = res.sources.reduce((sum, src) => sum + src.grants.gp, 0);
-  const training = res.granted("armor_training");
+  const training = [
+    ...new Set([
+      ...res.granted("armor_training"),
+      ...itemSources.flatMap((s) => s.grants.armor_training),
+    ]),
+  ];
 
   const effectsFor = (target: EffectTarget, conditions: Conditions): ResolvedEffect[] => {
     const out: ResolvedEffect[] = [];
@@ -511,7 +550,7 @@ export function computeSheet(
   };
 
   // Armor Class: the best of every legal way to compute it (see `bestArmorClass`).
-  const ac = bestArmorClass(equipment, training, res, catalog, mod, effectsFor, play);
+  const ac = bestArmorClass(equipment, training, res, catalog, mod, effectsFor, play, itemSources);
   if (play && ac.armor && !training.includes(ac.armor.category)) {
     warnings.push(
       `You aren't trained with ${ac.armor.name}: Disadvantage on Str and Dex tests and attacks, and no spellcasting.`,
@@ -640,7 +679,11 @@ export function computeSheet(
       ),
     );
 
-  const darkvision = Math.max(0, ...effects("darkvision").map(([, v]) => v));
+  // Goggles of Night: "If you already have Darkvision, wearing the goggles increases its range by
+  // 60 feet" (our addition).
+  const sees = effects("darkvision");
+  const darkvision = Math.max(0, ...sees.map(([op, v]) => (op === "add" ? 0 : v))) + sum(sees);
+  const truesight = Math.max(0, ...effects("truesight").map(([, v]) => v));
   // Attunement: three items (SRD "Attunement"), unless a feature raises it.
   let attunement = MAX_ATTUNED;
   for (const [op, value] of effects("attunement")) {
@@ -678,7 +721,12 @@ export function computeSheet(
 
   // Attacks
   const masteries = res.weaponMasteries();
-  const weaponProfs = res.granted("weapon_proficiencies");
+  const weaponProfs = [
+    ...new Set([
+      ...res.granted("weapon_proficiencies"),
+      ...itemSources.flatMap((s) => s.grants.weapon_proficiencies),
+    ]),
+  ];
   const martialArtsDie = Math.max(0, ...effects("martial_arts.die").map(([, v]) => v));
   // Extra Attack from several classes doesn't stack: take the best.
   const attacksPerAction = Math.max(1, ...effects("attacks").map(([, v]) => v));
@@ -703,17 +751,15 @@ export function computeSheet(
     // Every weapon carried (you wield it to attack); a magic weapon adds its bonus if you're
     // attuned to it when it needs Attunement.
     for (const item of play.items) {
-      const weapon = lookup(catalog.weapons, item.base);
-      if (!weapon) continue;
+      const plain = lookup(catalog.weapons, item.base);
+      if (!plain) continue;
       const works = item.magic && (!item.magic.attunement || item.attuned);
-      const bonus = works && item.magic ? item.magic.bonus : { attack: 0, damage: 0 };
-      attacks.push(
-        attackLine(weapon, attackContext, {
-          name: item.name,
-          attack: bonus.attack,
-          damage: bonus.damage,
-        }),
-      );
+      const magic = works ? item.magic : null;
+      const weapon = magic ? changedWeapon(plain, magic, item.charges_left ?? null) : plain;
+      const { attack, damage } = magic?.bonus ?? { attack: 0, damage: 0 };
+      const line = attackLine(weapon, attackContext, { name: item.name, attack, damage });
+      const held = { ...line, item: item.id, base: plain.id };
+      attacks.push(held, ...withAmmunition(held, plain, magic, play.items));
     }
   } else {
     for (const itemId of Object.keys(equipment)) {
@@ -739,6 +785,15 @@ export function computeSheet(
   }
   const resolvedRiders = [...riders.values()].map((r) => r.rider);
   for (const [i, a] of attacks.entries()) attacks[i] = withRiders(a, resolvedRiders);
+  // What the magic of a weapon and its ammunition does on a hit (our addition).
+  for (const [i, a] of attacks.entries()) {
+    for (const id of [a.item, a.ammunition]) {
+      const item = play?.items.find((x) => x.id === id);
+      if (!item?.magic || (item.magic.attunement && !item.attuned)) continue;
+      const on = (toggle: string) => play?.active?.has(`item:${item.id}:${toggle}`) ?? false;
+      attacks[i] = withItemHits(attacks[i] as AttackLine, item.magic, on, item.variant);
+    }
+  }
   if (d20Penalty) {
     for (const [i, a] of attacks.entries()) {
       attacks[i] = {
@@ -814,6 +869,7 @@ export function computeSheet(
     },
     size,
     darkvision,
+    truesight,
     attunement_max: attunement,
     saving_throws: savingThrows,
     ability_checks: mapAbilities((a) => mod[a] + checks + d20Penalty),
@@ -830,6 +886,9 @@ export function computeSheet(
         ...itemSources.flatMap((s) => s.grants.resistances),
       ]),
     ],
+    immunities: itemSources.flatMap((s) => s.grants.immunities ?? []),
+    vulnerabilities: itemSources.flatMap((s) => s.grants.vulnerabilities ?? []),
+    ranged_ac: sum(effects("ac.ranged")),
     condition_immunities: [
       ...new Set([
         ...[...res.sources, ...itemSources].flatMap((src) =>
@@ -850,7 +909,8 @@ export function computeSheet(
       }),
     ),
     rules: [...new Set([...res.sources, ...itemSources].flatMap((src) => src.grants.rules))],
-    actions: res.sources.flatMap((src) =>
+    // Items' too, such as Gloves of Missile Snaring (our addition).
+    actions: [...res.sources, ...items].flatMap((src) =>
       src.grants.actions.flatMap((a): FeatureActionLine[] => {
         const casts = a.cast && res.resolveRef(src, a.cast.spell);
         // Its spell hasn't been picked yet.
@@ -1085,8 +1145,9 @@ function bestArmorClass(
   mod: Record<Ability, number>,
   effectsFor: (target: EffectTarget, conditions: Conditions) => ResolvedEffect[],
   play?: PlayContext,
+  items: readonly ActiveSource[] = [],
 ): ArmorClassOption {
-  if (play) return wornArmorClass(res, catalog, mod, effectsFor, play);
+  if (play) return wornArmorClass([...res.sources, ...items], catalog, mod, effectsFor, play);
   const owned = Object.keys(equipment)
     .map((id) => lookup(catalog.armor, id))
     .filter((a): a is ArmorDef => a !== undefined);
@@ -1152,7 +1213,7 @@ function bestArmorClass(
  * with the best unarmored calculation) and the equipped Shield, plus magic bonuses.
  */
 function wornArmorClass(
-  res: Resolution,
+  sources: readonly ActiveSource[],
   catalog: Catalog,
   mod: Record<Ability, number>,
   effectsFor: (target: EffectTarget, conditions: Conditions) => ResolvedEffect[],
@@ -1191,7 +1252,7 @@ function wornArmorClass(
       ],
       ok: true,
     });
-    for (const src of res.sources) {
+    for (const src of sources) {
       for (const calc of src.grants.ac_calculations) {
         options.push({
           parts: [
@@ -1529,6 +1590,7 @@ function riderApplies(rider: DamageRider, line: AttackLine): boolean {
   const to = rider.applies_to;
   if (to.ability !== null && line.ability !== to.ability) return false;
   if (to.weapon && !line.weapon) return false;
+  if (to.weapons && !(line.base && to.weapons.includes(line.base))) return false;
   if (to.any_of.length && !to.any_of.some((x) => x === line.kind || line.properties.includes(x))) {
     return false;
   }

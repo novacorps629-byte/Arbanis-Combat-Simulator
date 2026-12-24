@@ -495,7 +495,7 @@ function refusal(state, action) {
   }
   if (action.type === 'move' && !(Array.isArray(action.path) && action.path.length)) return 'A move needs a "path" of squares.';
   if (action.type === 'help' && action.stabilize) {
-    // Q39: the SRD gives no distance for first aid (page 18).
+    // D65: the SRD gives no distance for first aid (page 18).
     const feet = feetBetween(state, spaceOf(state, who), spaceOf(state, action.target));
     if (feet > state.settings['firstAid.feet']) return `${memberOf(state, action.target).name} is ${feet} feet away, too far for first aid.`;
   }

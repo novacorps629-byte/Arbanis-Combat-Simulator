@@ -18,7 +18,7 @@ const SETTINGS = {
   // D41: a creature told to "Drop" by Command has empty hands until its next turn, when it picks
   // weapons up as hands.js says. 'at_once' leaves only the end of its turn.
   'command.drop': { value: 'next_turn', isRight: (value) => ['next_turn', 'at_once'].includes(value) },
-  // Q39: how near someone must be to stabilize a dying creature with the Help action.
+  // D65: how near someone must be to stabilize a dying creature with the Help action.
   'firstAid.feet': { value: 5, isRight: (value) => Number.isInteger(value) && value >= 5 },
   // D59: a stat block's creature that readies an attack makes all of its Multiattack, or 'one' attack.
   'ready.attacks': { value: 'multiattack', isRight: (value) => ['multiattack', 'one'].includes(value) },

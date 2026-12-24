@@ -6303,6 +6303,34 @@
                         "type": "string"
                       }
                     },
+                    "path": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "y": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "altitude": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "area": {
                       "type": "object",
                       "properties": {
@@ -6926,6 +6954,12 @@
                   "action_or_bonus": {
                     "type": "boolean"
                   },
+                  "no_bonus": {
+                    "type": "boolean"
+                  },
+                  "move_or_action": {
+                    "type": "boolean"
+                  },
                   "one_attack": {
                     "type": "boolean"
                   },
@@ -7494,6 +7528,34 @@
               "type": "array",
               "items": {
                 "type": "string"
+              }
+            },
+            "path": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "y": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "altitude": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "x",
+                  "y"
+                ],
+                "additionalProperties": false
               }
             },
             "area": {

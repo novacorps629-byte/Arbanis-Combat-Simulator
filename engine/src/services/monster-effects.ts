@@ -48,13 +48,19 @@ export const insideOf = (e: Encounter, id: string): string | null =>
 export function swallowedApart(e: Encounter, a: string, b: string): boolean {
   const away = (id: string) => e.combatants.find((x) => x.id === id)?.ethereal === true;
   if (away(a) !== away(b)) return true;
+  // "The ghost can't be targeted by any attack, spell, or other effect" while in a body.
+  if (e.effects.some((z) => z.source === b && z.place === "possessing")) return true;
   const [x, y] = [insideOf(e, a), insideOf(e, b)];
   return x !== y && x !== b && y !== a;
 }
 
+/** An effect that takes its source along with its target, not the other way round. */
+export const hangsOn = (x: EncounterEffect): boolean =>
+  x.place === "attached" || x.place === "possessing";
+
 /** Whether a creature hangs on to another one, whose space it shares. */
 export const attachedTo = (e: Encounter, id: string): string | null =>
-  e.effects.find((x) => x.source === id && x.place === "attached")?.target ?? null;
+  e.effects.find((x) => x.source === id && hangsOn(x))?.target ?? null;
 
 /** The creatures of an ability (by name) that a creature holds. */
 export const heldBy = (e: Encounter, id: string, label: string): EncounterEffect[] =>
@@ -175,6 +181,8 @@ export function monsterEffects(tools: MonsterTools) {
       message(why, { name: t.name, by: c.name, label } as never) as Message;
     if (immuneTo(c, t, label)) return no("refusal.immune_to_ability");
     if (!rule) return null;
+    // "demons succeed automatically"
+    if (rule.safe && isOneOf(t, rule.safe)) return no("refusal.wrong_type_for");
     if (rule.max_size && !smallEnough(t, rule.max_size)) return no("refusal.too_large_for");
     if (rule.types && !isOneOf(t, rule.types)) return no("refusal.wrong_type_for");
     if (rule.not_types && isOneOf(t, rule.not_types)) return no("refusal.wrong_type_for");
@@ -287,21 +295,21 @@ export function monsterEffects(tools: MonsterTools) {
     const t = e.combatants.find((x) => x.id === effect.target);
     const c = e.combatants.find((x) => x.id === effect.source);
     if (!t || !c) return;
-    const [who, from] = effect.place === "attached" ? [c, t] : [t, c];
+    const [who, from] = hangsOn(effect) ? [c, t] : [t, c];
     if (tools.outOfFight(who) && who.monster !== null) return;
     // A corpse is in nobody's way: what it held can stay where it is.
     const to = nearestSpace(who, from, Math.max(5, effect.spits?.within ?? 5) + 15);
     if (to) tools.putAt(who, to);
     if (effect.place === "inside" && !tools.outOfFight(t))
       tools.applyTo(t, [{ type: "add_condition", condition: "prone" }]);
-    if (effect.place !== "attached")
-      notes.push(message("monster.lets_out", { name: t.name, by: c.name }));
+    if (!hangsOn(effect)) notes.push(message("monster.lets_out", { name: t.name, by: c.name }));
   };
 
   const harmOf = (
     c: C,
     t: C,
     x: NonNullable<MonsterEffect["turn_damage"]>,
+    lets_out = false,
   ): EncounterEffect["harm"] => ({
     damage: x.damage.map((d) => ({
       dice: d.dice,
@@ -311,7 +319,8 @@ export function monsterEffects(tools: MonsterTools) {
     at: x.at,
     of: x.of === "monster" ? c.id : t.id,
     ...(x.loses ? { loses: true } : {}),
-    ...(x.at === "end" && tools.current()?.id === (x.of === "monster" ? c.id : t.id)
+    // "At the end of the frog's next turn", not of this one.
+    ...(x.at === "end" && lets_out && tools.current()?.id === (x.of === "monster" ? c.id : t.id)
       ? { skip: true }
       : {}),
   });
@@ -327,20 +336,29 @@ export function monsterEffects(tools: MonsterTools) {
     const old = e.effects.filter(
       (y) => y.target === t.id && y.source === c.id && y.label === label && y.condition === first,
     );
-    if (first === "grappled") {
-      if (old.length) return true;
-      const held = heldBy(e, c.id, label).filter((y) => y.condition === "grappled").length;
+    if (x.only_one) {
+      for (const y of heldBy(e, c.id, label).filter((z) => z.target !== t.id))
+        tools.endEffect(y, message("why.let_go"));
+    }
+    if (first === "grappled" && old.length) return true;
+    if (x.holds && !old.length) {
+      const held = heldBy(e, c.id, label).filter((y) => y.condition === first).length;
       // A Roper's destroyed tentacles are back on its next turn.
       const gone = e.marks.filter(
         (m) => m.kind === "severed" && m.by === c.id && m.label === label,
       );
-      if (x.holds && held + gone.length >= x.holds) return false;
+      if (held + gone.length >= x.holds) return false;
     }
     tools.applyTo(t, [{ type: "add_condition", condition: first }]);
     if (!tools.conditionsOf(t).has(first)) return false;
     // The newest one counts: the same effect again only starts its time afresh.
     const gone = new Set(old.map((y) => y.id));
-    e.effects = e.effects.filter((y) => !gone.has(y.id) && !gone.has(y.tied_to ?? ""));
+    const with_it = e.effects.filter((y) => gone.has(y.tied_to ?? ""));
+    e.effects = e.effects.filter((y) => !gone.has(y.id) && !with_it.includes(y));
+    for (const { condition } of with_it) {
+      if (e.effects.some((y) => y.target === t.id && y.condition === condition)) continue;
+      if (!rest.includes(condition)) tools.applyTo(t, [{ type: "remove_condition", condition }]);
+    }
     const id = `effect-${e.next_effect}`;
     const save = x.save ?? cause.against;
     if (x.concentrates) tools.concentrate(c, label);
@@ -360,7 +378,7 @@ export function monsterEffects(tools: MonsterTools) {
       escape_dc: x.escape_dc ?? null,
       ...(x.escape_dc ? { range: Math.max(5, cause.reach ?? 5) } : {}),
       ...(x.slippery ? { slippery: true } : {}),
-      ...((x.repeats === "turn" || x.second) && save
+      ...((x.repeats === "turn" || x.repeats === "turn_and_damage" || x.second) && save
         ? {
             repeat_save: {
               ability: save.ability,
@@ -368,6 +386,9 @@ export function monsterEffects(tools: MonsterTools) {
               ...(x.second && on ? { too_soon: true } : {}),
             },
           }
+        : {}),
+      ...(x.repeats === "turn_and_damage" && save
+        ? { repeat_on_damage: true, repeat_plain: true }
         : {}),
       ...(x.repeats === "damage" && save
         ? {
@@ -378,7 +399,7 @@ export function monsterEffects(tools: MonsterTools) {
         : {}),
       ...(x.second ? { second: x.second } : {}),
       ...(x.wakes ? { wakes: true } : {}),
-      ...(x.turn_damage ? { harm: harmOf(c, t, x.turn_damage) } : {}),
+      ...(x.turn_damage ? { harm: harmOf(c, t, x.turn_damage, x.lets_out) } : {}),
       ...(x.undo ? { undo: x.undo } : {}),
       ...(x.object ? { object: structuredClone(x.object) } : {}),
       ...(x.place ? { place: x.place } : {}),
@@ -414,7 +435,7 @@ export function monsterEffects(tools: MonsterTools) {
         ))
           tools.endEffect(y, message("why.swallowed"));
       }
-      const [who, by] = x.place === "attached" ? [c, t] : [t, c];
+      const [who, by] = hangsOn({ place: x.place } as EncounterEffect) ? [c, t] : [t, c];
       if (by.position) tools.putAt(who, { ...by.position, altitude: by.altitude });
     }
     return true;
@@ -481,6 +502,11 @@ export function monsterEffects(tools: MonsterTools) {
         if (x.fails_by && save.total > save.dc - x.fails_by) continue;
       } else if (x.fails_by && (!cause.save || cause.save.total > cause.save.dc - x.fails_by))
         continue;
+      const under = e.effects.some((y) => y.target === t.id && y.label === label && !y.tied_to);
+      if (x.again_drains && under) {
+        drain(c, t, roll(x.again_drains, rng).total, label);
+        continue;
+      }
       if (x.damage.length) {
         const parts: DamagePart[] = x.damage.map((d) => ({
           dice: d.dice,
@@ -496,9 +522,16 @@ export function monsterEffects(tools: MonsterTools) {
         );
         tools.applyTo(t, [{ type: "damage", instances }]);
       }
+      // "the target becomes Stable, and it has the Poisoned condition": it has it at 0 Hit Points.
+      const stays = x.kills === "stable" && t.monster === null;
+      if (x.regains) {
+        const amount = roll(x.regains, rng).total;
+        tools.applyTo(c, [{ type: "heal", amount }]);
+        notes.push(message("monster.feeds", { name: c.name, amount }));
+      }
       if (x.kills) {
         end(t, x.kills);
-        if (tools.outOfFight(t)) continue;
+        if (tools.outOfFight(t) && !stays) continue;
       }
       if (x.drains) {
         const taken = cause.taken ?? {};
@@ -512,7 +545,13 @@ export function monsterEffects(tools: MonsterTools) {
           notes.push(message("monster.feeds", { name: c.name, amount }));
         }
       }
-      if (tools.outOfFight(t)) continue;
+      if (tools.outOfFight(t) && !stays) continue;
+      if (x.frees) {
+        for (const y of e.effects.filter(
+          (z) => z.target === t.id && z.source === c.id && z.condition === "grappled",
+        ))
+          tools.endEffect(y, message("why.let_go"));
+      }
       if (x.weakens) {
         const amount = roll(x.weakens.dice, rng).total;
         const { ability } = x.weakens;
@@ -567,6 +606,7 @@ export function monsterEffects(tools: MonsterTools) {
       }
       if (x.push) tools.displace(t, c, x.push, "push");
       if (x.pull) tools.displace(t, c, x.pull, "pull");
+      if (x.grants) c.granted_attacks = { attack: x.grants, count: 1 };
     }
   };
 
@@ -596,6 +636,13 @@ export function monsterEffects(tools: MonsterTools) {
       if (t) t.side = effect.was_side ?? t.side;
     }
     if (effect.place) comeOut(effect);
+    // "the target is immune to this ghost's Possession for 24 hours"
+    if (effect.place === "possessing" && effect.source) {
+      const [c, t] = [effect.source, effect.target].map((id) =>
+        e.combatants.find((x) => x.id === id),
+      );
+      if (c && t) immune(c, t, effect.label);
+    }
   };
 
   /** A second failure: another effect instead of the first, with a time of its own. */
@@ -737,6 +784,9 @@ export function lineAdvantage(
 /** Why an attack can't be made at someone now: its mouth is full, or it holds that very creature. */
 export function lineBusy(e: Encounter, line: AttackLine, c: C, t: C): boolean {
   const mine = e.effects.filter((x) => x.source === c.id && !x.tied_to);
+  // "While attached to a target, the darkmantle can attack only the target".
+  if (line.on_hit?.some((x) => x.clings) && attachedTo(e, c.id) && attachedTo(e, c.id) !== t.id)
+    return true;
   if (line.spares_held && mine.some((x) => x.condition === "grappled" && x.target === t.id))
     return true;
   const { busy } = line;

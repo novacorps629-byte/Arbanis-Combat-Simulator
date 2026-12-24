@@ -325,7 +325,7 @@ export const EncounterEffectSchema = z.object({
         ...(["damage", "source_incapacitated", "acting"] as const),
         // Our additions (P31): Hit Points restored by magic, its source down, and at the end of a
         // turn without a line to its source.
-        ...(["healing", "source_down", "out_of_sight"] as const),
+        ...(["healing", "source_down", "target_down", "out_of_sight"] as const),
       ]),
     )
     .default([]),
@@ -1185,6 +1185,8 @@ const SaveActionSchema = z.object({
   multiattack: z.boolean().optional(),
   replaces: z.int().min(0).optional(),
   targets: z.array(z.string()).optional(),
+  /** Where the monster goes first, when its ability moves it (Engulf; P31). */
+  path: z.array(z.object({ x: n, y: n, altitude: n.min(0).optional() })).optional(),
   /** An area spell or effect: its point (Sphere, Cube) or the square it's aimed toward (Cone,
    * Line); its targets are the positioned creatures in it. */
   area: z

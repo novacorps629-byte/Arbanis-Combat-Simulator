@@ -1,0 +1,6 @@
+{
+  "id": "burning",
+  "name": "burning",
+  "source": "srd-5.2.1",
+  "description": "It takes 1d4 Fire damage at the start of each of its turns. As an action, it can put the fire out by giving itself the Prone condition."
+}

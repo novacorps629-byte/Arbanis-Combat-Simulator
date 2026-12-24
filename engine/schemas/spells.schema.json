@@ -731,6 +731,12 @@
               "action_or_bonus": {
                 "type": "boolean"
               },
+              "no_bonus": {
+                "type": "boolean"
+              },
+              "move_or_action": {
+                "type": "boolean"
+              },
               "one_attack": {
                 "type": "boolean"
               },
@@ -1143,6 +1149,12 @@
                   "type": "boolean"
                 },
                 "action_or_bonus": {
+                  "type": "boolean"
+                },
+                "no_bonus": {
+                  "type": "boolean"
+                },
+                "move_or_action": {
                   "type": "boolean"
                 },
                 "one_attack": {

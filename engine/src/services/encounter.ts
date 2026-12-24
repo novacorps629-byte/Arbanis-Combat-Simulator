@@ -157,6 +157,7 @@ import {
 import {
   attachedTo,
   chargedFeet,
+  hangsOn,
   heldBy,
   insideOf,
   lineAdvantage,
@@ -477,6 +478,8 @@ const lastingSays = (
     | "speed_zero"
     | "no_reactions"
     | "action_or_bonus"
+    | "no_bonus"
+    | "move_or_action"
     | "one_attack"
     | "spell_fails"
     | "aloft"
@@ -2517,6 +2520,7 @@ function run(
           }),
         );
         applyTo(t, [{ type: "damage", instances }]);
+        if (aura.effects) special.apply(c, t, aura.effects, { label: trait.name });
       }
     }
   };
@@ -2791,8 +2795,7 @@ function run(
     c.altitude = to.altitude ?? 0;
     // Whom it swallowed, and what hangs on to it, come along (P31).
     for (const x of e.effects) {
-      const follows =
-        x.place === "attached" ? x.target === c.id && x.source : x.source === c.id && x.target;
+      const follows = hangsOn(x) ? x.target === c.id && x.source : x.source === c.id && x.target;
       const other = x.place && follows ? e.combatants.find((y) => y.id === follows) : undefined;
       if (!other?.position) continue;
       if (other.position.x === to.x && other.position.y === to.y && other.altitude === c.altitude)
@@ -3284,7 +3287,7 @@ function run(
       if (swallowedApart(e, c.id, id))
         fail(message("refusal.total_cover_cant_targeted", { view: find(id).name }));
       const d = checkedFeet(c, find(id));
-      if (line.range && d !== null && d > line.range) {
+      if (line.range !== null && line.range !== undefined && d !== null && d > line.range) {
         refuse(
           message("refusal.out_of_range_ft", {
             target: find(id).name,
@@ -3605,7 +3608,11 @@ function run(
         : 0;
     const holds = new Set<DamageWhen>();
     if (heldBySomeone(c, t)) holds.add("grappled");
-    holds.add(line?.charge && charged >= line.charge ? "charge" : "unless_charge");
+    // "If the target is a Large or smaller creature and the boar moved 20+ feet straight toward it":
+    // the size counts for the extra damage as it does for falling Prone.
+    const most = line?.on_hit?.find((x) => x.charge && x.max_size)?.max_size;
+    const runs = !!line?.charge && charged >= line.charge;
+    holds.add(runs && (!most || special.smallEnough(t, most)) ? "charge" : "unless_charge");
     holds.add(attacker.bloodied ? "bloodied" : "unless_bloodied");
     holds.add(target.bloodied ? "target_bloodied" : "unless_target_bloodied");
     // Faerie Fire: Advantage on every attack roll against t, "if the attacker can see it".
@@ -4206,6 +4213,66 @@ function run(
     }
     return r;
   };
+  /** Moves through creatures, each of which saves as it is entered (`save.sweeps`; P31). */
+  const sweepThrough = (
+    c: EncounterCombatant,
+    user: Combatant,
+    line: SaveActionLine,
+    path: readonly { x: number; y: number; altitude?: number }[] | undefined,
+  ): SaveActionResult => {
+    const { sweeps } = line;
+    const to = path?.[path.length - 1];
+    if (!sweeps || !path || !to || !c.position)
+      return fail(message("refusal.needs_path", { name: c.name, ability: line.name }));
+    if (!canMove(ctx, c, e)) refuse(message("refusal.cant_move_speed", { name: c.name }));
+    const own = speedOf(ctx, c, e);
+    const size = spaceOf(ctx, c);
+    const over = (feet: number, left: number) => {
+      if (feet > left) refuse(message("refusal.move_more_feet_turn", { name: c.name, left }));
+    };
+    if (sweeps.leap) {
+      over(sweeps.costs ?? 0, own + c.extra_movement - c.moved);
+      over(feetApart(ctx, c, spaceAt(c, { ...to, altitude: to.altitude ?? 0 })) ?? 0, sweeps.leap);
+      c.moved += sweeps.costs ?? 0;
+    } else over(path.length * 5, own);
+    const met = new Set<string>();
+    const results: SaveActionResult[] = [];
+    const steps = sweeps.leap ? [to] : path;
+    for (const step of steps) {
+      const at = { ...(c.position as GridPoint), altitude: c.altitude };
+      const next = { x: step.x, y: step.y, altitude: step.altitude ?? c.altitude };
+      const far = Math.max(Math.abs(next.x - at.x), Math.abs(next.y - at.y));
+      const why = sweeps.leap
+        ? ctx.grid?.standBlocked(next, size)
+        : far !== 1 || stepBlocked(terrainOf(e, ctx, c, c.altitude), at, next, size);
+      if (why) fail(message("refusal.square_blocked", { x: next.x, y: next.y }));
+      const inside = e.combatants.filter(
+        (x) =>
+          x.id !== c.id &&
+          x.position &&
+          !x.defeated &&
+          !placeOf(e, x.id, c.id) &&
+          !insideOf(e, x.id) &&
+          !x.ethereal &&
+          gridDistance(next, size, x.position, spaceOf(ctx, x)) === 0,
+      );
+      const big = inside.find((x) => !special.smallEnough(x, sweeps.max_size));
+      if (big) fail(message("refusal.space", { taken: big.name }));
+      const last = step === steps[steps.length - 1];
+      if (last && sweeps.stops && inside.length)
+        fail(message("refusal.space", { taken: inside[0]?.name ?? "" }));
+      const before = zoneOccupants();
+      putAt(c, next);
+      zoneEntries(before);
+      const ids = inside.filter((x) => !met.has(x.id) && !outOfFight(ctx, x)).map((x) => x.id);
+      for (const id of ids) met.add(id);
+      if (ids.length) results.push(saveEffectOn(c, user, line.name, ids));
+      if (outOfFight(ctx, c)) break;
+    }
+    const all = results.flatMap((r) => r.targets).map((t, target) => ({ ...t, target }));
+    const first = results[0] ?? useSaveAction(user, line.name, [], { rng, decide });
+    return { ...first, targets: all };
+  };
   /**
    * A wall spell placed from `from` to `to` (SRD wall spells): within the spell's range and its
    * length. Between squares, a segment from corner to corner; otherwise the squares of the line
@@ -4537,6 +4604,8 @@ function run(
     if (!to || !c.position)
       fail(message("refusal.teleport_where", { spell: spell.name, example: "`to: {x, y}`" }));
     checkFree(c, to);
+    if (conditionSays(ctx, c, "no_teleport"))
+      refuse(message("refusal.no_teleport", { name: c.name }));
     const there = spaceAt(c, to);
     const d = feetApart(ctx, c, there) ?? 0;
     if (d > feet) refuse(message("refusal.point_feet_away_out_2", { d, spell: spell.name }));
@@ -6465,13 +6534,24 @@ function run(
     c: EncounterCombatant,
     t: EncounterCombatant,
     label: string,
-    line: Pick<SaveActionLine, "ability" | "dc" | "effects" | "always" | "range">,
+    line: Pick<
+      SaveActionLine,
+      "ability" | "dc" | "effects" | "always" | "range" | "aside" | "pushes"
+    >,
     hit: SpellTargetResult,
   ): void => {
     spendLegendaryResistance(t, hit.save); // notes Bardic Inspiration first: it changed the roll
-    const failed = !hit.save?.success;
+    let failed = !hit.save?.success;
     const { hp } = encounterCombatant(e, t.id, ctx);
     const effects = line.effects ?? [];
+    if (!failed && line.pushes) displace(t, c, line.pushes);
+    if (!failed && line.aside) {
+      // "moves to an unoccupied space within 5 feet of the cube. If there is no unoccupied space,
+      // the target fails the save instead."
+      const to = special.nearestSpace(t, c, 5);
+      if (to) putAt(t, to);
+      else failed = true;
+    }
     // "If the target has 20 Hit Points or fewer, …. Otherwise, the target takes …".
     const instead = failed
       ? effects.filter((x) => x.hp_at_most !== undefined && hp <= x.hp_at_most)
@@ -6950,6 +7030,8 @@ function run(
     if (c.defeated) fail(message("refusal.defeated", { name: c.name }));
     if (conditionsOf(ctx, c).has("incapacitated"))
       refuse(message("refusal.incapacitated", { name: c.name }));
+    if (current()?.id === c.id && conditionSays(ctx, c, "no_actions"))
+      refuse(message("refusal.babbling", { name: c.name }));
   };
   /** One attack's place in the economy: the Attack action (and its extra attacks) or a reaction. */
   const spendAttack = (c: EncounterCombatant, reaction: boolean | undefined): void => {
@@ -7165,6 +7247,7 @@ function run(
 
   // Daze (Devious Strikes): moving, an action and a Bonus Action used on its turn, counted.
   const dazedNow = (x: EncounterCombatant) =>
+    lastingSays(e, x.id, "move_or_action") ||
     e.marks.some((m) => m.kind === "dazed" && m.on === x.id && !m.ends?.skip_current);
   /** Above 0 Hit Points, from the documents as they are (no sheet computed). */
   const standing = (x: EncounterCombatant): boolean => {
@@ -7974,6 +8057,9 @@ function run(
       const x = e.effects.find((y) => y.id === action.effect && y.source === c.id && !y.tied_to);
       if (!x || !(x.place || x.condition === "grappled" || x.object))
         return fail(message("refusal.no_such_effect", { effect: action.effect }));
+      // "or the erinyes uses a Bonus Action to release the target"; "or the ghost leaves as a Bonus
+      // Action".
+      if (x.object || x.place === "possessing") takeAction(c, x.label, true);
       // "The cloaker can detach itself by spending 5 feet of movement."
       if (x.place === "attached") c.moved += 5;
       endEffect(x, message("why.let_go"));
@@ -8827,10 +8913,13 @@ function run(
       const attacksGiven = !part && action.multiattack && cost === "action" && !readied;
       if (c.monster !== null)
         spendDaily(c, action.ability, dailyUses(ctx, c, action.ability), action.ability);
-      const targets = line
-        ? saveTargets(c, line, action.area, action.targets)
-        : (action.targets ?? []);
-      result = saveEffectOn(c, user, action.ability, targets, action.cover, !!action.area);
+      if (line?.sweeps) result = sweepThrough(c, user, line, action.path);
+      else {
+        const targets = line
+          ? saveTargets(c, line, action.area, action.targets)
+          : (action.targets ?? []);
+        result = saveEffectOn(c, user, action.ability, targets, action.cover, !!action.area);
+      }
       if (!readied) c.used[cost] = true;
       // It takes the place of so many attacks, or none, of the Multiattack it belongs to.
       if (attacksGiven) c.attacks_left = encounterCombatant(e, c.id, ctx).attacks_per_action;
@@ -9358,6 +9447,8 @@ function run(
       const spell =
         lookup(ctx.catalog.spells, action.spell) ??
         fail(message("refusal.unknown_spell", { spell: action.spell }));
+      if (/\bV\b/.test(spell.components) && conditionSays(ctx, c, "no_verbal"))
+        refuse(message("refusal.no_verbal", { name: c.name, spell: spell.name }));
       let what: "action" | "bonus_action" | "reaction" = "action";
       // Outside a fight there are no turns: any casting time, no action economy (a ritual, Find
       // Familiar's hour).
@@ -9709,6 +9800,8 @@ function run(
     if (uses > 1 && uses > actionsBefore && lastingSays(e, turnNow.id, "action_or_bonus")) {
       refuse(message("refusal.action_or_bonus", { name: turnNow.name }));
     }
+    if (turnNow.used.bonus_action && uses > actionsBefore && lastingSays(e, turnNow.id, "no_bonus"))
+      refuse(message("refusal.no_bonus", { name: turnNow.name }));
   }
   for (const r of reacted) {
     const x = find(r.by);
@@ -9827,7 +9920,14 @@ export function characterRef(ctx: EncounterContext, c: EncounterCombatant): Char
 export const conditionSays = (
   ctx: EncounterContext,
   c: EncounterCombatant,
-  rule: "speed_zero" | "speed_halved" | "no_reactions" | "curse",
+  rule:
+    | "speed_zero"
+    | "speed_halved"
+    | "no_reactions"
+    | "no_actions"
+    | "no_verbal"
+    | "no_teleport"
+    | "curse",
 ): boolean =>
   [...conditionsOf(ctx, c)].some((id) => lookup(ctx.catalog.conditions, id)?.[rule] === true);
 

@@ -1345,6 +1345,9 @@ export const ModifierSchema = z.object({
   no_reactions: z.boolean().optional(),
   /** An action or a Bonus Action on its turn, not both (Slow). */
   action_or_bonus: z.boolean().optional(),
+  /** It can't take a Bonus Action; it can move or take one action, not both (Ice Spear). */
+  no_bonus: z.boolean().optional(),
+  move_or_action: z.boolean().optional(),
   /** One attack when it takes the Attack action (Slow). */
   one_attack: z.boolean().optional(),
   /** The chance in a hundred that a spell with a Somatic component fails (Slow). */
@@ -1912,6 +1915,13 @@ export const ConditionSchema = z.strictObject({
   speed_halved: z.boolean().optional(),
   /** It can't take Reactions (Heavy Limbs; our addition). */
   no_reactions: z.boolean().optional(),
+  // Our additions, for monsters' special abilities (P31).
+  /** It takes no action or Bonus Action (Gibbering). */
+  no_actions: z.boolean().optional(),
+  /** It can't cast spells with a Verbal component (inside a Gelatinous Cube). */
+  no_verbal: z.boolean().optional(),
+  /** It can't teleport (in the Tarrasque's jaws). */
+  no_teleport: z.boolean().optional(),
   /** A curse: one creature has at most one of them from the same witch (our addition). */
   curse: z.boolean().optional(),
 });
@@ -1992,8 +2002,10 @@ export type MagicItemDef = z.infer<typeof MagicItemSchema>;
 /** When a part of a monster's damage counts, if it doesn't always (P31, our addition). */
 export const DAMAGE_WHEN = [
   "advantage",
+  "unless_advantage",
   "cursed",
   "grappled",
+  "unless_grappled",
   "charge",
   "unless_charge",
   "bloodied",
@@ -2034,7 +2046,14 @@ export const MONSTER_UNTIL = [
 const MonsterUntil = z.enum(MONSTER_UNTIL);
 /** What else ends it early. `out_of_sight`: at the end of a turn without a line to its source. */
 const MonsterEndsOn = z.array(
-  z.enum(["damage", "healing", "source_down", "source_incapacitated", "out_of_sight"]),
+  z.enum([
+    "damage",
+    "healing",
+    "source_down",
+    "source_incapacitated",
+    "target_down",
+    "out_of_sight",
+  ]),
 );
 
 /**
@@ -2069,7 +2088,7 @@ export const MonsterEffectSchema = z.strictObject({
   until: MonsterUntil.optional(),
   ends_on: MonsterEndsOn.default([]),
   /** The save is repeated at the end of each of the target's turns, or when it takes damage. */
-  repeats: z.enum(["turn", "damage"]).optional(),
+  repeats: z.enum(["turn", "damage", "turn_and_damage"]).optional(),
   /** "a creature within 5 feet of it takes an action to wake it". */
   wakes: z.boolean().optional(),
   /** What a second failure gives instead of the first one's conditions. */
@@ -2085,6 +2104,8 @@ export const MonsterEffectSchema = z.strictObject({
   /** The Grappled condition's escape DC; how many creatures it can hold so; escaping is harder. */
   escape_dc: z.int().optional(),
   holds: z.int().min(1).optional(),
+  /** It lets go of whoever it held with this before (Entangling Rope). */
+  only_one: z.boolean().optional(),
   slippery: z.boolean().optional(),
   /** Damage at the start or end of each of the target's turns, or of the monster's. */
   turn_damage: z
@@ -2120,9 +2141,9 @@ export const MonsterEffectSchema = z.strictObject({
   /**
    * Where the target is meanwhile. `inside`: in the monster's space, with Total Cover from outside,
    * carried along (Swallow); `engulfed`: the same, but others can reach it; `attached`: the monster
-   * hangs on to the target and goes where it goes.
+   * hangs on to the target and goes where it goes; `possessing`: the same, out of everyone's reach.
    */
-  place: z.enum(["inside", "engulfed", "attached"]).optional(),
+  place: z.enum(["inside", "engulfed", "attached", "possessing"]).optional(),
   /** A swallowed creature is let out: damage it does in one turn, and the save to keep it in. */
   spits: z
     .strictObject({ damage: z.int(), dc: z.int(), within: z.int(), all: z.boolean().default(true) })
@@ -2139,6 +2160,14 @@ export const MonsterEffectSchema = z.strictObject({
   clings: z.boolean().optional(),
   /** Half of the damage to the monster goes to the target instead (Cloaker, Rug of Smothering). */
   shares_damage: z.boolean().optional(),
+  /** The grapple ends: it is thrown (Fling). */
+  frees: z.boolean().optional(),
+  /** The monster can make this attack at once (the allosaurus's Claws). */
+  grants: z.string().optional(),
+  /** The monster regains these Hit Points (Consume Life). */
+  regains: Dice.optional(),
+  /** Under it already, the target's Hit Point maximum drops by this instead (the death dog). */
+  again_drains: Dice.optional(),
   /** Feet straight away from the monster, or toward it. */
   push: z.int().optional(),
   pull: z.int().optional(),
@@ -2183,6 +2212,8 @@ export const MonsterTargetsSchema = z.strictObject({
   down: z.boolean().optional(),
   /** Creatures of these types succeed automatically (Stunning Screech). */
   safe: z.array(z.string()).optional(),
+  /** Every creature that fits is a target, not one of them ("each creature Grappled by it"). */
+  each: z.boolean().optional(),
   /** Not someone who is under this effect already (Weakening Breath). */
   unaffected: z.boolean().optional(),
 });
@@ -2384,6 +2415,23 @@ export const MonsterActionSchema = z.strictObject({
       effects: z.array(MonsterEffectSchema).min(1).optional(),
       /** On a failure or a success. */
       always: z.array(MonsterEffectSchema).min(1).optional(),
+      /** On a success it is put in a free space beside the monster, or fails for want of one (Engulf). */
+      aside: z.boolean().optional(),
+      /** On a success it is pushed this many feet (Deadly Leap). */
+      pushes: z.int().optional(),
+      /**
+       * The monster moves first, provoking nothing, and the save is for each creature of at most
+       * `max_size` whose space it enters: its Speed (Engulf, Trampling Charge), or a jump of `leap`
+       * feet that costs `costs` feet of movement (Deadly Leap). `stops`: only in a free space.
+       */
+      sweeps: z
+        .strictObject({
+          max_size: z.string(),
+          leap: z.int().optional(),
+          costs: z.int().optional(),
+          stops: z.boolean().optional(),
+        })
+        .optional(),
     })
     .nullable()
     .default(null),
@@ -2443,6 +2491,8 @@ export const MonsterActionSchema = z.strictObject({
     .strictObject({
       size: z.int().min(5),
       damage: z.array(MonsterDamageSchema).min(1),
+      /** What it leaves on them besides (the Fire Elemental's burning; P31). */
+      effects: z.array(MonsterEffectSchema).min(1).optional(),
       choice: z.boolean().default(false),
       not_incapacitated: z.boolean().default(false),
     })

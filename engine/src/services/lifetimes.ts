@@ -67,6 +67,7 @@ export type SweepReason =
   | { readonly why: "source_left" }
   | { readonly why: "source_incapacitated"; readonly name: string }
   | { readonly why: "source_down"; readonly name: string }
+  | { readonly why: "target_down" }
   | { readonly why: "concentration_ended" }
   | { readonly why: "caster_left" };
 
@@ -165,6 +166,7 @@ export function effectEnding(
   ) {
     return { why: "source_incapacitated", name: source.id };
   }
+  if (effect.ends_on.includes("target_down") && target.out) return { why: "target_down" };
   if (effect.ends_on.includes("source_down") && source?.out) {
     return { why: "source_down", name: source.id };
   }

@@ -158,7 +158,9 @@ function checkAction(action, averageOf, hasSpell, problems) {
       problems.push(`${action.name}: a successful save ${half ? 'halves the damage in its text, but not here' : 'halves the damage here, but not in its text'}.`);
     }
     const [, feet, shape] = AREA.exec(text) ?? [];
-    if (save.area && (save.area.shape !== shape?.toLowerCase() || save.area.size !== Number(feet))) {
+    // "any creature that starts its turn within 20 feet of the mouther": an aura all the same.
+    const within = action.trigger === 'turn_start' && save.area?.shape === 'emanation' && new RegExp(`turn within ${save.area.size} feet`).test(text);
+    if (save.area && !within && (save.area.shape !== shape?.toLowerCase() || save.area.size !== Number(feet))) {
       problems.push(`${action.name}: the area is a ${save.area.size}-foot ${save.area.shape}, but its text ${shape ? `says ${feet}-foot ${shape}` : 'has no area'}.`);
     }
   }
@@ -176,7 +178,9 @@ function checkAction(action, averageOf, hasSpell, problems) {
       if (damage.average !== right) {
         problems.push(`${action.name}: the damage average is ${damage.average}, but ${damage.dice}${added} averages ${right}.`);
       }
-      mustSay(`${damage.average} (${damage.dice}${added}) ${type}`, 'the damage is');
+      // The half-dragon's own type: "7 (2d6) damage of the type chosen for the Draconic Origin trait".
+      const chosen = text.includes(`${damage.average} (${damage.dice}${added}) damage of the type chosen`);
+      if (!chosen) mustSay(`${damage.average} (${damage.dice}${added}) ${type}`, 'the damage is');
     }
   }
   for (const { spell } of casts?.spells ?? []) {

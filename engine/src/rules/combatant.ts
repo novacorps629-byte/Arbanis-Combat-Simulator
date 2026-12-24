@@ -875,6 +875,11 @@ export interface SaveActionLine {
   readonly targets?: MonsterTargets;
   readonly effects?: readonly MonsterEffect[];
   readonly always?: readonly MonsterEffect[];
+  /** On a success: it goes beside the monster, or is pushed so many feet. */
+  readonly aside?: boolean;
+  readonly pushes?: number;
+  /** The monster moves through its targets first. */
+  readonly sweeps?: NonNullable<MonsterDef["actions"][number]["save"]>["sweeps"];
   readonly cost?: "action" | "bonus_action" | "reaction";
 }
 
@@ -1385,11 +1390,13 @@ export function makeAttack(
       !p.when ||
       (p.when === "advantage"
         ? roll.mode === "advantage"
-        : p.when === "cursed"
-          ? options.cursed
-          : options.holds
-            ? options.holds.has(p.when)
-            : usually(p)),
+        : p.when === "unless_advantage"
+          ? roll.mode !== "advantage"
+          : p.when === "cursed"
+            ? options.cursed
+            : options.holds
+              ? options.holds.has(p.when)
+              : usually(p)),
   );
   // Overwhelming Strike (p. 88; our addition): "When you roll a 20 on the d20 for an attack roll".
   if (attacker.overwhelming_strike && roll.d20 === 20) {
@@ -2234,6 +2241,9 @@ export function combatantFromMonster(
           range: action.save.range,
           ...(action.save.targets ? { targets: action.save.targets } : {}),
           ...(action.save.effects?.length ? { effects: action.save.effects } : {}),
+          ...(action.save.aside ? { aside: true } : {}),
+          ...(action.save.pushes ? { pushes: action.save.pushes } : {}),
+          ...(action.save.sweeps ? { sweeps: action.save.sweeps } : {}),
           ...(action.save.always?.length ? { always: action.save.always } : {}),
           ...(cost ? { cost } : {}),
         }

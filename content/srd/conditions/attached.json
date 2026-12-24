@@ -1,0 +1,6 @@
+{
+  "id": "attached",
+  "name": "held by an attached creature",
+  "source": "srd-5.2.1",
+  "description": "A creature hangs on to it and goes where it goes."
+}

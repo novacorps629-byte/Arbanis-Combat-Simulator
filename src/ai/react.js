@@ -36,7 +36,7 @@ function strikeBack(scene, ways) {
     const target = foes.find(({ id }) => id === option.target);
     // Someone who died of another Opportunity Attack on the same step is still listed.
     if (option.target && !target) continue;
-    const strike = me.strikes.find(({ name, melee }) => melee && option.id.endsWith(`:${name}`));
+    const strike = me.strikes.find(({ name, melee }) => (melee || option.id.startsWith('ready')) && option.id.endsWith(`:${name}`));
     const cord = option.id.startsWith('knotted-cord') && target ? holdStill(scene, target, option.id.endsWith(':fate')) : null;
     if (cord !== null) {
       if (cord > 0 && (!best || cord > best.value)) best = { option, value: cord };
@@ -44,7 +44,7 @@ function strikeBack(scene, ways) {
     }
     // Not an attack with a weapon: a push is worth little, and what isn't known is worth trying.
     const value = target && strike
-      ? worthOn(scene, { roll: 'attack', bonus: strike.bonus, melee: true, damage: { dice: strike.damage, flat: 0, types: [] } }, target)
+      ? worthOn(scene, { roll: 'attack', bonus: strike.bonus, melee: strike.melee, damage: { dice: strike.damage, flat: 0, types: [] } }, target)
       : option.id.startsWith('opportunity:') ? 0.01 : 0.5;
     if (value > 0 && (!best || value > best.value)) best = { option, value };
   }

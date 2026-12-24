@@ -169,6 +169,8 @@ features:
         Speed and a Swim Speed equal to your Speed.
     effects:
     - {target: speed, value: 10, when: not_wearing_heavy_armor}
+    - {target: speed.climb, value: 0}
+    - {target: speed.swim, value: 0}
   '8':
     choices:
     - id: feat

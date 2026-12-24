@@ -65,6 +65,19 @@ export const EncounterCombatantSchema = z.object({
   /** Feet moved this turn, and extra movement from Dash. */
   moved: z.int().min(0).default(0),
   extra_movement: z.int().min(0).default(0),
+  /**
+   * Its jump (our addition). `run`: feet it has just moved on foot. While it's in a leap, `from` is
+   * where that started, `feet` how far it has come, and `up` that it's a High Jump, which lasts
+   * until it does something else.
+   */
+  leap: z
+    .object({
+      run: z.int().min(0),
+      feet: z.int().min(0),
+      from: z.object({ x: z.int(), y: z.int() }).nullable(),
+      up: z.boolean(),
+    })
+    .optional(),
   /** Attacks left in this turn's Attack action (Extra Attack). */
   attacks_left: z.int().min(0).default(0),
   /** Once-per-turn riders already used this turn (Sneak Attack), reset at every turn's start. */
@@ -165,6 +178,8 @@ export const EncounterCombatantSchema = z.object({
       trigger: z.string(),
       action: z.lazy(() => ReadiedActionSchema),
       held: z.boolean().default(false),
+      /** Attacks of a readied Multiattack made so far, while more can follow (our addition). */
+      made: z.int().optional(),
     })
     .nullable()
     .default(null),
@@ -869,9 +884,19 @@ const MoveActionSchema = z.object({
    * ground; the same square again with another `altitude` is straight up or down.
    */
   path: z
-    .array(z.object({ x: n, y: n, altitude: n.min(0).optional() }))
+    .array(
+      z.object({
+        x: n,
+        y: n,
+        altitude: n.min(0).optional(),
+        /** It's in the middle of a leap, or at its end: a Long Jump, or a High Jump straight up. */
+        jump: z.literal(true).optional(),
+      }),
+    )
     .min(1)
     .optional(),
+  /** Creatures it has Grappled that it takes along (our addition). Others are let go of. */
+  drags: z.array(z.string()).min(1).optional(),
   /** The path is only the first part of a longer move: it can end in another creature's space. */
   onward: z.boolean().optional(),
   /**
@@ -879,6 +904,35 @@ const MoveActionSchema = z.object({
    * even on someone else's turn; it provokes nothing (Remarkable Athlete; our addition).
    */
   extra: n.min(0).optional(),
+  /**
+   * Part of a readied move, apart from its turn's movement: up to its whole Speed, of which the
+   * parts before took this many feet. The Reaction is spent already (our addition).
+   */
+  apart: n.min(0).optional(),
+});
+
+const SaveActionSchema = z.object({
+  type: z.literal("save_action"),
+  force,
+  id: z.string(),
+  ability: z.string(),
+  targets: z.array(z.string()).optional(),
+  /** An area spell or effect: its point (Sphere, Cube) or the square it's aimed toward (Cone,
+   * Line); its targets are the positioned creatures in it. */
+  area: z
+    .object({
+      point: z.object({ x: half, y: half }).optional(),
+      toward: z.object({ x: n, y: n }).optional(),
+    })
+    .optional(),
+  /** Targets' cover, by id: +2 or +5 to Dexterity saves; Total Cover can't be targeted. */
+  cover: z.record(z.string(), z.enum(["half", "three_quarters", "total"])).optional(),
+});
+
+/** Where an area goes, given when a readied action is taken. */
+const PlacementSchema = z.object({
+  point: z.object({ x: half, y: half }).optional(),
+  toward: z.object({ x: n, y: n }).optional(),
 });
 
 const HelpActionSchema = z.object({
@@ -889,11 +943,15 @@ const HelpActionSchema = z.object({
   skill: z.enum(SKILLS).optional(),
 });
 
-/** What the Ready action can hold for the reaction. */
+/**
+ * What the Ready action can hold for the reaction. The target can wait until the trigger, when
+ * `release` gives it (our addition, like `save_action`).
+ */
 export const ReadiedActionSchema = z.discriminatedUnion("type", [
-  AttackActionSchema,
-  UnarmedActionSchema,
+  AttackActionSchema.partial({ target: true }),
+  UnarmedActionSchema.partial({ target: true }),
   CastActionSchema,
+  SaveActionSchema,
   MoveActionSchema,
   HelpActionSchema,
 ]);
@@ -1020,9 +1078,11 @@ export const EncounterActionSchema = z
       force,
       id: z.string(),
       /** Which of its speeds it adds (default: its Speed). */
-      speed: z.enum(["walk", "climb", "fly"]).optional(),
+      speed: z.enum(["walk", "climb", "fly", "swim"]).optional(),
       bonus_action: z.boolean().optional(),
     }),
+    /** It comes down from a leap that was cut short, or from a High Jump (our addition). */
+    z.object({ type: z.literal("land"), id: z.string() }),
     /** The Disengage action: its movement doesn't provoke Opportunity Attacks this turn. */
     z.object({
       type: z.literal("disengage"),
@@ -1163,7 +1223,26 @@ export const EncounterActionSchema = z
       action: ReadiedActionSchema,
     }),
     /** Take the readied action now, with the reaction (the trigger happened). */
-    z.object({ type: z.literal("release"), force, id: z.string() }),
+    z.object({
+      type: z.literal("release"),
+      force,
+      id: z.string(),
+      /** What is only known at the trigger, in place of what was readied (our addition). */
+      with: z
+        .strictObject({
+          target: z.string().optional(),
+          targets: z.array(z.string()).optional(),
+          area: PlacementSchema.optional(),
+          word: z.string().optional(),
+          condition: z.string().optional(),
+          /** Another attack of the same Multiattack. */
+          attack: z.string().optional(),
+          thrown: z.boolean().optional(),
+        })
+        .optional(),
+      /** More attacks of the same Reaction can follow: a readied Multiattack (our addition). */
+      onward: z.boolean().optional(),
+    }),
     /**
      * Apply play actions to a combatant (what `makeAttack`, `castSpell` and `useSaveAction` return):
      * a character's go to its state; a monster supports damage, heal, set_temp_hp and conditions.
@@ -1249,23 +1328,7 @@ export const EncounterActionSchema = z
       fate: z.boolean().optional(),
     }),
     /** A saving throw effect (a monster's breath weapon) against targets; uses the action. */
-    z.object({
-      type: z.literal("save_action"),
-      force,
-      id: z.string(),
-      ability: z.string(),
-      targets: z.array(z.string()).optional(),
-      /** An area spell or effect: its point (Sphere, Cube) or the square it's aimed toward (Cone,
-       * Line); its targets are the positioned creatures in it. */
-      area: z
-        .object({
-          point: z.object({ x: half, y: half }).optional(),
-          toward: z.object({ x: n, y: n }).optional(),
-        })
-        .optional(),
-      /** Targets' cover, by id: +2 or +5 to Dexterity saves; Total Cover can't be targeted. */
-      cover: z.record(z.string(), z.enum(["half", "three_quarters", "total"])).optional(),
-    }),
+    SaveActionSchema,
     /**
      * Cast a catalog spell (`castSpell`): uses the action, Bonus Action or reaction its casting
      * time says, spends the slot, applies the effects; a Concentration spell's conditions last

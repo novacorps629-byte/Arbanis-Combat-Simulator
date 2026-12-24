@@ -137,6 +137,7 @@ export function createGrid(map, { doors = {}, clouds = [], settings = {} } = {})
     height,
     wallSquares: listed(squares.wall),
     difficult: listed(squares.difficult),
+    water: listed(squares.water),
     raised,
     cover: byKey(Object.entries(squares.cover ?? {})),
     moveWalls: walls.filter((w) => blocks(w, 'move')),
@@ -307,6 +308,13 @@ export function stepBlocked(grid, from, to, size = 1) {
 
 const heightAt = (grid, at, size) => heightOf(grid, { position: at, size, altitude: at.altitude });
 
+/** Whether a creature is in the water: all of its space has to be. */
+export const inWater = (grid, position, size = 1) =>
+  grid.water.size > 0 && spaceSquares({ position, size }).every(({ x, y }) => grid.water.has(key(x, y)));
+
+/** Whether any of a space is Difficult Terrain. */
+export const isRough = (grid, position, size = 1) => spaceSquares({ position, size }).some(({ x, y }) => grid.difficult.has(key(x, y)));
+
 /** Whether ground between two squares is too high for someone to be pushed over it. */
 export const pushBlocked = (grid, from, to, size = 1) =>
   grid.settings['push.uphill'] === 'blocked' && !from.altitude && heightAt(grid, to, size) > heightAt(grid, from, size);
@@ -315,25 +323,27 @@ export const pushBlocked = (grid, from, to, size = 1) =>
 export const drop = (grid, from, to, size = 1) => Math.max(0, heightAt(grid, from, size) - heightAt(grid, to, size));
 
 /**
- * Feet of movement a step costs. Difficult Terrain, climbing and crawling each cost 1 extra foot
- * for every foot (pages 14, 178 and 179), and stepping up 5 feet counts as 5 feet moved, not 10.
+ * Feet of movement a step costs. Difficult Terrain, climbing, swimming and crawling each cost 1
+ * extra foot for every foot (pages 14, 178, 179 and 189), and stepping up 5 feet counts as 5 feet moved, not 10.
  * A square with an `altitude` is that many feet above its ground, and only a flyer can be there.
  * @param {object} [mover]
  * @param {boolean} [mover.difficult] something besides the map makes it Difficult Terrain
  * @param {number} [mover.times] feet paid for each foot, when an effect sets it higher
  * @param {boolean} [mover.climbs] it uses a Climb Speed
  * @param {boolean} [mover.flies] it is flying. Rough ground doesn't slow it while it's above it
+ * @param {boolean} [mover.swims] it uses a Swim Speed
  * @param {boolean} [mover.crawls] it is Prone
  */
-export function stepCost(grid, from, to, size = 1, { difficult = false, times = 1, climbs = false, flies = false, crawls = false } = {}) {
+export function stepCost(grid, from, to, size = 1, { difficult = false, times = 1, climbs = false, flies = false, swims = false, crawls = false } = {}) {
   const old = new Set(from.altitude ? [] : spaceSquares({ position: from, size }).map(({ x, y }) => key(x, y)));
   const rough = difficult || (!to.altitude && spaceSquares({ position: to, size })
     .some(({ x, y }) => !old.has(key(x, y)) && grid.difficult.has(key(x, y))));
   const rise = heightAt(grid, to, size) - heightAt(grid, from, size);
   const easyDrop = rise < 0 && rise >= -5 && grid.settings['height.down'] === 'drop-5-feet';
   const climbing = rise !== 0 && !easyDrop && !climbs && !flies;
+  const swimming = !swims && !flies && !to.altitude && inWater(grid, to, size);
   const feet = Math.max(5, Math.abs(rise));
-  return roundUpTo5(feet * (Math.max(times, rough ? 2 : 1) + (climbing ? 1 : 0) + (crawls ? 1 : 0)));
+  return roundUpTo5(feet * (Math.max(times, rough ? 2 : 1) + (climbing ? 1 : 0) + (swimming ? 1 : 0) + (crawls ? 1 : 0)));
 }
 
 /** Whether the lines a-b and c-d meet, touching included. */

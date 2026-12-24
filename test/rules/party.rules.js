@@ -138,7 +138,7 @@ test('Hold Person from Karzith (DC 14) paralyzes the Veteran 65 percent of the t
 
 test('Hold Person only takes Humanoids', () => {
   const state = scene(['karzith C3'], ['zombie H3', 'bandit H5'], 'karzith');
-  assert.deepEqual(ids(state).filter((id) => id.includes('hold-person')), ['spell:hold-person:bandit']);
+  assert.deepEqual(ids(state).filter((id) => id.startsWith('spell:') && id.includes('hold-person')), ['spell:hold-person:bandit']);
 });
 
 test("Halvard's Graze deals 3 on a miss", () => {
@@ -466,11 +466,11 @@ test('after a Drop, a monster gets one weapon back on its turn, and a character 
   assert.ok(observe(armed, 'right').can.every(({ action }) => action.type !== 'attack' || action.attack === first));
 
   const halvard = emptyHanded(scene(['karzith D3', 'halvard E4'], ['bandit E3'], 'karzith'), 'halvard');
-  assert.deepEqual(halvard.regained.halvard, { weapons: [], free: true });
+  assert.deepEqual(halvard.hands.halvard, { held: [], left: 1, fired: [] });
   const asked = strike(withDice(halvard, [20, 2]), 'Greatsword', 'bandit').state;
   const swung = take(asked, 'decline').state; // Karzith keeps Guided Strike
   // The Attack action equipped the Greatsword, so the free interaction is still there.
-  assert.deepEqual(swung.regained.halvard, { weapons: ['Greatsword'], free: true });
+  assert.deepEqual(swung.hands.halvard, { held: ['Greatsword'], left: 1, fired: [] });
 });
 
 test('someone who can\'t act, or is told to halt, picks nothing up', () => {

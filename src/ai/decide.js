@@ -67,7 +67,8 @@ function takeTurn(state, scene, ahead) {
   // With nowhere to run to, it fights on.
   const runs = out.length > 0;
   // Whoever runs keeps its action for running, and not for one more attack.
-  const listed = legalOptions(state, { tried: false });
+  // Where to drag someone it has Grappled is not something these tactics can judge.
+  const listed = legalOptions(state, { tried: false }).filter(({ drags }) => !drags);
   const others = listed.filter(({ to }) => !to);
   const uses = usesOf(scene, extrasOf(scene, others)).filter(({ slot }) => !runs || slot !== 'main');
   const goal = scene.standing.length ? goalOf(scene, uses) : null;

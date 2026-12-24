@@ -4441,6 +4441,10 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 9007199254740991
+                  },
+                  "jump": {
+                    "type": "boolean",
+                    "const": true
                   }
                 },
                 "required": [
@@ -4450,10 +4454,22 @@
                 "additionalProperties": false
               }
             },
+            "drags": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
             "onward": {
               "type": "boolean"
             },
             "extra": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "apart": {
               "type": "integer",
               "minimum": 0,
               "maximum": 9007199254740991
@@ -4874,11 +4890,29 @@
               "enum": [
                 "walk",
                 "climb",
-                "fly"
+                "fly",
+                "swim"
               ]
             },
             "bonus_action": {
               "type": "boolean"
+            }
+          },
+          "required": [
+            "type",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "land"
+            },
+            "id": {
+              "type": "string"
             }
           },
           "required": [
@@ -5522,7 +5556,6 @@
                   "required": [
                     "type",
                     "id",
-                    "target",
                     "attack"
                   ],
                   "additionalProperties": false
@@ -5574,7 +5607,6 @@
                   "required": [
                     "type",
                     "id",
-                    "target",
                     "option"
                   ],
                   "additionalProperties": false
@@ -5871,6 +5903,94 @@
                   "properties": {
                     "type": {
                       "type": "string",
+                      "const": "save_action"
+                    },
+                    "force": {
+                      "type": "boolean"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "ability": {
+                      "type": "string"
+                    },
+                    "targets": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "area": {
+                      "type": "object",
+                      "properties": {
+                        "point": {
+                          "type": "object",
+                          "properties": {
+                            "x": {
+                              "type": "number",
+                              "multipleOf": 0.5
+                            },
+                            "y": {
+                              "type": "number",
+                              "multipleOf": 0.5
+                            }
+                          },
+                          "required": [
+                            "x",
+                            "y"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "toward": {
+                          "type": "object",
+                          "properties": {
+                            "x": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "y": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "x",
+                            "y"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "cover": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string",
+                        "enum": [
+                          "half",
+                          "three_quarters",
+                          "total"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "id",
+                    "ability"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
                       "const": "move"
                     },
                     "force": {
@@ -5924,6 +6044,10 @@
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 9007199254740991
+                          },
+                          "jump": {
+                            "type": "boolean",
+                            "const": true
                           }
                         },
                         "required": [
@@ -5933,10 +6057,22 @@
                         "additionalProperties": false
                       }
                     },
+                    "drags": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
                     "onward": {
                       "type": "boolean"
                     },
                     "extra": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "apart": {
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991
@@ -6018,6 +6154,80 @@
             },
             "id": {
               "type": "string"
+            },
+            "with": {
+              "type": "object",
+              "properties": {
+                "target": {
+                  "type": "string"
+                },
+                "targets": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "area": {
+                  "type": "object",
+                  "properties": {
+                    "point": {
+                      "type": "object",
+                      "properties": {
+                        "x": {
+                          "type": "number",
+                          "multipleOf": 0.5
+                        },
+                        "y": {
+                          "type": "number",
+                          "multipleOf": 0.5
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "toward": {
+                      "type": "object",
+                      "properties": {
+                        "x": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "y": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "word": {
+                  "type": "string"
+                },
+                "condition": {
+                  "type": "string"
+                },
+                "attack": {
+                  "type": "string"
+                },
+                "thrown": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            },
+            "onward": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -6223,6 +6433,30 @@
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991
+                  },
+                  "speeds": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "enum": [
+                        "climb",
+                        "fly",
+                        "swim"
+                      ]
+                    },
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "string",
+                          "const": "speed"
+                        }
+                      ]
+                    }
                   },
                   "from_types": {
                     "type": "array",

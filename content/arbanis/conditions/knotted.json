@@ -1,0 +1,7 @@
+{
+  "id": "knotted",
+  "name": "held by a Knotted Cord",
+  "source": "arbanis",
+  "description": "The creature's Speed is 0.",
+  "speed_zero": true
+}

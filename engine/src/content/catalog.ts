@@ -449,6 +449,7 @@ export function validateReferences(full: Catalog): void {
     const ids = [...(item.base?.ids ?? []), ...(item.base?.except ?? [])];
     check(ids, merged(view.weapons, view.armor, view.gear), "base item", item.id);
     check(item.attunement_classes, view.classes, "class", item.id);
+    if (item.throws) check([item.throws.spell], view.spells, "spell", item.id);
   }
   for (const condition of Object.values(catalog.conditions)) {
     check(condition.implies, view.conditions, "condition", condition.id);

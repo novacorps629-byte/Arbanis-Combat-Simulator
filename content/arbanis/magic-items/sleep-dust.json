@@ -1,0 +1,13 @@
+{
+  "id": "sleep-dust",
+  "name": "Sleep Dust",
+  "source": "arbanis",
+  "category": "potion",
+  "rarity": "Common",
+  "consumable": true,
+  "description": "A witch's brew. As an action you throw it up to 30 feet. Each creature in a 10-foot-radius Sphere makes a DC 13 Wisdom saving throw or is Unconscious for 2 rounds.",
+  "throws": {
+    "spell": "sleep-dust",
+    "dc": 13
+  }
+}

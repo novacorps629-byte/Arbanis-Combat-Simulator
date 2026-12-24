@@ -145,6 +145,19 @@ The Command mark only keeps the word. `src/handlers/command.js`, outside the eng
 
 `src/messages/en.ts` has the lines for all of P07, and `schemas/` is regenerated with `npm run content`.
 
+### The witch (P08, 2026-12-24)
+
+What the build kit witch needs, as new fields that change nothing for content without them. `src/models/content.ts` says what each one means.
+
+- **Spell slots of her own:** `progression: own` with `own_slots`. They don't count for multiclassing yet.
+- **Curses:** a condition can have `first_attack_only` (Evil Eye), `speed_halved` and `no_reactions` (Heavy Limbs), and `curse`. A feature's save with `curse: true` gives the use back on a success and leaves a `curse_resisted` mark, and on a failure it is repeated at the end of each turn except the first (`too_soon`). A combatant's `attacked` says whether it has made an attack roll on its own turn.
+- **Charms:** a save with `until_its_turn` (Knotted Cord). `marks_fate` leaves a `fated` mark, and a Reaction with `fate` can then spend that resource instead of the Reaction, through `fate: true` on the action or as a second choice for a roll. `src/handlers/knotted-cord.js`, outside the engine, says when the Cord can be used.
+- **Brews:** a magic item can have `temp_hp`, or `throws` with a spell and a save DC. `use_item` takes an `area` for those.
+- **Crann:** an action with `economy: before_fight`, a `turn` in a summon request, and an attack with `hunts_cursed` and damage with `when: cursed`.
+- `src/index.ts` exports `monsterDef`, the stat block of a creature with a summoned one's numbers filled in, and `tests/__snapshots__/api.test.ts.snap` has it too.
+
+The rest is in `src/services/encounter.ts`, `src/services/lifetimes.ts`, `src/services/options.ts`, `src/rules/sheet.ts`, `src/rules/combatant.ts`, `src/rules/damage.ts` and `src/content/catalog.ts`. `src/messages/en.ts` has the lines, and `schemas/` is regenerated with `npm run content`.
+
 ### Corrections to the stage 1 creatures (2026-12-24)
 
 - The fight's context takes an optional `empty_handed`, the ids of combatants that hold no weapon now. They can't Parry, which needs "while holding a weapon". Our `src/rules/hands.js` keeps track of it.

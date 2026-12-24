@@ -17,7 +17,7 @@ export interface DamagePart {
   readonly bonus: number;
   readonly type: string;
   /** Only dealt when the attack roll had Advantage (the goblins' extra 1d4). */
-  readonly when?: "advantage";
+  readonly when?: "advantage" | "cursed";
 }
 
 /** `1d8+3`, `1d6-1`, `4` (fixed); several parts joined with ` + `: `1d8+3 + 2d6`. */

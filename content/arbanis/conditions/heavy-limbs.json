@@ -1,0 +1,9 @@
+{
+  "id": "heavy-limbs",
+  "name": "cursed with Heavy Limbs",
+  "source": "arbanis",
+  "description": "A witch's curse. The creature's Speed is halved and it can't take Reactions.",
+  "speed_halved": true,
+  "no_reactions": true,
+  "curse": true
+}

@@ -1,0 +1,17 @@
+{
+  "id": "spare-the-dying-familiar",
+  "name": "Spare the Dying",
+  "source": "arbanis",
+  "level": 0,
+  "school": "necromancy",
+  "lists": [],
+  "casting_time": "Action",
+  "range": "30 feet",
+  "components": "V, S",
+  "duration": "Instantaneous",
+  "description": "The cantrip as a witch's familiar casts it, with a reach of 30 feet. A creature with 0 Hit Points that isn't dead becomes Stable.",
+  "mechanics": {
+    "targets": 1,
+    "stabilizes": true
+  }
+}

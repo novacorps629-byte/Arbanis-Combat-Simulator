@@ -263,13 +263,27 @@
                         "full",
                         "half",
                         "third",
-                        "pact"
+                        "pact",
+                        "own"
                       ]
                     },
                     {
                       "type": "null"
                     }
                   ]
+                },
+                "own_slots": {
+                  "minItems": 20,
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  }
                 },
                 "pact_slots": {
                   "default": [],
@@ -1052,7 +1066,8 @@
                   "reaction",
                   "free",
                   "attack",
-                  "spell"
+                  "spell",
+                  "before_fight"
                 ]
               },
               "uses": {
@@ -1382,6 +1397,12 @@
                             "advantage_against"
                           ]
                         }
+                      },
+                      "curse": {
+                        "type": "boolean"
+                      },
+                      "until_its_turn": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -1394,6 +1415,12 @@
                     "type": "null"
                   }
                 ]
+              },
+              "marks_fate": {
+                "type": "boolean"
+              },
+              "fate": {
+                "type": "string"
               },
               "range": {
                 "default": null,

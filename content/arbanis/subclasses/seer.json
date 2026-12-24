@@ -1,0 +1,50 @@
+{
+  "id": "seer",
+  "name": "Seer",
+  "source": "arbanis",
+  "class": "witch",
+  "description": "A witch tradition from the build kit (witch_build_kit_rules.md V4). Levels 6 and 10 aren't written yet.",
+  "features": {
+    "2": {
+      "resources": [
+        {
+          "id": "charm-charges",
+          "name": "Charm Charges",
+          "max": {
+            "value": 3
+          },
+          "recharge": "long"
+        },
+        {
+          "id": "marked-fate",
+          "name": "Marked Fate (skipped Reactions)",
+          "max": {
+            "proficiency": true
+          },
+          "recharge": "long"
+        }
+      ],
+      "actions": [
+        {
+          "id": "marked-fate",
+          "name": "Marked Fate",
+          "economy": "free",
+          "target": "other",
+          "range": 60,
+          "once_per_turn": true,
+          "marks_fate": true
+        }
+      ],
+      "traits": [
+        {
+          "name": "Signs in Everything",
+          "text": "You gain 2 charm charges when you finish a Long Rest, with a cap of 3."
+        },
+        {
+          "name": "Marked Fate",
+          "text": "Once per round, as a free action, you mark an enemy you can see within 60 feet. Until the end of its next turn, your charms against it can skip the Reaction, as many times per Long Rest as your Proficiency Bonus. They still cost a charge."
+        }
+      ]
+    }
+  }
+}

@@ -19,7 +19,7 @@ export const TRIES = 40;
 /** How many times everyone gets a turn after the one that is being chosen. */
 const ROUNDS = 2;
 
-const HELPLESS = ['paralyzed', 'stunned', 'unconscious', 'petrified', 'incapacitated'];
+const HELPLESS = ['paralyzed', 'stunned', 'unconscious', 'petrified', 'incapacitated', 'gone', 'calm'];
 const OPEN = ['blinded', 'paralyzed', 'petrified', 'restrained', 'stunned', 'unconscious'];
 const HINDERED = ['blinded', 'frightened', 'poisoned', 'prone', 'restrained'];
 const STUCK = ['aloft', 'grappled', 'restrained', 'paralyzed', 'stunned', 'unconscious', 'petrified', 'knotted'];
@@ -139,7 +139,8 @@ function letGo(board, by) {
 
 function hurt(board, dice, p, amount) {
   if (p.left <= 0 || amount <= 0) return;
-  p.left -= amount;
+  // Resistance to all damage, or to the kind that this enemy side does.
+  p.left -= p.mods.length && p.mods.some(({ halves }) => halves) ? amount / 2 : amount;
   if (p.holds.length) p.holds = p.holds.filter((h) => !h.fragile && !(h.onDamage && dice.d20() + p.save >= h.dc));
   if (p.left <= 0) {
     p.left = 0;
@@ -226,6 +227,10 @@ function lay(board, me, p, does, only) {
       quick: Boolean(m.extra_action) ? 1 : m.one_attack ? -1 : 0,
       mode: m.mode === 'advantage' ? 1 : m.mode === 'disadvantage' ? -1 : 0,
       turns: m.until ? 2 : 9,
+      halves: Boolean(m.resists?.includes('all') || (m.resists?.length && m.known)),
+      more: m.weapon_damage ? averageOf(m.weapon_damage.dice) : 0,
+      renews: m.temp_hp ?? 0,
+      dodges: m.forced_dodge ? does.dc : 0,
     });
   }
 }
@@ -304,7 +309,15 @@ function quickTurn(board, dice, p) {
   if (p.left <= 0) return;
   p.dodging = false;
   p.eyed = p.holds.length > 0 && isHeld(p, ['evil-eye']);
-  if (p.told || isHeld(p, HELPLESS)) {
+  let more = 0;
+  let cursed = false;
+  for (const m of p.mods) {
+    more += m.more;
+    // Heroism's Temporary Hit Points, and Bestow Curse's save at the start of each turn.
+    p.left += m.renews;
+    if (m.dodges && dice.d20() + p.save < m.dodges) cursed = true;
+  }
+  if (p.told || cursed || isHeld(p, HELPLESS)) {
     p.lost++;
     if (p.told) p.holds.push({ condition: 'prone', turns: 1, by: null });
     p.told = 0;
@@ -315,7 +328,8 @@ function quickTurn(board, dice, p) {
     const shoots = p.range > 0 && p.afar === 1;
     let best = null;
     for (const q of board.pieces) {
-      if (q.friend === p.friend || q.left <= 0) continue;
+      // Someone banished can't be reached.
+      if (q.friend === p.friend || q.left <= 0 || isHeld(q, ['gone'])) continue;
       const far = feet(p, q);
       const melee = !shoots && far <= speed + p.reach;
       const reached = melee ? 1 : far <= p.range + speed ? p.afar : 0;
@@ -334,7 +348,7 @@ function quickTurn(board, dice, p) {
       p.y += (q.y - p.y) * step;
     }
     if (reached) {
-      const damage = melee || shoots ? p.damage : p.damage * p.afar;
+      const damage = (melee || shoots ? p.damage : p.damage * p.afar) + more;
       const quick = p.mods.reduce((sum, m) => sum + m.quick, 0);
       const attacks = quick < 0 ? 1 : p.attacks + quick;
       for (let i = 0; i < attacks && q.left > 0; i++) strike(board, dice, p, q, { bonus: p.bonus, damage, melee });

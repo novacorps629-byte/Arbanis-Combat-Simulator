@@ -5734,7 +5734,13 @@ function run(
       fail(message("refusal.not_cast_with", { name: c.name, spell: spell.name, use: key }));
     }
     // "you can't use Divine Intervention again until you finish 2d4 Long Rests" (p. 38).
-    const rests = asWish(casts, spell) && casts.wish ? roll(casts.wish.long_rests, rng).total : 0;
+    let rests = 0;
+    if (asWish(casts, spell) && casts.wish) {
+      const rolled = roll(casts.wish.long_rests, rng);
+      rests = rolled.total;
+      const why = `${use.name}: Long Rests until it can be used again`;
+      rng.note?.({ kind: "item", by: c.id, dice: rolled.rolls, total: rests, why });
+    }
     return { key, magic_action: casts.magic_action === true, rests };
   };
   const characterRestSheet = (t: EncounterCombatant) => {
@@ -8899,7 +8905,8 @@ function run(
       // A spell on its caster alone needs nobody named (Divine Favor).
       const onSelf = /^Self$/i.test(cast.range) && cast.mechanics?.targets === 1 && !smite;
       const harmful = cast.mechanics?.attack || cast.mechanics?.save || cast.mechanics?.damage.length;
-      const struckAt = caught ?? action.targets ?? (onSelf ? [c.id] : []);
+      const named = action.targets?.length ? action.targets : null;
+      const struckAt = caught ?? named ?? (onSelf ? [c.id] : []);
       const foes = struckAt.filter((x) => x !== c.id && !alliesOf(e, x, c));
       if (harmful && foes[0] && indifferent(c)) {
         const target = find(foes[0]).name;

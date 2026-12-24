@@ -26,7 +26,7 @@ import { feetBetween, moveOptions, quickActions, spaceOf, specialMoves, startMov
 import { carriesShield, dropWeapons, holdsWeapon, useWeapon } from './hands.js';
 import { fitsMultiattack, readMultiattack } from './multiattack.js';
 import { bringFamiliars } from './familiars.js';
-import { addHoly, castBefore, floodOf, lightsOf, offerHoly } from './holy.js';
+import { addHoly, castBefore, cursesOn, floodOf, lightsOf, offerHoly } from './holy.js';
 import { withGear } from './gear.js';
 import { fightSettings } from './settings.js';
 import { addReadied, describeTrigger, readyRefusal, releasedAction } from './ready.js';
@@ -456,7 +456,8 @@ export const isDown = (state, c) => {
   return dead || hp.current === 0;
 };
 export const isDead = (state, c) => (c.character === null ? c.defeated : state.characters[c.character].state.dead);
-const isConscious = (state, c) => !isDown(state, c) && !viewOf(state, c.id).conditions.includes('unconscious');
+// One whom Banishment has sent home for good is neither dead nor in the fight any more (page 112).
+const isConscious = (state, c) => !isDown(state, c) && !(c.away && c.defeated) && !viewOf(state, c.id).conditions.includes('unconscious');
 
 // --- what is allowed ----------------------------------------------------------------------------
 
@@ -710,7 +711,8 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     options.push({ id: optionId(option), who, ...option });
     return true;
   };
-  if (isConscious(state, me)) {
+  // On the demiplane that Banishment sends it to, there is nothing to do but wait (page 112).
+  if (isConscious(state, me) && me.position) {
     const listed = listedFor(state, who);
     const { economy } = listed;
     // Haste's own action is for a few things only (page 139).
@@ -811,14 +813,14 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
       if (mechanics?.no_combat_effect) offer(undefined, { targets: [] }, {}, 'no combat effect');
       else if (mechanics?.force) {
         // Shown with its force beside each enemy it can attack at once.
-        for (const target of enemies(state.encounter.combatants.filter((x) => !isDead(state, x)).map(({ id }) => id))) {
+        for (const target of enemies(state.encounter.combatants.filter((x) => x.position && !isDead(state, x)).map(({ id }) => id))) {
           forcePoints(state, target, me.position).some((point) => offer(target, { targets: [target], area: { point } }, { ...more, area: targets.area }, undefined, effectOf(state, action)));
         }
       } else if (targets?.kind === 'area') {
         // The caster picks who sleeps, and spares its own side.
         const spared = mechanics?.save?.spares === 'chosen' ? { unaffected: state.encounter.combatants.filter(({ side }) => side === me.side).map(({ id }) => id) } : {};
         // Shown aimed at the first enemy it can reach.
-        const aims = state.encounter.combatants.filter((x) => x.side !== me.side && !isDead(state, x) && !isHiddenFrom(state, who, x.id));
+        const aims = state.encounter.combatants.filter((x) => x.side !== me.side && x.position && !isDead(state, x) && !isHiddenFrom(state, who, x.id));
         // A Cube is placed by its corner square, a Sphere by the point in its middle.
         const cube = targets.area?.shape === 'cube';
         const middle = cube ? [] : [{ x: 0.5, y: 0.5 }];
@@ -1098,7 +1100,12 @@ export function observe(state, side) {
       // Anyone can see that a blow would wake it, as after the Rogue's Knock Out or Sleep.
       wakes: encounter.effects.some(({ target, condition, ends_on: ends }) => target === c.id && condition === 'unconscious' && ends.includes('damage')),
       // Unseen isn't unknown: only someone who has hidden can't be placed (page 14).
-      at: lost ? null : squareName(c.position),
+      at: lost || !c.position ? null : squareName(c.position),
+      // Banished (page 112): it can't be reached, and may come back.
+      ...(c.position ? {} : { away: true }),
+      curses: cursesOn(state, c.id).length,
+      // Calm Emotions: it is Indifferent about everyone, as they can see (page 114).
+      ...(encounter.marks.some(({ on, modifier }) => on === c.id && modifier?.indifferent) ? { calm: true } : {}),
       down: isDown(state, c),
       dead: isDead(state, c),
       bloodied: view.bloodied,
@@ -1118,7 +1125,7 @@ export function observe(state, side) {
   const who = whoDecides(state);
   const mine = who !== null && memberOf(state, who).side === side;
   const pending = mine ? pendingOf(state) : null;
-  const onTurn = mine && !pending && !question(state) && isConscious(state, memberOf(state, who));
+  const onTurn = mine && !pending && !question(state) && isConscious(state, memberOf(state, who)) && memberOf(state, who).position !== null;
   return {
     side,
     round: encounter.round,

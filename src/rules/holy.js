@@ -404,6 +404,8 @@ export function auraOf(state, x) {
   return {
     feet: view.rules.includes('aura_expansion') ? 30 : 10,
     bonus: Math.max(1, view.modifiers.cha),
+    // What Holy Nimbus does to an enemy at the start of its turn (page 57).
+    burns: Math.max(0, view.modifiers.cha) + view.proficiency_bonus,
     nimbus: state.characters[x.character].state.active.some((name) => name.endsWith(':holy-nimbus')),
   };
 }
@@ -515,6 +517,8 @@ export function holyEffect(state, me, spell, { free, above, casting }) {
   const modifiers = m.modifiers?.filter(({ choice }) => !choice || choice === picks?.choice).map(fill);
   const calms = m.modifiers?.some(({ indifferent }) => indifferent);
   return {
+    // The one it is cast on can't fight, and can't be fought.
+    ...(m.banishes ? { conditions: [{ condition: 'gone' }] } : {}),
     ...(modifiers?.length ? { modifiers: calms ? undefined : modifiers } : {}),
     ...(calms ? { conditions: [{ condition: 'calm', ends_on_damage: true }], sparesFriends: true } : {}),
     ...(m.choose_condition ? { conditions: m.conditions.slice(0, 1) } : {}),
@@ -523,8 +527,10 @@ export function holyEffect(state, me, spell, { free, above, casting }) {
     ...(m.only_types ? { creatureTypes: m.only_types.map((x) => x.toLowerCase()) } : {}),
     // "Choose any number of creatures within range" (Beacon of Hope, page 112).
     ...(modifiers?.length && !m.targets && !m.area && !m.save && /any number of creatures/i.test(spell.description) ? { count: 20 } : {}),
-    ...(m.lifts_curses ? { removes: ['curse'] } : m.cures ? { removes: m.cures } : {}),
+    // These end all there is, so nothing has to be chosen.
+    ...(m.lifts_curses ? { removes: ['curse'], picks: {} } : m.cures ? { removes: m.cures, picks: {} } : {}),
     ...(picks ? { picks } : {}),
+    ...(modifiers?.length ? { spell: spell.name } : {}),
     ...(free ? { level: 0, limited: true } : {}),
   };
 }
@@ -538,7 +544,8 @@ export function holyPart(state, c) {
   const steed = c.rides && memberOf(state, c.rides);
   const on = state.encounter.marks.filter((x) => x.on === c.id);
   return {
-    casts: viewOf(state, c.id).spellcasting?.length > 0,
+    // The spells and features that are on it already.
+    under: on.filter(({ kind }) => kind === 'modifier').map(({ label }) => label),
     ...(aura ? { aura } : {}),
     ...(steed ? { steed: { name: steed.name, acted: steed.used.action } } : {}),
     ...(on.some(({ modifier }) => modifier?.sanctuary) ? { inSanctuary: true } : {}),

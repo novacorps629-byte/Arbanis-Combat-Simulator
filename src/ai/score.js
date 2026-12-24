@@ -71,16 +71,18 @@ export function lookAt(view, who, profile) {
     const known = x.own
       ? { ac: x.ac, max: x.max, left: x.down ? 0 : x.hp + x.temporary, power: ownPower(x) }
       : estimate(x, { round: view.round, cunning });
-    return { ...x, ...known, friend, space, near: 0 };
+    // Calm Emotions leaves it with nothing against anyone, until it is hurt (page 114).
+    const conditions = [...x.conditions, ...(x.calm ? ['calm'] : [])];
+    return { ...x, ...known, conditions, friend, space, near: 0 };
   });
   const me = creatures.find(({ id }) => id === who);
-  for (const x of creatures) if (x.space) x.near = distance(grid, me.space, x.space);
+  if (me.space) for (const x of creatures) if (x.space) x.near = distance(grid, me.space, x.space);
   const foes = creatures.filter((x) => !x.friend && x.space);
   const friends = creatures.filter((x) => x.friend);
   // Friends who died, for a spell that brings them back.
   const fallen = view.creatures.filter((x) => x.dead && x.own && x.id !== who && x.at).map((x) => {
     const space = { position: parseSquare(x.at), size: x.size, altitude: 0 };
-    return { ...x, max: x.max, left: 0, down: true, power: ownPower(x), friend: true, space, near: distance(grid, me.space, space) };
+    return { ...x, max: x.max, left: 0, down: true, power: ownPower(x), friend: true, space, near: me.space ? distance(grid, me.space, space) : 0 };
   });
   return { view, round: view.round, grid, profile, me, foes, friends, fallen, standing: foes.filter((x) => !x.down) };
 }
@@ -171,6 +173,8 @@ export function wanted(scene, x) {
     else if (x.id === word || x.id.replace(/-\d+$/, '') === word) factor += 6;
   });
   if (cunning >= 0.6 && x.concentrating) factor += 0.3;
+  // Someone who does nothing for now is best left alone while others fight on.
+  if (cunning >= 0.25 && x.calm && standing.some((y) => !y.calm)) factor *= 0.25;
   return Math.max(0.1, factor);
 }
 
@@ -179,12 +183,17 @@ const HOLDS = {
   paralyzed: 1.5, stunned: 1.2, unconscious: 1.3, petrified: 1, incapacitated: 1, restrained: 0.45,
   blinded: 0.5, frightened: 0.4, poisoned: 0.35, charmed: 0.3, prone: 0.25, grappled: 0.15, deafened: 0,
   'evil-eye': 0.35, 'heavy-limbs': 0.25, aloft: 0.6,
+  // Banishment and Calm Emotions take its turns, and Silence some of a caster's spells.
+  gone: 1, calm: 0.8, silenced: 0.6,
 };
 
-function conditionWorth(target, conditions, chance) {
+function conditionWorth(target, conditions, chance, others = 1) {
   let best = 0;
   for (const { condition, repeat_save: repeats, until, rounds, ends_on_damage: fragile } of conditions) {
     if (has(target, condition)) continue;
+    // Only those who cast mind the Silence, and there is little gain in sending the last one away.
+    if (condition === 'silenced' && !target.spells) continue;
+    if (condition === 'gone' && !others) continue;
     const lasts = until || condition === 'prone' ? 1 : repeats ? 1 + chance + chance * chance : Math.min(TURNS, rounds ?? TURNS);
     best = Math.max(best, (HOLDS[condition] ?? 0.1) * lasts * (fragile ? 0.6 : 1));
   }
@@ -212,8 +221,37 @@ function modifierWorth(target, modifiers, danger, foes = []) {
     if (m.extra_action && target.friend) sum += (0.8 / Math.max(1, target.attacksPerAction)) * worth(target) - 0.5 * target.power;
     if (m.one_attack && !target.friend) sum += (target.power >= 7 ? 0.4 : 0.1) * worth(target);
     if (m.speed_times < 1 && !target.friend) sum += 0.1 * worth(target);
+    sum += holyWorth(target, m, danger);
     if (m.ac) sum += ((target.friend ? m.ac : -m.ac) / 20) * 1.6 * danger * lasts;
   }
+  return sum;
+}
+
+/** Whether a creature has what a spell or a touch would end. */
+export const suffers = (x, id) => (id === 'curse' ? x.curses > 0 : has(x, id));
+
+/** The other things a spell of the Cleric or the Paladin changes (SRD 5.2.1 pages 107 to 175). */
+function holyWorth(target, m, danger) {
+  // Bestow Curse: a failed save a turn, and all it can do is Dodge.
+  if (!target.friend) return m.forced_dodge ? 0.5 * worth(target) : 0;
+  let sum = 0;
+  // Half of the damage, when it is the kind that keeps coming.
+  if (m.resists?.length) sum += (m.resists.includes('all') ? 0.5 : m.known ? 0.3 : 0.03) * danger;
+  if (m.reduces) sum += (m.known ? 0.15 : 0.02) * Math.min(danger, 10);
+  if (m.shares_damage) sum -= 0.35 * danger;
+  // Heroism's Temporary Hit Points come back every turn.
+  if (m.temp_hp) sum += 0.8 * Math.min(m.temp_hp, danger);
+  if (m.weapon_damage) {
+    const [count, sides] = m.weapon_damage.dice.split('d').map(Number);
+    const { bonus = 0 } = bestWeapon(target) ?? { bonus: -8 };
+    sum += ((count * (sides + 1)) / 2) * clamp(0, (8 + bonus) / 20, 0.95) * target.attacksPerAction * TURNS * 0.6;
+  }
+  const hurt = target.left <= target.max / 2;
+  // Whoever attacks loses Sanctuary, so it is for someone who should be left alone.
+  if (m.sanctuary && target.left <= target.max / 3) sum += 0.5 * danger;
+  if (m.sure_footed) sum += has(target, 'grappled', 'restrained', 'paralyzed') ? target.power : 0.02 * danger;
+  if (m.heals_most && hurt) sum += 0.12 * danger;
+  if (m.save_against) sum += 0.02 * danger;
   return sum;
 }
 
@@ -295,7 +333,7 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
     if (does.temporary > target.temporary && !target.down) sum += care * Math.max(target.power, 4) * TURNS * 0.3 * (does.temporary - target.temporary) / target.max;
     if (does.removes) {
       // The best that ends: what the condition takes from its next turns.
-      const worst = Math.max(0, ...does.removes.filter((id) => has(target, id)).map((id) => HOLDS[id] ?? 0));
+      const worst = Math.max(0, ...does.removes.filter((id) => suffers(target, id)).map((id) => (id === 'curse' ? 0.4 : HOLDS[id] ?? 0)));
       sum += care * worst * 1.5 * Math.max(target.power, 4);
     }
     if (does.revives && target.dead) sum += care * 0.9 * Math.max(target.power, 4) * TURNS;
@@ -311,8 +349,9 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
       const { damage = 0 } = bestWeapon(target) ?? {};
       sum += (priorities.kill / 3) * does.weaponBonus * (0.05 * damage + 0.6) * (damage ? target.attacksPerAction * TURNS : 0);
     }
-    const helps = (does.modifiers ?? []).filter(({ on = 'target' }) => on === 'target');
-    if (helps.length && !target.down && does.roll === 'none') {
+    // Its own Sanctuary would end with its next attack or spell, so it is for the end of a turn.
+    const helps = (does.modifiers ?? []).filter(({ on = 'target', sanctuary }) => on === 'target' && !(sanctuary && target === me && !me.used.action));
+    if (helps.length && !target.down && does.roll === 'none' && !target.under?.includes(does.spell)) {
       const guard = (target === me ? priorities.survive : priorities.protect * (0.5 + teamwork)) / 3;
       sum += guard * modifierWorth(target, helps, dangerAt(scene, target, target.space) * 1.5, scene.standing);
     }
@@ -347,7 +386,7 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
   // When two ways should both be enough, the harder hit is the safer one.
   sum += 0.01 * expected;
   const control = priorities.control / 3;
-  if (does.conditions) sum += control * conditionWorth(target, does.conditions, chance);
+  if (does.conditions) sum += control * conditionWorth(target, does.conditions, chance, scene.standing.length - 1);
   // A scratch would only wake it.
   if (target.wakes && expected > 0 && expected < left) sum -= chance * HOLDS.unconscious * target.power;
   if (does.also) {

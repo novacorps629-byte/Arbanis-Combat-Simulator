@@ -14,6 +14,7 @@ import { legalOptions, observe, whoDecides, whyNot } from '../rules/fight.js';
 import { distance, parseSquare } from '../core/grid.js';
 import { coverFrom } from '../core/sight.js';
 import { fullProfile } from './profile.js';
+import { holySteps } from './holy.js';
 import { martialSteps } from './martial.js';
 import { answerFor } from './react.js';
 import { inOrder, playForward } from './ahead.js';
@@ -54,6 +55,8 @@ export function decide(state, profiles, tactics = 'fast') {
 function takeTurn(state, scene, ahead) {
   const { me, profile } = scene;
   const end = { id: 'end-turn', who: me.id, kind: 'end-turn', cost: 'none', label: 'End the turn', action: { type: 'next_turn' } };
+  // Banished, it has nowhere to go and nobody to reach.
+  if (!me.space) return end;
   if (!scene.view.can.length && !me.speed && !me.raging) return end;
   // Every step it could take now, with what it is worth.
   const steps = [];
@@ -134,15 +137,15 @@ function takeTurn(state, scene, ahead) {
     const option = others.find(({ action }) => action.type === 'search');
     if (option) add((scene.standing.length ? 0.06 : 0.25) * worth(me) + LITTLE, option, 'to find who is hiding');
   }
-  // Misty Step: a better place without walking there, or without being struck at on the way.
-  const step = others.find(({ action, choose }) => action.type === 'cast' && choose?.to?.squares);
+  // Misty Step, or a steed's Fey Step: a better place without walking there, or without being struck at on the way.
+  const step = others.find(({ action, choose }) => ['cast', 'steed'].includes(action.type) && choose?.to?.squares);
   if (step && scene.standing.length && !runs) {
     const spots = [places[0], ...step.choose.to.squares.map((name) => ({ space: { position: parseSquare(name), size: me.size, altitude: 0 }, move: null, feet: 0 }))];
     const without = uses.filter(({ slot, entry }) => slot !== 'bonus' && !(entry.kind === 'spell' && entry.does.level > 0));
     const { plans: there } = plansFor(scene, without, spots, worthOf);
     const { plans: afoot } = plansFor(scene, without, places, worthOf);
     const [to] = there;
-    const gain = to.value - afoot[0].value - price(scene, { level: step.action.slot_level ?? 2 });
+    const gain = to.value - afoot[0].value - price(scene, step.action.type === 'steed' ? { limited: true } : { level: step.action.slot_level ?? 2 });
     if (to.place !== places[0]) add(gain, { ...step, action: { ...step.action, to: { ...to.place.space.position } } }, 'to be somewhere better at once');
   }
   // Shut in by a wall that can be broken, it breaks it.
@@ -204,7 +207,11 @@ function takeTurn(state, scene, ahead) {
       return bestFrom({ ...scene, me: mine, friends: scene.friends.map((y) => (y === me ? mine : y)) }, attacksOnly, me.space, true).main?.value ?? 0;
     };
     const top = Math.max(0, best.value, ...steps.map(({ value }) => value), ...compared.map(({ value }) => value));
-    for (const { first, value, option, why } of martialSteps(scene, { options: others, strikes, elsewhere: best.value, stay: here.stand, acted, reached: mainHere > LITTLE })) {
+    const known = { options: others, strikes, elsewhere: best.value, stay: here.stand, acted, reached: mainHere > LITTLE };
+    // For a steed's Dash and Disengage: nobody it can get to, or no way there without being struck at.
+    const wants = goal !== null && mayAct && mainBest <= LITTLE && feetWanted(scene, goal, range) > 0;
+    const unsafe = !me.disengaged && best !== here && Boolean(best.place.move?.provokes?.length);
+    for (const { first, value, option, why } of [...martialSteps(scene, known), ...holySteps(scene, { options: others, wants, unsafe })]) {
       add(first && value > LITTLE ? top + value : value, option, why);
     }
   }

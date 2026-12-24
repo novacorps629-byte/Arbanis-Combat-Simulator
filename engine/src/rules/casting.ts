@@ -494,6 +494,10 @@ export function castSpell(
         ...{ reasons, reason_messages, inspiration },
         ...(reroll ? { reroll } : {}),
       };
+      const dice = [...roll.rolls, ...(reroll ? [reroll.again] : [])];
+      const names = { attacker: caster.name, target: target.name, attack: spell.name };
+      const result = { ...names, attack_bonus: bonus, target_ac: target.armor_class, ...attack };
+      rng.note?.({ kind: "attack", by: caster.id, target: target.id, dice, result });
       const rolled =
         (hit || potent) && parts.length
           ? rollDamage(partsFor(beam === 0), { critical: critical_hit, rng })

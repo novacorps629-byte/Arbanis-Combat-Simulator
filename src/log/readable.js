@@ -1,0 +1,149 @@
+// The log as people read it, made from the events alone. Each turn is one line, in the style of
+// the Test Combat files, with every die in it:
+//
+//   ## Round 1
+//   - Bandit 2 (C4): Light Crossbow at Bandit 4, 17 + 3 = 20 against AC 12, hits, 1d8 (5) + 1 = 6
+//     piercing (Bandit 4 5/11).
+
+const ABILITIES = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
+const STATUS = {
+  dead: 'is dead',
+  down: 'drops to 0 HP',
+  stable: 'is Stable',
+  up: 'is conscious again',
+};
+const COVER = { half: 'Half Cover', three_quarters: 'Three-Quarters Cover' };
+const listing = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
+
+/** " + 3 (Scimitar)", " - 1 (dex)": what is added to a roll. */
+const added = (mods, named = true) =>
+  mods
+    .map(({ source, value, dice }) => {
+      const from = dice?.length ? `${source}, rolled ${dice.join(', ')}` : source;
+      return ` ${value < 0 ? '-' : '+'} ${Math.abs(value)}${named ? ` (${from})` : ''}`;
+    })
+    .join('');
+
+/** The d20s and what they add up to: "17 and 4 with Advantage, 17 + 3 = 20". */
+function test({ dice, mode, why, d20, mods = [], total = d20, reroll }, quiet = []) {
+  let text = '';
+  const first = reroll ? dice.slice(0, -1) : dice;
+  if (first.length > 1) {
+    const how = mode === 'advantage' ? 'Advantage' : 'Disadvantage';
+    text += `rolls ${listing(first)} with ${how}${why ? ` (${why.join('; ')})` : ''}, `;
+  } else if (why) text += `rolls one die, because Advantage and Disadvantage cancel out (${why.join('; ')}), `;
+  if (reroll) text += `${reroll.cause} makes it roll again, ${reroll.from} then ${reroll.again}, `;
+  const named = mods.some(({ source, dice: extra }) => extra || !quiet.includes(source));
+  return `${text}${d20}${added(mods, named)}${mods.length ? ` = ${total}` : ''}`;
+}
+
+/** @param {object[]} events a whole fight's events, from the first */
+export function readableLog(events) {
+  const fight = events.find(({ type }) => type === 'fight');
+  if (!fight) throw new Error('A log starts with the "fight" event, which names the creatures.');
+  const creatures = new Map(fight.creatures.map((c) => [c.id, { ...c }]));
+  const name = (id) => creatures.get(id)?.name ?? id;
+  const hpOf = (id) => `${creatures.get(id).hp}/${creatures.get(id).max}`;
+
+  const lines = [`# ${fight.setup ?? 'Fight'}`, '', `Map ${fight.map}, seed ${fight.seed}.`, '', '## Setup', ''];
+  for (const side of new Set(fight.creatures.map((c) => c.side))) {
+    const members = fight.creatures.filter((c) => c.side === side);
+    lines.push(`- ${side}: ${members.map((c) => `${c.name} (${c.at}, AC ${c.ac}, ${c.hp}/${c.max} HP)`).join(', ')}.`);
+  }
+
+  const tell = {
+    initiative: (e) => `${name(e.who)} ${test(e, ['Initiative'])}`,
+    move: (e) => {
+      creatures.get(e.who).at = e.to;
+      return `${e.cause ? `${e.cause} moves ${name(e.who)}` : 'moves'} ${e.from} to ${e.to} (${e.feet} feet)`;
+    },
+    action: (e, turn) => {
+      const at = [e.target, ...(e.targets ?? [])].filter((id) => id && id !== e.who).map(name);
+      return `${e.who === turn ? '' : `${name(e.who)}: `}${e.does}${at.length ? ` at ${listing(at)}` : ''}${e.level ? ` (level ${e.level})` : ''}`;
+    },
+    attack: (e, turn) => {
+      const cover = e.cover ? ` with ${COVER[e.cover.degree]}${e.cover.by ? ` from ${e.cover.by}` : ''}` : '';
+      const result = e.critical ? 'Critical Hit' : e.hit ? 'hits' : e.automaticMiss ? 'natural 1, misses' : 'misses';
+      const who = e.who === turn ? '' : `${name(e.who)}: `;
+      return `${who}${e.with} at ${name(e.target)}, ${test(e, [e.with])} against AC ${e.ac}${cover}, ${result}`;
+    },
+    damage: (e) => {
+      const parts = e.parts.map(({ type, formula, dice, mods, total, because }) => {
+        const rolled = dice.length ? `${doubled(formula, e.critical)} (${dice.join(', ')})${added(mods, false)} = ` : '';
+        return `${rolled}${total} ${type}${because ? ` because ${because}` : ''}`;
+      });
+      return `${parts.join(' plus ')}${parts.length > 1 ? `, ${e.total} damage` : ' damage'}`;
+    },
+    hp: (e) => {
+      const c = creatures.get(e.who);
+      c.hp = e.to;
+      const notes = [];
+      for (const part of e.parts ?? []) {
+        if (part.because) notes.push(`${part.because} makes ${part.amount} ${part.type ?? ''} into ${part.taken}`.replace('  ', ' '));
+      }
+      if (e.temporary) notes.push(`${e.temporary} from Temporary HP`);
+      const healed = e.change === 'healing' ? ` heals ${e.to - e.from},` : '';
+      return `(${[...notes, `${c.name}${healed} ${hpOf(e.who)}`].join('; ')})`;
+    },
+    'temporary-hp': (e) => `${name(e.who)} has ${e.to} Temporary HP`,
+    save: (e) => {
+      const about = `${name(e.who)} ${ABILITIES[e.ability]} save${e.cause ? ` for ${e.cause}` : ''}`;
+      const result = e.success ? 'succeeds' : 'fails';
+      if (!e.dice.length) return `${about} ${result} automatically (${e.automatic})`;
+      return `${about}, ${test(e, [`${e.ability} save`])} against DC ${e.dc}, ${result}${e.legendaryResistance ? ' with Legendary Resistance' : ''}`;
+    },
+    check: (e) => {
+      const what = e.skill ? `${ABILITIES[e.ability]} (${e.skill})` : ABILITIES[e.ability];
+      const against = e.dc === undefined ? '' : ` against DC ${e.dc}, ${e.success ? 'succeeds' : 'fails'}`;
+      return `${name(e.who)} ${what} check, ${test(e, [e.skill, `${e.ability} check`])}${against}`;
+    },
+    'death-save': (e) => {
+      const result = e.d20 === 20 ? 'natural 20' : e.d20 === 1 ? 'natural 1, two failures' : e.success ? 'success' : 'failure';
+      return `Death Saving Throw, ${listing(e.dice)}, ${result}`;
+    },
+    recharge: (e) => `${e.ability} recharge, rolls ${e.total}`,
+    roll: (e) => `${e.cause}, rolls ${listing(e.dice)}, ${e.total}`,
+    condition: (e) => `${name(e.who)} ${e.gained ? 'is now' : 'is no longer'} ${e.condition}`,
+    status: (e) => `${name(e.who)} ${STATUS[e.status]}`,
+    concentration: (e) => `${name(e.who)} ${e.on ? `concentrates on ${e.on}` : `stops concentrating on ${e.ended}`}`,
+    choice: (e) => `${name(e.who)} has a choice: ${e.question}`,
+    answer: (e) => `${name(e.who)} says ${e.use ? 'yes' : 'no'}`,
+    'zone-added': (e) => `${e.label} appears`,
+    'zone-ended': () => 'an area ends',
+    'unexplained-dice': (e) => `also rolled ${listing(e.dice)}, and the engine didn't say why`,
+  };
+
+  const starts = events.filter(({ type }) => type === 'initiative');
+  if (starts.length) lines.push(`- Initiative: ${starts.map((e) => tell.initiative(e)).join('; ')}.`);
+  const order = events.find(({ type }) => type === 'order');
+  if (order) lines.push(`- Order: ${order.order.map(name).join(', ')}.`);
+
+  let round = 0;
+  let turn = null;
+  let told = [];
+  const finish = () => {
+    if (turn) lines.push(`- ${turn.name} (${turn.at}): ${told.length ? told.join('; ').replaceAll('; (', ' (') : 'nothing'}.`);
+    told = [];
+    turn = null;
+  };
+  for (const event of events) {
+    if (event.type === 'turn') {
+      finish();
+      if (event.round !== round) {
+        round = event.round;
+        lines.push('', `## Round ${round}`, '');
+      }
+      turn = { ...creatures.get(event.who) };
+    } else if (event.type === 'end') {
+      finish();
+      const rounds = `${event.rounds} round${event.rounds === 1 ? '' : 's'}`;
+      lines.push('', '## Result', '', event.winner ? `${event.winner} wins after ${rounds}.` : `A draw after ${rounds}.`);
+      for (const c of creatures.values()) lines.push(`- ${c.name}: ${c.hp}/${c.max} HP.`);
+    } else if (turn && tell[event.type]) told.push(tell[event.type](event, event.turn));
+  }
+  finish();
+  return `${lines.join('\n')}\n`;
+}
+
+/** A Critical Hit's dice: "1d8" was rolled as "2d8" (page 16). */
+const doubled = (formula, critical) => (critical ? formula.replace(/^\d+/, (n) => 2 * n) : formula);

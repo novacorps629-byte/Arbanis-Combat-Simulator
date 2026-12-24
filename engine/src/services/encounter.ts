@@ -85,7 +85,14 @@ import {
   type SaveActionLine,
   type SaveResult,
 } from "../rules/combatant";
-import { formatDamage, type RolledDamage, rollDamage, takeDamage } from "../rules/damage";
+import {
+  adjustDamage,
+  type DamageInstance,
+  formatDamage,
+  type RolledDamage,
+  rollDamage,
+  takeDamage,
+} from "../rules/damage";
 import { parseDiceExpression, roll } from "../rules/dice";
 import {
   type CallerGrid,
@@ -107,7 +114,7 @@ import {
   type Terrain,
 } from "../rules/grid";
 import { message, plainMessage, ruleReason, texts, toMessage } from "../rules/messages";
-import { mathRng, type Rng } from "../rules/rng";
+import { mathRng, passNotes, type Rng } from "../rules/rng";
 import type { AttackLine } from "../rules/sheet";
 import { type SummonVars, summonLimit, summonMonster } from "../rules/summons";
 import { TemplateError } from "../rules/templates";
@@ -129,7 +136,13 @@ import {
   summonEnding,
   sweepOutcome,
 } from "./lifetimes";
-import { applyAction, combatantFromCharacter, computePlaySheet, PlayError } from "./play";
+import {
+  applyAction,
+  combatantFromCharacter,
+  computePlaySheet,
+  PlayError,
+  playedSize,
+} from "./play";
 import { refusalCode } from "./refusals";
 import { afterCast, castTurnRefusals, dazeRefusal, planMetamagic, turnUses } from "./spell-turn";
 
@@ -387,6 +400,7 @@ export function applyEncounterAction(
         drawn.push(value);
         return value;
       },
+      ...passNotes(base),
     },
   };
   let r: Omit<EncounterResult, "events" | "rolls">;
@@ -441,6 +455,7 @@ function attempt(
       recorded.push(value);
       return value;
     },
+    ...passNotes(base),
   };
   const overridden: Message[] = [];
   try {
@@ -659,6 +674,8 @@ function run(
       }
       let dc: number | null = null;
       let dealt = 0;
+      const before = encounterCombatant(e, c.id, ctx);
+      let survives = false;
       if (a.type === "damage") {
         const t = encounterCombatant(e, c.id, ctx);
         const instances = a.instances ?? [{ amount: a.amount ?? 0, type: a.damage_type ?? null }];
@@ -666,10 +683,13 @@ function run(
         const taken = takeDamage(vitals, instances, t.defenses, { critical: a.critical });
         dc = taken.concentration_dc;
         dealt = taken.dealt;
+        if (c.monster !== null && t.hp > 0 && taken.hp === 0) {
+          survives = fortitude(c, t, instances, dealt, a.critical ?? false);
+        }
       }
       if (c.monster !== null) {
         const alive = !c.defeated;
-        notes.push(...monsterEffect(ctx, c, a));
+        notes.push(...monsterEffect(ctx, c, a, survives));
         if (alive && c.defeated) deathBurst(c);
       } else {
         const relentless = a.type === "damage" ? relentlessRage(c, a) : null;
@@ -695,6 +715,11 @@ function run(
           if (t?.rounds) c.toggle_rounds[a.key] = t.rounds;
         }
       }
+      if (a.type === "damage") noteTaken(c, before, a);
+      if (a.type === "heal" && encounterCombatant(e, c.id, ctx).hp !== before.hp) {
+        const to = encounterCombatant(e, c.id, ctx).hp;
+        rng.note?.({ kind: "healed", target: c.id, dice: [], from: before.hp, to });
+      }
       // "This effect ends early on the creature if it takes any damage" (Turn Undead).
       if (dealt > 0) {
         for (const effect of e.effects.filter(
@@ -712,6 +737,7 @@ function run(
           rng,
           decide,
           mode,
+          why: "Concentration",
         });
         spendLegendaryResistance(c, save);
         const outcome = saveText(save);
@@ -724,6 +750,63 @@ function run(
         }
       }
     }
+  };
+  /** What a damage action did to `c`, for `Rng.note`. */
+  const noteTaken = (
+    c: EncounterCombatant,
+    before: Combatant,
+    a: Extract<PlayAction, { type: "damage" }>,
+  ): void => {
+    if (!rng.note) return;
+    const after = encounterCombatant(e, c.id, ctx);
+    const instances = a.instances ?? [{ amount: a.amount ?? 0, type: a.damage_type ?? null }];
+    const absorbs = c.monster !== null && monsterDef(ctx, c).traits.find((t) => t.absorbs)?.absorbs;
+    const parts = instances.map((d) => ({
+      type: d.type ?? null,
+      amount: d.amount,
+      taken: absorbs && d.type === absorbs ? 0 : adjustDamage(d, before.defenses).amount,
+    }));
+    rng.note({
+      kind: "taken",
+      target: c.id,
+      dice: [],
+      critical: a.critical ?? false,
+      parts,
+      absorbed: Math.max(0, before.temp_hp - after.temp_hp),
+      from: before.hp,
+      to: after.hp,
+    });
+  };
+  /**
+   * Undead Fortitude (SRD Zombie): "If damage reduces the zombie to 0 Hit Points, it makes a
+   * Constitution saving throw (DC 5 plus the damage taken) unless the damage is Radiant or from a
+   * Critical Hit. On a successful save, the zombie drops to 1 Hit Point instead."
+   */
+  const fortitude = (
+    c: EncounterCombatant,
+    view: Combatant,
+    instances: readonly DamageInstance[],
+    dealt: number,
+    critical: boolean,
+  ): boolean => {
+    const trait = monsterDef(ctx, c).traits.find((t) => t.fortitude);
+    const rule = trait?.fortitude;
+    if (!trait || !rule || critical) return false;
+    const stopped = instances.some(
+      (d) => rule.stopped_by.includes(d.type as never) && adjustDamage(d, view.defenses).amount > 0,
+    );
+    if (stopped) return false;
+    const save = rollSavingThrow(view, "con", rule.dc + dealt, { rng, decide, why: trait.name });
+    spendLegendaryResistance(c, save);
+    notes.push(
+      message("trait.fortitude", {
+        name: c.name,
+        trait: trait.name,
+        success: save.success,
+        save: saveText(save),
+      }),
+    );
+    return save.success;
   };
   /**
    * Relentless Rage (SRD): damage that would drop a raging Barbarian to 0 Hit Points without
@@ -1143,6 +1226,7 @@ function run(
       const save = rollSavingThrow(encounterCombatant(e, c.id, ctx), again.ability, again.dc, {
         rng,
         decide,
+        why: effect.label,
       });
       spendLegendaryResistance(c, save);
       notes.push(
@@ -1256,6 +1340,7 @@ function run(
           /^(\d)/.exec(all.find((a) => a.name === name)?.recharge ?? "")?.[1] ?? 7,
         );
         const d6 = rng.int(1, 6);
+        rng.note?.({ kind: "recharge", by: c.id, dice: [d6], total: d6, why: name });
         if (d6 >= min) {
           c.expended = c.expended.filter((x) => x !== name);
           notes.push(message("recharge.yes", { name: c.name, action: name, roll: d6 }));
@@ -1481,6 +1566,8 @@ function run(
     if (!found || found.degree === "none") return undefined;
     const cover = found.degree;
     if (relevant && cover !== "total") {
+      const by = found.by ?? null;
+      rng.note?.({ kind: "cover", target: t.id, dice: [], degree: cover, by });
       notes.push(
         message("cover.has", { name: t.name, cover, by: found.by ?? message("cover.obstacle") }),
       );
@@ -3084,8 +3171,19 @@ function run(
           if (surprised.has(c.id)) {
             reasons.push(modeReason("disadvantage", message("reason.surprised")));
           }
-          d20 = rollD20({ mode: resolveMode("normal", reasons).mode, rng }).d20;
+          const resolved = resolveMode("normal", reasons);
+          const rolled = rollD20({ mode: resolved.mode, rng });
+          d20 = rolled.d20;
           if (key !== null) groupRolls.set(key, d20);
+          rng.note?.({
+            kind: "initiative",
+            by: c.id,
+            dice: rolled.rolls,
+            bonus,
+            total: d20 + bonus,
+            mode: resolved.mode,
+            reasons: resolved.reasons,
+          });
         }
         c.initiative = d20 + bonus;
         notes.push(
@@ -3146,6 +3244,7 @@ function run(
       if (ending) endTurn(ending);
       const next = skipToActive(e, ctx, notes, true);
       notes.push(message("turn.starts", { round: e.round, name: next.name }));
+      rng.note?.({ kind: "turn", by: next.id, dice: [] });
       startTurn(next);
       break;
     }
@@ -4812,7 +4911,13 @@ function skipToActive(
 }
 
 /** A play action applied to a monster in the encounter. */
-function monsterEffect(ctx: EncounterContext, c: EncounterCombatant, a: PlayAction): Message[] {
+function monsterEffect(
+  ctx: EncounterContext,
+  c: EncounterCombatant,
+  a: PlayAction,
+  /** Undead Fortitude's save succeeded: 1 Hit Point instead of 0. */
+  survives = false,
+): Message[] {
   const def = monsterDef(ctx, c);
   const hp = c.hp ?? def.hit_points;
   switch (a.type) {
@@ -4836,7 +4941,7 @@ function monsterEffect(ctx: EncounterContext, c: EncounterCombatant, a: PlayActi
         },
         { critical: a.critical },
       );
-      c.hp = result.hp;
+      c.hp = survives ? 1 : result.hp;
       c.temp_hp = result.temp;
       // Massive Damage and Death Saving Throws are for characters: a monster just dies at 0 HP.
       const notes = result.messages.filter(
@@ -4851,6 +4956,7 @@ function monsterEffect(ctx: EncounterContext, c: EncounterCombatant, a: PlayActi
       ) {
         c.regeneration_blocked = true;
       }
+      if (survives) return notes;
       if (result.hp === 0 && regen) {
         // Regeneration: "dies only if it starts its turn with 0 Hit Points and doesn't regenerate".
         if (!c.conditions.includes("unconscious")) c.conditions.push("unconscious");
@@ -5147,7 +5253,7 @@ export function spaceOf(ctx: EncounterContext, c: EncounterCombatant): number {
 function sizeOf(ctx: EncounterContext, c: EncounterCombatant): string | null | undefined {
   return c.monster !== null
     ? monsterDef(ctx, c).size.split(" ")[0]?.toLowerCase()
-    : computePlaySheet(characterRef(ctx, c).build, characterRef(ctx, c).state, ctx.catalog).size;
+    : playedSize(characterRef(ctx, c).build, characterRef(ctx, c).state, ctx.catalog);
 }
 
 const SIZES = ["tiny", "small", "medium", "large", "huge", "gargantuan"];

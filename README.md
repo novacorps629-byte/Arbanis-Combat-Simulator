@@ -1,6 +1,6 @@
 # Arbanis Combat Simulator
 
-Runs Dungeons & Dragons fights on a grid under the 2024 rules (SRD 5.2.1). It is being built in pieces and can't run your fights yet. So far it has the project layout, the seeded dice, the rules engine it is built on, the creatures and maps for the first fights with a command that checks them, and the grid: walls, doors, height, light and smoke.
+Runs Dungeons & Dragons fights on a grid under the 2024 rules (SRD 5.2.1). It is being built in pieces and can't run your fights yet. So far it has the project layout, the seeded dice, the rules engine it is built on, the creatures and maps for the first fights with a command that checks them, the grid (walls, doors, height, light and smoke), and turns, attacks and damage with a log that explains every roll.
 
 ## Install
 
@@ -22,9 +22,10 @@ node bin/sim.js --help
 node bin/sim.js check
 npm test
 npm run test:content
+npm run test:rules
 ```
 
-`node bin/sim.js check` checks every content file and says what is wrong in plain words. `npm test` runs the tests that don't need the rules engine, and `npm run test:content` runs the ones for the content, which do. All of them run on Windows and Linux for each pull request.
+`node bin/sim.js check` checks every content file and says what is wrong in plain words. `npm test` runs the tests that don't need the rules engine, `npm run test:content` runs the ones for the content and `npm run test:rules` the ones for the rules and the log, which do. All of them run on Windows and Linux for each pull request.
 
 ## Content
 
@@ -32,6 +33,22 @@ npm run test:content
 - `content/arbanis` is Allen's material, in the engine's formats ([engine/docs/CONTENT.md](engine/docs/CONTENT.md)), written as JSON with one file per entry: `monsters/goblin.json`, `spells/...`, `characters/...`. The file has the same name as the `id` inside it.
 - `content/maps`, `setups` and `profiles` hold maps, saved fights and tactics profiles, in the Build Plan's formats. `src/run/formats.js` has the exact rules.
 - The version in each `pack.json` is the rules version of everything in that folder. Raise it whenever a number or a wording changes.
+
+## The rules layer
+
+`src/rules/fight.js` is the only part that calls the rules engine. Everything else uses its five functions:
+
+| Function | What it gives |
+| --- | --- |
+| `createFight(setup, content, seed)` | The starting state, with the first events of the log in `opening` |
+| `legalOptions(state)` | What the creature whose decision it is can do now. Each option can be taken as it stands |
+| `applyOption(state, option)` | `{ state, events }`: the new state, and what happened |
+| `isOver(state)` | Whether the fight has ended, and who won |
+| `observe(state, side)` | Only what that side could know |
+
+A state is plain JSON and never changes. After reading one from a file, give it to `restoreFight(saved, content)`. `whyNot(state, option)` says why something can't be done. The settings, with the rulings they come from, are in `src/rules/settings.js`.
+
+`src/log/events.js` turns what the engine says into events, and `readableLog(events)` in `src/log/readable.js` turns a fight's events into the log people read. If a die were ever rolled without a reason, the log would show it as `unexplained-dice`.
 
 ## The engine trial
 

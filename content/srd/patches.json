@@ -10,5 +10,113 @@
     "op": "set",
     "path": "traits.0.attack_advantage",
     "value": "bloodied"
+  },
+  {
+    "target": "monsters/goblin-warrior",
+    "op": "set",
+    "path": "actions.0.attack.damage",
+    "value": [
+      {
+        "average": 5,
+        "dice": "1d6",
+        "bonus": 2,
+        "type": "slashing"
+      },
+      {
+        "average": 2,
+        "dice": "1d4",
+        "bonus": 0,
+        "type": "slashing",
+        "when": "advantage"
+      }
+    ]
+  },
+  {
+    "target": "monsters/goblin-warrior",
+    "op": "set",
+    "path": "actions.1.attack.damage",
+    "value": [
+      {
+        "average": 5,
+        "dice": "1d6",
+        "bonus": 2,
+        "type": "piercing"
+      },
+      {
+        "average": 2,
+        "dice": "1d4",
+        "bonus": 0,
+        "type": "piercing",
+        "when": "advantage"
+      }
+    ]
+  },
+  {
+    "target": "monsters/goblin-boss",
+    "op": "set",
+    "path": "actions.1.attack.damage",
+    "value": [
+      {
+        "average": 5,
+        "dice": "1d6",
+        "bonus": 2,
+        "type": "slashing"
+      },
+      {
+        "average": 2,
+        "dice": "1d4",
+        "bonus": 0,
+        "type": "slashing",
+        "when": "advantage"
+      }
+    ]
+  },
+  {
+    "target": "monsters/goblin-boss",
+    "op": "set",
+    "path": "actions.2.attack.damage",
+    "value": [
+      {
+        "average": 5,
+        "dice": "1d6",
+        "bonus": 2,
+        "type": "piercing"
+      },
+      {
+        "average": 2,
+        "dice": "1d4",
+        "bonus": 0,
+        "type": "piercing",
+        "when": "advantage"
+      }
+    ]
+  },
+  {
+    "target": "monsters/berserker",
+    "op": "set",
+    "path": "traits.0.save_advantage",
+    "value": "bloodied"
+  },
+  {
+    "target": "monsters/zombie",
+    "op": "set",
+    "path": "traits.0.fortitude",
+    "value": {
+      "dc": 5,
+      "stopped_by": [
+        "radiant"
+      ]
+    }
+  },
+  {
+    "target": "monsters/ogre-zombie",
+    "op": "set",
+    "path": "traits.0.fortitude",
+    "value": {
+      "dc": 5,
+      "stopped_by": [
+        "radiant"
+      ]
+    }
   }
 ]

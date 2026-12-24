@@ -16,7 +16,15 @@ export const ReachableSchema = z
     /** Feet of movement left this turn. */
     movement: z.int().min(0),
     /** Squares it can end on (top-left square of its space), cheapest cost first. */
-    squares: z.array(z.object({ x: z.int(), y: z.int(), cost: z.int().min(0) })),
+    squares: z.array(
+      z.object({
+        x: z.int(),
+        y: z.int(),
+        cost: z.int().min(0),
+        /** The squares of the cheapest way there, this one last (a `move`'s `path`). */
+        path: z.array(square),
+      }),
+    ),
   })
   .meta({ id: "Reachable" });
 export type Reachable = z.infer<typeof ReachableSchema>;

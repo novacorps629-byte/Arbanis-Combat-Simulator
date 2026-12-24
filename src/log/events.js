@@ -1,0 +1,333 @@
+// Turns what the engine says about one action into events for the log.
+//
+// The engine gives two things: notes on every roll as it was made, and what changed between
+// before and after (HP, positions, conditions). An event has a type and details here; the fight
+// adds its number, the round and whose turn it is.
+
+import { squareName } from '../core/grid.js';
+
+const COVER_AC = { half: 2, three_quarters: 5 };
+const UNARMED = { grapple: 'Grapple', prone: 'Shove (Prone)', push: 'Shove (push)' };
+
+/** "hit" and the like: only the settings that have a value, so events stay short. */
+const compact = (event) => {
+  for (const key in event) if (event[key] === undefined || event[key] === null) delete event[key];
+  return event;
+};
+const mod = (source, value) => ({ source, value });
+const sum = (mods) => mods.reduce((total, { value }) => total + value, 0);
+
+/**
+ * The parts of a creature's bonus to a roll, each with its source. A stat block gives only the
+ * whole number; a character's is taken apart into its ability, its Proficiency Bonus and the rest.
+ */
+function bonusParts(view, bonus, { source, ability, block }) {
+  if (view.isMonster || !ability) return bonus ? [mod(source, bonus)] : [];
+  const parts = [mod(ability, view.modifiers[ability])];
+  let left = bonus - view.modifiers[ability];
+  if (left >= view.proficiency_bonus && !block) {
+    parts.push(mod('proficiency', view.proficiency_bonus));
+    left -= view.proficiency_bonus;
+  }
+  if (left) parts.push(mod('features, gear and conditions', left));
+  return parts.filter(({ value }) => value !== 0);
+}
+
+/**
+ * @param {object} about
+ * @param {object} about.action the engine's action
+ * @param {object[]} about.notes the engine's notes on rolls, in order
+ * @param {object[]} about.changes the engine's own events
+ * @param {number[]} about.dice every die the action rolled
+ * @param {(id: string) => object} about.view a creature before the action: name, modifiers, max_hp...
+ * @param {(kind: string, id: string) => string} about.nameOf the name of a spell, feature or condition
+ * @param {string|null} about.ending whose turn it was before the action
+ * @returns {object[]} events in the order they happened
+ */
+export function describeAction({ action, notes, changes, dice, view, nameOf, ending }) {
+  const events = [];
+  const add = (event) => events.push(compact(event));
+  const actor = action.id;
+  let cause = causeOf(action, nameOf);
+
+  const opening = openingEvent(action, changes, nameOf);
+  if (opening) add(opening);
+
+  // Extra dice and cover are noted before the roll they change, so they wait here for it.
+  let extra = [];
+  let cover = null;
+  const takeExtra = () => {
+    const mods = extra;
+    extra = [];
+    return mods;
+  };
+  const flush = () => {
+    for (const { source, value, dice: rolled, who } of takeExtra()) {
+      add({ type: 'roll', who, cause: source, dice: rolled, total: value });
+    }
+  };
+  /** The mods of a roll. Whatever the known ones don't explain is shown as such, never hidden. */
+  const settle = (mods, d20, total) => {
+    const all = [...mods, ...takeExtra()];
+    const left = total - d20 - sum(all);
+    if (left) all.push(mod('other effects', left));
+    return all;
+  };
+
+  const write = {
+    attack({ by, target, dice: rolled, result }) {
+      const line = view(by).attacks.find(({ name }) => name === result.attack);
+      const bonus = bonusParts(view(by), result.attack_bonus, { source: result.attack, ability: line?.ability });
+      const seen = cover?.target === target ? cover : null;
+      cover = null;
+      cause = result.attack;
+      add({
+        type: 'attack',
+        who: by,
+        target,
+        with: result.attack,
+        dice: rolled,
+        mode: result.roll.mode === 'normal' ? undefined : result.roll.mode,
+        why: result.reasons.length ? result.reasons : undefined,
+        reroll: result.reroll && {
+          cause: result.reroll.feature,
+          from: result.reroll.from,
+          again: result.reroll.again,
+        },
+        d20: result.roll.d20,
+        mods: settle(bonus, result.roll.d20, result.total),
+        total: result.total,
+        ac: result.target_ac,
+        cover: seen && { degree: seen.degree, by: seen.by ?? undefined, ac: COVER_AC[seen.degree] },
+        hit: result.hit,
+        critical: result.critical_hit || undefined,
+        automaticMiss: result.critical_miss || undefined,
+      });
+    },
+    damage({ rolled }) {
+      add({
+        type: 'damage',
+        who: actor,
+        cause,
+        critical: rolled.critical || undefined,
+        parts: rolled.parts.map((part) =>
+          compact({
+            type: part.type,
+            formula: part.dice,
+            dice: part.rolls,
+            mods: part.bonus ? [mod(cause, part.bonus)] : [],
+            total: part.total,
+            because: part.when === 'advantage' ? 'the attack had Advantage' : undefined,
+          }),
+        ),
+        total: rolled.total,
+      });
+    },
+    save({ by, dice: rolled, result, why }) {
+      const bonus = bonusParts(view(by), result.bonus, {
+        source: `${result.ability} save`,
+        ability: result.ability,
+      });
+      add({
+        type: 'save',
+        who: by,
+        ability: result.ability,
+        dice: rolled,
+        mode: result.roll.mode === 'normal' ? undefined : result.roll.mode,
+        why: result.reasons.length ? result.reasons : undefined,
+        d20: rolled.length ? result.roll.d20 : undefined,
+        mods: rolled.length ? settle(bonus, result.roll.d20, result.total) : [],
+        total: rolled.length ? result.total : undefined,
+        dc: result.dc,
+        success: result.success,
+        automatic: result.automatic_failure ?? result.automatic_success ?? undefined,
+        legendaryResistance: result.legendary_resistance || undefined,
+        cause: why ?? cause,
+      });
+    },
+    check({ by, dice: rolled, result }) {
+      const source = result.skill ?? `${result.ability} check`;
+      add({
+        type: 'check',
+        who: by,
+        ability: result.ability,
+        skill: result.skill,
+        dice: rolled,
+        mode: result.roll.mode === 'normal' ? undefined : result.roll.mode,
+        why: result.reasons.length ? result.reasons : undefined,
+        d20: result.roll.d20,
+        mods: settle(bonusParts(view(by), result.bonus, { source, ability: result.ability }), result.roll.d20, result.total),
+        total: result.total,
+        dc: result.dc,
+        success: result.success,
+        cause,
+      });
+    },
+    initiative({ by, dice: rolled, bonus, total, mode, reasons }) {
+      add({
+        type: 'initiative',
+        who: by,
+        dice: rolled,
+        mode: mode === 'normal' ? undefined : mode,
+        why: reasons.length ? reasons : undefined,
+        d20: total - bonus,
+        mods: bonus ? [mod('Initiative', bonus)] : [],
+        total,
+      });
+    },
+    death_save({ by, dice: rolled, total }, next) {
+      add({ type: 'death-save', who: by ?? next, dice: rolled, d20: total, success: total >= 10 });
+    },
+    recharge: ({ by, dice: rolled, total, why }) =>
+      add({ type: 'recharge', who: by, ability: why, dice: rolled, total }),
+    bonus_die: ({ by, dice: rolled, total, why }) =>
+      extra.push({ source: why, value: total, dice: rolled, who: by }),
+    hit_die: ({ dice: rolled, total, why }) => add({ type: 'roll', who: actor, cause: why, dice: rolled, total }),
+    item: ({ dice: rolled, total, why }) => add({ type: 'roll', who: actor, cause: why, dice: rolled, total }),
+    cover: (note) => {
+      cover = note;
+    },
+    taken: ({ target, parts, absorbed, critical, from, to }) =>
+      add({
+        type: 'hp',
+        who: target,
+        change: 'damage',
+        parts: parts.map(({ type, amount, taken }) =>
+          compact({ type, amount, taken, because: taken === amount ? undefined : defenseFor(amount, taken) }),
+        ),
+        temporary: absorbed || undefined,
+        critical: critical || undefined,
+        from,
+        to,
+        max: view(target).max_hp,
+        cause,
+      }),
+    healed: ({ target, from, to }) =>
+      add({ type: 'hp', who: target, change: 'healing', from, to, max: view(target).max_hp, cause }),
+    turn({ by }) {
+      // What ended with the last turn is told before the next one starts.
+      for (const change of changes) if (endsWithTurn(change, ending)) writeChange(change, add, nameOf, changes);
+      const { round } = changes.find(({ type }) => type === 'turn') ?? {};
+      add({ type: 'turn', who: by, starts: round });
+    },
+  };
+  const started = notes.find(({ kind }) => kind === 'turn')?.by;
+  for (const note of notes) {
+    if (!['bonus_die', 'attack', 'save', 'check'].includes(note.kind)) flush();
+    write[note.kind](note, started ?? actor);
+  }
+  flush();
+
+  // What changed and hasn't been told yet.
+  for (const change of changes) {
+    if (started && endsWithTurn(change, ending)) continue;
+    if (change.type === 'hp') {
+      const told = events.filter(({ type, who }) => type === 'hp' && who === change.id).at(-1);
+      if (told?.to !== change.to || (!told && change.temp_from !== change.temp_to)) {
+        add({ type: 'hp', who: change.id, from: change.from, to: change.to, max: view(change.id).max_hp, cause });
+      }
+      if (change.temp_to > change.temp_from) {
+        add({ type: 'temporary-hp', who: change.id, from: change.temp_from, to: change.temp_to, cause });
+      }
+      continue;
+    }
+    writeChange(change, add, nameOf, changes, cause);
+  }
+
+  const unexplained = without(dice, notes.flatMap((note) => note.dice));
+  if (unexplained.length) add({ type: 'unexplained-dice', who: actor, dice: unexplained, cause });
+  return events;
+}
+
+const defenseFor = (amount, taken) =>
+  taken === 0 ? 'Immunity' : taken > amount ? 'Vulnerability' : 'Resistance';
+
+const endsWithTurn = (change, ending) =>
+  (change.type === 'condition_removed' && change.id === ending) ||
+  (change.type === 'effect_ended' && change.target === ending);
+
+function without(dice, told) {
+  const left = [...told];
+  return dice.filter((die) => {
+    const at = left.indexOf(die);
+    if (at < 0) return true;
+    left.splice(at, 1);
+    return false;
+  });
+}
+
+/** What to call the thing that caused an action's rolls. */
+function causeOf(action, nameOf) {
+  switch (action.type) {
+    case 'attack': return action.attack;
+    case 'cast': return nameOf('spell', action.spell);
+    case 'feature': return nameOf('feature', action.feature);
+    case 'save_action': return action.ability;
+    case 'legendary': return action.action;
+    case 'unarmed': return UNARMED[action.shove ?? action.option];
+    case 'next_turn': return undefined;
+    default: return action.type[0].toUpperCase() + action.type.slice(1);
+  }
+}
+
+/** What the creature chose, when the rolls that follow don't already say it. */
+function openingEvent(action, changes, nameOf) {
+  const { type, id: who } = action;
+  if (type === 'move') {
+    const moved = changes.find((change) => change.type === 'moved' && change.id === who);
+    if (!moved) return null;
+    return {
+      type: 'move',
+      who,
+      from: squareName(moved.from),
+      to: squareName(moved.to),
+      path: action.path?.map(squareName),
+      feet: moved.feet,
+    };
+  }
+  if (['attack', 'next_turn', 'roll_initiative', 'start'].includes(type)) return null;
+  return {
+    type: 'action',
+    who,
+    does: causeOf(action, nameOf),
+    target: action.target,
+    targets: action.targets?.length ? action.targets : undefined,
+    level: action.slot_level,
+  };
+}
+
+/** One of the engine's own events, when no note has told it already. */
+function writeChange(change, add, nameOf, changes, cause) {
+  const condition = change.condition && nameOf('condition', change.condition);
+  switch (change.type) {
+    case 'condition_added': {
+      const effect = changes.find(
+        (x) => x.type === 'effect_added' && x.target === change.id && x.condition === change.condition,
+      );
+      add({ type: 'condition', who: change.id, condition, gained: true, cause: effect?.label ?? cause });
+      break;
+    }
+    case 'condition_removed':
+      add({ type: 'condition', who: change.id, condition, gained: false });
+      break;
+    case 'status':
+      add({ type: 'status', who: change.id, status: change.status === 'defeated' ? 'dead' : change.status, cause });
+      break;
+    case 'concentration':
+      add({ type: 'concentration', who: change.id, on: change.spell, ended: change.previous });
+      break;
+    case 'resource':
+      add({ type: 'resource', who: change.id, resource: change.resource, from: change.spent_from, to: change.spent_to });
+      break;
+    case 'zone_added':
+    case 'zone_ended':
+    case 'zone_moved':
+      add({ type: change.type.replace('_', '-'), zone: change.zone, label: change.label });
+      break;
+    case 'moved':
+      // The mover's own move is told already; this is someone being moved.
+      if (cause !== 'Move') add({ type: 'move', who: change.id, from: squareName(change.from), to: squareName(change.to), feet: change.feet, cause });
+      break;
+    default:
+  }
+}

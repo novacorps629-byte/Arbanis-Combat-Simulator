@@ -1505,6 +1505,8 @@ const MonsterDamageSchema = z.strictObject({
   dice: Dice.nullable().default(null),
   bonus: z.int().default(0),
   type: z.enum(DAMAGE_TYPES),
+  /** Only "if the attack roll had Advantage" (the goblins' extra 1d4). */
+  when: z.enum(["advantage"]).optional(),
 });
 export type MonsterDamage = z.infer<typeof MonsterDamageSchema>;
 
@@ -1592,8 +1594,17 @@ export const MonsterActionSchema = z.strictObject({
     })
     .nullable()
     .default(null),
-  /** Advantage on saving throws against spells ("and other magical effects": Magic Resistance). */
-  save_advantage: z.enum(["magic"]).nullable().default(null),
+  /**
+   * Advantage on saving throws against spells ("and other magical effects": Magic Resistance), or
+   * on all of them while it's Bloodied (Bloodied Frenzy).
+   */
+  save_advantage: z.enum(["magic", "bloodied"]).nullable().default(null),
+  /**
+   * Damage that would reduce it to 0 Hit Points allows a Constitution save, DC `dc` plus the
+   * damage taken, to drop to 1 instead, unless any of the damage is of a `stopped_by` type or
+   * it's from a Critical Hit (Undead Fortitude).
+   */
+  fortitude: z.strictObject({ dc: z.int(), stopped_by: z.array(z.enum(DAMAGE_TYPES)) }).optional(),
   /**
    * Advantage on an attack roll against a creature when one of its allies, not Incapacitated, is
    * within 5 feet of that creature (Pack Tactics).

@@ -16,6 +16,8 @@ export interface DamagePart {
   readonly dice: string | null;
   readonly bonus: number;
   readonly type: string;
+  /** Only dealt when the attack roll had Advantage (the goblins' extra 1d4). */
+  readonly when?: "advantage";
 }
 
 /** `1d8+3`, `1d6-1`, `4` (fixed); several parts joined with ` + `: `1d8+3 + 2d6`. */
@@ -54,7 +56,9 @@ export function rollDamage(
     const result = roll(`${critical ? count * 2 : count}d${sides}`, rng);
     return { ...part, rolls: result.rolls, total: Math.max(0, result.total + part.bonus) };
   });
-  return { parts: rolled, total: rolled.reduce((n, p) => n + p.total, 0), critical };
+  const result = { parts: rolled, total: rolled.reduce((n, p) => n + p.total, 0), critical };
+  rng.note?.({ kind: "damage", dice: rolled.flatMap((p) => p.rolls), rolled: result });
+  return result;
 }
 
 /** One instance of damage: an amount and its type (`null`: untyped). */

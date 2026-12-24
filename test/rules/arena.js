@@ -1,0 +1,99 @@
+// Small fights for the tests of the rules and the log, and dice that show chosen faces.
+
+import { createRng, rollDie } from '../../src/core/rng.js';
+import { applyOption, createFight, isOver, legalOptions, restoreFight } from '../../src/rules/fight.js';
+import { loadContent } from '../../src/run/content.js';
+import { character } from '../engine-trial/fight.js';
+
+export const content = await loadContent();
+content.characters.set('fighter', character('Fighter', 'fighter', 'soldier', { str: 2, con: 1 }, ['defense', 'greatsword']));
+content.characters.set('cleric', character('Cleric', 'cleric', 'acolyte', { wis: 2, cha: 1 }, ['hold-person']));
+content.characters.set('ranger', character('Ranger', 'ranger', 'criminal', { dex: 2, con: 1 }, ['archery', 'longbow']));
+
+/** A fight from two lists such as ["bandit C3", "zombie C4"]. */
+export function fight(left, right, { seed = 1, map = 'open-field-20x12', changes, from = content, ...setup } = {}) {
+  const members = (list) => list.map((text) => ({ use: text.split(' ')[0], at: text.split(' ')[1] }));
+  const sides = [{ name: 'left', members: members(left) }, { name: 'right', members: members(right) }];
+  return createFight({ id: 'test', map, sides, ...setup }, from, seed, changes);
+}
+
+/** The same state with something changed by hand, such as a creature's HP. */
+export function changed(state, change, from = content) {
+  const copy = structuredClone(state);
+  change(copy, (id) => copy.encounter.combatants.find((c) => c.id === id));
+  return restoreFight(copy, from);
+}
+
+/** The state as it would be on this creature's turn, with nothing used yet. */
+export const onTurnOf = (state, id, change = () => {}, from = content) =>
+  changed(
+    state,
+    (copy, get) => {
+      copy.encounter.turn = copy.encounter.order.indexOf(id);
+      change(copy, get);
+    },
+    from,
+  );
+
+const sequences = new Map();
+/** A generator whose next dice are these: [[20, 14], [6, 3]] is a d20 showing 14 and a d6 showing 3. */
+function loaded(dice) {
+  const wanted = JSON.stringify(dice);
+  for (let seed = 0; !sequences.has(wanted); seed++) {
+    const rng = createRng(seed, 'loaded');
+    const start = { ...rng };
+    if (dice.every(([sides, face]) => rollDie(rng, sides) === face)) sequences.set(wanted, start);
+  }
+  return { ...sequences.get(wanted) };
+}
+export const withDice = (state, ...dice) =>
+  changed(state, (copy) => {
+    copy.rng.fight = loaded(dice);
+  });
+
+/** The option for an attack with this name at this creature. */
+export function attack(state, name, target) {
+  const found = legalOptions(state).find((o) => o.kind === 'attack' && o.action.attack === name && o.target === target);
+  if (!found) throw new Error(`${name} at ${target} isn't an option.`);
+  return found;
+}
+export const strike = (state, name, target) => applyOption(state, attack(state, name, target));
+export const endTurn = (state) => applyOption(state, legalOptions(state).find(({ id }) => id === 'end-turn'));
+
+/** Plays to the end. `choose` picks from the options. */
+export function play(state, choose) {
+  const events = [...state.opening];
+  while (!isOver(state).over) {
+    const done = applyOption(state, choose(legalOptions(state), state));
+    events.push(...done.events);
+    state = done.state;
+  }
+  return { state, events };
+}
+
+/** Attacks if it can, else walks toward the nearest enemy, else ends its turn. */
+export function simple(options, state) {
+  const [{ who, kind }] = options;
+  if (kind === 'choice') return options[0];
+  const all = state.encounter.combatants;
+  const me = all.find((c) => c.id === who);
+  const best = options.find((o) => o.kind === 'attack' && o.action.type === 'attack');
+  if (best) return best;
+  const feet = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+  const foes = all.filter((c) => c.side !== me.side && !c.defeated && c.position);
+  const near = (at) => Math.min(...foes.map((c) => feet(at, c.position)));
+  const steps = options
+    .filter((o) => o.kind === 'move' && o.to)
+    .map((o) => ({ o, left: near(o.action.path.at(-1)) }))
+    .sort((a, b) => a.left - b.left || a.o.feet - b.o.feet);
+  return steps.length && steps[0].left < near(me.position) ? steps[0].o : options.at(-1);
+}
+
+/** Freezes a state all the way down, so that changing it throws. */
+export function frozen(value) {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    Object.values(value).forEach(frozen);
+  }
+  return value;
+}

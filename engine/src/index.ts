@@ -423,6 +423,7 @@ export {
   fixedRng,
   mathRng,
   type Rng,
+  type RollNote,
   scriptedRng,
   seededRng,
 } from "./rules/rng";
@@ -487,6 +488,7 @@ export {
   encounterCombatant,
   type MapCover,
   mapCover,
+  seesSpace,
   zoneSquares,
 } from "./services/encounter";
 export { encounterEvents } from "./services/events";

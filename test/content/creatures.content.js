@@ -34,12 +34,13 @@ const modifier = (score) => Math.floor((score - 10) / 2);
 
 /** The numbers the engine fights with, written as the SRD writes an attack. */
 function attackText({ kind, bonus, reach, range, damage }) {
-  const parts = damage.map(({ average, dice, bonus: added, type }) => {
+  const parts = damage.map(({ average, dice, bonus: added, type, when }, i) => {
     const working = dice ? ` (${dice}${added ? ` ${added < 0 ? '-' : '+'} ${Math.abs(added)}` : ''})` : '';
-    return `${average}${working} ${capital(type)} damage`;
+    const joined = i === 0 ? '' : when ? ', plus ' : ' plus ';
+    return `${joined}${average}${working} ${capital(type)} damage${when === 'advantage' ? ' if the attack roll had Advantage.' : ''}`;
   });
   const where = kind === 'melee' ? `reach ${reach} ft.` : `range ${range} ft.`;
-  return `${capital(kind)} Attack Roll: ${signed(bonus)}, ${where} Hit: ${parts.join(' plus ')}`;
+  return `${capital(kind)} Attack Roll: ${signed(bonus)}, ${where} Hit: ${parts.join('')}`;
 }
 
 /** A creature's data in the layout of the SRD. */
@@ -116,6 +117,8 @@ test('the traits that change a roll are switched on', () => {
   const trait = (creature) => catalog.monsters[creature].traits[0];
   assert.equal(trait('tough').pack_tactics, true);
   assert.equal(trait('berserker').attack_advantage, 'bloodied');
+  assert.equal(trait('berserker').save_advantage, 'bloodied');
+  assert.deepEqual(trait('zombie').fortitude, { dc: 5, stopped_by: ['radiant'] });
 });
 
 test('the Bandit Captain with a hand crossbow has the numbers of the one with a pistol', () => {

@@ -1,3 +1,6 @@
+import type { AttackResult, CheckResult, RollMode, SaveResult } from "./combatant";
+import type { RolledDamage } from "./damage";
+
 /**
  * Random number sources. Every function that rolls dice takes an optional `Rng`, so tests,
  * replays and multiplayer sessions can be deterministic.
@@ -6,7 +9,84 @@
 export interface Rng {
   /** A uniformly random integer in `[min, max]`, both inclusive. */
   int(min: number, max: number): number;
+  /** Told what each roll was for and what came of it, in order, for a log that explains them all. */
+  note?(note: RollNote): void;
 }
+
+/** `dice`: every die it rolled. Ids are combatant ids (`undefined` outside an encounter). */
+export type RollNote =
+  | {
+      readonly kind: "attack";
+      readonly by: string | undefined;
+      readonly target: string | undefined;
+      readonly dice: readonly number[];
+      readonly result: Omit<AttackResult, "damage" | "riders" | "instances" | "outcome">;
+    }
+  | { readonly kind: "damage"; readonly dice: readonly number[]; readonly rolled: RolledDamage }
+  | {
+      readonly kind: "save";
+      readonly by: string | undefined;
+      readonly dice: readonly number[];
+      readonly result: SaveResult;
+      /** What it was for, when it isn't the action's own save (`Concentration`). */
+      readonly why: string | undefined;
+    }
+  | {
+      readonly kind: "check";
+      readonly by: string | undefined;
+      readonly dice: readonly number[];
+      readonly result: CheckResult;
+    }
+  | {
+      readonly kind: "initiative";
+      readonly by: string;
+      readonly dice: readonly number[];
+      readonly bonus: number;
+      readonly total: number;
+      readonly mode: RollMode;
+      readonly reasons: readonly string[];
+    }
+  /** A single die or two with their own meaning: a Death Saving Throw, a Recharge, a bonus die. */
+  | {
+      readonly kind: "death_save" | "recharge" | "bonus_die" | "hit_die" | "item";
+      readonly by: string | undefined;
+      readonly dice: readonly number[];
+      readonly total: number;
+      /** The feature, item or ability it was for. */
+      readonly why: string;
+    }
+  /** Not a roll: a target's cover against the roll that comes next. */
+  | {
+      readonly kind: "cover";
+      readonly target: string;
+      readonly dice: readonly [];
+      readonly degree: "half" | "three_quarters";
+      readonly by: string | null;
+    }
+  /** Not a roll: Hit Points lost, with what the target's defenses did to each instance. */
+  | {
+      readonly kind: "taken";
+      readonly target: string;
+      readonly dice: readonly [];
+      readonly critical: boolean;
+      readonly parts: readonly { type: string | null; amount: number; taken: number }[];
+      readonly absorbed: number;
+      readonly from: number;
+      readonly to: number;
+    }
+  /** Not a roll: the turn of `by` starts; what was noted before it belongs to the last turn. */
+  | { readonly kind: "turn"; readonly by: string; readonly dice: readonly [] }
+  | {
+      readonly kind: "healed";
+      readonly target: string;
+      readonly dice: readonly [];
+      readonly from: number;
+      readonly to: number;
+    };
+
+/** A wrapped `Rng`'s `note`: passed on to the one it wraps. */
+export const passNotes = (base: Rng): Pick<Rng, "note"> =>
+  base.note ? { note: (note) => base.note?.(note) } : {};
 
 /** Backed by `Math.random()`. Not seedable; the default when no `Rng` is given. */
 export const mathRng: Rng = {

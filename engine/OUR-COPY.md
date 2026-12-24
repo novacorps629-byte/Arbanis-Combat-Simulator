@@ -239,6 +239,8 @@ Many features of these four classes and their SRD subclasses were only text, or 
 
 The code is in `src/models`, `src/rules/combatant.ts`, `src/rules/damage.ts`, `src/rules/sheet.ts`, `src/rules/grid.ts`, `src/services` (`encounter.ts`, `play.ts`, `events.ts`, `options.ts`, `by-hand.ts`, `lifetimes.ts`) and `src/messages/en.ts`. `schemas/` is regenerated with `npm run content`. The tests are in `test/rules/martial-classes.rules.js`, outside the engine.
 
+`tests/json-schemas.test.ts` compiles each schema once, and in a test of its own. It compiled the same one again for every action, which took more than the 5 seconds a test gets on Windows once the schemas grew.
+
 ## Problems found in the engine, not fixed
 
 - Shield isn't offered against Magic Missile. No enemy in stage 1 casts it.

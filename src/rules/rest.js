@@ -20,7 +20,8 @@ const HEALING = 'cure-wounds';
 
 /**
  * How the characters of one side come out of a finished fight, by id. What lasted from the fight
- * is over: Concentration, conditions and spells. Everything spent stays spent.
+ * is over: Concentration, conditions and spells. Everything spent stays spent, also what the
+ * familiars of each have cast (`familiars`, by id).
  */
 export function afterFight(state, side) {
   const out = {};
@@ -30,6 +31,8 @@ export function afterFight(state, side) {
     // Falling to 0 Hit Points is what makes someone Unconscious, so that one stays.
     const down = now.hp.current === 0;
     out[id] = { build, state: { ...structuredClone(now), concentration: null, conditions: now.conditions.filter((x) => down && x === 'unconscious') } };
+    const familiars = members.filter(({ summon }) => summon?.by === id).map((c) => [c.id, { daily_used: { ...c.daily_used } }]);
+    if (familiars.length) out[id].familiars = Object.fromEntries(familiars);
   }
   return out;
 }
@@ -45,7 +48,7 @@ export function afterFight(state, side) {
 export function shortRest(party, catalog, seed, { healers = [] } = {}) {
   const rng = createRng(seed, 'rest');
   const events = [];
-  const all = Object.fromEntries(Object.entries(party).map(([id, c]) => [id, { build: c.build, state: structuredClone(c.state) }]));
+  const all = Object.fromEntries(Object.entries(party).map(([id, c]) => [id, { ...c, state: structuredClone(c.state) }]));
   const sheet = (id) => engine.computePlaySheet(all[id].build, all[id].state, catalog);
   const act = (id, action) => {
     const dice = [];

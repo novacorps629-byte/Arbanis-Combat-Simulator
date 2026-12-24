@@ -70,8 +70,10 @@ export function preparePlan(content, said, { set = [], add = [], without = [], k
   if (problems.length) throw new Error([`${plan.name} can't be run like this:`, ...new Set(problems)].join('\n'));
   for (const setup of setups) {
     for (const side of setup.sides) for (const member of side.members) {
-      const name = member.profile ?? side.profile;
-      if (name !== undefined) plan.profiles[name] = profiles.get(name);
+      const names = [member.profile ?? side.profile, member.familiar?.profile];
+      // A familiar has the profile with its own name unless the setup gives it another.
+      if (content.characters.has(member.use)) names.push(...Object.keys(content.catalog.summons).filter((id) => profiles.has(id)));
+      for (const name of names) if (name !== undefined) plan.profiles[name] = profiles.get(name);
     }
   }
   return plan;

@@ -171,6 +171,13 @@ test('something that is not a group of settings at all is refused, not a crash',
   }
 });
 
+test("a member's familiar can have a square and a profile", () => {
+  const known = { maps: new Map([['field', { size: [5, 5] }]]), profiles: new Map([['crann', {}]]), sizes: new Map([['ailsa', 'Medium']]), items: new Set() };
+  const setup = (familiar) => ({ id: 'x', map: 'field', sides: [{ name: 'a', members: [{ use: 'ailsa', at: 'A1', familiar }] }, { name: 'b', members: [{ use: 'ailsa', at: 'E5' }] }] });
+  assert.deepEqual(checkSetup(setup({ at: 'B2', profile: 'crann' }), known), []);
+  assert.match(checkSetup(setup({ profile: 'owl' }), known)[0], /no tactics profile called "owl"/);
+});
+
 // --- the five playtest maps, as playtest_fights.md describes them ---
 
 const folder = new URL('../../content/maps/', import.meta.url);

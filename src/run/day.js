@@ -35,7 +35,7 @@ function playDay(plan, content, seed) {
       ...s,
       members: s.members.map((m) => ({ ...m, id: ids.get(m) })).filter(({ id }) => s.name !== side || !fallen.includes(id)),
     }));
-    const carried = Object.fromEntries(Object.entries(party).map(([id, { state }]) => [id, state]));
+    const carried = Object.assign({}, ...Object.entries(party).map(([id, { state, familiars }]) => ({ [id]: state, ...familiars })));
     const { state, events } = playFight({ ...setup, sides }, content, partSeed, plan.settings, carried);
     parts.push(events);
     if (state.over.winner !== side) break;

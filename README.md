@@ -1,6 +1,6 @@
 # Arbanis Combat Simulator
 
-Runs Dungeons & Dragons fights on a grid under the 2024 rules (SRD 5.2.1). It plays saved fights and whole days hundreds of times, keeps every roll, and answers questions about what happened. It is being built in pieces: the witches aren't in it yet, so the saved fights have only Halvard, Karzith and Thalion in the party.
+Runs Dungeons & Dragons fights on a grid under the 2024 rules (SRD 5.2.1). It plays saved fights and whole days hundreds of times, keeps every roll, and answers questions about what happened. It is being built in pieces, and looking ahead before choosing (P12) isn't in it yet.
 
 ## Install
 
@@ -57,13 +57,16 @@ A fight, day or result can be called by its name, its id or the words in its `sa
 
 Results are saved in `results`, which isn't part of the repository. Each has `summary.json` with the totals, the seed, the tactics and the rules versions, and `events.jsonl.gz` with every event of every fight. The same seed gives the same files, byte for byte, on any number of cores (`--cores`).
 
-`src/run/tally.js` says exactly how a lost turn, an empty turn, a miss that someone caused and a changed result are counted. `src/rules/rest.js` says what happens in a rest. In a day the party stops at the first fight it doesn't win, and the dead stay behind.
+`src/run/tally.js` says exactly how a lost turn, an empty turn, a miss that someone caused and a changed result are counted. `src/rules/rest.js` says what happens in a rest. In a day the party stops at the first fight it doesn't win, and the dead stay behind. Between fights a familiar is called back unhurt, but what it has cast stays spent.
+
+The saved fights have Ailsa with 2 Healing Draughts and 1 Smoke Pot. The long day without Draughts is `sim day the-long-day --set ailsa-kit.carry.healing-draught=0 --set ailsa-kit.carry.sleep-dust=1 --set ailsa-kit.carry.vigor-broth=1`.
 
 ## Content
 
 - `content/srd` holds corrections to the engine's SRD data, as a list of changes in `patches.json`. The SRD creatures and spells themselves are in the engine.
 - `content/arbanis` is Allen's material, in the engine's formats ([engine/docs/CONTENT.md](engine/docs/CONTENT.md)), written as JSON with one file per entry: `monsters/goblin.json`, `spells/...`, `characters/...`. The file has the same name as the `id` inside it.
-- `content/arbanis/characters` has Karzith, Thalion and Halvard as builds: the choices made at each level. The engine works out every number from those, and `test/rules/party.rules.js` compares them with the character sheets.
+- `content/arbanis/characters` has Karzith, Thalion, Halvard and Ailsa (`ailsa-kit`) as builds: the choices made at each level. The engine works out every number from those, and `test/rules/party.rules.js` and `test/rules/witch.rules.js` compare them with the character sheets.
+- The witch is in `classes/witch.json` and `subclasses/seer.json`, from the build kit rules V4, up to level 3. Her familiar Crann is in `summons/crann.json`, and her brews are in `magic-items`. In a setup, `carry` gives a member its bottles, and `"familiar": { "at": "D8", "profile": "crann" }` says where Crann starts and how he fights. Both parts can be left out.
 - `content/maps`, `setups` and `profiles` hold maps, saved fights and tactics profiles, in the Build Plan's formats. `src/run/formats.js` has the exact rules.
 - The version in each `pack.json` is the rules version of everything in that folder. Raise it whenever a number or a wording changes.
 
@@ -91,7 +94,9 @@ The settings, with the rulings they come from, are in `src/rules/settings.js`.
 
 `src/rules/more-options.js` adds what the engine doesn't list as an option by itself: potions, a Healer's Kit, Goodberries, waking or freeing someone, a feature's extra attack, moving Hunter's Mark and Spiritual Weapon's later attacks. Each of these says what it does in numbers, in `does`. A spell that does nothing in a fight has `noEffect: true`.
 
-`src/handlers` holds the few rules that data can't describe. `command.js` carries out the word of a Command at the start of the target's turn, and `critical-move.js` offers the Champion's move after a Critical Hit. A creature that dropped its weapons picks them up again as `src/rules/hands.js` says.
+`src/rules/familiars.js` puts a witch's familiar on the map before the fight starts.
+
+`src/handlers` holds the few rules that data can't describe. `knotted-cord.js` is the witch's charm. `command.js` carries out the word of a Command at the start of the target's turn, and `critical-move.js` offers the Champion's move after a Critical Hit. A creature that dropped its weapons picks them up again as `src/rules/hands.js` says.
 
 `src/log/events.js` turns what the engine says into events, and `readableLog(events)` in `src/log/readable.js` turns a fight's events into the log people read. If a die were ever rolled without a reason, the log would show it as `unexplained-dice`.
 
@@ -112,7 +117,8 @@ A profile says how a creature likes to fight. Name one in a setup for a side or 
 | `cunning-mastermind` | Goes for spellcasters and the most dangerous, and uses its best spells |
 | `eager-raiders` | Charge the nearest and gang up |
 | `veteran-duelist`, `raging-berserker`, `walking-armor`, `hit-and-run-goblins`, `road-ambushers`, `road-toughs` | The enemies of the playtest fights |
-| `careful-party`, `careful-halvard`, `careful-thalion`, `careful-karzith` | The party, as the tactics notes say |
+| `careful-party`, `careful-halvard`, `careful-thalion`, `careful-karzith`, `careful-ailsa` | The party, as the tactics notes say |
+| `crann` | Goes for whoever is under a witch's curse. Crann has it unless a setup says otherwise |
 
 A profile can leave settings out. The words that `target` and `rules` may use are in `src/ai/profile.js`, and `sim check` names any it doesn't know. `ruthless: true` lets a creature attack someone who is already down.
 

@@ -5,7 +5,8 @@
   "level": 0,
   "school": "transmutation",
   "lists": [
-    "druid"
+    "druid",
+    "witch"
   ],
   "casting_time": "Action",
   "range": "30 feet",

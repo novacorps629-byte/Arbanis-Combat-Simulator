@@ -16,7 +16,7 @@ import * as engine from '../../engine/dist/index.js';
 import { findWays } from '../core/path.js';
 import { spaceForSize, squareName } from '../core/grid.js';
 import { addReaction, addTask, ask, doNext, wouldAsk } from './moments.js';
-import { around, context, engineCheck, follow, isDown, memberOf, RefusedOption, viewOf } from './fight.js';
+import { around, context, engineCheck, follow, isDown, memberOf, monsterOf, RefusedOption, viewOf } from './fight.js';
 import { canReact, canSee } from './senses.js';
 import { holdsWeapon } from './hands.js';
 
@@ -59,7 +59,7 @@ export function reachOf(state, id) {
 function provokes(state, id, flies) {
   const c = memberOf(state, id);
   if (c.disengaged) return false;
-  const traits = c.monster === null ? [] : around(state).catalog.monsters[c.monster].traits;
+  const traits = c.monster === null ? [] : monsterOf(state, c).traits;
   return !traits.some(({ no_opportunity_attacks: never }) => never === 'always' || (never === 'flying' && flies));
 }
 
@@ -73,7 +73,8 @@ const UNARMED = [
 function opportunities(state, who, moment) {
   const { mover, from } = moment;
   const me = memberOf(state, who);
-  if (me.side === memberOf(state, mover).side || isDown(state, me) || !canReact(state, who)) return [];
+  // Whoever moved may be down already, by the Opportunity Attack of someone asked earlier.
+  if (me.side === memberOf(state, mover).side || [me, memberOf(state, mover)].some((c) => isDown(state, c)) || !canReact(state, who)) return [];
   if (!provokes(state, mover, moment.flies) || crosses(state, who, moment, reachOf(state, who)) !== 'out') return [];
   // "Right before it leaves your reach": everything is measured from the square it is leaving.
   const there = withPlace(state, mover, from);
@@ -284,9 +285,10 @@ const QUICK = ['dash', 'disengage', 'hide'];
  */
 export function quickActions(state, id) {
   const { catalog } = around(state);
-  const { monster, character } = memberOf(state, id);
+  const c = memberOf(state, id);
+  const { monster, character } = c;
   const texts = monster !== null
-    ? catalog.monsters[monster].bonus_actions.map(({ text }) => /^The [\w -]+ takes the ([\w, ]+ or [\w]+|\w+) action\.$/.exec(text)?.[1])
+    ? monsterOf(state, c).bonus_actions.map(({ text }) => /^The [\w -]+ takes the ([\w, ]+ or [\w]+|\w+) action\.$/.exec(text)?.[1])
     : traitsOf(state.characters[character], catalog)
       .map(({ text }) => /one of the following actions as a Bonus Action: ([\w, ]+)\./.exec(text)?.[1]);
   const named = texts.filter(Boolean).join(' ').toLowerCase();

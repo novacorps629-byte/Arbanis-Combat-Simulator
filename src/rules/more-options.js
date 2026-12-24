@@ -5,6 +5,7 @@
 
 import * as engine from '../../engine/dist/index.js';
 import { parseDice } from '../core/dice.js';
+import { effectOf } from './effects.js';
 import { around, context, isDead, memberOf, viewOf } from './fight.js';
 import { feetBetween, spaceOf } from './movement.js';
 
@@ -116,6 +117,14 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
   }
 }
 
+/** The brews a creature carries that are thrown, such as Sleep Dust, each as an action without its place. */
+export function brewsToThrow(state, me) {
+  const { magic_items: brews } = around(state).catalog;
+  const carried = sheetOf(state, me)?.play.inventory.map(({ item }) => item) ?? [];
+  return [...new Set(carried)].filter((item) => brews[item]?.throws)
+    .map((item) => ({ cost: 'action', label: `Throw a ${brews[item].name}`, action: { type: 'use_item', id: me.id, item } }));
+}
+
 /** Items to drink, eat or use, sleepers to wake, holds to break, and lasting spells to use again. */
 export function addMore(state, me, { add, canPay }) {
   const { encounter } = state;
@@ -127,12 +136,21 @@ export function addMore(state, me, { add, canPay }) {
   // action (page 97).
   const items = sheetOf(state, me)?.play.inventory ?? [];
   const usable = (kind) => [...new Set(items.filter(({ item }) => kind(item)).map(({ item }) => item))];
+  for (const { action, cost, label } of canPay.action ? brewsToThrow(state, me) : []) {
+    const { mechanics, range } = catalog.spells[catalog.magic_items[action.item].throws.spell];
+    const does = effectOf(state, action);
+    const choose = { area: { ...mechanics.area, range: parseInt(range, 10) } };
+    // Shown aimed at the first enemy it can reach, or else where it stands.
+    [...enemies, me].some(({ position: { x, y } }) =>
+      add({ kind: 'feature', cost, label, choose, ...(does ? { does } : {}), action: { ...action, area: { point: { x: x + 0.5, y: y + 0.5 } } } }));
+  }
   const use = (item, cost, label, target, does) =>
     add({ kind: 'feature', cost, label, target, does: doing(does), action: { type: 'use_item', id: me.id, item, ...(target === me.id ? {} : { target }) } });
   const nameOf = (item) => (catalog.magic_items[item] ?? catalog.gear[item]).name;
   if (canPay.bonus_action) {
-    for (const item of usable((id) => catalog.magic_items[id]?.category === 'potion' && catalog.magic_items[id].heal)) {
-      const does = { heal: average(catalog.magic_items[item].heal), range: 5, limited: true };
+    for (const item of usable((id) => catalog.magic_items[id]?.category === 'potion' && (catalog.magic_items[id].heal || catalog.magic_items[id].temp_hp))) {
+      const { heal, temp_hp: temporary } = catalog.magic_items[item];
+      const does = { ...(heal ? { heal: average(heal) } : { temporary }), range: 5, limited: true };
       use(item, 'bonus_action', `Drink a ${nameOf(item)}`, me.id, does);
       for (const x of allies) use(item, 'bonus_action', `Give a ${nameOf(item)} to ${x.name}`, x.id, does);
     }

@@ -40,6 +40,9 @@ test('the long day: three fights with short rests, and everything carries over a
   const suits = plan.parts[2].setup.sides.find(({ name }) => name === 'enemies').members;
   assert.equal(suits.length, 3);
   assert.ok(!suits.some(({ at }) => at === 'J7'));
+  const [first] = plan.parts;
+  assert.deepEqual(first.setup.sides[0].members.map(({ use }) => use), ['halvard', 'karzith', 'thalion', 'ailsa-kit']);
+  assert.equal(plan.profiles.crann?.id, 'crann', "a familiar's tactics come along");
 
   await runBatch(plan, { fights: 10, seed: 1, root, name: 'days' });
   let rests = 0;
@@ -47,9 +50,15 @@ test('the long day: three fights with short rests, and everything carries over a
     for (let i = 1; i + 1 < parts.length; i += 2) {
       const [before, rest, next] = [parts[i - 1], parts[i], parts[i + 1]].map(tallyFight);
       const start = parts[i + 1][0].creatures.filter(({ side }) => side === 'party');
-      const old = parts[0][0].creatures;
-      for (const { id } of old.filter(({ side }) => side === 'party')) {
+      const old = parts[i - 1][0].creatures;
+      for (const { id, owner } of old.filter(({ side }) => side === 'party')) {
         const now = start.find((c) => c.id === id);
+        if (owner) {
+          // Crann is called back unhurt, but what he has cast stays spent until a Long Rest.
+          if (!now) assert.ok(!start.some((c) => c.id === owner), 'only a witch who is gone has no familiar');
+          else assert.equal(now.has['daily:Conduit Spells#inflict-wounds'].left, before.creatures[id].left['Inflict Wounds']);
+          continue;
+        }
         const { died } = before.creatures[id];
         if (died || rest.creatures[id]?.died) {
           assert.equal(now, undefined, `${id} is dead and can't fight again`);
@@ -63,7 +72,7 @@ test('the long day: three fights with short rests, and everything carries over a
         const dice = parts[i].filter(({ type, who }) => type === 'hit-dice' && who === id).reduce((sum, e) => sum + e.dice.length, 0);
         for (const [key, { name, max, left }] of Object.entries(now.has)) {
           let expected = before.creatures[id].left[name];
-          if (['War Priest', 'Action Surge'].includes(name)) expected = max;
+          if (['War Priest', 'Action Surge', 'Curse Points'].includes(name)) expected = max;
           else if (['Second Wind', 'Channel Divinity'].includes(name)) expected = Math.min(max, expected + 1);
           else if (key.startsWith('spell_slot:')) expected -= cast.filter((level) => key === `spell_slot:${level}`).length;
           else if (key.startsWith('hit_dice:')) expected -= dice;

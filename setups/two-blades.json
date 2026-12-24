@@ -13,7 +13,8 @@
       "members": [
         { "use": "halvard", "at": "D6", "profile": "careful-halvard" },
         { "use": "karzith", "at": "D8", "profile": "careful-karzith" },
-        { "use": "thalion", "at": "B9", "profile": "careful-thalion" }
+        { "use": "thalion", "at": "B9", "profile": "careful-thalion" },
+        { "use": "ailsa-kit", "at": "B7", "profile": "careful-ailsa", "carry": { "healing-draught": 2, "smoke-pot": 1 } }
       ]
     },
     {

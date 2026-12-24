@@ -247,7 +247,8 @@ export function tallyFight(events) {
           if (turn?.who === e.who) turn.acted = true;
           used(e.who, e.does, { n: e.n, target: e.target ?? e.targets?.[0] });
         }
-        const item = Object.values(has[e.who] ?? {}).find(({ name }, i) => Object.keys(has[e.who])[i].startsWith('item:') && name === plain(e.does));
+        // The log has no event of its own for an item that is used up, or for a familiar's spell.
+        const [, item] = Object.entries(has[e.who] ?? {}).find(([key, own]) => /^(item|daily):/.test(key) && own.name === plain(e.does)) ?? [];
         if (item) spend(e.who, item, 1);
         break;
       }

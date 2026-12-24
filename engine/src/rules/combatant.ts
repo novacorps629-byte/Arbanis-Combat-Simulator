@@ -170,7 +170,9 @@ export interface Decision {
     | "parry"
     | "redirect"
     | "heroic_inspiration"
-    | "counterspell";
+    | "counterspell"
+    | "feather_fall"
+    | "leap";
   /** Who decides. */
   readonly combatant: Combatant;
   /** The question for the table, with the roll: "Brakka: Dexterity saving throw 7 vs 15…". */
@@ -205,7 +207,10 @@ export interface DecisionAbout {
     | "check_rolled"
     | "damage_rolled"
     | "damage"
-    | "spell_cast";
+    | "spell_cast"
+    | "falls"
+    | "missiles"
+    | "spell_leaps";
   readonly by: string | null;
   readonly target: string | null;
   readonly feature: string;
@@ -776,7 +781,7 @@ export function attackMode(
       reasons.push(modeReason(c.mode, why));
     }
   }
-  reasons.push(...lastingModes(attacker, "attack", null));
+  reasons.push(...lastingModes(attacker, "attack", ability));
   if (target) reasons.push(...lastingModes(target, "attack", null, true));
   const resolved = resolveMode(mode, reasons);
   const critical_on_hit =
@@ -854,6 +859,8 @@ export interface AttackResult {
   readonly reroll?: HitReroll;
   /** AC added by a reaction after the hit (Parry); `target_ac` includes it. */
   readonly parry?: { readonly feature: string; readonly bonus: number };
+  /** It would have hit, but a duplicate took the hit instead (Mirror Image). */
+  readonly decoy?: true;
   /** The damage rolled on a hit. */
   readonly damage: RolledDamage | null;
   /** Names of the riders added to the damage. */
@@ -902,6 +909,8 @@ export interface AttackOptions {
   bonus?: number;
   /** The target's reaction to being hit by it (Parry). */
   parry?: ParryReaction | null;
+  /** Asked once the attack is known to hit: a duplicate takes the hit instead (Mirror Image). */
+  decoy?: () => boolean;
   /**
    * Asked once the attack is known to hit: someone else it hits instead, or `null` (Redirect
    * Attack, read as coming after the roll). The same roll counts against the new target.
@@ -972,6 +981,18 @@ function heavyModes({ name }: Combatant, line: AttackLine): ModeReason[] {
   ];
 }
 
+/**
+ * The ability an attack uses. A stat block doesn't say, so it's the one its attack bonus comes
+ * from: Strength when that fits (Dexterity too, for a ranged attack), else Dexterity (ours).
+ */
+function abilityOf(attacker: Combatant, line: AttackLine): Ability | null {
+  if (line.ability !== null) return line.ability;
+  const { modifiers: m, proficiency_bonus: proficiency } = attacker;
+  const fits = (x: Ability) => line.attack_bonus === m[x] + proficiency;
+  if (fits("str") && !(line.kind === "ranged" && fits("dex"))) return "str";
+  return fits("dex") ? "dex" : null;
+}
+
 /** Check an attack and work out its mode, rider damage and extra damage, before any roll. */
 function prepareAttack(
   attacker: Combatant,
@@ -1004,7 +1025,7 @@ function prepareAttack(
     within_5ft: within_5ft ?? line.kind === "melee",
     against_source_of,
     modes: [...modes, ...heavyModes(attacker, line)],
-    ability: line.ability,
+    ability: abilityOf(attacker, line),
   });
   if (forgo_advantage && moded.mode === "disadvantage") {
     throw new RuleError(message("rule.attack_roll_disadvantage_advantage"));
@@ -1198,7 +1219,8 @@ export function makeAttack(
     criticalRoll = crits();
     hit = lands();
   }
-  const canParry = hit && !criticalRoll && !instead;
+  const decoy = hit && options.decoy?.() === true;
+  const canParry = hit && !decoy && !criticalRoll && !instead;
   const parry = canParry
     ? parryHit(attacker, target, { d20: roll.d20, total }, what, options.parry, decide)
     : null;
@@ -1206,7 +1228,8 @@ export function makeAttack(
     target = { ...target, armor_class: target.armor_class + parry.bonus };
     hit = lands();
   }
-  const critical_hit = criticalRoll || (hit && critical_on_hit);
+  if (decoy) hit = false;
+  const critical_hit = !decoy && (criticalRoll || (hit && critical_on_hit));
   const base = {
     attacker: attacker.name,
     target: target.name,
@@ -1224,6 +1247,7 @@ export function makeAttack(
     ...(heroic ? { heroic: { from: heroic.from, again: heroic.again } } : {}),
     ...(reroll ? { reroll } : {}),
     ...(parry ? { parry } : {}),
+    ...(decoy ? { decoy } : {}),
   };
   const dice = [...first, ...(heroic ? [heroic.again] : []), ...(reroll ? [reroll.again] : [])];
   rng.note?.({ kind: "attack", by: attacker.id, target: target.id, dice, result: base });

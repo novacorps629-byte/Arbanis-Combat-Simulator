@@ -64,13 +64,27 @@ export function lessDamage(rolled: RolledDamage, amount: number): RolledDamage {
  */
 export function rollDamage(
   parts: readonly DamagePart[],
-  { critical = false, rng = mathRng }: { critical?: boolean; rng?: Rng } = {},
+  {
+    critical = false,
+    rng = mathRng,
+    bursts = 0,
+  }: {
+    critical?: boolean;
+    rng?: Rng;
+    /** Dice more, at most, that the first part's highest rolls add (Sorcerous Burst; ours). */
+    bursts?: number;
+  } = {},
 ): RolledDamage {
-  const rolled = parts.map((part): RolledDamagePart => {
+  const rolled = parts.map((part, i): RolledDamagePart => {
     if (part.dice === null) return { ...part, rolls: [], total: Math.max(0, part.bonus) };
     const { count, sides } = parseDiceExpression(part.dice);
     const result = roll(`${critical ? count * 2 : count}d${sides}`, rng);
-    return { ...part, rolls: result.rolls, total: Math.max(0, result.total + part.bonus) };
+    const rolls = [...result.rolls];
+    // `rolls` grows as it's walked, so an added die can add another.
+    let left = i === 0 ? bursts : 0;
+    for (const die of rolls) if (die === sides && left-- > 0) rolls.push(rng.int(1, sides));
+    const total = rolls.reduce((n, die) => n + die, 0) + part.bonus;
+    return { ...part, rolls, total: Math.max(0, total) };
   });
   const whole = { parts: rolled, total: rolled.reduce((n, p) => n + p.total, 0), critical };
   const result = rng.damage?.(whole) ?? whole;

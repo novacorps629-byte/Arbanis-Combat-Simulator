@@ -189,14 +189,7 @@ export const cursersOf = (state, id) => {
 };
 
 /** The kind of creature it is, as anyone can see: "humanoid", "undead". */
-export const kindOf = (state, id) => {
-  const { catalog } = around(state);
-  const c = memberOf(state, id);
-  const type = c.monster === null
-    ? catalog.species[state.characters[c.character].build.species_id]?.creature_type
-    : monsterOf(state, c).creature_type;
-  return (type ?? 'Humanoid').toLowerCase();
-};
+export const kindOf = (state, id) => engine.creatureTypeOf(context(state), memberOf(state, id)).toLowerCase();
 
 /**
  * What a creature could do with the action, Bonus Action and attacks it has left, wherever it

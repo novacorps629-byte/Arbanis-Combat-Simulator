@@ -42,7 +42,8 @@ export function reachForWeapons(state, who, acts) {
   const empty = state.dropped?.includes(who);
   if (isCharacter(state, who)) {
     if (empty && acts) forget(state, who);
-    if (state.hands?.[who]) setHands(state, who, { ...state.hands[who], left: acts ? 1 : 0, fired: [] });
+    const { held } = handsOf(state, who);
+    setHands(state, who, { held: empty ? [] : held, left: acts ? 1 : 0, fired: [] });
     return;
   }
   if (state.regained?.[who]) forget(state, who);
@@ -166,7 +167,12 @@ function grip(state, who, action) {
   };
 }
 
-/** A stat block names a weapon it holds as the weapons table does; claws and teeth aren't there. */
+/**
+ * A stat block names a weapon it holds after one in the weapons table ("Ritual Sickle"), or calls
+ * it a Blade (the Cultist Fanatic's Pact Blade). Claws and teeth are neither. The Gear entry can't
+ * tell, because it leaves out equipment that is supernatural or highly specialized (page 255).
+ */
 function isWeapon(state, who, attack) {
-  return Object.values(around(state).catalog.weapons).some(({ name }) => attack.startsWith(name));
+  const names = Object.values(around(state).catalog.weapons).map(({ name }) => name);
+  return [...names, 'Blade'].some((name) => ` ${attack} `.includes(` ${name} `));
 }

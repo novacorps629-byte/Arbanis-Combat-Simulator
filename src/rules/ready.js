@@ -29,6 +29,7 @@
 // the same of Multiattack.
 
 import { around, engineCheck, isDead, isDown, memberOf, targetRefusal, viewOf } from './fight.js';
+import { carriesShield } from './hands.js';
 import { addReaction, addTask } from './moments.js';
 import { castWays, isHelpful } from './more-options.js';
 import { crosses, feetBetween, moveOptions, spaceOf, startMove, withPlace } from './movement.js';
@@ -73,6 +74,7 @@ export function readyRefusal(state, who, { trigger, action }) {
   if (trigger.on === 'target' && action.type === 'move') return 'A readied move needs another trigger.';
   const { attacks, save_actions: abilities } = viewOf(state, who);
   if (action.type === 'attack' && !attacks.some(({ name }) => name === action.attack)) return `There is no attack called "${action.attack}".`;
+  if (action.two_handed && carriesShield(state, who)) return `${memberOf(state, who).name} has a Shield in one hand.`;
   if (action.type === 'save_action' && !abilities.some(({ name }) => name === action.ability)) return `There is no ability called "${action.ability}".`;
   return null;
 }

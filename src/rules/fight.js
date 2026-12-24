@@ -24,6 +24,7 @@ import { moveOptions, quickActions, startMove } from './movement.js';
 import { dropWeapons, holdsWeapon, useWeapon } from './hands.js';
 import { fitsMultiattack, readMultiattack } from './multiattack.js';
 import { bringFamiliars } from './familiars.js';
+import { withGear } from './gear.js';
 import { fightSettings } from './settings.js';
 import { endTurn } from './turns.js';
 import '../handlers/command.js';
@@ -183,10 +184,7 @@ export function createFight(setup, content, seed, changes = {}, carried = {}) {
 
 /** A character after a Long Rest, with its gear and what else it carries. */
 function rested(build, catalog, carry) {
-  let character = engine.createState(build, catalog);
-  for (const [item, qty] of Object.entries(carry)) {
-    character = engine.applyAction(build, character, catalog, { type: 'add_item', item, qty }).state;
-  }
+  let character = withGear(build, engine.createState(build, catalog), catalog, carry);
   // Everyone starts rested, so a Human has Heroic Inspiration (page 86).
   if (engine.resolve(build, catalog).sources.some(({ grants }) => grants.on_long_rest.includes('heroic_inspiration'))) {
     character = engine.applyAction(build, character, catalog, { type: 'set_inspiration', value: true }).state;

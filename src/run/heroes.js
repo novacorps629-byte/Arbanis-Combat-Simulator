@@ -1,0 +1,207 @@
+// Ready-made characters: the computer makes every choice that a request such as "a level 5 wizard"
+// leaves open. It uses the engine's own character builder, so the result is as legal as one made
+// by hand, and what is asked for ("with Fireball and a longbow") goes before the computer's taste.
+//
+// A recipe is what a setup keeps of a character, next to the build that came out of it:
+//
+//   { class, level, species, background, subclass, wants: ["fireball"], gear: { "longbow": 1 } }
+//
+// Spells that work (coverage.json) are chosen first, then ones with no use in a fight, and only
+// then ones that aren't built yet, so that nobody loses a turn to a spell that does nothing.
+
+import * as engine from '../../engine/dist/index.js';
+import { withGear } from '../rules/gear.js';
+
+const { builder } = engine;
+
+/**
+ * What suits each class. `then` is what it raises after its main ability. Whoever isn't `back`
+ * fights in front. The array itself is the SRD's own (page 21), and so are backgrounds and feats.
+ */
+const CLASSES = {
+  barbarian: { main: 'str', then: 'con', background: 'soldier', wants: ['greataxe', 'handaxe'] },
+  bard: { main: 'cha', then: 'dex', background: 'acolyte', back: true },
+  cleric: { main: 'wis', then: 'con', background: 'sage', wants: ['protector', 'potent-spellcasting'] },
+  druid: { main: 'wis', then: 'con', background: 'sage', back: true, wants: ['warden', 'potent-spellcasting', 'arid'] },
+  fighter: { main: 'str', then: 'con', background: 'soldier', wants: ['defense', 'greatsword', 'flail', 'javelin'] },
+  monk: { main: 'dex', then: 'wis', background: 'soldier' },
+  paladin: { main: 'str', then: 'cha', background: 'soldier', wants: ['defense', 'longsword', 'javelin'] },
+  ranger: { main: 'dex', then: 'wis', background: 'soldier', back: true, wants: ['archery', 'longbow', 'shortsword', 'colossus-slayer'] },
+  rogue: { main: 'dex', then: 'con', background: 'soldier', back: true, wants: ['shortbow', 'shortsword'] },
+  sorcerer: { main: 'cha', then: 'con', background: 'acolyte', back: true, wants: ['fire'] },
+  warlock: { main: 'cha', then: 'con', background: 'acolyte', back: true, wants: ['agonizing-blast', 'eldritch-blast', 'armor-of-shadows', 'lessons-of-the-first-ones'] },
+  wizard: { main: 'int', then: 'con', background: 'sage', back: true },
+};
+/** For someone asked for with a bow or a light blade whose class would otherwise rely on Strength. */
+const ARCHER = { main: 'dex', then: 'con', background: 'soldier', back: true, equipment: 'b', wants: ['archery', 'longbow', 'shortsword', 'scimitar'] };
+export const HERO_CLASSES = Object.keys(CLASSES);
+
+/** Spells in the order they are taken, among those that work. */
+const SPELLS = [
+  'eldritch-blast', 'fire-bolt', 'sacred-flame', 'starry-wisp', 'ray-of-frost', 'vicious-mockery', 'shocking-grasp', 'poison-spray', 'acid-splash',
+  'sunburst', 'circle-of-death', 'freezing-sphere', 'cone-of-cold', 'hold-monster', 'flame-strike', 'insect-plague', 'black-tentacles',
+  'fireball', 'mass-healing-word', 'healing-word', 'hunters-mark', 'magic-missile', 'bless', 'spiritual-weapon', 'hold-person', 'scorching-ray',
+  'mage-armor', 'guiding-bolt', 'moonbeam', 'divine-smite', 'cure-wounds', 'shatter', 'web', 'sleep', 'entangle', 'lightning-bolt', 'faerie-fire',
+  'spike-growth', 'hideous-laughter', 'command', 'bane', 'shield-of-faith', 'aid', 'ensnaring-strike', 'burning-hands', 'ice-knife', 'inflict-wounds',
+  'ray-of-sickness', 'color-spray', 'lesser-restoration', 'magic-weapon', 'protection-from-evil-and-good', 'grease', 'goodberry', 'longstrider', 'fog-cloud',
+];
+/** Feats that need no further thought: a better score, and for a Human's extra one a better Initiative. */
+const FEATS = ['ability-score-improvement', 'alert', 'savage-attacker', 'skilled'];
+const MARK_ORDER = ['works', 'simplified', 'no combat use'];
+
+/** Whether this character stays behind the others. */
+export const staysBack = (recipe, catalog) => Boolean(taste(recipe, catalog).back);
+
+function taste({ class: id, wants = [], gear = {} }, catalog) {
+  const own = CLASSES[id];
+  if (!own) throw new Error(`There are no ready-made characters of the class "${id}".`);
+  if (own.main !== 'str' || id !== 'fighter') return own;
+  const weapons = [...Object.keys(gear), ...wants].map((x) => catalog.weapons[x]).filter(Boolean);
+  const isLight = (weapon) => weapon.kind === 'ranged' || weapon.properties?.some((p) => /finesse/i.test(p));
+  return weapons.length && weapons.every(isLight) ? ARCHER : own;
+}
+
+/**
+ * Makes a character.
+ * @param {object} recipe
+ * @param {object} catalog
+ * @param {object} marks coverage.json
+ * @returns {{ recipe: object, build: object, carry: object, bought: string[] }} the recipe with everything
+ *   filled in, and what the character carries besides its starting equipment
+ */
+export function makeHero(recipe, catalog, marks) {
+  const { class: classId, level, wants = [], gear = {} } = recipe;
+  const likes = taste(recipe, catalog);
+  if (!Number.isInteger(level) || level < 1 || level > 20) throw new Error(`A character's level is a whole number from 1 to 20, not "${level}".`);
+  const full = {
+    ...recipe,
+    species: recipe.species ?? 'human',
+    background: recipe.background ?? likes.background,
+  };
+  const name = catalog.classes[classId].name;
+  let build = builder.setClass(engine.createBuild(), catalog, classId).build;
+  build = builder.setSpecies(build, catalog, full.species).build;
+  build = builder.setBackground(build, catalog, full.background).build;
+  build = builder.setAbilityMethod(build, catalog, 'standard_array').build;
+  build = builder.setBaseScores(build, catalog, scoresFor(classId, likes, catalog)).build;
+  build = builder.setBackgroundBonus(build, catalog, bonusFor(full.background, likes, catalog)).build;
+  build = builder.setName(build, catalog, name).build;
+  const order = [...Object.keys(gear), ...wants, likes.equipment ?? 'a', ...(recipe.subclass ? [recipe.subclass] : []), ...(likes.wants ?? [])];
+  build = complete(build, { order, likes, catalog, marks });
+  for (let i = 2; i <= level; i++) build = complete(builder.levelUp(build, catalog, classId).build, { order, likes, catalog, marks });
+
+  const taken = new Set(Object.values(build.choices).flat());
+  const missed = wants.filter((want) => !taken.has(want));
+  if (missed.length) {
+    throw new Error(`A level ${level} ${name} can't have ${missed.map((id) => nameOf(id, catalog)).join(' or ')}.`);
+  }
+  if (recipe.subclass && !taken.has(recipe.subclass)) {
+    const from = catalog.classes[classId].subclass_level;
+    throw new Error(level < from ? `A ${name} has a subclass from level ${from}, not at level ${level}.` : `${nameOf(recipe.subclass, catalog)} isn't a subclass of the ${name}.`);
+  }
+  const subclass = Object.keys(catalog.subclasses).find((id) => taken.has(id) && catalog.subclasses[id].class === classId);
+  if (subclass) full.subclass = subclass;
+  const bought = shopping(build, gear, catalog);
+  const carry = { ...bought };
+  for (const [item, qty] of Object.entries(gear)) carry[item] = (carry[item] ?? 0) + qty;
+  for (const item in carry) if (!(carry[item] > 0) || gear[item] === 0) delete carry[item];
+  return { recipe: full, build, carry, bought: Object.keys(bought).filter((item) => carry[item]) };
+}
+
+function scoresFor(classId, likes, catalog) {
+  const scores = { ...catalog.classes[classId].standard_array };
+  if (likes === ARCHER) [scores.str, scores.dex] = [scores.dex, scores.str];
+  return scores;
+}
+
+/** Two more for the main ability and one for the next, as far as the background allows (page 21). */
+function bonusFor(background, { main, then }, catalog) {
+  const allowed = catalog.backgrounds[background].ability_scores;
+  const [first, second] = [...new Set([main, then, 'con', ...allowed])].filter((x) => allowed.includes(x));
+  return { [first]: 2, [second]: 1 };
+}
+
+const nameOf = (id, catalog) => ['subclasses', 'spells', 'feats', 'features', 'weapons'].map((table) => catalog[table][id]?.name).find(Boolean) ?? id.replaceAll('-', ' ');
+
+/** Answers every choice that is still open, one pick at a time. */
+function complete(build, how) {
+  const { catalog } = how;
+  for (let i = 0; i < 2000; i++) {
+    const found = engine.resolve(build, catalog);
+    const open = found.choices.find((c) => c.fixed === null && found.selected(c).length < found.required(c));
+    if (!open) return build;
+    const picked = found.selected(open);
+    const isScore = open.key.endsWith('#increase');
+    const free = found.options(open).filter((o) => !o.unavailable && (isScore || !picked.includes(o.id))).map(({ id }) => id);
+    if (!free.length) throw new Error(`Nothing is left to choose for "${open.key}".`);
+    const next = isScore ? raise(free, picked, build, how) : best(free, how);
+    build = builder.setChoice(build, catalog, open.key, [...picked, next]).build;
+  }
+  throw new Error('This character has more choices than expected.');
+}
+
+function best(free, { order, catalog, marks }) {
+  const wanted = order.find((id) => free.includes(id));
+  if (wanted) return wanted;
+  if (free.every((id) => catalog.spells[id])) return free.toSorted((a, b) => spellRank(a, marks) - spellRank(b, marks))[0];
+  const feat = FEATS.find((id) => free.includes(id));
+  if (feat) return feat;
+  return free.toSorted((a, b) => markRank(marks.options[a]) - markRank(marks.options[b]))[0];
+}
+const markRank = (entry) => {
+  const rank = MARK_ORDER.indexOf(entry?.mark);
+  return rank < 0 ? MARK_ORDER.length : rank;
+};
+function spellRank(id, marks) {
+  const rank = markRank(marks.spells[id]);
+  const place = SPELLS.indexOf(id);
+  // Among the ones that work, taste decides. A simplified one is as good as any other.
+  return rank < 2 ? (place < 0 ? SPELLS.length : place) : rank * 1000;
+}
+
+/** The ability to raise by 1: the main one to 20, then the next, without leaving odd scores where it can. */
+function raise(free, picked, build, { likes, catalog }) {
+  // The picks made so far are in these scores already.
+  const { scores } = engine.computeSheet(build, catalog);
+  const now = (ability) => scores[ability];
+  const order = [...new Set([likes.main, likes.then, 'con', 'dex', 'wis', 'str', 'int', 'cha'])].filter((x) => free.includes(x) && now(x) < 20);
+  const left = 2 - picked.length;
+  return order.find((x) => now(x) % 2 === 1 || left === 2) ?? order[0] ?? free[0];
+}
+
+/** The money a character starts with besides its normal equipment (SRD page 24), without the 1d10. */
+const MONEY = [[17, 20_000], [11, 5000], [5, 500]];
+const POTION = { id: 'potion-of-healing', cost: 50 };
+
+/**
+ * What that money buys: the best armor the character is trained in and strong enough for, then
+ * Potions of Healing, two or from level 11 on four. Magic items are the GM's choice (page 24), so
+ * there are none.
+ */
+function shopping(build, gear, catalog) {
+  const level = build.levels.length + 1;
+  let money = MONEY.find(([from]) => level >= from)?.[1] ?? 0;
+  if (!money) return {};
+  const bought = {};
+  const start = engine.createState(build, catalog);
+  const sheet = engine.computePlaySheet(build, start, catalog);
+  const armorClass = (carry) => engine.computePlaySheet(build, withGear(build, start, catalog, carry), catalog).armor_class.total;
+  const price = ({ cost }) => (/ GP$/.test(cost) ? Number(cost.replace(/[^\d]/g, '')) : 0);
+  const hasArmor = Object.keys(gear).some((id) => catalog.armor[id] && catalog.armor[id].category !== 'shield');
+  if (!hasArmor) {
+    let best = armorClass({});
+    for (const armor of Object.values(catalog.armor)) {
+      const fits = sheet.armor_training.includes(armor.category) && armor.category !== 'shield' && sheet.scores.str >= (armor.strength ?? 0);
+      if (!fits || price(armor) > money) continue;
+      const now = armorClass({ [armor.id]: 1 });
+      if (now <= best) continue;
+      best = now;
+      delete bought[Object.keys(bought)[0]];
+      bought[armor.id] = 1;
+    }
+    for (const id in bought) money -= price(catalog.armor[id]);
+  }
+  const potions = Math.min(level >= 11 ? 4 : 2, Math.floor(money / POTION.cost));
+  if (potions) bought[POTION.id] = potions;
+  return bought;
+}

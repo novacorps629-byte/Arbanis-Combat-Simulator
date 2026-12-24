@@ -1,0 +1,38 @@
+{
+  "id": "the-crowd",
+  "name": "The crowd",
+  "type": "setup",
+  "source": "Playtest fights",
+  "rulesVersion": "1.0",
+  "sayAs": ["the crowd", "crowd", "fight one"],
+  "map": "open-field-20x12",
+  "sides": [
+    {
+      "name": "party",
+      "profile": "careful-party",
+      "members": [
+        { "use": "halvard", "at": "E6", "profile": "careful-halvard" },
+        { "use": "karzith", "at": "E8", "profile": "careful-karzith" },
+        { "use": "thalion", "at": "C9", "profile": "careful-thalion" },
+        { "use": "ailsa-kit", "at": "C7", "profile": "careful-ailsa", "carry": { "healing-draught": 2, "smoke-pot": 1 } }
+      ]
+    },
+    {
+      "name": "enemies",
+      "profile": "eager-raiders",
+      "members": [
+        { "use": "tough", "at": "O4" },
+        { "use": "tough", "at": "O6" },
+        { "use": "tough", "at": "O8" },
+        { "use": "bandit", "at": "P3" },
+        { "use": "bandit", "at": "P4" },
+        { "use": "bandit", "at": "P5" },
+        { "use": "bandit", "at": "P7" },
+        { "use": "bandit", "at": "P8" },
+        { "use": "bandit", "at": "P9" }
+      ]
+    }
+  ],
+  "limits": { "maxRounds": 30 },
+  "options": { "attackDowned": false }
+}

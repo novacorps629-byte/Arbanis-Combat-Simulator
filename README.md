@@ -26,9 +26,10 @@ node bin/sim.js coverage
 npm test
 npm run test:content
 npm run test:rules
+npm run test:mcp
 ```
 
-`node bin/sim.js check` checks every content file and says what is wrong in plain words. `npm test` runs the tests that don't need the rules engine, `npm run test:content` runs the ones for the content and `npm run test:rules` the ones for the rules, the log, the tactics and whole batches, which do. All of them run on Windows and Linux for each pull request.
+`node bin/sim.js check` checks every content file and says what is wrong in plain words. `npm test` runs the tests that don't need the rules engine, `npm run test:content` runs the ones for the content and `npm run test:rules` the ones for the rules, the log, the tactics and whole batches, which do. `npm run test:mcp` tests the connection for AI tools, after `npm run mcp:install`. All of them run on Windows and Linux for each pull request.
 
 ## Playing fights and asking about them
 
@@ -65,6 +66,8 @@ Results are saved in `results`, which isn't part of the repository. Each has `su
 `src/run/tally.js` says exactly how a lost turn, an empty turn, a miss that someone caused and a changed result are counted. `src/rules/rest.js` says what happens in a rest. In a day the party stops at the first fight it doesn't win, and the dead stay behind. Between fights a familiar is called back unhurt, but what it has cast stays spent.
 
 The saved fights have Ailsa with 2 Healing Draughts and 1 Smoke Pot. The long day without Draughts is `sim day the-long-day --set ailsa-kit.carry.healing-draught=0 --set ailsa-kit.carry.sleep-dust=1 --set ailsa-kit.carry.vigor-broth=1`.
+
+Claude desktop, Antigravity and other AI tools can run fights and ask about them too. [mcp/README.md](mcp/README.md) says how to connect them.
 
 ## Watching fights and marking turns
 

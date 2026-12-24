@@ -1,0 +1,14 @@
+{
+  "name": "arbanis-combat-simulator-mcp",
+  "version": "0.0.0",
+  "description": "The packages that the connection for AI tools needs: the official MCP library, and zod, which it uses",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.6.0",
+    "zod": "4.6.7"
+  }
+}

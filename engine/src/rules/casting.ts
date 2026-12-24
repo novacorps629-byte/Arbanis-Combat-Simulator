@@ -720,7 +720,11 @@ function healRoll(parts: readonly DamagePart[], caster: Combatant, rng: Rng): nu
 function healParts(m: SpellMechanics, modifier: number, above: number): DamagePart[] {
   const heal = m.heal as NonNullable<SpellMechanics["heal"]>;
   const parts: DamagePart[] = [
-    { dice: heal.dice, bonus: heal.add_modifier ? modifier : 0, type: "healing" },
+    {
+      dice: heal.dice,
+      bonus: (heal.add_modifier ? modifier : 0) + (heal.bonus ?? 0),
+      type: "healing",
+    },
   ];
   if (m.upcast?.heal && above) {
     const { count, sides } = parseDiceExpression(m.upcast.heal);

@@ -839,6 +839,8 @@ export const MESSAGES_EN = {
   "reaction.roll": "{name} uses {feature}: {amount} to the roll.",
   "reaction.reroll":
     "{name} uses {feature}: the d20 is rolled again, {from} then {again}, and the lower counts.",
+  "decision.ring_of_evasion":
+    "{name}: {what} {total} vs {dc}. Take a Reaction and spend a charge of the Ring of Evasion?",
   "decision.legendary_resistance":
     "{name} fails a {ability} saving throw{rolled, select, true { ({total} vs DC {dc})} other {}}. Use Legendary Resistance ({left} left)?",
   "decision.indomitable":
@@ -978,6 +980,7 @@ export const MESSAGES_EN = {
   "label.cost_reckless": "Reckless Attack's Advantage",
   "label.spell": "{spell} ({level, plural, =0 {cantrip} other {level #}})",
   "label.spell_via": "{spell} via {via}",
+  "label.item_power": "{item}: {on, select, true {end } other {}}{power}",
   "label.ends_concentration": "Casting it ends Concentration on {spell}",
   "label.save_action": "{action}: DC {dc} {ability} save",
   "label.once_per_round": "Once per round",

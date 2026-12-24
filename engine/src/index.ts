@@ -480,6 +480,7 @@ export {
   type Cover,
   canReact,
   canSee,
+  carrierOf,
   combatantPassivePerception,
   createEncounter,
   creatureTypeOf,
@@ -507,6 +508,7 @@ export {
   replayHistory,
   undoAction,
 } from "./services/history";
+export { type CarriedPower, type Carrier, carriedPowers } from "./services/items";
 export {
   checkAction,
   combatantOptions,

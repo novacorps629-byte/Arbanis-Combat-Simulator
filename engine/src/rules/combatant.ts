@@ -167,6 +167,7 @@ export interface Decision {
     | "uncanny_dodge"
     | "zone_force"
     | "indomitable"
+    | "ring_of_evasion"
     | "deflect_attacks"
     | "relentless_rage"
     | "roll_reaction"
@@ -1336,6 +1337,8 @@ export interface SaveResult {
   readonly automatic_success?: string;
   /** It failed, and Legendary Resistance made it a success (one use spent). */
   readonly legendary_resistance: boolean;
+  /** A failure turned into a success with a Ring of Evasion (our addition). */
+  readonly evaded?: boolean;
   /** Why the roll had Advantage or Disadvantage, if it did. */
   readonly reasons: readonly string[];
   /** `reasons` as messages (for translation). */
@@ -1416,7 +1419,11 @@ export function rollSavingThrow(
   const what = message("roll.save", { ability: message(`ability.${ability}`) });
   const before = reactBefore({ kind: "save", roller: combatant }, what, decide);
   const reasons = [...saveModes(combatant, ability), ...modes, ...before.modes];
-  if (against.includes("charmed") && combatant.advantages.includes("save_against.charmed")) {
+  if (
+    (["charmed", "poisoned"] as const).some(
+      (x) => against.includes(x) && combatant.advantages.includes(`save_against.${x}`),
+    )
+  ) {
     reasons.push(modeReason("advantage", message("reason.features", { name: combatant.name })));
   }
   const resolved = resolveMode(mode, reasons);
@@ -1455,12 +1462,19 @@ export function rollSavingThrow(
   total += inspiration ?? 0;
   total += othersReact({ kind: "save", roller: combatant, total, target: dc }, what, decide, rng);
   const legendary = total < dc && resist(total);
+  // Ring of Evasion (our addition): "When you fail a Dexterity saving throw while wearing the ring,
+  // you can take a Reaction to expend 1 charge to succeed on that save instead."
+  const evades = combatant.rules.includes("evasion_charges") && ability === "dex" && !legendary;
+  const asked = message("decision.ring_of_evasion", { name: combatant.name, what, total, dc });
+  const evaded =
+    evades && total < dc && decide(decision("ring_of_evasion", combatant, asked, true));
   const saved: SaveResult = {
     ...base,
     roll,
     total,
     indomitable,
-    success: total >= dc || legendary,
+    ...(evaded ? { evaded } : {}),
+    success: total >= dc || legendary || evaded,
     automatic_failure: null,
     legendary_resistance: legendary,
     reasons: resolved.reasons,
@@ -1705,7 +1719,8 @@ export function rollAbilityCheck(
   const reasons: ModeReason[] = [...modes];
   if (
     combatant.advantages.includes(`check.${ability}`) ||
-    (skill === "athletics" && combatant.advantages.includes("check.athletics"))
+    ((skill === "athletics" || skill === "stealth") &&
+      combatant.advantages.includes(`check.${skill}`))
   ) {
     reasons.push(modeReason("advantage", message("reason.features", { name: combatant.name })));
   }

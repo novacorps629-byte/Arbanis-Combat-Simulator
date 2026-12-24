@@ -461,6 +461,18 @@
             "type": "string"
           }
         },
+        "immunities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "vulnerabilities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "cantrips": {
           "default": [],
           "type": "array",
@@ -771,11 +783,13 @@
                 "type": "string",
                 "enum": [
                   "ac",
+                  "ac.ranged",
                   "attack.critical",
                   "attack.ranged",
                   "attacks",
                   "checks",
                   "darkvision",
+                  "truesight",
                   "hp_per_class_level",
                   "hp_per_level",
                   "initiative",
@@ -871,6 +885,11 @@
                     "type": "null"
                   }
                 ]
+              },
+              "cap": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
               },
               "when": {
                 "default": null,
@@ -1021,6 +1040,12 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "weapons": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
                   }
                 },
                 "additionalProperties": false
@@ -1104,7 +1129,9 @@
                   "attack.spell",
                   "attacked",
                   "check.athletics",
+                  "check.stealth",
                   "save_against.charmed",
+                  "save_against.poisoned",
                   "save.str",
                   "save.dex",
                   "save.con",
@@ -1130,7 +1157,9 @@
                       "attack.spell",
                       "attacked",
                       "check.athletics",
+                      "check.stealth",
                       "save_against.charmed",
+                      "save_against.poisoned",
                       "save.str",
                       "save.dex",
                       "save.con",
@@ -1188,7 +1217,21 @@
               "savage_attacker",
               "sleepless",
               "critical_move",
-              "dexterity_jump"
+              "dexterity_jump",
+              "no_criticals",
+              "spell_resistance",
+              "spell_guard",
+              "displaced",
+              "sure_footed",
+              "free_action",
+              "missile_proof",
+              "evasion_charges",
+              "quick_heels",
+              "warmth",
+              "spell_turning",
+              "wound_closure",
+              "feather_fall",
+              "missile_resistance"
             ]
           }
         },
@@ -2197,6 +2240,12 @@
                         "items": {
                           "type": "string"
                         }
+                      },
+                      "random": {
+                        "type": "boolean"
+                      },
+                      "all": {
+                        "type": "boolean"
                       },
                       "cannot_attack": {
                         "default": false,

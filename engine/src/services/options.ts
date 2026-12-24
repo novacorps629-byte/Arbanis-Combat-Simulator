@@ -35,6 +35,7 @@ import type { AttackLine } from "../rules/sheet";
 import {
   alliesOf,
   applyEncounterAction,
+  carrierOf,
   castingEconomy,
   characterRef,
   conditionsOf,
@@ -53,6 +54,7 @@ import {
   spellRangeFeet,
   spellTargetRange,
 } from "./encounter";
+import { carriedPowers } from "./items";
 import { computePlaySheet, spellSlots } from "./play";
 import { optionReason, refusalCode } from "./refusals";
 
@@ -296,6 +298,7 @@ export function combatantOptions(
       slot_levels: [],
       pact_slot: null,
       uses: null,
+      charges: [],
       odds: reason === null ? odds : null,
       note: null,
       note_message: null,
@@ -602,6 +605,24 @@ export function combatantOptions(
     }
   }
 
+  // --- the powers of magic items (our addition, P45) -------------------------------------------
+  const items: OptionEntry[] = [];
+  for (const x of carriedPowers(carrierOf(ctx, c), ctx.catalog)) {
+    if (x.blocked) continue;
+    const { economy } = x.power;
+    const cost: OptionCost = economy === "utilize" ? "action" : economy;
+    const own = { id: c.id, item: x.instance.id, power: x.power.id };
+    const label = message("label.item_power", { item: x.item.name, power: x.power.name, on: x.on });
+    if (!x.spell) {
+      items.push(entry({ type: "use_item", ...own }, label, cost, null, {}));
+      continue;
+    }
+    const targets = spellTargets(x.spell);
+    const charges = x.charges[0] as number;
+    const cast = { type: "cast", ...own, spell: x.spell.id, targets: spellAim(targets) } as const;
+    items.push(entry({ ...cast, charges }, label, cost, targets, { charges: [...x.charges] }));
+  }
+
   // --- features --------------------------------------------------------------------------------
   const features: OptionEntry[] = [];
   if (c.character !== null) {
@@ -894,6 +915,7 @@ export function combatantOptions(
     },
     attacks,
     spells,
+    items,
     features,
     save_actions,
     legendary,

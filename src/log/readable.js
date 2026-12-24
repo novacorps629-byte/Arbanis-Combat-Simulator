@@ -177,7 +177,7 @@ export function readableRest(events, names) {
     check: (e) => `${name(e.who)} ${ABILITIES[e.ability]} (${e.skill}) check, ${test(e, [e.skill])} against DC ${e.dc}, ${e.success ? 'succeeds' : 'fails'}`,
     'death-save': (e) => `${name(e.who)}: Death Saving Throw, ${e.d20}, ${e.success ? 'success' : 'failure'}`,
     wait: (e) => `${name(e.who)} comes round after ${e.hours} hour${e.hours === 1 ? '' : 's'}`,
-    'hit-dice': (e) => `${name(e.who)} spends ${e.dice.length} Hit Di${e.dice.length === 1 ? 'e' : 'ce'}, d${e.sides} (${e.dice.join(', ')})${e.each ? ` with ${e.each} added to each` : ''}`,
+    'hit-dice': (e) => `${name(e.who)} spends ${e.dice.length} Hit Di${e.dice.length === 1 ? 'e' : 'ce'}, d${e.sides} (${e.dice.join(', ')})${e.each ? ` with ${e.each} added to each` : ''}${e.times ? ', which counts twice' : ''}`,
     resource: (e) => `${name(e.who)} gets back ${e.from - e.to} of ${e.resource.replace(/^spell_slot:(.*)/, 'level $1 spell slots').replace(/^.*:/, '').replaceAll('-', ' ').replaceAll('_', ' ')}`,
   };
   const lines = events.filter(({ type }) => tell[type]).map((e) => `- ${tell[e.type](e)}.`);

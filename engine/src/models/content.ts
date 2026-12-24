@@ -234,7 +234,8 @@ const Dice = z.string().regex(/^\d+d\d+$/, "dice like 8d6");
 
 /**
  * What a feature can give Advantage on: `save.<ability>`, `check.<ability>`, `initiative`,
- * `check.athletics` (Remarkable Athlete) and `save_against.charmed` (Fey Ancestry: saves to avoid
+ * `check.athletics` (Remarkable Athlete), `check.stealth` (Cloak of Elvenkind),
+ * `save_against.poisoned` (Periapt of Health) and `save_against.charmed` (Fey Ancestry: saves to avoid
  * or end the Charmed condition), both our additions,
  * `attack.str` (attack rolls using Strength), or `attacked` (attack rolls against you: Reckless
  * Attack's price).
@@ -243,7 +244,9 @@ export type AdvantageTarget =
   | `save.${Ability}`
   | `check.${Ability}`
   | "check.athletics"
+  | "check.stealth"
   | "save_against.charmed"
+  | "save_against.poisoned"
   | "initiative"
   | "attack.str"
   | "attack.spell"
@@ -254,7 +257,9 @@ export const ADVANTAGE_TARGETS: readonly AdvantageTarget[] = [
   "attack.spell",
   "attacked",
   "check.athletics",
+  "check.stealth",
   "save_against.charmed",
+  "save_against.poisoned",
   ...ABILITIES.map((a) => `save.${a}` as const),
   ...ABILITIES.map((a) => `check.${a}` as const),
 ];
@@ -365,6 +370,10 @@ export const FEATURE_RULES = [
   // Its Death Saving Throws are at least 10, and its Hit Dice heal twice as much (Periapt of Wound
   // Closure).
   "wound_closure",
+  // Falling does it no harm (Ring of Feather Falling), and it has Resistance to the damage of
+  // attacks made with Ranged weapons (Shield of Missile Attraction).
+  "feather_fall",
+  "missile_resistance",
 ] as const;
 export type FeatureRule = (typeof FEATURE_RULES)[number];
 
@@ -466,6 +475,9 @@ export const SummonSpecSchema = z.strictObject({
   unique: z.boolean().default(false),
   /** Creature types the caster picks from instead of the stat block's (a familiar's). */
   creature_types: z.array(z.string()).default([]),
+  /** Which form comes is rolled (Bag of Tricks), or every one of `count` comes (our additions). */
+  random: z.boolean().optional(),
+  all: z.boolean().optional(),
   /** It can't attack ("A familiar can't attack"). */
   cannot_attack: z.boolean().default(false),
 });
@@ -1363,6 +1375,8 @@ export const SpellMechanicsSchema = z
         disadvantage_types: z.array(z.string()).optional(),
         /** Creatures that don't sleep, or can't be exhausted, succeed (Sleep; our addition). */
         sleepless_succeed: z.boolean().optional(),
+        /** Creatures of these types succeed (Dust of Sneezing and Choking; our addition). */
+        succeed_types: z.array(z.string()).optional(),
         /** Only the ground is in the area, not creatures in the air (Entangle, Grease; our addition). */
         grounded: z.boolean().optional(),
         /** Creatures in the area it spares: the caster, or those the caster picks (`unaffected`). */
@@ -1387,7 +1401,12 @@ export const SpellMechanicsSchema = z
       .default([]),
     /** Hit Points each target regains. */
     heal: z
-      .strictObject({ dice: Dice, add_modifier: z.boolean().default(false) })
+      .strictObject({
+        dice: Dice,
+        add_modifier: z.boolean().default(false),
+        /** A flat bonus (Periapt of Health: `2d4 + 2`; our addition). */
+        bonus: z.int().min(0).optional(),
+      })
       .nullable()
       .default(null),
     /** How many creatures it can target (`null`: an area, or not limited). */
@@ -1530,6 +1549,8 @@ export const SpellMechanicsSchema = z
     shields: z.int().min(1).optional(),
     /** Only creatures of these types can be chosen (Hold Person: Humanoids; our addition). */
     only_types: z.array(z.string()).optional(),
+    /** Only this stat block (Dust of Dryness: a Water Elemental). */
+    only_monsters: z.array(z.string()).optional(),
     /** Ends one of these conditions, picked with `condition` (Lesser Restoration; our addition). */
     removes: z.array(z.string()).optional(),
     /** Makes a creature at 0 Hit Points Stable (Spare the Dying; our addition). */
@@ -1844,6 +1865,12 @@ export const ItemPowerSchema = z
     /** The item's save DC and attack bonus; without them, the holder's own spellcasting. */
     dc: z.int().optional(),
     attack_bonus: z.int().optional(),
+    /** Its attack roll adds this modifier and the Proficiency Bonus (Iron Bands: Dexterity). */
+    attack_ability: z.enum(ABILITIES).optional(),
+    /** The chance in a hundred that using it destroys it and hurts its user (Horn of Blasting). */
+    backfires: z
+      .strictObject({ chance: z.int().min(1).max(100), dice: Dice, type: z.enum(DAMAGE_TYPES) })
+      .optional(),
     /** Charges it takes, and the most it can take: each one more counts as a level higher. */
     cost: z.int().min(0).default(0),
     most: z.int().min(1).optional(),

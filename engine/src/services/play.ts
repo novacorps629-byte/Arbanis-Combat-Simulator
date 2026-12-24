@@ -996,7 +996,10 @@ export function applyAction(
         notes.push(message("death_save.natural_20"));
         break;
       }
-      if (d20 === 1) s.death_saves.failures = Math.min(3, s.death_saves.failures + 2);
+      // Periapt of Wound Closure (our addition): "you can change a roll of 9 or lower to a 10,
+      // turning a failed save into a successful one".
+      if (sheet.rules.includes("wound_closure")) s.death_saves.successes += 1;
+      else if (d20 === 1) s.death_saves.failures = Math.min(3, s.death_saves.failures + 2);
       else if (d20 + (action.bonus ?? 0) + tired >= 10) s.death_saves.successes += 1;
       else s.death_saves.failures += 1;
       notes.push(
@@ -1033,7 +1036,9 @@ export function applyAction(
           fail(message("refusal.no_hit_point_dice", { die: spend.die }));
         const d = spend.roll ?? rng.int(1, spend.die);
         if (d < 1 || d > spend.die) fail(message("refusal.roll_between", { die: spend.die }));
-        const gained = Math.max(1, d + sheet.modifiers.con);
+        // Periapt of Wound Closure doubles it (our addition).
+        const twice = sheet.rules.includes("wound_closure") ? 2 : 1;
+        const gained = twice * Math.max(1, d + sheet.modifiers.con);
         const dice = spend.roll === undefined ? [d] : [];
         rng.note?.({ kind: "hit_die", by: undefined, dice, total: gained, why: "Hit Point Die" });
         hp = Math.min(p.hp.max, hp + gained);

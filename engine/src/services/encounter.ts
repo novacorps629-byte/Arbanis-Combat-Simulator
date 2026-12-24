@@ -330,6 +330,28 @@ export function encounterCombatant(
   });
 }
 
+/** Without a charge or its Reaction, a Ring of Evasion doesn't help (our addition). */
+function withReaction(
+  ctx: EncounterContext,
+  e: Encounter,
+  c: EncounterCombatant,
+  view: Combatant,
+): Combatant {
+  if (!view.rules.includes("evasion_charges")) return view;
+  const charged = carrierOf(ctx, c).inventory.some((x) => {
+    const magic = lookup(ctx.catalog.magic_items, x.item);
+    if (!magic?.grants.rules.includes("evasion_charges")) return false;
+    return (magic.charges ?? 0) > x.charges_spent;
+  });
+  const free =
+    !c.used.reaction &&
+    !conditionSays(ctx, c, "no_reactions") &&
+    !lastingSays(e, c.id, "no_reactions") &&
+    !conditionsOf(ctx, c).has("incapacitated");
+  if (charged && free) return view;
+  return { ...view, rules: view.rules.filter((r) => r !== "evasion_charges") };
+}
+
 /**
  * The Dodge action's benefits (SRD "Dodge"): attack rolls against it have Disadvantage, and it
  * makes Dexterity saves with Advantage; lost while Incapacitated or at Speed 0.
@@ -565,7 +587,7 @@ function withDodge(
   c: EncounterCombatant,
   plain: Combatant,
 ): Combatant {
-  const modified = withModifiers(encounter, c, plain);
+  const modified = withModifiers(encounter, c, withReaction(ctx, encounter, c, plain));
   const original =
     plain.conditions.includes("frightened") && fearOutOfSight(ctx, encounter, c)
       ? { ...modified, condition_rolls: withoutCondition(modified.condition_rolls, "frightened") }
@@ -1789,6 +1811,11 @@ function run(
       takeAction(c, magic ? "Magic" : "Utilize");
     }
   };
+  /** The power that is filed among the spells under this id (`feather-token--whip`). */
+  const powerOfSpell = (id: string): ItemPower => {
+    const [item, power] = id.split("--");
+    return lookup(ctx.catalog.magic_items, item)?.powers?.find((x) => x.id === power) as ItemPower;
+  };
   /**
    * The save DC and attack bonus of an item's power: its own, or else its holder's. SRD p. 205: "If
    * you don't have a spellcasting ability, your spellcasting ability modifier is +0 for the item,
@@ -1799,7 +1826,11 @@ function run(
     const own = [...view.spellcasting].sort((a, b) => b.save_dc - a.save_dc)[0];
     return {
       dc: power.dc ?? own?.save_dc ?? 8 + view.proficiency_bonus,
-      attack_bonus: power.attack_bonus ?? own?.attack_bonus ?? view.proficiency_bonus,
+      attack_bonus:
+        power.attack_bonus ??
+        (power.attack_ability
+          ? view.modifiers[power.attack_ability] + view.proficiency_bonus
+          : (own?.attack_bonus ?? view.proficiency_bonus)),
       modifier: own?.modifier ?? 0,
       spell,
     };
@@ -2694,6 +2725,16 @@ function run(
       if (use) play(c, { type: "use", key: use.key });
       notes.push(message("indomitable.used", { name: c.name }));
     }
+    if (save?.evaded) {
+      const ring = carrierOf(ctx, c).inventory.find(
+        (x) =>
+          powerCharges(c, x.id) > 0 &&
+          lookup(ctx.catalog.magic_items, x.item)?.grants.rules.includes("evasion_charges"),
+      );
+      if (ring) payPower(c, ring.id, undefined, 1);
+      c.used.reaction = true;
+      notes.push(message("item.power", { name: c.name, power: "Ring of Evasion" }));
+    }
     useInspiration(c, save?.inspiration);
     if (!save?.legendary_resistance || c.monster === null) return;
     c.legendary_resistance_used += 1;
@@ -2790,7 +2831,8 @@ function run(
    */
   const fall = (c: EncounterCombatant, feet: number): void => {
     const dice = Math.min(20, Math.floor(feet / 10));
-    if (!dice) return;
+    // Ring of Feather Falling (our addition).
+    if (!dice || rulesOf(ctx, c).includes("feather_fall")) return;
     notes.push(message("move.falls", { name: c.name, feet }));
     rng.note?.({ kind: "because", by: c.id, dice: [], why: "Falling" });
     // Nobody's damage roll, even when someone's push made it fall.
@@ -3566,7 +3608,11 @@ function run(
           }
         }
       }
-      applyTo(t, [{ type: "damage", instances, critical: hit.critical_hit }]);
+      // Shield of Missile Attraction (our addition).
+      const shot = line?.weapon !== false && line?.kind === "ranged";
+      const halved = shot && target.rules.includes("missile_resistance");
+      const resistances = halved ? { resistances: ["all"] } : {};
+      applyTo(t, [{ type: "damage", instances, critical: hit.critical_hit, ...resistances }]);
       if (line?.on_hit) itemHits(c, t, line, hit, target.hp, thrown);
     }
     // "Once it hits a target, the ammunition is no longer magical", and half of what misses is
@@ -4551,6 +4597,10 @@ function run(
         }
       }
     }
+    for (const [i, t] of targets.entries()) {
+      const type = creatureTypeOf(ctx, t);
+      if (casting?.succeed_types?.includes(type.toLowerCase())) succeed.set(i, type);
+    }
     const saveModesFor = (index: number): ModeReason[] => {
       const t = targets[index] as EncounterCombatant;
       const type = creatureTypeOf(ctx, t);
@@ -4759,7 +4809,10 @@ function run(
       // Ring of Spell Turning (our addition): "If you succeed on the save for a spell of level 7 or
       // lower, the spell has no effect on you."
       const turned =
-        rules.includes("spell_turning") && hit.save?.success && (r.slot_level ?? 0) <= 7;
+        rules.includes("spell_turning") &&
+        !spell.item_power &&
+        hit.save?.success &&
+        (r.slot_level ?? 0) <= 7;
       // Brooch of Shielding: "Immunity to damage from the Magic Missile spell".
       const proof = spell.id === "magic-missile" && rules.includes("missile_proof");
       if (!turned) {
@@ -5181,6 +5234,10 @@ function run(
       if (m.only_types && !m.only_types.some((x) => x.toLowerCase() === type)) {
         fail(message("refusal.not_creature_type", { name: t.name, types: m.only_types }));
       }
+      if (m.only_monsters && !m.only_monsters.includes(t.monster ?? "")) {
+        const types = m.only_monsters.map((x) => lookup(ctx.catalog.monsters, x)?.name ?? x);
+        fail(message("refusal.not_creature_type", { name: t.name, types }));
+      }
       if (m.stabilizes && !dying(t)) fail(message("refusal.not_at_zero", { name: t.name }));
       if (m.weapon_bonus && plainWeapon(t, options.weapon)?.qty !== 1) {
         fail(message("refusal.choose_weapon", { spell: spell.name, name: t.name }));
@@ -5520,7 +5577,14 @@ function run(
     vars: SummonVars,
     request: SummonRequest | undefined,
   ): void => {
-    const formIds = request?.forms ?? [spec.forms[0]?.id as string];
+    const first = spec.forms[0]?.id as string;
+    const rolled = () => spec.forms[rng.int(1, spec.forms.length) - 1]?.id as string;
+    const every = spec.all
+      ? summonLimit(spec, origin.level, vars.spell_level, vars.ability_mod, [])
+      : 1;
+    const formIds = spec.random
+      ? [rolled()]
+      : (request?.forms ?? Array.from({ length: every }, () => first));
     const forms = formIds.map(
       (id) =>
         spec.forms.find((f) => f.id === id) ??
@@ -6761,6 +6825,7 @@ function run(
         no_slot: true,
         slot_level: force.slot_level,
         force: { at: to, zone: zone as Zone },
+        ...(spell.item_power ? { brew: itemNumbers(c, powerOfSpell(spell.id), false) } : {}),
       });
       break;
     }
@@ -7934,7 +7999,22 @@ function run(
           ? { no_slot: true, brew: itemNumbers(c, through.power, !!through.power.spell) }
           : {}),
       });
-      if (through) payPower(c, through.instance.id, through.power.id, charges);
+      if (through) {
+        payPower(c, through.instance.id, through.power.id, charges);
+        const risk = through.power.backfires;
+        const total = risk && !ctx.trial ? rng.int(1, 100) : 101;
+        if (risk && !ctx.trial) {
+          const why = `${through.item.name} (it explodes on ${risk.chance} or lower)`;
+          rng.note?.({ kind: "chance", by: c.id, dice: [total], total, why });
+        }
+        if (risk && total <= risk.chance) {
+          const amount = rollDamage([{ dice: risk.dice, bonus: 0, type: risk.type }], {
+            rng,
+          }).total;
+          useUp(c, through.instance.id);
+          applyTo(c, [{ type: "damage", instances: [{ amount, type: risk.type }] }]);
+        }
+      }
       // Careful, Heightened and Sculpted creatures must be the spell's targets.
       const chosen = [...(meta?.targets ?? []), ...(action.sculpt ?? [])];
       if (chosen.length) {

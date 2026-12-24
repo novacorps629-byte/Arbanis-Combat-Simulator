@@ -517,6 +517,7 @@ export const PendingSchema = z.object({
     "uncanny_dodge",
     "zone_force",
     "indomitable",
+    "ring_of_evasion",
     "deflect_attacks",
     "relentless_rage",
     "roll_reaction",

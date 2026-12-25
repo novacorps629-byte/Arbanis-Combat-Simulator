@@ -1894,6 +1894,9 @@
                         ]
                       }
                     },
+                    "bonus_action": {
+                      "type": "boolean"
+                    },
                     "slot_level": {
                       "type": "integer",
                       "minimum": 1,
@@ -3594,6 +3597,9 @@
                 ]
               }
             },
+            "bonus_action": {
+              "type": "boolean"
+            },
             "slot_level": {
               "type": "integer",
               "minimum": 1,
@@ -4343,6 +4349,14 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 20
+            },
+            "dice": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
             },
             "bonus": {
               "type": "integer",

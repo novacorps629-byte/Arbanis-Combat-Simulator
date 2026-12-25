@@ -3133,6 +3133,9 @@
                 "default": false,
                 "type": "boolean"
               },
+              "emanates": {
+                "type": "boolean"
+              },
               "creature_types": {
                 "default": [],
                 "type": "array",
@@ -5770,6 +5773,9 @@
             "condition"
           ],
           "additionalProperties": false
+        },
+        "willing": {
+          "type": "boolean"
         },
         "teleports": {
           "type": "integer",

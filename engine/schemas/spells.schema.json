@@ -1772,6 +1772,9 @@
           ],
           "additionalProperties": false
         },
+        "willing": {
+          "type": "boolean"
+        },
         "teleports": {
           "type": "integer",
           "minimum": 5,

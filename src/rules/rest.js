@@ -124,11 +124,13 @@ export function shortRest(party, catalog, seed, { healers = [] } = {}) {
       }
     }
     for (const who of dying()) {
-      // Exhaustion counts for it, as in a fight (page 181).
-      const tired = -2 * all[who].state.exhaustion;
+      // Exhaustion and Disciplined Survivor count for it, as in a fight (pages 181 and 52).
+      const { rules, proficiency_bonus: bonus } = sheet(who);
+      const { trained, tired } = engine.deathSaveModifiers(rules, bonus, all[who].state.exhaustion);
+      const mods = [{ source: 'Disciplined Survivor', value: trained }, { source: 'Exhaustion', value: tired }].filter(({ value }) => value);
       const [d20] = act(who, { type: 'death_save' });
-      const sums = tired ? { mods: [{ source: 'Exhaustion', value: tired }], total: d20 + tired } : {};
-      tell('death-save', who, { dice: [d20], d20, ...sums, success: d20 === 20 || (d20 > 1 && d20 + tired >= 10) || sheet(who).rules.includes('wound_closure') });
+      const total = d20 + trained + tired;
+      tell('death-save', who, { dice: [d20], d20, ...(mods.length ? { mods, total } : {}), success: d20 === 20 || (d20 > 1 && total >= 10) || rules.includes('wound_closure') });
       const { dead, stable } = all[who].state;
       if (dead || stable) tell('status', who, { status: dead ? 'dead' : 'stable' });
     }

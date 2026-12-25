@@ -162,6 +162,8 @@ export const PlayActionSchema = z
     z.object({
       type: z.literal("death_save"),
       roll: n.min(1).max(20).optional(),
+      /** The dice `roll` came from, for the log (our addition). */
+      dice: z.array(n).optional(),
       bonus: n.optional(),
     }),
     z.object({ type: z.literal("stabilize") }),

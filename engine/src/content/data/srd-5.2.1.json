@@ -40797,6 +40797,7 @@
                             },
                             "range": 30,
                             "many": true,
+                            "emanates": true,
                             "creature_types": [],
                             "removes": [],
                             "reduces_attack_damage": null,

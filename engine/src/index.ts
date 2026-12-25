@@ -337,6 +337,7 @@ export {
   combatantFromMonster,
   combatantFromSnapshot,
   conditionRolls,
+  deathSaveModifiers,
   type D20Roll,
   type D20TestRequest,
   type D20TestResult,
@@ -492,6 +493,7 @@ export {
   canSee,
   carrierOf,
   combatantPassivePerception,
+  coverBetween,
   createEncounter,
   creatureTypeOf,
   currentCombatant,
@@ -512,6 +514,7 @@ export {
   seesSpace,
   spaceTakenBy,
   zoneArea,
+  zoneEntrance,
   zoneSquares,
 } from "./services/encounter";
 export { encounterEvents } from "./services/events";

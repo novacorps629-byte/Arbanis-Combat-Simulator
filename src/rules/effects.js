@@ -5,7 +5,7 @@
 import * as engine from '../../engine/dist/index.js';
 import { parseDice } from '../core/dice.js';
 import { around, blockOf, context, memberOf, monsterOf, viewOf } from './fight.js';
-import { holdsWeapon } from './hands.js';
+import { holdsWeapon, readyHands } from './hands.js';
 import { itemPowers, listedPowers } from './item-options.js';
 import { attackChoices, brewsToThrow, recoverable } from './more-options.js';
 import { formOf } from './shapes.js';
@@ -77,7 +77,7 @@ const sheetOf = (state, id) => {
 export function effectOf(state, action) {
   const who = action.id;
   const me = memberOf(state, who);
-  if (action.type === 'attack') return attackEffect(viewOf(state, who), action, () => martialChoices(state, me, action));
+  if (action.type === 'attack') return attackEffect(viewOf(readyHands(state, action), who), action, () => martialChoices(state, me, action));
   if (action.power !== undefined) return powerEffect(state, me, action);
   if (action.type === 'cast') return spellEffect(state, me, action);
   if (action.type === 'wield') return wieldEffect(state, me, action);

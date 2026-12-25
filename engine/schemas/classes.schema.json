@@ -1923,6 +1923,9 @@
                 "default": false,
                 "type": "boolean"
               },
+              "emanates": {
+                "type": "boolean"
+              },
               "creature_types": {
                 "default": [],
                 "type": "array",

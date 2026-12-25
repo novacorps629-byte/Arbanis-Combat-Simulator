@@ -184,16 +184,21 @@ export function addLifts(state, me, { add, canPay }) {
   if (!m?.levitates && !m?.carries) return;
   const action = (x, to) => ({ type: 'lift', id: me.id, spell: spell.id, target: x.id, ...(to ? { to } : {}) });
   if (m.levitates) {
+    // Its own height changes "as part of your move" (page 144), by what it has left of its Speed.
+    const { budgets, spent } = engine.moverOf(encounter, context(state), me);
+    const mine = Math.min(m.levitates, Math.floor((budgets.walk - spent) / 5) * 5);
     for (const x of encounter.combatants) {
       if (!encounter.marks.some((mark) => mark.on === x.id && mark.by === me.id && mark.label === held)) continue;
       const own = x.id === me.id;
       if (!own && !canPay.action) continue;
-      for (const [word, altitude] of [['up', x.altitude + m.levitates], ['down', Math.max(0, x.altitude - m.levitates)]]) {
+      const feet = own ? mine : m.levitates;
+      if (feet <= 0) continue;
+      for (const [word, altitude] of [['up', x.altitude + feet], ['down', Math.max(0, x.altitude - feet)]]) {
         if (altitude === x.altitude) continue;
         const where = altitude ? `to ${altitude} feet up` : 'to the ground';
         add({
           id: `spell:lift:${spell.id}:${word}:${x.id}`, kind: 'spell', cost: own ? 'movement' : 'action', label: `${held}: ${x.name} ${where}`, target: x.id,
-          choose: { to: { up: m.levitates } }, action: action(x, { ...x.position, altitude }),
+          choose: { to: { up: feet } }, action: action(x, { ...x.position, altitude }),
         });
       }
     }

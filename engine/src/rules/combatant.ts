@@ -437,7 +437,7 @@ export function reactBefore(roll: RollToCome, what: Message, decide: Decide): Be
  * Stroke of Luck (SRD p. 63; our addition): "If you fail a D20 Test, you can turn the roll into a
  * 20." Spending it is the caller's, when it answers yes. Returns the new roll, or `null`.
  */
-function lucky(
+export function lucky(
   c: Combatant,
   roll: D20Roll,
   { kind, total, target, at }: Omit<ReactableRoll, "roller" | "hits">,
@@ -459,6 +459,30 @@ function lucky(
   return { roll: { ...roll, d20: 20, replaced: LUCK }, total: raised };
 }
 const LUCK = "Stroke of Luck";
+
+/**
+ * Peerless Aim (p. 88; our addition): "When you miss with an attack roll, you can hit instead."
+ * Whether it does. Spending it is the caller's.
+ */
+export function aimTrue(
+  c: Combatant,
+  at: Combatant,
+  total: number,
+  what: Message,
+  decide: Decide,
+): boolean {
+  if (!c.peerless_aim) return false;
+  const told = { name: c.name, what, total, target: at.armor_class };
+  const question = message("decision.peerless_aim", told);
+  const about = {
+    moment: "attack_rolled",
+    by: c.id ?? null,
+    target: at.id ?? null,
+    feature: "Peerless Aim",
+    total,
+  } as const;
+  return decide(decision("peerless_aim", c, question, true, { about }));
+}
 
 /** Roll the d20, or take the number a reaction put in its place (no die is rolled then). */
 export function d20Or(set: BeforeRoll["d20"], mode: RollMode, rng: Rng): D20Roll {
@@ -807,7 +831,14 @@ export function attackMode(
     ability = null,
     spell = false,
   }: AttackModeOptions,
-): { mode: RollMode; reasons: string[]; reason_messages: Message[]; critical_on_hit: boolean } {
+): {
+  mode: RollMode;
+  reasons: string[];
+  reason_messages: Message[];
+  critical_on_hit: boolean;
+  /** Something gives it Disadvantage, also when Advantage cancels that out. */
+  hindered: boolean;
+} {
   const reasons: ModeReason[] = [...modes];
   // Innate Sorcery: Advantage on the attack rolls of spells.
   if (spell && attacker.advantages.includes("attack.spell")) {
@@ -853,7 +884,8 @@ export function attackMode(
     : resolveMode(mode, reasons);
   const critical_on_hit =
     target !== null && within_5ft && target.condition_rolls.critical_within_5ft.length > 0;
-  return { ...resolved, critical_on_hit };
+  const hindered = mode === "disadvantage" || reasons.some((x) => x.mode === "disadvantage");
+  return { ...resolved, critical_on_hit, hindered };
 }
 
 /** A saving throw effect with a fixed DC (a monster's breath weapon or gaze). */
@@ -1111,7 +1143,9 @@ function prepareAttack(
     modes: [...modes, ...gearModes(attacker, line)],
     ability: abilityOf(attacker, line),
   });
-  if (forgo_advantage && moded.mode === "disadvantage") {
+  // "The chosen attack roll mustn't have Disadvantage" (Brutal Strike, SRD p. 29): with the Advantage
+  // forgone, nothing cancels a Disadvantage out any more (p. 8).
+  if (forgo_advantage && moded.hindered) {
     throw new RuleError(message("rule.attack_roll_disadvantage_advantage"));
   }
   const forgone = message("reason.advantage_forgone");
@@ -1325,27 +1359,10 @@ export function makeAttack(
     hit = lands();
     tryLuck();
   }
-  // Peerless Aim (p. 88; our addition): "When you miss with an attack roll, you can hit instead."
-  let aimed_true = false;
-  if (!hit && attacker.peerless_aim) {
-    const question = message("decision.peerless_aim", {
-      name: attacker.name,
-      what,
-      total,
-      target: target.armor_class,
-    });
-    const about = {
-      moment: "attack_rolled",
-      by: attacker.id ?? null,
-      target: target.id ?? null,
-      feature: "Peerless Aim",
-      total,
-    } as const;
-    if (decide(decision("peerless_aim", attacker, question, true, { about }))) {
-      hit = true;
-      aimed_true = true;
-      critical_miss = false;
-    }
+  const aimed_true = !hit && aimTrue(attacker, target, total, what, decide);
+  if (aimed_true) {
+    hit = true;
+    critical_miss = false;
   }
   if (decoy) hit = false;
   // Adamantine Armor (our addition): "any Critical Hit against you becomes a normal hit".
@@ -1405,10 +1422,8 @@ export function makeAttack(
     ? rollDamageTwice(parts, own, { critical: critical_hit, rng, least })
     : rollDamage(parts, { critical: critical_hit, rng, least });
   // The Boon of Irresistible Offense, and a magic weapon whose own damage ignores Resistance.
-  const overcomes = attacker.rules.includes("overcome_defenses");
   const ignores = (type: string) =>
-    (overcomes && PHYSICAL.includes(type)) ||
-    (line.ignores_resistance && type === line.damage_type);
+    overcomes(attacker, type) || (line.ignores_resistance && type === line.damage_type);
   const instances = damage.parts.map((p) => ({
     amount: p.total,
     type: p.type,
@@ -1423,8 +1438,14 @@ export function makeAttack(
   return { ...base, damage, riders: riderNames, instances, outcome };
 }
 
-/** The damage that always gets past Resistance with Overcome Defenses (p. 88; our addition). */
-export const PHYSICAL: readonly string[] = ["bludgeoning", "piercing", "slashing"];
+const PHYSICAL: readonly string[] = ["bludgeoning", "piercing", "slashing"];
+
+/**
+ * Overcome Defenses (p. 88; our addition): "The Bludgeoning, Piercing, and Slashing damage you deal
+ * always ignores Resistance", whatever it is dealt with.
+ */
+export const overcomes = (c: Combatant, type: string | null): boolean =>
+  type !== null && PHYSICAL.includes(type) && c.rules.includes("overcome_defenses");
 
 /** One attack's dice rolled without a target (`rollAttack`). */
 export interface AttackDice {
@@ -1661,6 +1682,69 @@ export function rollSavingThrow(
     ...(heroic ? { heroic: { from: heroic.from, again: heroic.again } } : {}),
   };
   return noted(saved, dice);
+}
+
+/**
+ * What a character's features and Exhaustion change on its Death Saving Throws (our addition).
+ * Disciplined Survivor (p. 52) gives "proficiency in all saving throws", and Exhaustion takes 2 per
+ * level off every D20 Test (p. 181).
+ */
+export function deathSaveModifiers(
+  rules: readonly string[],
+  proficiency: number,
+  exhaustion: number,
+): { trained: number; tired: number } {
+  const trained = rules.includes("disciplined_survivor") ? proficiency : 0;
+  return { trained, tired: exhaustion ? -2 * exhaustion : 0 };
+}
+
+/**
+ * A Death Saving Throw in a fight (our addition), with what can be done about a failed one. It is a
+ * D20 Test and a saving throw (p. 180-181), so Disciplined Survivor's reroll (p. 52), Stroke of Luck
+ * (p. 63) and others' reactions such as Improve Fate (p. 88) are for it too. `bonus` is what lasts
+ * on the roll or was added to it; the character's own `modifiers` go on top of that.
+ */
+export function rollDeathSave(
+  c: Combatant,
+  modifiers: { trained: number; tired: number },
+  { rng = mathRng, decide = recommend }: { rng?: Rng; decide?: Decide } = {},
+): { d20: number; dice: number[]; bonus: number } {
+  const defy = c.rules.includes("defy_death");
+  const mode = defy ? "advantage" : "normal";
+  const dc = 10;
+  let bonus = lastingDice(c, "save", null, [], rng);
+  let roll = rollD20({ mode, rng });
+  const dice = [...roll.rolls];
+  const total = () => roll.d20 + bonus + modifiers.trained + modifiers.tired;
+  // A 1 fails and a 20 succeeds whatever the total; Defy Death's 18 or 19 counts as a 20, and a
+  // Periapt of Wound Closure turns every failure into a success.
+  const fails = () =>
+    !c.rules.includes("wound_closure") &&
+    roll.d20 < (defy ? 18 : 20) &&
+    (roll.d20 === 1 || total() < dc);
+  const what = message("roll.death_save");
+  if (fails() && c.disciplined_survivor) {
+    const told = { name: c.name, what, total: total(), dc };
+    const question = message("decision.disciplined_survivor", told);
+    if (decide(decision("disciplined_survivor", c, question, true))) {
+      roll = rollD20({ mode, rng });
+      dice.push(...roll.rolls);
+    }
+  }
+  // Nothing added to a natural 1 helps, and nothing taken off a natural 20 hurts.
+  if (roll.d20 > 1 && roll.d20 < (defy ? 18 : 20) && !c.rules.includes("wound_closure")) {
+    bonus += othersReact(
+      { kind: "save", roller: c, total: total(), target: dc },
+      what,
+      decide,
+      rng,
+    );
+  }
+  if (fails()) {
+    const about = { kind: "save", total: total(), target: dc } as const;
+    roll = lucky(c, roll, about, what, decide)?.roll ?? roll;
+  }
+  return { d20: roll.d20, dice, bonus };
 }
 
 /**

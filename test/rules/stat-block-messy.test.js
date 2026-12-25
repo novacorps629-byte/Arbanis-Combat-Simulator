@@ -389,3 +389,76 @@ test('a condition without an end that is understood is never kept', () => {
   }
   assert.deepEqual(readEffects('The target has the Stunned condition until the end of its next turn.'), { effects: [{ conditions: ['stunned'], until: 'end_of_its' }], left: '' });
 });
+
+const ONE_LINE = `Fen Walker
+Medium Fiend (Demon), Neutral Evil
+
+AC 14 (natural armor) · Initiative +3 (13) · HP 65 (10d8 + 20) · Speed 30 ft.
+
+Str\tDex\tCon\tInt\tWis\tCha
+14 (+2)\t16 (+3)\t14 (+2)\t8 (−1)\t13 (+1)\t14 (+2)
+
+Skills Deception +4, Stealth +7
+Resistances Cold, Fire, Lightning
+Immunities Poison; Exhaustion, Poisoned
+Senses Darkvision 120 ft., Passive Perception 11
+Languages Abyssal
+CR 3 (XP 700; PB +2)
+
+Actions
+
+Multiattack. The walker makes two Hook attacks.
+
+Hook. Melee Attack Roll: +5, reach 10 ft. Hit: 7 (1d8 + 3) Slashing damage plus 4 (1d8) Psychic damage.
+
+Lost? (Recharge 5–6). Wisdom Saving Throw: DC 12, one creature within 30 feet. Failure: 9 (2d8) Psychic damage, and the target hums until dawn.
+
+Long Grip (Night Only). Wisdom Saving Throw: DC 12, one Incapacitated creature the walker has touched for 1 minute. Failure: The target follows it home.
+
+One walker is a Moderate fight for four 3rd-level characters, and two are a High one.
+`;
+
+test('several numbers on one line are all read, whatever is between them', () => {
+  const lines = [
+    'AC 14 (natural armor) · Initiative +3 (13) · HP 65 (10d8 + 20) · Speed 30 ft., Fly 60 ft. (hover)',
+    'AC 14 (natural armor) | Initiative +3 (13) | HP 65 (10d8 + 20) | Speed 30 ft., Fly 60 ft. (hover)',
+    'AC 14 (natural armor), Initiative +3 (13), HP 65 (10d8 + 20), Speed 30 ft., Fly 60 ft. (hover)',
+    'AC 14 (natural armor); Initiative +3 (13); HP 65 (10d8 + 20); Speed 30 ft., Fly 60 ft. (hover)',
+    'AC 14 (natural armor) Initiative +3 (13) HP 65 (10d8 + 20) Speed 30 ft., Fly 60 ft. (hover)',
+    '**AC** 14 (natural armor) • **Initiative** +3 (13) • **HP** 65 (10d8 + 20) • **Speed** 30 ft., Fly 60 ft. (hover)',
+    'Speed 30 ft., Fly 60 ft. (hover) · HP 65 (10d8 + 20) · AC 14 (natural armor) · Initiative +3 (13)',
+  ];
+  for (const line of lines) {
+    const { monster, doubtful } = read(ONE_LINE.replace(/^AC 14.*$/m, line));
+    assert.ok(monster, `${line}: ${doubtful}`);
+    assert.equal(monster.armor_class, 14, line);
+    assert.equal(monster.hit_points, 65, line);
+    assert.equal(monster.initiative, 3, line);
+    assert.equal(monster.speed.walk, 30, line);
+    assert.equal(monster.speed.fly, 60, line);
+    assert.deepEqual(monster.resistances, ['cold', 'fire', 'lightning'], line);
+    assert.deepEqual(monster.condition_immunities, ['exhaustion', 'poisoned'], line);
+  }
+});
+
+test('a name with a question mark, an ability that takes a minute, and advice after the last ability', () => {
+  const beast = read(ONE_LINE);
+  assert.deepEqual(beast.monster.actions.map((x) => x.name), ['Multiattack', 'Hook', 'Lost?', 'Long Grip (Night Only)']);
+  assert.equal(find(beast, 'Lost?').save.dc, 12);
+  assert.match(why(beast, 'Lost?'), /hums until dawn/);
+  assert.ok(!why(beast, 'Hook'));
+  // It can't happen in a fight, so no fight uses it as a quick save.
+  assert.equal(find(beast, 'Long Grip (Night Only)').save, undefined);
+  assert.ok(!why(beast, 'Long Grip (Night Only)'));
+  assert.doesNotMatch(find(beast, 'Long Grip (Night Only)').text, /Moderate/);
+  assert.match(beast.notes.join(), /Moderate fight/);
+});
+
+test('a missing number is named, and an effect that lasts a minute is no slow ability', () => {
+  assert.deepEqual(read(ONE_LINE.replace(' · Speed 30 ft.', '')).missing, ['speed']);
+  assert.deepEqual(read(ONE_LINE.replace(' · Speed 30 ft.', '').replace(/^CR.*$/m, '')).missing, ['speed', 'cr']);
+  const scores = read(ONE_LINE.replace(/^Str\t[^\n]*\n.*$/m, 'Str 14, Dex 16, Con 14, Int 8, Wis 13, Cha 14')).monster;
+  assert.deepEqual([scores.abilities.str, scores.abilities.int, scores.abilities.cha], [14, 8, 14]);
+  const quick = read(ONE_LINE.replace('the target hums until dawn', 'the target has the Frightened condition for 1 minute'));
+  assert.ok(find(quick, 'Lost?').save);
+});

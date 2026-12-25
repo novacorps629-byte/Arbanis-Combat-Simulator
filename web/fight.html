@@ -107,6 +107,7 @@ summary{cursor:pointer;padding:6px 0}
       <label>How many <input id="many" type="number" min="1" max="60" value="1" style="width:90px"></label>
     </div>
     <ul class="list" id="found"></ul>
+    <p class="soft">Not in the list? <a href="/creature" target="_blank">Paste its stat block</a>, save it, and come back here.</p>
   </div>
   <div id="characters" class="dials">
     <fieldset><legend>Characters with a sheet</legend><div class="row" id="sheets"></div></fieldset>
@@ -484,6 +485,16 @@ $('add-hero').addEventListener('click', () => {
   const level = Number($('level').value);
   join({ class: id, level, ...($('subclass-label').hidden ? {} : { subclass: $('subclass').value }) }, 1, `A level ${level} ${name}`);
 });
+// A creature that was pasted and saved in another tab is in the list when this one is looked at again.
+addEventListener('focus', async () => {
+  if (!$('add').open) return;
+  try {
+    parts = await ask('/api/parts');
+    find();
+  } catch (error) {
+    complain(error, 'added');
+  }
+});
 $('search').addEventListener('input', find);
 $('cr').addEventListener('change', find);
 $('class').addEventListener('change', drawSubclasses);
@@ -636,6 +647,9 @@ addEventListener('beforeunload', (e) => { if (isChanged) e.preventDefault(); });
     $('told').textContent = 'This one came with the simulator, so it stays as it is. Yours is saved beside it.';
   }
   draw();
+  // The paste screen sends a creature that was just saved.
+  const [, who] = /^add=([a-z0-9-]+)$/.exec(id) ?? [];
+  if (who) change(() => ({ do: 'add', side: 1, who: { use: who } }));
 })().catch(complain);
 }
 </script>

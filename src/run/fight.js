@@ -76,10 +76,7 @@ export function preparePlan(content, said, { set = [], add = [], without = [], k
     prune(setup);
     arrange(setup, content);
   }
-  const problems = [];
-  const sizes = new Map([...Object.values(content.catalog.monsters).map(({ id, size }) => [id, size]), ...[...content.characters.keys()].map((id) => [id, 'Medium'])]);
-  const items = new Set(['weapons', 'armor', 'gear', 'tools', 'magic_items'].flatMap((name) => Object.keys(content.catalog[name])));
-  for (const setup of setups) problems.push(...checkSetup(setup, { maps: content.maps, profiles, sizes, items, ...carriable(content.catalog) }));
+  const problems = setups.flatMap((setup) => problemsIn(setup, { ...content, profiles }));
   const all = withCharacters(content, setups);
   if (isDay) problems.push(...checkDay({ ...saved, parts: saved.parts.map(({ without: _, ...part }) => part) }, all));
   if (problems.length) throw new Error([`${plan.name} can't be run like this:`, ...new Set(problems)].join('\n'));
@@ -94,6 +91,13 @@ export function preparePlan(content, said, { set = [], add = [], without = [], k
   const quick = setups.filter(isQuick);
   if (quick.length) plan.quick = { unfinished: unfinishedIn({ sides: quick.flatMap(({ sides }) => sides), characters: Object.assign({}, ...quick.map(({ characters }) => characters)) }, all) };
   return plan;
+}
+
+/** What is wrong with a setup, in plain words. `readBuild` also looks at the characters it brings along. */
+export function problemsIn(setup, { catalog, characters, maps, profiles }, readBuild) {
+  const sizes = new Map([...Object.values(catalog.monsters).map(({ id, size }) => [id, size]), ...[...characters.keys()].map((id) => [id, 'Medium'])]);
+  const items = new Set(['weapons', 'armor', 'gear', 'tools', 'magic_items'].flatMap((name) => Object.keys(catalog[name])));
+  return checkSetup(setup, { maps, profiles, sizes, items, ...carriable(catalog), ...(readBuild ? { readBuild } : {}) });
 }
 
 const nameOfUse = (content, setups, use) => withCharacters(content, setups).characters.get(use)?.name ?? content.catalog.monsters[use]?.name;

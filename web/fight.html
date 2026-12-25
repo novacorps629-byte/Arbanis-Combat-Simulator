@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Make a fight</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1217);--ink:light-dark(#10131a,#e9ecf1);--soft:light-dark(#565d69,#a4acb8);--line:light-dark(#d4d8df,#2e3541);--panel:light-dark(#f3f5f8,#181d25);--grid:light-dark(#c5cad3,#343c49);--rough:light-dark(#8b7a55,#a8966c);--ground:light-dark(#fbfbfa,#141922);--ours:light-dark(#0b4f8a,#5aa9ea);--theirs:light-dark(#b3121d,#f2727a);--on:light-dark(#fff,#0f1217);--good:light-dark(#17703c,#63c98b);--mark:light-dark(#ffd84a,#e8bd2a)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+main{max-width:1440px;margin:auto;padding:16px max(16px,2vw) 24px}
+h1{font-size:28px;line-height:1.1;margin:0}h2{font-size:18px;margin:0}p{margin:0}
+.soft{color:var(--soft);font-size:15px}
+a{color:var(--ours)}
+button,select,input{font:inherit;color:inherit;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:6px 12px}
+input[type=checkbox]{min-height:0;width:20px;height:20px;margin:0;accent-color:var(--ours);flex:none}
+input[type=range]{padding:0;border:0;width:100%;min-height:32px;accent-color:var(--ours);background:none}
+button{cursor:pointer}button:hover{border-color:var(--ink)}button:disabled{opacity:.4;cursor:default}
+button.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.small{min-height:36px;padding:3px 10px;font-size:15px}
+:focus-visible{outline:3px solid var(--ours);outline-offset:2px}
+label{display:grid;gap:4px;font-size:15px}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.top{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+.make{display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,1.7fr) minmax(300px,1fr);gap:20px;align-items:start}
+.make>.map{grid-column:2;grid-row:1}.make>[data-side="0"]{grid-column:1;grid-row:1}.make>[data-side="1"]{grid-column:3;grid-row:1}
+.side{display:grid;gap:10px}
+.side h2{border-bottom:3px solid var(--ours);padding-bottom:4px}.side[data-side="1"] h2{border-color:var(--theirs)}
+.who{list-style:none;margin:0;padding:0;display:grid}
+.who>li{border-bottom:1px solid var(--line);padding:10px 0;display:grid;gap:8px}
+.who>li.chosen{box-shadow:-6px 0 var(--bg),-9px 0 var(--mark)}
+.head{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.head b{overflow-wrap:anywhere}
+.head button.name{border:0;background:none;padding:0;min-height:36px;text-align:start;font-weight:700}
+.head button.name:hover{text-decoration:underline}
+.count{display:flex;align-items:center;gap:4px;flex:none}.count button{width:36px;padding:0}.count span{min-width:26px;text-align:center;font-weight:700}
+.fights{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.fights select{width:100%;padding:3px 8px}
+.level{display:flex;gap:8px;flex-wrap:wrap}.level label{display:flex;align-items:center;gap:6px}.level input{width:70px}.level select,.level input,.fights select,.carry input{min-height:36px}
+.carry{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:15px}.carry label{display:flex;gap:6px;align-items:center}.carry input{width:64px;padding:3px 6px}
+.board{overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--ground);margin:10px 0 8px}
+.board svg{display:block;width:100%;height:auto;user-select:none}
+.token{cursor:grab;touch-action:none;outline:none}.token:focus-visible .ring{stroke:var(--ink);stroke-width:4}
+.one{background:var(--panel);border-radius:8px;padding:12px 14px;display:grid;gap:8px;margin-top:10px}
+.warn{border-left:6px solid var(--mark);background:var(--panel);border-radius:8px;padding:12px 14px;margin-top:12px;display:grid;gap:4px}
+.save{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px max(16px,2vw)}
+.save>div{max-width:1440px;margin:auto;padding:0 max(0px,0px);display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end}
+.save label:first-child{flex:1 1 320px}.save label:first-child input{width:100%}
+#problem{color:var(--theirs);font-weight:600;white-space:pre-line;flex:1 1 100%}
+#told{flex:1 1 100%}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:0;width:min(720px,calc(100vw - 24px));max-height:calc(100vh - 32px)}
+dialog::backdrop{background:#0008}
+dialog>form,dialog>div{display:grid;gap:16px;padding:18px 20px}
+.kinds{display:flex;gap:8px;flex-wrap:wrap}.kinds [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.list{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:8px;height:min(380px,45vh);overflow:auto}
+.list li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:6px 12px;border-bottom:1px solid var(--line)}
+.dials{display:grid;gap:12px}
+.dial{display:grid;grid-template-columns:minmax(120px,1fr) minmax(0,2fr);gap:0 16px;align-items:center}
+.dial .ends{grid-column:2;display:flex;justify-content:space-between;gap:12px;color:var(--soft);font-size:14px}
+fieldset{border:0;padding:0;margin:0;display:grid;gap:10px}legend{font-weight:700;padding:0;margin-bottom:8px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.two select{width:100%}
+.tick{display:flex;gap:10px;align-items:center}
+summary{cursor:pointer;padding:6px 0}
+@media(max-width:1180px){.make{grid-template-columns:repeat(2,minmax(0,1fr))}.make>.map{grid-column:1/-1;grid-row:1}.make>[data-side="0"]{grid-column:1;grid-row:2}.make>[data-side="1"]{grid-column:2;grid-row:2}}
+@media(max-width:700px){.make{grid-template-columns:minmax(0,1fr)}.make>.map,.make>[data-side]{grid-column:1!important;grid-row:auto!important}.save{position:static}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><h1 id="title">Make a fight</h1><a href="/">Back to the start page</a></div>
+  <div class="make" id="make">
+    <section class="map">
+      <div class="row">
+        <label>Map <select id="map"></select></label>
+        <button id="arrange" style="align-self:end">Place everyone again</button>
+      </div>
+      <div class="board" id="board"></div>
+      <p class="soft" id="hint">Drag anyone to another square, or choose them and use the arrow keys.</p>
+      <div class="one" id="one" hidden></div>
+      <div class="warn" id="missing" hidden></div>
+    </section>
+    <section class="side" data-side="0"></section>
+    <section class="side" data-side="1"></section>
+  </div>
+</main>
+<div class="save"><div>
+  <label>Name <input id="name" maxlength="80" autocomplete="off"></label>
+  <label>How many times
+    <select id="times"><option value="1">Once</option><option value="20" selected>20 times</option><option value="100">100 times</option><option value="1000">1,000 times</option></select>
+  </label>
+  <button id="save" disabled>Save</button>
+  <button id="run" class="main" disabled>Save and run</button>
+  <p id="problem" role="alert" hidden></p>
+  <p id="told" class="soft" role="status"></p>
+</div></div>
+
+<dialog id="add" aria-labelledby="add-title"><div>
+  <div class="head"><h2 id="add-title"></h2><button data-close>Done</button></div>
+  <div class="kinds" role="group" aria-label="Who to add"><button data-kind="monsters">Monsters</button><button data-kind="characters">Characters</button></div>
+  <div id="monsters" class="dials">
+    <div class="row">
+      <label style="flex:1 1 220px">Search <input id="search" type="search" placeholder="A name or a kind, such as undead" autocomplete="off"></label>
+      <label>Challenge <select id="cr"></select></label>
+      <label>How many <input id="many" type="number" min="1" max="60" value="1" style="width:90px"></label>
+    </div>
+    <ul class="list" id="found"></ul>
+  </div>
+  <div id="characters" class="dials">
+    <fieldset><legend>Characters with a sheet</legend><div class="row" id="sheets"></div></fieldset>
+    <fieldset><legend>Ready-made characters</legend>
+      <div class="row">
+        <label>Class <select id="class"></select></label>
+        <label>Level <input id="level" type="number" min="1" max="20" value="5" style="width:80px"></label>
+        <label id="subclass-label">Subclass <select id="subclass"></select></label>
+        <button id="add-hero" class="main" style="align-self:end">Add</button>
+      </div>
+      <p class="soft">The computer chooses their abilities, spells and gear.</p>
+    </fieldset>
+  </div>
+  <p id="added" class="soft" role="status"></p>
+</div></dialog>
+
+<dialog id="tune" aria-labelledby="tune-title"><form method="dialog" id="tune-form"></form></dialog>
+
+<script>
+{
+/* SHARED */
+
+const $ = (id) => document.getElementById(id);
+const GONE = 'The simulator isn\'t running any more. Double-click "Start Arbanis" again. This page keeps your fight while it is open, so you can save it then.';
+const SIDES = ['The party', 'The enemies'];
+
+async function ask(path, body) {
+  let response;
+  try {
+    response = await fetch(path, body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  } catch {
+    throw new Error(GONE);
+  }
+  const answer = await response.json();
+  if (!response.ok) throw new Error(answer.problem);
+  return answer;
+}
+const capital = (words) => words[0].toUpperCase() + words.slice(1);
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+let parts; // everything there is to choose from
+let now; // the fight as the server last saw it: { setup, creatures, called, items, missing, notes }
+let from = null; // the saved fight that was opened
+let chosen = null; // the id of the creature that was clicked
+let isChanged = false;
+const strategies = () => new Map(parts.strategies.map((x) => [x.id, x]));
+const memberOf = ([side, i]) => now.setup.sides[side].members[i];
+
+// --- changing the fight ----------------------------------------------------------------------------
+
+function complain(error, where = 'problem') {
+  $(where).textContent = error.message;
+  $(where).hidden = false;
+  $(where).scrollIntoView({ block: 'nearest' });
+}
+const quiet = () => { $('problem').hidden = true; $('told').textContent = ''; };
+
+let queue = Promise.resolve();
+/**
+ * Changes the fight, one change after another. `act` may change the setup it is given, and can give
+ * back a step for the server. When the change isn't allowed, everything stays as it was.
+ */
+function change(act, where) {
+  queue = queue.then(async () => {
+    quiet();
+    const setup = structuredClone(now.setup);
+    const step = act(setup);
+    now = await ask('/api/fight', { setup, ...(step?.do ? { step } : {}) });
+    isChanged = true;
+    draw();
+    return true;
+  }).catch((error) => {
+    complain(error, where);
+    draw();
+    return false;
+  });
+  return queue;
+}
+
+// --- the two sides ----------------------------------------------------------------------------------
+
+/** Creatures of one kind with the same tactics and items are one line. A character is always alone. */
+function groupsOf(side) {
+  const groups = new Map();
+  now.setup.sides[side].members.forEach((member, i) => {
+    const creature = now.creatures.find((c) => !c.isFamiliar && c.member?.[0] === side && c.member[1] === i);
+    const hero = now.setup.characters?.[member.use];
+    const isMonster = !hero && !parts.characters.some(({ id }) => id === member.use);
+    const key = isMonster ? JSON.stringify([member.use, member.profile, member.carry]) : i;
+    if (!groups.has(key)) groups.set(key, { side, member, hero, isMonster, all: [] });
+    groups.get(key).all.push({ i, creature });
+  });
+  return [...groups.values()];
+}
+const nameOf = ({ isMonster, member, all }) => (isMonster ? parts.monsters.find(({ id }) => id === member.use).name : all[0].creature?.name ?? member.use);
+
+const GROUPS = [['Yours', (x) => x.isOwn], ['Ready styles', (x) => !x.isOwn && x.source === 'the simulator'], ['Made for one character or fight', (x) => !x.isOwn && x.source !== 'the simulator']];
+const strategyOptions = (selected) => (selected && strategies().has(selected) ? '' : '<option value="" selected>Ordinary</option>')
+  + GROUPS.map(([label, fits]) => {
+    const own = parts.strategies.filter(fits);
+    return own.length ? `<optgroup label="${label}">${own.map((x) => `<option value="${esc(x.id)}"${x.id === selected ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>` : '';
+  }).join('');
+
+function drawSide(side) {
+  const groups = groupsOf(side);
+  const box = document.querySelector(`[data-side="${side}"].side`);
+  const title = SIDES[side];
+  box.innerHTML = `<h2>${title}</h2>
+    <div class="row"><button data-add="${side}" class="${groups.length ? '' : 'main'}">Add ${side ? 'monsters or characters' : 'characters or monsters'}</button>${
+      side === 0 && !groups.length ? '<button data-party>Add the usual party</button>' : ''}</div>
+    ${groups.length > 1 ? `<label>Same strategy for everyone on this side <select data-all="${side}"><option value="">Choose…</option>${strategyOptions('-').replace('<option value="" selected>Ordinary</option>', '')}</select></label>` : ''}
+    <ul class="who">${groups.map((group, g) => lineOf(group, g, group.isMonster && groups.some((x) => x !== group && x.member.use === group.member.use))).join('')}</ul>`;
+}
+
+/** `isSplit` when others of the same kind have a line of their own. */
+function lineOf(group, g, isSplit) {
+  const { side, member, hero, isMonster, all } = group;
+  const name = esc(nameOf(group));
+  const { ac, max, id } = all[0].creature ?? {};
+  const kind = hero && parts.classes.find((x) => x.id === hero.class);
+  const isChosen = all.some(({ creature }) => creature?.id === chosen);
+  const strategy = strategies().get(member.profile);
+  return `<li data-g="${side}:${g}" class="${isChosen ? 'chosen' : ''}">
+    <div class="head"><button class="name" data-pick="${esc(id)}">${name}</button>${isMonster
+      ? `<span class="count"><button data-less aria-label="One ${name} less">−</button><span>${all.length}</span><button data-more aria-label="One ${name} more">+</button></span>`
+      : `<button class="small" data-drop aria-label="Remove ${name}">Remove</button>`}</div>
+    <p class="soft">${isSplit ? `Number ${all.map(({ creature }) => creature.id.split('-').at(-1)).join(', ')}. ` : ''}AC ${ac}, ${max} Hit Points${isMonster && all.length > 1 ? ' each' : ''}</p>
+    ${hero ? `<div class="level"><label>Level <input type="number" min="1" max="20" value="${hero.level}" data-level aria-label="Level of ${name}"></label>${
+      hero.level >= kind.subclassFrom ? `<select data-subclass aria-label="Subclass of ${name}">${kind.subclasses.map((x) => `<option value="${esc(x.id)}"${x.id === hero.subclass ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : ''}</div>` : ''}
+    <div class="fights"><select data-strategy aria-label="Strategy of ${name}">${strategyOptions(member.profile)}</select><button class="small" data-tune>Adjust</button></div>
+    <p class="soft">${esc(inWords(strategy ?? {}))}</p>
+    ${member.carry ? `<div class="carry">${Object.entries(member.carry).map(([item, n]) => `<label><input type="number" min="0" max="1000" value="${n}" data-item="${esc(item)}">${esc(now.items[item] ?? item)}</label>`).join('')}</div>` : ''}
+  </li>`;
+}
+
+/** A strategy in a sentence or two. */
+function inWords({ aggression = .5, focusFire = .5, target = [], retreat = {}, rules = [], preferredRange: range, ruthless }) {
+  const heal = rules.find((x) => x.do === 'heal' && x.on);
+  const aim = target.length ? targetName(target[0]) : '';
+  return [
+    aggression >= .7 ? 'Charges in' : aggression <= .3 ? 'Stays out of danger' : 'Weighs the danger',
+    aim && `goes for ${aim}`,
+    focusFire >= .7 && 'gangs up on one target',
+    range && range[0] >= 15 && `keeps ${range[0]} feet or more away`,
+    retreat.whenHpBelow > 0 && `runs below ${Math.round(retreat.whenHpBelow * 100)}% of its Hit Points`,
+    heal && HEALS[heal.if] && `heals ${HEALS[heal.if]}`,
+    ruthless && 'attacks the fallen',
+  ].filter(Boolean).join(', ') + '.';
+}
+const HEALS = { 'ally-down': 'allies who are down', 'ally-hp-at-or-below-half': 'allies at half Hit Points or below', 'ally-hp-at-or-below-three-quarters': 'allies at three quarters or below' };
+const targetName = (id) => parts.words.targets[id] ?? [...parts.characters, ...parts.monsters].find((x) => x.id === id)?.name ?? id;
+
+// --- the map -------------------------------------------------------------------------------------------
+
+const mapNow = () => parts.maps.find(({ id }) => id === now.setup.map);
+let drawnMap = null;
+function drawBoard() {
+  const map = mapNow();
+  if (drawnMap !== map.id) {
+    drawnMap = map.id;
+    $('board').innerHTML = boardOf(map);
+    fitPicture(map, $('picture'));
+    $('map').value = map.id;
+  }
+  const isFocused = document.activeElement?.closest?.('.token');
+  $('live').innerHTML = now.creatures.map((c) => {
+    const { x, y } = placeOf(c.at);
+    const r = c.size * SIZE / 2 - (c.isFamiliar ? 9 : 5);
+    const middle = c.size * SIZE / 2;
+    const text = shortName(c.name);
+    return `<g class="token" data-id="${esc(c.id)}" transform="translate(${x * SIZE} ${y * SIZE})" tabindex="0" role="button" aria-label="${esc(c.name)} at ${c.at}">
+      <title>${esc(c.name)}, ${c.at}</title>
+      <rect width="${c.size * SIZE}" height="${c.size * SIZE}" fill="transparent"/>
+      ${c.id === chosen ? `<circle cx="${middle}" cy="${middle}" r="${r + 4}" fill="var(--mark)"/>` : ''}
+      <circle class="ring" cx="${middle}" cy="${middle}" r="${r}" fill="var(--${c.member[0] ? 'theirs' : 'ours'})"/>
+      <text x="${middle}" y="${middle + 5}" text-anchor="middle" font-size="${c.size > 1 ? 18 : text.length > 2 || c.isFamiliar ? 12 : 14}" font-weight="700" fill="var(--on)">${esc(text)}</text></g>`;
+  }).join('');
+  if (isFocused && chosen) $('live').querySelector(`[data-id="${chosen}"]`)?.focus({ preventScroll: true });
+}
+
+function drawOne() {
+  const c = now.creatures.find(({ id }) => id === chosen);
+  $('one').hidden = !c;
+  if (!c) return;
+  const member = memberOf(c.member);
+  const others = groupsOf(c.member[0]).find(({ all }) => all.some(({ i }) => i === c.member[1])).all.length > 1;
+  $('one').innerHTML = `<div class="head"><b>${esc(c.name)}, at ${c.at}</b>${c.isFamiliar ? '' : '<button class="small" data-gone>Remove</button>'}</div>
+    ${c.isFamiliar ? `<p class="soft">Belongs to ${esc(now.creatures.find((x) => !x.isFamiliar && x.member.join() === c.member.join()).name)}.</p>`
+    : others ? `<label>Strategy for ${esc(c.name)} alone <select data-alone>${strategyOptions(member.profile)}</select></label>` : ''}`;
+}
+
+function moveTo(id, x, y) {
+  const c = now.creatures.find((one) => one.id === id);
+  const [w, h] = mapNow().size;
+  const at = `${columnName(Math.max(0, Math.min(w - c.size, x)))}${Math.max(0, Math.min(h - c.size, y)) + 1}`;
+  if (at === c.at) return drawBoard();
+  return change((setup) => {
+    const member = setup.sides[c.member[0]].members[c.member[1]];
+    if (c.isFamiliar) {
+      member.familiar = { ...member.familiar, at };
+      return;
+    }
+    // A familiar that has no place of its own starts beside its owner.
+    if (member.familiar) delete member.familiar.at;
+    member.at = at;
+  });
+}
+
+let drag = null;
+const onBoard = ({ clientX, clientY }) => {
+  const svg = $('board').firstElementChild;
+  const { x, y } = new DOMPoint(clientX, clientY).matrixTransform(svg.getScreenCTM().inverse());
+  return { x: x / SIZE, y: y / SIZE };
+};
+$('board').addEventListener('pointerdown', (e) => {
+  const token = e.target.closest('.token');
+  if (!token || e.button) return;
+  const { x, y } = onBoard(e);
+  const at = placeOf(now.creatures.find(({ id }) => id === token.dataset.id).at);
+  drag = { id: token.dataset.id, token, dx: x - at.x, dy: y - at.y, start: { x: e.clientX, y: e.clientY }, isMoving: false };
+  $('board').setPointerCapture(e.pointerId);
+});
+$('board').addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  if (!drag.isMoving && Math.hypot(e.clientX - drag.start.x, e.clientY - drag.start.y) < 5) return;
+  drag.isMoving = true;
+  const { x, y } = onBoard(e);
+  drag.token.setAttribute('transform', `translate(${(x - drag.dx) * SIZE} ${(y - drag.dy) * SIZE})`);
+});
+$('board').addEventListener('pointerup', (e) => {
+  if (!drag) return;
+  const { id, dx, dy, isMoving } = drag;
+  drag = null;
+  pick(id, isMoving);
+  if (!isMoving) return;
+  const { x, y } = onBoard(e);
+  moveTo(id, Math.round(x - dx), Math.round(y - dy));
+});
+$('board').addEventListener('pointercancel', () => { drag = null; drawBoard(); });
+$('board').addEventListener('keydown', (e) => {
+  const id = e.target.closest('.token')?.dataset.id;
+  const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (!id || (!step && !['Enter', ' '].includes(e.key))) return;
+  e.preventDefault();
+  if (chosen !== id) pick(id);
+  $('live').querySelector(`[data-id="${id}"]`).focus({ preventScroll: true });
+  if (!step) return;
+  const { x, y } = placeOf(now.creatures.find((c) => c.id === id).at);
+  moveTo(id, x + step[0], y + step[1]);
+});
+/** Chooses someone. While they are being moved, the board is drawn afterwards. */
+function pick(id, isMoving) {
+  chosen = id;
+  if (!isMoving) drawBoard();
+  drawOne();
+  [0, 1].forEach(drawSide);
+}
+
+// --- all of it --------------------------------------------------------------------------------------------
+
+function draw() {
+  if (!now.creatures.some(({ id }) => id === chosen)) chosen = null;
+  drawBoard();
+  drawOne();
+  [0, 1].forEach(drawSide);
+  const { missing, notes } = now;
+  $('missing').hidden = !notes.length;
+  const isOpen = $('missing').querySelector('details')?.open;
+  $('missing').innerHTML = `${missing.length ? `<b>This fight won't be accurate yet.</b>${missing.map(({ who, what }) => `<p>${esc(capital(who))}: ${esc(what)} ${/ and |,/.test(what) ? "don't" : "doesn't"} work yet.</p>`).join('')}` : ''}
+    <details${isOpen ? ' open' : ''}><summary>What works in a simpler way or isn't checked</summary>${notes.map((x) => `<p class="soft">${esc(x)}</p>`).join('')}</details>`;
+  $('name').placeholder = now.called ? `${capital(now.called)}` : '';
+  $('save').disabled = $('run').disabled = !now.called;
+}
+
+$('make').addEventListener('click', (e) => {
+  const { dataset } = e.target.closest('button') ?? {};
+  if (!dataset) return;
+  if (dataset.add) return openAdd(Number(dataset.add));
+  if ('party' in dataset) return change(() => ({ do: 'add', side: 0, who: { party: true } }));
+  if ('gone' in dataset) {
+    const [side, i] = now.creatures.find(({ id }) => id === chosen).member;
+    return change((setup) => { setup.sides[side].members.splice(i, 1); });
+  }
+  if (dataset.pick) return pick(dataset.pick);
+  const group = groupAt(e.target);
+  if (!group) return;
+  const { side, member, all } = group;
+  if ('more' in dataset) change(() => ({ do: 'add', side, who: { use: member.use }, profile: member.profile }));
+  if ('less' in dataset || 'drop' in dataset) change((setup) => { setup.sides[side].members.splice(all.at(-1).i, 1); });
+  if ('tune' in dataset) openTune(group);
+});
+function groupAt(element) {
+  const [side, g] = element.closest('[data-g]')?.dataset.g.split(':').map(Number) ?? [];
+  return g === undefined ? null : groupsOf(side)[g];
+}
+const withStrategy = (at, profile) => change((setup) => { for (const [side, i] of at) setup.sides[side].members[i].profile = profile; });
+$('make').addEventListener('change', (e) => {
+  const { dataset, value } = e.target;
+  if (dataset.all) return value && withStrategy(now.setup.sides[dataset.all].members.map((_, i) => [Number(dataset.all), i]), value);
+  if ('alone' in dataset) return withStrategy([now.creatures.find(({ id }) => id === chosen).member], value);
+  const group = groupAt(e.target);
+  if (!group) return;
+  const { side, all } = group;
+  const at = [side, all[0].i];
+  if ('strategy' in dataset) withStrategy(all.map(({ i }) => [side, i]), value);
+  if ('level' in dataset) change(() => ({ do: 'hero', at, field: 'level', value: Number(value) }));
+  if ('subclass' in dataset) change(() => ({ do: 'hero', at, field: 'subclass', value }));
+  if (dataset.item) change(() => ({ do: 'carry', at, item: dataset.item, count: value === '' ? NaN : Number(value) }));
+});
+$('map').addEventListener('change', () => change(() => ({ do: 'map', map: $('map').value })).then((isDone) => { if (!isDone) $('map').value = now.setup.map; }));
+$('arrange').addEventListener('click', () => change(() => ({ do: 'arrange' })));
+
+// --- adding someone -----------------------------------------------------------------------------------------
+
+let addTo = 0;
+const CHALLENGES = [['Any', 0, 99], ['0 to 1/2', 0, .5], ['1 to 4', 1, 4], ['5 to 10', 5, 10], ['11 to 16', 11, 16], ['17 or more', 17, 99]];
+/** "1/4" as a number. */
+const challenge = (cr) => { const [a, b = 1] = String(cr).split('/').map(Number); return a / b; };
+
+function openAdd(side) {
+  addTo = side;
+  $('add-title').textContent = `Add to ${SIDES[side].toLowerCase()}`;
+  $('added').textContent = '';
+  showKind(side ? 'monsters' : 'characters');
+  $('add').showModal();
+  if (side) $('search').focus();
+}
+function showKind(kind) {
+  for (const button of document.querySelectorAll('[data-kind]')) button.setAttribute('aria-pressed', button.dataset.kind === kind);
+  $('monsters').hidden = kind !== 'monsters';
+  $('characters').hidden = kind !== 'characters';
+  drawSheets();
+  find();
+}
+function find() {
+  const words = $('search').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const [, least, most] = CHALLENGES[$('cr').value || 0];
+  const found = parts.monsters.filter(({ name, type, size, cr }) => challenge(cr) >= least && challenge(cr) <= most && words.every((w) => `${name} ${type} ${size}`.toLowerCase().includes(w)));
+  // A name that starts with what was typed comes first.
+  found.sort((a, b) => Number(b.name.toLowerCase().startsWith(words[0] ?? '')) - Number(a.name.toLowerCase().startsWith(words[0] ?? '')));
+  $('found').innerHTML = found.map(({ id, name, type, size, cr }) => `<li><span><b>${esc(name)}</b><br><span class="soft">${esc(size)} ${esc(type)}, Challenge ${esc(cr)}</span></span><button class="small" data-monster="${esc(id)}" aria-label="Add ${esc(name)}">Add</button></li>`).join('')
+    || '<li class="soft">No monster fits that.</li>';
+  $('found').scrollTop = 0;
+}
+function drawSheets() {
+  const here = now.setup.sides.flatMap(({ members }) => members.map(({ use }) => use));
+  $('sheets').innerHTML = `${parts.party.some((id) => !here.includes(id)) ? '<button data-sheet="">The usual party</button>' : ''}${parts.characters
+    .map(({ id, name, level, class: kind }) => `<button data-sheet="${esc(id)}"${here.includes(id) ? ' disabled' : ''}>${esc(name)}, level ${level} ${esc(kind)}</button>`).join('')}`;
+}
+function drawSubclasses() {
+  const { subclasses, subclassFrom } = parts.classes.find(({ id }) => id === $('class').value);
+  $('subclass-label').hidden = Number($('level').value) < subclassFrom;
+  $('subclass').innerHTML = subclasses.map(({ id, name }) => `<option value="${esc(id)}">${esc(name)}</option>`).join('');
+}
+async function join(who, count, name) {
+  $('added').textContent = '';
+  const isDone = await change(() => ({ do: 'add', side: addTo, who, count }), 'added');
+  if (isDone) $('added').textContent = `${name} joined ${SIDES[addTo].toLowerCase()}.`;
+  drawSheets();
+}
+$('add').addEventListener('click', (e) => {
+  const { dataset } = e.target.closest('button') ?? {};
+  if (!dataset) return;
+  if ('close' in dataset) $('add').close();
+  if (dataset.kind) showKind(dataset.kind);
+  if (dataset.monster) {
+    const count = Number($('many').value);
+    const { name } = parts.monsters.find(({ id }) => id === dataset.monster);
+    join({ use: dataset.monster }, count, count > 1 ? `${name} × ${count}` : name);
+  }
+  if (dataset.sheet !== undefined) join(dataset.sheet ? { use: dataset.sheet } : { party: true }, 1, dataset.sheet ? parts.characters.find(({ id }) => id === dataset.sheet).name : 'The usual party');
+});
+$('add-hero').addEventListener('click', () => {
+  const { id, name } = parts.classes.find((x) => x.id === $('class').value);
+  const level = Number($('level').value);
+  join({ class: id, level, ...($('subclass-label').hidden ? {} : { subclass: $('subclass').value }) }, 1, `A level ${level} ${name}`);
+});
+$('search').addEventListener('input', find);
+$('cr').addEventListener('change', find);
+$('class').addEventListener('change', drawSubclasses);
+$('level').addEventListener('input', drawSubclasses);
+
+// --- adjusting a strategy --------------------------------------------------------------------------------------
+
+const DIALS = [
+  ['aggression', 'Aggression', 'Stays out of danger', 'Charges in'],
+  ['focusFire', 'Focus fire', 'Spreads attacks around', 'Finishes the wounded'],
+  ['spending', 'Spending', 'Saves spells and powers', 'Uses the best at once'],
+  ['teamwork', 'Teamwork', 'Every one for themselves', 'Helps and covers others'],
+  ['cunning', 'Cunning', 'Notices little', 'Sees every opening'],
+];
+const PRIORITIES = [['kill', 'Killing'], ['control', 'Holding enemies back'], ['heal', 'Healing'], ['protect', 'Protecting others'], ['survive', 'Staying alive']];
+const WHEN = { always: 'Always', 'before-fight': 'Before the fight', 'first-round': 'In the first round', 'ally-down': 'When an ally is down', 'ally-hp-at-or-below-half': 'When an ally is at half Hit Points or below', 'ally-hp-at-or-below-three-quarters': 'When an ally is at three quarters or below', 'self-hp-at-or-below-half': 'At half its own Hit Points or below', 'not-concentrating': 'When not concentrating', 'enemy-in-reach': 'When an enemy is in reach', 'target-dangerous': 'Against the most dangerous' };
+const WHAT = { heal: 'heal', attack: 'attack', 'save-slots': "don't spend spell slots", 'stay-by-front': 'stay beside the front line' };
+/** Everything a profile can leave out, as src/ai/profile.js fills it in. */
+const ORDINARY = { priorities: { kill: 3, control: 3, heal: 3, protect: 3, survive: 3 }, focusFire: .5, target: [], aggression: .5, preferredRange: null, retreat: { whenHpBelow: 0, whenLeaderFalls: false }, spending: .5, teamwork: .5, cunning: .5, rules: [] };
+let tuning = null;
+
+function openTune(group) {
+  const base = strategies().get(group.member.profile) ?? { id: null, name: 'Ordinary', usedBy: [] };
+  const p = { ...ORDINARY, ...base, priorities: { ...ORDINARY.priorities, ...base.priorities }, retreat: { ...ORDINARY.retreat, ...base.retreat } };
+  tuning = { group, profile: p };
+  const whose = nameOf(group) + (group.all.length > 1 ? ` × ${group.all.length}` : '');
+  const foes = [...new Set(now.setup.sides[1 - group.side].members.map(({ use }) => use))].filter((id) => !now.setup.characters?.[id]);
+  const targets = [...Object.keys(parts.words.targets), ...new Set([...foes, ...p.target.filter((id) => !(id in parts.words.targets))])];
+  const targetSelect = (n) => `<select name="target-${n}"><option value="">${n ? 'nobody else in particular' : 'nobody in particular'}</option>${targets.map((id) => `<option value="${esc(id)}"${p.target[n] === id ? ' selected' : ''}>${esc(targetName(id))}</option>`).join('')}</select>`;
+  const heal = p.rules.find((x) => x.do === 'heal' && x.on && x.if in HEALS);
+  const others = p.rules.map((rule, i) => ({ ...rule, i })).filter((x) => !(x.do === 'heal' && x.if in HEALS));
+  const [near, far] = p.preferredRange ?? [];
+  const others2 = base.usedBy.filter((name) => name !== now.setup.name);
+  $('tune-form').innerHTML = `
+    <div class="head"><h2 id="tune-title">Strategy for ${esc(whose)}</h2><button type="button" data-cancel>Cancel</button></div>
+    <p class="soft">Starts from “${esc(base.name)}”.</p>
+    <div class="dials">${DIALS.map(([key, label, low, high]) => `<div class="dial"><label for="d-${key}">${label}</label><input type="range" id="d-${key}" name="${key}" min="0" max="1" step="0.05" value="${p[key]}"><div class="ends"><span>${low}</span><span>${high}</span></div></div>`).join('')}</div>
+    <fieldset><legend>Who to go for</legend><div class="two"><label>First ${targetSelect(0)}</label><label>Then ${targetSelect(1)}</label></div></fieldset>
+    <fieldset><legend>What matters most</legend><div class="dials">${PRIORITIES.map(([key, label]) => `<div class="dial"><label for="p-${key}">${label}</label><input type="range" id="p-${key}" name="p-${key}" min="0" max="5" step="1" value="${p.priorities[key]}"></div>`).join('')}
+      <div class="dial"><span></span><div class="ends"><span>Doesn't matter</span><span>Matters most</span></div></div></div></fieldset>
+    <fieldset><legend>Healing and distance</legend><div class="two">
+      <label>Heal others first <select name="heal"><option value="">Only when it is the best thing to do</option>${Object.entries(HEALS).map(([key, words]) => `<option value="${key}"${heal?.if === key ? ' selected' : ''}>${capital(words)}</option>`).join('')}</select></label>
+      <label>Distance <select name="range"><option value="">Whatever suits its attacks</option>${[['0-5', 'Up close'], ['15-60', '15 to 60 feet away'], ['25-60', '25 to 60 feet away'], ['30-80', '30 to 80 feet away'], ['60-120', '60 to 120 feet away']].concat(near === undefined || ['0-5', '15-60', '25-60', '30-80', '60-120'].includes(`${near}-${far}`) ? [] : [[`${near}-${far}`, `${near} to ${far} feet away`]]).map(([key, words]) => `<option value="${key}"${key === `${near}-${far}` ? ' selected' : ''}>${words}</option>`).join('')}</select></label>
+      <label>Run away <select name="flee">${[...new Set([0, .1, .25, .5, .75, p.retreat.whenHpBelow])].sort().map((x) => `<option value="${x}"${x === p.retreat.whenHpBelow ? ' selected' : ''}>${x ? `Below ${Math.round(x * 100)}% of its Hit Points` : 'Never'}</option>`).join('')}</select></label></div>
+      <label class="tick"><input type="checkbox" name="leader"${p.retreat.whenLeaderFalls ? ' checked' : ''}> Runs when its leader falls</label>
+      <label class="tick"><input type="checkbox" name="ruthless"${p.ruthless ? ' checked' : ''}> Attacks those who are already down</label></fieldset>
+    ${others.length ? `<fieldset><legend>Its own rules</legend>${others.map((x) => `<label class="tick"><input type="checkbox" name="rule-${x.i}"${x.on ? ' checked' : ''}> ${esc(WHEN[x.if] ?? x.if)}: ${x.strength === 'prefer' ? 'if it helps, ' : ''}${esc(WHAT[x.do] ?? `use ${x.do.split('-').map(capital).join(' ')}`)}</label>`).join('')}</fieldset>` : ''}
+    <label>Name of this strategy <input name="name" maxlength="80" required autocomplete="off" value="${esc(base.isOwn ? base.name : freeName(`My ${base.name[0].toLowerCase()}${base.name.slice(1)}`))}"></label>
+    <p class="soft">${base.isOwn ? `The same name changes “${esc(base.name)}”${others2.length ? `, which ${esc(others2.join(', '))} also use${others2.length === 1 ? 's' : ''}` : ''}. Another name keeps both.` : 'It is saved beside the ready ones, and any fight can use it.'}</p>
+    <p id="tune-problem" role="alert" style="color:var(--theirs);font-weight:600;white-space:pre-line" hidden></p>
+    <div class="row"><button class="main" value="save">Save and use it</button></div>`;
+  $('tune').showModal();
+  $('tune').scrollTop = 0;
+}
+const freeName = (name) => {
+  const taken = new Set(parts.strategies.map((x) => x.name.toLowerCase()));
+  let free = name;
+  for (let i = 2; taken.has(free.toLowerCase()); i++) free = `${name} ${i}`;
+  return free;
+};
+
+/** The strategy as the form has it. What wasn't touched stays as it was. */
+function tuned() {
+  const { profile: p } = tuning;
+  const form = new FormData($('tune-form'));
+  const target = [form.get('target-0'), form.get('target-1')].filter(Boolean);
+  const heal = form.get('heal');
+  const old = p.rules.find((x) => x.do === 'heal' && x.on && x.if in HEALS);
+  const own = p.rules.map((rule, i) => (form.has(`rule-${i}`) !== rule.on && !(rule.do === 'heal' && rule.if in HEALS) ? { ...rule, on: !rule.on } : rule));
+  const rules = heal === (old?.if ?? '') ? own
+    // Whoever heals allies at half their Hit Points heals the ones who are down as well.
+    : [...(heal ? [{ if: heal, do: 'heal', strength: 'always', on: true }] : []), ...own.filter((x) => !(x.do === 'heal' && x.if in HEALS))];
+  return {
+    id: p.id, ...Object.fromEntries(DIALS.map(([key]) => [key, Number(form.get(key))])),
+    priorities: Object.fromEntries(PRIORITIES.map(([key]) => [key, Number(form.get(`p-${key}`))])),
+    // Any further ones only make sense after the first two.
+    target: target.join() === p.target.slice(0, 2).join() ? p.target : [...new Set(target)],
+    ...(form.get('range') ? { preferredRange: form.get('range').split('-').map(Number) } : {}),
+    retreat: { whenHpBelow: Number(form.get('flee')), whenLeaderFalls: form.has('leader') },
+    ...(form.has('ruthless') ? { ruthless: true } : {}), rules,
+  };
+}
+$('tune-form').addEventListener('click', (e) => { if (e.target.closest('[data-cancel]')) $('tune').close(); });
+$('tune-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('tune-problem').hidden = true;
+  try {
+    const { id } = await ask('/api/strategy/save', { profile: tuned(), name: new FormData($('tune-form')).get('name') });
+    parts = await ask('/api/parts');
+    $('tune').close();
+    const { side, all } = tuning.group;
+    withStrategy(all.map(({ i }) => [side, i]), id);
+  } catch (error) {
+    complain(error, 'tune-problem');
+  }
+});
+
+// --- saving --------------------------------------------------------------------------------------------------------
+
+async function save() {
+  await queue;
+  quiet();
+  const { id, name } = await ask('/api/fight/save', { setup: now.setup, name: $('name').value, from });
+  from = id;
+  isChanged = false;
+  [parts, now] = await Promise.all([ask('/api/parts'), ask(`/api/fight/${id}`)]);
+  history.replaceState(null, '', `/fight#${id}`);
+  named(name);
+  draw();
+  return name;
+}
+function named(name) {
+  $('title').textContent = name === now.called ? 'Change this fight' : `Change “${name}”`;
+  // A name that only says who is in the fight goes along with it.
+  $('name').value = name === now.called ? '' : name;
+}
+const during = (act) => async () => {
+  $('save').disabled = $('run').disabled = true;
+  try {
+    await act();
+  } catch (error) {
+    complain(error);
+  }
+  $('save').disabled = $('run').disabled = !now.called;
+};
+$('save').addEventListener('click', during(async () => {
+  const name = await save();
+  $('told').textContent = `Saved as “${name}”. It is on the start page now.`;
+}));
+$('run').addEventListener('click', during(async () => {
+  await save();
+  await ask('/api/run', { setup: from, fights: Number($('times').value) });
+  location.href = '/#run';
+}));
+$('name').addEventListener('input', () => { isChanged = true; });
+addEventListener('beforeunload', (e) => { if (isChanged) e.preventDefault(); });
+
+(async () => {
+  const id = location.hash.slice(1);
+  [parts, now] = await Promise.all([ask('/api/parts'), ask(/^[a-z0-9-]+$/.test(id) ? `/api/fight/${id}` : '/api/fight')]);
+  $('map').innerHTML = parts.maps.map(({ id: map, name, size }) => `<option value="${esc(map)}">${esc(name)}, ${size.join(' by ')}</option>`).join('');
+  $('cr').innerHTML = CHALLENGES.map(([words], i) => `<option value="${i}">${words}</option>`).join('');
+  $('class').innerHTML = parts.classes.map(({ id: kind, name }) => `<option value="${esc(kind)}">${esc(name)}</option>`).join('');
+  drawSubclasses();
+  if (now.isOwn) {
+    from = now.setup.id;
+    named(now.setup.name ?? from);
+  } else if (now.setup.id !== 'new') {
+    $('title').textContent = `A fight from “${now.setup.name}”`;
+    $('told').textContent = 'This one came with the simulator, so it stays as it is. Yours is saved beside it.';
+  }
+  draw();
+})().catch(complain);
+}
+</script>
+</body>
+</html>

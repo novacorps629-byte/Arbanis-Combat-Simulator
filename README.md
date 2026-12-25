@@ -40,7 +40,19 @@ npm run windows:pack
 
 This downloads Node.js for Windows, checks that it is the right file, and writes a zip file in `windows`, which isn't part of the repository. Extract all of it before starting it. `Read me.txt` in the folder says the rest.
 
-`npm start` opens the same page from the repository, on any computer. `src/run/serve.js` is the small server behind it, which only this computer can reach, and `web/start.html` is the page. Results of the folder are in its own `results`. The page always uses the same address, because the browser keeps the marks of a replay by address.
+`npm start` opens the same page from the repository, on any computer. `src/run/serve.js` is the small server behind it, which only this computer can reach, and `web/start.html` is the page. `web/fight.html` is the fight screen, below. Results of the folder are in its own `results`. The page always uses the same address, because the browser keeps the marks of a replay by address.
+
+## The fight screen
+
+"Make a new fight" and "Change this fight" on the start page open a screen for the party, the enemies, the map, where everyone starts and how they fight. `src/run/builder.js` does the work, with the same parts as `sim fight` below.
+
+- Anyone on either side can be a character with a sheet, a ready-made character by class, level and subclass, or any creature. Drag them on the map, or use the arrow keys. A place that is taken, a wall or off the map is refused.
+- A strategy is a tactics profile. Choose one for a side, for all creatures of a kind or for one of them. "Adjust" changes its dials, priorities, targets, healing, distance and flight, and saves it in `profiles` under a name of its own.
+- What doesn't work yet is named before the fight is run.
+- Fights are saved in `setups` with `"source": "the fight screen"`. One that was made there or with `sim fight` can be changed, and another name saves a copy. The playtest fights and the ready strategies are never written over.
+- It also works on fights from the command line, and `sim run`, `sim change` and the rest work on what it saves. Gear and spells are still chosen with `sim change`.
+
+The map is drawn by `web/ground.js`, for this screen and the replay page. Both pages have it and `web/frames.js` copied in where they say `/* SHARED */`.
 
 ## Playing fights and asking about them
 

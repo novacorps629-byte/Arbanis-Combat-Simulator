@@ -569,6 +569,7 @@ export function secondSubclasses(tools: SubclassTools, kit: SubclassKit) {
     c: C,
     t: C,
     f: FeatureActionLine,
+    amount: number | undefined,
     more: { to?: AirPoint; targets: readonly C[] },
   ): boolean => {
     switch (f.subclass) {
@@ -602,17 +603,16 @@ export function secondSubclasses(tools: SubclassTools, kit: SubclassKit) {
         const there = at && { ...c, position: { x: at.x, y: at.y }, altitude: at.altitude ?? 0 };
         const dark = tools.inShadow(c) && !!there && tools.inShadow(there);
         const to = far(c, f.name, 60, at);
-        if (!dark) {
-          if (!knows(c, "improved_shadow_step"))
-            tools.fail(message("refusal.needs_shadow", { name: c.name, feature: f.name }));
-          spend(c, "focus-points");
-        }
+        // Improved Shadow Step: with a Focus Point the light doesn't matter, and a strike follows.
+        const paid = knows(c, "improved_shadow_step") && (!dark || amount !== undefined);
+        if (!dark && !paid)
+          tools.fail(message("refusal.needs_shadow", { name: c.name, feature: f.name }));
+        if (paid) spend(c, "focus-points");
         tools.teleport(c, to);
         e.marks = e.marks.filter((m) => !(m.kind === "stepped" && m.on === c.id));
         const how = { label: "Shadow Step", by: c.id, on: c.id, damage: null };
         e.marks.push({ kind: "stepped", ...how, ends: thisTurn(c) });
-        if (knows(c, "improved_shadow_step"))
-          c.granted_attacks = { attack: FIST, count: 1, feature: f.key };
+        if (paid) c.granted_attacks = { attack: FIST, count: 1, feature: f.key };
         return true;
       }
       case "move_darkness": {

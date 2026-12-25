@@ -197,7 +197,7 @@
       "traits": [
         {
           "name": "Rage of the Gods",
-          "text": "When you start a Rage, you can take a divine form for 1 minute or until you drop to 0 Hit Points. You have a Fly Speed equal to your Speed and can hover, and Resistance to Necrotic, Psychic and Radiant damage. When a creature within 30 feet would drop to 0 Hit Points, you can use your Reaction and a use of Rage: its Hit Points become your Barbarian level instead. Once per Long Rest."
+          "text": "When you start a Rage, you can take a divine form for 1 minute or until you drop to 0 Hit Points. You have a Fly Speed equal to your Speed and can hover, and Resistance to Necrotic, Psychic and Radiant damage. When you or a creature within 30 feet would drop to 0 Hit Points, you can use your Reaction and a use of Rage: its Hit Points become your Barbarian level instead. Once per Long Rest."
         }
       ]
     }

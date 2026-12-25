@@ -113,6 +113,16 @@ test('Rage of the Gods: someone within 30 feet keeps standing, for a use of Rage
   assert.equal(hp(club({}).state, 'guard'), 0);
 });
 
+test('Rage of the Gods: the Zealot can save themselves the same way', () => {
+  const me = zealot(14);
+  const start = divine(duel([`${me} C3`], ['ogre D3'], { change: (copy) => { copy.characters[me].state.hp.current = 3; } }));
+  const turn = take(start, 'end-turn').state;
+  const saved = take(turn, `attack:Greatclub:${me}`, { dice: [[20, 19], [20, 19], [8, 5], [8, 5]], answers: { 'Rage of the Gods': 'use' } }).state;
+  assert.equal(hp(saved, me), 14, 'its Barbarian level');
+  assert.equal(get(saved, me).used.reaction, true);
+  assert.equal(left(saved, me, 'rage'), left(turn, me, 'rage') - 1);
+});
+
 test('Rage of the Gods: it ends when the Zealot drops to 0 Hit Points', () => {
   const me = zealot(14);
   const on = (now) => sheet(now, me).toggles.find(({ key }) => key.endsWith(':rage-of-the-gods')).active;

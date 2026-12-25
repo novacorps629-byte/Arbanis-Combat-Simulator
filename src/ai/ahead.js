@@ -62,6 +62,8 @@ export function boardOf(scene) {
   const here = [...scene.friends, ...scene.foes, ...scene.fallen].filter((x) => x.space && (!x.dead || scene.fallen.includes(x)));
   const liked = new Map(scene.standing.map((x) => [x.id, wanted(scene, x)]));
   const usual = [...liked.values()].reduce((sum, w) => sum + w, 0) / Math.max(1, liked.size);
+  // What the side's own Concentration keeps up goes when that ends.
+  const keeps = scene.friends.flatMap((x) => (x.keeps ?? []).map((k) => [x.id, k]));
   const pieces = here.map((x) => ({
     id: x.id,
     friend: x.friend,
@@ -72,18 +74,38 @@ export function boardOf(scene) {
     left: x.down ? 0 : x.left,
     max: x.max,
     ac: x.ac,
+    under: x.under ?? [],
     save: x.own ? 2 : x.save,
     speed: x.own ? x.speed : 30,
     power: Math.max(x.power, x.friend ? 4 : 1),
     ...habitsOf(scene, x),
     dodging: x.dodging,
-    holds: x.conditions.map((condition) => ({ condition, dc: 13, repeats: true, by: null, turns: 9 })),
+    holds: [
+      ...x.conditions.map((condition) => {
+        const [by, kept] = keeps.find(([, k]) => k.on === x.id && k.condition === condition) ?? [];
+        return { condition, dc: kept?.dc ?? 13, repeats: !kept || kept.dc !== null, by: by ?? null, turns: 9 };
+      }),
+      // Charmed out of the fight, until someone hurts it.
+      ...(x.tamed ? [{ condition: 'tamed', dc: 13, repeats: false, fragile: true, by: null, turns: 9 }] : []),
+    ],
     mods: [],
+    concentrates: Boolean(x.friend && x.concentrating),
+    struck: 0,
     told: 0,
     lost: 0,
     marked: me.quarry.some(({ on }) => on === x.id) ? me.quarry[0].damage : 0,
     cares: !x.friend ? 0.5 + 0.5 * Math.min(4, (liked.get(x.id) ?? 0) / usual) : x === me ? priorities.survive / 3 : ((priorities.heal + priorities.protect) / 6) * (0.5 + teamwork),
   }));
+  for (const [by, { on, modifier }] of keeps) {
+    const p = modifier && pieces.find(({ id }) => id === on);
+    if (!p) continue;
+    const mod = modOf(modifier, by);
+    p.mods.push(mod);
+    const tame = p.holds.find(({ condition }) => condition === 'tamed');
+    if (modifier.charmed && modifier.charmed !== 'charmer' && tame) tame.by = by;
+    // A friend's AC has it in already.
+    if (p.friend) p.ac -= mod.ac;
+  }
   // Everybody after the one whose turn it is, round and round.
   const { order } = view;
   const now = Math.max(0, order.indexOf(view.turn));
@@ -93,7 +115,7 @@ export function boardOf(scene) {
 }
 
 const copyOf = (board) => {
-  const pieces = board.pieces.map((p) => ({ ...p, holds: p.holds.length ? p.holds.map((h) => ({ ...h })) : [], mods: [] }));
+  const pieces = board.pieces.map((p) => ({ ...p, holds: p.holds.length ? p.holds.map((h) => ({ ...h })) : [], mods: p.mods.map((m) => ({ ...m })) }));
   return { ...board, pieces };
 };
 
@@ -138,7 +160,12 @@ function letGo(board, by) {
 }
 
 function hurt(board, dice, p, amount) {
-  if (p.left <= 0 || amount <= 0) return;
+  if (amount <= 0) return;
+  if (p.left <= 0) {
+    // Any damage is a failed Death Saving Throw (page 18).
+    if (p.friend) p.struck++;
+    return;
+  }
   p.left -= amount;
   if (p.holds.length) p.holds = p.holds.filter((h) => !h.fragile && !(h.onDamage && dice.d20() + p.save >= h.dc));
   if (p.left <= 0) {
@@ -226,21 +253,26 @@ function lay(board, me, p, does, only) {
       turns: c.until ? 1 : c.rounds ?? 9, first: Boolean(c.curse), worsens: c.worsens_to ?? null,
     });
   }
+  // The same spell twice doesn't add up (page 106).
+  if (does.lays && p.under.includes(does.lays)) return;
   for (const m of does.modifiers ?? []) {
     if (m.on === 'saved') continue;
     // Someone charmed leaves the fight alone until it is hurt.
     if (m.charmed && m.charmed !== 'charmer') p.holds.push({ condition: 'tamed', dc: does.dc, by, repeats: false, fragile: true, onDamage: false, turns: 9, first: false, worsens: null });
-    p.mods.push({
-      copies: m.duplicates ?? 0,
-      adds: m.weapon_dice ? averageOf(m.weapon_dice.dice) * (m.weapon_dice.sign === 'subtract' ? -1 : 1) : m.weaker ? -averageOf(m.weaker) : 0,
-      by, rolls: m.rolls ?? [], ac: m.ac ?? 0, against: Boolean(m.against), from_types: m.from_types, once: Boolean(m.once),
-      shift: ((m.dice ? averageOf(m.dice) : 0) + (m.bonus ?? 0)) * (m.sign === 'subtract' ? -1 : 1),
-      quick: Boolean(m.extra_action) ? 1 : m.one_attack ? -1 : 0,
-      mode: m.mode === 'advantage' ? 1 : m.mode === 'disadvantage' ? -1 : 0,
-      turns: m.until ? 2 : 9,
-    });
+    p.mods.push(modOf(m, by));
   }
 }
+
+/** A changed roll or AC as the board keeps it. `by` is whose Concentration it needs, or null. */
+const modOf = (m, by) => ({
+  copies: m.duplicates ?? 0,
+  adds: m.weapon_dice ? averageOf(m.weapon_dice.dice) * (m.weapon_dice.sign === 'subtract' ? -1 : 1) : m.weaker ? -averageOf(m.weaker) : 0,
+  by, rolls: m.rolls ?? [], ac: m.ac ?? 0, against: Boolean(m.against), from_types: m.from_types, once: Boolean(m.once),
+  shift: ((m.dice ? averageOf(m.dice) : 0) + (m.bonus ?? 0)) * (m.sign === 'subtract' ? -1 : 1),
+  quick: Boolean(m.extra_action) ? 1 : m.one_attack ? -1 : 0,
+  mode: m.mode === 'advantage' ? 1 : m.mode === 'disadvantage' ? -1 : 0,
+  turns: m.until ? 2 : 9,
+});
 
 /** Someone who was called stands beside whoever called, and fights as well as one of its looks. */
 function join(board, p, looks) {
@@ -248,8 +280,8 @@ function join(board, p, looks) {
   const attacks = power >= 7 ? 2 : 1;
   board.turns = [...board.turns, board.pieces.length];
   board.pieces.push({
-    ...p, id: `called-${board.pieces.length}`, left: hp, max: hp, ac, save, speed: 30, power, attacks, bonus: hit, damage: power / 0.6 / attacks,
-    reach: 5, range: 0, afar: 0, dodging: false, concentrates: false, holds: [], mods: [], told: 0, lost: 0, marked: 0, cares: 0.4,
+    ...p, id: `called-${board.pieces.length}`, left: hp, max: hp, ac, under: [], save, speed: 30, power, attacks, bonus: hit, damage: power / 0.6 / attacks,
+    reach: 5, range: 0, afar: 0, dodging: false, concentrates: false, holds: [], mods: [], struck: 0, told: 0, lost: 0, marked: 0, cares: 0.4,
   });
 }
 
@@ -282,7 +314,10 @@ function carryOut(board, dice, me, { use, target, targets, caught }) {
     // An area also catches friends, but help only ever goes to them.
     if (p.friend && does.roll === 'none') {
       if (does.heal) {
-        if (p.left <= 0) p.holds = p.holds.filter(({ condition }) => condition === 'prone');
+        if (p.left <= 0) {
+          p.holds = p.holds.filter(({ condition }) => condition === 'prone');
+          p.struck = 0;
+        }
         p.left = Math.min(p.max, p.left + dice.about(does.heal));
       }
       if (does.revives) p.left = Math.max(p.left, does.revives);
@@ -303,7 +338,10 @@ function carryOut(board, dice, me, { use, target, targets, caught }) {
       lay(board, me, p, does);
       continue;
     }
-    if (p.left <= 0) continue;
+    if (p.left <= 0) {
+      if (caught && full) hurt(board, dice, p, full);
+      continue;
+    }
     if (does.aids) {
       p.mods.push({ by: null, rolls: ['attack'], ac: 0, against: true, shift: 0, quick: 0, copies: 0, adds: 0, mode: 1, turns: 1 });
       continue;
@@ -409,7 +447,7 @@ function standing(board) {
   for (const p of board.pieces) {
     const share = p.left <= 0 ? 0 : 0.5 + 0.5 * Math.min(1.2, p.left / p.max);
     const worth = p.power * TURNS * share * p.cares;
-    if (p.friend) sum += worth;
+    if (p.friend) sum += worth - (Math.min(3, p.struck) / 3) * p.power * TURNS * p.cares;
     else sum += ((control - 1) / 3) * 0.6 * p.lost * p.power * p.cares - (0.3 + (0.7 * kill) / 3) * worth;
   }
   return sum;

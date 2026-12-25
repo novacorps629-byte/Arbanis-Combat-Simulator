@@ -255,6 +255,38 @@ function modifierWorth(target, modifiers, danger, foes = []) {
 export const bestWeapon = ({ strikes = [] }) =>
   strikes.filter(({ weapon }) => weapon).reduce((best, s) => (!best || (8 + s.bonus) * s.damage > (8 + best.bonus) * best.damage ? s : best), null);
 
+/** The part of a creature's worth that being charmed takes out of the fight. */
+const CHARMED = { leaves: 0.9, friend: 0.75 };
+
+/** What giving up any Concentration costs at the least. */
+const HELD = 8;
+
+/**
+ * What the Concentration of the one who chooses is worth: the turns that whoever it holds would
+ * still lose, and the rolls and AC it changes. Never less than HELD, because an area or a mark counts too.
+ */
+export function heldWorth(scene) {
+  const { me, foes, friends, profile, standing } = scene;
+  scene.held ??= Math.max(HELD, (me.keeps ?? []).reduce((sum, { on, condition, dc, modifier }) => {
+    const x = [...foes, ...friends].find(({ id }) => id === on);
+    if (!x || x.down) return sum;
+    if (modifier?.charmed && modifier.charmed !== 'charmer' && !x.friend) return sum + (profile.priorities.control / 3) * CHARMED[modifier.charmed] * worth(x);
+    if (modifier) {
+      const guard = x.friend ? (profile.priorities.protect * (0.5 + profile.teamwork)) / 3 : profile.priorities.control / 3;
+      const danger = x.friend ? dangerAt(scene, x, x.space) * 1.5 : worth(x);
+      return sum + guard * Math.max(0, modifierWorth(x, [modifier], danger, standing)) * (x.friend ? 1 : wanted(scene, x));
+    }
+    if (x.friend) return sum;
+    // It is held for its next turn at least. The save that would free it comes at the end of that.
+    const stays = dc ? failChance(dc, x.save ?? 1) : 1;
+    const lasts = Math.min(TURNS, (HOLDS[condition] ?? 0.1) * (1 + stays + stays * stays));
+    return sum + (profile.priorities.control / 3) * lasts * x.power * wanted(scene, x);
+  }, 0));
+  return scene.held;
+}
+/** The part of that which looking ahead sees for itself, so that it isn't counted twice. */
+export const seenAhead = (scene, does) => (does.concentration && scene.me.concentrating ? heldWorth(scene) - HELD : 0);
+
 const strikeWorth = ({ bonus, damage }) => (clamp(1, 8 + bonus, 19) / 20) * damage;
 
 /** What someone fights with, for the powers of magic items. The attacks of a stat block don't say which are weapons. */
@@ -298,7 +330,7 @@ export function price(scene, { level = 0, above = 0, limited = false, concentrat
   const each = 5 * (1.1 - spending);
   // A higher slot than a spell needs could have been a better spell. One Focus Point of many is
   // cheap: `share` is the part of what is left.
-  return (level + above) * each + (limited ? 0.6 * each * Math.min(1, 2.5 * share) : 0) + (concentration && scene.me.concentrating ? 8 : 0) + (backfires ? harm(scene, backfires) : 0);
+  return (level + above) * each + (limited ? 0.6 * each * Math.min(1, 2.5 * share) : 0) + (concentration && scene.me.concentrating ? heldWorth(scene) : 0) + (backfires ? harm(scene, backfires) : 0);
 }
 
 /** What anyone knows of a Construct: it doesn't sleep, breathe, feel or fear. */
@@ -339,6 +371,17 @@ function strikeDamage(scene, does, target, mode, cover) {
   return chance * (full(does.damage) + more + againstKind(scene, does.damage, target)) + critChance(does.critical ?? 20, mode) * (does.damage.dice + more) + chance * marked + (1 - chance) * (does.onMiss ?? 0);
 }
 
+/**
+ * Whether an enemy will stay up long enough for it to matter that it is held, from 0 to 1. One that
+ * is all but dropped by the next attack that costs nothing isn't worth a spell.
+ */
+function outlasts(scene, { left }) {
+  scene.usual ??= Math.max(0, ...scene.view.can
+    .filter(({ does }) => !does.level && !does.limited && !does.area && does.roll !== 'none')
+    .map(({ kind, does }) => (full(does.damage) * (does.times ?? 1) * (kind === 'attack' ? scene.me.attacksPerAction : 1))));
+  return scene.usual ? clamp(0.1, left / scene.usual, 1) : 1;
+}
+
 /** What a hit brings with it, such as a Cunning Strike's save against Prone (`also` in martial.js). */
 function alsoWorth(scene, also, target) {
   let sum = 0;
@@ -349,6 +392,9 @@ function alsoWorth(scene, also, target) {
   }
   return sum;
 }
+
+/** Whether a creature is under this spell already. */
+const again = ({ lays }, { under }) => lays !== undefined && Boolean(under?.includes(lays));
 
 /** What ending spells is worth: those the other side cast count for it, and one's own against it. */
 function dispelWorth({ me }, { dispels, level }, counts) {
@@ -396,7 +442,7 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
     }
     if (does.dispels) sum += dispelWorth(scene, does, (side) => side !== me.side) * (0.5 + teamwork);
     // Flame Blade, Dragon's Breath: what it does with that on its turns, over what it does anyway.
-    if (does.arms && !target.down && !target.under?.includes(does.lays)) sum += 0.6 * (priorities.kill / 3) * Math.max(0, does.arms - target.power) * TURNS;
+    if (does.arms && !target.down && !again(does, target)) sum += 0.6 * (priorities.kill / 3) * Math.max(0, does.arms - target.power) * TURNS;
     // An image between it and the enemy: whoever can't see it attacks with Disadvantage.
     if (does.veils && !target.down) sum += ((target === me ? priorities.survive : priorities.protect) / 3) * 0.2 * 1.6 * does.veils * dangerAt(scene, target, target.space);
     if (does.weaponBonus && !target.down) {
@@ -418,9 +464,9 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
       const risk = Math.min(1, dangerAt(scene, target, target.space) / Math.max(1, target.left));
       sum += (priorities.survive / 3) * 0.6 * kept * risk * worth({ power: Math.max(target.power, 4) });
     }
-    const helps = (does.modifiers ?? []).filter(({ on = 'target' }) => on === 'target');
-    // Casting it once more on someone it is on changes nothing.
-    if (helps.length && !target.down && does.roll === 'none' && !target.under?.includes(does.lays)) {
+    // The same spell twice doesn't add up (page 106).
+    const helps = again(does, target) ? [] : (does.modifiers ?? []).filter(({ on = 'target' }) => on === 'target');
+    if (helps.length && !target.down && does.roll === 'none') {
       const guard = (target === me ? priorities.survive : priorities.protect * (0.5 + teamwork)) / 3;
       sum += guard * modifierWorth(target, helps, dangerAt(scene, target, target.space) * 1.5, scene.standing);
     }
@@ -465,7 +511,7 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
   // When two ways should both be enough, the harder hit is the safer one.
   sum += 0.01 * expected;
   const control = priorities.control / 3;
-  if (does.conditions) sum += control * conditionWorth(target, does.conditions, chance);
+  if (does.conditions) sum += control * conditionWorth(target, does.conditions, chance) * (does.level ? outlasts(scene, target) : 1);
   // A scratch would only wake it.
   if (target.wakes && expected > 0 && expected < left) sum -= chance * HOLDS.unconscious * target.power;
   if (does.also) {
@@ -475,13 +521,13 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
   }
   // A Command takes one whole turn.
   if (does.commands) sum += control * chance * 1.1 * target.power;
-  const hinders = (does.modifiers ?? []).filter(({ on = 'target' }) => on !== 'saved' && (on !== 'target' || does.roll !== 'none'));
+  const hinders = again(does, target) ? [] : (does.modifiers ?? []).filter(({ on = 'target' }) => on !== 'saved' && (on !== 'target' || does.roll !== 'none'));
   // Ray of Enfeeblement does something to whoever saves, too.
-  const least = (does.modifiers ?? []).filter(({ on }) => on === 'saved');
+  const least = again(does, target) ? [] : (does.modifiers ?? []).filter(({ on }) => on === 'saved');
   if (least.length) sum += control * (1 - chance) * modifierWorth(target, least, worth(target));
   // Charm Person and Suggestion take someone out of the fight, as long as nobody hurts it.
   const charm = hinders.find(({ charmed }) => charmed && charmed !== 'charmer');
-  if (charm && !target.tamed) sum += control * chance * (charm.charmed === 'leaves' ? 0.9 : 0.75) * worth(target) * (target.damage > 0 ? 0.8 : 1);
+  if (charm && !target.tamed) sum += control * chance * CHARMED[charm.charmed] * worth(target) * (target.damage > 0 ? 0.8 : 1);
   // Gust of Wind: whoever has to walk back loses some of its attacks.
   if (does.pushes && target.near <= 15) sum += control * chance * (does.pushes / 50) * target.power;
   if (hinders.length) sum += control * chance * modifierWorth(target, hinders, worth(target));

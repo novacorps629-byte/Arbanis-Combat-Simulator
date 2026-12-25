@@ -267,7 +267,7 @@ function compare(scene, uses, plans) {
   return turns.map((turn, i) => {
     const { main, bonus, free } = turn.does;
     // The board knows nothing of prices, rules, walls or the danger on the way.
-    const costs = [main, bonus, free].reduce((sum, choice) => sum + (choice?.target.extra ?? 0), 0);
+    const costs = [main, bonus, free].reduce((sum, choice) => sum + (choice?.target.extra ?? 0) + (choice?.target.ahead ?? 0), 0);
     return { ...turn, score: results[i] + costs + turn.stand + IMPRESSION * (turn.value - turn.stand - costs) };
   }).sort((a, b) => b.score - a.score);
 }

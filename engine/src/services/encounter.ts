@@ -1471,6 +1471,16 @@ function run(
     }
   };
   /**
+   * Concentrating on a spell that `c` concentrates on already: what the first casting keeps up
+   * ends now. Afterwards the two couldn't be told apart, because both have the same label.
+   */
+  const startAnew = (c: EncounterCombatant, spell: SpellDef): void => {
+    if (concentrationOf(c) !== spell.name) return;
+    if (c.monster !== null) c.concentration = null;
+    else play(c, { type: "set_concentration", spell: null });
+    sweep();
+  };
+  /**
    * Redirect Attack: `t` may swap places with an ally next to it, who becomes the target of `c`'s
    * attack. Returns that ally. `total` is the roll that hits, or `null` before the roll; the
    * settings say which of the two it is asked at.
@@ -5523,6 +5533,9 @@ function run(
           : message("spell.cast", { name: c.name, spell: spell.name, level: upcast }),
       ...r.messages,
     );
+    // "You lose Concentration on an effect the moment you start casting a spell that requires
+    // Concentration" (p. 179), also when it is the same spell again.
+    if (r.caster_actions.some((a) => a.type === "set_concentration") && !held) startAnew(c, spell);
     // A held spell's slot was spent when it was readied.
     applyTo(
       c,
@@ -8766,6 +8779,7 @@ function run(
             );
           }
           if (stopped) break;
+          startAnew(c, spell);
           play(c, { type: "set_concentration", spell: spell.name });
         } else {
           const line =
@@ -8784,6 +8798,7 @@ function run(
             castInVain(c, spell, components);
             break;
           }
+          startAnew(c, spell);
           c.concentration = spell.name;
         }
         held = true;

@@ -1325,8 +1325,8 @@ function run(
     return left;
   };
   /** The same before a roll is made (`when: before`). */
-  const beforeReactions = (roll: RollToCome): BeforeReaction[] =>
-    reactors(roll, true).map(({ x, f, m }) => ({
+  const beforeReactions = (roll: RollToCome): BeforeReaction[] => [
+    ...reactors(roll, true).map(({ x, f, m }) => ({
       by: encounterCombatant(e, x.id, ctx),
       name: f.name,
       mode: m.mode,
@@ -1336,7 +1336,47 @@ function run(
       d20: m.replaces ? m.bonus : null,
       used: () =>
         reacted.push({ by: x.id, key: f.key, name: f.name, amount: 0, sign: 1, before: true }),
-    }));
+    })),
+    ...foretellings(roll),
+  ];
+  /**
+   * Prescience (P37): "You can replace any attack roll, saving throw, or ability check made by you or
+   * a creature that you can see with one of these foretelling rolls. You must choose to do so before
+   * the roll, and you can replace a roll in this way only once per turn." It takes no Reaction, and
+   * each roll is used once. Unconscious, it only sees its own rolls coming.
+   */
+  const foretellings = (roll: RollToCome): BeforeReaction[] => {
+    const roller = e.combatants.find((x) => x.id === roll.roller.id);
+    if (e.round === 0 || !roller) return [];
+    const now = `${e.round}:${e.turn}`;
+    return inTurnOrder().flatMap((x) => {
+      if (x.character === null || x.foretold_on === now) return [];
+      const ref = characterRef(ctx, x);
+      const left = ref.state.foretold;
+      if (!left?.length || ref.state.dead) return [];
+      if (x.id !== roller.id) {
+        if (outOfFight(ctx, x) || conditionsOf(ctx, x).has("unconscious")) return [];
+        if (!canSee(e, ctx, x, roller)) return [];
+      }
+      const by = encounterCombatant(e, x.id, ctx);
+      return [...new Set(left)].map((d20) => ({
+        by,
+        name: `Prescience (${d20})`,
+        mode: null,
+        sign: 0 as const,
+        die: null,
+        bonus: 0,
+        d20,
+        // Without anyone to ask: a high number for its own side, and a low one for the others.
+        wise: x.id === roller.id || alliesOf(e, x.id, roller) ? d20 > 14 : d20 < 7,
+        used: () => {
+          x.foretold_on = now;
+          play(x, { type: "use_foretold", d20 });
+          notes.push(message("feature.foretold", { name: x.name, roller: roller.name, d20 }));
+        },
+      }));
+    });
+  };
   /** It could take a Reaction now: it has one left, and nothing stops it. */
   const hasReaction = (x: EncounterCombatant): boolean =>
     !outOfFight(ctx, x) &&
@@ -7965,7 +8005,7 @@ function run(
     spell: SpellDef,
     key: string,
     level?: number,
-  ): { key: string; magic_action: boolean; at_will: boolean; rests: number } => {
+  ): { key: string; magic_action: boolean; at_will: boolean; rests: number; uses: number; heard: boolean } => {
     const ref = c.character === null ? null : characterRef(ctx, c);
     const sheet = ref ? computePlaySheet(ref.build, ref.state, ctx.catalog) : null;
     const use = sheet?.limited_uses.find((x) => x.key === key);
@@ -7981,11 +8021,23 @@ function run(
       const why = `${use.name}: Long Rests until it can be used again`;
       rng.note?.({ kind: "item", by: c.id, dice: rolled.rolls, total: rests, why });
     }
+    const cost = usesFor(casts, spell, level ?? spell.level, settings.raised);
+    if (casts.costs && cost !== null) {
+      const left = use.max - (sheet?.play.uses.find((x) => x.key === key)?.spent ?? 0);
+      if (cost > left) fail(message("refusal.uses_left_count", { name: use.name, left }));
+    }
     // "you can cast them at their lowest level without expending a spell slot" (p. 79; P24)
-    if (level !== undefined && level !== spell.level) {
+    if (cost === null) {
       fail(message("refusal.fixed_level", { name: c.name, spell: spell.name, level: spell.level }));
     }
-    return { key, magic_action: casts.magic_action === true, at_will: !!casts.at_will, rests };
+    return {
+      key,
+      magic_action: casts.magic_action === true,
+      at_will: !!casts.at_will,
+      rests,
+      uses: cost ?? 1,
+      heard: !!casts.heard && (settings.raised !== "first" || !costOf(casts, spell)?.later),
+    };
   };
   const characterRestSheet = (t: EncounterCombatant) => {
     const ref = characterRef(ctx, t);
@@ -8573,6 +8625,19 @@ function run(
       if (m.banishes && failed && !outOfFight(ctx, t)) sendAway(c, t, spell.name);
       if (m.pulls && hit.attack?.hit && !outOfFight(ctx, t)) {
         if (m.pulls.sizes.includes(sizeOf(ctx, t) ?? "")) displace(t, c, m.pulls.feet, "pull");
+      }
+      // "must immediately use its Reaction, if available, to move as far away from you as it can"
+      // (Dissonant Whispers, p. 124; P37).
+      if (m.bolts && failed && !outOfFight(ctx, t) && hasReaction(t)) {
+        t.used.reaction = true;
+        e.marks.push({
+          kind: "bolting",
+          label: spell.name,
+          by: c.id,
+          on: t.id,
+          ends: { at: "end", of: current()?.id ?? t.id, count: 1, skip_current: false },
+          damage: null,
+        });
       }
       if (m.commands && options.word && failed && !outOfFight(ctx, t)) {
         const { word } = options;
@@ -12311,6 +12376,11 @@ function run(
       // Divine Intervention and the like cast it with a use of their own, not with a slot (P22).
       const free = action.free ? freeCast(c, spell, action.free, slot_level) : null;
       if (free?.magic_action) what = "action";
+      // "provided that you can speak, and the target can hear you" (P37)
+      if (free?.heard) {
+        const deaf = (action.targets ?? []).map(find).find((t) => conditionsOf(ctx, t).has("deafened"));
+        if (deaf) fail(message("refusal.cant_hear", { name: deaf.name, caster: c.name }));
+      }
       const longer = spell.mechanics?.longer
         ?.filter((x) => x.level <= (slot_level ?? spell.level))
         .at(-1);
@@ -12498,7 +12568,8 @@ function run(
       }
       if (free) {
         const { key, rests } = free;
-        if (!free.at_will) play(c, { type: "use", key, ...(rests ? { long_rests: rests } : {}) });
+        if (!free.at_will)
+          play(c, { type: "use", key, amount: free.uses, ...(rests ? { long_rests: rests } : {}) });
       }
       let aimed = struckAt;
       if (!(released && releasing?.held) && !through) {
@@ -13650,6 +13721,29 @@ export function castableWith(casts: NonNullable<ResourceDef["casts"]>, spell: Sp
   return usually(casts, spell) || asWish(casts, spell);
 }
 
+/** What a spell takes instead of one use (P37). */
+const costOf = (casts: NonNullable<ResourceDef["casts"]>, spell: SpellDef) =>
+  casts.costs?.find((x) => x.spells.includes(spell.id));
+
+/**
+ * The uses it takes to cast a spell at this level, or `null` when it can't be cast at it. More uses
+ * raise "a spell … provided that the spell has an enhanced effect at higher level" (P37).
+ */
+export function usesFor(
+  casts: NonNullable<ResourceDef["casts"]>,
+  spell: SpellDef,
+  level: number,
+  raised: "all" | "first" = "all",
+): number | null {
+  const cost = costOf(casts, spell);
+  const uses = cost?.uses ?? 1;
+  if (level === spell.level) return uses;
+  const most = casts.raises?.at(-1)?.most ?? 0;
+  const may = cost && !!spell.mechanics?.upcast && (raised === "all" || !cost.later);
+  const all = uses + level - spell.level;
+  return may && level > spell.level && level <= 9 && all <= most ? all : null;
+}
+
 /** Without a Wish. */
 function usually(casts: NonNullable<ResourceDef["casts"]>, spell: SpellDef): boolean {
   if (spell.level > casts.max_level || spell.level < 1) return false;
@@ -14250,7 +14344,8 @@ export function combatantPassivePerception(
     reasons.push({ mode: r.mode, reason: r.condition });
   }
   const { mode } = resolveMode("normal", reasons);
-  return 10 + bonus + (mode === "advantage" ? 5 : mode === "disadvantage" ? -5 : 0);
+  const observant = c.rules.includes("uncanny_observation") ? c.proficiency_bonus : 0; // P37
+  return 10 + bonus + observant + (mode === "advantage" ? 5 : mode === "disadvantage" ? -5 : 0);
 }
 
 /**

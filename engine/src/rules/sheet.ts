@@ -1015,7 +1015,10 @@ export function computeSheet(
     saving_throws: savingThrows,
     ability_checks: mapAbilities((a) => mod[a] + checks + d20Penalty),
     skills,
-    passive_perception: 10 + perception.modifier,
+    passive_perception:
+      10 +
+      perception.modifier +
+      (res.sources.some((s) => s.grants.rules.includes("uncanny_observation")) ? pb : 0),
     attacks_per_action: attacksPerAction,
     critical_hit_on: criticalHitOn,
     attacks,
@@ -1553,8 +1556,13 @@ function limitedUses(
       const { chosen } = r.casts ?? {};
       const pick = chosen ? res.choice(`${src.key}#${chosen.choice}`) : undefined;
       const spell = pick && res.selected(pick)[chosen?.second ? 1 : 0];
-      const casts =
-        r.casts && chosen ? { ...r.casts, spells: spell ? [spell] : [] } : r.casts;
+      let casts = r.casts && chosen ? { ...r.casts, spells: spell ? [spell] : [] } : r.casts;
+      // Only what the class level has reached (P37).
+      if (casts?.costs) {
+        const costs = casts.costs.filter((x) => x.level <= classLevel);
+        const raises = casts.raises?.filter((x) => x.level <= classLevel).slice(-1);
+        casts = { ...casts, costs, raises, spells: costs.flatMap((x) => x.spells) };
+      }
       if (!previous || src.level >= previous.level) {
         byKey.set(key, {
           line: {

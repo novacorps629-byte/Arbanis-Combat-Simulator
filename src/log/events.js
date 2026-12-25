@@ -230,6 +230,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
       duplicates = note;
     },
     catches: ({ by, target, why }) => add({ type: 'reaction', who: by, moment: 'falls', used: why, target, label: `${why} for ${view(target).name}` }),
+    foretold: ({ by, dice: rolled, why }) => add({ type: 'roll', who: by ?? actor, cause: why, dice: rolled }),
     chance: ({ by, dice: rolled, total, why }) => add({ type: 'roll', who: by, cause: action.type === 'cast' && action.item === undefined ? `${why}, a d100 for a Somatic spell` : why, dice: rolled, total }),
     fizzles: ({ by, why }) => add({ type: 'spell-stopped', who: by, cause: why }),
     aims_at: ({ by, target, why }) => add({ type: 'aims-at', who: by, target, cause: why }),

@@ -467,3 +467,15 @@ As before, each of these is a field in a spell's mechanics or a feature's data, 
 - **Dimension Door** takes someone along (`brings`), and hurts both when the place is taken.
 
 The code is in `src/models`, `src/rules` (`casting.ts`, `combatant.ts`, `damage.ts`, `rng.ts`, `sheet.ts`), `src/services` (`encounter.ts`, `lifetimes.ts`, `options.ts`, `play.ts`, `spell-turn.ts`) and `src/messages/en.ts`. `schemas/` and the bundled content are regenerated. The tests are in `test/rules/higher-spells.rules.js` and `metamagic.rules.js`, outside the engine.
+
+### Spells paid with points, foretelling rolls and Dissonant Whispers (P37, 2026-12-25)
+
+For the Warrior of the Weird Sisterhood, in `content/arbanis`. Nobody else's sheet or dice change.
+
+- **Points for spells.** A resource's `casts` can have `costs` (what each spell takes, from which class level), `raises` (how many uses can go into one spell, a level for each beyond the first cost, only for a spell with an `upcast`), and `heard` (a Deafened target can't be chosen). The setting `raised` says whether `raises` and `heard` are for `all` of the spells or only for those of the `first` feature. `usesFor` gives the number of uses, and the options list the levels that the uses left can pay for.
+- **Foretelling rolls.** The rule `prescience` rolls two d20s with a Long Rest, or with the `foretell` action, and keeps them in the character's state as `foretold`. Before an attack roll, save or check in a fight, `before_roll` asks about each different number, once a turn. It takes no Reaction. A Death Saving Throw now asks what comes before the roll too.
+- **`uncanny_observation`** adds the Proficiency Bonus to Passive Perception.
+- **What is asked before a roll** also tells a save's `dc` and the `d20` a feature would set.
+- **Dissonant Whispers** has `bolts`: whoever fails spends its Reaction and gets a `bolting` mark. The simulator makes the move.
+
+The code is in `src/models`, `src/rules` (`combatant.ts`, `rng.ts`, `sheet.ts`), `src/services` (`encounter.ts`, `options.ts`, `play.ts`), `src/index.ts` and `src/messages/en.ts`. `schemas/` is regenerated. The tests are in `test/rules/weird-sisterhood.rules.js`, outside the engine.

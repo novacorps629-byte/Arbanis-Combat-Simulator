@@ -286,7 +286,10 @@ export interface ReactableRoll {
 }
 
 /** A d20 roll about to be made. */
-export type RollToCome = Pick<ReactableRoll, "kind" | "roller" | "at">;
+export type RollToCome = Pick<ReactableRoll, "kind" | "roller" | "at"> & {
+  /** What it has to reach, for a save (P37). */
+  readonly dc?: number;
+};
 
 /** What a reaction before a roll does to it: Advantage or Disadvantage, a die, or a d20 set. */
 export interface BeforeReaction {
@@ -299,6 +302,8 @@ export interface BeforeReaction {
   readonly bonus: number;
   /** The d20 is this number instead of being rolled. */
   readonly d20: number | null;
+  /** Whether `auto` says yes to it: always, unless it says otherwise (P37). */
+  readonly wise?: boolean;
   readonly used?: (amount: number) => void;
 }
 
@@ -420,8 +425,10 @@ export function reactBefore(roll: RollToCome, what: Message, decide: Decide): Be
       by: roll.roller.id ?? null,
       target: roll.at?.id ?? null,
       feature: r.name,
+      ...(roll.dc === undefined ? {} : { dc: roll.dc }),
+      ...(r.d20 === null ? {} : { d20: r.d20 }),
     } as const;
-    if (!decide(decision("before_roll", r.by, question, true, { about }))) continue;
+    if (!decide(decision("before_roll", r.by, question, r.wise ?? true, { about }))) continue;
     if (r.mode) {
       modes.push(
         modeReason(r.mode, message("reason.reaction", { name: r.by.name, feature: r.name })),
@@ -1607,7 +1614,7 @@ export function rollSavingThrow(
     return noted(failed, []);
   }
   const what = message("roll.save", { ability: message(`ability.${ability}`) });
-  const before = reactBefore({ kind: "save", roller: combatant }, what, decide);
+  const before = reactBefore({ kind: "save", roller: combatant, dc }, what, decide);
   const reasons = [...saveModes(combatant, ability), ...modes, ...before.modes];
   if (
     (["charmed", "poisoned"] as const).some(
@@ -1732,8 +1739,12 @@ export function rollDeathSave(
   const defy = c.rules.includes("defy_death");
   const mode = defy || advantage ? "advantage" : "normal";
   const dc = 10;
-  let bonus = lastingDice(c, "save", null, [], rng);
-  let roll = rollD20({ mode, rng });
+  const what = message("roll.death_save");
+  // A foretelling roll can be put in its place (P37), and so can whatever else comes before a save.
+  const before = reactBefore({ kind: "save", roller: c, dc }, what, decide);
+  const resolved = resolveMode(mode, [...before.modes]).mode;
+  let bonus = lastingDice(c, "save", null, before.dice, rng);
+  let roll = d20Or(before.d20, resolved, rng);
   const dice = [...roll.rolls];
   const total = () => roll.d20 + bonus + modifiers.trained + modifiers.tired;
   // A 1 fails and a 20 succeeds whatever the total; Defy Death's 18 or 19 counts as a 20, and a
@@ -1742,7 +1753,6 @@ export function rollDeathSave(
     !c.rules.includes("wound_closure") &&
     roll.d20 < (defy ? 18 : 20) &&
     (roll.d20 === 1 || total() < dc);
-  const what = message("roll.death_save");
   if (fails() && c.disciplined_survivor) {
     const told = { name: c.name, what, total: total(), dc };
     const question = message("decision.disciplined_survivor", told);

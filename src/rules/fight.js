@@ -46,6 +46,7 @@ import '../handlers/free-moves.js';
 import '../handlers/hunters-prey.js';
 import '../handlers/monk.js';
 import '../handlers/retaliation.js';
+import '../handlers/dissonant-whispers.js';
 import { atInitiative } from '../handlers/initiative.js';
 
 /** Thrown when an option can't be taken. `reasons` says why, in plain words. */
@@ -165,6 +166,12 @@ export function createFight(setup, content, seed, changes = {}, carried = {}) {
   };
   for (const id in state.profiles) if (content.profiles?.get(state.profiles[id])?.ruthless) state.ruthless.push(id);
 
+  // The foretelling rolls of someone who starts after a Long Rest (Prescience). Nobody else rolls any.
+  const foreseen = keepers.filter(({ id }) => !carried[id] && viewOf(state, id).rules.includes('prescience')).flatMap(({ id }) => {
+    const rolled = run(state, { type: 'effects', id, actions: [{ type: 'foretell' }] });
+    keep(state, rolled);
+    return rolled.events;
+  });
   const prepared = setup.sides.flatMap(({ name }) => prepare(state, name));
   const events = [
     {
@@ -175,6 +182,7 @@ export function createFight(setup, content, seed, changes = {}, carried = {}) {
       rules: state.rules,
       creatures: state.encounter.combatants.map((c) => introduce(state, c)),
     },
+    ...foreseen,
     ...prepared,
   ];
   // D16: every creature rolls its own Initiative, where the SRD (page 13) has identical
@@ -372,6 +380,7 @@ export const context = (state, rng) => ({
     stake: state.settings['vampire.stake'],
     images: state.settings['images.caster'] === 'knows' ? 'caster_knows' : 'caster_fooled',
     wind: state.settings['wind.turned'],
+    raised: state.settings['weirdWords.covers'] === 'all' ? 'all' : 'first',
   },
   empty_handed: state.dropped ?? [],
   other_weapons: Object.keys(state.hands ?? {}).filter((id) => state.hands[id].hinders),
@@ -1287,6 +1296,17 @@ function loreOf(state, side, c, learnt = UNKNOWN) {
   return { shrugs: [...new Set([...learnt.shrugs, ...resistances, ...immunities])], weakTo: [...vulnerabilities], immuneTo: [...immune] };
 }
 
+/**
+ * What a side is asked in the middle of a roll. It knows the DC of a save that an enemy makes, which
+ * is its own side's, and what its own spell would do. It doesn't know an enemy's DC.
+ */
+function askedOf(state, side, { kind, about, action }) {
+  const { dc, ...known } = about ?? {};
+  const isOwn = (id) => memberOf(state, id)?.side === side;
+  const does = about?.d20 !== undefined && action.type === 'cast' && isOwn(action.id) ? effectOf(state, action) : null;
+  return { kind, ...known, ...(dc !== undefined && !isOwn(about.by) ? { dc } : {}), ...(does ? { does } : {}) };
+}
+
 export function observe(state, side) {
   const { encounter } = state;
   if (!encounter.combatants.some((c) => c.side === side)) throw new Error(`There is no side called "${side}".`);
@@ -1360,7 +1380,7 @@ export function observe(state, side) {
     order: [...encounter.order],
     decides: who,
     choice: mine ? (pending?.question ?? question(state)?.moment.kind ?? null) : null,
-    ...(pending ? { asked: { kind: pending.kind, ...pending.about } } : {}),
+    ...(pending ? { asked: askedOf(state, side, pending) } : {}),
     can: onTurn ? abilitiesOf(state, who, listedFor(state, who), optionId) : [],
     map: state.map.id,
     // The whole map, with its doors and clouds as they are now. createGrid reads it.

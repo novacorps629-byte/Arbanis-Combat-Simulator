@@ -422,9 +422,28 @@ test('a nonmagical weapon that hurts it corrodes, and is destroyed at -5 (page 2
 
 test('a magic weapon does not corrode, and neither does one that does no damage', () => {
   const blessed = change(fight(['weak C1'], ['black-pudding A1']), (copy) => {
-    copy.encounter.marks.push(engine.SpellMarkSchema.parse({ kind: 'modifier', label: 'Magic Weapon', by: 'weak', on: 'weak', ends: null, damage: null, modifier: engine.ModifierSchema?.parse({ weapon: { attack: 'Mace', bonus: 1 } }) ?? { rolls: [], abilities: [], dice: null, bonus: 0, sign: 'add', mode: null, against: false, ac: 0, ac_min: null, speed: 0, weapon: { attack: 'Mace', bonus: 1 } } }));
+    copy.encounter.marks.push(engine.SpellMarkSchema.parse({
+      kind: 'modifier', label: 'Magic Weapon', by: 'weak', on: 'weak', ends: null, damage: null,
+      modifier: { weapon: { attack: 'Mace', bonus: 1 } },
+    }));
   });
   assert.equal(find(hit(turnOf(blessed, 'weak'), 'weak', 'Mace', 'black-pudding').state, 'weak').corroded, undefined);
+  // A Black Pudding is immune to Slashing damage, so a nonmagical Scimitar deals none and does not corrode.
+  const slashing = dice(turnOf(fight(['bandit C1'], ['black-pudding A1']), 'bandit'), [20, 15]);
+  assert.equal(find(hit(slashing, 'bandit', 'Scimitar', 'black-pudding').state, 'bandit').corroded, undefined);
+});
+
+test('nobody walks or is pushed into a Gelatinous Cube (page 286)', (t) => {
+  for (const { key, id } of proven(t)) {
+    const state = fight(['weak B2'], [`${id} C2`]);
+    assert.equal(mayGo(turnOf(state, 'weak'), 'weak', 'C2'), false, `${key}: cannot walk in`);
+    const shove = (where) => calmly(turnOf(where, 'strong'), {
+      id: 'test', who: 'strong', kind: 'attack', target: 'weak',
+      action: { type: 'unarmed', id: 'strong', target: 'weak', option: 'shove', shove: 'push' },
+    });
+    assert.deepEqual(find(shove(fight(['strong A2'], ['weak B2'])).state, 'weak').position, { x: 2, y: 1 }, 'sanity: open square takes the push');
+    assert.deepEqual(find(shove(fight(['strong A2'], ['weak B2', `${id} C2`])).state, 'weak').position, { x: 1, y: 1 }, `${key}: not pushed in`);
+  }
 });
 
 test('whoever touches a mimic sticks to it, and escapes with Disadvantage (page 308)', (t) => {

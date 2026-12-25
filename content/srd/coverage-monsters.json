@@ -493,7 +493,7 @@
   "gargoyle:traits:flyby": { "name": "Flyby", "mark": "works", "proof": ["test/rules/monsters.rules.js: nobody gets an Opportunity Attack when it leaves their reach"] },
   "gargoyle:actions:multiattack": { "name": "Multiattack", "mark": "works", "proof": ["test/rules/monsters.rules.js: a Multiattack gives exactly the attacks of its text, and then none"] },
   "gargoyle:actions:claw": { "name": "Claw", "mark": "works", "proof": ["test/rules/monsters.rules.js: a hit does the damage of the stat block, from as far as its reach or range and no farther"] },
-  "gelatinous-cube:traits:ooze-cube": { "name": "Ooze Cube", "mark": "simplified", "simple": "Nobody walks or is pushed into the cube. Being engulfed is the Engulf action's part." },
+  "gelatinous-cube:traits:ooze-cube": { "name": "Ooze Cube", "mark": "simplified", "simple": "Nobody walks or is pushed into the cube. Being engulfed is the Engulf action's part.", "proof": ["test/rules/monster-traits.rules.js: nobody walks or is pushed into a Gelatinous Cube (page 286)"] },
   "gelatinous-cube:traits:transparent": { "name": "Transparent", "mark": "no combat use", "note": "Everyone knows it is there once the fight has begun." },
   "gelatinous-cube:actions:pseudopod": { "name": "Pseudopod", "mark": "works", "proof": ["test/rules/monsters.rules.js: a hit does the damage of the stat block, from as far as its reach or range and no farther"] },
   "gelatinous-cube:actions:engulf": { "name": "Engulf", "mark": "missing", "piece": "P31", "note": "The damage works." },

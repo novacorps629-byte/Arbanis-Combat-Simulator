@@ -4558,6 +4558,14 @@ function run(
   const checkZonePoint = (c: EncounterCombatant, spell: SpellDef, point?: GridPoint) => {
     // Before a fight its caster had the time to walk there (Glyph of Warding).
     const reach = e.round === 0 && spell.mechanics?.before_fight ? null : spellRangeFeet(spell);
+    const shape = spell.mechanics?.area?.shape;
+    if (!point && c.position && (shape === "sphere" || shape === "cylinder" || shape === "cube")) {
+      fail(
+        shape === "cube"
+          ? message("rule.cube_needs_point_top")
+          : message("rule.needs_point", { shape }),
+      );
+    }
     if (point && reach !== null) offMap(c);
     if (!point || !c.position || reach === null) return;
     const at = { x: Math.floor(point.x), y: Math.floor(point.y) };
@@ -6822,7 +6830,10 @@ function run(
         ...(zone?.gas ? { gas: true } : {}),
         ...(zone?.wind ? { wind: true, since: { round: e.round, turn: e.turn } } : {}),
         ...(m.pushes && zone ? { pushes: m.pushes } : {}),
-        ...(zone && options.toward && c.position
+        ...(zone &&
+        options.toward &&
+        c.position &&
+        (m.area?.shape === "line" || m.area?.shape === "cone")
           ? {
               toward: { x: options.toward.x - c.position.x, y: options.toward.y - c.position.y },
             }

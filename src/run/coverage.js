@@ -70,7 +70,7 @@ export function judge(list, catalog, readTest) {
   const problems = [];
   const entries = Object.fromEntries(PARTS.map((part) => [part, []]));
   const srd = (table) => Object.values(table).filter(({ source }) => source === 'srd-5.2.1');
-  const spells = new Map(srd(catalog.spells).filter((spell) => !spell.item_power).map((spell) => [spell.id, { name: spell.name, level: spell.level }]));
+  const spells = new Map(srd(catalog.spells).filter((spell) => !spell.item_power && !spell.item_version).map((spell) => [spell.id, { name: spell.name, level: spell.level }]));
   const options = new Map(srd(catalog.features).map(({ id, name, category }) => [id, { name, category }]));
   const items = new Map(srd(catalog.magic_items).map(({ id, name, category }) => [id, { name, category }]));
 

@@ -6169,6 +6169,9 @@
           "gas": {
             "type": "boolean"
           },
+          "clear_to_caster": {
+            "type": "boolean"
+          },
           "since": {
             "type": "object",
             "properties": {
@@ -7292,6 +7295,10 @@
                 "zone_force",
                 "indomitable",
                 "ring_of_evasion",
+                "item_hit",
+                "absorb_spell",
+                "resist_enchantment",
+                "reflect_enchantment",
                 "deflect_attacks",
                 "relentless_rage",
                 "roll_reaction",

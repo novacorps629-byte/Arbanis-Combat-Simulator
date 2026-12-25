@@ -206,6 +206,12 @@ export interface Decision {
     | "zone_force"
     | "indomitable"
     | "ring_of_evasion"
+    // Our additions, for staffs and rods (P46): what a hit does more, a spell to absorb, and an
+    // Enchantment spell to resist or to turn back.
+    | "item_hit"
+    | "absorb_spell"
+    | "resist_enchantment"
+    | "reflect_enchantment"
     | "deflect_attacks"
     | "relentless_rage"
     | "roll_reaction"
@@ -278,7 +284,12 @@ export interface DecisionAbout {
     | "turn_starts"
     | "falls"
     | "missiles"
-    | "spell_leaps";
+    | "spell_leaps"
+    // Our additions, for staffs and rods (P46).
+    | "item_hits"
+    | "absorb"
+    | "absorb_too_much"
+    | "save_made";
   readonly by: string | null;
   readonly target: string | null;
   readonly feature: string;
@@ -1709,6 +1720,8 @@ export interface SaveResult {
   readonly legendary_resistance: boolean;
   /** A failure turned into a success with a Ring of Evasion (our addition). */
   readonly evaded?: boolean;
+  /** A success through a Staff of Charming's Resist Enchantment (our addition, P46). */
+  readonly resisted?: boolean;
   /** Why the roll had Advantage or Disadvantage, if it did. */
   readonly reasons: readonly string[];
   /** `reasons` as messages (for translation). */
@@ -1931,6 +1944,12 @@ export function rollSavingThrow(
   const asked = message("decision.ring_of_evasion", { name: combatant.name, what, total, dc });
   const evaded =
     evades && total < dc && decide(decision("ring_of_evasion", combatant, asked, true));
+  // Staff of Charming (P46): "you can turn your failed save into a successful one". The caller gives
+  // the rule while it can, against an Enchantment spell at this creature alone.
+  const resists = combatant.rules.includes("resist_enchantment") && !legendary && !evaded;
+  const staff = message("decision.resist_enchantment", { name: combatant.name, what, total, dc });
+  const turned =
+    resists && total < dc && decide(decision("resist_enchantment", combatant, staff, true));
   const saved: SaveResult = {
     ...base,
     roll,
@@ -1938,10 +1957,11 @@ export function rollSavingThrow(
     indomitable: indomitable && focus === null && !legend,
     ...(indomitable && focus !== null ? { refocused: true } : {}),
     ...(indomitable && legend ? { rewritten: true } : {}),
+    ...(turned ? { resisted: true } : {}),
     ...(evaded ? { evaded } : {}),
     ...(darkLuck !== null ? { dark_ones_own_luck: darkLuck } : {}),
     ...(countercharmed ? { countercharmed: true } : {}),
-    success: total >= dc || legendary || evaded,
+    success: total >= dc || legendary || evaded || turned,
     automatic_failure: null,
     legendary_resistance: legendary,
     reasons: resolved.reasons,

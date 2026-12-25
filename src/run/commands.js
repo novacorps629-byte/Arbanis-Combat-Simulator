@@ -81,7 +81,7 @@ async function list([what = 'setups'], _, { root, contentRoot }) {
   const { catalog, characters, setups, days, profiles, maps, problems } = await loadContent(contentRoot);
   if (problems.length) throw new Error(`Some content has problems, so it can't be listed. Run "sim check" to see them.`);
   const lists = {
-    setups: () => table([...[...setups.values()].map(named), ...[...days.values()].map((day) => ({ ...named(day), about: 'a day' }))], 'saved fight', 'saved fights and days'),
+    setups: () => table([...[...setups.values()].map(named), ...[...days.values()].map((day) => ({ ...named(day), about: 'a day', isDay: true }))], 'saved fight', 'saved fights and days'),
     creatures: () => table([
       ...[...characters].map(([id, { name }]) => ({ id, name, about: 'character' })),
       ...Object.values(catalog.monsters).map((c) => ({ ...named(c), about: `CR ${{ 0.125: '1/8', 0.25: '1/4', 0.5: '1/2' }[c.cr] ?? c.cr}` })),
@@ -219,11 +219,11 @@ async function replay([said], options, { root }) {
 }
 
 /** The replay page. Each result can name its own fights: "the-crowd-100-seed-1:12,40", or ":loss". */
-async function page(said, { fight, kind = [], who, out = 'replay.html' }, { root }) {
+async function page(said, { fight, kind = [], who, out = 'replay.html' }, { root, contentRoot }) {
   const [{ loadContent }, { chooseFights, kindsOfFight, makePage }] = await Promise.all([import('./content.js'), import('./page.js')]);
   const unknown = kind.find((word) => !kindsOfFight.includes(word));
   if (unknown) throw new Error(`"--kind ${unknown}" has to be ${listing(kindsOfFight, 'or')}.`);
-  const { maps, problems } = await loadContent();
+  const { maps, problems } = await loadContent(contentRoot);
   if (problems.length) throw new Error('Some content has problems, so no page was made. Run "sim check" to see them.');
   const chosen = [];
   const missing = [];
@@ -242,7 +242,7 @@ async function page(said, { fight, kind = [], who, out = 'replay.html' }, { root
   }
   if (!chosen.length) throw new Error(`There was no such fight in ${listing([...new Set(missing.map(({ result }) => result))])}.`);
   const file = resolve(out);
-  writeFileSync(file, makePage(chosen, maps));
+  writeFileSync(file, makePage(chosen, maps, contentRoot));
   return {
     sentence: `The replay page has ${count(chosen.length, 'fight')}. Open ${file} in a browser.`,
     lines: [

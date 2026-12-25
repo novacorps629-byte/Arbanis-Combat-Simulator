@@ -41,12 +41,13 @@ const readMe = (version) => lines(
   '',
   `1. Double-click "${START}". A black window and a page in your browser open.`,
   '2. Choose a saved fight and press "Run the fight". The replay appears under the result.',
-  '3. Close the black window when you are done.',
+  '3. "Make a new fight" opens a screen where you choose who fights, where and how. "Change this fight" opens a saved one there.',
+  '4. Close the black window when you are done.',
   '',
   'It needs no internet and nothing installed. Windows may ask once whether to run it, because it has no paid signature.',
   '',
   'Your results are in the "results" folder. For a newer version, extract the new zip file and move your "results" folder into it.',
-  'If you added saved fights, tactics or maps yourself, copy those too. They are in app\\setups, app\\profiles and app\\content\\maps.',
+  'Copy the fights, strategies and maps you made yourself too, or they stay behind. They are in app\\setups, app\\profiles and app\\content\\maps.',
 );
 
 /**

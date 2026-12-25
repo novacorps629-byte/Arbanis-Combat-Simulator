@@ -1519,6 +1519,14 @@
               "versatile_trickster",
               "spell_thief",
               "improved_warding_flare",
+              "circle_forms",
+              "improved_circle_forms",
+              "lunar_form",
+              "archer_constellation",
+              "dragon_constellation",
+              "chalice_constellation",
+              "twinkling_constellations",
+              "cosmic_omen",
               "beguiling_magic"
             ]
           }
@@ -1736,7 +1744,13 @@
                   "arcane_charge",
                   "mage_hand_legerdemain",
                   "radiance_of_the_dawn",
-                  "mantle_of_inspiration"
+                  "mantle_of_inspiration",
+                  "moonlight_step",
+                  "wrath_of_the_sea",
+                  "crashing_waves",
+                  "oceanic_gift",
+                  "oceanic_gift_for_both",
+                  "starry_form"
                 ]
               },
               "activates": {
@@ -2380,6 +2394,9 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 9
+              },
+              "slot_or_higher": {
+                "type": "boolean"
               },
               "creature_types": {
                 "default": [],

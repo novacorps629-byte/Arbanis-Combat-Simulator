@@ -446,7 +446,9 @@ export function secondSubclasses(tools: SubclassTools, kit: SubclassKit) {
       const t = aim();
       const by = glorious;
       glorious = null;
-      if (facts.melee) e.marks = e.marks.filter((m) => !(m.kind === "stepped" && m.on === c.id));
+      e.marks = e.marks.filter(
+        (m) => !(m.kind === "stepped" && m.on === c.id && (facts.melee || m.word === "any")),
+      );
       if (!hit.hit) {
         // "If the attack misses, you can make one weapon attack against the attacker".
         const lines = by && up(by) ? kit.attacksAt(by, c, false).filter((x) => x.weapon) : [];
@@ -500,8 +502,8 @@ export function secondSubclasses(tools: SubclassTools, kit: SubclassKit) {
       } else if (apart(by, c) <= 5 && active(by, "wilds-lion") && up(by))
         if (!active(t, "wilds-lion")) add("disadvantage", "Power of the Wilds: Lion");
     }
-    if (melee && e.marks.some((m) => m.kind === "stepped" && m.on === c.id))
-      add("advantage", "Shadow Step");
+    const stepped = e.marks.find((m) => m.kind === "stepped" && m.on === c.id);
+    if (stepped && (melee || stepped.word === "any")) add("advantage", stepped.label);
     return out;
   };
 

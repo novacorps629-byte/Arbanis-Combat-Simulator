@@ -1393,6 +1393,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -2154,6 +2171,23 @@
                                     ]
                                   },
                                   "weapon_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
                                     "type": "object",
                                     "properties": {
                                       "dice": {
@@ -3807,6 +3841,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -4568,6 +4619,23 @@
                                     ]
                                   },
                                   "weapon_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
                                     "type": "object",
                                     "properties": {
                                       "dice": {
@@ -5977,6 +6045,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -6738,6 +6823,23 @@
                                     ]
                                   },
                                   "weapon_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
                                     "type": "object",
                                     "properties": {
                                       "dice": {
@@ -7990,6 +8092,23 @@
                               ]
                             },
                             "weapon_damage": {
+                              "type": "object",
+                              "properties": {
+                                "dice": {
+                                  "type": "string",
+                                  "pattern": "^\\d+d\\d+$"
+                                },
+                                "type": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "dice",
+                                "type"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "melee_damage": {
                               "type": "object",
                               "properties": {
                                 "dice": {
@@ -9274,6 +9393,23 @@
                                   ],
                                   "additionalProperties": false
                                 },
+                                "melee_damage": {
+                                  "type": "object",
+                                  "properties": {
+                                    "dice": {
+                                      "type": "string",
+                                      "pattern": "^\\d+d\\d+$"
+                                    },
+                                    "type": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "dice",
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                },
                                 "heals_most": {
                                   "type": "boolean"
                                 },
@@ -10035,6 +10171,23 @@
                                   ]
                                 },
                                 "weapon_damage": {
+                                  "type": "object",
+                                  "properties": {
+                                    "dice": {
+                                      "type": "string",
+                                      "pattern": "^\\d+d\\d+$"
+                                    },
+                                    "type": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "dice",
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "melee_damage": {
                                   "type": "object",
                                   "properties": {
                                     "dice": {
@@ -11905,6 +12058,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -12666,6 +12836,23 @@
                                     ]
                                   },
                                   "weapon_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
                                     "type": "object",
                                     "properties": {
                                       "dice": {
@@ -14963,6 +15150,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -15724,6 +15928,23 @@
                                     ]
                                   },
                                   "weapon_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
                                     "type": "object",
                                     "properties": {
                                       "dice": {
@@ -17377,6 +17598,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -18138,6 +18376,23 @@
                                     ]
                                   },
                                   "weapon_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
                                     "type": "object",
                                     "properties": {
                                       "dice": {
@@ -19547,6 +19802,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -20308,6 +20580,23 @@
                                     ]
                                   },
                                   "weapon_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
                                     "type": "object",
                                     "properties": {
                                       "dice": {
@@ -21560,6 +21849,23 @@
                               ]
                             },
                             "weapon_damage": {
+                              "type": "object",
+                              "properties": {
+                                "dice": {
+                                  "type": "string",
+                                  "pattern": "^\\d+d\\d+$"
+                                },
+                                "type": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "dice",
+                                "type"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "melee_damage": {
                               "type": "object",
                               "properties": {
                                 "dice": {
@@ -22844,6 +23150,23 @@
                                   ],
                                   "additionalProperties": false
                                 },
+                                "melee_damage": {
+                                  "type": "object",
+                                  "properties": {
+                                    "dice": {
+                                      "type": "string",
+                                      "pattern": "^\\d+d\\d+$"
+                                    },
+                                    "type": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "dice",
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                },
                                 "heals_most": {
                                   "type": "boolean"
                                 },
@@ -23605,6 +23928,23 @@
                                   ]
                                 },
                                 "weapon_damage": {
+                                  "type": "object",
+                                  "properties": {
+                                    "dice": {
+                                      "type": "string",
+                                      "pattern": "^\\d+d\\d+$"
+                                    },
+                                    "type": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "dice",
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "melee_damage": {
                                   "type": "object",
                                   "properties": {
                                     "dice": {
@@ -25475,6 +25815,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -26236,6 +26593,23 @@
                                     ]
                                   },
                                   "weapon_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
                                     "type": "object",
                                     "properties": {
                                       "dice": {
@@ -28533,6 +28907,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -29294,6 +29685,23 @@
                                     ]
                                   },
                                   "weapon_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
                                     "type": "object",
                                     "properties": {
                                       "dice": {
@@ -30947,6 +31355,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -31708,6 +32133,23 @@
                                     ]
                                   },
                                   "weapon_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
                                     "type": "object",
                                     "properties": {
                                       "dice": {
@@ -33117,6 +33559,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -33878,6 +34337,23 @@
                                     ]
                                   },
                                   "weapon_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
                                     "type": "object",
                                     "properties": {
                                       "dice": {
@@ -35130,6 +35606,23 @@
                               ]
                             },
                             "weapon_damage": {
+                              "type": "object",
+                              "properties": {
+                                "dice": {
+                                  "type": "string",
+                                  "pattern": "^\\d+d\\d+$"
+                                },
+                                "type": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "dice",
+                                "type"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "melee_damage": {
                               "type": "object",
                               "properties": {
                                 "dice": {
@@ -36414,6 +36907,23 @@
                                   ],
                                   "additionalProperties": false
                                 },
+                                "melee_damage": {
+                                  "type": "object",
+                                  "properties": {
+                                    "dice": {
+                                      "type": "string",
+                                      "pattern": "^\\d+d\\d+$"
+                                    },
+                                    "type": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "dice",
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                },
                                 "heals_most": {
                                   "type": "boolean"
                                 },
@@ -37175,6 +37685,23 @@
                                   ]
                                 },
                                 "weapon_damage": {
+                                  "type": "object",
+                                  "properties": {
+                                    "dice": {
+                                      "type": "string",
+                                      "pattern": "^\\d+d\\d+$"
+                                    },
+                                    "type": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "dice",
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "melee_damage": {
                                   "type": "object",
                                   "properties": {
                                     "dice": {
@@ -39045,6 +39572,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -39806,6 +40350,23 @@
                                     ]
                                   },
                                   "weapon_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
                                     "type": "object",
                                     "properties": {
                                       "dice": {
@@ -42103,6 +42664,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -42864,6 +43442,23 @@
                                     ]
                                   },
                                   "weapon_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
                                     "type": "object",
                                     "properties": {
                                       "dice": {
@@ -44517,6 +45112,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -45278,6 +45890,23 @@
                                     ]
                                   },
                                   "weapon_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
                                     "type": "object",
                                     "properties": {
                                       "dice": {
@@ -46687,6 +47316,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -47448,6 +48094,23 @@
                                     ]
                                   },
                                   "weapon_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
                                     "type": "object",
                                     "properties": {
                                       "dice": {
@@ -48700,6 +49363,23 @@
                               ]
                             },
                             "weapon_damage": {
+                              "type": "object",
+                              "properties": {
+                                "dice": {
+                                  "type": "string",
+                                  "pattern": "^\\d+d\\d+$"
+                                },
+                                "type": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "dice",
+                                "type"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "melee_damage": {
                               "type": "object",
                               "properties": {
                                 "dice": {
@@ -49984,6 +50664,23 @@
                                   ],
                                   "additionalProperties": false
                                 },
+                                "melee_damage": {
+                                  "type": "object",
+                                  "properties": {
+                                    "dice": {
+                                      "type": "string",
+                                      "pattern": "^\\d+d\\d+$"
+                                    },
+                                    "type": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "dice",
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                },
                                 "heals_most": {
                                   "type": "boolean"
                                 },
@@ -50745,6 +51442,23 @@
                                   ]
                                 },
                                 "weapon_damage": {
+                                  "type": "object",
+                                  "properties": {
+                                    "dice": {
+                                      "type": "string",
+                                      "pattern": "^\\d+d\\d+$"
+                                    },
+                                    "type": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "dice",
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "melee_damage": {
                                   "type": "object",
                                   "properties": {
                                     "dice": {
@@ -52615,6 +53329,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -53376,6 +54107,23 @@
                                     ]
                                   },
                                   "weapon_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
                                     "type": "object",
                                     "properties": {
                                       "dice": {
@@ -55747,6 +56495,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -56508,6 +57273,23 @@
                                     ]
                                   },
                                   "weapon_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
                                     "type": "object",
                                     "properties": {
                                       "dice": {
@@ -58161,6 +58943,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -58922,6 +59721,23 @@
                                     ]
                                   },
                                   "weapon_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
                                     "type": "object",
                                     "properties": {
                                       "dice": {
@@ -60331,6 +61147,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -61092,6 +61925,23 @@
                                     ]
                                   },
                                   "weapon_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
                                     "type": "object",
                                     "properties": {
                                       "dice": {
@@ -62344,6 +63194,23 @@
                               ]
                             },
                             "weapon_damage": {
+                              "type": "object",
+                              "properties": {
+                                "dice": {
+                                  "type": "string",
+                                  "pattern": "^\\d+d\\d+$"
+                                },
+                                "type": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "dice",
+                                "type"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "melee_damage": {
                               "type": "object",
                               "properties": {
                                 "dice": {
@@ -63628,6 +64495,23 @@
                                   ],
                                   "additionalProperties": false
                                 },
+                                "melee_damage": {
+                                  "type": "object",
+                                  "properties": {
+                                    "dice": {
+                                      "type": "string",
+                                      "pattern": "^\\d+d\\d+$"
+                                    },
+                                    "type": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "dice",
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                },
                                 "heals_most": {
                                   "type": "boolean"
                                 },
@@ -64389,6 +65273,23 @@
                                   ]
                                 },
                                 "weapon_damage": {
+                                  "type": "object",
+                                  "properties": {
+                                    "dice": {
+                                      "type": "string",
+                                      "pattern": "^\\d+d\\d+$"
+                                    },
+                                    "type": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "dice",
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "melee_damage": {
                                   "type": "object",
                                   "properties": {
                                     "dice": {
@@ -66259,6 +67160,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -67020,6 +67938,23 @@
                                     ]
                                   },
                                   "weapon_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
                                     "type": "object",
                                     "properties": {
                                       "dice": {
@@ -69634,6 +70569,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -70395,6 +71347,23 @@
                                       ]
                                     },
                                     "weapon_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
                                       "type": "object",
                                       "properties": {
                                         "dice": {
@@ -72048,6 +73017,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -72809,6 +73795,23 @@
                                       ]
                                     },
                                     "weapon_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
                                       "type": "object",
                                       "properties": {
                                         "dice": {
@@ -74218,6 +75221,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -74979,6 +75999,23 @@
                                       ]
                                     },
                                     "weapon_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
                                       "type": "object",
                                       "properties": {
                                         "dice": {
@@ -76231,6 +77268,23 @@
                                 ]
                               },
                               "weapon_damage": {
+                                "type": "object",
+                                "properties": {
+                                  "dice": {
+                                    "type": "string",
+                                    "pattern": "^\\d+d\\d+$"
+                                  },
+                                  "type": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "dice",
+                                  "type"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "melee_damage": {
                                 "type": "object",
                                 "properties": {
                                   "dice": {
@@ -77515,6 +78569,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -78276,6 +79347,23 @@
                                     ]
                                   },
                                   "weapon_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
                                     "type": "object",
                                     "properties": {
                                       "dice": {
@@ -80146,6 +81234,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -80907,6 +82012,23 @@
                                       ]
                                     },
                                     "weapon_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
                                       "type": "object",
                                       "properties": {
                                         "dice": {
@@ -83204,6 +84326,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -83965,6 +85104,23 @@
                                       ]
                                     },
                                     "weapon_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
                                       "type": "object",
                                       "properties": {
                                         "dice": {
@@ -85618,6 +86774,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -86379,6 +87552,23 @@
                                       ]
                                     },
                                     "weapon_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
                                       "type": "object",
                                       "properties": {
                                         "dice": {
@@ -87788,6 +88978,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -88549,6 +89756,23 @@
                                       ]
                                     },
                                     "weapon_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
                                       "type": "object",
                                       "properties": {
                                         "dice": {
@@ -89801,6 +91025,23 @@
                                 ]
                               },
                               "weapon_damage": {
+                                "type": "object",
+                                "properties": {
+                                  "dice": {
+                                    "type": "string",
+                                    "pattern": "^\\d+d\\d+$"
+                                  },
+                                  "type": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "dice",
+                                  "type"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "melee_damage": {
                                 "type": "object",
                                 "properties": {
                                   "dice": {
@@ -91085,6 +92326,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -91846,6 +93104,23 @@
                                     ]
                                   },
                                   "weapon_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
                                     "type": "object",
                                     "properties": {
                                       "dice": {
@@ -93716,6 +94991,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -94477,6 +95769,23 @@
                                       ]
                                     },
                                     "weapon_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
                                       "type": "object",
                                       "properties": {
                                         "dice": {
@@ -96774,6 +98083,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -97535,6 +98861,23 @@
                                       ]
                                     },
                                     "weapon_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
                                       "type": "object",
                                       "properties": {
                                         "dice": {
@@ -99188,6 +100531,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -99949,6 +101309,23 @@
                                       ]
                                     },
                                     "weapon_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
                                       "type": "object",
                                       "properties": {
                                         "dice": {
@@ -101358,6 +102735,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -102119,6 +103513,23 @@
                                       ]
                                     },
                                     "weapon_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
                                       "type": "object",
                                       "properties": {
                                         "dice": {
@@ -103371,6 +104782,23 @@
                                 ]
                               },
                               "weapon_damage": {
+                                "type": "object",
+                                "properties": {
+                                  "dice": {
+                                    "type": "string",
+                                    "pattern": "^\\d+d\\d+$"
+                                  },
+                                  "type": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "dice",
+                                  "type"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "melee_damage": {
                                 "type": "object",
                                 "properties": {
                                   "dice": {
@@ -104655,6 +106083,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -105416,6 +106861,23 @@
                                     ]
                                   },
                                   "weapon_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
                                     "type": "object",
                                     "properties": {
                                       "dice": {
@@ -107286,6 +108748,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -108047,6 +109526,23 @@
                                       ]
                                     },
                                     "weapon_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
                                       "type": "object",
                                       "properties": {
                                         "dice": {
@@ -110344,6 +111840,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -111105,6 +112618,23 @@
                                       ]
                                     },
                                     "weapon_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
                                       "type": "object",
                                       "properties": {
                                         "dice": {
@@ -112758,6 +114288,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -113519,6 +115066,23 @@
                                       ]
                                     },
                                     "weapon_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
                                       "type": "object",
                                       "properties": {
                                         "dice": {
@@ -114928,6 +116492,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -115689,6 +117270,23 @@
                                       ]
                                     },
                                     "weapon_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
                                       "type": "object",
                                       "properties": {
                                         "dice": {
@@ -116941,6 +118539,23 @@
                                 ]
                               },
                               "weapon_damage": {
+                                "type": "object",
+                                "properties": {
+                                  "dice": {
+                                    "type": "string",
+                                    "pattern": "^\\d+d\\d+$"
+                                  },
+                                  "type": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "dice",
+                                  "type"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "melee_damage": {
                                 "type": "object",
                                 "properties": {
                                   "dice": {
@@ -118225,6 +119840,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -118986,6 +120618,23 @@
                                     ]
                                   },
                                   "weapon_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
                                     "type": "object",
                                     "properties": {
                                       "dice": {
@@ -120856,6 +122505,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -121617,6 +123283,23 @@
                                       ]
                                     },
                                     "weapon_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
                                       "type": "object",
                                       "properties": {
                                         "dice": {
@@ -123988,6 +125671,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -124749,6 +126449,23 @@
                                       ]
                                     },
                                     "weapon_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
                                       "type": "object",
                                       "properties": {
                                         "dice": {
@@ -126402,6 +128119,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -127163,6 +128897,23 @@
                                       ]
                                     },
                                     "weapon_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
                                       "type": "object",
                                       "properties": {
                                         "dice": {
@@ -128572,6 +130323,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -129333,6 +131101,23 @@
                                       ]
                                     },
                                     "weapon_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
                                       "type": "object",
                                       "properties": {
                                         "dice": {
@@ -130585,6 +132370,23 @@
                                 ]
                               },
                               "weapon_damage": {
+                                "type": "object",
+                                "properties": {
+                                  "dice": {
+                                    "type": "string",
+                                    "pattern": "^\\d+d\\d+$"
+                                  },
+                                  "type": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "dice",
+                                  "type"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "melee_damage": {
                                 "type": "object",
                                 "properties": {
                                   "dice": {
@@ -131869,6 +133671,23 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "melee_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "heals_most": {
                                     "type": "boolean"
                                   },
@@ -132630,6 +134449,23 @@
                                     ]
                                   },
                                   "weapon_damage": {
+                                    "type": "object",
+                                    "properties": {
+                                      "dice": {
+                                        "type": "string",
+                                        "pattern": "^\\d+d\\d+$"
+                                      },
+                                      "type": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "dice",
+                                      "type"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "melee_damage": {
                                     "type": "object",
                                     "properties": {
                                       "dice": {
@@ -134500,6 +136336,23 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "melee_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "heals_most": {
                                       "type": "boolean"
                                     },
@@ -135261,6 +137114,23 @@
                                       ]
                                     },
                                     "weapon_damage": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "melee_damage": {
                                       "type": "object",
                                       "properties": {
                                         "dice": {

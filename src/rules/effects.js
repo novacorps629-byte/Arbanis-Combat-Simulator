@@ -715,7 +715,7 @@ export function ownPart(state, id) {
     // Who its Hunter's Mark or Hex is on, and the damage that adds to each hit.
     quarry: state.encounter.marks.filter(({ kind, by, damage }) => kind === 'quarry' && by === id && damage)
       .map(({ on, damage, item }) => ({ on, damage: average(damage.dice).dice, ...(item ? { attack: view.attacks.find((line) => line.item === item)?.name } : {}) })),
-    strikes: c.summon?.cannot_attack ? [] : view.attacks.map((line) => {
+    strikes: c.summon?.cannot_attack ? [] : view.attacks.filter((line) => !line.granted_only).map((line) => {
       const { dice, flat } = damageOf(line.damage_parts);
       return {
         name: line.name, weapon: Boolean(line.weapon), melee: line.kind === 'melee', bonus: line.attack_bonus, damage: dice + flat,

@@ -1,0 +1,113 @@
+{
+  "id": "circle-of-the-moon",
+  "name": "Circle of the Moon",
+  "source": "arbanis",
+  "class": "druid",
+  "description": "A Druid who fights in the shapes of the wild, lit by the moon. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "rules": [
+        "circle_forms"
+      ],
+      "spells": [
+        "cure-wounds",
+        "moonbeam",
+        "starry-wisp"
+      ],
+      "at_class_level": [
+        {
+          "level": 5,
+          "grants": {
+            "spells": [
+              "conjure-animals"
+            ]
+          }
+        },
+        {
+          "level": 7,
+          "grants": {
+            "spells": [
+              "fount-of-moonlight"
+            ]
+          }
+        },
+        {
+          "level": 9,
+          "grants": {
+            "spells": [
+              "mass-cure-wounds"
+            ]
+          }
+        }
+      ],
+      "traits": [
+        {
+          "name": "Circle Forms",
+          "text": "In Wild Shape, a form's Challenge Rating can be up to a third of your Druid level, rounded down. In a form your AC is at least 13 plus your Wisdom modifier, and you gain Temporary Hit Points equal to three times your Druid level."
+        },
+        {
+          "name": "Circle of the Moon Spells",
+          "text": "These are always prepared, and you can cast them in a Wild Shape form."
+        }
+      ]
+    },
+    "6": {
+      "rules": [
+        "improved_circle_forms"
+      ],
+      "traits": [
+        {
+          "name": "Improved Circle Forms",
+          "text": "In a Wild Shape form, each of your attacks can deal Radiant damage instead of its own type, and you add your Wisdom modifier to your Constitution saves."
+        }
+      ]
+    },
+    "10": {
+      "resources": [
+        {
+          "id": "moonlight-step",
+          "name": "Moonlight Step",
+          "max": {
+            "ability": "wis",
+            "min": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "actions": [
+        {
+          "id": "moonlight-step",
+          "name": "Moonlight Step",
+          "economy": "bonus_action",
+          "uses": "moonlight-step",
+          "subclass": "moonlight_step"
+        },
+        {
+          "id": "restore-moonlight-step",
+          "name": "Moonlight Step: Restore",
+          "economy": "free",
+          "uses": "moonlight-step",
+          "slot_restores": 2,
+          "slot_or_higher": true
+        }
+      ],
+      "traits": [
+        {
+          "name": "Moonlight Step",
+          "text": "As a Bonus Action, teleport up to 30 feet to a free space you can see. Your next attack this turn has Advantage. You can do this as many times per Long Rest as your Wisdom modifier (at least once), and a spell slot of level 2 or higher buys another use."
+        }
+      ]
+    },
+    "14": {
+      "rules": [
+        "lunar_form"
+      ],
+      "traits": [
+        {
+          "name": "Lunar Form",
+          "text": "Once per turn, a hit in a Wild Shape form deals 2d10 more Radiant damage. Your Moonlight Step can bring one willing creature within 10 feet of you along, to a free space within 10 feet of where you arrive."
+        }
+      ]
+    }
+  }
+}

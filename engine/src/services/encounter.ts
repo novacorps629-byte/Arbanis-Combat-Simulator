@@ -1726,6 +1726,7 @@ function run(
         if (!m.replaces && helps !== ally) return false;
         const use = a.uses ? sheet.play.uses.find((u) => u.key === a.uses) : null;
         if (a.uses && (!use || use.max - use.spent < a.cost)) return false;
+        if (!subclasses.foretold(x, a.key)) return false;
         const near = struck ?? roller;
         if (m.sees && !canSee(e, ctx, x, near)) return false;
         const d = a.range === null || near.id === x.id ? null : feetApart(ctx, x, near);
@@ -2584,7 +2585,10 @@ function run(
         else if (c.monster !== null && t.hp > 0 && taken.hp === 0) {
           survives = fortitude(c, t, instances, dealt, a.critical ?? false);
         }
-        if (dealt > 0 && damager && damager.id !== c.id) acted.add(damager.id);
+        if (dealt > 0 && damager && damager.id !== c.id) {
+          acted.add(damager.id);
+          subclasses.wounded(c, damager);
+        }
       }
       if (c.monster !== null) {
         const alive = !c.defeated;
@@ -6161,6 +6165,13 @@ function run(
       (ELEMENTS as readonly string[]).includes(options.damage_type)
     )
       attacker = withType(attacker, attackName, options.damage_type);
+    // Improved Circle Forms (Circle of the Moon; our addition): Radiant instead of its own type.
+    else if (
+      options.damage_type === "radiant" &&
+      attacker.rules.includes("improved_circle_forms") &&
+      shapeOf(c)?.source === "wild-shape"
+    )
+      attacker = withType(attacker, attackName, "radiant");
     let line = attacker.attacks.find((a) => a.name === attackName);
     // Tactical Master (Fighter, SRD p. 48; our addition): "When you attack with a weapon whose
     // mastery property you can use, you can replace that property with the Push, Sap, or Slow
@@ -6363,6 +6374,7 @@ function run(
       ...(line?.weapon
         ? modifiersOn(e, c.id).flatMap(({ modifier: m }) => m.weapon_damage ?? [])
         : []),
+      ...(melee ? modifiersOn(e, c.id).flatMap(({ modifier: m }) => m.melee_damage ?? []) : []),
       ...suffered(c, t),
       ...boosted(c, t, options.element),
     ];
@@ -14234,6 +14246,8 @@ function run(
       const attacker = encounterCombatant(e, c.id, ctx);
       const line = attacker.attacks.find((a) => a.name === action.attack);
       const light = line?.properties.includes("light") ?? false;
+      if (line?.granted_only && !action.granted)
+        fail(message("refusal.no_granted_attacks_left", { name: c.name }));
       if (action.granted) {
         // An attack a feature granted this turn (Flurry of Blows), without spending an action.
         spendGranted(c, action.attack);
@@ -14837,7 +14851,10 @@ function run(
       );
       if (f.slot_restores !== undefined) {
         // Holy Nimbus: "You can also restore your use of it by expending a level 5 spell slot".
-        play(c, { type: "spend_slot", level: f.slot_restores });
+        const least = f.slot_restores;
+        const higher = f.slot_or_higher ? whole.play.spell_slots : [];
+        const lowest = higher.find((x) => x.level >= least && x.spent < x.total)?.level;
+        play(c, { type: "spend_slot", level: lowest ?? least });
         if (f.uses) play(c, { type: "restore_use", key: f.uses });
         break;
       }

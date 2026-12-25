@@ -49,12 +49,15 @@ export function formProblem(
   catalog: Catalog,
   id: string,
   druidLevel: number,
+  moon = false,
 ): "unknown" | "no_beast" | "challenge" | "flies" | null {
   const def = lookup(catalog.monsters, id);
   if (!def) return "unknown";
   if (!isBeast(def)) return "no_beast";
   const row = BEAST_SHAPES.find((x) => druidLevel >= x.level);
-  if (!row || challenge(def.cr) > row.cr) return "challenge";
+  // Circle Forms (Circle of the Moon; our addition): a third of the Druid level, rounded down.
+  const most = Math.max(row?.cr ?? 0, moon ? Math.floor(druidLevel / 3) : 0);
+  if (!row || challenge(def.cr) > most) return "challenge";
   return !row.fly && (def.speed.fly ?? 0) > 0 ? "flies" : null;
 }
 
@@ -67,9 +70,10 @@ export function knownForms(
   build: CharacterBuild,
   catalog: Catalog,
   druidLevel: number,
+  moon = false,
 ): readonly string[] {
   return [...new Set(build.forms ?? [])]
-    .filter((id) => formProblem(catalog, id, druidLevel) === null)
+    .filter((id) => formProblem(catalog, id, druidLevel, moon) === null)
     .slice(0, formsKnown(druidLevel));
 }
 
@@ -95,6 +99,16 @@ const ofSpecies = (src: ActiveSource): boolean =>
 const castInBeastForm = (spell: SpellDef | undefined): boolean =>
   !!spell && !/\d[\d,]*\+? ?GP|consume/i.test(spell.components);
 
+/** The Circle of the Moon Spells, which its Druid can cast in a form (our addition). */
+const MOON_SPELLS = [
+  "cure-wounds",
+  "moonbeam",
+  "starry-wisp",
+  "conjure-animals",
+  "fount-of-moonlight",
+  "mass-cure-wounds",
+];
+
 /**
  * A character's sheet in a Wild Shape form (p. 43): "Your game statistics are replaced by the
  * Beast's stat block, but you retain your creature type; Hit Points; Hit Point Dice; Intelligence,
@@ -115,7 +129,9 @@ export function wildShapeSheet(
   const casts = sheet.rules.includes("beast_spells");
   const spells = casts
     ? own.spells.filter((x) => castInBeastForm(lookup(catalog.spells, x.id)))
-    : [];
+    : sheet.rules.includes("circle_forms")
+      ? own.spells.filter((x) => MOON_SPELLS.includes(x.id))
+      : [];
   return {
     ...sheet,
     max_hp: own.max_hp,

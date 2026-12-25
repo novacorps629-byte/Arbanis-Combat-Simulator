@@ -225,7 +225,7 @@ export function subclassFeatures(tools: SubclassTools) {
   const attacksAt = (c: C, t: C, melee: boolean): AttackLine[] =>
     tools
       .view(c.id)
-      .attacks.filter((x) => (!melee || x.kind === "melee") && tools.canStrike(c, t, x))
+      .attacks.filter((x) => !x.granted_only && (!melee || x.kind === "melee") && tools.canStrike(c, t, x))
       .sort((a, b) => worthOf(b) - worthOf(a));
   const kit = {
     knows,
@@ -273,6 +273,7 @@ export function subclassFeatures(tools: SubclassTools) {
     let second: C | null = null;
     let dread: string | null = null;
     const also = later.attack(c, aim, line, facts);
+    const lunar = () => third.lunar(c, line);
 
     const boost = (total: number, ac: number): number => {
       const die = !spent && real && knows(c, "maneuver_precision_attack") ? superiority(c) : null;
@@ -349,7 +350,7 @@ export function subclassFeatures(tools: SubclassTools) {
           else parts.push({ dice, bonus: 0, type: own });
         }
       }
-      parts.push(...dreadful(t), ...also.on_hit());
+      parts.push(...dreadful(t), ...also.on_hit(), ...lunar());
       // Combat Inspiration, Offense: the die goes on the damage.
       const bard = inspirer(c);
       if (bard && c.inspiration && real) {
@@ -587,6 +588,7 @@ export function subclassFeatures(tools: SubclassTools) {
   const turnStarts = (c: C): void => {
     for (const { by, dc, inside } of angels()) if (inside.includes(c) && up(c)) awes(by, c, dc);
     later.turnStarts(c);
+    third.turnStarts(c);
   };
   /** After each action. True when something may have ended with it. */
   const settle = (): boolean => {
@@ -740,12 +742,12 @@ export function subclassFeatures(tools: SubclassTools) {
     }
   };
 
-  /** The wings of an Avenging Angel and of a Rage of the Gods: it can hover. */
+  /** The wings of an Avenging Angel and of a Rage of the Gods, or as a Dragon of the stars: it can hover. */
   const hovers = (c: C): boolean =>
     c.character !== null &&
     (tools
       .sheetOf(c)
-      ?.toggles.some((x) => x.active && /:(avenging-angel|rage-of-the-gods)$/.test(x.key)) ??
+      ?.toggles.some((x) => x.active && /:(avenging-angel|rage-of-the-gods|starry-dragon)$/.test(x.key)) ??
       false);
 
   /** Ambush on an Initiative roll: the die it adds. */
@@ -766,7 +768,6 @@ export function subclassFeatures(tools: SubclassTools) {
       rages: later.rages,
       roots: later.roots,
       strides: later.strides,
-      tandem: later.tandem,
       turnEnds: later.turnEnds,
       dazzles: third.dazzles,
       enchants: third.enchants,
@@ -778,11 +779,17 @@ export function subclassFeatures(tools: SubclassTools) {
       stolenBy: third.stolenBy,
       stolenFrom: third.stolenFrom,
       steals: third.steals,
+      foretold: third.foretold,
+      wounded: third.wounded,
       tripsToo: third.tripsToo,
     } as const),
     attack,
     avenges,
     ambush,
+    tandem: (ids: readonly string[]) => {
+      third.reads();
+      return later.tandem(ids);
+    },
     feature,
     guard,
     hovers,

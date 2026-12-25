@@ -467,6 +467,7 @@ export const MESSAGES_EN = {
     "{name} is {condition} ({within_5ft, select, true {within 5 ft} other {beyond 5 ft}})",
   "reason.advantage_forgone": "Advantage forgone",
   "reason.reliable_talent": "Reliable Talent: the d20 counts as 10",
+  "reason.dragon_constellation": "Starry Form (Dragon): the d20 counts as 10",
   "reason.beyond_range": "{name} is beyond normal range ({feet} ft)",
   "reason.cant_see": "{name} can't see {target}",
   "reason.within_5ft": "{name} is within 5 ft",

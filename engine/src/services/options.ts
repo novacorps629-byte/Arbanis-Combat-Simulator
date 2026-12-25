@@ -370,13 +370,15 @@ export function combatantOptions(
   const seen = new Set<string>();
   for (const line of view.attacks) {
     if (seen.has(line.name)) continue;
+    if (line.granted_only && c.granted_attacks?.attack !== line.name) continue;
     seen.add(line.name);
     const base = { type: "attack", id: c.id, attack: line.name } as const;
     const label = attackLabel(line);
     const reach = line.kind === "melee" ? (line.reach ?? 5) : (line.range?.long ?? null);
     const ids = candidates(reach);
     const first = ids[0] ?? "";
-    attacks.push(entry({ ...base, target: first }, label, "attack", creature(reach, ids)));
+    if (!line.granted_only)
+      attacks.push(entry({ ...base, target: first }, label, "attack", creature(reach, ids)));
     if (line.kind === "melee" && line.properties.includes("thrown") && line.range) {
       const far = candidates(line.range.long);
       attacks.push(

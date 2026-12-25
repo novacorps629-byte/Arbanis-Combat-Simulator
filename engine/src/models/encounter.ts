@@ -668,6 +668,7 @@ export const SpellMarkSchema = z.object({
     "opened",
     "handed",
     "stolen",
+    "omen",
   ]),
   /** What a `kept` spell needs to do the same again. */
   kept: z

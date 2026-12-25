@@ -347,6 +347,34 @@ const SECOND = {
     const targets = all.slice(0, Math.max(1, viewOf(state, me.id).modifiers.cha));
     if (targets.length) offer({ targets }, { label: `${entry.label} on ${targets.map((id) => byName(state, id)).join(', ')}`, ...(all.length > 1 ? { choose: { targets: all, count: targets.length } } : {}) });
   },
+  moonlight_step({ state, me, entry, offer }) {
+    // Right beside an enemy, with a friend along from level 14.
+    const squares = toEnemies(state, me, squaresToAppear(state, me, 30));
+    if (!squares.length) return;
+    const go = { to: { feet: 30, squares: squares.map(squareName) } };
+    offer({ to: squares[0] }, { label: `${entry.label}, up to 30 feet`, choose: go });
+    if (!viewOf(state, me.id).rules.includes('lunar_form')) return;
+    const along = others(state, me, { ally: true }).filter((x) => !isDead(state, x) && feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) <= 10).map(({ id }) => id);
+    if (along.length) offer({ to: squares[0], targets: along.slice(0, 1) }, { label: `${entry.label}, up to 30 feet with ${byName(state, along[0])}`, choose: { ...go, targets: along, count: 1 } });
+  },
+  wrath_of_the_sea({ state, me, offer }) {
+    if (!seaOf(state, me).length) offer();
+  },
+  crashing_waves({ state, me, sheet, offer }) {
+    const feet = sheet.classes.find(({ class_id: id }) => id === 'druid').level >= 6 ? 10 : 5;
+    const around = seaOf(state, me).map(({ on }) => spaceOf(state, on));
+    if (others(state, me, { ally: false }).some(({ id }) => around.some((space) => feetBetween(state, space, spaceOf(state, id)) <= feet))) offer();
+  },
+  oceanic_gift({ state, me, on }) {
+    if (!seaOf(state, me).length) on(others(state, me, { ally: true }));
+  },
+  oceanic_gift_for_both(turn) {
+    const { max, spent } = turn.sheet.play.uses.find(({ key: id }) => id === 'druid:wild-shape');
+    if (max - spent >= 2) SECOND.oceanic_gift(turn);
+  },
+  starry_form({ sheet, feature, offer }) {
+    if (!sheet.toggles.some(({ key: id, active }) => active && id.split(':').at(-1) === feature.key.split(':').at(-1))) offer();
+  },
   arcane_charge({ state, me, entry, offer }) {
     if (!me.surged) return;
     const squares = toEnemies(state, me, squaresToAppear(state, me, 30));
@@ -362,6 +390,8 @@ const SECOND = {
     if (engine.inShadow(context(state), me)) offer();
   },
 };
+/** Whom the Wrath of the Sea of a Druid is around. */
+const seaOf = (state, me) => state.encounter.marks.filter(({ label, by }) => label === 'Wrath of the Sea' && by === me.id);
 /** What Physician's Touch ends. */
 const TOUCHED = ['paralyzed', 'stunned', 'blinded', 'poisoned', 'deafened'];
 /** The places nearest to an enemy it knows of first: where someone who fights hand to hand wants to be. */
@@ -430,6 +460,7 @@ export function attackChoices(state, me, { attack, granted }) {
   const cunning = line.riders.some(({ id }) => id === 'sneak-attack') && unused('sneak-attack') ? from(CUNNING) : [];
   const brutal = line.ability === 'str' && unused('brutal-strike') && toggled('reckless-attack') ? from(BRUTAL) : [];
   const attuned = attack === 'Unarmed Strike' && knows('elemental_attunement');
+  const moonlit = knows('improved_circle_forms') && sheetOf(state, me).form;
   const choose = {
     ...(cunning.length ? { cunning, cunningCount: knows('improved_cunning_strike') ? 2 : 1 } : {}),
     ...(brutal.length ? { brutal, brutalCount: level >= 17 ? 2 : 1 } : {}),
@@ -437,6 +468,7 @@ export function attackChoices(state, me, { attack, granted }) {
     ...(knows('tactical_master') && line.mastery ? { mastery: ['push', 'sap', 'slow'] } : {}),
     ...(knows('empowered_strikes') && attack === 'Unarmed Strike' ? { force_damage: [true, false] } : {}),
     ...(attuned ? { damage_type: ELEMENTS } : {}),
+    ...(moonlit ? { damage_type: [...new Set([line.damage_type, 'radiant'])] } : {}),
     ...(line.pact_weapon ? { damage_type: [...new Set([line.damage_type, 'necrotic', 'psychic', 'radiant'])] } : {}),
     ...(canShine(state, me.id, attack) ? { radiant: [true, false] } : {}),
   };

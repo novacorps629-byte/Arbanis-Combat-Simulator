@@ -1,0 +1,120 @@
+{
+  "id": "circle-of-the-sea",
+  "name": "Circle of the Sea",
+  "source": "arbanis",
+  "class": "druid",
+  "description": "A Druid who carries the storms and tides of the sea. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "spells": [
+        "fog-cloud",
+        "gust-of-wind",
+        "ray-of-frost",
+        "shatter",
+        "thunderwave"
+      ],
+      "at_class_level": [
+        {
+          "level": 5,
+          "grants": {
+            "spells": [
+              "lightning-bolt",
+              "water-breathing"
+            ]
+          }
+        },
+        {
+          "level": 7,
+          "grants": {
+            "spells": [
+              "control-water",
+              "ice-storm"
+            ]
+          }
+        },
+        {
+          "level": 9,
+          "grants": {
+            "spells": [
+              "conjure-elemental",
+              "hold-monster"
+            ]
+          }
+        }
+      ],
+      "actions": [
+        {
+          "id": "wrath-of-the-sea",
+          "name": "Wrath of the Sea",
+          "economy": "bonus_action",
+          "uses": "wild-shape",
+          "subclass": "wrath_of_the_sea"
+        },
+        {
+          "id": "crashing-waves",
+          "name": "Wrath of the Sea: Again",
+          "economy": "bonus_action",
+          "subclass": "crashing_waves"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Wrath of the Sea",
+          "text": "As a Bonus Action, use Wild Shape to surround yourself with a 5-foot Emanation of ocean spray for 10 minutes. Then, and as a Bonus Action on later turns, one other creature in it makes a Constitution save or takes as many d6s of Cold damage as your Wisdom modifier (at least one), and is pushed up to 15 feet if it is Large or smaller. It ends if you are Incapacitated."
+        }
+      ]
+    },
+    "6": {
+      "effects": [
+        {
+          "target": "speed.swim",
+          "op": "add",
+          "value": 0
+        }
+      ],
+      "traits": [
+        {
+          "name": "Aquatic Affinity",
+          "text": "The Emanation of your Wrath of the Sea is 10 feet, and you have a Swim Speed equal to your Speed."
+        }
+      ]
+    },
+    "10": {
+      "traits": [
+        {
+          "name": "Stormborn",
+          "text": "While your Wrath of the Sea is active, you have a Fly Speed equal to your Speed, and Resistance to Cold, Lightning and Thunder damage."
+        }
+      ]
+    },
+    "14": {
+      "actions": [
+        {
+          "id": "oceanic-gift",
+          "name": "Oceanic Gift",
+          "economy": "bonus_action",
+          "uses": "wild-shape",
+          "target": "creature",
+          "range": 60,
+          "subclass": "oceanic_gift"
+        },
+        {
+          "id": "oceanic-gift-for-both",
+          "name": "Oceanic Gift (for both)",
+          "economy": "bonus_action",
+          "uses": "wild-shape",
+          "cost": 2,
+          "target": "creature",
+          "range": 60,
+          "subclass": "oceanic_gift_for_both"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Oceanic Gift",
+          "text": "Your Wrath of the Sea can surround a willing creature within 60 feet instead of you, or both of you for two uses of Wild Shape. In the simulator you still choose whom its waves strike, with your own Bonus Action."
+        }
+      ]
+    }
+  }
+}

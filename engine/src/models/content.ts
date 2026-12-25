@@ -530,6 +530,14 @@ export const FEATURE_RULES = [
   "versatile_trickster",
   "spell_thief",
   "improved_warding_flare",
+  "circle_forms",
+  "improved_circle_forms",
+  "lunar_form",
+  "archer_constellation",
+  "dragon_constellation",
+  "chalice_constellation",
+  "twinkling_constellations",
+  "cosmic_omen",
   "beguiling_magic",
 ] as const;
 export type FeatureRule = (typeof FEATURE_RULES)[number];
@@ -684,6 +692,12 @@ export const SUBCLASS_FEATURES = [
   "mage_hand_legerdemain",
   "radiance_of_the_dawn",
   "mantle_of_inspiration",
+  "moonlight_step",
+  "wrath_of_the_sea",
+  "crashing_waves",
+  "oceanic_gift",
+  "oceanic_gift_for_both",
+  "starry_form",
 ] as const;
 
 /**
@@ -907,6 +921,8 @@ export const FeatureActionSchema = z.strictObject({
   presents: z.boolean().optional(),
   /** A spell slot of this level brings back the use it spends (Holy Nimbus; P22). */
   slot_restores: z.int().min(1).max(9).optional(),
+  /** A slot of a higher level does too: the lowest one left is spent (Moonlight Step). */
+  slot_or_higher: z.boolean().optional(),
   creature_types: z.array(z.string()).default([]),
   /** Conditions it ends on the target (Lay On Hands: Poisoned). */
   removes: z.array(z.string()).default([]),
@@ -1757,6 +1773,8 @@ export const ModifierSchema = z.object({
   temp_hp: z.union([z.int().min(0), z.literal("spellcasting")]).optional(),
   /** Its hits with weapons deal this much more (Divine Favor). */
   weapon_damage: z.strictObject({ dice: Dice, type: z.string() }).optional(),
+  /** Its melee hits of any kind deal this much more (Fount of Moonlight; P53). */
+  melee_damage: z.strictObject({ dice: Dice, type: z.string() }).optional(),
   /** Dice that heal it count as their highest number (Beacon of Hope). */
   heals_most: z.boolean().optional(),
   /** Advantage on its Death Saving Throws (Beacon of Hope). */

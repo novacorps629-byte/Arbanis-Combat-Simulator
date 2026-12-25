@@ -20,6 +20,7 @@ const CHOICES = {
   'barriers.flyOver': ['10-feet', 'never'], // D34: how high up a creature passes over furniture
   'push.uphill': ['blocked', 'moved'], // D33: a push stops where the ground rises, or goes up it
   'pull.uphill': ['moved', 'blocked'], // D67: a pull, such as Thorn Whip's, does bring someone up
+  'jump.path': ['straight', 'any'], // Q51: a Long Jump gets further away with every square, or can turn in the air
 };
 
 /** The settings in full: the suggested answers, with any changes given. */
@@ -72,6 +73,31 @@ export const outline = ({ x, y }) => [
   { from: { x, y: y + 1 }, to: { x, y }, edge: true },
 ];
 
+/** What is left of a wall where a row of squares goes through it: no, one or two pieces. */
+function openedBy(wall, row) {
+  const low = { x: Math.min(...row.map(({ x }) => x)), y: Math.min(...row.map(({ y }) => y)) };
+  const high = { x: Math.max(...row.map(({ x }) => x)) + 1, y: Math.max(...row.map(({ y }) => y)) + 1 };
+  const { from, to } = wall;
+  let [start, end] = [0, 1];
+  for (const axis of ['x', 'y']) {
+    const step = to[axis] - from[axis];
+    if (!step) {
+      // Along the edge of the row, it is beside the way through.
+      if (from[axis] <= low[axis] || from[axis] >= high[axis]) return [wall];
+      continue;
+    }
+    const [a, b] = [(low[axis] - from[axis]) / step, (high[axis] - from[axis]) / step];
+    start = Math.max(start, Math.min(a, b));
+    end = Math.min(end, Math.max(a, b));
+  }
+  if (start >= end) return [wall];
+  const at = (part) => ({ x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part });
+  return [...(start > 0 ? [{ ...wall, to: at(start) }] : []), ...(end < 1 ? [{ ...wall, from: at(end) }] : [])];
+}
+
+const everySquare = (width, height) =>
+  Array.from({ length: width * height }, (_, i) => key(i % width, Math.floor(i / width)));
+
 /**
  * Reads a map in the Build Plan's format. The result never changes: when a door opens or smoke
  * appears, make a new one.
@@ -81,9 +107,13 @@ export const outline = ({ x, y }) => [
  *   map's list, for doors that aren't as the map has them
  * @param {{ squares: string[], level: string, magical?: boolean }[]} [now.clouds] smoke, fog and
  *   magical Darkness, from cloud() in area.js
+ * @param {{ squares?: string[], at?: { x, y }, dim?: number }[]} [now.glows] Dim Light from spells:
+ *   the squares it fills, or the point it shines from and how many feet
+ * @param {{ x, y }[][]} [now.openings] ways through walls that Passwall has made, each a straight row
+ *   of squares
  * @param {object} [now.settings] changes to the grid settings
  */
-export function createGrid(map, { doors = {}, clouds = [], settings = {} } = {}) {
+export function createGrid(map, { doors = {}, clouds = [], lights = [], flooded = [], glows = [], openings = [], settings = {} } = {}) {
   const [width, height] = map.size;
   const squares = map.squares ?? {};
   const inside = (name) => {
@@ -103,13 +133,19 @@ export function createGrid(map, { doors = {}, clouds = [], settings = {} } = {})
   }
 
   const corner = ([x, y]) => ({ x, y });
-  const walls = (map.walls ?? []).map((w) => ({
+  let walls = (map.walls ?? []).map((w) => ({
     from: corner(w.from), to: corner(w.to), blocks: w.blocks ?? ['move', 'sight'], tall: w.tall ?? false,
   }));
   (map.doors ?? []).forEach((door, i) => {
     if ((doors[i] ?? door.state ?? 'closed') === 'closed') {
       walls.push({ from: corner(door.from), to: corner(door.to), blocks: ['move', 'sight'] });
     }
+  });
+  for (const row of openings) walls = walls.flatMap((wall) => openedBy(wall, row));
+  const opened = new Set(openings.flat().map(({ x, y }) => key(x, y)));
+  const wallSquares = (squares.wall ?? []).filter((name) => {
+    const { x, y } = inside(name);
+    return !opened.has(key(x, y));
   });
   const blocks = (wall, what) => wall.blocks.includes(what);
 
@@ -128,19 +164,24 @@ export function createGrid(map, { doors = {}, clouds = [], settings = {} } = {})
 
   const solidWalls = [
     ...walls.filter((w) => blocks(w, 'move') && blocks(w, 'sight')),
-    ...(squares.wall ?? []).flatMap((name) => outline(inside(name))),
+    ...wallSquares.flatMap((name) => outline(inside(name))),
   ];
+  // A tree is a plant too.
+  const trees = listed(squares.trees);
+  const plants = new Set([...trees, ...(squares.plants === 'all' ? everySquare(width, height) : listed(squares.plants))]);
   const curtains = walls.filter((w) => !blocks(w, 'move') && blocks(w, 'sight'));
 
   const grid = {
     settings: gridSettings(settings),
     width,
     height,
-    wallSquares: listed(squares.wall),
+    wallSquares: listed(wallSquares),
     difficult: listed(squares.difficult),
-    water: listed(squares.water),
+    water: new Set([...listed(squares.water), ...flooded]),
     raised,
     cover: byKey(Object.entries(squares.cover ?? {})),
+    trees,
+    plants,
     moveWalls: walls.filter((w) => blocks(w, 'move')),
     /** Walls nothing gets past: Total Cover. */
     solidWalls,
@@ -149,7 +190,13 @@ export function createGrid(map, { doors = {}, clouds = [], settings = {} } = {})
     /** What light and sight can't pass: those walls, and curtains, which stop nothing else. */
     sightWalls: [...solidWalls, ...curtains],
     light: map.light,
-    lights: (map.lights ?? []).map((l) => ({ at: corner(l.at), bright: l.bright, dim: l.dim })),
+    lights: [
+      ...(map.lights ?? []).map((l) => ({ at: corner(l.at), bright: l.bright, dim: l.dim })),
+      ...lights,
+      ...glows.filter(({ at }) => at).map(({ at, dim }) => ({ at, bright: -1, dim })),
+    ],
+    /** Squares that a spell fills with Dim Light. */
+    dimmed: new Set(glows.flatMap(({ squares: filled = [] }) => filled)),
     opaque,
     hazy,
     magicalDark,
@@ -313,6 +360,10 @@ const heightAt = (grid, at, size) => heightOf(grid, { position: at, size, altitu
 export const inWater = (grid, position, size = 1) =>
   grid.water.size > 0 && spaceSquares({ position, size }).every(({ x, y }) => grid.water.has(key(x, y)));
 
+/** Whether a Long Jump of `feet` that began at `from` has turned on its way to `to`. */
+export const jumpBends = (grid, from, to, feet) =>
+  grid.settings['jump.path'] === 'straight' && 5 * Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y)) < feet;
+
 /** Whether any of a space is Difficult Terrain. */
 export const isRough = (grid, position, size = 1) => spaceSquares({ position, size }).some(({ x, y }) => grid.difficult.has(key(x, y)));
 
@@ -329,16 +380,18 @@ export const drop = (grid, from, to, size = 1) => Math.max(0, heightAt(grid, fro
  * A square with an `altitude` is that many feet above its ground, and only a flyer can be there.
  * @param {object} [mover]
  * @param {boolean} [mover.difficult] something besides the map makes it Difficult Terrain
+ * @param {Set<string>} [mover.clear] squares that a spell has made easy to cross
  * @param {number} [mover.times] feet paid for each foot, when an effect sets it higher
  * @param {boolean} [mover.climbs] it uses a Climb Speed
  * @param {boolean} [mover.flies] it is flying. Rough ground doesn't slow it while it's above it
  * @param {boolean} [mover.swims] it uses a Swim Speed
  * @param {boolean} [mover.crawls] it is Prone
+ * @param {boolean} [mover.sure] Difficult Terrain doesn't slow it (Ring of Free Action, page 238)
  */
-export function stepCost(grid, from, to, size = 1, { difficult = false, times = 1, climbs = false, flies = false, swims = false, crawls = false } = {}) {
+export function stepCost(grid, from, to, size = 1, { difficult = false, clear, times = 1, climbs = false, flies = false, swims = false, crawls = false, sure = false } = {}) {
   const old = new Set(from.altitude ? [] : spaceSquares({ position: from, size }).map(({ x, y }) => key(x, y)));
-  const rough = difficult || (!to.altitude && spaceSquares({ position: to, size })
-    .some(({ x, y }) => !old.has(key(x, y)) && grid.difficult.has(key(x, y))));
+  const rough = !sure && (difficult || (!to.altitude && spaceSquares({ position: to, size })
+    .some(({ x, y }) => !old.has(key(x, y)) && grid.difficult.has(key(x, y)) && !clear?.has(key(x, y)))));
   const rise = heightAt(grid, to, size) - heightAt(grid, from, size);
   const easyDrop = rise < 0 && rise >= -5 && grid.settings['height.down'] === 'drop-5-feet';
   const climbing = rise !== 0 && !easyDrop && !climbs && !flies;

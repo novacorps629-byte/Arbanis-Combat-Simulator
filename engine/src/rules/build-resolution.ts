@@ -42,6 +42,7 @@ import {
 } from "../models/content";
 import type { Message } from "../models/messages";
 import { finalScores } from "./ability-scores";
+import { abilityModifier } from "./dice";
 import { message } from "./messages";
 import { isWeaponProficient } from "./weapons";
 
@@ -163,7 +164,7 @@ export function mergeGrants(a: Grants, b: Grants): Grants {
   const out = { ...a } as Record<string, unknown>;
   for (const [key, value] of Object.entries(b)) {
     const current = out[key];
-    if (Array.isArray(value)) out[key] = [...(current as unknown[]), ...value];
+    if (Array.isArray(value)) out[key] = [...((current as unknown[]) ?? []), ...value];
     else if (typeof value === "number") out[key] = ((current as number) ?? 0) + value;
     else if (value !== null) out[key] = value;
   }
@@ -181,6 +182,12 @@ export class Resolution {
     /** Replays the picks and replacements of each swap family. */
     private readonly ledger: SwapLedger = new SwapLedger([]),
   ) {}
+
+  /** The same without some of its sources (what a species gives, in Wild Shape; our addition). */
+  without(gone: (src: ActiveSource) => boolean): Resolution {
+    const sources = this.sources.filter((src) => !gone(src));
+    return new Resolution(this.build, this.catalog, sources, this.choices, this.levels, this.ledger);
+  }
 
   // --- effective picks (after replacements) -----------------------------------------------
 
@@ -232,7 +239,9 @@ export class Resolution {
   countOf(choice: ActiveChoice): number {
     const byLevel = choice.definition.scaling?.count;
     if (!byLevel) return choice.definition.count;
-    return byLevel[this.currentClassLevel(choice) - 1] ?? choice.definition.count;
+    const count = byLevel[this.currentClassLevel(choice) - 1] ?? choice.definition.count;
+    const ability = choice.definition.scaling?.count_ability;
+    return ability ? Math.max(1, count + abilityModifier(this.abilityScores()[ability])) : count;
   }
 
   /** The highest spell level a spell choice allows right now. */
@@ -981,14 +990,7 @@ function optionViews(res: Resolution, choice: ActiveChoice): OptionView[] {
   switch (d.kind) {
     case "option": {
       const taken = takenByOtherInstances(res, choice);
-      return d.options.map((o) =>
-        view(
-          o.id,
-          o.name,
-          o.description,
-          taken.has(o.id) ? message("option.chosen_for", { source: taken.get(o.id) ?? "" }) : null,
-        ),
-      );
+      return d.options.map((o) => view(o.id, o.name, o.description, chosenFor(taken.get(o.id))));
     }
     case "ability":
       return ABILITIES.filter(ok).map((a) => view(a, ABILITY_NAMES[a]));
@@ -1047,7 +1049,7 @@ function optionViews(res: Resolution, choice: ActiveChoice): OptionView[] {
           } else if (rival) {
             // "You can have only one feat of this category."
             reason = message("option.one_feat_category", { feat: owned.get(rival[0]) ?? rival[0] });
-          } else if (repeatsExhausted(res, feat, choice.key)) {
+          } else if (repeatsExhausted(res, feat, choice)) {
             reason = message("option.have_every_option");
           } else {
             reason = res.unmetPrerequisiteMessage(feat.prerequisite, choice.level, choice.key);
@@ -1144,9 +1146,16 @@ function spellViews(res: Resolution, choice: ActiveChoice, ok: (id: string) => b
   }
   const known = res.spells(linked, at(choice));
   if (d.known_only) {
-    return spells.filter((s) => known.has(s.id)).map((s) => view(s.id, s.name, s.description));
+    const taken = takenByOtherInstances(res, choice);
+    return spells
+      .filter((s) => known.has(s.id))
+      .map((s) => view(s.id, s.name, s.description, chosenFor(taken.get(s.id))));
   }
   return spells.map((s) => view(s.id, s.name, s.description, knownFrom(known.get(s.id))));
+}
+
+function chosenFor(src: string | undefined): Message | null {
+  return src ? message("option.chosen_for", { source: src }) : null;
 }
 
 function knownFrom(src: string | undefined): Message | null {
@@ -1178,23 +1187,27 @@ function toolViews(res: Resolution, choice: ActiveChoice, ok: (id: string) => bo
  * A repeatable feat whose repeats must differ (Magic Initiate: a different spell list each
  * time) can't be taken again once every option of that choice is used.
  */
-function repeatsExhausted(res: Resolution, feat: FeatDef, excludeChoice: string): boolean {
+function repeatsExhausted(res: Resolution, feat: FeatDef, choice: ActiveChoice): boolean {
   const differ = feat.repeat_requires_different;
   if (!differ) return false;
   const definition = feat.grants.choices.find((c) => c.id === differ);
-  if (definition?.kind !== "option") return false;
+  if (!definition || !(definition.kind === "option" || definition.known_only)) return false;
   const used = new Set<string>();
   for (const c of res.choices) {
     const owner = c.source.feat ?? c.source.feature;
     if (
       owner?.id === feat.id &&
       c.definition.id === differ &&
-      !c.source.key.endsWith(`@${excludeChoice}`)
+      !c.source.key.endsWith(`@${choice.key}`)
     ) {
       for (const v of res.selected(c)) used.add(v);
     }
   }
-  return definition.options.every((o) => used.has(o.id));
+  if (used.size === 0) return false;
+  if (definition.kind === "option") return definition.options.every((o) => used.has(o.id));
+  // Agonizing Blast: a different one of the cantrips it already has.
+  const known = res.spells(new Set(), at(choice));
+  return (definition.allowed ?? [...known.keys()]).every((id) => !known.has(id) || used.has(id));
 }
 
 /** For a repeatable feat whose repeats must differ (Magic Initiate spell list). */

@@ -35,6 +35,8 @@ import type { AttackLine } from "../rules/sheet";
 import {
   alliesOf,
   applyEncounterAction,
+  carrierOf,
+  castableWith,
   castingEconomy,
   characterRef,
   conditionsOf,
@@ -48,11 +50,14 @@ import {
   feetApart,
   hasOwnAction,
   monsterDef,
+  statBlockOf,
   outOfFight,
   speedOf,
   spellRangeFeet,
+  reachesFar,
   spellTargetRange,
 } from "./encounter";
+import { carriedPowers } from "./items";
 import { computePlaySheet, spellSlots } from "./play";
 import { optionReason, refusalCode } from "./refusals";
 
@@ -296,6 +301,7 @@ export function combatantOptions(
       slot_levels: [],
       pact_slot: null,
       uses: null,
+      charges: [],
       odds: reason === null ? odds : null,
       note: null,
       note_message: null,
@@ -384,6 +390,20 @@ export function combatantOptions(
       );
     }
     if (!turn) continue;
+    // Scimitar of Speed and Dancing Sword (our addition).
+    if (line.bonus_attack) {
+      const far = Math.max(reach ?? 5, line.bonus_attack);
+      const near = candidates(far);
+      const again = message("label.attack_bonus", { attack: label });
+      attacks.push(
+        entry(
+          { ...base, target: near[0] ?? "", bonus: true },
+          again,
+          "bonus_action",
+          creature(far, near),
+        ),
+      );
+    }
     if (line.properties.includes("light") && c.light_attacks.length && !c.light_extra_used) {
       const nick = line.mastery === "Nick";
       attacks.push(
@@ -408,6 +428,29 @@ export function combatantOptions(
           creature(reach, cleaved),
         ),
       );
+    }
+    // Horde Breaker (our addition): one more attack, at someone beside the first target.
+    if (view.rules.includes("horde_breaker") && !c.features_used.includes("horde-breaker")) {
+      for (const thrown of [false, true]) {
+        const from = (c.horde ?? []).filter((x) => x.attack === line.name && x.thrown === thrown);
+        const beside = new Set(
+          from.flatMap((x) => {
+            const first = e.combatants.find((y) => y.id === x.target);
+            return first ? candidates(5, { near: first }) : [];
+          }),
+        );
+        const near = thrown ? candidates(line.range?.long ?? reach) : ids;
+        const next = near.filter((x) => beside.has(x) && !c.attacked_ids?.includes(x));
+        if (!next.length) continue;
+        attacks.push(
+          entry(
+            { ...base, target: next[0] ?? "", horde: true, ...(thrown ? { thrown } : {}) },
+            message("label.attack_horde", { attack: label }),
+            "free",
+            creature(reach, next),
+          ),
+        );
+      }
     }
     if (
       c.granted_attacks &&
@@ -497,10 +540,11 @@ export function combatantOptions(
     if (m?.area) {
       return { kind: "area", count: null, range: spellRangeFeet(spell), ids: [], area: m.area };
     }
-    if (spell.range.startsWith("Self")) {
+    // Vampiric Touch attacks someone else, for all that its range is Self (P24).
+    if (spell.range.startsWith("Self") && (m?.attack !== "melee" || m.wielded)) {
       return { kind: "self", count: null, range: null, ids: [c.id], area: null };
     }
-    const range = spellTargetRange(spell, view.level);
+    const range = spellTargetRange(spell, view.level, reachesFar(view, spell));
     if (m?.counters) return { kind: "self", count: null, range: null, ids: [], area: null };
     if (m?.revives) {
       const dead = e.combatants
@@ -552,6 +596,36 @@ export function combatantOptions(
         ),
       );
     }
+    // What a feature's use casts instead of a spell slot: one spell (Paladin's Smite), or any of a
+    // class's list (Divine Intervention). Our addition.
+    for (const use of sheet.limited_uses) {
+      const left = use.max - (play.uses.find((u) => u.key === use.key)?.spent ?? 0);
+      const { casts } = use;
+      if (!casts || left < 1) continue;
+      for (const spell of Object.values(ctx.catalog.spells)) {
+        const m = spell.mechanics;
+        if (!m || m.no_combat_effect || m.counters) continue;
+        if ((m.before_fight || m.short_rest) && !casts.magic_action) continue;
+        if (!castableWith(casts, spell)) continue;
+        const targets = spellTargets(spell);
+        spells.push(
+          entry(
+            {
+              type: "cast",
+              id: c.id,
+              spell: spell.id,
+              targets: spellAim(targets),
+              slot_level: spell.level,
+              free: use.key,
+            },
+            message("label.spell_via", { spell: spellLabel(spell), via: use.name }),
+            casts.magic_action ? "action" : spellCost(spell),
+            targets,
+            { uses: { left, max: use.max }, ...noted(spellNote(spell)) },
+          ),
+        );
+      }
+    }
   } else {
     const def = monsterDef(ctx, c);
     for (const line of monsterSpells(def)) {
@@ -600,6 +674,24 @@ export function combatantOptions(
         ),
       );
     }
+  }
+
+  // --- the powers of magic items (our addition, P45) -------------------------------------------
+  const items: OptionEntry[] = [];
+  for (const x of carriedPowers(carrierOf(ctx, c), ctx.catalog)) {
+    if (x.blocked) continue;
+    const { economy } = x.power;
+    const cost: OptionCost = economy === "utilize" ? "action" : economy;
+    const own = { id: c.id, item: x.instance.id, power: x.power.id };
+    const label = message("label.item_power", { item: x.item.name, power: x.power.name, on: x.on });
+    if (!x.spell) {
+      items.push(entry({ type: "use_item", ...own }, label, cost, null, {}));
+      continue;
+    }
+    const targets = spellTargets(x.spell);
+    const charges = x.charges[0] as number;
+    const cast = { type: "cast", ...own, spell: x.spell.id, targets: spellAim(targets) } as const;
+    items.push(entry({ ...cast, charges }, label, cost, targets, { charges: [...x.charges] }));
   }
 
   // --- features --------------------------------------------------------------------------------
@@ -658,8 +750,8 @@ export function combatantOptions(
   // --- a monster's saving throw effects and legendary actions ----------------------------------
   const save_actions: OptionEntry[] = [];
   const legendary: OptionEntry[] = [];
-  if (c.monster !== null) {
-    const def = monsterDef(ctx, c);
+  const def = statBlockOf(ctx, c);
+  if (def) {
     const daily = (name: string) => {
       const max = [...def.actions, ...def.bonus_actions, ...def.reactions].find(
         (a) => a.name === name,
@@ -894,6 +986,7 @@ export function combatantOptions(
     },
     attacks,
     spells,
+    items,
     features,
     save_actions,
     legendary,

@@ -37,6 +37,11 @@ const id = simple(
   'lower-case words joined by hyphens, such as "old-barn"',
 );
 
+const itemName = simple(
+  (v) => typeof v === 'string' && v.split(':').length < 4 && v.split(':').every((part) => ID.test(part)),
+  'an item, such as "flame-tongue", or "ring-of-resistance:fire" for one of its kinds',
+);
+
 function number({ min = -Infinity, max = Infinity, whole = false } = {}) {
   const kind = whole ? 'a whole number' : 'a number';
   let wanted = kind;
@@ -113,6 +118,9 @@ const square = simple(
   (v) => typeof v === 'string' && squareAt(v) !== null,
   'a square, such as "C7"',
 );
+const squaresOrAll = (value, name, problems) => {
+  if (value !== 'all') listOf(square)(value, name, problems);
+};
 const inside = ({ x, y }, [width, height]) => x >= 0 && y >= 0 && x < width && y < height;
 
 // --- maps -----------------------------------------------------------------------------------
@@ -144,6 +152,10 @@ const mapFormat = group(
       raised: table(square, number({ min: 1, max: 1000 })),
       obscured: table(square, oneOf('light', 'heavy')),
       cover: table(square, oneOf('half', 'three-quarters', 'total')),
+      // Living trees, and ground where plants grow: "all" for the whole map. They change nothing by
+      // themselves. Tree Stride, Plant Growth and Speak with Plants look for them.
+      trees: listOf(square),
+      plants: squaresOrAll,
     }),
     // "tall" marks what nobody can fly over, such as a tree or a window (D35).
     walls: listOf(group({ ...line, blocks: listOf(oneOf('move', 'sight'), { min: 1 }) }, { tall: yesNo })),
@@ -169,13 +181,15 @@ export function checkMap(map) {
   const [width, height] = map.size;
   const squares = map.squares ?? {};
   for (const kind in squares) {
+    if (squares[kind] === 'all') continue;
     const names = Array.isArray(squares[kind]) ? squares[kind] : Object.keys(squares[kind]);
     names.forEach((name, i) => {
       if (!inside(squareAt(name), map.size)) {
         problems.push(`${name} in "${kind}" is off the map, which is ${width} by ${height} squares.`);
       }
       if (names.indexOf(name) !== i) problems.push(`${name} is listed twice in "${kind}".`);
-      if (kind !== 'wall' && squares.wall?.includes(name)) {
+      // A tree can fill its square, so that it is a wall too.
+      if (!['wall', 'trees', 'plants'].includes(kind) && squares.wall?.includes(name)) {
         problems.push(`${name} is both a wall and in "${kind}". Nobody can be inside a wall.`);
       }
     });
@@ -208,7 +222,7 @@ export function checkMap(map) {
 /** A character made for this setup alone (heroes.js): what was asked for, and what came out. */
 const madeCharacter = group(
   { class: id, level: number({ min: 1, max: 20, whole: true }), build: simple(isObject, 'a character build') },
-  { species: id, background: id, subclass: id, wants: listOf(id), gear: table(id, number({ min: 0, max: 1000, whole: true })) },
+  { species: id, background: id, subclass: id, wants: listOf(id), gear: table(itemName, number({ min: 0, max: 1000, whole: true })) },
 );
 
 const setupFormat = group(
@@ -224,9 +238,10 @@ const setupFormat = group(
               { use: id, at: square },
               {
                 profile: id,
-                carry: table(id, number({ min: 1, max: 1000, whole: true })),
-                // Where a witch's familiar starts, and its own tactics.
-                familiar: group({}, { at: square, profile: id }),
+                carry: table(itemName, number({ min: 1, max: 1000, whole: true })),
+                // Where a familiar starts, and its own tactics. One from the Find Familiar spell also
+                // has a form, such as "owl", and is a Celestial, Fey (unless said) or Fiend.
+                familiar: group({}, { at: square, profile: id, form: id, type: oneOf('celestial', 'fey', 'fiend') }),
               },
             ),
             { min: 1 },
@@ -255,7 +270,8 @@ const spaceOf = (size = '') => ({ large: 2, huge: 3, gargantuan: 4 })[size.toLow
 
 /**
  * Checks a setup. `known` holds what it may name: `maps` and `profiles` by id, `sizes` (each
- * creature's and character's size, by id) and `items` (a set of ids). `readBuild`, when given,
+ * creature's and character's size, by id) and `items` (a set of ids), `readItem`, which says
+ * what is wrong with an item's kind, the `magic` ones and the `creatures` with a stat block. `readBuild`, when given,
  * throws for a character build that can't be read.
  */
 export function checkSetup(setup, known) {
@@ -296,7 +312,11 @@ export function checkSetup(setup, known) {
         problems.push(`There is no creature or character called "${member.use}".`);
       }
       for (const item of Object.keys(member.carry ?? {})) {
-        if (!known.items.has(item)) problems.push(`There is no item called "${item}", carried by ${who}.`);
+        const [name] = item.split(':');
+        const { problem } = known.items.has(name) && known.magic?.[name] ? known.readItem(item) : {};
+        if (!known.items.has(name) || (item !== name && !known.magic?.[name])) problems.push(`There is no item called "${item}", carried by ${who}.`);
+        else if (problem) problems.push(`${problem} It is carried by ${who}.`);
+        else if (known.creatures?.[member.use] && !known.magic[name]) problems.push(`${who} can't carry "${item}". A creature has what its stat block says, and only magic items can be given to it besides.`);
       }
       const corner = squareAt(member.at);
       const space = spaceOf(sizes.get(member.use));

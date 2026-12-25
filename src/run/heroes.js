@@ -10,7 +10,8 @@
 // then ones that aren't built yet, so that nobody loses a turn to a spell that does nothing.
 
 import * as engine from '../../engine/dist/index.js';
-import { withGear } from '../rules/gear.js';
+import { itemOf, withGear } from '../rules/gear.js';
+import { bestForms } from '../rules/shapes.js';
 
 const { builder } = engine;
 
@@ -41,10 +42,12 @@ export const HERO_CLASSES = Object.keys(CLASSES);
 const SPELLS = [
   'eldritch-blast', 'fire-bolt', 'sacred-flame', 'starry-wisp', 'ray-of-frost', 'vicious-mockery', 'shocking-grasp', 'poison-spray', 'acid-splash',
   'sunburst', 'circle-of-death', 'freezing-sphere', 'cone-of-cold', 'hold-monster', 'flame-strike', 'insect-plague', 'black-tentacles',
+  'mass-cure-wounds', 'banishment', 'spirit-guardians',
   'fireball', 'mass-healing-word', 'healing-word', 'hunters-mark', 'magic-missile', 'bless', 'spiritual-weapon', 'hold-person', 'scorching-ray',
   'mage-armor', 'guiding-bolt', 'moonbeam', 'divine-smite', 'cure-wounds', 'shatter', 'web', 'sleep', 'entangle', 'lightning-bolt', 'faerie-fire',
   'spike-growth', 'hideous-laughter', 'command', 'bane', 'shield-of-faith', 'aid', 'ensnaring-strike', 'burning-hands', 'ice-knife', 'inflict-wounds',
   'ray-of-sickness', 'color-spray', 'lesser-restoration', 'magic-weapon', 'protection-from-evil-and-good', 'grease', 'goodberry', 'longstrider', 'fog-cloud',
+  'searing-smite', 'shining-smite', 'divine-favor', 'sanctuary', 'heroism', 'blindness-deafness', 'bestow-curse', 'contagion', 'remove-curse', 'protection-from-energy',
 ];
 /** Feats that need no further thought: a better score, and for a Human's extra one a better Initiative. */
 const FEATS = ['ability-score-improvement', 'alert', 'savage-attacker', 'skilled'];
@@ -53,11 +56,18 @@ const MARK_ORDER = ['works', 'simplified', 'no combat use'];
 /** Whether this character stays behind the others. */
 export const staysBack = (recipe, catalog) => Boolean(taste(recipe, catalog).back);
 
+/** The weapons and armor among what was asked for, and which one a magic item is where that is known. */
+const ordinary = (gear, catalog) => Object.keys(gear).filter((written) => gear[written] > 0).map((written) => {
+  const { item, base } = itemOf(written, catalog);
+  const { ids } = catalog.magic_items[item]?.base ?? {};
+  return base ?? (ids?.length === 1 ? ids[0] : item);
+});
+
 function taste({ class: id, wants = [], gear = {} }, catalog) {
   const own = CLASSES[id];
   if (!own) throw new Error(`There are no ready-made characters of the class "${id}".`);
   if (own.main !== 'str' || id !== 'fighter') return own;
-  const weapons = [...Object.keys(gear), ...wants].map((x) => catalog.weapons[x]).filter(Boolean);
+  const weapons = [...ordinary(gear, catalog), ...wants].map((x) => catalog.weapons[x]).filter(Boolean);
   const isLight = (weapon) => weapon.kind === 'ranged' || weapon.properties?.some((p) => /finesse/i.test(p));
   return weapons.length && weapons.every(isLight) ? ARCHER : own;
 }
@@ -88,7 +98,7 @@ export function makeHero(recipe, catalog, marks, name = catalog.classes[recipe.c
   build = builder.setBaseScores(build, catalog, scoresFor(classId, likes, catalog)).build;
   build = builder.setBackgroundBonus(build, catalog, bonusFor(full.background, likes, catalog)).build;
   build = builder.setName(build, catalog, name).build;
-  const order = [...Object.keys(gear), ...wants, likes.equipment ?? 'a', ...(recipe.subclass ? [recipe.subclass] : []), ...(likes.wants ?? [])];
+  const order = [...ordinary(gear, catalog), ...wants, likes.equipment ?? 'a', ...(recipe.subclass ? [recipe.subclass] : []), ...(likes.wants ?? [])];
   build = complete(build, { order, likes, catalog, marks });
   for (let i = 2; i <= level; i++) build = complete(builder.levelUp(build, catalog, classId).build, { order, likes, catalog, marks });
   // These prepare their spells anew after every Long Rest, so the best of all they have by now.
@@ -96,8 +106,14 @@ export function makeHero(recipe, catalog, marks, name = catalog.classes[recipe.c
     build = complete(builder.setChoice(build, catalog, `class:${classId}#prepared`, []).build, { order, likes, catalog, marks });
   }
 
+  // Wild Shape (page 42): the forms asked for, and then the strongest.
+  if (classId === 'druid' && level > 1) {
+    const asked = wants.filter((id) => engine.formProblem(catalog, id, level) === null);
+    build = { ...build, forms: [...new Set([...asked, ...bestForms(catalog, level)])].slice(0, engine.formsKnown(level)) };
+  }
+
   // Some spells come with a subclass, without a choice.
-  const taken = new Set([...Object.values(build.choices).flat(), ...engine.computeSheet(build, catalog).spells.map(({ id }) => id)]);
+  const taken = new Set([...(build.forms ?? []), ...Object.values(build.choices).flat(), ...engine.computeSheet(build, catalog).spells.map(({ id }) => id)]);
   const missed = wants.filter((want) => !taken.has(want));
   if (missed.length) {
     throw new Error(`A level ${level} ${className} can't have ${missed.map((id) => nameOf(id, catalog)).join(' or ')}.`);
@@ -140,10 +156,23 @@ function complete(build, how) {
     const isScore = open.key.endsWith('#increase');
     const free = found.options(open).filter((o) => !o.unavailable && (isScore || !picked.includes(o.id))).map(({ id }) => id);
     if (!free.length) throw new Error(`Nothing is left to choose for "${open.key}".`);
-    const next = isScore ? raise(free, picked, build, how) : best(free, how);
+    const next = isScore ? raise(free, picked, build, how) : open.definition.kind === 'ability' ? highest(free, build, how) : best(news(free, found, how), how);
     build = builder.setChoice(build, catalog, open.key, [...picked, next]).build;
   }
   throw new Error('This character has more choices than expected.');
+}
+
+/** The best score, for a choice such as the ability that Magic Initiate casts with (page 87). */
+function highest(free, build, { catalog }) {
+  const { scores } = engine.computeSheet(build, catalog);
+  return free.toSorted((a, b) => scores[b] - scores[a])[0];
+}
+
+/** Without the features it has already, such as a second Agonizing Blast for a lesser cantrip. */
+function news(free, found, { catalog }) {
+  const has = new Set(Object.values(found.build.choices).flat());
+  const others = free.filter((id) => !(catalog.features[id] && has.has(id)));
+  return others.length ? others : free;
 }
 
 function best(free, { order, catalog, marks }) {
@@ -195,7 +224,7 @@ function shopping(build, gear, catalog) {
   const sheet = engine.computePlaySheet(build, start, catalog);
   const armorClass = (carry) => engine.computePlaySheet(build, withGear(build, start, catalog, carry), catalog).armor_class.total;
   const price = ({ cost }) => (/ GP$/.test(cost) ? Number(cost.replace(/[^\d]/g, '')) : 0);
-  const hasArmor = Object.keys(gear).some((id) => gear[id] > 0 && catalog.armor[id] && catalog.armor[id].category !== 'shield');
+  const hasArmor = ordinary(gear, catalog).some((id) => catalog.armor[id] && catalog.armor[id].category !== 'shield');
   if (!hasArmor) {
     let best = armorClass({});
     for (const armor of Object.values(catalog.armor)) {

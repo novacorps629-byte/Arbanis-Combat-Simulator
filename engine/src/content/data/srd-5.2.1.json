@@ -544,7 +544,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": 1
+                            "short_rest_regain": 1,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -750,6 +751,7 @@
                                     4,
                                     4
                                 ],
+                                "count_ability": null,
                                 "max_spell_level": null
                             },
                             "swap": null,
@@ -1295,7 +1297,8 @@
                                 "min": 0
                             },
                             "recharge": "short",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -1451,7 +1454,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -2276,7 +2280,8 @@
                                 "min": 1
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -2749,7 +2754,8 @@
                                 "min": 1
                             },
                             "recharge": "short",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -4400,6 +4406,7 @@
                                     21,
                                     22
                                 ],
+                                "count_ability": null,
                                 "max_spell_level": [
                                     1,
                                     1,
@@ -4462,7 +4469,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": 1
+                            "short_rest_regain": 1,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -4820,7 +4828,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "sear_undead"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -5038,7 +5048,46 @@
                                         "gp": 0,
                                         "traits": [],
                                         "choices": [],
-                                        "at_class_level": [],
+                                        "at_class_level": [
+                                            {
+                                                "level": 14,
+                                                "grants": {
+                                                    "size": null,
+                                                    "skills": [],
+                                                    "tools": [],
+                                                    "languages": [],
+                                                    "saving_throws": [],
+                                                    "armor_training": [],
+                                                    "weapon_proficiencies": [],
+                                                    "feats": [],
+                                                    "resistances": [],
+                                                    "cantrips": [],
+                                                    "spells": [],
+                                                    "expanded_spells": [],
+                                                    "spellcasting": null,
+                                                    "ac_calculations": [],
+                                                    "ability_bonuses": [],
+                                                    "resources": [],
+                                                    "on_long_rest": [],
+                                                    "effects": [],
+                                                    "damage_riders": [],
+                                                    "condition_immunities": [],
+                                                    "advantages": [],
+                                                    "rules": [
+                                                        "sustaining_cantrips"
+                                                    ],
+                                                    "spell_damage": [],
+                                                    "actions": [],
+                                                    "toggles": [],
+                                                    "items": [],
+                                                    "gp": 0,
+                                                    "traits": [],
+                                                    "choices": [],
+                                                    "at_class_level": [],
+                                                    "at_level": []
+                                                }
+                                            }
+                                        ],
                                         "at_level": []
                                     }
                                 }
@@ -5158,7 +5207,13 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "casts": {
+                                "list": "cleric",
+                                "max_level": 5,
+                                "magic_action": true
+                            },
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -5459,7 +5514,32 @@
                     "spellcasting": null,
                     "ac_calculations": [],
                     "ability_bonuses": [],
-                    "resources": [],
+                    "resources": [
+                        {
+                            "id": "divine-intervention",
+                            "name": "Divine Intervention",
+                            "max": {
+                                "value": 1,
+                                "progression": null,
+                                "ability": null,
+                                "proficiency": false,
+                                "per_class_level": null,
+                                "min": 0
+                            },
+                            "recharge": "long",
+                            "short_rest_regain": null,
+                            "casts": {
+                                "list": "cleric",
+                                "max_level": 5,
+                                "magic_action": true,
+                                "wish": {
+                                    "max_level": 8,
+                                    "long_rests": "2d4"
+                                }
+                            },
+                            "long_rest_regain": null
+                        }
+                    ],
                     "on_long_rest": [],
                     "effects": [],
                     "damage_riders": [],
@@ -6048,6 +6128,7 @@
                                     21,
                                     22
                                 ],
+                                "count_ability": null,
                                 "max_spell_level": [
                                     1,
                                     1,
@@ -6110,7 +6191,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": 1
+                            "short_rest_regain": 1,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -6351,7 +6433,23 @@
                     "spellcasting": null,
                     "ac_calculations": [],
                     "ability_bonuses": [],
-                    "resources": [],
+                    "resources": [
+                        {
+                            "id": "wild-resurgence",
+                            "name": "Wild Resurgence (spell slot)",
+                            "max": {
+                                "value": 1,
+                                "progression": null,
+                                "ability": null,
+                                "proficiency": false,
+                                "per_class_level": null,
+                                "min": 0
+                            },
+                            "recharge": "long",
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
+                        }
+                    ],
                     "on_long_rest": [],
                     "effects": [],
                     "damage_riders": [],
@@ -6359,7 +6457,76 @@
                     "advantages": [],
                     "rules": [],
                     "spell_damage": [],
-                    "actions": [],
+                    "actions": [
+                        {
+                            "id": "wild-resurgence",
+                            "name": "Wild Resurgence",
+                            "economy": "free",
+                            "restores": {
+                                "resource": "wild-shape",
+                                "up_to": 1,
+                                "for_slot": true
+                            },
+                            "uses": null,
+                            "cost": 1,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": true,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        },
+                        {
+                            "id": "wild-resurgence-slot",
+                            "name": "Wild Resurgence (spell slot)",
+                            "economy": "free",
+                            "limited_by": "wild-resurgence",
+                            "uses": "wild-shape",
+                            "cost": 1,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": {
+                                "direction": "to_slot",
+                                "costs": [
+                                    1
+                                ],
+                                "min_levels": []
+                            },
+                            "cast": null,
+                            "summon": null
+                        }
+                    ],
                     "toggles": [],
                     "items": [],
                     "gp": 0,
@@ -6460,7 +6627,46 @@
                                         "gp": 0,
                                         "traits": [],
                                         "choices": [],
-                                        "at_class_level": [],
+                                        "at_class_level": [
+                                            {
+                                                "level": 15,
+                                                "grants": {
+                                                    "size": null,
+                                                    "skills": [],
+                                                    "tools": [],
+                                                    "languages": [],
+                                                    "saving_throws": [],
+                                                    "armor_training": [],
+                                                    "weapon_proficiencies": [],
+                                                    "feats": [],
+                                                    "resistances": [],
+                                                    "cantrips": [],
+                                                    "spells": [],
+                                                    "expanded_spells": [],
+                                                    "spellcasting": null,
+                                                    "ac_calculations": [],
+                                                    "ability_bonuses": [],
+                                                    "resources": [],
+                                                    "on_long_rest": [],
+                                                    "effects": [],
+                                                    "damage_riders": [],
+                                                    "condition_immunities": [],
+                                                    "advantages": [],
+                                                    "rules": [
+                                                        "far_cantrips"
+                                                    ],
+                                                    "spell_damage": [],
+                                                    "actions": [],
+                                                    "toggles": [],
+                                                    "items": [],
+                                                    "gp": 0,
+                                                    "traits": [],
+                                                    "choices": [],
+                                                    "at_class_level": [],
+                                                    "at_level": []
+                                                }
+                                            }
+                                        ],
                                         "at_level": []
                                     }
                                 },
@@ -6501,7 +6707,8 @@
                                                 "applies_to": {
                                                     "ability": null,
                                                     "weapon": true,
-                                                    "any_of": []
+                                                    "any_of": [],
+                                                    "beast_form": true
                                                 },
                                                 "automatic": false,
                                                 "once_per_turn": true,
@@ -6556,7 +6763,8 @@
                                                             "applies_to": {
                                                                 "ability": null,
                                                                 "weapon": true,
-                                                                "any_of": []
+                                                                "any_of": [],
+                                                                "beast_form": true
                                                             },
                                                             "automatic": false,
                                                             "once_per_turn": true,
@@ -6915,7 +7123,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "beast_spells"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -7018,7 +7228,23 @@
                     "spellcasting": null,
                     "ac_calculations": [],
                     "ability_bonuses": [],
-                    "resources": [],
+                    "resources": [
+                        {
+                            "id": "nature-magician",
+                            "name": "Nature Magician",
+                            "max": {
+                                "value": 1,
+                                "progression": null,
+                                "ability": null,
+                                "proficiency": false,
+                                "per_class_level": null,
+                                "min": 0
+                            },
+                            "recharge": "long",
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
+                        }
+                    ],
                     "on_long_rest": [],
                     "effects": [],
                     "damage_riders": [],
@@ -7026,7 +7252,91 @@
                     "advantages": [],
                     "rules": [],
                     "spell_damage": [],
-                    "actions": [],
+                    "actions": [
+                        {
+                            "id": "evergreen-wild-shape",
+                            "name": "Evergreen Wild Shape",
+                            "economy": "initiative",
+                            "restores": {
+                                "resource": "wild-shape",
+                                "up_to": 1
+                            },
+                            "uses": null,
+                            "cost": 1,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        },
+                        {
+                            "id": "nature-magician",
+                            "name": "Nature Magician",
+                            "economy": "free",
+                            "limited_by": "nature-magician",
+                            "uses": "wild-shape",
+                            "cost": 1,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": {
+                                "direction": "to_slot",
+                                "costs": [
+                                    1,
+                                    1,
+                                    1,
+                                    2,
+                                    1,
+                                    3,
+                                    1,
+                                    4
+                                ],
+                                "min_levels": [
+                                    21,
+                                    20,
+                                    21,
+                                    20,
+                                    21,
+                                    20,
+                                    21,
+                                    20
+                                ]
+                            },
+                            "cast": null,
+                            "summon": null
+                        }
+                    ],
                     "toggles": [],
                     "items": [],
                     "gp": 0,
@@ -7430,7 +7740,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": 1
+                            "short_rest_regain": 1,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -7565,6 +7876,7 @@
                                     6,
                                     6
                                 ],
+                                "count_ability": null,
                                 "max_spell_level": null
                             },
                             "swap": null,
@@ -7606,7 +7918,8 @@
                                 "min": 0
                             },
                             "recharge": "short",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -8000,7 +8313,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -8167,7 +8481,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -8344,7 +8659,8 @@
                                 "min": 0
                             },
                             "recharge": "short",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         },
                         {
                             "id": "indomitable",
@@ -8358,7 +8674,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -8944,7 +9261,8 @@
                                 "min": 0
                             },
                             "recharge": "short",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         },
                         {
                             "id": "uncanny-metabolism",
@@ -8958,7 +9276,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -10890,7 +11209,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -11028,6 +11348,7 @@
                                     15,
                                     15
                                 ],
+                                "count_ability": null,
                                 "max_spell_level": [
                                     1,
                                     1,
@@ -11119,7 +11440,14 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "casts": {
+                                "spells": [
+                                    "divine-smite"
+                                ],
+                                "max_level": 9
+                            },
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -11341,7 +11669,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": 1
+                            "short_rest_regain": 1,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -11481,7 +11810,29 @@
                     "spellcasting": null,
                     "ac_calculations": [],
                     "ability_bonuses": [],
-                    "resources": [],
+                    "resources": [
+                        {
+                            "id": "faithful-steed",
+                            "name": "Faithful Steed (free Find Steed)",
+                            "max": {
+                                "value": 1,
+                                "progression": null,
+                                "ability": null,
+                                "proficiency": false,
+                                "per_class_level": null,
+                                "min": 0
+                            },
+                            "recharge": "long",
+                            "short_rest_regain": null,
+                            "casts": {
+                                "spells": [
+                                    "find-steed"
+                                ],
+                                "max_level": 9
+                            },
+                            "long_rest_regain": null
+                        }
+                    ],
                     "on_long_rest": [],
                     "effects": [
                         {
@@ -11545,7 +11896,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "aura_of_protection"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -11646,7 +11999,51 @@
                     "advantages": [],
                     "rules": [],
                     "spell_damage": [],
-                    "actions": [],
+                    "actions": [
+                        {
+                            "id": "abjure-foes",
+                            "name": "Abjure Foes",
+                            "economy": "action",
+                            "uses": "channel-divinity",
+                            "cost": 1,
+                            "pool": false,
+                            "target": "other",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": {
+                                "ability": "wis",
+                                "dc_ability": "spell",
+                                "conditions": [
+                                    "frightened"
+                                ],
+                                "rounds": 10,
+                                "ends_on": [
+                                    "damage"
+                                ],
+                                "damage": null,
+                                "on_success": [],
+                                "dazes": true
+                            },
+                            "range": 60,
+                            "many": true,
+                            "most": "cha",
+                            "sees": true,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        }
+                    ],
                     "toggles": [],
                     "items": [],
                     "gp": 0,
@@ -11682,7 +12079,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "aura_of_courage"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -11720,7 +12119,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "radiant_strikes"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -11819,7 +12220,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "restoring_touch"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -11918,7 +12321,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "aura_expansion"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -12382,7 +12787,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -12456,6 +12862,7 @@
                                     15,
                                     15
                                 ],
+                                "count_ability": null,
                                 "max_spell_level": [
                                     1,
                                     1,
@@ -13158,15 +13565,68 @@
                     "spellcasting": null,
                     "ac_calculations": [],
                     "ability_bonuses": [],
-                    "resources": [],
+                    "resources": [
+                        {
+                            "id": "tireless",
+                            "name": "Tireless",
+                            "max": {
+                                "value": null,
+                                "progression": null,
+                                "ability": "wis",
+                                "proficiency": false,
+                                "per_class_level": null,
+                                "min": 1
+                            },
+                            "recharge": "long",
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
+                        }
+                    ],
                     "on_long_rest": [],
                     "effects": [],
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "tireless"
+                    ],
                     "spell_damage": [],
-                    "actions": [],
+                    "actions": [
+                        {
+                            "id": "tireless",
+                            "name": "Tireless",
+                            "economy": "action",
+                            "temp_hp": {
+                                "dice": "1d8",
+                                "scaling": [],
+                                "bonus": "wis",
+                                "min": 1
+                            },
+                            "uses": "tireless",
+                            "cost": 1,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        }
+                    ],
                     "toggles": [],
                     "items": [],
                     "gp": 0,
@@ -13263,7 +13723,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "relentless_hunter"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -13295,7 +13757,23 @@
                     "spellcasting": null,
                     "ac_calculations": [],
                     "ability_bonuses": [],
-                    "resources": [],
+                    "resources": [
+                        {
+                            "id": "natures-veil",
+                            "name": "Nature's Veil",
+                            "max": {
+                                "value": null,
+                                "progression": null,
+                                "ability": "wis",
+                                "proficiency": false,
+                                "per_class_level": null,
+                                "min": 1
+                            },
+                            "recharge": "long",
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
+                        }
+                    ],
                     "on_long_rest": [],
                     "effects": [],
                     "damage_riders": [],
@@ -13303,7 +13781,37 @@
                     "advantages": [],
                     "rules": [],
                     "spell_damage": [],
-                    "actions": [],
+                    "actions": [
+                        {
+                            "id": "natures-veil",
+                            "name": "Nature's Veil",
+                            "economy": "bonus_action",
+                            "veils": true,
+                            "uses": "natures-veil",
+                            "cost": 1,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        }
+                    ],
                     "toggles": [],
                     "items": [],
                     "gp": 0,
@@ -13400,7 +13908,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "precise_hunter"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -13434,7 +13944,15 @@
                     "ability_bonuses": [],
                     "resources": [],
                     "on_long_rest": [],
-                    "effects": [],
+                    "effects": [
+                        {
+                            "target": "blindsight",
+                            "op": "max",
+                            "value": 30,
+                            "min": null,
+                            "when": null
+                        }
+                    ],
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
@@ -13547,7 +14065,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "foe_slayer"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -14950,7 +15470,8 @@
                                 "min": 0
                             },
                             "recharge": "short",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -15284,7 +15805,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -15294,7 +15816,37 @@
                     "advantages": [],
                     "rules": [],
                     "spell_damage": [],
-                    "actions": [],
+                    "actions": [
+                        {
+                            "id": "innate-sorcery",
+                            "name": "Innate Sorcery",
+                            "economy": "bonus_action",
+                            "activates": "innate-sorcery",
+                            "uses": null,
+                            "cost": 1,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        }
+                    ],
                     "toggles": [
                         {
                             "id": "innate-sorcery",
@@ -15455,7 +16007,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -15854,7 +16407,23 @@
                     "spellcasting": null,
                     "ac_calculations": [],
                     "ability_bonuses": [],
-                    "resources": [],
+                    "resources": [
+                        {
+                            "id": "sorcerous-restoration",
+                            "name": "Sorcerous Restoration",
+                            "max": {
+                                "value": 1,
+                                "progression": null,
+                                "ability": null,
+                                "proficiency": false,
+                                "per_class_level": null,
+                                "min": 0
+                            },
+                            "recharge": "long",
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
+                        }
+                    ],
                     "on_long_rest": [],
                     "effects": [],
                     "damage_riders": [],
@@ -15991,9 +16560,45 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "sorcery_incarnate"
+                    ],
                     "spell_damage": [],
-                    "actions": [],
+                    "actions": [
+                        {
+                            "id": "sorcery-incarnate",
+                            "name": "Innate Sorcery for 2 Sorcery Points",
+                            "economy": "bonus_action",
+                            "activates": "innate-sorcery",
+                            "restores": {
+                                "resource": "innate-sorcery",
+                                "up_to": 1
+                            },
+                            "uses": "sorcery-points",
+                            "cost": 2,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        }
+                    ],
                     "toggles": [],
                     "items": [],
                     "gp": 0,
@@ -16899,7 +17504,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "arcane_apotheosis"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -17473,7 +18080,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -18143,7 +18751,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -18318,7 +18927,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -18520,7 +19130,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -18627,7 +19238,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -18824,7 +19436,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -19416,7 +20029,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -19490,6 +20104,7 @@
                                     5,
                                     5
                                 ],
+                                "count_ability": null,
                                 "max_spell_level": null
                             },
                             "swap": null,
@@ -19570,6 +20185,7 @@
                                     24,
                                     25
                                 ],
+                                "count_ability": null,
                                 "max_spell_level": [
                                     1,
                                     1,
@@ -20816,7 +21432,52 @@
                     "spellcasting": null,
                     "ac_calculations": [],
                     "ability_bonuses": [],
-                    "resources": [],
+                    "resources": [
+                        {
+                            "id": "spell-mastery-1",
+                            "name": "Spell Mastery (level 1)",
+                            "max": {
+                                "value": 1,
+                                "progression": null,
+                                "ability": null,
+                                "proficiency": false,
+                                "per_class_level": null,
+                                "min": 0
+                            },
+                            "recharge": "long",
+                            "short_rest_regain": null,
+                            "casts": {
+                                "max_level": 9,
+                                "chosen": {
+                                    "choice": "mastery_1"
+                                },
+                                "at_will": true
+                            },
+                            "long_rest_regain": null
+                        },
+                        {
+                            "id": "spell-mastery-2",
+                            "name": "Spell Mastery (level 2)",
+                            "max": {
+                                "value": 1,
+                                "progression": null,
+                                "ability": null,
+                                "proficiency": false,
+                                "per_class_level": null,
+                                "min": 0
+                            },
+                            "recharge": "long",
+                            "short_rest_regain": null,
+                            "casts": {
+                                "max_level": 9,
+                                "chosen": {
+                                    "choice": "mastery_2"
+                                },
+                                "at_will": true
+                            },
+                            "long_rest_regain": null
+                        }
+                    ],
                     "on_long_rest": [],
                     "effects": [],
                     "damage_riders": [],
@@ -21038,7 +21699,51 @@
                     "spellcasting": null,
                     "ac_calculations": [],
                     "ability_bonuses": [],
-                    "resources": [],
+                    "resources": [
+                        {
+                            "id": "signature-spell-1",
+                            "name": "Signature Spells (first)",
+                            "max": {
+                                "value": 1,
+                                "progression": null,
+                                "ability": null,
+                                "proficiency": false,
+                                "per_class_level": null,
+                                "min": 0
+                            },
+                            "recharge": "short",
+                            "short_rest_regain": null,
+                            "casts": {
+                                "max_level": 9,
+                                "chosen": {
+                                    "choice": "signature"
+                                }
+                            },
+                            "long_rest_regain": null
+                        },
+                        {
+                            "id": "signature-spell-2",
+                            "name": "Signature Spells (second)",
+                            "max": {
+                                "value": 1,
+                                "progression": null,
+                                "ability": null,
+                                "proficiency": false,
+                                "per_class_level": null,
+                                "min": 0
+                            },
+                            "recharge": "short",
+                            "short_rest_regain": null,
+                            "casts": {
+                                "max_level": 9,
+                                "chosen": {
+                                    "choice": "signature",
+                                    "second": true
+                                }
+                            },
+                            "long_rest_regain": null
+                        }
+                    ],
                     "on_long_rest": [],
                     "effects": [],
                     "damage_riders": [],
@@ -21158,7 +21863,8 @@
                             "min": 0
                         },
                         "recharge": "long",
-                        "short_rest_regain": null
+                        "short_rest_regain": null,
+                        "long_rest_regain": null
                     }
                 ],
                 "on_long_rest": [],
@@ -21676,7 +22382,8 @@
                             "min": 0
                         },
                         "recharge": "long",
-                        "short_rest_regain": null
+                        "short_rest_regain": null,
+                        "long_rest_regain": null
                     }
                 ],
                 "on_long_rest": [],
@@ -21893,7 +22600,8 @@
                                                             "min": 0
                                                         },
                                                         "recharge": "long",
-                                                        "short_rest_regain": null
+                                                        "short_rest_regain": null,
+                                                        "long_rest_regain": null
                                                     }
                                                 ],
                                                 "on_long_rest": [],
@@ -21946,7 +22654,8 @@
                                                             "min": 0
                                                         },
                                                         "recharge": "long",
-                                                        "short_rest_regain": null
+                                                        "short_rest_regain": null,
+                                                        "long_rest_regain": null
                                                     }
                                                 ],
                                                 "on_long_rest": [],
@@ -22040,7 +22749,8 @@
                                                             "min": 0
                                                         },
                                                         "recharge": "long",
-                                                        "short_rest_regain": null
+                                                        "short_rest_regain": null,
+                                                        "long_rest_regain": null
                                                     }
                                                 ],
                                                 "on_long_rest": [],
@@ -22093,7 +22803,8 @@
                                                             "min": 0
                                                         },
                                                         "recharge": "long",
-                                                        "short_rest_regain": null
+                                                        "short_rest_regain": null,
+                                                        "long_rest_regain": null
                                                     }
                                                 ],
                                                 "on_long_rest": [],
@@ -22195,7 +22906,8 @@
                                                             "min": 0
                                                         },
                                                         "recharge": "long",
-                                                        "short_rest_regain": null
+                                                        "short_rest_regain": null,
+                                                        "long_rest_regain": null
                                                     }
                                                 ],
                                                 "on_long_rest": [],
@@ -22248,7 +22960,8 @@
                                                             "min": 0
                                                         },
                                                         "recharge": "long",
-                                                        "short_rest_regain": null
+                                                        "short_rest_regain": null,
+                                                        "long_rest_regain": null
                                                     }
                                                 ],
                                                 "on_long_rest": [],
@@ -22607,7 +23320,8 @@
                             "min": 0
                         },
                         "recharge": "long",
-                        "short_rest_regain": null
+                        "short_rest_regain": null,
+                        "long_rest_regain": null
                     }
                 ],
                 "on_long_rest": [],
@@ -23225,7 +23939,8 @@
                             "min": 0
                         },
                         "recharge": "short",
-                        "short_rest_regain": null
+                        "short_rest_regain": null,
+                        "long_rest_regain": null
                     },
                     {
                         "id": "relentless-endurance",
@@ -23239,7 +23954,8 @@
                             "min": 0
                         },
                         "recharge": "long",
-                        "short_rest_regain": null
+                        "short_rest_regain": null,
+                        "long_rest_regain": null
                     }
                 ],
                 "on_long_rest": [],
@@ -23537,7 +24253,8 @@
                                                             "min": 0
                                                         },
                                                         "recharge": "long",
-                                                        "short_rest_regain": null
+                                                        "short_rest_regain": null,
+                                                        "long_rest_regain": null
                                                     }
                                                 ],
                                                 "on_long_rest": [],
@@ -23590,7 +24307,8 @@
                                                             "min": 0
                                                         },
                                                         "recharge": "long",
-                                                        "short_rest_regain": null
+                                                        "short_rest_regain": null,
+                                                        "long_rest_regain": null
                                                     }
                                                 ],
                                                 "on_long_rest": [],
@@ -23686,7 +24404,8 @@
                                                             "min": 0
                                                         },
                                                         "recharge": "long",
-                                                        "short_rest_regain": null
+                                                        "short_rest_regain": null,
+                                                        "long_rest_regain": null
                                                     }
                                                 ],
                                                 "on_long_rest": [],
@@ -23739,7 +24458,8 @@
                                                             "min": 0
                                                         },
                                                         "recharge": "long",
-                                                        "short_rest_regain": null
+                                                        "short_rest_regain": null,
+                                                        "long_rest_regain": null
                                                     }
                                                 ],
                                                 "on_long_rest": [],
@@ -23835,7 +24555,8 @@
                                                             "min": 0
                                                         },
                                                         "recharge": "long",
-                                                        "short_rest_regain": null
+                                                        "short_rest_regain": null,
+                                                        "long_rest_regain": null
                                                     }
                                                 ],
                                                 "on_long_rest": [],
@@ -23888,7 +24609,8 @@
                                                             "min": 0
                                                         },
                                                         "recharge": "long",
-                                                        "short_rest_regain": null
+                                                        "short_rest_regain": null,
+                                                        "long_rest_regain": null
                                                     }
                                                 ],
                                                 "on_long_rest": [],
@@ -24829,7 +25551,8 @@
                             "min": 0
                         },
                         "recharge": "long",
-                        "short_rest_regain": null
+                        "short_rest_regain": null,
+                        "long_rest_regain": null
                     }
                 ],
                 "on_long_rest": [],
@@ -25854,7 +26577,8 @@
                             "min": 0
                         },
                         "recharge": "short",
-                        "short_rest_regain": null
+                        "short_rest_regain": null,
+                        "long_rest_regain": null
                     }
                 ],
                 "on_long_rest": [],
@@ -26166,7 +26890,9 @@
                 "damage_riders": [],
                 "condition_immunities": [],
                 "advantages": [],
-                "rules": [],
+                "rules": [
+                    "free_casting"
+                ],
                 "spell_damage": [],
                 "actions": [],
                 "toggles": [],
@@ -40358,7 +41084,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -40398,6 +41125,7 @@
                             },
                             "range": 30,
                             "many": true,
+                            "emanates": true,
                             "creature_types": [],
                             "removes": [],
                             "reduces_attack_damage": null,
@@ -41834,7 +42562,23 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
+                        },
+                        {
+                            "id": "natural-recovery-spell",
+                            "name": "Natural Recovery (spell)",
+                            "max": {
+                                "value": 1,
+                                "progression": null,
+                                "ability": null,
+                                "proficiency": false,
+                                "per_class_level": null,
+                                "min": 0
+                            },
+                            "recharge": "long",
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -41878,7 +42622,12 @@
                     "on_long_rest": [],
                     "effects": [],
                     "damage_riders": [],
-                    "condition_immunities": [],
+                    "condition_immunities": [
+                        {
+                            "condition": "poisoned",
+                            "while_active": []
+                        }
+                    ],
                     "advantages": [],
                     "rules": [],
                     "spell_damage": [],
@@ -41920,7 +42669,40 @@
                     "advantages": [],
                     "rules": [],
                     "spell_damage": [],
-                    "actions": [],
+                    "actions": [
+                        {
+                            "id": "natures-sanctuary",
+                            "name": "Nature's Sanctuary",
+                            "economy": "action",
+                            "shelters": {
+                                "size": 15,
+                                "moves": 60
+                            },
+                            "uses": "wild-shape",
+                            "cost": 1,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": 120,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        }
+                    ],
                     "toggles": [],
                     "items": [],
                     "gp": 0,
@@ -42266,7 +43048,8 @@
                                 "min": 1
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -42523,61 +43306,38 @@
                     "advantages": [],
                     "rules": [],
                     "spell_damage": [],
-                    "actions": [],
-                    "toggles": [
+                    "actions": [
                         {
                             "id": "sacred-weapon",
                             "name": "Sacred Weapon",
+                            "economy": "free",
                             "uses": "channel-divinity",
-                            "grants": {
-                                "size": null,
-                                "skills": [],
-                                "tools": [],
-                                "languages": [],
-                                "saving_throws": [],
-                                "armor_training": [],
-                                "weapon_proficiencies": [],
-                                "feats": [],
-                                "resistances": [],
-                                "cantrips": [],
-                                "spells": [],
-                                "expanded_spells": [],
-                                "spellcasting": null,
-                                "ac_calculations": [],
-                                "ability_bonuses": [],
-                                "resources": [],
-                                "on_long_rest": [],
-                                "effects": [
-                                    {
-                                        "target": "attack.weapon",
-                                        "op": "add",
-                                        "value": "cha",
-                                        "min": 1,
-                                        "when": null
-                                    }
-                                ],
-                                "damage_riders": [],
-                                "condition_immunities": [],
-                                "advantages": [],
-                                "rules": [],
-                                "spell_damage": [],
-                                "actions": [],
-                                "toggles": [],
-                                "items": [],
-                                "gp": 0,
-                                "traits": [],
-                                "choices": [],
-                                "at_class_level": [],
-                                "at_level": []
-                            },
-                            "blocked_when": [],
-                            "ends_on": [],
-                            "no_spells": false,
-                            "extends_each_turn": false,
-                            "ends_at_turn_start": false,
-                            "rounds": 100
+                            "cost": 1,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "hallows": true,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
                         }
                     ],
+                    "toggles": [],
                     "items": [],
                     "gp": 0,
                     "traits": [
@@ -42773,7 +43533,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "aura_of_devotion"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -42811,7 +43573,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "smite_of_protection"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -42843,7 +43607,23 @@
                     "spellcasting": null,
                     "ac_calculations": [],
                     "ability_bonuses": [],
-                    "resources": [],
+                    "resources": [
+                        {
+                            "id": "holy-nimbus",
+                            "name": "Holy Nimbus",
+                            "max": {
+                                "value": 1,
+                                "progression": null,
+                                "ability": null,
+                                "proficiency": false,
+                                "per_class_level": null,
+                                "min": 0
+                            },
+                            "recharge": "long",
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
+                        }
+                    ],
                     "on_long_rest": [],
                     "effects": [],
                     "damage_riders": [],
@@ -42851,8 +43631,112 @@
                     "advantages": [],
                     "rules": [],
                     "spell_damage": [],
-                    "actions": [],
-                    "toggles": [],
+                    "actions": [
+                        {
+                            "id": "holy-nimbus",
+                            "name": "Holy Nimbus",
+                            "economy": "bonus_action",
+                            "activates": "holy-nimbus",
+                            "uses": null,
+                            "cost": 1,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        },
+                        {
+                            "id": "holy-nimbus-restore",
+                            "name": "Holy Nimbus (restore with a spell slot)",
+                            "economy": "free",
+                            "uses": "holy-nimbus",
+                            "cost": 1,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "slot_restores": 5,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        }
+                    ],
+                    "toggles": [
+                        {
+                            "id": "holy-nimbus",
+                            "name": "Holy Nimbus",
+                            "uses": "holy-nimbus",
+                            "grants": {
+                                "size": null,
+                                "skills": [],
+                                "tools": [],
+                                "languages": [],
+                                "saving_throws": [],
+                                "armor_training": [],
+                                "weapon_proficiencies": [],
+                                "feats": [],
+                                "resistances": [],
+                                "cantrips": [],
+                                "spells": [],
+                                "expanded_spells": [],
+                                "spellcasting": null,
+                                "ac_calculations": [],
+                                "ability_bonuses": [],
+                                "resources": [],
+                                "on_long_rest": [],
+                                "effects": [],
+                                "damage_riders": [],
+                                "condition_immunities": [],
+                                "advantages": [],
+                                "rules": [],
+                                "spell_damage": [],
+                                "actions": [],
+                                "toggles": [],
+                                "items": [],
+                                "gp": 0,
+                                "traits": [],
+                                "choices": [],
+                                "at_class_level": [],
+                                "at_level": []
+                            },
+                            "blocked_when": [],
+                            "ends_on": [],
+                            "no_spells": false,
+                            "extends_each_turn": false,
+                            "ends_at_turn_start": false,
+                            "rounds": 100
+                        }
+                    ],
                     "items": [],
                     "gp": 0,
                     "traits": [
@@ -42896,7 +43780,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "hunters_lore"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -43000,7 +43886,9 @@
                                         "damage_riders": [],
                                         "condition_immunities": [],
                                         "advantages": [],
-                                        "rules": [],
+                                        "rules": [
+                                            "horde_breaker"
+                                        ],
                                         "spell_damage": [],
                                         "actions": [],
                                         "toggles": [],
@@ -43105,7 +43993,9 @@
                                         "damage_riders": [],
                                         "condition_immunities": [],
                                         "advantages": [],
-                                        "rules": [],
+                                        "rules": [
+                                            "escape_the_horde"
+                                        ],
                                         "spell_damage": [],
                                         "actions": [],
                                         "toggles": [],
@@ -43143,7 +44033,9 @@
                                         "damage_riders": [],
                                         "condition_immunities": [],
                                         "advantages": [],
-                                        "rules": [],
+                                        "rules": [
+                                            "multiattack_defense"
+                                        ],
                                         "spell_damage": [],
                                         "actions": [],
                                         "toggles": [],
@@ -43205,7 +44097,37 @@
                     "advantages": [],
                     "rules": [],
                     "spell_damage": [],
-                    "actions": [],
+                    "actions": [
+                        {
+                            "id": "superior-hunters-prey",
+                            "name": "Superior Hunter's Prey",
+                            "economy": "free",
+                            "spreads_mark": true,
+                            "uses": null,
+                            "cost": 1,
+                            "pool": false,
+                            "target": "other",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        }
+                    ],
                     "toggles": [],
                     "items": [],
                     "gp": 0,
@@ -43241,7 +44163,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "superior_hunters_defense"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -43993,7 +44917,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -44003,8 +44928,124 @@
                     "advantages": [],
                     "rules": [],
                     "spell_damage": [],
-                    "actions": [],
-                    "toggles": [],
+                    "actions": [
+                        {
+                            "id": "dragon-wings",
+                            "name": "Dragon Wings",
+                            "economy": "bonus_action",
+                            "activates": "dragon-wings",
+                            "uses": null,
+                            "cost": 1,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        },
+                        {
+                            "id": "dragon-wings-again",
+                            "name": "Dragon Wings for 3 Sorcery Points",
+                            "economy": "bonus_action",
+                            "activates": "dragon-wings",
+                            "restores": {
+                                "resource": "dragon-wings",
+                                "up_to": 1
+                            },
+                            "uses": "sorcery-points",
+                            "cost": 3,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        }
+                    ],
+                    "toggles": [
+                        {
+                            "id": "dragon-wings",
+                            "name": "Dragon Wings",
+                            "uses": "dragon-wings",
+                            "grants": {
+                                "size": null,
+                                "skills": [],
+                                "tools": [],
+                                "languages": [],
+                                "saving_throws": [],
+                                "armor_training": [],
+                                "weapon_proficiencies": [],
+                                "feats": [],
+                                "resistances": [],
+                                "cantrips": [],
+                                "spells": [],
+                                "expanded_spells": [],
+                                "spellcasting": null,
+                                "ac_calculations": [],
+                                "ability_bonuses": [],
+                                "resources": [],
+                                "on_long_rest": [],
+                                "effects": [
+                                    {
+                                        "target": "speed.fly",
+                                        "op": "add",
+                                        "value": 60,
+                                        "min": null,
+                                        "when": null
+                                    }
+                                ],
+                                "damage_riders": [],
+                                "condition_immunities": [],
+                                "advantages": [],
+                                "rules": [],
+                                "spell_damage": [],
+                                "actions": [],
+                                "toggles": [],
+                                "items": [],
+                                "gp": 0,
+                                "traits": [],
+                                "choices": [],
+                                "at_class_level": [],
+                                "at_level": []
+                            },
+                            "blocked_when": [],
+                            "ends_on": [],
+                            "no_spells": false,
+                            "extends_each_turn": false,
+                            "ends_at_turn_start": false,
+                            "rounds": 600
+                        }
+                    ],
                     "items": [],
                     "gp": 0,
                     "traits": [
@@ -44033,13 +45074,37 @@
                     "spellcasting": null,
                     "ac_calculations": [],
                     "ability_bonuses": [],
-                    "resources": [],
+                    "resources": [
+                        {
+                            "id": "dragon-companion",
+                            "name": "Dragon Companion",
+                            "max": {
+                                "value": 1,
+                                "progression": null,
+                                "ability": null,
+                                "proficiency": false,
+                                "per_class_level": null,
+                                "min": 0
+                            },
+                            "recharge": "long",
+                            "short_rest_regain": null,
+                            "casts": {
+                                "spells": [
+                                    "summon-dragon"
+                                ],
+                                "max_level": 9
+                            },
+                            "long_rest_regain": null
+                        }
+                    ],
                     "on_long_rest": [],
                     "effects": [],
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "dragon_companion"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -44260,7 +45325,8 @@
                                 "min": 1
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -44860,7 +45926,8 @@
                                 "min": 0
                             },
                             "recharge": "long",
-                            "short_rest_regain": null
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
                         }
                     ],
                     "on_long_rest": [],
@@ -45388,13 +46455,31 @@
                     "spellcasting": null,
                     "ac_calculations": [],
                     "ability_bonuses": [],
-                    "resources": [],
+                    "resources": [
+                        {
+                            "id": "overchannel",
+                            "name": "Overchannel (uses since a Long Rest)",
+                            "max": {
+                                "value": 20,
+                                "progression": null,
+                                "ability": null,
+                                "proficiency": false,
+                                "per_class_level": null,
+                                "min": 0
+                            },
+                            "recharge": "long",
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
+                        }
+                    ],
                     "on_long_rest": [],
                     "effects": [],
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "overchannel"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],

@@ -7,9 +7,14 @@ import * as engine from '../../engine/dist/index.js';
 import { placeArea } from '../core/area.js';
 import { parseDice } from '../core/dice.js';
 import { key, spaceSquares } from '../core/grid.js';
-import { effectOf } from './effects.js';
-import { around, context, isDead, memberOf, viewOf } from './fight.js';
+import { effectOf, itemCasting } from './effects.js';
+import { around, context, engineCheck, isDead, memberOf, viewOf } from './fight.js';
+import { otherWeapons } from './hands.js';
+import { handWords } from './higher-options.js';
+import { canShine, holyWays, offerLayOnHands, offerSacredWeapon } from './holy.js';
+import { inventoryOf, quickly } from './item-options.js';
 import { feetBetween, spaceOf } from './movement.js';
+import { offerCompanion } from './nature.js';
 import { isHiddenFrom } from './senses.js';
 
 /** Making Death Saving Throws: at 0 Hit Points, not dead and not Stable. */
@@ -37,14 +42,16 @@ const average = (dice) => averageDice(dice) + parseDice(dice).modifier;
 function forceDoes(state, me, spell, zone) {
   const known = sheetOf(state, me)?.spells.find(({ id }) => id === spell.id);
   const { spellcasting } = viewOf(state, me.id);
-  const casting = spellcasting.find(({ source }) => source === known?.source) ?? spellcasting[0];
+  const [item, power] = spell.id.split('--');
+  const casting = spell.item_power ? itemCasting(state, me.id, around(state).catalog.magic_items[item].powers.find(({ id }) => id === power))
+    : spellcasting.find(({ source }) => source === known?.source) ?? spellcasting[0];
   const { damage, upcast, attack } = spell.mechanics;
   const above = zone.force.slot_level - spell.level;
   return doing({
     roll: 'attack', bonus: casting.attack_bonus, critical: 20, melee: attack === 'melee', range: zone.force.moves + 5,
     damage: {
       dice: damage.reduce((sum, { dice }) => sum + averageDice(dice), 0) + above * (upcast?.damage ?? []).reduce((sum, { dice }) => sum + averageDice(dice), 0),
-      flat: damage.some((part) => part.add_modifier) ? casting.modifier : 0,
+      flat: damage.reduce((sum, { bonus }) => sum + (bonus ?? 0), 0) + (damage.some((part) => part.add_modifier) ? casting.modifier : 0),
       types: damage.map(({ type }) => type),
     },
   });
@@ -53,15 +60,20 @@ function forceDoes(state, me, spell, zone) {
 /** Whether a spell only does its targets good, so that it's offered for one's own side alone. */
 export const isHelpful = (mechanics) =>
   Boolean(mechanics) && !mechanics.save && !mechanics.attack &&
-  Boolean(mechanics.heal || mechanics.lasts || mechanics.modifiers?.length || mechanics.removes || mechanics.weapon_bonus || mechanics.stabilizes || mechanics.grants || mechanics.revives);
+  Boolean(mechanics.heal || mechanics.lasts || mechanics.modifiers?.length || mechanics.removes || mechanics.weapon_bonus || mechanics.stabilizes || mechanics.grants || mechanics.revives || mechanics.forms
+    || mechanics.temp_hp || mechanics.lifts_curses || mechanics.cures || mechanics.rests || mechanics.restores_slot);
 
 /**
  * The ways to cast a spell on one target: the word of a Command, the weapon of Magic Weapon, the
- * condition Lesser Restoration ends. Most spells have just one, with nothing to choose.
- * @returns {{ name?: string, change: object }[]}
+ * condition Lesser Restoration ends. Most spells have just one, with nothing to choose. `choose` is
+ * what else there is.
+ * @returns {{ name?: string, change: object, choose?: object }[]}
  */
 export function castWays(state, mechanics, target) {
+  const holy = holyWays(state, mechanics, target);
+  if (holy) return holy;
   if (mechanics?.commands) return mechanics.commands.map((word) => ({ name: word, change: { word } }));
+  if (mechanics?.forms) return Object.keys(mechanics.forms).map((word) => ({ name: word, change: { word } }));
   if (mechanics?.removes) {
     const { conditions } = engine.encounterCombatant(state.encounter, target, context(state));
     return mechanics.removes.filter((id) => conditions.includes(id)).map((condition) => ({ name: conditionName(state, condition), change: { condition } }));
@@ -73,12 +85,12 @@ export function castWays(state, mechanics, target) {
   return [{ change: {} }];
 }
 
-/** The squares beside a target, or its own, where a spell's force can attack it, nearest first. */
-export function forcePoints(state, target, from) {
+/** The squares beside a target, or its own, where a spell's force so `wide` can attack it, nearest first. */
+export function forcePoints(state, target, from, wide = 1) {
   const space = spaceOf(state, target);
   const { x, y } = space.position;
   const points = [];
-  for (let dx = -1; dx <= space.size; dx++) for (let dy = -1; dy <= space.size; dy++) points.push({ x: x + dx, y: y + dy });
+  for (let dx = -wide; dx <= space.size; dx++) for (let dy = -wide; dy <= space.size; dy++) points.push({ x: x + dx, y: y + dy });
   const feet = (at) => Math.max(Math.abs(at.x - from.x), Math.abs(at.y - from.y));
   return points.sort((a, b) => feet(a) - feet(b));
 }
@@ -110,7 +122,20 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
   const types = feature.save?.damage?.types ?? [];
 
   // Offered at its own moment, as an attack's follow-up or after a roll.
-  if (feature.teleports || feature.modifies_roll || feature.after_damage_reduced) return;
+  if (feature.teleports || feature.modifies_roll || feature.after_damage_reduced || feature.spreads_mark) return;
+  if (feature.key === 'druid:wild-companion') {
+    offerCompanion(state, me, entry, add);
+    return;
+  }
+  if (feature.restores?.for_slot) {
+    // Wild Resurgence (page 43): a spell slot, of any level, for a use of Wild Shape.
+    for (const { level } of sheetOf(state, me).play.spell_slots) offer({ level }, { label: `${entry.label} (level ${level})` });
+    return;
+  }
+  if (feature.shelters) {
+    shelter(state, me, feature, offer);
+    return;
+  }
   if (feature.carries) {
     // "you can choose a willing creature within 5 feet of yourself that is Large or smaller" (page 51).
     offer({ target: undefined });
@@ -119,6 +144,15 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
     }
     return;
   }
+  if (feature.hallows) {
+    offerSacredWeapon(state, me, entry, offer);
+    return;
+  }
+  if (feature.slot_restores) {
+    offer({ slot_restores: undefined }, { label: `${feature.name}` });
+    return;
+  }
+  if (offerLayOnHands(state, me, feature, entry, { offer, canAimAt })) return;
   if (feature.shares) {
     shareOut(state, me, feature, offer);
     return;
@@ -136,11 +170,17 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
   }
   if (feature.many) {
     const wanted = feature.creature_types.map((type) => type.toLowerCase());
+    // An Emanation doesn't reach anyone behind Total Cover (page 177).
+    const covered = (x) => feature.emanates && engine.coverBetween(state.encounter, context(state), me, x).degree === 'total';
     const reached = enemies().filter((x) =>
+      !covered(x) &&
       feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) <= (feature.range ?? Infinity) &&
       (!wanted.length || wanted.includes(engine.creatureTypeOf(context(state), x).toLowerCase())));
-    const targets = reached.map(({ id }) => id);
-    if (targets.length) offer({ targets }, targets.length > 1 ? { choose: { targets, count: targets.length } } : {});
+    // Abjure Foes is for so many of them, and only those in sight: the nearest first.
+    const gap = (x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id));
+    const all = (feature.sees ? reached.filter((x) => engine.canSee(state.encounter, context(state), me, x)).sort((a, b) => gap(a) - gap(b)) : reached).map(({ id }) => id);
+    const targets = all.slice(0, feature.most ?? all.length);
+    if (targets.length) offer({ targets }, all.length > 1 ? { choose: { targets: all, count: Math.min(all.length, feature.most ?? all.length) } } : {});
     return;
   }
   if (feature.target === 'self') {
@@ -164,8 +204,7 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
  */
 export function featureRefusal(state, me, { feature }) {
   if (!feature?.endsWith?.(':martial-arts')) return null;
-  const { attacks } = viewOf(state, me.id);
-  const other = state.hands?.[me.id]?.held?.find((name) => attacks.some((line) => line.name === name && line.weapon && !line.monk_weapon));
+  const [other] = otherWeapons(state, me.id);
   return other ? `${me.name} holds a ${other}, which isn't a Monk weapon.` : null;
 }
 
@@ -194,6 +233,7 @@ export function attackChoices(state, me, { attack, granted }) {
     ...(granted && knows('open_hand_technique') && me.granted_attacks?.feature?.endsWith(':flurry-of-blows') ? { technique: ['addle', 'push', 'topple'] } : {}),
     ...(knows('tactical_master') && line.mastery ? { mastery: ['push', 'sap', 'slow'] } : {}),
     ...(knows('empowered_strikes') && attack === 'Unarmed Strike' ? { force_damage: [true, false] } : {}),
+    ...(canShine(state, me.id, attack) ? { radiant: [true, false] } : {}),
   };
   const usual = {
     ...(line.riders.some(({ id }) => id === 'frenzy') && unused('frenzy') ? { riders: [{ rider: 'frenzy' }] } : {}),
@@ -226,7 +266,9 @@ function shareOut(state, me, feature, offer) {
   const gap = (x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id));
   const hurt = sideOf(state, me, true)
     .map((x) => ({ x, view: viewOf(state, x.id) }))
-    .filter(({ x, view }) => view.hp < Math.floor(view.max_hp / 2) && gap(x) <= feature.range)
+    .filter(({ x, view }) => view.hp < Math.floor(view.max_hp / 2) && gap(x) <= feature.range &&
+      // Not behind Total Cover (page 179).
+      !engineCheck(state, { type: 'feature', id: me.id, feature: feature.key, shares: { [x.id]: 1 } }).length)
     .sort((a, b) => a.view.hp / a.view.max_hp - b.view.hp / b.view.max_hp);
   let left = feature.shares;
   const shares = {};
@@ -252,10 +294,14 @@ function burst(state, me, feature, name, offer) {
   const from = spaceOf(state, me.id);
   const spots = [];
   const tried = new Set();
+  // Someone just out of range can still be in the Sphere, so its middle comes as near as it can.
+  const near = (at, start) => Math.min(Math.max(at, start - range / 5), start + from.size - 0.5 + range / 5);
   for (const x of [...enemies, ...allies]) {
     const { position, size } = spaceOf(state, x.id);
-    for (const [dx, dy] of [[0, 0], [size, 0], [0, size], [size, size]]) {
-      const point = { x: position.x + dx, y: position.y + dy };
+    const beyond = feetBetween(state, from, spaceOf(state, x.id)) > range;
+    for (const [dx, dy] of [[0, 0], [size, 0], [0, size], [size, size], ...(beyond ? [[size / 2, size / 2]] : [])]) {
+      const wanted = { x: position.x + dx, y: position.y + dy };
+      const point = beyond ? { x: near(wanted.x, from.position.x), y: near(wanted.y, from.position.y) } : wanted;
       const at = { position: { x: Math.floor(point.x), y: Math.floor(point.y) }, size: 1 };
       if (tried.has(key(point.x, point.y)) || feetBetween(state, from, at) > range) continue;
       tried.add(key(point.x, point.y));
@@ -289,14 +335,46 @@ function burst(state, me, feature, name, offer) {
   }
 }
 
+/**
+ * Nature's Sanctuary (page 46): where the Cube covers the most of its user's side, and the Bonus
+ * Action that moves it along with them.
+ */
+function shelter(state, me, feature, offer, from = null) {
+  const area = { shape: 'cube', size: feature.shelters.size };
+  const allies = sideOf(state, me, true).filter((x) => !isDead(state, x));
+  const spots = allies.flatMap(({ position: { x, y } }) => [0, 1, 2].flatMap((dx) => [0, 1, 2].map((dy) => ({ x: x - dx, y: y - dy }))));
+  const covered = (point) => (point ? allies.filter(inside(state, area, point)) : []);
+  const now = covered(from).length;
+  const tried = new Set();
+  for (const point of spots.toSorted((a, b) => covered(b).length - covered(a).length)) {
+    if (tried.has(key(point.x, point.y)) || (from && covered(point).length <= now)) continue;
+    tried.add(key(point.x, point.y));
+    const parts = covered(point).map(({ id }) => ({ target: id, does: doing({ shelters: true }) }));
+    if (offer({ area: { point } }, { choose: { area: { ...area, range: feature.range } }, does: doing({ shelters: true, limited: !from, parts }) })) return;
+  }
+}
+
+/** The Circle of the Land's spells that Natural Recovery casts without a slot (page 46). */
+export function recoverable(state, me, spells) {
+  const sheet = sheetOf(state, me);
+  if (!sheet?.recovery_spells.length || !sheet.play.uses.some(({ key: name, spent, max }) => name === 'druid:natural-recovery-spell' && spent < max)) return [];
+  return spells.filter(({ action }) => sheet.recovery_spells.includes(action.spell) && around(state).catalog.spells[action.spell].level > 0)
+    .map((entry) => {
+      const { slot_level: slot, pact, ...action } = entry.action;
+      return { ...entry, label: `${around(state).catalog.spells[action.spell].name} (Natural Recovery)`, slot_levels: [], action: { ...action, recovery: true } };
+    });
+}
+
 /** Moving a lasting area onto an enemy (Moonbeam), where it catches none of one's own side. */
-function moveAreas(state, me, add) {
+function moveAreas(state, me, { add, canPay }) {
   const { encounter } = state;
   const { catalog } = around(state);
   for (const zone of encounter.zones.filter(({ by, point }) => by === me.id && point)) {
-    const feet = catalog.spells[zone.spell]?.mechanics?.zone?.moves;
-    if (!feet) continue;
-    const already = inside(state, zone.area, zone.point);
+    const { moves: feet, quick } = catalog.spells[zone.spell]?.mechanics?.zone ?? {};
+    if (!feet || !canPay[quick ? 'bonus_action' : 'action']) continue;
+    // What burns around a sphere is measured from the sphere's own space.
+    const reaches = (at) => (zone.area.shape === 'emanation' ? withinFeet(state, zone.area, at) : inside(state, zone.area, at));
+    const already = reaches(zone.point);
     const { save } = zone;
     const damage = {
       dice: zone.damage.reduce((sum, { dice }) => sum + (dice ? averageDice(dice) : 0), 0),
@@ -306,13 +384,55 @@ function moveAreas(state, me, add) {
     const does = doing({ roll: 'save', ability: save.ability, dc: save.dc, half: save.on_success === 'half', damage });
     for (const x of others(state, me, { ally: false }).filter((y) => !already(y))) {
       const { position, size } = spaceOf(state, x.id);
-      const point = { x: position.x + size / 2, y: position.y + size / 2 };
-      const isIn = inside(state, zone.area, point);
-      if (sideOf(state, me, true).some(isIn)) continue;
+      // A Flaming Sphere rolls into its space, or as far that way as it gets.
+      const point = zone.ram || zone.bites ? towards(zone.point, position, feet / 5) : { x: position.x + size / 2, y: position.y + size / 2 };
+      const isIn = zone.ram ? (y) => inSpace(state, y, point) : reaches(point);
+      if (!zone.bites && sideOf(state, me, true).some(reaches(point))) continue;
+      if (zone.bites && !isIn(x)) continue;
       const parts = others(state, me, { ally: false }).filter((y) => isIn(y) && !already(y)).map(({ id }) => ({ target: id, does }));
       add({
-        kind: 'spell', cost: 'action', label: `Move ${zone.label} to ${x.name}`, target: x.id, does: { ...does, parts },
+        kind: 'spell', cost: quick ? 'bonus_action' : 'action', label: `Move ${zone.label} to ${x.name}`, target: x.id, does: { ...does, parts },
         choose: { area: { point: true } }, action: { type: 'move_zone', id: me.id, zone: zone.id, point },
+      });
+    }
+  }
+}
+
+/** Who stands within so many feet of a thing that fills one square. */
+function withinFeet(state, { size }, at) {
+  return (x) => feetBetween(state, { position: at, size: 1, altitude: 0 }, spaceOf(state, x.id)) <= size;
+}
+const inSpace = (state, { id }, at) => spaceSquares(spaceOf(state, id)).some(({ x, y }) => x === at.x && y === at.y);
+
+/** The square on the way from one to another, no further than so many. */
+function towards(from, to, most) {
+  const far = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y));
+  const part = far > most ? most / far : 1;
+  return { x: from.x + Math.trunc((to.x - from.x) * part), y: from.y + Math.trunc((to.y - from.y) * part) };
+}
+
+/** Gust of Wind can blow another way, and a Silent Image can be somewhere else, on a later turn. */
+function turnAreas(state, me, { add, canPay }) {
+  const { spells } = around(state).catalog;
+  const enemies = others(state, me, { ally: false });
+  for (const zone of state.encounter.zones.filter(({ by }) => by === me.id)) {
+    const way = spells[zone.spell]?.mechanics?.zone;
+    if (zone.toward && canPay.bonus_action) {
+      for (const x of enemies) {
+        const point = { ...x.position };
+        const { squares } = placeArea(around(state).map, zone.area, spaceOf(state, me.id), { toward: point });
+        const isIn = (y) => spaceSquares(spaceOf(state, y.id)).some((at) => squares.has(key(at.x, at.y)));
+        if (sideOf(state, me, true).some((y) => y.id !== me.id && isIn(y))) continue;
+        add({
+          kind: 'spell', cost: 'bonus_action', label: `Turn ${zone.label} to ${x.name}`, target: x.id,
+          choose: { area: { point: true } }, action: { type: 'move_zone', id: me.id, zone: zone.id, point },
+        });
+      }
+    }
+    if (way?.anywhere && canPay.action) {
+      add({
+        kind: 'spell', cost: 'action', label: `Move ${zone.label}`, choose: { area: { point: true } },
+        action: { type: 'move_zone', id: me.id, zone: zone.id, point: { ...me.position } },
       });
     }
   }
@@ -321,9 +441,9 @@ function moveAreas(state, me, add) {
 /** The brews a creature carries that are thrown, such as Sleep Dust, each as an action without its place. */
 export function brewsToThrow(state, me) {
   const { magic_items: brews } = around(state).catalog;
-  const carried = sheetOf(state, me)?.play.inventory.map(({ item }) => item) ?? [];
-  return [...new Set(carried)].filter((item) => brews[item]?.throws)
-    .map((item) => ({ cost: 'action', label: `Throw a ${brews[item].name}`, action: { type: 'use_item', id: me.id, item } }));
+  const carried = inventoryOf(state, me.id).map(({ item }) => item);
+  return quickly(state, me.id, [...new Set(carried)].filter((item) => brews[item]?.throws)
+    .map((item) => ({ cost: 'action', label: `Throw a ${brews[item].name}`, action: { type: 'use_item', id: me.id, item } })));
 }
 
 /** Items to drink, eat or use, sleepers to wake, holds to break, and lasting spells to use again. */
@@ -335,9 +455,9 @@ export function addMore(state, me, { add, canPay }) {
 
   // A potion or a Goodberry takes a Bonus Action (page 99), a Healer's Kit the Utilize
   // action (page 97).
-  const items = sheetOf(state, me)?.play.inventory ?? [];
+  const items = inventoryOf(state, me.id);
   const usable = (kind) => [...new Set(items.filter(({ item }) => kind(item)).map(({ item }) => item))];
-  for (const { action, cost, label } of canPay.action ? brewsToThrow(state, me) : []) {
+  for (const { action, cost, label } of brewsToThrow(state, me).filter((brew) => canPay[brew.cost])) {
     const { mechanics, range } = catalog.spells[catalog.magic_items[action.item].throws.spell];
     const does = effectOf(state, action);
     const choose = { area: { ...mechanics.area, range: parseInt(range, 10) } };
@@ -357,7 +477,8 @@ export function addMore(state, me, { add, canPay }) {
     }
     for (const item of usable((id) => catalog.gear[id]?.restores)) use(item, 'bonus_action', `Eat a ${nameOf(item)}`, me.id, { heal: catalog.gear[item].restores, range: 0, limited: true });
   }
-  // Fast Hands: the Utilize action as a Bonus Action (Thief, page 63).
+  // Fast Hands: the Utilize action as a Bonus Action (Thief, page 64). Magic items and brews are
+  // offered so where they are listed.
   if (canPay.bonus_action && viewOf(state, me.id).rules.includes('fast_hands')) {
     for (const item of usable((id) => catalog.gear[id]?.stabilizes)) {
       for (const x of allies) {
@@ -368,9 +489,8 @@ export function addMore(state, me, { add, canPay }) {
       }
     }
   }
-  if (canPay.action) {
-    moveAreas(state, me, add);
-  }
+  moveAreas(state, me, { add, canPay });
+  turnAreas(state, me, { add, canPay });
   if (canPay.utilize) {
     for (const item of usable((id) => catalog.gear[id]?.stabilizes)) {
       for (const x of allies) use(item, 'action', `Use a ${nameOf(item)} on ${x.name}`, x.id, { heal: 0, stabilizes: true, range: 5, limited: true });
@@ -407,14 +527,31 @@ export function addMore(state, me, { add, canPay }) {
   }
 
   if (!canPay.bonus_action) return;
+  for (const zone of encounter.zones.filter(({ by, shelters }) => by === me.id && shelters)) {
+    shelter(state, me, { shelters: { size: zone.area.size }, range: zone.shelters.range }, ({ area: { point } }, more) =>
+      add({ kind: 'feature', cost: 'bonus_action', label: `Move ${zone.label}`, ...more, action: { type: 'move_zone', id: me.id, zone: zone.id, point } }), zone.point);
+  }
   for (const { label } of encounter.marks.filter(({ kind, by }) => kind === 'quarry' && by === me.id)) {
     const spell = Object.values(catalog.spells).find(({ name }) => name === label);
+    if (spell?.item_power) continue; // An Oathbow's sworn enemy stays the same.
     for (const x of enemies) {
       add({ kind: 'spell', cost: 'bonus_action', label: `Move ${label} to ${x.name}`, target: x.id, ...(spell?.mechanics?.mark ? { does: doing({ mark: averageDice(spell.mechanics.mark.dice), range: 90 }) } : {}), action: { type: 'move_mark', id: me.id, target: x.id, ...(spell ? { spell: label } : {}) } });
     }
   }
   for (const zone of encounter.zones.filter(({ by, force, point }) => by === me.id && force && point)) {
-    const does = forceDoes(state, me, catalog.spells[zone.spell], zone);
+    const spell = catalog.spells[zone.spell];
+    if (spell.mechanics.acts) {
+      for (const x of enemies) {
+        for (const { word, name, does } of handWords(state, me, zone, spell, x.id)) {
+          const spots = [zone.point, ...forcePoints(state, x.id, zone.point, zone.space)];
+          // It crushes from where it is.
+          (word === 'crush' ? spots.slice(0, 1) : spots).some((point) =>
+            add({ kind: 'spell', cost: 'bonus_action', label: `${zone.label} (${name}) at ${x.name}`, target: x.id, does, choose: { area: { point: true } }, action: { type: 'strike', id: me.id, zone: zone.id, target: x.id, point, ...(word ? { word } : {}) } }));
+        }
+      }
+      continue;
+    }
+    const does = forceDoes(state, me, spell, zone);
     for (const x of enemies) {
       const from = zone.point;
       // It stays where it is if it can.

@@ -1,6 +1,6 @@
 # Arbanis Combat Simulator
 
-Runs Dungeons & Dragons fights on a grid under the 2024 rules (SRD 5.2.1). It plays saved fights and whole days hundreds of times, keeps every roll, and answers questions about what happened. It is being built in pieces, and looking ahead before choosing (P12) isn't in it yet.
+Runs Dungeons & Dragons fights on a grid under the 2024 rules (SRD 5.2.1). It plays saved fights and whole days hundreds of times, keeps every roll, and answers questions about what happened. It is being built in pieces.
 
 ## Install
 
@@ -40,6 +40,8 @@ Each command first says one sentence that can be read aloud, then the details. A
 | `sim run the-crowd --fights 1000 --seed 7` | Plays a fight many times: 100 times with seed 1 unless told otherwise |
 | `sim day the-long-day --fights 1000` | Plays a day, with its Short Rests |
 | `sim replay latest --fight 12` | The readable log of one fight or day |
+| `sim page latest --out replay.html` | One file that shows fights on the map, step by step, in any browser |
+| `sim marks marks.txt` | Saves the turns marked on that page as tests |
 | `sim ask latest` | The result again, and what can be asked about it with `--about` |
 | `sim ask latest --about damage --who halvard` | One question, here for one creature |
 | `sim ask latest --count second-wind --where changed-result` | Counts the uses of an ability, or events of a kind such as `attack` |
@@ -64,7 +66,16 @@ Results are saved in `results`, which isn't part of the repository. Each has `su
 
 The saved fights have Ailsa with 2 Healing Draughts and 1 Smoke Pot. The long day without Draughts is `sim day the-long-day --set ailsa-kit.carry.healing-draught=0 --set ailsa-kit.carry.sleep-dust=1 --set ailsa-kit.carry.vigor-broth=1`.
 
-`node bin/sim.js coverage` lists every spell and class feature of the SRD with one mark: works, simplified, no combat use or missing. Add `--json` for the same as data.
+## Watching fights and marking turns
+
+`sim page <result>` puts four fights of a result on one page: a typical one, a close one, a loss and one where Ailsa mattered most (`--who` names someone else). It says when the result has no such fight. Name fights yourself with `--fight 12`, or after the result: `sim page the-crowd-100-seed-1:typical two-blades-100-seed-1:4,17`. The page needs no internet and no other file. The buttons or the arrow keys go through it, and with Shift a whole turn at a time.
+
+- The map is worked out from the log alone (`web/frames.js`), and `test/run/page.rules.js` compares it with the real fight after every choice. A map's picture is drawn under the grid.
+- "Why" gives the tactics' own reasons from the log's `decision` events, with the next two best.
+- "Mark this turn" keeps a mark in that browser. "Copy my marks" gives them as text. Save that text in a file and run `sim marks <file>` with the same version of the code: it plays the fight again, checks that it goes the same way, and saves each marked moment in `test/ai/marks`.
+- Then write in each new file's `expect` how a test can tell that the turn goes right. `test/ai/marks.rules.js` lists the words it may use, plays every marked turn again, and fails while an `expect` is missing.
+
+`node bin/sim.js coverage` lists every spell, class feature, magic item and ability of a monster in the SRD with one mark: works, simplified, no combat use or missing. What is missing from a monster names the piece of the Build Plan it waits for. Add `--json` for the same as data.
 
 ## Any party against any enemies
 
@@ -75,7 +86,7 @@ node bin/sim.js fight "four level 5 characters against two trolls"
 This makes the whole fight, says what it chose, saves it in `setups` and plays it 100 times. `--map stone-yard` picks a map, `--name "Troll bridge"` a name, `--fights 0` only saves it, and `--fights`, `--seed` and `--tactics` work as for `run`.
 
 - **Who**: classes with a level (`a level 5 dwarf life cleric`), characters with a sheet (`Halvard`, `the party`) and any creature (`six goblins and a goblin boss`), on either side. `four characters` are a Fighter, a Cleric, a Wizard and a Rogue. A level goes on to those named after it
-- **With what**: `a wizard with fireball and web`, `a fighter with a plus one longsword and two potions of healing`
+- **With what**: `a wizard with fireball and web`, `a fighter with a plus one longsword and two potions of healing`. Magic items can be given to anyone: `an ogre with a flame tongue`, `halvard with a potion of fire resistance`. In a saved fight `carry` holds them, with the kind or the weapon after a colon: `potion-of-resistance:fire`, `flame-tongue:greatsword`. A creature attunes to 3 at most, as characters do
 - **Where**: `... on the forest road`. Without a map it is the Open Field
 
 Something it can't place is an error that names the word. It never guesses in silence.
@@ -95,20 +106,23 @@ What the computer fills in, in `src/run`:
 | `heroes.js` | Ability scores, background and feats as the SRD advises (pages 19 to 21), and spells that work before ones that don't. From level 5, armor and Potions of Healing for the money on SRD page 24. No magic items unless asked for |
 | `places.js` | The sides face each other, front line first, those who fight from a distance behind |
 | `quick.js` | Tactics: `front-line`, `archer`, `careful-caster` or `careful-healer` by class, and one of the ready profiles for each kind of creature |
-| `unfinished.js` | What doesn't work yet: for characters from the coverage list, for creatures every ability that is only text in the stat block |
+| `unfinished.js` | What doesn't work yet, from the coverage lists. For a creature that isn't in the SRD, every ability that is only text in its stat block |
 
-Every result of such a fight says that it is provisional until the replays are approved (P13). When someone in it has an ability that doesn't work yet, it says that it isn't accurate yet and names the ability. An ability of a creature that works only in part can be missed, so results also name the creatures whose numbers haven't been compared with the SRD (P29).
+Every result of such a fight says that it is provisional until the replays are approved (P13). When someone in it has an ability that doesn't work yet, it says that it isn't accurate yet and names the ability. Results also name the creatures that aren't in the SRD, because their numbers can't be compared with it.
 
 The saved file holds each character's full build under `characters`, so the fight stays the same when the way characters are made changes. In a cloud session, commit new files in `setups` and `profiles`, or they are lost with the session.
 
 ## Content
 
-- `content/srd` holds corrections to the engine's SRD data, as a list of changes in `patches.json`. The SRD creatures and spells themselves are in the engine.
-- `content/srd/coverage.json` is the coverage list, one line per spell or feature. Each "works" and "simplified" names the tests that prove it, by file and exact name, so `sim coverage` fails when such a test is renamed or skipped. After building a spell or feature, write its test and change its mark. `src/run/coverage.js` explains every field.
+- `content/srd` holds corrections to the engine's SRD data, as a list of changes in `patches.json`, and what the magic items do in `magic-items.json`, each with its page. Wands, staffs, rods and scrolls come with P46. The SRD creatures and spells themselves are in the engine.
+- `content/srd/coverage.json` is the coverage list, one line per spell, feature or magic item. Each "works" and "simplified" names the tests that prove it, by file and exact name, so `sim coverage` fails when such a test is renamed or skipped. After building a spell or feature, write its test and change its mark. `src/run/coverage.js` explains every field.
+- `content/srd/coverage-monsters.json` is the same for every trait, action, Bonus Action, Reaction and Legendary Action of the 330 SRD monsters, such as `troll:traits:regeneration`. Its proofs in `test/rules/monsters.rules.js` fight with every monster that names them, so a changed mark is tested at once.
+- All 330 SRD stat blocks are compared with the PDF, word for word and number for number, by `test/content/monsters.content.js`. The PDF's text is in `test/content/srd-monsters.txt`. `sim check` compares the numbers a fight uses with that text, for our own creatures too: attack bonus, reach, range, damage, saves, areas and the number of attacks in a Multiattack.
 - `content/arbanis` is Allen's material, in the engine's formats ([engine/docs/CONTENT.md](engine/docs/CONTENT.md)), written as JSON with one file per entry: `monsters/goblin.json`, `spells/...`, `characters/...`. The file has the same name as the `id` inside it.
 - `content/arbanis/characters` has Karzith, Thalion, Halvard and Ailsa (`ailsa-kit`) as builds: the choices made at each level. The engine works out every number from those, and `test/rules/party.rules.js` and `test/rules/witch.rules.js` compare them with the character sheets. `comparison-cleric`, `comparison-druid` and `comparison-wizard` are the three who take the witch's seat for comparison, and `test/rules/comparison.rules.js` checks their numbers, features and spells.
 - The witch is in `classes/witch.json` and `subclasses/seer.json`, from the build kit rules V4, up to level 3. Her familiar Crann is in `summons/crann.json`, and her brews are in `magic-items`. In a setup, `carry` gives a member its bottles, and `"familiar": { "at": "D8", "profile": "crann" }` says where Crann starts and how he fights. Both parts can be left out.
 - A map's `squares` can have `water`, a list of squares deep enough to swim in. Moving through them costs 1 extra foot for each foot, except with a Swim Speed. No map has any yet.
+- A map's `squares` can also have `trees`, a list of the squares with living trees, and `plants`, a list of the squares where plants grow, or `"all"`. They change nothing by themselves. Tree Stride, Plant Growth and Speak with Plants go by them. The Forest Road, the Light Woodland and the Open Field have them.
 - `content/maps`, `setups` and `profiles` hold maps, saved fights and tactics profiles, in the Build Plan's formats. `src/run/formats.js` has the exact rules.
 - The version in each `pack.json` is the rules version of everything in that folder. Raise it whenever a number or a wording changes.
 
@@ -144,7 +158,11 @@ The same file offers jumps and dragging. An option with `jumps: true` is a leap,
 
 `src/rules/spell-options.js` offers the spells that need more than a target: a place for Misty Step, someone to lift or carry, a spell for Dispel Magic to end, and where a wall goes. It also offers moving what is already lifted, and breaking a wall. Counterspell is asked as a Reaction, like Shield. The tactics don't cast Wall of Force, Wall of Stone or Goodberry by themselves.
 
-`src/rules/familiars.js` puts a witch's familiar on the map before the fight starts.
+`src/rules/arcane-options.js` does the same for spells of the Wizard and Sorcerer: a weapon for True Strike, a place for an image or a Flaming Sphere, the breath of Dragon's Breath, the blade of Flame Blade, a Study action to see through an image, and touch spells that a familiar delivers. The tactics don't cast Darkness, Darkvision, Spider Climb or Jump by themselves.
+
+`src/rules/higher-options.js` offers the Wizard's and Sorcerer's spells of levels 3 to 5 that need more than a target: where a spirit, a hound or an Arcane Hand appears, what the hand does, whom a Resilient Sphere closes around, and where Passwall opens. `src/rules/metamagic.js` says which Metamagic a spell can have, and `src/handlers/lost-control.js` plays the turns of whoever Fear or Confusion has hold of. Someone dominated is on its master's side until the spell ends. Phantom Steed is cast before the fight, by a profile rule with `before-fight`. The tactics don't cast Passwall or Gaseous Form by themselves.
+
+`src/rules/familiars.js` puts a familiar on the map before the fight starts: a witch's, or that of a character who knows Find Familiar. For the second, a setup says `"familiar": { "form": "owl", "type": "fey", "at": "D8" }`.
 
 `src/handlers` holds the few rules that data can't describe. `knotted-cord.js` is the witch's charm. `command.js` carries out the word of a Command at the start of the target's turn, and `critical-move.js` offers the Champion's move after a Critical Hit. The Barbarian, Fighter, Monk and Rogue have `free-moves.js` (moves that come with something else, such as Tactical Shift), `retaliation.js`, `monk.js` (Deflect Attacks' redirect and Self-Restoration) and `initiative.js` (what comes back when Initiative is rolled). A creature that dropped its weapons picks them up again as `src/rules/hands.js` says.
 
@@ -154,15 +172,21 @@ The same file offers jumps and dragging. An option with `jumps: true` is a leap,
 
 `decide(state, content.profiles, 'fast')` in `src/ai/decide.js` chooses an option for whoever has to decide, on their turn or for a Reaction. It uses only what `observe` gives, so it never knows an enemy's true AC or Hit Points: it judges by looks and by what has happened so far. The option has `thinking`: its score, why it was chosen, and the next best two. The log keeps that as a `decision` event.
 
-Everything is scored in one unit, the harm a creature would still do in the fight (`src/ai/score.js`). Hitting, healing, holding someone still and staying out of danger can then be compared. Only the few best places to stand are looked at closely.
+Everything is scored in one unit, the harm a creature would still do in the fight (`src/ai/score.js`). Hitting, healing, holding someone still and staying out of danger can then be compared. Only the few best places to stand are looked at closely, and more of them when walls spoil those.
 
 There are two kinds. The **fast** tactics take the whole turn with the best score. The **full** ones take up to eight of the best whole turns and play each of them forward for two rounds, 40 times, on a small board of their own (`src/ai/ahead.js`). That board holds only what the side has seen, and has its own dice, so the fight's dice never change. It is simpler than the real rules: walls, cover and Opportunity Attacks count when the turns are first scored, and not on the board. Reactions such as Hagstone are weighed the same way (`src/ai/react.js`).
+
+`src/ai/arcane.js` has what the Sorcerer and the Wizard do to their spells: which Metamagic goes with one, whom Sculpt Spells spares, when to overchannel, and when Innate Sorcery and Dragon Wings are worth a Bonus Action. `test/ai/higher-spells.rules.js` has their test positions.
+
+`src/ai/holy.js` has what the Cleric and the Paladin do besides their attacks and spells: Holy Nimbus, a steed's own action, where an Aura of Protection does the most good, and whom to attack instead of someone in Sanctuary. `test/ai/holy.rules.js` has their test positions.
+
+An area of effect is placed where it catches the most enemies and spares friends, also those at 0 Hit Points. Giving up Concentration costs what it still keeps up, such as the turns of whoever Hold Person holds. Parry and Uncanny Dodge are kept when someone worse is about to attack.
 
 `src/ai/martial.js` has what the Barbarian, Fighter, Monk and Rogue do: when to rage, attack recklessly or aim, and which Cunning Strike, Brutal Strike or mastery property goes with an attack. `test/ai/martial.rules.js` has their test positions.
 
 `test/ai/positions.js` has positions with one best move, and `test/ai/planning.rules.js` lists the ones that are missed.
 
-A profile's rules can also cast a spell that lasts for hours, such as Mage Armor, with `"if": "before-fight"`. `createFight` casts it before Initiative and takes the slot.
+A profile's rules can also cast a spell that lasts for hours, such as Mage Armor, with `"if": "before-fight"`. `createFight` casts it before Initiative and takes the slot. The same goes for Find Steed, Animate Dead, Glyph of Warding and Magic Circle, which are only cast before a fight. A Paladin of level 5 or higher has Find Steed once a day without a slot. Prayer of Healing is cast between the fights of a day (`src/rules/rest.js`).
 
 A profile says how a creature likes to fight. Name one in a setup for a side or for one member. These are ready in `profiles`:
 

@@ -1,0 +1,1957 @@
+{
+  "adamantine-armor": { "page": 209, "grants": { "rules": [ "no_criticals" ] } },
+  "ammunition-of-slaying": {
+    "page": 209,
+    "variants": [
+      { "id": "aberration", "name": "Aberration" },
+      { "id": "beast", "name": "Beast" },
+      { "id": "celestial", "name": "Celestial" },
+      { "id": "construct", "name": "Construct" },
+      { "id": "dragon", "name": "Dragon" },
+      { "id": "elemental", "name": "Elemental" },
+      { "id": "humanoid", "name": "Humanoid" },
+      { "id": "fey", "name": "Fey" },
+      { "id": "fiend", "name": "Fiend" },
+      { "id": "giant", "name": "Giant" },
+      { "id": "monstrosity", "name": "Monstrosity" },
+      { "id": "ooze", "name": "Ooze" },
+      { "id": "plant", "name": "Plant" },
+      { "id": "undead", "name": "Undead" }
+    ],
+    "on_hit": [
+      {
+        "name": "Slaying",
+        "versus": [ "$variant" ],
+        "save": { "ability": "con", "dc": 17, "damage": { "dice": "6d10", "type": "force", "half": true } }
+      }
+    ]
+  },
+  "animated-shield": {
+    "page": 209,
+    "grants": { "toggles": [ { "id": "animate", "name": "Animate", "grants": {}, "rounds": 10, "ends_on": [ "incapacitated" ] } ] },
+    "powers": [ { "id": "animate", "name": "Animate", "toggles": "animate", "economy": "bonus_action" } ]
+  },
+  "armor-of-invulnerability": {
+    "page": 210,
+    "powers": [
+      {
+        "id": "shell",
+        "name": "Metal Shell",
+        "uses": 1,
+        "does": {
+          "range": "Self",
+          "duration": "10 minutes",
+          "mechanics": { "targets": 1, "modifiers": [ { "immunities": [ "bludgeoning", "piercing", "slashing" ] } ] }
+        }
+      }
+    ]
+  },
+  "armor-of-vulnerability": {
+    "page": 211,
+    "cursed": true,
+    "variants": [
+      { "id": "bludgeoning", "name": "Bludgeoning", "grants": { "resistances": [ "bludgeoning" ], "vulnerabilities": [ "piercing", "slashing" ] } },
+      { "id": "piercing", "name": "Piercing", "grants": { "resistances": [ "piercing" ], "vulnerabilities": [ "bludgeoning", "slashing" ] } },
+      { "id": "slashing", "name": "Slashing", "grants": { "resistances": [ "slashing" ], "vulnerabilities": [ "bludgeoning", "piercing" ] } }
+    ]
+  },
+  "arrow-catching-shield": { "page": 211, "grants": { "effects": [ { "target": "ac.ranged", "value": 2 } ] } },
+  "bag-of-beans": {
+    "page": 211,
+    "powers": [
+      {
+        "id": "dump",
+        "name": "Dump the beans",
+        "economy": "utilize",
+        "dc": 15,
+        "uses_up": true,
+        "does": {
+          "range": "5 feet",
+          "duration": "Instantaneous",
+          "mechanics": {
+            "save": { "ability": "dex", "on_success": "half" },
+            "damage": [ { "dice": "5d4", "type": "force" } ],
+            "area": { "shape": "sphere", "size": 10 }
+          }
+        }
+      }
+    ]
+  },
+  "bag-of-tricks": {
+    "page": 212,
+    "variants": [ { "id": "gray", "name": "Gray" }, { "id": "rust", "name": "Rust" }, { "id": "tan", "name": "Tan" } ],
+    "powers": [
+      {
+        "id": "pull-gray",
+        "name": "Pull out a creature",
+        "uses": 3,
+        "variants": [ "gray" ],
+        "does": {
+          "range": "20 feet",
+          "duration": "24 hours",
+          "mechanics": {
+            "summon": {
+              "forms": [
+                { "id": "weasel", "name": "Weasel", "monster": "weasel" },
+                { "id": "giant-rat", "name": "Giant Rat", "monster": "giant-rat" },
+                { "id": "badger", "name": "Badger", "monster": "badger" },
+                { "id": "boar", "name": "Boar", "monster": "boar" },
+                { "id": "panther", "name": "Panther", "monster": "panther" },
+                { "id": "giant-badger", "name": "Giant Badger", "monster": "giant-badger" },
+                { "id": "dire-wolf", "name": "Dire Wolf", "monster": "dire-wolf" },
+                { "id": "giant-elk", "name": "Giant Elk", "monster": "giant-elk" }
+              ],
+              "random": true,
+              "ends": [ "zero_hp" ]
+            }
+          }
+        }
+      },
+      {
+        "id": "pull-rust",
+        "name": "Pull out a creature",
+        "uses": 3,
+        "variants": [ "rust" ],
+        "does": {
+          "range": "20 feet",
+          "duration": "24 hours",
+          "mechanics": {
+            "summon": {
+              "forms": [
+                { "id": "rat", "name": "Rat", "monster": "rat" },
+                { "id": "owl", "name": "Owl", "monster": "owl" },
+                { "id": "mastiff", "name": "Mastiff", "monster": "mastiff" },
+                { "id": "goat", "name": "Goat", "monster": "goat" },
+                { "id": "giant-goat", "name": "Giant Goat", "monster": "giant-goat" },
+                { "id": "giant-boar", "name": "Giant Boar", "monster": "giant-boar" },
+                { "id": "lion", "name": "Lion", "monster": "lion" },
+                { "id": "brown-bear", "name": "Brown Bear", "monster": "brown-bear" }
+              ],
+              "random": true,
+              "ends": [ "zero_hp" ]
+            }
+          }
+        }
+      },
+      {
+        "id": "pull-tan",
+        "name": "Pull out a creature",
+        "uses": 3,
+        "variants": [ "tan" ],
+        "does": {
+          "range": "20 feet",
+          "duration": "24 hours",
+          "mechanics": {
+            "summon": {
+              "forms": [
+                { "id": "jackal", "name": "Jackal", "monster": "jackal" },
+                { "id": "ape", "name": "Ape", "monster": "ape" },
+                { "id": "baboon", "name": "Baboon", "monster": "baboon" },
+                { "id": "axe-beak", "name": "Axe Beak", "monster": "axe-beak" },
+                { "id": "black-bear", "name": "Black Bear", "monster": "black-bear" },
+                { "id": "giant-weasel", "name": "Giant Weasel", "monster": "giant-weasel" },
+                { "id": "giant-hyena", "name": "Giant Hyena", "monster": "giant-hyena" },
+                { "id": "tiger", "name": "Tiger", "monster": "tiger" }
+              ],
+              "random": true,
+              "ends": [ "zero_hp" ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  "bead-of-force": {
+    "page": 212,
+    "powers": [
+      {
+        "id": "throw",
+        "name": "Throw",
+        "dc": 15,
+        "uses_up": true,
+        "does": {
+          "range": "60 feet",
+          "duration": "Instantaneous",
+          "mechanics": { "save": { "ability": "dex" }, "damage": [ { "dice": "5d4", "type": "force" } ], "area": { "shape": "sphere", "size": 10 } }
+        }
+      }
+    ]
+  },
+  "belt-of-dwarvenkind": {
+    "page": 213,
+    "grants": {
+      "effects": [ { "target": "score.con", "value": 2, "cap": 20 }, { "target": "darkvision", "op": "max", "value": 60 } ],
+      "resistances": [ "poison" ],
+      "advantages": [ "save_against.poisoned" ]
+    }
+  },
+  "boots-of-elvenkind": { "page": 213, "grants": { "advantages": [ "check.stealth" ] } },
+  "boots-of-levitation": {
+    "page": 213,
+    "powers": [
+      {
+        "id": "levitate",
+        "name": "Levitate",
+        "does": {
+          "range": "Self",
+          "duration": "Concentration, up to 10 minutes",
+          "concentration": true,
+          "level": 2,
+          "mechanics": { "targets": 1, "levitates": 20, "modifiers": [ { "aloft": true } ] }
+        }
+      }
+    ]
+  },
+  "boots-of-speed": {
+    "page": 214,
+    "grants": { "toggles": [ { "id": "heels", "name": "Quick heels", "grants": { "rules": [ "quick_heels" ] }, "rounds": 100 } ] },
+    "powers": [ { "id": "heels", "name": "Click the heels", "toggles": "heels", "economy": "bonus_action", "uses": 1 } ]
+  },
+  "bowl-of-commanding-water-elementals": {
+    "page": 214,
+    "powers": [
+      {
+        "id": "summon",
+        "name": "Summon the elemental",
+        "uses": 1,
+        "does": {
+          "range": "10 feet",
+          "duration": "1 hour",
+          "mechanics": {
+            "summon": { "forms": [ { "id": "water-elemental", "name": "Water Elemental", "monster": "water-elemental" } ], "ends": [ "zero_hp", "spell" ] }
+          }
+        }
+      }
+    ]
+  },
+  "bracers-of-archery": {
+    "page": 214,
+    "grants": {
+      "weapon_proficiencies": [ "longbow", "shortbow" ],
+      "damage_riders": [
+        {
+          "id": "bracers-of-archery",
+          "name": "Bracers of Archery",
+          "damage": "+2",
+          "applies_to": { "weapon": true, "weapons": [ "longbow", "shortbow" ] },
+          "automatic": true
+        }
+      ]
+    }
+  },
+  "brazier-of-commanding-fire-elementals": {
+    "page": 214,
+    "powers": [
+      {
+        "id": "summon",
+        "name": "Summon the elemental",
+        "uses": 1,
+        "does": {
+          "range": "10 feet",
+          "duration": "1 hour",
+          "mechanics": {
+            "summon": { "forms": [ { "id": "fire-elemental", "name": "Fire Elemental", "monster": "fire-elemental" } ], "ends": [ "zero_hp", "spell" ] }
+          }
+        }
+      }
+    ]
+  },
+  "brooch-of-shielding": { "page": 214, "grants": { "rules": [ "missile_proof" ] } },
+  "broom-of-flying": {
+    "page": 214,
+    "grants": { "toggles": [ { "id": "fly", "name": "Flying", "grants": { "effects": [ { "target": "speed.fly", "op": "max", "value": 50 } ] } } ] },
+    "powers": [ { "id": "fly", "name": "Fly", "toggles": "fly" } ]
+  },
+  "candle-of-invocation": {
+    "page": 214,
+    "powers": [
+      {
+        "id": "light",
+        "name": "Light the candle",
+        "uses_up": true,
+        "does": {
+          "range": "Self",
+          "duration": "4 hours",
+          "mechanics": { "targets": 1, "modifiers": [ { "rolls": [ "attack", "save", "check" ], "mode": "advantage" } ] }
+        }
+      }
+    ]
+  },
+  "cape-of-the-mountebank": {
+    "page": 215,
+    "powers": [
+      {
+        "id": "door",
+        "name": "Dimension Door",
+        "uses": 1,
+        "does": { "range": "Self", "duration": "Instantaneous", "level": 4, "mechanics": { "teleports": 500 } }
+      }
+    ]
+  },
+  "carpet-of-flying": {
+    "page": 215,
+    "grants": { "toggles": [ { "id": "fly", "name": "Flying", "grants": { "effects": [ { "target": "speed.fly", "op": "max", "value": 60 } ] } } ] },
+    "powers": [ { "id": "fly", "name": "Fly", "toggles": "fly" } ]
+  },
+  "censer-of-controlling-air-elementals": {
+    "page": 215,
+    "powers": [
+      {
+        "id": "summon",
+        "name": "Summon the elemental",
+        "uses": 1,
+        "does": {
+          "range": "10 feet",
+          "duration": "1 hour",
+          "mechanics": {
+            "summon": { "forms": [ { "id": "air-elemental", "name": "Air Elemental", "monster": "air-elemental" } ], "ends": [ "zero_hp", "spell" ] }
+          }
+        }
+      }
+    ]
+  },
+  "circlet-of-blasting": { "page": 215, "powers": [ { "id": "blast", "name": "Scorching Ray", "spell": "scorching-ray", "attack_bonus": 5, "uses": 1 } ] },
+  "cloak-of-arachnida": {
+    "page": 215,
+    "grants": { "resistances": [ "poison" ], "effects": [ { "target": "speed.climb", "value": 0 } ] },
+    "powers": [ { "id": "web", "name": "Web", "spell": "web", "dc": 13, "uses": 1 } ]
+  },
+  "cloak-of-displacement": { "page": 215, "grants": { "rules": [ "displaced" ] } },
+  "cloak-of-elvenkind": { "page": 215, "grants": { "advantages": [ "check.stealth" ] } },
+  "cloak-of-invisibility": {
+    "page": 215,
+    "regains": "1d3",
+    "powers": [
+      {
+        "id": "hood",
+        "name": "Pull up the hood",
+        "cost": 1,
+        "does": { "range": "Self", "duration": "1 hour", "mechanics": { "targets": 1, "grants": { "condition": "invisible" } } }
+      }
+    ]
+  },
+  "cloak-of-the-bat": { "page": 216, "grants": { "advantages": [ "check.stealth" ] } },
+  "cloak-of-the-manta-ray": { "page": 216, "grants": { "effects": [ { "target": "speed.swim", "op": "max", "value": 60 } ] } },
+  "cube-of-force": {
+    "page": 216,
+    "charges": 10,
+    "regains": "1d6",
+    "powers": [
+      { "id": "mage-armor", "name": "Mage Armor", "spell": "mage-armor", "dc": 17, "cost": 1 },
+      { "id": "wall-of-force", "name": "Wall of Force", "spell": "wall-of-force", "dc": 17, "cost": 5 }
+    ]
+  },
+  "dagger-of-venom": {
+    "page": 216,
+    "grants": { "toggles": [ { "id": "venom", "name": "Venom", "grants": {}, "rounds": 10 } ] },
+    "powers": [ { "id": "venom", "name": "Coat the blade with poison", "toggles": "venom", "economy": "bonus_action", "uses": 1 } ],
+    "on_hit": [
+      {
+        "name": "Venom",
+        "while_active": "venom",
+        "ends_toggle": true,
+        "save": { "ability": "con", "dc": 15, "damage": { "dice": "2d10", "type": "poison", "half": false }, "conditions": [ "poisoned" ], "rounds": 10 }
+      }
+    ]
+  },
+  "dancing-sword": { "page": 217, "weapon": { "bonus_attack": 30 } },
+  "decanter-of-endless-water": {
+    "page": 217,
+    "powers": [
+      {
+        "id": "geyser",
+        "name": "Geyser",
+        "dc": 13,
+        "does": {
+          "range": "30 feet",
+          "duration": "Instantaneous",
+          "mechanics": {
+            "save": { "ability": "str" },
+            "targets": 1,
+            "damage": [ { "dice": "1d4", "type": "bludgeoning" } ],
+            "conditions": [ { "condition": "prone", "on": "failed_save" } ]
+          }
+        }
+      }
+    ]
+  },
+  "defender": {
+    "page": 218,
+    "grants": { "toggles": [ { "id": "guard", "name": "Guard", "grants": { "effects": [ { "target": "ac", "value": 3 } ] }, "ends_at_turn_start": true } ] },
+    "powers": [ { "id": "guard", "name": "Bonus to Armor Class", "toggles": "guard", "economy": "free" } ],
+    "on_hit": [ { "name": "Guard", "while_active": "guard", "attack": -3, "bonus": -3 } ]
+  },
+  "dragon-orb": {
+    "page": 218,
+    "regains": "1d4+3",
+    "powers": [
+      { "id": "cure-wounds", "name": "Cure Wounds", "spell": "cure-wounds", "level": 9, "cost": 4 },
+      { "id": "death-ward", "name": "Death Ward", "spell": "death-ward", "cost": 2 }
+    ]
+  },
+  "dragon-scale-mail": {
+    "page": 218,
+    "variants": [
+      { "id": "acid", "name": "Acid", "grants": { "resistances": [ "acid" ] } },
+      { "id": "cold", "name": "Cold", "grants": { "resistances": [ "cold" ] } },
+      { "id": "fire", "name": "Fire", "grants": { "resistances": [ "fire" ] } },
+      { "id": "lightning", "name": "Lightning", "grants": { "resistances": [ "lightning" ] } },
+      { "id": "poison", "name": "Poison", "grants": { "resistances": [ "poison" ] } }
+    ]
+  },
+  "dragon-slayer": { "page": 219, "on_hit": [ { "name": "Dragon Slayer", "dice": "3d6", "versus": [ "dragon" ] } ] },
+  "dust-of-disappearance": {
+    "page": 219,
+    "powers": [
+      {
+        "id": "throw",
+        "name": "Throw the dust",
+        "economy": "utilize",
+        "uses_up": true,
+        "does": {
+          "range": "Self",
+          "duration": "5 minutes",
+          "mechanics": { "area": { "shape": "emanation", "size": 10 }, "includes_self": true, "grants": { "condition": "invisible", "ends_on_acting": true } }
+        }
+      }
+    ]
+  },
+  "dust-of-dryness": {
+    "page": 219,
+    "charges": 7,
+    "powers": [
+      {
+        "id": "pinch",
+        "name": "Sprinkle a pinch",
+        "economy": "utilize",
+        "dc": 13,
+        "cost": 1,
+        "does": {
+          "range": "5 feet",
+          "duration": "Instantaneous",
+          "mechanics": {
+            "save": { "ability": "con", "on_success": "half" },
+            "targets": 1,
+            "damage": [ { "dice": "10d6", "type": "necrotic" } ],
+            "only_monsters": [ "water-elemental" ]
+          }
+        }
+      }
+    ]
+  },
+  "dust-of-sneezing-and-choking": {
+    "page": 219,
+    "powers": [
+      {
+        "id": "throw",
+        "name": "Throw the dust",
+        "economy": "utilize",
+        "dc": 15,
+        "uses_up": true,
+        "does": {
+          "range": "Self",
+          "duration": "1 minute",
+          "mechanics": {
+            "save": { "ability": "con", "succeed_types": [ "construct", "elemental", "ooze", "plant", "undead" ] },
+            "area": { "shape": "emanation", "size": 30 },
+            "includes_self": true,
+            "conditions": [ { "condition": "incapacitated", "on": "failed_save", "repeat_save": true } ]
+          }
+        }
+      }
+    ]
+  },
+  "dwarven-thrower": {
+    "page": 219,
+    "weapon": { "properties": [ "thrown" ], "range": "20/60" },
+    "on_hit": [
+      { "name": "Dwarven Thrower", "dice": "1d8", "type": "force", "thrown": true, "not_versus": [ "giant" ] },
+      { "name": "Dwarven Thrower", "dice": "2d8", "type": "force", "thrown": true, "versus": [ "giant" ] }
+    ]
+  },
+  "efreeti-bottle": {
+    "page": 220,
+    "powers": [
+      {
+        "id": "open",
+        "name": "Open the bottle",
+        "uses": 1,
+        "does": {
+          "range": "30 feet",
+          "duration": "1 hour",
+          "mechanics": { "summon": { "forms": [ { "id": "efreeti", "name": "Efreeti", "monster": "efreeti" } ], "ends": [ "zero_hp", "spell" ] } }
+        }
+      }
+    ]
+  },
+  "elemental-gem": {
+    "page": 220,
+    "variants": [
+      { "id": "air", "name": "Blue sapphire" },
+      { "id": "water", "name": "Emerald" },
+      { "id": "fire", "name": "Red corundum" },
+      { "id": "earth", "name": "Yellow diamond" }
+    ],
+    "powers": [
+      {
+        "id": "break-air",
+        "name": "Break the gem",
+        "economy": "utilize",
+        "uses_up": true,
+        "variants": [ "air" ],
+        "does": {
+          "range": "10 feet",
+          "duration": "1 hour",
+          "mechanics": {
+            "summon": { "forms": [ { "id": "air-elemental", "name": "Air Elemental", "monster": "air-elemental" } ], "ends": [ "zero_hp", "spell" ] }
+          }
+        }
+      },
+      {
+        "id": "break-water",
+        "name": "Break the gem",
+        "economy": "utilize",
+        "uses_up": true,
+        "variants": [ "water" ],
+        "does": {
+          "range": "10 feet",
+          "duration": "1 hour",
+          "mechanics": {
+            "summon": { "forms": [ { "id": "water-elemental", "name": "Water Elemental", "monster": "water-elemental" } ], "ends": [ "zero_hp", "spell" ] }
+          }
+        }
+      },
+      {
+        "id": "break-fire",
+        "name": "Break the gem",
+        "economy": "utilize",
+        "uses_up": true,
+        "variants": [ "fire" ],
+        "does": {
+          "range": "10 feet",
+          "duration": "1 hour",
+          "mechanics": {
+            "summon": { "forms": [ { "id": "fire-elemental", "name": "Fire Elemental", "monster": "fire-elemental" } ], "ends": [ "zero_hp", "spell" ] }
+          }
+        }
+      },
+      {
+        "id": "break-earth",
+        "name": "Break the gem",
+        "economy": "utilize",
+        "uses_up": true,
+        "variants": [ "earth" ],
+        "does": {
+          "range": "10 feet",
+          "duration": "1 hour",
+          "mechanics": {
+            "summon": { "forms": [ { "id": "earth-elemental", "name": "Earth Elemental", "monster": "earth-elemental" } ], "ends": [ "zero_hp", "spell" ] }
+          }
+        }
+      }
+    ]
+  },
+  "elixir-of-health": {
+    "page": 220,
+    "powers": [
+      {
+        "id": "drink",
+        "name": "Drink",
+        "economy": "bonus_action",
+        "uses_up": true,
+        "does": { "range": "Touch", "duration": "Instantaneous", "mechanics": { "targets": 1, "cures": [ "blinded", "deafened", "paralyzed", "poisoned" ] } }
+      }
+    ]
+  },
+  "elven-chain": { "page": 220, "grants": { "armor_training": [ "medium", "heavy" ] } },
+  "energy-bow": { "page": 220, "weapon": { "damage_type": "force", "no_ammunition": true } },
+  "eversmoking-bottle": {
+    "page": 220,
+    "powers": [
+      {
+        "id": "open",
+        "name": "Open the bottle",
+        "uses": 1,
+        "recharge": "never",
+        "does": {
+          "range": "Self",
+          "duration": "10 minutes",
+          "mechanics": { "area": { "shape": "emanation", "size": 60 }, "zone": { "triggers": [], "on_cast": false, "obscures": "heavy" } }
+        }
+      }
+    ]
+  },
+  "eyes-of-charming": {
+    "page": 221,
+    "charges": 3,
+    "regains": "all",
+    "powers": [ { "id": "charm", "name": "Charm Person", "spell": "charm-person", "dc": 13, "cost": 1, "most": 3 } ]
+  },
+  "eyes-of-the-eagle": { "page": 221, "grants": { "effects": [ { "target": "skill.perception", "value": 5 } ] } },
+  "feather-token": {
+    "page": 221,
+    "powers": [
+      {
+        "id": "whip",
+        "name": "Whip",
+        "attack_bonus": 9,
+        "uses_up": true,
+        "does": {
+          "range": "10 feet",
+          "duration": "1 hour",
+          "mechanics": {
+            "attack": "melee",
+            "targets": 1,
+            "damage": [ { "dice": "1d6", "type": "force", "bonus": 5 } ],
+            "area": { "shape": "cube", "size": 5 },
+            "zone": { "triggers": [], "on_cast": false },
+            "force": { "moves": 20 }
+          }
+        }
+      }
+    ]
+  },
+  "figurine-of-wondrous-power": {
+    "page": 221,
+    "charges": null,
+    "variants": [
+      { "id": "bronze-griffon", "name": "Bronze griffon" },
+      { "id": "golden-lions", "name": "Golden lions" },
+      { "id": "goat-of-travail", "name": "Ivory goat of travail" },
+      { "id": "goat-of-traveling", "name": "Ivory goat of traveling" },
+      { "id": "marble-elephant", "name": "Marble elephant" },
+      { "id": "onyx-dog", "name": "Onyx dog" },
+      { "id": "serpentine-owl", "name": "Serpentine owl" },
+      { "id": "silver-raven", "name": "Silver raven" }
+    ],
+    "powers": [
+      {
+        "id": "bronze-griffon",
+        "name": "Throw the figurine",
+        "uses": 1,
+        "recharge": "never",
+        "variants": [ "bronze-griffon" ],
+        "does": {
+          "range": "60 feet",
+          "duration": "1 hour",
+          "mechanics": { "summon": { "forms": [ { "id": "griffon", "name": "Griffon", "monster": "griffon" } ], "ends": [ "zero_hp" ] } }
+        }
+      },
+      {
+        "id": "golden-lions",
+        "name": "Throw the figurine",
+        "uses": 1,
+        "recharge": "never",
+        "variants": [ "golden-lions" ],
+        "does": {
+          "range": "60 feet",
+          "duration": "1 hour",
+          "mechanics": { "summon": { "forms": [ { "id": "lion", "name": "Lion", "monster": "lion" } ], "ends": [ "zero_hp" ], "count": 2, "all": true } }
+        }
+      },
+      {
+        "id": "goat-of-travail",
+        "name": "Throw the figurine",
+        "uses": 1,
+        "recharge": "never",
+        "variants": [ "goat-of-travail" ],
+        "does": {
+          "range": "60 feet",
+          "duration": "1 hour",
+          "mechanics": { "summon": { "forms": [ { "id": "giant-goat", "name": "Giant Goat", "monster": "giant-goat" } ], "ends": [ "zero_hp" ] } }
+        }
+      },
+      {
+        "id": "goat-of-traveling",
+        "name": "Throw the figurine",
+        "uses": 1,
+        "recharge": "never",
+        "variants": [ "goat-of-traveling" ],
+        "does": {
+          "range": "60 feet",
+          "duration": "1 hour",
+          "mechanics": { "summon": { "forms": [ { "id": "riding-horse", "name": "Riding Horse", "monster": "riding-horse" } ], "ends": [ "zero_hp" ] } }
+        }
+      },
+      {
+        "id": "marble-elephant",
+        "name": "Throw the figurine",
+        "uses": 1,
+        "recharge": "never",
+        "variants": [ "marble-elephant" ],
+        "does": {
+          "range": "60 feet",
+          "duration": "1 hour",
+          "mechanics": { "summon": { "forms": [ { "id": "elephant", "name": "Elephant", "monster": "elephant" } ], "ends": [ "zero_hp" ] } }
+        }
+      },
+      {
+        "id": "onyx-dog",
+        "name": "Throw the figurine",
+        "uses": 1,
+        "recharge": "never",
+        "variants": [ "onyx-dog" ],
+        "does": {
+          "range": "60 feet",
+          "duration": "1 hour",
+          "mechanics": { "summon": { "forms": [ { "id": "mastiff", "name": "Mastiff", "monster": "mastiff" } ], "ends": [ "zero_hp" ] } }
+        }
+      },
+      {
+        "id": "serpentine-owl",
+        "name": "Throw the figurine",
+        "uses": 1,
+        "recharge": "never",
+        "variants": [ "serpentine-owl" ],
+        "does": {
+          "range": "60 feet",
+          "duration": "1 hour",
+          "mechanics": { "summon": { "forms": [ { "id": "giant-owl", "name": "Giant Owl", "monster": "giant-owl" } ], "ends": [ "zero_hp" ] } }
+        }
+      },
+      {
+        "id": "silver-raven",
+        "name": "Throw the figurine",
+        "uses": 1,
+        "recharge": "never",
+        "variants": [ "silver-raven" ],
+        "does": {
+          "range": "60 feet",
+          "duration": "1 hour",
+          "mechanics": { "summon": { "forms": [ { "id": "raven", "name": "Raven", "monster": "raven" } ], "ends": [ "zero_hp" ] } }
+        }
+      }
+    ]
+  },
+  "flame-tongue": {
+    "page": 223,
+    "grants": { "toggles": [ { "id": "flames", "name": "Flames", "grants": {}, "ends_on": [ "unconscious" ] } ] },
+    "powers": [ { "id": "flames", "name": "Flames", "toggles": "flames", "economy": "bonus_action" } ],
+    "on_hit": [ { "name": "Flames", "dice": "2d6", "type": "fire", "while_active": "flames" } ]
+  },
+  "frost-brand": { "page": 223, "grants": { "resistances": [ "fire" ] }, "on_hit": [ { "name": "Frost", "dice": "1d6", "type": "cold" } ] },
+  "gem-of-brightness": {
+    "page": 223,
+    "powers": [
+      {
+        "id": "beam",
+        "name": "Beam of light",
+        "dc": 15,
+        "cost": 1,
+        "does": {
+          "range": "60 feet",
+          "duration": "1 minute",
+          "mechanics": { "save": { "ability": "con" }, "targets": 1, "conditions": [ { "condition": "blinded", "on": "failed_save", "repeat_save": true } ] }
+        }
+      },
+      {
+        "id": "flare",
+        "name": "Flare of light",
+        "dc": 15,
+        "cost": 5,
+        "does": {
+          "range": "Self",
+          "duration": "1 minute",
+          "mechanics": {
+            "save": { "ability": "con" },
+            "area": { "shape": "cone", "size": 30 },
+            "conditions": [ { "condition": "blinded", "on": "failed_save", "repeat_save": true } ]
+          }
+        }
+      }
+    ]
+  },
+  "gem-of-seeing": {
+    "page": 223,
+    "regains": "1d3",
+    "grants": {
+      "toggles": [ { "id": "peer", "name": "Truesight", "grants": { "effects": [ { "target": "truesight", "op": "max", "value": 120 } ] }, "rounds": 100 } ]
+    },
+    "powers": [ { "id": "peer", "name": "Peer through the gem", "toggles": "peer", "cost": 1 } ]
+  },
+  "giant-slayer": {
+    "page": 223,
+    "on_hit": [ { "name": "Giant Slayer", "dice": "2d6", "versus": [ "giant" ], "save": { "ability": "str", "dc": 15, "conditions": [ "prone" ] } } ]
+  },
+  "gloves-of-missile-snaring": {
+    "page": 224,
+    "grants": {
+      "actions": [
+        {
+          "id": "snare",
+          "name": "Gloves of Missile Snaring",
+          "economy": "reaction",
+          "reduces_attack_damage": { "dice": "1d10", "abilities": [ "dex" ] }
+        }
+      ]
+    }
+  },
+  "gloves-of-swimming-and-climbing": { "page": 224, "grants": { "effects": [ { "target": "speed.climb", "value": 0 }, { "target": "speed.swim", "value": 0 } ] } },
+  "goggles-of-night": { "page": 224, "grants": { "effects": [ { "target": "darkvision", "value": 60 } ] } },
+  "hammer-of-thunderbolts": {
+    "page": 224,
+    "regains": "1d4+1",
+    "weapon": { "properties": [ "thrown" ], "range": "20/60", "throw_charge": true },
+    "on_hit": [ { "name": "Thunderclap", "thrown": true, "save": { "ability": "con", "dc": 17, "conditions": [ "stunned" ], "radius": 30 } } ]
+  },
+  "helm-of-brilliance": {
+    "page": 225,
+    "grants": {
+      "resistances": [ "fire" ],
+      "toggles": [
+        {
+          "id": "blaze",
+          "name": "Fire opal flames",
+          "grants": {
+            "damage_riders": [
+              {
+                "id": "helm-of-brilliance",
+                "name": "Fire opal flames",
+                "damage": "1d6",
+                "type": "fire",
+                "applies_to": { "weapon": true },
+                "automatic": true
+              }
+            ]
+          },
+          "ends_on": [ "unconscious" ]
+        }
+      ]
+    },
+    "powers": [
+      { "id": "blaze", "name": "Fire opal flames", "toggles": "blaze" },
+      { "id": "fireball", "name": "Fireball", "spell": "fireball", "dc": 18, "uses": 16, "recharge": "never" },
+      { "id": "wall-of-fire", "name": "Wall of Fire", "spell": "wall-of-fire", "dc": 18, "uses": 11, "recharge": "never" }
+    ]
+  },
+  "helm-of-telepathy": { "page": 226, "powers": [ { "id": "suggestion", "name": "Suggestion", "spell": "suggestion", "dc": 13, "uses": 1 } ] },
+  "holy-avenger": {
+    "page": 226,
+    "grants": { "rules": [ "spell_resistance" ] },
+    "on_hit": [ { "name": "Holy Avenger", "dice": "2d10", "type": "radiant", "versus": [ "fiend", "undead" ] } ]
+  },
+  "horn-of-blasting": {
+    "page": 226,
+    "powers": [
+      {
+        "id": "blow",
+        "name": "Blow the horn",
+        "dc": 15,
+        "backfires": { "chance": 20, "dice": "10d6", "type": "force" },
+        "does": {
+          "range": "Self",
+          "duration": "Instantaneous",
+          "mechanics": {
+            "save": { "ability": "con", "on_success": "half" },
+            "damage": [ { "dice": "5d8", "type": "thunder" } ],
+            "area": { "shape": "cone", "size": 30 },
+            "conditions": [ { "condition": "deafened", "on": "failed_save", "rounds": 10 } ]
+          }
+        }
+      }
+    ]
+  },
+  "horn-of-valhalla": {
+    "page": 226,
+    "variants": [
+      { "id": "silver", "name": "Silver" },
+      { "id": "brass", "name": "Brass" },
+      { "id": "bronze", "name": "Bronze" },
+      { "id": "iron", "name": "Iron" }
+    ],
+    "powers": [
+      {
+        "id": "blow-silver",
+        "name": "Blow the horn",
+        "uses": 1,
+        "recharge": "never",
+        "variants": [ "silver" ],
+        "does": {
+          "range": "60 feet",
+          "duration": "1 hour",
+          "mechanics": {
+            "summon": { "forms": [ { "id": "berserker", "name": "Berserker", "monster": "berserker" } ], "count": 2, "all": true, "ends": [ "zero_hp" ] }
+          }
+        }
+      },
+      {
+        "id": "blow-brass",
+        "name": "Blow the horn",
+        "uses": 1,
+        "recharge": "never",
+        "variants": [ "brass" ],
+        "does": {
+          "range": "60 feet",
+          "duration": "1 hour",
+          "mechanics": {
+            "summon": { "forms": [ { "id": "berserker", "name": "Berserker", "monster": "berserker" } ], "count": 3, "all": true, "ends": [ "zero_hp" ] }
+          }
+        }
+      },
+      {
+        "id": "blow-bronze",
+        "name": "Blow the horn",
+        "uses": 1,
+        "recharge": "never",
+        "variants": [ "bronze" ],
+        "does": {
+          "range": "60 feet",
+          "duration": "1 hour",
+          "mechanics": {
+            "summon": { "forms": [ { "id": "berserker", "name": "Berserker", "monster": "berserker" } ], "count": 4, "all": true, "ends": [ "zero_hp" ] }
+          }
+        }
+      },
+      {
+        "id": "blow-iron",
+        "name": "Blow the horn",
+        "uses": 1,
+        "recharge": "never",
+        "variants": [ "iron" ],
+        "does": {
+          "range": "60 feet",
+          "duration": "1 hour",
+          "mechanics": {
+            "summon": { "forms": [ { "id": "berserker", "name": "Berserker", "monster": "berserker" } ], "count": 5, "all": true, "ends": [ "zero_hp" ] }
+          }
+        }
+      }
+    ]
+  },
+  "horseshoes-of-a-zephyr": { "page": 226, "grants": { "rules": [ "sure_footed" ] } },
+  "horseshoes-of-speed": { "page": 227, "grants": { "effects": [ { "target": "speed", "value": 30 } ] } },
+  "ioun-stone": {
+    "page": 227,
+    "variants": [
+      { "id": "agility", "name": "Agility", "grants": { "effects": [ { "target": "score.dex", "value": 2, "cap": 20 } ] } },
+      { "id": "fortitude", "name": "Fortitude", "grants": { "effects": [ { "target": "score.con", "value": 2, "cap": 20 } ] } },
+      { "id": "insight", "name": "Insight", "grants": { "effects": [ { "target": "score.wis", "value": 2, "cap": 20 } ] } },
+      { "id": "intellect", "name": "Intellect", "grants": { "effects": [ { "target": "score.int", "value": 2, "cap": 20 } ] } },
+      { "id": "leadership", "name": "Leadership", "grants": { "effects": [ { "target": "score.cha", "value": 2, "cap": 20 } ] } },
+      { "id": "strength", "name": "Strength", "grants": { "effects": [ { "target": "score.str", "value": 2, "cap": 20 } ] } },
+      { "id": "awareness", "name": "Awareness", "grants": { "advantages": [ "initiative" ] } },
+      { "id": "protection", "name": "Protection", "grants": { "effects": [ { "target": "ac", "value": 1 } ] } }
+    ]
+  },
+  "iron-bands": {
+    "page": 228,
+    "powers": [
+      {
+        "id": "throw",
+        "name": "Throw",
+        "dc": 20,
+        "attack_ability": "dex",
+        "uses": 1,
+        "does": {
+          "range": "60 feet",
+          "duration": "24 hours",
+          "mechanics": {
+            "attack": "ranged",
+            "targets": 1,
+            "max_size": "huge",
+            "conditions": [ { "condition": "restrained", "on": "hit", "escape": "athletics", "escape_by_others": true } ]
+          }
+        }
+      }
+    ]
+  },
+  "iron-flask": {
+    "page": 228,
+    "powers": [
+      {
+        "id": "trap",
+        "name": "Trap a creature",
+        "dc": 17,
+        "uses": 1,
+        "recharge": "never",
+        "does": {
+          "range": "60 feet",
+          "duration": "Instantaneous",
+          "mechanics": {
+            "save": { "ability": "wis" },
+            "targets": 1,
+            "only_types": [ "Aberration", "Celestial", "Elemental", "Fey", "Fiend" ],
+            "slays": { "dice": null, "type": "force" }
+          }
+        }
+      }
+    ]
+  },
+  "javelin-of-lightning": {
+    "page": 228,
+    "powers": [
+      {
+        "id": "bolt",
+        "name": "Lightning Bolt",
+        "economy": "utilize",
+        "dc": 13,
+        "uses": 1,
+        "does": {
+          "range": "Self",
+          "duration": "Instantaneous",
+          "mechanics": {
+            "save": { "ability": "dex", "on_success": "half" },
+            "damage": [ { "dice": "4d6", "type": "lightning" } ],
+            "area": { "shape": "line", "size": 120 }
+          }
+        }
+      }
+    ]
+  },
+  "lantern-of-revealing": { "page": 228, "grants": { "effects": [ { "target": "truesight", "op": "max", "value": 30 } ] } },
+  "luck-blade": { "page": 229, "grants": { "on_long_rest": [ "heroic_inspiration" ] } },
+  "mace-of-disruption": {
+    "page": 229,
+    "on_hit": [
+      { "name": "Disruption", "dice": "2d6", "type": "radiant", "versus": [ "fiend", "undead" ] },
+      {
+        "name": "Destroy",
+        "versus": [ "fiend", "undead" ],
+        "hp_at_most": 25,
+        "save": { "ability": "wis", "dc": 15, "kills": true, "on_success": [ "frightened" ] }
+      }
+    ]
+  },
+  "mace-of-smiting": {
+    "page": 229,
+    "on_hit": [
+      { "name": "Smiting", "attack": 2, "bonus": 2, "versus": [ "construct" ] },
+      { "name": "Smiting", "bonus": 7, "type": "bludgeoning", "on_20": true, "not_versus": [ "construct" ] },
+      { "name": "Smiting", "bonus": 14, "type": "bludgeoning", "on_20": true, "versus": [ "construct" ] },
+      { "name": "Destroy", "on_20": true, "versus": [ "construct" ], "hp_at_most": 25, "kills": true }
+    ]
+  },
+  "mace-of-terror": {
+    "page": 229,
+    "regains": "1d3",
+    "powers": [
+      {
+        "id": "terror",
+        "name": "Wave of Terror",
+        "dc": 15,
+        "cost": 1,
+        "does": {
+          "range": "Self",
+          "duration": "1 minute",
+          "mechanics": {
+            "save": { "ability": "wis", "spares": "chosen" },
+            "area": { "shape": "emanation", "size": 30 },
+            "conditions": [ { "condition": "frightened", "on": "failed_save", "repeat_save": true } ]
+          }
+        }
+      }
+    ]
+  },
+  "mantle-of-spell-resistance": { "page": 229, "grants": { "rules": [ "spell_resistance" ] } },
+  "necklace-of-adaptation": { "page": 232, "grants": { "advantages": [ "save_against.poisoned" ] } },
+  "necklace-of-fireballs": {
+    "page": 233,
+    "charges": 6,
+    "powers": [
+      {
+        "id": "throw",
+        "name": "Fireball",
+        "dc": 15,
+        "cost": 1,
+        "most": 5,
+        "does": {
+          "range": "60 feet",
+          "duration": "Instantaneous",
+          "level": 3,
+          "mechanics": {
+            "save": { "ability": "dex", "on_success": "half" },
+            "damage": [ { "dice": "8d6", "type": "fire", "bonus": 0 } ],
+            "upcast": { "damage": [ { "dice": "1d6", "type": "fire" } ], "targets": 0 },
+            "area": { "shape": "sphere", "size": 20 }
+          }
+        }
+      }
+    ]
+  },
+  "necklace-of-prayer-beads": {
+    "page": 233,
+    "powers": [
+      { "id": "bless", "name": "Bless", "spell": "bless", "economy": "bonus_action", "uses": 2 },
+      { "id": "cure", "name": "Cure Wounds", "spell": "cure-wounds", "level": 2, "economy": "bonus_action", "uses": 2 }
+    ]
+  },
+  "nine-lives-stealer": {
+    "page": 233,
+    "charges": 5,
+    "on_hit": [
+      {
+        "name": "Life Stealing",
+        "on_20": true,
+        "hp_before": 99,
+        "charge": true,
+        "not_versus": [ "construct", "undead" ],
+        "save": { "ability": "con", "dc": 15, "kills": true }
+      }
+    ]
+  },
+  "oathbow": {
+    "page": 233,
+    "powers": [
+      {
+        "id": "swear",
+        "name": "Swear an Oath",
+        "economy": "free",
+        "uses": 1,
+        "does": { "range": "150 feet", "duration": "7 days", "mechanics": { "targets": 1, "mark": { "dice": "3d6", "type": "piercing" } } }
+      }
+    ]
+  },
+  "oil-of-slipperiness": {
+    "page": 233,
+    "powers": [
+      {
+        "id": "pour",
+        "name": "Pour on the ground",
+        "uses_up": true,
+        "does": {
+          "range": "5 feet",
+          "duration": "8 hours",
+          "level": 1,
+          "mechanics": {
+            "save": { "ability": "dex", "on_success": "none", "grounded": true },
+            "conditions": [ { "condition": "prone", "on": "failed_save" } ],
+            "area": { "shape": "cube", "size": 10 },
+            "zone": { "triggers": [ "enter", "end_turn" ], "on_cast": true, "anchor": "caster", "space": 1, "difficult": true }
+          }
+        }
+      }
+    ]
+  },
+  "pearl-of-power": {
+    "page": 234,
+    "active_when": "carried",
+    "powers": [
+      {
+        "id": "regain",
+        "name": "Regain a spell slot",
+        "uses": 1,
+        "does": { "range": "Self", "duration": "Instantaneous", "mechanics": { "targets": 1, "restores_slot": 3 } }
+      }
+    ]
+  },
+  "periapt-of-health": {
+    "page": 234,
+    "grants": { "advantages": [ "save_against.poisoned" ] },
+    "powers": [
+      {
+        "id": "heal",
+        "name": "Heal",
+        "uses": 1,
+        "does": { "range": "Self", "duration": "Instantaneous", "mechanics": { "targets": 1, "heal": { "dice": "2d4", "bonus": 2 } } }
+      }
+    ]
+  },
+  "periapt-of-proof-against-poison": { "page": 234, "grants": { "immunities": [ "poison" ], "condition_immunities": [ { "condition": "poisoned" } ] } },
+  "periapt-of-wound-closure": { "page": 234, "grants": { "rules": [ "wound_closure" ] } },
+  "pipes-of-haunting": {
+    "page": 234,
+    "charges": 3,
+    "regains": "1d3",
+    "powers": [
+      {
+        "id": "play",
+        "name": "Play the pipes",
+        "dc": 15,
+        "cost": 1,
+        "does": {
+          "range": "Self",
+          "duration": "1 minute",
+          "mechanics": {
+            "save": { "ability": "wis", "spares": "chosen" },
+            "area": { "shape": "emanation", "size": 30 },
+            "conditions": [ { "condition": "frightened", "on": "failed_save", "repeat_save": true } ]
+          }
+        }
+      }
+    ]
+  },
+  "pipes-of-the-sewers": {
+    "page": 234,
+    "active_when": "carried",
+    "charges": 3,
+    "regains": "1d3",
+    "powers": [
+      {
+        "id": "call",
+        "name": "Call rats",
+        "cost": 1,
+        "most": 3,
+        "does": {
+          "range": "30 feet",
+          "duration": "1 hour",
+          "level": 1,
+          "mechanics": {
+            "summon": {
+              "forms": [ { "id": "swarm-of-rats", "name": "Swarm of Rats", "monster": "swarm-of-rats" } ],
+              "count": 1,
+              "count_per_level": 1,
+              "all": true,
+              "ends": [ "zero_hp" ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  "potion-of-animal-friendship": {
+    "page": 235,
+    "powers": [ { "id": "drink", "name": "Animal Friendship", "spell": "animal-friendship", "level": 3, "dc": 13, "economy": "bonus_action", "uses_up": true } ]
+  },
+  "potion-of-climbing": {
+    "page": 235,
+    "powers": [
+      {
+        "id": "drink",
+        "name": "Drink",
+        "economy": "bonus_action",
+        "uses_up": true,
+        "does": { "range": "Touch", "duration": "1 hour", "mechanics": { "targets": 1, "modifiers": [ { "speeds": { "climb": "speed" } } ] } }
+      }
+    ]
+  },
+  "potion-of-diminution": {
+    "page": 235,
+    "powers": [
+      {
+        "id": "drink",
+        "name": "Drink",
+        "economy": "bonus_action",
+        "uses_up": true,
+        "does": {
+          "range": "Touch",
+          "duration": "1 hour",
+          "mechanics": {
+            "targets": 1,
+            "modifiers": [
+              {
+                "rolls": [ "check", "save" ],
+                "abilities": [ "str" ],
+                "mode": "disadvantage",
+                "size": -1,
+                "weapon_dice": { "dice": "1d4", "sign": "subtract" }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "potion-of-flying": {
+    "page": 235,
+    "powers": [
+      {
+        "id": "drink",
+        "name": "Drink",
+        "economy": "bonus_action",
+        "uses_up": true,
+        "does": { "range": "Touch", "duration": "1 hour", "mechanics": { "targets": 1, "modifiers": [ { "speeds": { "fly": "speed" } } ] } }
+      }
+    ]
+  },
+  "potion-of-giant-strength": {
+    "page": 235,
+    "variants": [
+      { "id": "hill", "name": "Hill" },
+      { "id": "frost-or-stone", "name": "Frost or stone" },
+      { "id": "fire", "name": "Fire" },
+      { "id": "cloud", "name": "Cloud" },
+      { "id": "storm", "name": "Storm" }
+    ],
+    "powers": [
+      {
+        "id": "drink-hill",
+        "name": "Drink",
+        "economy": "bonus_action",
+        "uses_up": true,
+        "variants": [ "hill" ],
+        "does": { "range": "Touch", "duration": "1 hour", "mechanics": { "targets": 1, "modifiers": [ { "strength": 21 } ] } }
+      },
+      {
+        "id": "drink-frost-or-stone",
+        "name": "Drink",
+        "economy": "bonus_action",
+        "uses_up": true,
+        "variants": [ "frost-or-stone" ],
+        "does": { "range": "Touch", "duration": "1 hour", "mechanics": { "targets": 1, "modifiers": [ { "strength": 23 } ] } }
+      },
+      {
+        "id": "drink-fire",
+        "name": "Drink",
+        "economy": "bonus_action",
+        "uses_up": true,
+        "variants": [ "fire" ],
+        "does": { "range": "Touch", "duration": "1 hour", "mechanics": { "targets": 1, "modifiers": [ { "strength": 25 } ] } }
+      },
+      {
+        "id": "drink-cloud",
+        "name": "Drink",
+        "economy": "bonus_action",
+        "uses_up": true,
+        "variants": [ "cloud" ],
+        "does": { "range": "Touch", "duration": "1 hour", "mechanics": { "targets": 1, "modifiers": [ { "strength": 27 } ] } }
+      },
+      {
+        "id": "drink-storm",
+        "name": "Drink",
+        "economy": "bonus_action",
+        "uses_up": true,
+        "variants": [ "storm" ],
+        "does": { "range": "Touch", "duration": "1 hour", "mechanics": { "targets": 1, "modifiers": [ { "strength": 29 } ] } }
+      }
+    ]
+  },
+  "potion-of-growth": {
+    "page": 235,
+    "powers": [
+      {
+        "id": "drink",
+        "name": "Drink",
+        "economy": "bonus_action",
+        "uses_up": true,
+        "does": {
+          "range": "Touch",
+          "duration": "10 minutes",
+          "mechanics": {
+            "targets": 1,
+            "modifiers": [
+              {
+                "rolls": [ "check", "save" ],
+                "abilities": [ "str" ],
+                "mode": "advantage",
+                "size": 1,
+                "weapon_dice": { "dice": "1d4", "sign": "add" }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "potion-of-heroism": {
+    "page": 236,
+    "powers": [
+      {
+        "id": "drink",
+        "name": "Drink",
+        "economy": "bonus_action",
+        "uses_up": true,
+        "does": {
+          "range": "Touch",
+          "duration": "1 hour",
+          "mechanics": { "targets": 1, "temp_hp": { "bonus": 10 }, "modifiers": [ { "rolls": [ "attack", "save" ], "dice": "1d4" } ] }
+        }
+      }
+    ]
+  },
+  "potion-of-invisibility": {
+    "page": 236,
+    "powers": [
+      {
+        "id": "drink",
+        "name": "Drink",
+        "economy": "bonus_action",
+        "uses_up": true,
+        "does": { "range": "Touch", "duration": "1 hour", "mechanics": { "targets": 1, "grants": { "condition": "invisible", "ends_on_acting": true } } }
+      }
+    ]
+  },
+  "potion-of-invulnerability": {
+    "page": 236,
+    "powers": [
+      {
+        "id": "drink",
+        "name": "Drink",
+        "economy": "bonus_action",
+        "uses_up": true,
+        "does": {
+          "range": "Touch",
+          "duration": "1 minute",
+          "mechanics": {
+            "targets": 1,
+            "modifiers": [
+              {
+                "resistances": [
+                  "acid",
+                  "bludgeoning",
+                  "cold",
+                  "fire",
+                  "force",
+                  "lightning",
+                  "necrotic",
+                  "piercing",
+                  "poison",
+                  "psychic",
+                  "radiant",
+                  "slashing",
+                  "thunder"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "potion-of-resistance": {
+    "page": 236,
+    "variants": [
+      { "id": "acid", "name": "Acid" },
+      { "id": "cold", "name": "Cold" },
+      { "id": "fire", "name": "Fire" },
+      { "id": "force", "name": "Force" },
+      { "id": "lightning", "name": "Lightning" },
+      { "id": "necrotic", "name": "Necrotic" },
+      { "id": "poison", "name": "Poison" },
+      { "id": "psychic", "name": "Psychic" },
+      { "id": "radiant", "name": "Radiant" },
+      { "id": "thunder", "name": "Thunder" }
+    ],
+    "powers": [
+      {
+        "id": "drink-acid",
+        "name": "Drink",
+        "economy": "bonus_action",
+        "uses_up": true,
+        "variants": [ "acid" ],
+        "does": { "range": "Touch", "duration": "1 hour", "mechanics": { "targets": 1, "modifiers": [ { "resistances": [ "acid" ] } ] } }
+      },
+      {
+        "id": "drink-cold",
+        "name": "Drink",
+        "economy": "bonus_action",
+        "uses_up": true,
+        "variants": [ "cold" ],
+        "does": { "range": "Touch", "duration": "1 hour", "mechanics": { "targets": 1, "modifiers": [ { "resistances": [ "cold" ] } ] } }
+      },
+      {
+        "id": "drink-fire",
+        "name": "Drink",
+        "economy": "bonus_action",
+        "uses_up": true,
+        "variants": [ "fire" ],
+        "does": { "range": "Touch", "duration": "1 hour", "mechanics": { "targets": 1, "modifiers": [ { "resistances": [ "fire" ] } ] } }
+      },
+      {
+        "id": "drink-force",
+        "name": "Drink",
+        "economy": "bonus_action",
+        "uses_up": true,
+        "variants": [ "force" ],
+        "does": { "range": "Touch", "duration": "1 hour", "mechanics": { "targets": 1, "modifiers": [ { "resistances": [ "force" ] } ] } }
+      },
+      {
+        "id": "drink-lightning",
+        "name": "Drink",
+        "economy": "bonus_action",
+        "uses_up": true,
+        "variants": [ "lightning" ],
+        "does": { "range": "Touch", "duration": "1 hour", "mechanics": { "targets": 1, "modifiers": [ { "resistances": [ "lightning" ] } ] } }
+      },
+      {
+        "id": "drink-necrotic",
+        "name": "Drink",
+        "economy": "bonus_action",
+        "uses_up": true,
+        "variants": [ "necrotic" ],
+        "does": { "range": "Touch", "duration": "1 hour", "mechanics": { "targets": 1, "modifiers": [ { "resistances": [ "necrotic" ] } ] } }
+      },
+      {
+        "id": "drink-poison",
+        "name": "Drink",
+        "economy": "bonus_action",
+        "uses_up": true,
+        "variants": [ "poison" ],
+        "does": { "range": "Touch", "duration": "1 hour", "mechanics": { "targets": 1, "modifiers": [ { "resistances": [ "poison" ] } ] } }
+      },
+      {
+        "id": "drink-psychic",
+        "name": "Drink",
+        "economy": "bonus_action",
+        "uses_up": true,
+        "variants": [ "psychic" ],
+        "does": { "range": "Touch", "duration": "1 hour", "mechanics": { "targets": 1, "modifiers": [ { "resistances": [ "psychic" ] } ] } }
+      },
+      {
+        "id": "drink-radiant",
+        "name": "Drink",
+        "economy": "bonus_action",
+        "uses_up": true,
+        "variants": [ "radiant" ],
+        "does": { "range": "Touch", "duration": "1 hour", "mechanics": { "targets": 1, "modifiers": [ { "resistances": [ "radiant" ] } ] } }
+      },
+      {
+        "id": "drink-thunder",
+        "name": "Drink",
+        "economy": "bonus_action",
+        "uses_up": true,
+        "variants": [ "thunder" ],
+        "does": { "range": "Touch", "duration": "1 hour", "mechanics": { "targets": 1, "modifiers": [ { "resistances": [ "thunder" ] } ] } }
+      }
+    ]
+  },
+  "potion-of-speed": {
+    "page": 236,
+    "powers": [
+      {
+        "id": "drink",
+        "name": "Drink",
+        "economy": "bonus_action",
+        "uses_up": true,
+        "does": {
+          "range": "Touch",
+          "duration": "1 minute",
+          "mechanics": {
+            "targets": 1,
+            "modifiers": [
+              {
+                "speed_times": 2,
+                "ac": 2,
+                "rolls": [ "save" ],
+                "abilities": [ "dex" ],
+                "mode": "advantage",
+                "extra_action": [ "attack", "dash", "disengage", "hide", "utilize" ]
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "potion-of-vitality": {
+    "page": 236,
+    "powers": [
+      {
+        "id": "drink",
+        "name": "Drink",
+        "economy": "bonus_action",
+        "uses_up": true,
+        "does": { "range": "Touch", "duration": "Instantaneous", "mechanics": { "targets": 1, "rests": true, "cures": [ "poisoned" ] } }
+      }
+    ]
+  },
+  "quarterstaff-of-the-acrobat": { "page": 237, "weapon": { "properties": [ "thrown" ], "range": "30/120" } },
+  "ring-of-animal-influence": {
+    "page": 237,
+    "regains": "1d3",
+    "powers": [ { "id": "friendship", "name": "Animal Friendship", "spell": "animal-friendship", "dc": 13, "cost": 1 } ]
+  },
+  "ring-of-djinni-summoning": {
+    "page": 237,
+    "powers": [
+      {
+        "id": "summon",
+        "name": "Summon the djinni",
+        "uses": 1,
+        "does": {
+          "range": "120 feet",
+          "duration": "Concentration, up to 1 hour",
+          "concentration": true,
+          "mechanics": { "summon": { "forms": [ { "id": "djinni", "name": "Djinni", "monster": "djinni" } ], "ends": [ "zero_hp", "spell" ] } }
+        }
+      }
+    ]
+  },
+  "ring-of-elemental-command": {
+    "page": 237,
+    "regains": "1d4+1",
+    "variants": [
+      { "id": "air", "name": "Air", "grants": { "resistances": [ "lightning" ], "effects": [ { "target": "speed.fly", "value": 0 } ] } },
+      { "id": "earth", "name": "Earth", "grants": { "resistances": [ "acid" ], "rules": [ "sure_footed" ] } },
+      { "id": "fire", "name": "Fire", "grants": { "immunities": [ "fire" ] } },
+      { "id": "water", "name": "Water", "grants": { "effects": [ { "target": "speed.swim", "op": "max", "value": 60 } ] } }
+    ],
+    "powers": [
+      {
+        "id": "compel",
+        "name": "Elemental Compulsion",
+        "dc": 18,
+        "does": {
+          "range": "60 feet",
+          "duration": "1 round",
+          "mechanics": {
+            "save": { "ability": "wis" },
+            "targets": 1,
+            "only_types": [ "Elemental" ],
+            "conditions": [ { "condition": "charmed", "on": "failed_save", "until": "start_of_your_next_turn" } ]
+          }
+        }
+      },
+      { "id": "chain-lightning", "name": "Chain Lightning", "spell": "chain-lightning", "dc": 18, "cost": 3, "variants": [ "air" ] },
+      { "id": "gust-of-wind", "name": "Gust of Wind", "spell": "gust-of-wind", "dc": 18, "cost": 2, "variants": [ "air" ] },
+      { "id": "wind-wall", "name": "Wind Wall", "spell": "wind-wall", "dc": 18, "cost": 1, "variants": [ "air" ] },
+      { "id": "wall-of-stone", "name": "Wall of Stone", "spell": "wall-of-stone", "dc": 18, "cost": 3, "variants": [ "earth" ] },
+      { "id": "burning-hands", "name": "Burning Hands", "spell": "burning-hands", "dc": 18, "cost": 1, "variants": [ "fire" ] },
+      { "id": "fireball", "name": "Fireball", "spell": "fireball", "dc": 18, "cost": 2, "variants": [ "fire" ] },
+      { "id": "fire-storm", "name": "Fire Storm", "spell": "fire-storm", "dc": 18, "cost": 4, "variants": [ "fire" ] },
+      { "id": "wall-of-fire", "name": "Wall of Fire", "spell": "wall-of-fire", "dc": 18, "cost": 3, "variants": [ "fire" ] },
+      { "id": "ice-storm", "name": "Ice Storm", "spell": "ice-storm", "dc": 18, "cost": 2, "variants": [ "water" ] },
+      { "id": "wall-of-ice", "name": "Wall of Ice", "spell": "wall-of-ice", "dc": 18, "cost": 3, "variants": [ "water" ] }
+    ]
+  },
+  "ring-of-evasion": { "page": 238, "regains": "1d3", "grants": { "rules": [ "evasion_charges" ] } },
+  "ring-of-feather-falling": { "page": 238, "grants": { "rules": [ "feather_fall" ] } },
+  "ring-of-free-action": { "page": 238, "grants": { "rules": [ "sure_footed", "free_action" ] } },
+  "ring-of-invisibility": {
+    "page": 204,
+    "powers": [
+      {
+        "id": "vanish",
+        "name": "Turn Invisible",
+        "does": { "range": "Self", "duration": "24 hours", "mechanics": { "targets": 1, "grants": { "condition": "invisible" } } }
+      }
+    ]
+  },
+  "ring-of-jumping": {
+    "page": 238,
+    "powers": [
+      {
+        "id": "jump",
+        "name": "Jump",
+        "economy": "bonus_action",
+        "does": { "range": "Self", "duration": "1 minute", "level": 1, "mechanics": { "targets": 1, "modifiers": [ { "bounds": 30 } ] } }
+      }
+    ]
+  },
+  "ring-of-shooting-stars": {
+    "page": 238,
+    "regains": "1d6",
+    "powers": [
+      { "id": "faerie-fire", "name": "Faerie Fire", "spell": "faerie-fire", "cost": 1 },
+      {
+        "id": "stars",
+        "name": "Shooting Stars",
+        "dc": 15,
+        "cost": 1,
+        "does": {
+          "range": "60 feet",
+          "duration": "Instantaneous",
+          "mechanics": {
+            "save": { "ability": "dex", "on_success": "half" },
+            "damage": [ { "dice": "5d4", "type": "radiant" } ],
+            "area": { "shape": "cube", "size": 15 }
+          }
+        }
+      }
+    ]
+  },
+  "ring-of-spell-storing": {
+    "page": 239,
+    "variants": [
+      { "id": "fireball", "name": "Fireball" },
+      { "id": "lightning-bolt", "name": "Lightning Bolt" },
+      { "id": "hold-person", "name": "Hold Person" },
+      { "id": "cure-wounds", "name": "Cure Wounds" },
+      { "id": "wall-of-force", "name": "Wall of Force" },
+      { "id": "ice-storm", "name": "Ice Storm" }
+    ],
+    "powers": [
+      {
+        "id": "fireball",
+        "name": "Fireball",
+        "spell": "fireball",
+        "level": 5,
+        "dc": 15,
+        "attack_bonus": 7,
+        "uses": 1,
+        "recharge": "never",
+        "variants": [ "fireball" ]
+      },
+      {
+        "id": "lightning-bolt",
+        "name": "Lightning Bolt",
+        "spell": "lightning-bolt",
+        "level": 5,
+        "dc": 15,
+        "attack_bonus": 7,
+        "uses": 1,
+        "recharge": "never",
+        "variants": [ "lightning-bolt" ]
+      },
+      {
+        "id": "hold-person",
+        "name": "Hold Person",
+        "spell": "hold-person",
+        "level": 5,
+        "dc": 15,
+        "attack_bonus": 7,
+        "uses": 1,
+        "recharge": "never",
+        "variants": [ "hold-person" ]
+      },
+      {
+        "id": "cure-wounds",
+        "name": "Cure Wounds",
+        "spell": "cure-wounds",
+        "level": 5,
+        "dc": 15,
+        "attack_bonus": 7,
+        "uses": 1,
+        "recharge": "never",
+        "variants": [ "cure-wounds" ]
+      },
+      {
+        "id": "wall-of-force",
+        "name": "Wall of Force",
+        "spell": "wall-of-force",
+        "level": 5,
+        "dc": 15,
+        "attack_bonus": 7,
+        "uses": 1,
+        "recharge": "never",
+        "variants": [ "wall-of-force" ]
+      },
+      {
+        "id": "ice-storm",
+        "name": "Ice Storm",
+        "spell": "ice-storm",
+        "level": 5,
+        "dc": 15,
+        "attack_bonus": 7,
+        "uses": 1,
+        "recharge": "never",
+        "variants": [ "ice-storm" ]
+      }
+    ]
+  },
+  "ring-of-spell-turning": { "page": 239, "grants": { "rules": [ "spell_resistance", "spell_turning" ] } },
+  "ring-of-swimming": { "page": 239, "grants": { "effects": [ { "target": "speed.swim", "op": "max", "value": 40 } ] } },
+  "ring-of-telekinesis": { "page": 239, "powers": [ { "id": "telekinesis", "name": "Telekinesis", "spell": "telekinesis" } ] },
+  "ring-of-the-ram": {
+    "page": 239,
+    "regains": "1d3",
+    "powers": [
+      {
+        "id": "ram",
+        "name": "Ram's Head",
+        "attack_bonus": 7,
+        "cost": 1,
+        "most": 3,
+        "does": {
+          "range": "60 feet",
+          "duration": "Instantaneous",
+          "level": 1,
+          "mechanics": {
+            "attack": "ranged",
+            "targets": 1,
+            "damage": [ { "dice": "2d10", "type": "force" } ],
+            "upcast": { "damage": [ { "dice": "2d10", "type": "force" } ] }
+          }
+        }
+      }
+    ]
+  },
+  "ring-of-warmth": { "page": 239, "grants": { "rules": [ "warmth" ] } },
+  "robe-of-eyes": {
+    "page": 240,
+    "grants": {
+      "effects": [
+        { "target": "darkvision", "op": "max", "value": 120 },
+        { "target": "truesight", "op": "max", "value": 120 },
+        { "target": "skill.perception", "value": 5 }
+      ]
+    }
+  },
+  "robe-of-scintillating-colors": {
+    "page": 240,
+    "regains": "1d3",
+    "powers": [
+      {
+        "id": "hues",
+        "name": "Dazzling hues",
+        "dc": 15,
+        "cost": 1,
+        "does": {
+          "range": "Self",
+          "duration": "1 round",
+          "mechanics": {
+            "save": { "ability": "wis", "spares": "caster" },
+            "area": { "shape": "emanation", "size": 30 },
+            "conditions": [ { "condition": "stunned", "on": "failed_save", "until": "end_of_your_next_turn" } ]
+          }
+        }
+      }
+    ]
+  },
+  "robe-of-stars": {
+    "page": 240,
+    "charges": 6,
+    "regains": "1d6",
+    "powers": [ { "id": "star", "name": "Magic Missile", "spell": "magic-missile", "level": 5, "cost": 1 } ]
+  },
+  "robe-of-the-archmagi": {
+    "page": 240,
+    "bonus": { "spell_attack": 2 },
+    "grants": {
+      "ac_calculations": [ { "name": "Robe of the Archmagi", "base": 15, "abilities": [ "dex" ] } ],
+      "effects": [ { "target": "spell.save_dc", "value": 2 } ],
+      "rules": [ "spell_resistance" ]
+    }
+  },
+  "rope-of-entanglement": {
+    "page": 242,
+    "powers": [
+      {
+        "id": "entangle",
+        "name": "Entangle",
+        "dc": 15,
+        "does": {
+          "range": "20 feet",
+          "duration": "1 hour",
+          "mechanics": { "save": { "ability": "dex" }, "targets": 1, "conditions": [ { "condition": "restrained", "on": "failed_save", "escape": "athletics" } ] }
+        }
+      }
+    ]
+  },
+  "scarab-of-protection": { "page": 243, "grants": { "rules": [ "spell_resistance" ] } },
+  "scimitar-of-speed": { "page": 243, "weapon": { "bonus_attack": 5 } },
+  "sentinel-shield": { "page": 243, "grants": { "advantages": [ "initiative" ] } },
+  "shield-of-missile-attraction": { "page": 243, "grants": { "rules": [ "missile_resistance" ] } },
+  "slippers-of-spider-climbing": { "page": 244, "grants": { "effects": [ { "target": "speed.climb", "value": 0 } ] } },
+  "spellguard-shield": { "page": 244, "grants": { "rules": [ "spell_resistance", "spell_guard" ] } },
+  "stone-of-controlling-earth-elementals": {
+    "page": 248,
+    "powers": [
+      {
+        "id": "summon",
+        "name": "Summon the elemental",
+        "uses": 1,
+        "does": {
+          "range": "30 feet",
+          "duration": "1 hour",
+          "mechanics": {
+            "summon": { "forms": [ { "id": "earth-elemental", "name": "Earth Elemental", "monster": "earth-elemental" } ], "ends": [ "zero_hp", "spell" ] }
+          }
+        }
+      }
+    ]
+  },
+  "sun-blade": {
+    "page": 248,
+    "weapon": { "damage_type": "radiant", "properties": [ "finesse" ] },
+    "on_hit": [ { "name": "Sun Blade", "dice": "1d8", "type": "radiant", "versus": [ "undead" ] } ]
+  },
+  "sword-of-life-stealing": {
+    "page": 248,
+    "on_hit": [ { "name": "Life Stealing", "bonus": 15, "type": "necrotic", "on_20": true, "not_versus": [ "construct", "undead" ], "drains": true } ]
+  },
+  "sword-of-sharpness": { "page": 248, "on_hit": [ { "name": "Sharpness", "bonus": 14, "type": "slashing", "on_20": true, "exhaustion": 1 } ] },
+  "sword-of-wounding": {
+    "page": 248,
+    "on_hit": [
+      {
+        "name": "Wounding",
+        "dice": "2d6",
+        "type": "necrotic",
+        "save": { "ability": "con", "dc": 15, "no_healing": true, "repeats": true, "rounds": 600 }
+      }
+    ]
+  },
+  "talisman-of-pure-good": {
+    "page": 248,
+    "bonus": { "spell_attack": 2 },
+    "powers": [
+      {
+        "id": "fissure",
+        "name": "Open a fissure",
+        "dc": 20,
+        "cost": 1,
+        "does": {
+          "range": "120 feet",
+          "duration": "Instantaneous",
+          "mechanics": {
+            "save": { "ability": "dex", "grounded": true, "disadvantage_types": [ "Fiend", "Undead" ] },
+            "targets": 1,
+            "slays": { "dice": "4d6", "type": "psychic" }
+          }
+        }
+      }
+    ]
+  },
+  "talisman-of-ultimate-evil": {
+    "page": 249,
+    "bonus": { "spell_attack": 2 },
+    "powers": [
+      {
+        "id": "fissure",
+        "name": "Open a fissure",
+        "dc": 20,
+        "cost": 1,
+        "does": {
+          "range": "120 feet",
+          "duration": "Instantaneous",
+          "mechanics": {
+            "save": { "ability": "dex", "grounded": true, "disadvantage_types": [ "Celestial" ] },
+            "targets": 1,
+            "slays": { "dice": "4d6", "type": "psychic" }
+          }
+        }
+      }
+    ]
+  },
+  "thunderous-greatclub": {
+    "page": 249,
+    "grants": { "effects": [ { "target": "score.str", "op": "max", "value": 20 } ] },
+    "on_hit": [ { "name": "Thunder", "dice": "1d8", "type": "thunder" } ],
+    "powers": [
+      {
+        "id": "clap",
+        "name": "Clap of Thunder",
+        "dc": 15,
+        "does": {
+          "range": "Self",
+          "duration": "Instantaneous",
+          "mechanics": { "save": { "ability": "str" }, "area": { "shape": "cone", "size": 30 }, "conditions": [ { "condition": "prone", "on": "failed_save" } ] }
+        }
+      },
+      {
+        "id": "earthquake",
+        "name": "Earthquake",
+        "dc": 20,
+        "uses": 1,
+        "does": {
+          "range": "Self",
+          "duration": "Instantaneous",
+          "mechanics": {
+            "save": { "ability": "dex", "grounded": true },
+            "area": { "shape": "emanation", "size": 50 },
+            "conditions": [ { "condition": "prone", "on": "failed_save" } ]
+          }
+        }
+      }
+    ]
+  },
+  "trident-of-fish-command": { "page": 250, "regains": "1d3", "powers": [ { "id": "dominate", "name": "Dominate Beast", "spell": "dominate-beast", "dc": 15, "cost": 1 } ] },
+  "vicious-weapon": { "page": 250, "on_hit": [ { "name": "Vicious", "dice": "2d6" } ] },
+  "vorpal-sword": { "page": 250, "weapon": { "ignores_resistance": true }, "on_hit": [ { "name": "Vorpal", "on_20": true, "beheads": 30 } ] },
+  "weapon-of-warning": { "page": 253, "grants": { "advantages": [ "initiative" ] } },
+  "wind-fan": { "page": 253, "powers": [ { "id": "gust", "name": "Gust of Wind", "spell": "gust-of-wind", "dc": 13, "uses": 1 } ] },
+  "winged-boots": {
+    "page": 253,
+    "charges": 4,
+    "regains": "1d4",
+    "powers": [
+      {
+        "id": "fly",
+        "name": "Fly",
+        "cost": 1,
+        "does": { "range": "Self", "duration": "1 hour", "mechanics": { "targets": 1, "modifiers": [ { "speeds": { "fly": 30 } } ] } }
+      }
+    ]
+  },
+  "wings-of-flying": {
+    "page": 253,
+    "powers": [
+      {
+        "id": "fly",
+        "name": "Spread the wings",
+        "uses": 1,
+        "does": { "range": "Self", "duration": "1 hour", "mechanics": { "targets": 1, "modifiers": [ { "speeds": { "fly": 60 } } ] } }
+      }
+    ]
+  }
+}

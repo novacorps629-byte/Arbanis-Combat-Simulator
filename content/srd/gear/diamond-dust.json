@@ -1,0 +1,7 @@
+{
+  "id": "diamond-dust",
+  "name": "Diamond Dust (100 GP)",
+  "source": "srd-5.2.1",
+  "cost": "100 GP",
+  "description": "Diamond dust worth 100 GP, which the Greater Restoration spell consumes."
+}

@@ -4,14 +4,19 @@
 //
 // It acts on its own turn, right after hers (D22), unless the setting "familiar.initiative" gives
 // it an Initiative of its own. At 0 Hit Points it is out of the fight, like any other creature.
+//
+// Whoever has the Find Familiar spell can start a fight with one too, when the setup says which form
+// it has. It was cast as a Ritual on an earlier day, so it takes no spell slot. It rolls its own
+// Initiative and can't attack (page 130). So can a Druid of level 2 or higher, with Wild Companion.
 
 import * as engine from '../../engine/dist/index.js';
-import { parseSquare } from '../core/grid.js';
-import { around, context, memberOf } from './fight.js';
+import { distance, key, parseSquare, spaceSquares, squareName, standBlocked } from '../core/grid.js';
+import { around, context, isDead, memberOf, viewOf } from './fight.js';
+import { spaceOf } from './movement.js';
 
 /**
  * Brings the familiar of everyone who has one.
- * @param {{ id: string, familiar?: { at?: string, profile?: string } }[]} keepers the characters,
+ * @param {{ id: string, familiar?: { form?: string, type?: string, at?: string, profile?: string } }[]} keepers the characters,
  *   with what the setup says about the familiar of each. Without a square it starts beside them,
  *   and without a profile it has the one with its own name, such as "crann", if there is one
  * @param {(action: object) => void} act runs an action that rolls nothing
@@ -21,6 +26,10 @@ export function bringFamiliars(state, keepers, act) {
   const turn = state.settings['familiar.initiative'] === 'own' ? 'own' : 'after_caster';
   for (const { id, familiar = {} } of keepers) {
     const { build, state: now } = state.characters[id];
+    if (familiar.form !== undefined) {
+      callFamiliar(state, id, familiar, act);
+      continue;
+    }
     for (const { key, economy, summon } of engine.computePlaySheet(build, now, catalog).actions) {
       if (economy !== 'before_fight' || !summon) continue;
       const [{ id: form, summon: template }] = summon.spec.forms;
@@ -31,6 +40,64 @@ export function bringFamiliars(state, keepers, act) {
       if (profile !== undefined) state.profiles[who] = profile;
     }
   }
+}
+
+/**
+ * Gives a place to every creature that a magic item has just called, such as an Elemental Gem's:
+ * the nearest free one to whoever called it. The SRD lets the caller choose any within range.
+ * @returns {object[]} an event for each, for the log
+ */
+export function placeCalled(state, act) {
+  const { map } = around(state);
+  const events = [];
+  for (const { id, name, side, summon } of state.encounter.combatants.filter((c) => c.summon && !c.position)) {
+    const from = spaceOf(state, summon.by);
+    const { size } = spaceOf(state, id);
+    const taken = new Set(state.encounter.combatants.filter((x) => x.position && !isDead(state, x))
+      .flatMap((x) => spaceSquares(spaceOf(state, x.id)).map(({ x: a, y: b }) => key(a, b))));
+    let best = null;
+    for (let y = 0; y < map.height; y++) {
+      for (let x = 0; x < map.width; x++) {
+        const at = { position: { x, y }, size };
+        const feet = distance(map, from, at);
+        if (best && feet >= best.feet) continue;
+        if (standBlocked(map, { x, y }, size) || spaceSquares(at).some((s) => taken.has(key(s.x, s.y)))) continue;
+        best = { feet, x, y };
+      }
+    }
+    // On a map without any room left, nothing appears.
+    if (!best) {
+      act({ type: 'remove', id });
+      continue;
+    }
+    act({ type: 'place', id, x: best.x, y: best.y });
+    const { hp, max_hp: max, armor_class: ac } = viewOf(state, id);
+    events.push({ type: 'joins', who: id, name, side, owner: summon.by, at: squareName(best), hp, max, ac });
+  }
+  return events;
+}
+
+/** The familiar of someone who knows Find Familiar. */
+function callFamiliar(state, id, { form, at, type = 'fey', profile }, act) {
+  const { catalog } = around(state);
+  const { build, state: now } = state.characters[id];
+  const { name } = memberOf(state, id);
+  const spell = engine.computePlaySheet(build, now, catalog).spells
+    .find((line) => catalog.spells[line.id].mechanics?.summon?.delivers);
+  const companion = 'druid:wild-companion';
+  const druid = !spell && engine.computePlaySheet(build, now, catalog).actions.some(({ key }) => key === companion);
+  if (!spell && !druid) throw new Error(`${name} doesn't know Find Familiar, so it can't start with a familiar.`);
+  const { forms } = catalog.spells[druid ? 'find-familiar' : spell.id].mechanics.summon;
+  if (!forms.some((x) => x.id === form)) throw new Error(`A familiar can't be a "${form}". It can be a ${forms.map((x) => x.id).join(', ')}.`);
+  if (druid) {
+    // Wild Companion (page 42): always Fey. It was called before the last Short Rest, which gave the
+    // use of Wild Shape back.
+    act({ type: 'feature', id, feature: companion, summon: { forms: [form] } });
+    state.characters[id] = { build, state: { ...state.characters[id].state, uses_spent: now.uses_spent } };
+  } else act({ type: 'cast', id, spell: spell.id, targets: [], summon: { forms: [form], creature_type: type } });
+  const { id: who } = state.encounter.combatants.at(-1);
+  act({ type: 'place', id: who, ...(at ? parseSquare(at) : beside(state, id)) });
+  if (profile !== undefined) state.profiles[who] = profile;
 }
 
 /** The nearest free square to someone. Of two as near, the one further up and to the left. */

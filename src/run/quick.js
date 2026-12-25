@@ -7,7 +7,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as engine from '../../engine/dist/index.js';
-import { withGear } from '../rules/gear.js';
+import { itemOf, itemTitle, unattuned, withGear } from '../rules/gear.js';
 import { makeHero, staysBack } from './heroes.js';
 import { findNamed, listing, slug } from './names.js';
 import { placesFor } from './places.js';
@@ -146,12 +146,12 @@ export function changeHero(setup, member, field, written, content) {
     recipe.level = Number(written);
     if (recipe.level < catalog.classes[recipe.class].subclass_level) delete recipe.subclass;
   } else if (field === 'with') {
-    const more = readWants(written, content);
+    const more = readWants(written, content, recipe.class);
     recipe.wants = [...new Set([...wants, ...more.wants])];
     recipe.gear = { ...gear, ...more.gear };
     if (more.subclass) recipe.subclass = more.subclass;
   } else if (field === 'without') {
-    const less = readWants(written, content);
+    const less = readWants(written, content, recipe.class);
     for (const id of less.wants) if (!wants.includes(id)) throw new Error(`Nobody asked for ${id.replaceAll('-', ' ')}. The computer chose it. Ask for something else with "${member.use}.with=".`);
     recipe.wants = wants.filter((id) => !less.wants.includes(id));
     recipe.gear = { ...gear, ...Object.fromEntries(Object.keys(less.gear).map((id) => [id, 0])) };
@@ -274,16 +274,25 @@ export function choices(setup, content) {
       const fights = `${profiles.get(profile)?.name ?? profile ?? 'ordinary'} (${profile ?? 'no profile'})`;
       const starts = `Start${group.length === 1 ? 's' : ''} at ${listing(group.map(({ at }) => at))}.`;
       const hero = setup.characters?.[use];
-      const carried = listing(Object.entries(carry).map(([id, n]) => (n > 1 ? `${n} ${plural(itemName(id, catalog))}` : itemName(id, catalog))));
+      const carried = listing(Object.entries(carry).map(([id, n]) => (n > 1 ? `${n} ${plural(itemTitle(id, catalog))}` : itemTitle(id, catalog))));
       const extra = carried ? ` Carries ${carried} besides starting equipment.` : '';
       if (!hero) {
         const called = content.characters.get(use)?.name ?? (group.length === 1 ? catalog.monsters[use].name : `${group.length} ${plural(catalog.monsters[use].name)}`);
         lines.push(`  ${called}.${extra} Tactics: ${fights}. ${starts}`);
         continue;
       }
-      const sheet = engine.computePlaySheet(hero.build, withGear(hero.build, engine.createState(hero.build, catalog), catalog, carry), catalog);
+      const state = withGear(hero.build, engine.createState(hero.build, catalog), catalog, carry);
+      const sheet = engine.computePlaySheet(hero.build, state, catalog);
+      const useless = unattuned(state, catalog);
       const kind = [`level ${hero.level}`, catalog.species[hero.species].name, hero.subclass ? catalog.subclasses[hero.subclass].name : ''].filter(Boolean).join(', ');
-      lines.push(`  ${hero.build.name} (${use}): ${kind}, ${catalog.backgrounds[hero.background].name}. AC ${sheet.armor_class.total}, ${sheet.max_hp.total} Hit Points.${extra} Tactics: ${fights}. ${starts}`);
+      lines.push(`  ${hero.build.name} (${use}): ${kind}, ${catalog.backgrounds[hero.background].name}. AC ${sheet.armor_class.total}, ${sheet.max_hp.total} Hit Points.${extra}${useless.length ? ` Can't attune to ${listing(useless)}, so ${useless.length === 1 ? 'it does' : 'they do'} little or nothing.` : ''} Tactics: ${fights}. ${starts}`);
+      if (sheet.untrained_armor) lines.push(`    Isn't trained with ${sheet.untrained_armor}, so it can't cast spells and has Disadvantage on everything with Strength or Dexterity (SRD page 92).`);
+      const isShield = (written) => {
+        const { item, base } = itemOf(written, catalog);
+        const made = base ? [base] : catalog.magic_items[item] ? engine.magicItemBases(catalog, item) : [item];
+        return made.length > 0 && made.every((id) => catalog.armor[id]?.category === 'shield');
+      };
+      if (Object.keys(carry).some(isShield) && !sheet.armor_training.includes('shield')) lines.push("    Isn't trained with Shields, so the Shield doesn't help and stays put away.");
       const spells = sheet.spells.map(({ id }) => id);
       if (!spells.length) continue;
       const idle = spells.filter((id) => coverage.spells[id]?.mark === 'no combat use');
@@ -293,7 +302,6 @@ export function choices(setup, content) {
   lines.push(`Map: ${maps.get(setup.map).name}.`);
   return lines;
 }
-const itemName = (id, catalog) => ['weapons', 'armor', 'gear', 'magic_items'].map((table) => catalog[table][id]?.name).find(Boolean)?.replace(/^(.*), (\+\d)$/, '$2 $1') ?? id;
 
 // --- saving ----------------------------------------------------------------------------------
 

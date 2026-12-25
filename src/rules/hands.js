@@ -18,6 +18,10 @@
 // hand: that matters for Opportunity Attacks. The first weapon a character uses in a fight counts
 // as in hand already (D58, the setting "hands.start").
 //
+// Martial Arts works for a Monk that is "unarmed or wielding only Monk weapons" (page 50). While it
+// holds another one, `hinders` is set, and the engine is told. It puts that weapon away as part of
+// the Attack action, before an Unarmed Strike or an attack with a Monk weapon, if it still can.
+//
 // A stat block's creature isn't limited: it "might ignore" the rules for its equipment (page 255),
 // and D32 has it follow the words of its Multiattack. Only after it has dropped its weapons is it
 // followed too. Then it picks one up with its free interaction, because Multiattack is another
@@ -26,7 +30,9 @@
 // back and whether its free interaction is left. That lasts until the turn after, so that it
 // counts for Opportunity Attacks too.
 
-import { around, memberOf, viewOf } from './fight.js';
+import * as engine from '../../engine/dist/index.js';
+import { around, follow, memberOf, viewOf } from './fight.js';
+import { shapeOf } from './shapes.js';
 
 const isCharacter = (state, who) => memberOf(state, who).monster === null;
 
@@ -34,6 +40,10 @@ const isCharacter = (state, who) => memberOf(state, who).monster === null;
 export function dropWeapons(state, who) {
   forget(state, who);
   state.dropped = [...(state.dropped ?? []), who];
+  // Shillelagh ends "if you let go of the weapon" (page 162).
+  const { encounter } = state;
+  const lets = ({ on, modifier }) => on === who && modifier?.weapon?.imbued;
+  if (encounter.marks.some(lets)) state.encounter = { ...encounter, marks: encounter.marks.filter((mark) => !lets(mark)) };
   if (isCharacter(state, who)) setHands(state, who, { ...handsOf(state, who), held: [], left: 0 });
 }
 
@@ -95,14 +105,36 @@ export function useWeapon(state, action, before) {
  */
 const handsOf = (state, who) =>
   state.hands?.[who] ?? { held: state.settings['hands.start'] === 'empty' ? [] : null, left: 1, fired: [] };
-const setHands = (state, who, hands) => {
-  state.hands = { ...state.hands, [who]: hands };
+const setHands = (state, who, { held, left, fired }) => {
+  const hinders = isMonk(state, who) && otherWeapons(state, who, held).length > 0;
+  state.hands = { ...state.hands, [who]: { held, left, fired, ...(hinders ? { hinders } : {}) } };
 };
 
+const isMonk = (state, who) => {
+  const { build, state: now } = state.characters[memberOf(state, who).character];
+  return engine.computePlaySheet(build, now, around(state).catalog).classes.some(({ class_id: id }) => id === 'monk');
+};
+
+/** Which of the weapons it holds aren't Monk weapons. */
+export function otherWeapons(state, who, held = handsOf(state, who).held) {
+  if (!held?.length) return [];
+  const { attacks } = viewOf(state, who);
+  return held.filter((name) => attacks.some((line) => line.name === name && line.weapon && !line.monk_weapon));
+}
+
+/** The state an attack is made in: a Monk has put away what hinders its Martial Arts, if it can. */
+export function readyHands(state, action) {
+  const hands = action.type === 'attack' && state.hands?.[action.id]?.hinders ? grip(state, action.id, action) : null;
+  if (!hands) return state;
+  const after = follow({ ...state }, state);
+  setHands(after, action.id, hands);
+  return after;
+}
+
 /** Whether an attack is part of the Attack action, on its turn or readied. */
-function inAttackAction(state, who, { opportunity, granted, cleave, light_extra: light }, line) {
+function inAttackAction(state, who, { opportunity, granted, bonus, cleave, horde, light_extra: light }, line) {
   if (light) return line?.mastery === 'Nick' && !memberOf(state, who).nick_used;
-  return !opportunity && !granted && !cleave;
+  return !opportunity && !granted && !bonus && !cleave && !horde;
 }
 
 /** The hands that don't hold a weapon: a Shield's, and one for each creature it has Grappled. */
@@ -114,9 +146,13 @@ function handsTaken(state, who) {
 /** Whether a character wears a Shield. */
 export function carriesShield(state, who) {
   const { character } = memberOf(state, who);
-  if (character === null) return false;
-  const { armor } = around(state).catalog;
-  return state.characters[character].state.inventory.some(({ item, equipped }) => equipped && armor[item]?.category === 'shield');
+  // In the form of a Beast its gear is part of the form.
+  if (character === null || shapeOf(state, who)) return false;
+  const { armor, magic_items: magic } = around(state).catalog;
+  const { inventory, active } = state.characters[character].state;
+  // An Animated Shield hovers beside whoever has let go of it (page 209).
+  return inventory.some(({ id, item, base, equipped }) => equipped && (armor[item] ?? armor[base])?.category === 'shield'
+    && !(magic[item]?.grants.toggles.some((toggle) => active.includes(`item:${id}:${toggle.id}`))));
 }
 
 const count = (list, name) => list.filter((x) => x === name).length;
@@ -138,7 +174,10 @@ function grip(state, who, action) {
     const cost = held ? now.held.length - held.length : 0;
     return cost > left ? null : { ...now, held, left: left - cost };
   }
-  if (!line) return { ...now, left };
+  if (!line) {
+    const others = now.hinders && part ? otherWeapons(state, who) : [];
+    return others.length && others.length <= left ? { ...now, held: now.held.filter((name) => !others.includes(name)), left: left - others.length } : { ...now, left };
+  }
   if (state.dropped?.includes(who)) return null;
 
   const has = (property) => line.properties.includes(property);
@@ -156,9 +195,15 @@ function grip(state, who, action) {
   const drawn = Math.max(0, alike - count(start, line.name));
   const others = [...start];
   for (let i = 0; i < alike - drawn; i++) others.splice(others.indexOf(line.name), 1);
-  const kept = fit(others, room - alike);
   const thrown = action.thrown || (line.kind === 'ranged' && has('thrown'));
-  const cost = (thrown ? 0 : drawn) + others.length - kept.length;
+  const costOf = (rest) => (thrown ? 0 : drawn) + others.length - rest.length;
+  let kept = fit(others, room - alike);
+  if (now.hinders && part && line.monk_weapon) {
+    const hindering = otherWeapons(state, who);
+    const free = kept.filter((name) => !hindering.includes(name));
+    if (costOf(free) <= left) kept = free;
+  }
+  const cost = costOf(kept);
   if (cost > left) return null;
   return {
     held: [...kept, ...Array(thrown ? alike - 1 : alike).fill(line.name)],

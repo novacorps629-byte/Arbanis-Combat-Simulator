@@ -1,0 +1,7 @@
+{
+  "id": "powdered-diamond",
+  "name": "Powdered Diamond (200 GP)",
+  "source": "srd-5.2.1",
+  "cost": "200 GP",
+  "description": "Powdered diamond worth 200 GP, which the Glyph of Warding spell consumes."
+}

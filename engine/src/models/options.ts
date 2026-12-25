@@ -127,6 +127,8 @@ export const OptionEntrySchema = z.object({
   pact_slot: z.int().nullable().default(null),
   /** Limited uses left (a feature's, a monster's daily uses, legendary uses this round). */
   uses: z.object({ left: z.int(), max: z.int() }).nullable().default(null),
+  /** A magic item's power: the numbers of charges it can spend now (our addition, P45). */
+  charges: z.array(z.int()).default([]),
   /**
    * The odds against its first candidate target (`target`), from the same modifiers the engine
    * would use (Advantage, cover, conditions): the chance to hit and to score a Critical Hit, or
@@ -155,7 +157,7 @@ export const OptionEntrySchema = z.object({
 });
 export type OptionEntry = z.infer<typeof OptionEntrySchema>;
 
-export const CombatantOptionsSchema = z
+const _CombatantOptionsSchema = z
   .object({
     id: z.string(),
     name: z.string(),
@@ -186,6 +188,11 @@ export const CombatantOptionsSchema = z
     attacks: z.array(OptionEntrySchema),
     /** Spells it can cast: a character's cantrips and prepared spells, a monster's listed spells. */
     spells: z.array(OptionEntrySchema),
+    /**
+     * Powers of the magic items it carries: a cast through the item (`uses`: how many charges it can
+     * spend now) or a power switched on or off (our addition, P45).
+     */
+    items: z.array(OptionEntrySchema),
     /** A character's features used in turns (`sheet.actions`). */
     features: z.array(OptionEntrySchema),
     /** A monster's saving throw effects (`save_action`). */
@@ -198,7 +205,35 @@ export const CombatantOptionsSchema = z
     zones: z.array(OptionEntrySchema),
   })
   .meta({ id: "CombatantOptions" });
-export type CombatantOptions = z.infer<typeof CombatantOptionsSchema>;
+export interface CombatantOptions {
+  id: string;
+  name: string;
+  /** It's this combatant's turn. */
+  turn: boolean;
+  /** What it hasn't spent yet (the action and Bonus Action are only usable on its turn). */
+  economy: {
+    extra_action: string[];
+    action: boolean;
+    bonus_action: boolean;
+    reaction: boolean;
+    movement: number;
+    attacks_left: number;
+    granted: { attack: string; count: number } | null;
+    cleave: { attack: string; target: string } | null;
+    legendary: { left: number; max: number } | null;
+  };
+  attacks: OptionEntry[];
+  spells: OptionEntry[];
+  items: OptionEntry[];
+  features: OptionEntry[];
+  save_actions: OptionEntry[];
+  legendary: OptionEntry[];
+  standard: OptionEntry[];
+  zones: OptionEntry[];
+}
+// Keep the emitted declaration compact: expanding OptionEntrySchema eight times pushes
+// rolldown-plugin-dts past its dependency-array limit when P22 and P45 action fields combine.
+export const CombatantOptionsSchema: z.ZodType<CombatantOptions> = _CombatantOptionsSchema;
 
 /** The result of `checkAction`: the engine would take the action, or why not. */
 export const ActionCheckSchema = z.object({

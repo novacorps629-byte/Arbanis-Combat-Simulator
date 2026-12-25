@@ -4,6 +4,7 @@
 // Nothing is guessed at in silence. A word that can't be placed is an error that says which word,
 // and what the computer had to fill in is said back by whoever uses this.
 
+import { magicItemBases } from '../../engine/dist/index.js';
 import { HERO_CLASSES } from './heroes.js';
 import { listing, plainly } from './names.js';
 
@@ -14,8 +15,8 @@ const ORDINALS = ['zeroth', 'first', 'second', 'third', 'fourth', 'fifth', 'sixt
   'thirteenth', 'fourteenth', 'fifteenth', 'sixteenth', 'seventeenth', 'eighteenth', 'nineteenth', 'twentieth'];
 /** The word between the two sides. "Two weapon fighting" isn't one. */
 const AGAINST = /(?<! weapon)\s(?:against|versus|vs|v|fighting|fights?|fought|facing|faces?|taking on|takes? on|battling|battles?)\s/;
-const OPENING = /^(?:(?:please|ok|okay|now|can you|could you|i want to|i would like to|lets|let us|simulate|run|play|try|set up|setup|make|do|see|test|a|the|one)\s+)*(?:fight|battle|combat|encounter|simulation)\s*(?:(?:with|of|where|for)\s+)?(?=\S)/;
-const POLITE = /^(?:please|ok|okay|now|can you|could you|i want to|i would like to|lets|let us|simulate|run|play|try|set up|setup|what if|how would|how do|how does)\s+/;
+const OPENING = /^(?:(?:please|ok|okay|now|can you|could you|i want to|i would like to|lets|let us|simulate|run|play|try|set up|setup|make|do|see|test|a|the|one)\s+)*(?:fight|battle|combat|encounter|simulation)\b\s*(?:(?:with|of|where|for)\s+)?(?=\S)/;
+const POLITE = /^(?:please|ok|okay|now|can you|could you|i want to|i would like to|lets|let us|simulate|run|play|try|set up|setup|make|do|see|test|what if|how would|how do|how does)\s+/;
 /** The party that "four characters" are, in this order. */
 const USUAL = ['fighter', 'cleric', 'wizard', 'rogue', 'ranger', 'paladin', 'bard', 'barbarian', 'druid', 'monk', 'sorcerer', 'warlock'];
 const ANYONE = /^(?:characters?|adventurers?|heroe?s?|pcs?|player characters?|players?|party members?|people)$/;
@@ -67,14 +68,18 @@ export function readMembers(said, content, isParty = true) {
 }
 
 /** What someone may be given or know, such as "fireball and a longbow". */
-export function readWants(said, content) {
-  const hero = { wants: [], gear: {} };
+/** `classId` is whose it will be, if that is known: a Wizard's shield is the spell. */
+export function readWants(said, content, classId) {
+  const hero = { class: classId, wants: [], gear: {} };
   for (const part of tidy(said, content).split(/,| and /).map((x) => x.trim()).filter(Boolean)) want(hero, part, content);
   return hero;
 }
 
 /** Small letters and single spaces. Names that hold an "and" keep it, so that they aren't cut in two. */
 function tidy(said, { catalog }) {
+  // "Level-3" is level 3, but "level -3" is nothing, and neither is "2.5 goblins".
+  const [impossible] = /(?<![^\s,])[-−–]\d+|\d+\.\d+/.exec(said) ?? [];
+  if (impossible) throw new Error(/\b(?:level|lvl)s?\s*$/i.test(String(said).split(impossible)[0]) ? `Characters have a level from 1 to 20, not ${impossible}.` : `"${impossible}" can't be a number of anyone here.`);
   let text = ` ${String(said).toLowerCase()} `
     .replace(/['’]/g, '')
     .replace(/\b(vs?)\./g, '$1')
@@ -132,8 +137,7 @@ function readSide(text, content, isParty) {
     .replace(/\b(?:who (?:has|have|knows?|carries|carry)|carrying|wearing|wielding|using|armed with|knowing|and has|and have)\b/g, 'with')
     .split(/ , | and /).map((x) => x.replaceAll(' ~ ', ' and ').trim()).filter(Boolean);
   const giveAll = (words) => {
-    if (!last.length || last.some((x) => !x.hero)) throw new Error(`Only characters made here can be given "${words}". Creatures have what their stat block says, and characters with a sheet have what is on it.`);
-    for (const { hero } of last) want(hero, words, content);
+    giveItems(last, words, content);
   };
   for (const part of parts) {
     const [who, ...given] = part.split(/(?:^| )with /);
@@ -146,6 +150,11 @@ function readSide(text, content, isParty) {
         const without = members.filter(({ hero }) => hero && hero.level === undefined);
         for (const { hero } of without) hero.level = found.level;
         level = found.level;
+        continue;
+      }
+      // "With mace and shield" goes on with the giving, though a Shield Guardian has that word too.
+      if (isGiving && found.level === undefined && isThing(words, content) && last.every((x) => x.hero)) {
+        giveAll(part);
         continue;
       }
       let more;
@@ -335,6 +344,29 @@ function editsBetween(a, b) {
   return row[b.length];
 }
 
+/**
+ * Gives what these words say to everyone in a list: `{ hero }`, or `{ use }` for creatures and
+ * characters with a sheet. Anyone can have a magic item, and the rest only suits those made here.
+ */
+export function giveItems(members, words, content) {
+  const { magic_items: magic, monsters } = content.catalog;
+  const given = members.map((member) => ({ member, hero: member.hero ?? { wants: [], gear: {}, isCreature: Boolean(monsters[member.use]) } }));
+  for (const { hero } of given) want(hero, words, content);
+  const isFine = ({ member, hero }) => member.hero || (!hero.wants.length && !hero.subclass && Object.keys(hero.gear).every((id) => magic[id.split(':')[0]]));
+  if (!given.length || !given.every(isFine)) throw new Error(`Only characters made here can be given "${words}". Creatures have what their stat block says, and characters with a sheet have what is on it. Magic items can be given to anyone.`);
+  for (const { member, hero } of given) {
+    if (member.hero) continue;
+    for (const [id, qty] of Object.entries(hero.gear)) member.carry = { ...member.carry, [id]: (member.carry?.[id] ?? 0) + qty };
+  }
+}
+
+/** Whether these words are the whole name of an item, a spell or a feat, and of no creature. */
+function isThing(words, { catalog }) {
+  const { rest } = readCount(words);
+  if (findCreature(rest, catalog).exact) return false;
+  return singulars(rest).some((form) => [...GEAR, 'spells', 'feats'].some((table) => Object.values(catalog[table]).some(({ name }) => plain(name) === form)));
+}
+
 /** Gives a character one thing: an item, a spell, a feat or an option of its class. */
 function want(hero, said, { catalog }) {
   const { count, rest } = readCount(said.trim());
@@ -342,7 +374,8 @@ function want(hero, said, { catalog }) {
   const find = (words, tables) => {
     for (const form of singulars(words)) {
       for (const table of tables) {
-        const all = Object.values(catalog[table]);
+        // What an item does is filed among the spells, and isn't one.
+        const all = Object.values(catalog[table]).filter((x) => !x.item_power);
         const found = all.find(({ id, name }) => plain(name) === form || plain(id) === form) ?? (table === 'armor' ? all.find(({ name }) => plain(name) === `${form} armor`) : undefined);
         if (found) return { id: found.id, table };
       }
@@ -357,17 +390,74 @@ function want(hero, said, { catalog }) {
     const base = find(what, ['weapons', 'armor']);
     if (!base && !['weapon', 'armor'].includes(what)) throw new Error(`There is no weapon or armor called "${what}".`);
     const kind = base?.id === 'shield' ? 'shield' : base ? (base.table === 'armor' ? 'armor' : 'weapon') : what;
+    if (hero.isCreature) {
+      add(`${kind}-${bonus}${base && kind !== 'shield' ? `:${base.id}` : ''}`);
+      return;
+    }
     add(`${kind}-${bonus}`);
     if (base && kind !== 'shield') add(base.id);
     return;
   }
   // "Two weapon fighting" isn't two of something.
-  const whole = find(said.trim(), SKILLS);
-  const found = whole ?? find(rest, [...GEAR, ...SKILLS]);
+  const whole = rest === said.trim() ? null : find(said.trim(), SKILLS);
+  let found = whole ?? find(rest, [...GEAR, ...SKILLS]) ?? findKind(rest, catalog);
+  // Whoever has no use for a Shield, such as a Wizard, means the spell of that name.
+  if (found?.id === 'shield' && hero.class && !catalog.classes[hero.class].grants.armor_training.includes('shield') && catalog.spells.shield.lists.includes(hero.class)) {
+    found = { id: 'shield', table: 'spells' };
+  }
+  if (found?.table === 'magic_items' && !found.id.includes(':') && catalog.magic_items[found.id].variants.length) {
+    const { name, variants } = catalog.magic_items[found.id];
+    throw new Error(`There are several kinds of ${name}: ${listing(variants.map((x) => x.name), 'or')}. Say which, such as "${kindNames(name, variants[0].name)[0]}".`);
+  }
   if (!found) throw new Error(`There is no item, spell or feat called "${rest}".`);
   if (GEAR.includes(found.table)) add(found.id, count);
   else if (found.table === 'subclasses') hero.subclass = found.id;
   else if (!hero.wants.includes(found.id)) hero.wants.push(found.id);
+}
+
+/** What Dragon Scale Mail of a color resists (page 218). */
+const DRAGONS = { black: 'acid', blue: 'lightning', brass: 'fire', bronze: 'lightning', copper: 'acid', gold: 'fire', green: 'poison', red: 'fire', silver: 'cold', white: 'cold' };
+
+/** How people say one kind of an item: "potion of fire resistance", "ioun stone of agility", "bronze griffon". */
+function kindNames(name, kind) {
+  const [item, word] = [plain(name), plain(kind)];
+  return [...word.split(' or '), word].flatMap((x) => [item.replace(/^(\w+) of (.+)$/, `$1 of ${x} $2`), `${item} ${x}`, `${x} ${item}`, `${item} of ${x}`, ...(x.includes(' ') ? [x] : [])]).filter((x) => x !== item);
+}
+
+/** Names of a magic weapon or armor with what it is made of: "flame tongue greatsword", "vorpal longsword", "mithral plate". */
+function baseNames(name, base) {
+  const item = plain(name);
+  const [whole, short] = [plain(base), plain(base).replace(/ armor$/, '')];
+  const stems = [item, item.replace(/ (?:sword|weapon|armor|blade|axe)$/, '')];
+  const of = /^(?:weapon|armor|sword|shield) (of .+)$/.exec(item)?.[1];
+  return [whole, short].flatMap((x) => [...stems.map((stem) => `${stem} ${x}`), ...(of ? [`${x} ${of}`] : [])]);
+}
+
+/** A kind of a magic item, or one made of a certain weapon or armor: "arrow of dragon slaying". */
+function findKind(said, catalog) {
+  const from = { ...catalog.weapons, ...catalog.armor, ...catalog.gear };
+  const forms = singulars(said.replace(/^(\w+) dragon scale mail$/, (all, color) => (DRAGONS[color] ? `${DRAGONS[color]} dragon scale mail` : all)));
+  const isSaid = (names) => names.some((words) => forms.includes(words));
+  for (const { id, name, variants, base } of Object.values(catalog.magic_items)) {
+    // The Belts of Giant Strength are items of their own, called "Belt of Giant Strength (Hill)".
+    const [, own, one] = /^(.+) \((.+)\)$/.exec(name) ?? [];
+    if (one && isSaid(kindNames(own, one))) return { id, table: 'magic_items' };
+    const kind = variants.find((x) => isSaid(kindNames(name, x.name)));
+    if (kind) return { id: `${id}:${kind.id}`, table: 'magic_items' };
+    if (!base) continue;
+    const bases = magicItemBases(catalog, id);
+    if (!variants.length) {
+      const made = bases.find((x) => isSaid(baseNames(name, from[x].name)));
+      if (made) return { id: `${id}:${made}`, table: 'magic_items' };
+      continue;
+    }
+    for (const x of bases) {
+      const word = plain(from[x].name).replace(/^crossbow /, '');
+      const both = variants.find((y) => isSaid(kindNames(name, y.name).map((words) => words.replace(/^(?:ammunition|armor) of/, `${word} of`))));
+      if (both) return { id: `${id}:${both.id}:${x}`, table: 'magic_items' };
+    }
+  }
+  return null;
 }
 
 /** Whoever still has no level gets the one that somebody else has, or 3. */

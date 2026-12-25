@@ -5,8 +5,13 @@
 import * as engine from '../../engine/dist/index.js';
 import { parseDice } from '../core/dice.js';
 import { distance, key, spaceSquares, squareName, standBlocked } from '../core/grid.js';
+import { itemCasting } from './effects.js';
 import { around, context, isDead, memberOf, viewOf } from './fight.js';
+import { itemPowers } from './item-options.js';
 import { spaceOf } from './movement.js';
+import { isHiddenFrom } from './senses.js';
+import { offerForms } from './shapes.js';
+import { offerArcane } from './arcane-options.js';
 
 const FEET_UP = 30;
 const averageOf = (dice) => {
@@ -16,21 +21,21 @@ const averageOf = (dice) => {
 const nothing = { dice: 0, flat: 0, types: [] };
 
 /** The squares it can teleport to: free, on the ground, near enough and in sight. */
-function squaresToAppear(state, me, feet) {
+function squaresToAppear(state, me, feet, unseen = false) {
   const { map } = around(state);
   const { position, size } = spaceOf(state, me.id);
   const taken = new Set(state.encounter.combatants
-    .filter((x) => x.id !== me.id && x.position && !x.altitude && !isDead(state, x))
+    .filter((x) => x.id !== me.id && x.position && !x.altitude && !isDead(state, x) && !(unseen && isHiddenFrom(state, me.id, x.id)))
     .flatMap((x) => spaceSquares(spaceOf(state, x.id)).map(({ x: a, y: b }) => key(a, b))));
   const found = [];
   const reach = feet / 5;
-  for (let x = position.x - reach; x <= position.x + reach; x++) {
-    for (let y = position.y - reach; y <= position.y + reach; y++) {
+  for (let x = Math.max(0, position.x - reach); x <= Math.min(map.width - 1, position.x + reach); x++) {
+    for (let y = Math.max(0, position.y - reach); y <= Math.min(map.height - 1, position.y + reach); y++) {
       const at = { position: { x, y }, size };
-      if (x < 0 || y < 0 || (x === position.x && y === position.y) || standBlocked(map, { x, y }, size)) continue;
+      if ((x === position.x && y === position.y) || standBlocked(map, { x, y }, size)) continue;
       if (spaceSquares(at).some((square) => taken.has(key(square.x, square.y)))) continue;
       if (distance(map, spaceOf(state, me.id), { ...at, altitude: 0 }) > feet) continue;
-      if (engine.seesSpace(state.encounter, context(state), me, { ...me, position: { x, y }, altitude: 0 })) found.push({ x, y });
+      if (unseen || engine.seesSpace(state.encounter, context(state), me, { ...me, position: { x, y }, altitude: 0 })) found.push({ x, y });
     }
   }
   return found;
@@ -80,10 +85,10 @@ function dispels(state, { targets, range, level }, offer) {
 const viewSide = (state) => engine.currentCombatant(state.encounter)?.side;
 
 /** Whom a wall's damage would catch, or null when one of its own side would be among them. */
-function burnt(state, me, wall, spell, slot) {
+function burnt(state, me, wall, spell, slot, casting) {
   const { mechanics, level } = spell;
   if (!mechanics.damage.length) return undefined;
-  const { save_dc: dc } = viewOf(state, me.id).spellcasting[0] ?? {};
+  const { save_dc: dc } = casting ?? viewOf(state, me.id).spellcasting[0] ?? {};
   const away = mechanics.wall.round / 5;
   const near = (x) => spaceSquares(spaceOf(state, x.id)).some((at) =>
     Math.hypot(at.x + 0.5 - wall.center.x, at.y + 0.5 - wall.center.y) <= away + 1);
@@ -99,7 +104,7 @@ function burnt(state, me, wall, spell, slot) {
  * A wall: closed around each enemy, as far as it can close, and straight, across the way to the
  * nearest. The option can be changed to put it anywhere else.
  */
-function walls(state, me, spell, slot, offer) {
+function walls(state, me, spell, slot, offer, casting) {
   const { round, side, between, length } = spell.mechanics.wall;
   const { width, height } = around(state).map;
   const choose = { wall: { length, ...(round ? { round } : {}), between: Boolean(between), sides: Boolean(side) } };
@@ -107,7 +112,7 @@ function walls(state, me, spell, slot, offer) {
   if (round) {
     for (const x of enemies) {
       const wall = { center: { ...x.position }, radius: round, side: 'in' };
-      const does = burnt(state, me, wall, spell, slot);
+      const does = burnt(state, me, wall, spell, slot, casting);
       offer(undefined, { targets: [], wall }, { way: `around ${x.name}`, choose, ...(does ? { does } : {}) });
     }
   }
@@ -139,18 +144,24 @@ export function offerSpell(state, me, { action, targets }, offer) {
   const m = spell?.mechanics;
   if (!m) return false;
   const range = Number.parseInt(spell.range, 10) || 5;
-  const slot = action.slot_level ?? spell.level;
+  // Cast from an item, at the item's level and with its save DC.
+  const power = action.power && itemPowers(state, me.id).find((x) => x.instance.id === action.item && x.power.id === action.power).power;
+  const slot = action.slot_level ?? Math.max(spell.level, power?.level ?? 0);
   if (m.teleports) {
-    const squares = squaresToAppear(state, me, m.teleports);
+    const squares = squaresToAppear(state, me, m.teleports, Boolean(m.brings));
     const enemies = enemiesOf(state, me);
     const away = ({ x, y }) => Math.min(...enemies.map(({ position: p }) => Math.max(Math.abs(p.x - x), Math.abs(p.y - y))));
     squares.sort((a, b) => away(b) - away(a));
     // Shown to the place furthest from every enemy.
-    squares.slice(0, 5).some((to) => offer(undefined, { targets: [me.id], to }, { choose: { to: { feet: m.teleports, squares: squares.map(squareName) } } }));
+    const choose = { to: { feet: m.teleports, squares: squares.map(squareName) } };
+    squares.slice(0, 5).some((to) => offer(undefined, { targets: [me.id], to }, { choose }));
+    // Dimension Door takes a willing creature within 5 feet along (page 123).
+    const near = m.brings ? state.encounter.combatants.filter((x) => x.id !== me.id && x.side === me.side && x.position && !isDead(state, x) && distance(around(state).map, spaceOf(state, me.id), spaceOf(state, x.id)) <= m.brings) : [];
+    for (const x of near) squares.slice(0, 5).some((to) => offer(x.id, { targets: [me.id, x.id], to }, { way: `with ${x.name}`, choose }));
   } else if (m.dispels) dispels(state, { targets, range, level: slot }, offer);
-  else if (m.wall) walls(state, me, spell, slot, offer);
+  else if (m.wall) walls(state, me, spell, slot, offer, power && itemCasting(state, me.id, power));
   else if (m.levitates) {
-    for (const id of targets.ids.filter((x) => memberOf(state, x).side === me.side || memberOf(state, x).hidden === null)) {
+    for (const id of (targets?.ids ?? [me.id]).filter((x) => memberOf(state, x).side === me.side || memberOf(state, x).hidden === null)) {
       offer(id, { targets: [id] }, { choose: { to: { up: m.levitates } } });
     }
   } else if (m.carries) {
@@ -159,11 +170,12 @@ export function offerSpell(state, me, { action, targets }, offer) {
       const choose = { to: { feet: m.carries } };
       offer(id, { targets: [id], to: { ...position, altitude: altitude + FEET_UP } }, { way: 'up', choose }) || offer(id, { targets: [id] }, { choose });
     }
-  } else if (m.revives) {
+  } else if (m.shapes) offerForms(state, me, { targets, range, slot }, offer);
+  else if (m.revives) {
     for (const id of targets.ids.filter((x) => memberOf(state, x).side === me.side)) {
       offer(id, { targets: [id] }, { does: { roll: 'none', damage: nothing, range: 5, level: slot, revives: m.revives.hp } });
     }
-  } else return false;
+  } else return offerArcane(state, me, { action, targets }, offer);
   return true;
 }
 
@@ -177,23 +189,28 @@ export function addLifts(state, me, { add, canPay }) {
   if (!m?.levitates && !m?.carries) return;
   const action = (x, to) => ({ type: 'lift', id: me.id, spell: spell.id, target: x.id, ...(to ? { to } : {}) });
   if (m.levitates) {
+    // Its own height changes "as part of your move" (page 144), by what it has left of its Speed.
+    const { budgets, spent } = engine.moverOf(encounter, context(state), me);
+    const mine = Math.min(m.levitates, Math.floor((budgets.walk - spent) / 5) * 5);
     for (const x of encounter.combatants) {
       if (!encounter.marks.some((mark) => mark.on === x.id && mark.by === me.id && mark.label === held)) continue;
       const own = x.id === me.id;
       if (!own && !canPay.action) continue;
-      for (const [word, altitude] of [['up', x.altitude + m.levitates], ['down', Math.max(0, x.altitude - m.levitates)]]) {
+      const feet = own ? mine : m.levitates;
+      if (feet <= 0) continue;
+      for (const [word, altitude] of [['up', x.altitude + feet], ['down', Math.max(0, x.altitude - feet)]]) {
         if (altitude === x.altitude) continue;
         const where = altitude ? `to ${altitude} feet up` : 'to the ground';
         add({
           id: `spell:lift:${spell.id}:${word}:${x.id}`, kind: 'spell', cost: own ? 'movement' : 'action', label: `${held}: ${x.name} ${where}`, target: x.id,
-          choose: { to: { up: m.levitates } }, action: action(x, { ...x.position, altitude }),
+          choose: { to: { up: feet } }, action: action(x, { ...x.position, altitude }),
         });
       }
     }
     return;
   }
   if (!canPay.action) return;
-  const { save_dc: dc } = viewOf(state, me.id).spellcasting[0] ?? {};
+  const { save_dc: dc } = itemCasting(state, me.id, {});
   for (const x of nearestFirst(state, me, enemiesOf(state, me))) {
     const does = { roll: 'save', ability: m.save.ability, dc, damage: nothing, range: Number.parseInt(spell.range, 10), conditions: [{ condition: 'restrained', until: true }] };
     const option = (to) => ({ id: `spell:lift:${spell.id}:${x.id}`, kind: 'spell', cost: 'action', label: `${held} again at ${x.name}`, target: x.id, does, choose: { to: { feet: m.carries } }, action: action(x, to) });

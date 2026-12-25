@@ -22,9 +22,18 @@ export const isHiddenFrom = (state, viewer, target) => find(state, target).hidde
 export const mayStrikeAway = (state, id) =>
   !state.encounter.marks.some(({ kind, on }) => on === id && ['staggered', 'no_opportunity_attacks'].includes(kind));
 
-/** Whether a creature is Charmed by another, which it then can't attack (page 178). */
+/**
+ * Whether a creature is Charmed by another, which it then can't attack (page 178). With Charm Person
+ * or Suggestion it leaves the caster's whole side alone.
+ */
 export const isCharmedBy = (state, who, charmer) =>
-  state.encounter.effects.some((x) => x.condition === 'charmed' && x.target === who && x.source === charmer);
+  (state.encounter.effects.some((x) => x.condition === 'charmed' && x.target === who && x.source === charmer) ||
+    state.encounter.marks.some(({ on, by, modifier }) => on === who && modifier?.charmed && modifier.charmed !== 'charmer' && find(state, by)?.side === find(state, charmer)?.side))
+  // It has no effect in an Aura of Devotion (page 56).
+  && !state.encounter.marks.some(({ on, modifier }) => on === who && modifier?.unaffected_by?.includes('charmed'));
+
+/** Whether a Suggestion has told a creature to leave. */
+export const isSentAway = (state, id) => state.encounter.marks.some(({ on, modifier }) => on === id && modifier?.charmed === 'leaves');
 
 /** Whether a creature could take a Reaction now: it has one left, and isn't Incapacitated or dead. */
 export const canReact = (state, id) => engine.canReact(state.encounter, context(state), id);

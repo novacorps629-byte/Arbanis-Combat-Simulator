@@ -3,8 +3,13 @@
 import { distance } from '../core/grid.js';
 import { goalOf, likedRange, placesOf, placeWorth, usesOf, wayHarm } from './options.js';
 import { playFrom } from './ahead.js';
+import { arcaneAnswer } from './arcane.js';
+import { holyAnswer } from './holy.js';
 import { martialAnswer } from './martial.js';
+import { wildAnswer } from './wild.js';
 import { dangerAt, failChance, hitChance, price, shareLost, wanted, worth, worthOn } from './score.js';
+
+const HELPLESS = ['paralyzed', 'stunned', 'unconscious', 'petrified', 'incapacitated'];
 
 /** @param {object[]} options from legalOptions: ways to say yes, and one to say no */
 export function answerFor(scene, options, ahead = false) {
@@ -13,9 +18,11 @@ export function answerFor(scene, options, ahead = false) {
   if (!ways.length) return no;
   const { asked } = scene.view;
   if (ways.every(({ to }) => to)) return stepAside(scene, ways) ?? no;
-  const own = martialAnswer(scene, ways);
-  if (own !== undefined) return own ?? no;
-  const chosen = asked ? afterRoll(scene, asked, ways, ahead) : strikeBack(scene, ways);
+  for (const answer of [holyAnswer, wildAnswer, martialAnswer, arcaneAnswer]) {
+    const own = answer(scene, ways);
+    if (own !== undefined) return own ?? no;
+  }
+  const chosen = asked ? afterRoll(scene, asked, ways, no, ahead) : strikeBack(scene, ways);
   return chosen ?? no;
 }
 
@@ -56,15 +63,36 @@ function strikeBack(scene, ways) {
 }
 
 /** What someone's hit does on average, judged by how dangerous it is. */
-const hitOf = ({ power }) => power / 0.6 / (power >= 7 ? 2 : 1);
+const hitOf = ({ power, tiny, looks }) => (power / 0.6 / (power >= 7 ? 2 : 1)) * (tiny && !looks ? 0.35 : 1);
+
+/**
+ * Whether a Reaction that spoils one hit, such as Parry or Uncanny Dodge, is better kept for someone
+ * worse who is still to act before this creature's next turn. Never when this hit could drop it.
+ */
+function worseToCome(scene, roller) {
+  const { me, standing, view, profile } = scene;
+  if (!roller || profile.cunning < 0.25) return false;
+  const now = hitOf(roller);
+  if (me.left <= 1.5 * now) return false;
+  const { order, turn } = view;
+  const at = Math.max(0, order.indexOf(turn));
+  const next = [...order.slice(at + 1), ...order.slice(0, at)];
+  const before = next.slice(0, Math.max(0, next.indexOf(me.id)));
+  return standing.some((x) => {
+    if (x.id === roller.id || !before.includes(x.id) || x.near > 5 || x.conditions.some((id) => HELPLESS.includes(id))) return false;
+    const attacks = x.power >= 7 ? 2 : 1;
+    return (1 - (1 - hitChance(x.hit, me.ac)) ** attacks) * hitOf(x) > now;
+  });
+}
 
 /**
  * Whether a hit is worth a charm charge, as with Hagstone: a reroll that keeps the lower die. How
  * well the first roll hit makes no difference to the second. What counts is how likely the new
  * one misses, and how much the hit would hurt. So a scratch is let through, and a hit that drops a
  * friend, or takes it below half, is not.
+ * @returns {{ gain: number, cost: number }} it is worth it when the gain is more than the cost
  */
-function mattersEnough(scene, roller, aimed, ahead) {
+function weighCharge(scene, roller, aimed, ahead) {
   const { profile } = scene;
   const misses = 1 - hitChance(roller.hit, aimed.ac);
   const damage = hitOf(roller);
@@ -74,12 +102,12 @@ function mattersEnough(scene, roller, aimed, ahead) {
   // Nobody is quite indifferent: a friend who falls is a loss to a killer too.
   const care = 0.5 + 0.5 * ((profile.priorities.protect + profile.priorities.heal) / 6) * (0.5 + profile.teamwork);
   const lost = shareLost(damage, Math.max(1, aimed.left), aimed.max) * worth({ power: Math.max(aimed.power, 4) }) * care;
-  if (!ahead || !aimed.space) return misses * lost > cost;
+  if (!ahead || !aimed.space) return { gain: misses * lost, cost };
   const letIt = playFrom(scene, ({ hurt, dice }) => hurt(aimed.id, dice.about(damage)));
   const stopped = playFrom(scene, ({ hurt, dice }) => {
     if (dice.d20() > 20 * misses) hurt(aimed.id, dice.about(damage));
   });
-  return stopped - letIt > cost;
+  return { gain: stopped - letIt, cost };
 }
 
 /**
@@ -96,7 +124,7 @@ function holdStill(scene, target, byFate) {
   return gain - 1.5 * price(scene, { limited: true }) + (byFate ? 0.5 : 0);
 }
 
-function afterRoll(scene, { kind, by, target, total, amount, die, moment, feature, level }, ways, ahead) {
+function afterRoll(scene, { kind, by, target, total, amount, die, moment, feature, level }, ways, no, ahead) {
   const { me, foes, friends, profile } = scene;
   const [yes] = ways;
   const find = (id) => [...foes, ...friends].find((x) => x.id === id);
@@ -116,6 +144,11 @@ function afterRoll(scene, { kind, by, target, total, amount, die, moment, featur
   }
   if (kind === 'roll_reaction') {
     const roller = find(by);
+    if (moment === 'damage_rolled') {
+      // Worth it when all of it is likely to count, or when it keeps a friend up.
+      const swing = die ? (amount + 1) / 2 : amount;
+      return total >= swing || friends.some((x) => !x.down && x.left <= total) ? yes : null;
+    }
     const aimed = find(target);
     if (total !== undefined && amount !== undefined && moment?.startsWith('attack') && aimed) {
       const swing = die ? (amount + 1) / 2 : amount;
@@ -125,14 +158,35 @@ function afterRoll(scene, { kind, by, target, total, amount, die, moment, featur
       return total - swing < aimed.ac ? yes : null;
     }
     if (aimed?.friend && roller && !roller.friend && moment?.startsWith('attack')) {
-      return mattersEnough(scene, roller, aimed, ahead) ? yes : null;
+      const { gain, cost } = weighCharge(scene, roller, aimed, ahead);
+      const uses = gain > cost;
+      // Kept for the log, as for a choice on its own turn.
+      const thinking = {
+        chosen: uses ? `React to ${roller.name}'s attack on ${aimed.name}` : `Let ${roller.name}'s attack on ${aimed.name} through`,
+        score: Math.round((uses ? gain : cost) * 100) / 100,
+        why: `stopping it is worth ${gain.toFixed(1)}, and what it takes is worth ${cost.toFixed(1)}`,
+        next: [],
+      };
+      return { ...(uses ? yes : no), thinking };
     }
     return yes;
+  }
+  if (kind === 'leap') {
+    // Chromatic Orb goes on to the enemy it wants most, and never to a friend.
+    const next = ways.map((option) => ({ option, x: foes.find(({ id }) => option.id === `use:${id}`) })).filter(({ x }) => x && !x.down);
+    next.sort((a, b) => wanted(scene, b.x) * worth(b.x) - wanted(scene, a.x) * worth(a.x));
+    return next[0]?.option ?? null;
+  }
+  // Magic Missile always hits: three darts, and Shield stops them all.
+  if (kind === 'parry' && moment === 'missiles') {
+    const saved = shareLost(10.5, Math.max(1, me.left), me.max) * worth({ power: Math.max(me.power, 4) });
+    return (profile.priorities.survive / 3) * saved > price(scene, { level: 1 }) ? yes : null;
   }
   if (kind === 'counterspell') return worthCountering(scene, find(by), level) ? yes : null;
   if (kind === 'before_roll') return profile.spending >= 0.5 ? yes : null;
   if (kind === 'parry' && feature === 'Shield') return worthShielding(scene, find(by)) ? yes : null;
-  // Parry, Uncanny Dodge, Legendary Resistance and the like cost little and are always good.
+  if ((kind === 'parry' || kind === 'uncanny_dodge') && worseToCome(scene, find(by ?? scene.view.turn))) return null;
+  // Legendary Resistance and the like cost little and are always good.
   return yes;
 }
 

@@ -20,8 +20,25 @@ export interface DamagePart {
   readonly bonus: number;
   readonly type: string;
   /** Only dealt when the attack roll had Advantage (the goblins' extra 1d4). */
-  readonly when?: "advantage" | "cursed";
+  readonly when?: "advantage" | "cursed" | "twenty";
+  // Our additions, for magic weapons (P45).
+  /** Not the weapon's own damage, but what its magic adds. */
+  readonly extra?: true;
+  /** Only against creatures of these types, or not against these; only when thrown. */
+  readonly versus?: readonly string[];
+  readonly not_versus?: readonly string[];
+  readonly thrown?: boolean;
 }
+
+/** Whether a part always counts, whoever is hit and however. */
+export const isPlain = (p: DamagePart): boolean =>
+  !p.when && !p.versus?.length && !p.not_versus?.length && !p.thrown;
+
+/** Whether a part counts against a creature of this type, for a weapon that is thrown or not. */
+export const countsAgainst = (p: DamagePart, foe: string, thrown: boolean): boolean =>
+  (!p.versus?.length || p.versus.includes(foe)) &&
+  !p.not_versus?.includes(foe) &&
+  (!p.thrown || thrown);
 
 /** `1d8+3`, `1d6-1`, `4` (fixed); several parts joined with ` + `: `1d8+3 + 2d6`. */
 export function formatDamage(parts: readonly DamagePart[]): string {
@@ -69,23 +86,30 @@ export function rollDamage(
   {
     critical = false,
     rng = mathRng,
+    bursts = 0,
     least = 1,
   }: {
     critical?: boolean;
     rng?: Rng;
+    /** Dice more, at most, that the first part's highest rolls add (Sorcerous Burst; ours). */
+    bursts?: number;
     /** No die counts as less than this (Great Weapon Fighting: 3; our addition). */
     least?: number;
   } = {},
 ): RolledDamage {
-  const rolled = parts.map((part): RolledDamagePart => {
+  const rolled = parts.map((part, i): RolledDamagePart => {
     if (part.dice === null) return { ...part, rolls: [], total: Math.max(0, part.bonus) };
     const { count, sides } = parseDiceExpression(part.dice);
     const result = roll(`${critical ? count * 2 : count}d${sides}`, rng);
-    const raised = result.rolls.reduce((n, d) => n + Math.max(0, least - d), 0);
+    const rolls = [...result.rolls];
+    // `rolls` grows as it's walked, so an added die can add another.
+    let left = i === 0 ? bursts : 0;
+    for (const die of rolls) if (die === sides && left-- > 0) rolls.push(rng.int(1, sides));
+    const raised = rolls.reduce((n, d) => n + Math.max(0, least - d), 0);
     return {
       ...part,
-      rolls: result.rolls,
-      total: Math.max(0, result.total + raised + part.bonus),
+      rolls,
+      total: Math.max(0, rolls.reduce((n, die) => n + die, 0) + raised + part.bonus),
       ...(raised ? { raised } : {}),
     };
   });
@@ -93,6 +117,41 @@ export function rollDamage(
   const result = rng.damage?.(whole) ?? whole;
   rng.note?.({ kind: "damage", dice: rolled.flatMap((p) => p.rolls), rolled: result });
   return result;
+}
+
+/**
+ * The lowest dice of a damage roll, at most `most` of them and only those below their average,
+ * rolled again (Empowered Spell; our addition). `gain` is what that adds on average.
+ */
+export function lowDice(
+  rolled: RolledDamage,
+  most: number,
+): { gain: number; again: (rng: Rng) => RolledDamage } {
+  const dice = rolled.parts.flatMap((part, at) => {
+    const sides = part.dice === null ? 0 : parseDiceExpression(part.dice).sides;
+    return part.rolls.map((die, i) => ({ at, i, sides, gain: (sides + 1) / 2 - die }));
+  });
+  const low = dice
+    .filter(({ gain }) => gain > 0)
+    .sort((a, b) => b.gain - a.gain)
+    .slice(0, most);
+  return {
+    gain: low.reduce((n, { gain }) => n + gain, 0),
+    again: (rng) => {
+      const parts = rolled.parts.map((part) => ({ ...part, rolls: [...part.rolls] }));
+      const shown: number[] = [];
+      for (const { at, i, sides } of low) {
+        const part = parts[at] as (typeof parts)[number];
+        const die = rng.int(1, sides);
+        shown.push(die);
+        part.total = Math.max(0, part.total - (part.rolls[i] as number) + die);
+        part.rolls[i] = die;
+      }
+      const whole = { ...rolled, parts, total: parts.reduce((n, p) => n + p.total, 0) };
+      rng.note?.({ kind: "empowered", dice: shown, rolled: whole });
+      return whole;
+    },
+  };
 }
 
 /**
@@ -131,9 +190,21 @@ export function rollDamageTwice(
 export interface DamageInstance {
   readonly amount: number;
   readonly type?: string | null;
+  /** Resistance or Immunity that something lends the target for a while (Warding Bond; P22). */
+  readonly lent?: "resistance" | "immunity";
   /** Resistance doesn't lessen it (Overcome Defenses; our addition). */
   readonly ignores_resistance?: boolean;
+  /** Neither Resistance nor Immunity lessens it (Overchannel; our addition). */
+  readonly unstoppable?: boolean;
 }
+
+/** The most that damage or healing dice can come to. */
+export const mostOf = (parts: readonly DamagePart[]): number =>
+  parts.reduce((total, p) => {
+    if (!p.dice) return total + p.bonus;
+    const { count, sides } = parseDiceExpression(p.dice);
+    return total + count * sides + p.bonus;
+  }, 0);
 
 /**
  * Damage types the target resists, is vulnerable to, or is immune to. `"all"` in a list means
@@ -159,14 +230,18 @@ export function adjustDamage(
     list.includes("all") || (type !== null && list.includes(type));
   const label = type ?? "all";
   const base = Math.max(0, Math.floor(instance.amount));
-  if (has(defenses.immunities)) {
+  if (!instance.unstoppable && (has(defenses.immunities) || instance.lent === "immunity")) {
     const messages = base ? [message("damage.immunity", { type: label, amount: base })] : [];
     return { amount: 0, applied: ["immunity"], notes: texts(messages), messages };
   }
   let amount = base;
   const applied: DefenseKind[] = [];
   const messages: Message[] = [];
-  if (has(defenses.resistances) && !instance.ignores_resistance) {
+  if (
+    (has(defenses.resistances) || instance.lent === "resistance") &&
+    !instance.ignores_resistance &&
+    !instance.unstoppable
+  ) {
     amount = Math.floor(amount / 2);
     applied.push("resistance");
     messages.push(message("damage.resistance", { type: label, amount: base, after: amount }));

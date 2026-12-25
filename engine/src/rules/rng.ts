@@ -28,6 +28,8 @@ export type RollNote =
       readonly result: Omit<AttackResult, "damage" | "riders" | "instances" | "outcome">;
     }
   | { readonly kind: "damage"; readonly dice: readonly number[]; readonly rolled: RolledDamage }
+  /** Dice of the damage roll before it, rolled again: `rolled` is all of it now (Empowered Spell). */
+  | { readonly kind: "empowered"; readonly dice: readonly number[]; readonly rolled: RolledDamage }
   | {
       readonly kind: "save";
       readonly by: string | undefined;
@@ -61,6 +63,8 @@ export type RollNote =
       readonly why: string;
       /** What Exhaustion takes off a Death Saving Throw, when it does; `total` is without it. */
       readonly exhaustion?: number;
+      /** What Disciplined Survivor adds to it, likewise. */
+      readonly trained?: number;
     }
   /** Not a roll: `by` swapped places with `with`, with the feature `why` (Redirect Attack). */
   | {
@@ -120,12 +124,42 @@ export type RollNote =
       readonly dice: readonly [];
       readonly why: string;
     }
+  /** The d6s for the duplicates of `by`, before the attack that hit it is told (Mirror Image). */
+  | {
+      readonly kind: "duplicates";
+      readonly by: string;
+      readonly dice: readonly number[];
+      readonly why: string;
+    }
+  /** `by` takes no damage from its fall, because of a spell (Feather Fall). */
+  | {
+      readonly kind: "catches";
+      readonly by: string;
+      readonly target: string;
+      readonly dice: readonly [];
+      readonly why: string;
+    }
   /** A roll of a d100 that can make a spell fail (Slow). */
   | {
       readonly kind: "chance";
       readonly by: string;
       readonly dice: readonly number[];
       readonly total: number;
+      readonly why: string;
+    }
+  /** `who` has the form of a Beast now, or its own again (`form: null`), because of `why`. */
+  | {
+      readonly kind: "shape";
+      readonly who: string;
+      readonly dice: readonly [];
+      readonly form: string | null;
+      readonly why: string;
+    }
+  /** `who` drops what it holds, because of `why` (Heat Metal); the caller keeps track of hands. */
+  | {
+      readonly kind: "drops";
+      readonly who: string;
+      readonly dice: readonly [];
       readonly why: string;
     }
   /** `by` is somewhere else at once (Misty Step). */
@@ -142,6 +176,25 @@ export type RollNote =
       readonly by: string;
       readonly dice: readonly [];
       readonly why: string;
+    }
+  /** Not a roll: `by` aims at someone else after all, because of `why` (Sanctuary; P22). */
+  | {
+      readonly kind: "aims_at";
+      readonly by: string;
+      readonly target: string;
+      readonly dice: readonly [];
+      readonly why: string;
+    }
+  /** Not a roll: `by` is gone from the map, or back on it (Banishment; P22). */
+  | {
+      readonly kind: "away";
+      readonly by: string;
+      readonly dice: readonly [];
+      readonly why: string;
+      /** Where it is again, or `null` while it is gone. */
+      readonly to: { readonly x: number; readonly y: number } | null;
+      /** It won't come back. */
+      readonly forever?: boolean;
     }
   /** What an attack did to a section of a wall. */
   | {

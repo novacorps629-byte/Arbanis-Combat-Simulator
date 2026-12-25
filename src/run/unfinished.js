@@ -1,18 +1,13 @@
 // What in a fight doesn't work yet, by name, so that no result is called accurate when it isn't.
 //
-// For characters this comes from the coverage list (content/srd/coverage.json), and is as good as
-// that list. There is no such list for creatures, so theirs comes from the stat blocks themselves:
-// an ability that is only text does nothing in a fight.
+// This comes from the coverage lists (content/srd/coverage.json, and coverage-monsters.json for
+// creatures), and is as good as those. A creature that isn't in the SRD isn't on the list, so its
+// stat block is read instead: an ability that is only text does nothing in a fight.
 
 import * as engine from '../../engine/dist/index.js';
 import { readMultiattack } from '../rules/multiattack.js';
+import { abilityId } from './coverage.js';
 import { listing } from './names.js';
-
-/** The stat blocks that were compared with the SRD, number by number (test/content). The others come with P29. */
-export const CHECKED = [
-  'tough', 'bandit', 'bandit-captain', 'warrior-veteran', 'berserker', 'animated-armor', 'goblin-warrior', 'goblin-boss',
-  'cultist', 'cultist-fanatic', 'skeleton', 'zombie', 'raven',
-];
 
 /** Parts of an ability's entry that fights act on. */
 const WORKING = ['attack', 'save', 'casts', 'aura', 'save_advantage', 'attack_advantage', 'no_opportunity_attacks', 'absorbs', 'no_healing',
@@ -31,7 +26,7 @@ const DEALT = /^(?:,? ?(?:plus|or)? ?\d+(?: \([^)]*\))? \w+ damage(?: (?:if|when
  * @param {object} content from loadContent, with the setup's own characters
  * @returns {{ missing: { who: string, what: string, note?: string }[], simplified: { who, what, note }[],
  *   unlisted: { who, what }[], unchecked: string[] }} `unlisted` is what the coverage list doesn't
- *   judge, and `unchecked` the creatures whose numbers nobody has compared with the SRD yet
+ *   judge, and `unchecked` the creatures that aren't in the SRD, so their numbers aren't compared with it
  */
 export function unfinishedIn(setup, content) {
   const found = { missing: [], simplified: [], unlisted: [], unchecked: [] };
@@ -46,11 +41,12 @@ export function unfinishedIn(setup, content) {
       same.set(kind, use);
     }
     const monster = content.catalog.monsters[use];
+    const carry = [...new Set(setup.sides.flatMap(({ members }) => members).filter((m) => m.use === use).flatMap((m) => Object.keys(m.carry ?? {})).map((written) => written.split(':')[0]))];
     if (build) {
-      const carry = setup.sides.flatMap(({ members }) => members).filter((m) => m.use === use).flatMap((m) => Object.keys(m.carry ?? {}));
       ofCharacter(build, setup.characters?.[use] ? calledIn(setup, use, content) : build.name, carry, content, found);
     } else if (monster) {
       ofCreature(monster, content, found);
+      ofItems(carry, `the ${monster.name}`, content, found);
     }
   }
   return found;
@@ -69,11 +65,7 @@ function ofCharacter(build, who, carry, { catalog, coverage }, found) {
   const level = build.levels.length + 1;
   const chosen = new Set(Object.values(build.choices).flat());
   const holds = [...carry, ...engine.createState(build, catalog).inventory.map(({ item }) => item)];
-  const judge = (entry, what, name) => {
-    if (!entry) found.unlisted.push({ who, what: name });
-    else if (entry.mark === 'missing') found.missing.push({ who, what, ...(entry.note ? { note: entry.note } : {}) });
-    else if (entry.mark === 'simplified') found.simplified.push({ who, what, ...(entry.simple ? { note: entry.simple } : {}) });
-  };
+  const judge = judgeFor(who, found);
   const own = [build.class_id, ...Object.keys(catalog.subclasses).filter((id) => chosen.has(id))];
   for (const id of own) {
     const features = Object.entries(coverage.features).filter(([key]) => key.startsWith(`${id}:`));
@@ -88,7 +80,23 @@ function ofCharacter(build, who, carry, { catalog, coverage }, found) {
   for (const { id } of sheet.spells) judge(coverage.spells[id], `the spell ${catalog.spells[id].name}`, `the spell ${catalog.spells[id].name}`);
   const species = catalog.species[build.species_id];
   if (species && species.id !== 'human') found.unlisted.push({ who, what: `the ${species.name}'s traits` });
-  for (const item of carry) if (catalog.magic_items[item] && catalog.magic_items[item].category !== 'potion') found.unlisted.push({ who, what: catalog.magic_items[item].name });
+  ofItems(carry, who, { catalog, coverage }, found);
+}
+
+/** Puts something in the right list by its mark. What the list doesn't have is `unlisted`. */
+const judgeFor = (who, found) => (entry, what, name = what) => {
+  if (!entry) found.unlisted.push({ who, what: name });
+  else if (entry.mark === 'missing') found.missing.push({ who, what, ...(entry.note ? { note: entry.note } : {}) });
+  else if (entry.mark === 'simplified') found.simplified.push({ who, what, ...(entry.simple ? { note: entry.simple } : {}) });
+};
+
+/** The magic items in someone's `carry`. A witch's brews aren't in the SRD, and work. */
+function ofItems(carry, who, { catalog, coverage }, found) {
+  for (const id of carry) {
+    const item = catalog.magic_items[id];
+    if (!item || (!coverage.items[id] && item.category === 'potion')) continue;
+    judgeFor(who, found)(coverage.items[id], item.name);
+  }
 }
 
 /** Some features are only unfinished for those who made a certain choice. Their notes on the list say which. */
@@ -103,10 +111,21 @@ function ofCreature(monster, { coverage, catalog }, found) {
   const who = `the ${monster.name}`;
   const add = (what, note) => found.missing.push({ who, what, ...(note ? { note } : {}) });
   const clean = (name) => name.replace(/ \(.*\)$/, '');
+  const isListed = monster.source === 'srd-5.2.1';
   const attacks = monster.actions.filter(({ attack }) => attack).map(({ name }) => clean(name));
   for (const section of ['traits', 'actions', 'bonus_actions', 'reactions']) {
     for (const entry of monster[section]) {
       const name = clean(entry.name);
+      if (isListed) {
+        const { mark, note, simple } = coverage.monsters[abilityId(monster, section, entry.name)] ?? {};
+        if (mark === 'simplified') found.simplified.push({ who, what: name, note: simple });
+        if (!mark) found.unlisted.push({ who, what: name });
+        if (mark !== 'missing' || NOTHING_LOST.test(entry.name)) continue;
+        if (!entry.attack?.damage.length) {
+          add(name, note);
+          continue;
+        }
+      }
       if (entry.attack) {
         const rest = entry.text.replace(DAMAGE, '').replace(DEALT, '').replace(/^[\s.,]+/, '');
         if (rest) add(`what ${name} does besides damage`, rest);
@@ -115,7 +134,7 @@ function ofCreature(monster, { coverage, catalog }, found) {
       if (WORKING.some((key) => (Array.isArray(entry[key]) ? entry[key].length : entry[key])) || entry.attacks?.length) continue;
       if (NOTHING_LOST.test(entry.name) || QUICK_ACTION.test(entry.text)) continue;
       if (name === 'Multiattack') {
-        if (!readMultiattack(entry.text, attacks)) add('Multiattack', entry.text);
+        if (!readMultiattack(entry.text, attacks, 'same', monster.multiattack)) add('Multiattack', entry.text);
         continue;
       }
       add(name);
@@ -126,5 +145,5 @@ function ofCreature(monster, { coverage, catalog }, found) {
     const entry = coverage.spells[spell];
     if (entry?.mark === 'missing') add(`the spell ${catalog.spells[spell].name}`, entry.note);
   }
-  if (!CHECKED.includes(monster.id)) found.unchecked.push(monster.name);
+  if (!isListed) found.unchecked.push(monster.name);
 }

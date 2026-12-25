@@ -136,13 +136,13 @@ test('a map picture must be there, and stray files are pointed out', async () =>
   assert.deepEqual(stray.map(({ file }) => file), ['content/arbanis/monster', 'content/maps/notes.txt']);
 });
 
-test('only a spell that lasts for hours can be cast before a fight', async () => {
+test('only a spell that lasts for hours, or that brings a creature, can be cast before a fight', async () => {
   const wizard = JSON.parse(readFileSync(join(home, 'profiles/careful-comparison-wizard.json'), 'utf8'));
   const file = 'profiles/careful-comparison-wizard.json';
   assert.deepEqual(await problemsWith({ [file]: wizard }), []);
   const early = { ...wizard, rules: [{ if: 'before-fight', do: 'shatter', strength: 'always', on: true }] };
   assert.deepEqual((await problemsWith({ [file]: early })).map(({ message }) => message), [
-    '"shatter" can\'t be done before a fight. Only spells that last for hours can, such as "mage-armor".',
+    '"shatter" can\'t be done before a fight. Only spells that last for hours or that bring a creature can, such as "mage-armor" or "find-steed".',
   ]);
 });
 

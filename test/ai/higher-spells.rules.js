@@ -47,7 +47,7 @@ test('a spell for a group is placed on both giants', () => {
 });
 
 test('one enemy of two is shut in a Resilient Sphere, and nobody goes for it there', () => {
-  // A Hill Giant is too big for it (page 159).
+  // A Hill Giant is too big for it (page 158).
   mage(9, 'resilient-sphere', 'fire-bolt');
   const state = scene(['mage C5', 'fighter E5'], ['warrior-veteran G4', 'warrior-veteran G6'], 'mage', tough('warrior-veteran-1', 'warrior-veteran-2', 'mage', 'fighter'));
   casts(state, 'resilient-sphere');

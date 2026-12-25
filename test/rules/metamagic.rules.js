@@ -202,7 +202,7 @@ test('Spell Mastery and Signature Spells: at will, and once each without a slot 
   assert.ok(!legalOptions(used).some(({ id }) => id === signed), 'once until a rest');
 });
 
-test('Subtle Spell: nobody can counter it (pages 67 and 116)', () => {
+test('Subtle Spell: nobody can counter it (pages 67 and 120)', () => {
   const me = sorcerer(5, 'subtle', 'heightened');
   mage(5, 'counterspell');
   const state = scene([`${me} C3`], ['mage G3'], me, tough('mage'));

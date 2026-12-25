@@ -1307,7 +1307,7 @@ export function observe(state, side) {
       curses: cursesOn(state, c.id).length,
       // Calm Emotions: it is Indifferent about everyone, as they can see (page 114).
       ...(encounter.marks.some(({ on, modifier }) => on === c.id && modifier?.indifferent) ? { calm: true } : {}),
-      // Inside a Resilient Sphere, where nothing gets at it (page 159).
+      // Inside a Resilient Sphere, where nothing gets at it (page 158).
       ...(encounter.marks.some(({ on, modifier }) => on === c.id && modifier?.enclosed) ? { enclosed: true } : {}),
       down: isDown(state, c),
       dead: isDead(state, c),

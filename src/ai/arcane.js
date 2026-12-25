@@ -70,7 +70,7 @@ export function changesFor(scene, { use, target, targets, caught }, already) {
   }
   const lasting = does.concentration && does.level >= 3 && tricks.can.includes('extended') && dangerAt(scene, me, me.space) > 0;
   if (lasting && tricks.left >= 4) return { ...change, ...named(tricks, { option: 'extended' }) };
-  // Nobody counters a spell without words or gestures (page 116), which matters near another caster.
+  // Nobody counters a spell without words or gestures (page 120), which matters near another caster.
   const watched = does.level >= 3 && foes.some((x) => !x.down && x.spells && x.near <= 60);
   if (watched && tricks.can.includes('subtle') && tricks.left >= 4) return { ...change, ...named(tricks, { option: 'subtle' }) };
   return change;

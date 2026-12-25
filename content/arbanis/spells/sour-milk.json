@@ -1,0 +1,34 @@
+{
+  "id": "sour-milk",
+  "name": "Sour Milk",
+  "source": "arbanis",
+  "level": 1,
+  "school": "transmutation",
+  "lists": [],
+  "casting_time": "Action",
+  "brew": true,
+  "range": "30 feet",
+  "components": "M",
+  "duration": "1 minute",
+  "description": "What a thrown brew does. Each creature in a 10-foot-radius Sphere makes a Charisma saving throw or subtracts 1d4 from its attack rolls and saving throws for 1 minute. Nobody casts this as a spell.",
+  "mechanics": {
+    "save": {
+      "ability": "cha"
+    },
+    "modifiers": [
+      {
+        "on": "failed_save",
+        "rolls": [
+          "attack",
+          "save"
+        ],
+        "dice": "1d4",
+        "sign": "subtract"
+      }
+    ],
+    "area": {
+      "shape": "sphere",
+      "size": 10
+    }
+  }
+}

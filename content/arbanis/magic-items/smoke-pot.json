@@ -5,9 +5,25 @@
   "category": "potion",
   "rarity": "Common",
   "consumable": true,
-  "description": "A witch's brew. As an action you throw it up to 30 feet. Smoke heavily obscures a 20-foot-radius Sphere, without Concentration.",
+  "description": "A witch's brew. As an action you throw it up to 30 feet. Smoke heavily obscures a 20-foot-radius Sphere, without Concentration. The DC is 13, or 15 from witch level 15.",
   "throws": {
     "spell": "smoke-pot",
     "dc": 13
-  }
+  },
+  "brew": [
+    {
+      "level": 1,
+      "throws": {
+        "spell": "smoke-pot",
+        "dc": 13
+      }
+    },
+    {
+      "level": 15,
+      "throws": {
+        "spell": "smoke-pot",
+        "dc": 15
+      }
+    }
+  ]
 }

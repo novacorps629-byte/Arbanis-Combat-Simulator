@@ -190,7 +190,7 @@ function buildSpellLookup(catalog) {
   const byPlain = new Map();
   const spells = catalog?.spells ?? {};
   for (const [id, spell] of Object.entries(spells)) {
-    if (spell?.item_power) continue;
+    if (spell?.item_power || spell?.item_version) continue;
     byPlain.set(id, id);
     if (spell?.name) {
       byPlain.set(plainKey(spell.name), id);

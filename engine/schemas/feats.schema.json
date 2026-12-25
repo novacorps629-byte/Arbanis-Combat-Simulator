@@ -882,6 +882,15 @@
                   },
                   "heard": {
                     "type": "boolean"
+                  },
+                  "withers": {
+                    "type": "boolean"
+                  },
+                  "blessed": {
+                    "type": "boolean"
+                  },
+                  "spends": {
+                    "type": "string"
                   }
                 },
                 "additionalProperties": false
@@ -1284,6 +1293,7 @@
                   "check.acrobatics",
                   "check.athletics",
                   "check.stealth",
+                  "check.perception",
                   "save_against.charmed",
                   "save_against.poisoned",
                   "save.str",
@@ -1313,6 +1323,7 @@
                       "check.acrobatics",
                       "check.athletics",
                       "check.stealth",
+                      "check.perception",
                       "save_against.charmed",
                       "save_against.poisoned",
                       "save.str",
@@ -1394,6 +1405,9 @@
               "free_action",
               "missile_proof",
               "evasion_charges",
+              "spells_past_half_cover",
+              "resist_enchantment",
+              "use_magic_device",
               "quick_heels",
               "warmth",
               "spell_turning",
@@ -1440,6 +1454,10 @@
               "improve_fate",
               "prescience",
               "uncanny_observation",
+              "omens",
+              "threads_in_hand",
+              "one_shadow",
+              "old_magic_remembers",
               "overcome_defenses",
               "overwhelming_strike",
               "merge_with_shadows",
@@ -2289,6 +2307,9 @@
                       "until_its_turn": {
                         "type": "boolean"
                       },
+                      "until_its_turn_ends": {
+                        "type": "boolean"
+                      },
                       "repeats": {
                         "type": "boolean"
                       }
@@ -2305,6 +2326,33 @@
                 ]
               },
               "marks_fate": {
+                "type": "boolean"
+              },
+              "per_turn": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 9007199254740991
+              },
+              "charm": {
+                "type": "string",
+                "enum": [
+                  "blackthorn",
+                  "evil_eye_bead",
+                  "witch_bottle",
+                  "iron_nail",
+                  "corn_dolly",
+                  "poppet",
+                  "hand_of_glory",
+                  "witchs_ladder",
+                  "puppet_thread",
+                  "rekindling",
+                  "wishbone",
+                  "broken_mirror",
+                  "coffin_nail",
+                  "straw_double"
+                ]
+              },
+              "recalls": {
                 "type": "boolean"
               },
               "needs_sight": {

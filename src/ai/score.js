@@ -207,6 +207,9 @@ const HOLDS = {
   paralyzed: 1.5, stunned: 1.2, unconscious: 1.3, petrified: 1, incapacitated: 1, restrained: 0.45,
   blinded: 0.5, frightened: 0.4, poisoned: 0.35, charmed: 0.3, prone: 0.25, grappled: 0.15, deafened: 0,
   'evil-eye': 0.35, 'heavy-limbs': 0.25, aloft: 0.6,
+  // The witch's other curses (P35). A brand hurts every turn, and a creature that attacks once loses
+  // nothing to a Hag-Ridden's curse.
+  'witchs-brand': 0.3, 'stolen-voice': 0.45, 'ill-omen': 0.2, 'hag-ridden': 0.45, wasting: 0.1, 'death-knock': 0.35,
   // Banishment and Calm Emotions take its turns, and Silence some of a caster's spells.
   gone: 1, calm: 0.8, silenced: 0.6, enclosed: 0.9,
   // In a cage of force it can still shoot and cast, and be shot at.
@@ -226,7 +229,8 @@ function conditionWorth(target, conditions, chance, others = 1) {
   for (const { condition, repeat_save: repeats, until, rounds, ends_on_damage: fragile, dazes, idles, worsens_to: worse, tally_ends: ends, most = Infinity } of conditions) {
     if (has(target, condition) || target.size > most) continue;
     // Only those who cast mind the Silence, and there is little gain in sending the last one away.
-    if (condition === 'silenced' && !target.spells) continue;
+    if (['silenced', 'stolen-voice'].includes(condition) && !target.spells) continue;
+    if (condition === 'hag-ridden' && target.power < 7) continue;
     if (['gone', 'enclosed', 'caged'].includes(condition) && !others) continue;
     // Flesh to Stone and the like: three saves of a kind, and what three failed ones bring lasts.
     const lasts = ends ? TURNS : until || (condition === 'prone' && !repeats) ? 1 : repeats ? 1 + chance + chance * chance : Math.min(TURNS, rounds ?? TURNS);
@@ -364,7 +368,9 @@ const HELD = 8;
  */
 export function heldWorth(scene) {
   const { me, foes, friends, profile, standing } = scene;
-  scene.held ??= Math.max(HELD, (me.keeps ?? []).reduce((sum, { on, condition, dc, modifier }) => {
+  // One's own form, such as a Shapechange, is worth the rest of the fight in it (P35).
+  const form = me.shape && me.shape.source !== 'wild-shape' && me.concentrating ? worth(me) : 0;
+  scene.held ??= Math.max(HELD, form, (me.keeps ?? []).reduce((sum, { on, condition, dc, modifier }) => {
     const x = [...foes, ...friends].find(({ id }) => id === on);
     if (!x || x.down) return sum;
     if (modifier?.charmed && modifier.charmed !== 'charmer' && !x.friend) return sum + (profile.priorities.control / 3) * CHARMED[modifier.charmed] * worth(x);
@@ -431,7 +437,7 @@ function itemWorth(scene, does, target) {
 }
 
 /** What a use of something with a limit costs. A profile that spends freely hardly minds. */
-export function price(scene, { level = 0, above = 0, limited = false, concentration = false, share, backfires = 0, points = false }) {
+export function price(scene, { level = 0, above = 0, limited = false, concentration = false, share, backfires = 0, points = false, charge }) {
   const { spending } = scene.profile;
   const each = 5 * (1.1 - spending);
   // A higher slot than a spell needs could have been a better spell. One Focus Point of many is
@@ -439,7 +445,11 @@ export function price(scene, { level = 0, above = 0, limited = false, concentrat
   // A spell cast with Focus Points takes no slot, whatever its level.
   // Above level 5 there are few slots, and few spells that need them, so each level adds less (P27).
   const slot = Math.min(level, 5) + 0.4 * Math.max(0, level - 5);
-  return (points ? 0 : slot + above) * each + (limited || share !== undefined ? 0.6 * each * Math.min(1, 2.5 * (share ?? 1)) : 0) + (concentration && scene.me.concentrating ? heldWorth(scene) : 0) + (backfires ? harm(scene, backfires) : 0);
+  // Charges of an item come back with the dawn, so they are cheaper than a slot for the same spell.
+  // The last ones are dearer: nothing is left then, and the item may break. A scroll is gone for good,
+  // so one's own slot goes first.
+  const charges = charge ? charge.level * each * (charge.gone ? 1.1 : 0.5 * Math.min(1.5, 0.5 + charge.share)) : 0;
+  return charges + (points ? 0 : slot + above) * each + (limited || share !== undefined ? 0.6 * each * Math.min(1, 2.5 * (share ?? 1)) : 0) + (concentration && scene.me.concentrating ? heldWorth(scene) : 0) + (backfires ? harm(scene, backfires) : 0);
 }
 
 /** What anyone knows of a Construct: it doesn't sleep, breathe, feel or fear. */
@@ -704,6 +714,10 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
   // Dominate Person: out of the fight, and in it on the other side.
   if (does.dominates) sum += control * chance * 1.5 * worth(target);
   // Gust of Wind: whoever has to walk back loses some of its attacks.
+  // Grasping Vine: worth something when it comes to someone who can strike it there (P35).
+  if (does.drags && target.near > 5) sum += control * chance * 0.15 * target.power;
+  // Crown of Madness: its action goes to a blow against its own side.
+  if (does.crowns && scene.standing.some((x) => x !== target && distance(scene.grid, x.space, target.space) <= 10)) sum += control * chance * 1.2 * target.power;
   if (does.pushes && target.near <= 15) sum += control * chance * (does.pushes / 50) * target.power;
   if (hinders.length) sum += control * chance * modifierWorth(target, hinders, worth(target));
   if (does.marks?.includes('advantage_against')) sum += 0.1 * chance * worth(target);

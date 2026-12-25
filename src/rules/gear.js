@@ -156,7 +156,7 @@ export function itemsFor(monster, catalog, carry) {
     const kind = ['armor', 'shield'].includes(magic.base?.kind) ? magic.base.kind : null;
     const equipped = WORN.includes(magic.category) && !(kind && worn.has(kind));
     if (kind && equipped) worn.add(kind);
-    return { id: `i${i + 1}`, item, base: base ?? monsterBase(magic, monster, wielded, catalog), variant, qty, equipped, attuned: fits, charges_spent: 0, notes: '' };
+    return { id: `i${i + 1}`, item, base: base ?? monsterBase(magic, monster, wielded, catalog), variant, qty, equipped, attuned: fits, charges_spent: engine.spentAtFirst(magic), notes: '' };
   });
 }
 

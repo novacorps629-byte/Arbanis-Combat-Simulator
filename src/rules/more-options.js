@@ -39,6 +39,9 @@ const doing = (more) => ({ roll: 'none', damage: { dice: 0, flat: 0, types: [] }
 const averageDice = (dice) => parseDice(dice).groups.reduce((sum, { sign, count, sides }) => sum + (sign * count * (sides + 1)) / 2, 0);
 const average = (dice) => averageDice(dice) + parseDice(dice).modifier;
 
+/** What Grasping Vine does to whoever it holds, for the tactics (P35). */
+export const GRIPPED = { condition: 'grappled', until: null, escape: 'either' };
+
 /** A lasting force's attack (Spiritual Weapon) with the slot it was cast with. */
 function forceDoes(state, me, spell, zone) {
   const known = sheetOf(state, me)?.spells.find(({ id }) => id === spell.id);
@@ -46,10 +49,11 @@ function forceDoes(state, me, spell, zone) {
   const [item, power] = spell.id.split('--');
   const casting = spell.item_power ? itemCasting(state, me.id, around(state).catalog.magic_items[item].powers.find(({ id }) => id === power))
     : spellcasting.find(({ source }) => source === known?.source) ?? spellcasting[0];
-  const { damage, upcast, attack } = spell.mechanics;
+  const { damage, upcast, attack, save, drags, grips } = spell.mechanics;
   const above = zone.force.slot_level - spell.level;
   return doing({
-    roll: 'attack', bonus: casting.attack_bonus, critical: 20, melee: attack === 'melee', range: zone.force.moves + 5,
+    roll: 'attack', bonus: casting.attack_bonus, critical: 20, melee: attack === 'melee', range: zone.force.moves + (zone.force.reach ?? 5),
+    ...(drags ? { drags } : {}), ...(grips ? { conditions: [GRIPPED] } : {}),
     damage: {
       dice: damage.reduce((sum, { dice }) => sum + averageDice(dice), 0) + above * (upcast?.damage ?? []).reduce((sum, { dice }) => sum + averageDice(dice), 0),
       flat: damage.reduce((sum, { bonus }) => sum + (bonus ?? 0), 0) + (damage.some((part) => part.add_modifier) ? casting.modifier : 0),
@@ -62,7 +66,7 @@ function forceDoes(state, me, spell, zone) {
 export const isHelpful = (mechanics) =>
   Boolean(mechanics) && !mechanics.save && !mechanics.attack && !mechanics.mark &&
   Boolean(mechanics.heal || mechanics.lasts || mechanics.modifiers?.length || mechanics.removes || mechanics.weapon_bonus || mechanics.stabilizes || mechanics.grants || mechanics.revives || mechanics.forms
-    || mechanics.temp_hp || mechanics.lifts_curses || mechanics.cures || mechanics.rests || mechanics.restores_slot);
+    || mechanics.temp_hp || mechanics.lifts_curses || mechanics.cures || mechanics.rests || mechanics.restores_slot || mechanics.makes_slot);
 
 /**
  * The ways to cast a spell on one target: the word of a Command, the weapon of Magic Weapon, the
@@ -94,6 +98,17 @@ export function forcePoints(state, target, from, wide = 1) {
   for (let dx = -wide; dx <= space.size; dx++) for (let dy = -wide; dy <= space.size; dy++) points.push({ x: x + dx, y: y + dy });
   const feet = (at) => Math.max(Math.abs(at.x - from.x), Math.abs(at.y - from.y));
   return points.sort((a, b) => feet(a) - feet(b));
+}
+
+/**
+ * Where a vine that reaches so many feet can come up to pull a target: beside its caster or on the
+ * way to it, the nearest to the caster first (Grasping Vine).
+ */
+export function vinePoints(state, target, from, reach = 30) {
+  const { position } = spaceOf(state, target);
+  const points = forcePoints(state, target, from);
+  for (let feet = 10; feet <= reach; feet += 5) points.unshift(towards(position, from, feet / 5));
+  return points;
 }
 
 /** Where a Cube, `side` squares wide, starts from a creature and covers a square (Thunderwave), the most centred first. */
@@ -680,6 +695,14 @@ function turnAreas(state, me, { add, canPay }) {
   }
 }
 
+/** What a magic item does: a brew as strong as its witch makes it (P35), or else as it is written. */
+export function doseOf(state, me, item) {
+  const magic = around(state).catalog.magic_items[item] ?? {};
+  if (!magic.brew) return magic;
+  const { temp_hp: temporary, witch, ...dose } = engine.brewDose(state.encounter, context(state), me, magic.brew);
+  return { ...dose, ...(temporary === undefined ? {} : { temp_hp: temporary + witch }) };
+}
+
 /** The brews a creature carries that are thrown, such as Sleep Dust, each as an action without its place. */
 export function brewsToThrow(state, me) {
   const { magic_items: brews } = around(state).catalog;
@@ -700,7 +723,7 @@ export function addMore(state, me, { add, canPay }) {
   const items = inventoryOf(state, me.id);
   const usable = (kind) => [...new Set(items.filter(({ item }) => kind(item)).map(({ item }) => item))];
   for (const { action, cost, label } of brewsToThrow(state, me).filter((brew) => canPay[brew.cost])) {
-    const { mechanics, range } = catalog.spells[catalog.magic_items[action.item].throws.spell];
+    const { mechanics, range } = catalog.spells[doseOf(state, me, action.item).throws.spell];
     const does = effectOf(state, action);
     const choose = { area: { ...mechanics.area, range: parseInt(range, 10) } };
     // Shown aimed at the first enemy it can reach, or else where it stands.
@@ -712,10 +735,27 @@ export function addMore(state, me, { add, canPay }) {
   const nameOf = (item) => (catalog.magic_items[item] ?? catalog.gear[item]).name;
   if (canPay.bonus_action) {
     for (const item of usable((id) => catalog.magic_items[id]?.category === 'potion' && (catalog.magic_items[id].heal || catalog.magic_items[id].temp_hp))) {
-      const { heal, temp_hp: temporary } = catalog.magic_items[item];
+      const { heal, temp_hp: temporary } = doseOf(state, me, item);
       const does = { ...(heal ? { heal: average(heal) } : { temporary }), range: 5, limited: true };
       use(item, 'bonus_action', `Drink a ${nameOf(item)}`, me.id, does);
       for (const x of allies) use(item, 'bonus_action', `Give a ${nameOf(item)} to ${x.name}`, x.id, does);
+    }
+    // The witch's other support brews (P35), for whoever has something to gain from them.
+    for (const item of usable((id) => catalog.magic_items[id]?.brew && !catalog.magic_items[id].throws && !catalog.magic_items[id].heal && !catalog.magic_items[id].temp_hp)) {
+      const { removes, all, modifiers } = doseOf(state, me, item);
+      const { variant } = items.find((x) => x.item === item);
+      const lays = modifiers.map((x) => ({ ...x, on: 'target', ...(x.resists?.includes('$variant') ? { resists: [variant] } : {}) }));
+      const kind = catalog.magic_items[item].variants.find(({ id }) => id === variant)?.name;
+      for (const x of [me, ...allies]) {
+        const label = `${x === me ? 'Drink' : 'Give'} a ${nameOf(item)}${kind ? ` (${kind})` : ''}${x === me ? '' : ` to ${x.name}`}`;
+        const has = removes.filter((id) => viewOf(state, x.id).conditions.includes(id));
+        const brew = (change, name, does) => add({
+          kind: 'feature', cost: 'bonus_action', label: name, target: x.id, does: doing({ range: 5, limited: true, ...does }),
+          action: { type: 'use_item', id: me.id, item, ...(x === me ? {} : { target: x.id }), ...change },
+        });
+        if (all || !removes.length) brew({}, label, { lays: catalog.magic_items[item].name, modifiers: lays, ...(has.length ? { removes: has } : {}) });
+        else for (const condition of has) brew({ condition }, `${label} against ${conditionName(state, condition)}`, { removes: [condition] });
+      }
     }
     for (const item of usable((id) => catalog.gear[id]?.restores)) use(item, 'bonus_action', `Eat a ${nameOf(item)}`, me.id, { heal: catalog.gear[item].restores, range: 0, limited: true });
   }

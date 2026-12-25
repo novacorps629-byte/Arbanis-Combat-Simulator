@@ -5,6 +5,7 @@ import { goalOf, likedRange, placesOf, placeWorth, usesOf, wayHarm } from './opt
 import { playFrom } from './ahead.js';
 import { foresees } from './foresight.js';
 import { arcaneAnswer } from './arcane.js';
+import { arbanisAnswer } from './arbanis.js';
 import { bardWarlockAnswer } from './bard-warlock.js';
 import { holyAnswer } from './holy.js';
 import { martialAnswer } from './martial.js';
@@ -21,7 +22,7 @@ export function answerFor(scene, options, ahead = false) {
   if (!ways.length) return no;
   const { asked } = scene.view;
   if (ways.every(({ to }) => to)) return stepAside(scene, ways) ?? no;
-  for (const answer of [holyAnswer, wildAnswer, martialAnswer, arcaneAnswer, bardWarlockAnswer]) {
+  for (const answer of [arbanisAnswer, holyAnswer, wildAnswer, martialAnswer, arcaneAnswer, bardWarlockAnswer]) {
     const own = answer(scene, ways);
     if (own !== undefined) return own ?? no;
   }
@@ -63,7 +64,9 @@ function strikeBack(scene, ways) {
     // Someone who died of another Opportunity Attack on the same step is still listed.
     if (option.target && !target) continue;
     const strike = me.strikes.find(({ name, melee }) => (melee || option.id.startsWith('ready')) && option.id.endsWith(`:${name}`));
-    const cord = option.id.startsWith('knotted-cord') && target ? holdStill(scene, target, option.id.endsWith(':fate')) : null;
+    const nail = option.id.startsWith('iron-nail');
+    const cord = (nail || option.id.startsWith('knotted-cord')) && target
+      ? holdStill(scene, target, option.id.endsWith(':fate'), nail) : null;
     if (cord !== null) {
       if (cord > 0 && (!best || cord > best.value)) best = { option, value: cord };
       continue;
@@ -78,7 +81,7 @@ function strikeBack(scene, ways) {
 }
 
 /** What someone's hit does on average, judged by how dangerous it is. */
-const hitOf = ({ power, tiny, looks }) => (power / 0.6 / (power >= 7 ? 2 : 1)) * (tiny && !looks ? 0.35 : 1);
+export const hitOf = ({ power, tiny, looks }) => (power / 0.6 / (power >= 7 ? 2 : 1)) * (tiny && !looks ? 0.35 : 1);
 
 /**
  * Whether a Reaction that spoils one hit, such as Parry, Uncanny Dodge or Superior
@@ -131,11 +134,13 @@ function weighCharge(scene, roller, aimed, ahead) {
  * beside it, so it only helps when friends can strike it there, or when it was on its way to
  * someone weaker than the witch.
  */
-function holdStill(scene, target, byFate) {
+function holdStill(scene, target, byFate, nail = false) {
   const { me, friends, grid } = scene;
   const near = friends.filter((y) => y !== me && !y.down && y.space && distance(grid, y.space, target.space) <= 35 && y.strikes.some(({ melee, damage }) => melee && damage >= 5));
   const passing = scene.view.choice === 'enters_reach' && friends.some((y) => y !== me && !y.down && y.space && y.left < me.left && y.power >= 4);
-  const gain = 0.6 * worth(target) * (0.25 * Math.min(2, near.length) + (passing ? 0.2 : 0));
+  // The Iron Nail needs no save, and hurts besides.
+  const hurt = nail ? worthOn(scene, { roll: 'none', damage: { dice: 13.5, flat: 0, types: ['piercing'] } }, target) : 0;
+  const gain = hurt + (nail ? 1 : 0.6) * worth(target) * (0.25 * Math.min(2, near.length) + (passing ? 0.2 : 0));
   // A use of Marked Fate leaves the Reaction for something else, such as Hagstone.
   return gain - 1.5 * price(scene, { limited: true }) + (byFate ? 0.5 : 0);
 }
@@ -199,6 +204,9 @@ function afterRoll(scene, asked, ways, no, ahead) {
     const saved = shareLost(10.5, Math.max(1, me.left), me.max) * worth({ power: Math.max(me.power, 4) });
     return (profile.priorities.survive / 3) * saved > price(scene, { level: 1 }) ? yes : null;
   }
+  if (kind === 'item_hit') return hitWith(scene, ways, find(target));
+  // The Staff of the Magi explodes when it takes in more than it holds (page 246).
+  if (kind === 'absorb_spell') return moment === 'absorb_too_much' ? null : yes;
   if (kind === 'counterspell') return worthCountering(scene, find(by), level) ? yes : null;
   if (kind === 'before_roll' && asked.d20 !== undefined) return foresees(scene, asked) ? yes : null;
   if (kind === 'before_roll') return profile.spending >= 0.5 ? yes : null;
@@ -213,6 +221,18 @@ function afterRoll(scene, asked, ways, no, ahead) {
   }
   // Legendary Resistance and the like cost little and are always good.
   return yes;
+}
+
+/** The power of a weapon that is worth the most for this hit, and more than it costs (Staff of Striking). */
+function hitWith(scene, ways, target) {
+  if (!target) return null;
+  const { powers } = scene.view.asked;
+  const valued = ways.map((option) => {
+    const { effects, cost } = powers[option.id.slice('use:'.length)];
+    return { option, value: effects.reduce((sum, does) => sum + worthOn(scene, does, target), 0) - price(scene, cost) };
+  });
+  const best = valued.reduce((a, b) => (b.value > a.value ? b : a));
+  return best.value > 0 ? best.option : null;
 }
 
 /**

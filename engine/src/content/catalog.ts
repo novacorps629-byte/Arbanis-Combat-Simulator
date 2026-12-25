@@ -26,6 +26,7 @@ import {
   type GearDef,
   GearSchema,
   type Grants,
+  GrantsSchema,
   type LanguageDef,
   LanguageSchema,
   type MagicItemDef,
@@ -357,6 +358,22 @@ function addItemPowers(tables: Record<TableName, Record<string, unknown>>): void
     // What an item does goes by the item's name: "Drink" would say little in a log.
     const names = new Set((item.powers ?? []).filter((x) => x.does).map((x) => x.name));
     for (const power of item.powers ?? []) {
+      // Spell Scroll (P46): a kind of it for each spell there is.
+      if (power.spell === "$variant") {
+        const spells = Object.values(tables.spells) as SpellDef[];
+        const none = GrantsSchema.parse({});
+        item.variants = spells
+          .filter((x) => !x.item_power && !x.item_version)
+          .map(({ id, name }) => ({ id, name, grants: none }));
+      }
+      // Wand of Fear's 60-foot Cone (P46): the spell, as the item changes it.
+      // A spell that doesn't exist is reported by `validateReferences`.
+      if (power.changes && tables.spells[power.spell ?? ""]) {
+        const spell = structuredClone(tables.spells[power.spell ?? ""]) as SpellDef;
+        for (const [path, value] of Object.entries(power.changes)) change(spell, path, value);
+        const id = `${item.id}--${power.id}`;
+        tables.spells[id] = { ...spell, id, lists: [], item_version: true } satisfies SpellDef;
+      }
       if (!power.does) continue;
       const { level, range, duration, concentration, mechanics } = power.does;
       const id = `${item.id}--${power.id}`;
@@ -379,6 +396,16 @@ function addItemPowers(tables: Record<TableName, Record<string, unknown>>): void
       } satisfies SpellDef;
     }
   }
+}
+
+/** Sets what is at `path` ("mechanics.area.size"). */
+function change(of: object, path: string, value: unknown): void {
+  const keys = path.split(".");
+  const last = keys.pop() as string;
+  let at = of as Record<string, unknown> | null | undefined;
+  for (const key of keys) at = at?.[key] as Record<string, unknown> | null | undefined;
+  // A spell that is still only text has nothing to change.
+  if (at) at[last] = value;
 }
 
 /** Throw `ContentError` if any id referenced by content doesn't exist. */
@@ -491,7 +518,10 @@ export function validateReferences(full: Catalog): void {
     const kinds = item.variants.map((v) => v.id);
     for (const power of item.powers ?? []) {
       const where = `${item.id} (${power.id})`;
-      if (power.spell) check([power.spell], view.spells, "spell", where);
+      // A Spell Scroll's spell is the kind of scroll it is (our addition, P46).
+      if (power.spell && power.spell !== "$variant") {
+        check([power.spell], view.spells, "spell", where);
+      }
       check(power.classes, view.classes, "class", where);
       for (const toggle of [power.toggles, power.while_active]) {
         if (toggle && !switches.includes(toggle))

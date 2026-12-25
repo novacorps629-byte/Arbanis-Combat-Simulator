@@ -43,6 +43,15 @@ export function squaresToAppear(state, me, feet, unseen = false, viewer = me) {
   return found;
 }
 
+/** Where Steel Wind Strike can take its caster: the free places beside any of these, for the player to pick. */
+export function landingsBeside(state, me, ids, feet, range) {
+  const { map } = around(state);
+  const { size } = spaceOf(state, me.id);
+  const squares = squaresToAppear(state, me, range + feet).filter((position) =>
+    ids.some((id) => distance(map, { position, size, altitude: 0 }, spaceOf(state, id)) <= feet));
+  return { feet: range + feet, squares: squares.map(squareName) };
+}
+
 const enemiesOf = (state, me) => state.encounter.combatants.filter((x) => x.side !== me.side && x.position && x.hidden === null && !isDead(state, x));
 const nearestFirst = (state, me, list) => {
   const from = spaceOf(state, me.id);
@@ -87,7 +96,7 @@ function dispels(state, { targets, range, level }, offer) {
 const viewSide = (state) => engine.currentCombatant(state.encounter)?.side;
 
 /** What a Wish can duplicate: "any other spell of level 8 or lower" that does something in a fight. */
-const wishesOf = ({ spells }) => Object.values(spells).filter(({ level, mechanics: m, item_power: item }) => level > 0 && level < 9 && m && !m.no_combat_effect && !m.before_fight && !m.counters && !item).map(({ id }) => id);
+const wishesOf = ({ spells }) => Object.values(spells).filter(({ level, mechanics: m, item_power: item, item_version: version }) => level > 0 && level < 9 && m && !m.no_combat_effect && !m.before_fight && !m.counters && !item && !version).map(({ id }) => id);
 
 /** Whom a wall's damage would catch, or null when one of its own side would be among them. */
 function burnt(state, me, wall, spell, slot, casting) {

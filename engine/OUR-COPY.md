@@ -613,6 +613,23 @@ The rules of a Rogue subclass that isn't in the SRD, from the sheet Allen checke
 
 The tests are in `test/rules/assassin.rules.js`, outside the engine.
 
+### Wands, staffs, rods and Spell Scrolls (P46, 2026-12-25)
+
+What each item does is data in `content/srd/magic-items.json`. These are the rules it can name. Pages are from the SRD 5.2.1.
+
+- **Spells from an item.** A power can say `changes`, for a spell that the item casts differently: Wand of Fear's Cone of 60 feet (p. 250). `addItemPowers` files that version as a spell of its own (`item_version`), on no class's list. Item spells take no Material components.
+- **Last charges (`last_charge`).** The d20 after the last charge: destroyed or turned into another item on a 1, charges back on a 20 (pp. 245 to 251). `regains` can be a number, and `starts` says how many charges a new item has.
+- **Powers used on a hit or a save (`reacts`).** Staff of Striking, Staff of Withering, Staff of Thunder and Lightning and Rod of Lordly Might ask after a hit (decision `item_hit`). Staff of Charming (p. 245) turns a failed save into a success (`resist_enchantment`) and a spell back on its caster (`reflect_enchantment`).
+- **Absorbing (`absorbs`).** Rod of Absorption (p. 241) and Staff of the Magi (p. 246) take in a spell cast at their holder alone, with the decision `absorb_spell`. `makes_slot` turns the rod's energy into a spell slot.
+- **Retributive Strike (`breaks`; pp. 245 and 246).** The staff breaks, for so many times its charges.
+- **Spell Scrolls (p. 244).** A scroll is a `variant` for each spell there is (`"$variant"`). `services/items.ts` has the table of save DCs and attack bonuses. A spell of too high a level takes a check (`readsScroll`), and one that takes longer than an action can't be read in a fight.
+- **Wand of Wonder (p. 251).** Its table is the new `services/wonder.ts`. Powers that only the table uses are `hidden`.
+- **Shapes of an item (`shifts`).** Rod of Lordly Might is a Mace, Longsword, Battleaxe or Spear (p. 241). Staff of the Python is called back with `recalls`, and `shatters` when its snake dies (p. 247).
+- **Rules.** `spells_past_half_cover` (Wands of the War Mage, p. 251), `resist_enchantment` and `use_magic_device` (Thief, p. 64: a d6 that can save the charges, and any scroll with Intelligence).
+- **Zones.** `clear_to_caster` (the cloud of the Staff of Swarming Insects, p. 246), and the space where a Rod of Alertness is planted is in its own light.
+
+The code is in `src/models`, `src/content/catalog.ts`, `src/rules` (`combatant.ts`, `grid.ts`, `items.ts`, `rng.ts`), `src/services` (`encounter.ts`, `items.ts`, `options.ts`, `play.ts`, `wonder.ts`), `src/index.ts` and `src/messages/en.ts`. `schemas/` is regenerated. The tests are in `test/rules/items-wands.rules.js` and `test/ai/items.rules.js`, outside the engine.
+
 ### The Battle Master, Gloom Stalker, Oath of Vengeance, Path of the Zealot and College of Valor (P50, P51 and P53, 2026-12-25)
 
 The rules of five subclasses that aren't in the SRD, from the sheets Allen checked. The subclasses and the maneuvers are in `content/arbanis`, outside the engine. `src/services/subclasses.ts` is new and holds what they do. `encounter.ts` calls it where an attack, a save, a turn or a fall to 0 Hit Points needs it.
@@ -653,6 +670,22 @@ The rules of eight more subclasses that aren't in the SRD, from the sheets Allen
 - `schemas/`: regenerated with `npm run content`.
 
 The tests are in `test/rules` (one file for each subclass) and `test/ai/phb-second.rules.js`, outside the engine.
+
+### The witch to level 20 and the War Domain to 17 (P35, 2026-12-25)
+
+The rules are Allen's (the build kit V4, and the War Domain sheet, D177), so none has an SRD page. The data is in `content/arbanis`, outside the engine. New fields change nothing for content without them, and `src/models/content.ts` says what each one means.
+
+- **Charms.** `charm` names one of fourteen in the new `src/services/witchcraft.ts`, which `encounter.ts` calls when an attack, a save, damage, a spell or a Legendary Action happens. A charm costs a charge and the Reaction, or a use of Marked Fate, and asks with the decision `charm`. What answers a hit or damage waits until that is over.
+- **Curses.** Conditions can be `branded`, `fewer_attacks`, `wastes` and `dooms`, and a curse can last `until_its_turn_ends`.
+- **Withering, omens and One Shadow.** `withers` on a free casting, the rules `omens`, `threads_in_hand`, `one_shadow` and `old_magic_remembers`, and `recalls`. Omens use the foretelling rolls of P37. Without the feature, as in the form of a Shapechange, nobody can use the rolls.
+- **Brews.** `brew` on an item gives its doses by witch level.
+- **War God's Blessing.** `blessed` and `spends` on a free casting.
+- **Spells outside the SRD.** `drags`, `arrives`, `crowns`, `force.reach`, and `starts` on a zone. The decision `crown` asks whom someone under a Crown of Madness attacks.
+- **Choices.** Choices of one class with the same `tag` never offer the same option twice.
+- **Settings.** `charms_hurt` and `corn_dolly`.
+- **Changing shape.** Whoever had burrowed in a form that ends, and can't burrow itself, comes up out of the ground. The rules don't say what happens to it.
+
+The code is in `src/models`, `src/rules` (`build-resolution.ts`, `casting.ts`, `combatant.ts`, `sheet.ts`), `src/services` (`encounter.ts`, `play.ts`, `witchcraft.ts`), `src/index.ts` and `src/messages/en.ts`. `schemas/` and the saved list of public names are regenerated. The tests are in `test/rules/witch-levels.rules.js`, `witch-charms.rules.js`, `war-domain.rules.js` and `test/ai/arbanis.rules.js`, outside the engine.
 
 ### The Eldritch Knight, Arcane Trickster, Light, Glamour, Moon, Sea and Stars (P53, group 3, 2026-12-25)
 

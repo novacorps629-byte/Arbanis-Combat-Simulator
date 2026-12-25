@@ -1,0 +1,28 @@
+{
+  "id": "fleetfoot-tonic",
+  "name": "Fleetfoot Tonic",
+  "source": "arbanis",
+  "category": "potion",
+  "rarity": "Common",
+  "consumable": true,
+  "description": "A witch's brew. As a Bonus Action you drink it, or give it to a creature within 5 feet, which has 10 more feet of Speed (20 from witch level 15) for 1 minute (10 minutes from witch level 15).",
+  "brew": [
+    {
+      "level": 1,
+      "modifiers": [
+        {
+          "speed": 10
+        }
+      ]
+    },
+    {
+      "level": 15,
+      "modifiers": [
+        {
+          "speed": 20
+        }
+      ],
+      "rounds": 100
+    }
+  ]
+}

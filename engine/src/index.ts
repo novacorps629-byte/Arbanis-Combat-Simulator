@@ -542,6 +542,7 @@ export {
 export {
   applyAction,
   carriedItems,
+  spentAtFirst,
   combatantFromCharacter,
   computePlaySheet,
   createState,
@@ -564,4 +565,5 @@ export {
   reachableSquares,
 } from "./services/previews";
 export { refusalCode } from "./services/refusals";
+export { brewDose } from "./services/witchcraft";
 export { superiorityOf } from "./services/subclasses";

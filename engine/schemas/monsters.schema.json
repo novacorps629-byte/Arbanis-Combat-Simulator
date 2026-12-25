@@ -1386,6 +1386,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -2117,6 +2122,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -2502,6 +2512,9 @@
                                   "no_healing"
                                 ]
                               }
+                            },
+                            "dries": {
+                              "type": "boolean"
                             },
                             "damage": {
                               "default": [],
@@ -3684,6 +3697,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -4415,6 +4433,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -4800,6 +4823,9 @@
                                   "no_healing"
                                 ]
                               }
+                            },
+                            "dries": {
+                              "type": "boolean"
                             },
                             "damage": {
                               "default": [],
@@ -5746,6 +5772,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -6477,6 +6508,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -6863,6 +6899,9 @@
                                 ]
                               }
                             },
+                            "dries": {
+                              "type": "boolean"
+                            },
                             "damage": {
                               "default": [],
                               "type": "array",
@@ -7093,13 +7132,17 @@
                     "type": "string",
                     "enum": [
                       "death",
-                      "turn_start"
+                      "turn_start",
+                      "own_turn_end"
                     ]
                   },
                   {
                     "type": "null"
                   }
                 ]
+              },
+              "underwater": {
+                "type": "boolean"
               },
               "sequence": {
                 "type": "object",
@@ -7135,6 +7178,9 @@
                       },
                       "or_ally": {
                         "type": "string"
+                      },
+                      "trees": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -7171,6 +7217,9 @@
                         "type": "boolean"
                       },
                       "flies": {
+                        "type": "boolean"
+                      },
+                      "swims": {
                         "type": "boolean"
                       },
                       "followed_by": {
@@ -7666,6 +7715,11 @@
                             },
                             "death_saves": {
                               "type": "boolean"
+                            },
+                            "death_save_bonus": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
                             },
                             "shares_damage": {
                               "type": "boolean"
@@ -8876,6 +8930,11 @@
                                 "death_saves": {
                                   "type": "boolean"
                                 },
+                                "death_save_bonus": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
                                 "shares_damage": {
                                   "type": "boolean"
                                 },
@@ -9607,6 +9666,11 @@
                                 "death_saves": {
                                   "type": "boolean"
                                 },
+                                "death_save_bonus": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
                                 "shares_damage": {
                                   "type": "boolean"
                                 },
@@ -9992,6 +10056,9 @@
                                 "no_healing"
                               ]
                             }
+                          },
+                          "dries": {
+                            "type": "boolean"
                           },
                           "damage": {
                             "default": [],
@@ -10382,6 +10449,38 @@
                     "required": [
                       "to",
                       "uses"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "to": {
+                        "type": "string",
+                        "const": "inks"
+                      },
+                      "when": {
+                        "type": "string",
+                        "enum": [
+                          "damage",
+                          "turn_end"
+                        ]
+                      },
+                      "within": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "size": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "to",
+                      "when",
+                      "size"
                     ],
                     "additionalProperties": false
                   }
@@ -11367,6 +11466,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -12098,6 +12202,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -12483,6 +12592,9 @@
                                   "no_healing"
                                 ]
                               }
+                            },
+                            "dries": {
+                              "type": "boolean"
                             },
                             "damage": {
                               "default": [],
@@ -14317,6 +14429,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -15048,6 +15165,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -15433,6 +15555,9 @@
                                   "no_healing"
                                 ]
                               }
+                            },
+                            "dries": {
+                              "type": "boolean"
                             },
                             "damage": {
                               "default": [],
@@ -16615,6 +16740,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -17346,6 +17476,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -17731,6 +17866,9 @@
                                   "no_healing"
                                 ]
                               }
+                            },
+                            "dries": {
+                              "type": "boolean"
                             },
                             "damage": {
                               "default": [],
@@ -18677,6 +18815,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -19408,6 +19551,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -19794,6 +19942,9 @@
                                 ]
                               }
                             },
+                            "dries": {
+                              "type": "boolean"
+                            },
                             "damage": {
                               "default": [],
                               "type": "array",
@@ -20024,13 +20175,17 @@
                     "type": "string",
                     "enum": [
                       "death",
-                      "turn_start"
+                      "turn_start",
+                      "own_turn_end"
                     ]
                   },
                   {
                     "type": "null"
                   }
                 ]
+              },
+              "underwater": {
+                "type": "boolean"
               },
               "sequence": {
                 "type": "object",
@@ -20066,6 +20221,9 @@
                       },
                       "or_ally": {
                         "type": "string"
+                      },
+                      "trees": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -20102,6 +20260,9 @@
                         "type": "boolean"
                       },
                       "flies": {
+                        "type": "boolean"
+                      },
+                      "swims": {
                         "type": "boolean"
                       },
                       "followed_by": {
@@ -20597,6 +20758,11 @@
                             },
                             "death_saves": {
                               "type": "boolean"
+                            },
+                            "death_save_bonus": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
                             },
                             "shares_damage": {
                               "type": "boolean"
@@ -21807,6 +21973,11 @@
                                 "death_saves": {
                                   "type": "boolean"
                                 },
+                                "death_save_bonus": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
                                 "shares_damage": {
                                   "type": "boolean"
                                 },
@@ -22538,6 +22709,11 @@
                                 "death_saves": {
                                   "type": "boolean"
                                 },
+                                "death_save_bonus": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
                                 "shares_damage": {
                                   "type": "boolean"
                                 },
@@ -22923,6 +23099,9 @@
                                 "no_healing"
                               ]
                             }
+                          },
+                          "dries": {
+                            "type": "boolean"
                           },
                           "damage": {
                             "default": [],
@@ -23313,6 +23492,38 @@
                     "required": [
                       "to",
                       "uses"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "to": {
+                        "type": "string",
+                        "const": "inks"
+                      },
+                      "when": {
+                        "type": "string",
+                        "enum": [
+                          "damage",
+                          "turn_end"
+                        ]
+                      },
+                      "within": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "size": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "to",
+                      "when",
+                      "size"
                     ],
                     "additionalProperties": false
                   }
@@ -24298,6 +24509,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -25029,6 +25245,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -25414,6 +25635,9 @@
                                   "no_healing"
                                 ]
                               }
+                            },
+                            "dries": {
+                              "type": "boolean"
                             },
                             "damage": {
                               "default": [],
@@ -27248,6 +27472,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -27979,6 +28208,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -28364,6 +28598,9 @@
                                   "no_healing"
                                 ]
                               }
+                            },
+                            "dries": {
+                              "type": "boolean"
                             },
                             "damage": {
                               "default": [],
@@ -29546,6 +29783,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -30277,6 +30519,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -30662,6 +30909,9 @@
                                   "no_healing"
                                 ]
                               }
+                            },
+                            "dries": {
+                              "type": "boolean"
                             },
                             "damage": {
                               "default": [],
@@ -31608,6 +31858,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -32339,6 +32594,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -32725,6 +32985,9 @@
                                 ]
                               }
                             },
+                            "dries": {
+                              "type": "boolean"
+                            },
                             "damage": {
                               "default": [],
                               "type": "array",
@@ -32955,13 +33218,17 @@
                     "type": "string",
                     "enum": [
                       "death",
-                      "turn_start"
+                      "turn_start",
+                      "own_turn_end"
                     ]
                   },
                   {
                     "type": "null"
                   }
                 ]
+              },
+              "underwater": {
+                "type": "boolean"
               },
               "sequence": {
                 "type": "object",
@@ -32997,6 +33264,9 @@
                       },
                       "or_ally": {
                         "type": "string"
+                      },
+                      "trees": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -33033,6 +33303,9 @@
                         "type": "boolean"
                       },
                       "flies": {
+                        "type": "boolean"
+                      },
+                      "swims": {
                         "type": "boolean"
                       },
                       "followed_by": {
@@ -33528,6 +33801,11 @@
                             },
                             "death_saves": {
                               "type": "boolean"
+                            },
+                            "death_save_bonus": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
                             },
                             "shares_damage": {
                               "type": "boolean"
@@ -34738,6 +35016,11 @@
                                 "death_saves": {
                                   "type": "boolean"
                                 },
+                                "death_save_bonus": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
                                 "shares_damage": {
                                   "type": "boolean"
                                 },
@@ -35469,6 +35752,11 @@
                                 "death_saves": {
                                   "type": "boolean"
                                 },
+                                "death_save_bonus": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
                                 "shares_damage": {
                                   "type": "boolean"
                                 },
@@ -35854,6 +36142,9 @@
                                 "no_healing"
                               ]
                             }
+                          },
+                          "dries": {
+                            "type": "boolean"
                           },
                           "damage": {
                             "default": [],
@@ -36244,6 +36535,38 @@
                     "required": [
                       "to",
                       "uses"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "to": {
+                        "type": "string",
+                        "const": "inks"
+                      },
+                      "when": {
+                        "type": "string",
+                        "enum": [
+                          "damage",
+                          "turn_end"
+                        ]
+                      },
+                      "within": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "size": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "to",
+                      "when",
+                      "size"
                     ],
                     "additionalProperties": false
                   }
@@ -37229,6 +37552,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -37960,6 +38288,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -38345,6 +38678,9 @@
                                   "no_healing"
                                 ]
                               }
+                            },
+                            "dries": {
+                              "type": "boolean"
                             },
                             "damage": {
                               "default": [],
@@ -40179,6 +40515,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -40910,6 +41251,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -41295,6 +41641,9 @@
                                   "no_healing"
                                 ]
                               }
+                            },
+                            "dries": {
+                              "type": "boolean"
                             },
                             "damage": {
                               "default": [],
@@ -42477,6 +42826,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -43208,6 +43562,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -43593,6 +43952,9 @@
                                   "no_healing"
                                 ]
                               }
+                            },
+                            "dries": {
+                              "type": "boolean"
                             },
                             "damage": {
                               "default": [],
@@ -44539,6 +44901,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -45270,6 +45637,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -45656,6 +46028,9 @@
                                 ]
                               }
                             },
+                            "dries": {
+                              "type": "boolean"
+                            },
                             "damage": {
                               "default": [],
                               "type": "array",
@@ -45886,13 +46261,17 @@
                     "type": "string",
                     "enum": [
                       "death",
-                      "turn_start"
+                      "turn_start",
+                      "own_turn_end"
                     ]
                   },
                   {
                     "type": "null"
                   }
                 ]
+              },
+              "underwater": {
+                "type": "boolean"
               },
               "sequence": {
                 "type": "object",
@@ -45928,6 +46307,9 @@
                       },
                       "or_ally": {
                         "type": "string"
+                      },
+                      "trees": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -45964,6 +46346,9 @@
                         "type": "boolean"
                       },
                       "flies": {
+                        "type": "boolean"
+                      },
+                      "swims": {
                         "type": "boolean"
                       },
                       "followed_by": {
@@ -46459,6 +46844,11 @@
                             },
                             "death_saves": {
                               "type": "boolean"
+                            },
+                            "death_save_bonus": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
                             },
                             "shares_damage": {
                               "type": "boolean"
@@ -47669,6 +48059,11 @@
                                 "death_saves": {
                                   "type": "boolean"
                                 },
+                                "death_save_bonus": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
                                 "shares_damage": {
                                   "type": "boolean"
                                 },
@@ -48400,6 +48795,11 @@
                                 "death_saves": {
                                   "type": "boolean"
                                 },
+                                "death_save_bonus": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
                                 "shares_damage": {
                                   "type": "boolean"
                                 },
@@ -48785,6 +49185,9 @@
                                 "no_healing"
                               ]
                             }
+                          },
+                          "dries": {
+                            "type": "boolean"
                           },
                           "damage": {
                             "default": [],
@@ -49175,6 +49578,38 @@
                     "required": [
                       "to",
                       "uses"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "to": {
+                        "type": "string",
+                        "const": "inks"
+                      },
+                      "when": {
+                        "type": "string",
+                        "enum": [
+                          "damage",
+                          "turn_end"
+                        ]
+                      },
+                      "within": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "size": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "to",
+                      "when",
+                      "size"
                     ],
                     "additionalProperties": false
                   }
@@ -50160,6 +50595,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -50891,6 +51331,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -51276,6 +51721,9 @@
                                   "no_healing"
                                 ]
                               }
+                            },
+                            "dries": {
+                              "type": "boolean"
                             },
                             "damage": {
                               "default": [],
@@ -53184,6 +53632,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -53915,6 +54368,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -54300,6 +54758,9 @@
                                   "no_healing"
                                 ]
                               }
+                            },
+                            "dries": {
+                              "type": "boolean"
                             },
                             "damage": {
                               "default": [],
@@ -55482,6 +55943,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -56213,6 +56679,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -56598,6 +57069,9 @@
                                   "no_healing"
                                 ]
                               }
+                            },
+                            "dries": {
+                              "type": "boolean"
                             },
                             "damage": {
                               "default": [],
@@ -57544,6 +58018,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -58275,6 +58754,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -58661,6 +59145,9 @@
                                 ]
                               }
                             },
+                            "dries": {
+                              "type": "boolean"
+                            },
                             "damage": {
                               "default": [],
                               "type": "array",
@@ -58891,13 +59378,17 @@
                     "type": "string",
                     "enum": [
                       "death",
-                      "turn_start"
+                      "turn_start",
+                      "own_turn_end"
                     ]
                   },
                   {
                     "type": "null"
                   }
                 ]
+              },
+              "underwater": {
+                "type": "boolean"
               },
               "sequence": {
                 "type": "object",
@@ -58933,6 +59424,9 @@
                       },
                       "or_ally": {
                         "type": "string"
+                      },
+                      "trees": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -58969,6 +59463,9 @@
                         "type": "boolean"
                       },
                       "flies": {
+                        "type": "boolean"
+                      },
+                      "swims": {
                         "type": "boolean"
                       },
                       "followed_by": {
@@ -59464,6 +59961,11 @@
                             },
                             "death_saves": {
                               "type": "boolean"
+                            },
+                            "death_save_bonus": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
                             },
                             "shares_damage": {
                               "type": "boolean"
@@ -60674,6 +61176,11 @@
                                 "death_saves": {
                                   "type": "boolean"
                                 },
+                                "death_save_bonus": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
                                 "shares_damage": {
                                   "type": "boolean"
                                 },
@@ -61405,6 +61912,11 @@
                                 "death_saves": {
                                   "type": "boolean"
                                 },
+                                "death_save_bonus": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
                                 "shares_damage": {
                                   "type": "boolean"
                                 },
@@ -61790,6 +62302,9 @@
                                 "no_healing"
                               ]
                             }
+                          },
+                          "dries": {
+                            "type": "boolean"
                           },
                           "damage": {
                             "default": [],
@@ -62180,6 +62695,38 @@
                     "required": [
                       "to",
                       "uses"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "to": {
+                        "type": "string",
+                        "const": "inks"
+                      },
+                      "when": {
+                        "type": "string",
+                        "enum": [
+                          "damage",
+                          "turn_end"
+                        ]
+                      },
+                      "within": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "size": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "to",
+                      "when",
+                      "size"
                     ],
                     "additionalProperties": false
                   }
@@ -63165,6 +63712,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -63896,6 +64448,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -64281,6 +64838,9 @@
                                   "no_healing"
                                 ]
                               }
+                            },
+                            "dries": {
+                              "type": "boolean"
                             },
                             "damage": {
                               "default": [],
@@ -66432,6 +66992,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -67163,6 +67728,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -67548,6 +68118,9 @@
                                     "no_healing"
                                   ]
                                 }
+                              },
+                              "dries": {
+                                "type": "boolean"
                               },
                               "damage": {
                                 "default": [],
@@ -68730,6 +69303,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -69461,6 +70039,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -69846,6 +70429,9 @@
                                     "no_healing"
                                   ]
                                 }
+                              },
+                              "dries": {
+                                "type": "boolean"
                               },
                               "damage": {
                                 "default": [],
@@ -70792,6 +71378,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -71523,6 +72114,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -71909,6 +72505,9 @@
                                   ]
                                 }
                               },
+                              "dries": {
+                                "type": "boolean"
+                              },
                               "damage": {
                                 "default": [],
                                 "type": "array",
@@ -72139,13 +72738,17 @@
                       "type": "string",
                       "enum": [
                         "death",
-                        "turn_start"
+                        "turn_start",
+                        "own_turn_end"
                       ]
                     },
                     {
                       "type": "null"
                     }
                   ]
+                },
+                "underwater": {
+                  "type": "boolean"
                 },
                 "sequence": {
                   "type": "object",
@@ -72181,6 +72784,9 @@
                         },
                         "or_ally": {
                           "type": "string"
+                        },
+                        "trees": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -72217,6 +72823,9 @@
                           "type": "boolean"
                         },
                         "flies": {
+                          "type": "boolean"
+                        },
+                        "swims": {
                           "type": "boolean"
                         },
                         "followed_by": {
@@ -72712,6 +73321,11 @@
                               },
                               "death_saves": {
                                 "type": "boolean"
+                              },
+                              "death_save_bonus": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
                               },
                               "shares_damage": {
                                 "type": "boolean"
@@ -73922,6 +74536,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -74653,6 +75272,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -75038,6 +75662,9 @@
                                   "no_healing"
                                 ]
                               }
+                            },
+                            "dries": {
+                              "type": "boolean"
                             },
                             "damage": {
                               "default": [],
@@ -75428,6 +76055,38 @@
                       "required": [
                         "to",
                         "uses"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "to": {
+                          "type": "string",
+                          "const": "inks"
+                        },
+                        "when": {
+                          "type": "string",
+                          "enum": [
+                            "damage",
+                            "turn_end"
+                          ]
+                        },
+                        "within": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "size": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "to",
+                        "when",
+                        "size"
                       ],
                       "additionalProperties": false
                     }
@@ -76413,6 +77072,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -77144,6 +77808,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -77529,6 +78198,9 @@
                                     "no_healing"
                                   ]
                                 }
+                              },
+                              "dries": {
+                                "type": "boolean"
                               },
                               "damage": {
                                 "default": [],
@@ -79363,6 +80035,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -80094,6 +80771,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -80479,6 +81161,9 @@
                                     "no_healing"
                                   ]
                                 }
+                              },
+                              "dries": {
+                                "type": "boolean"
                               },
                               "damage": {
                                 "default": [],
@@ -81661,6 +82346,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -82392,6 +83082,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -82777,6 +83472,9 @@
                                     "no_healing"
                                   ]
                                 }
+                              },
+                              "dries": {
+                                "type": "boolean"
                               },
                               "damage": {
                                 "default": [],
@@ -83723,6 +84421,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -84454,6 +85157,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -84840,6 +85548,9 @@
                                   ]
                                 }
                               },
+                              "dries": {
+                                "type": "boolean"
+                              },
                               "damage": {
                                 "default": [],
                                 "type": "array",
@@ -85070,13 +85781,17 @@
                       "type": "string",
                       "enum": [
                         "death",
-                        "turn_start"
+                        "turn_start",
+                        "own_turn_end"
                       ]
                     },
                     {
                       "type": "null"
                     }
                   ]
+                },
+                "underwater": {
+                  "type": "boolean"
                 },
                 "sequence": {
                   "type": "object",
@@ -85112,6 +85827,9 @@
                         },
                         "or_ally": {
                           "type": "string"
+                        },
+                        "trees": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -85148,6 +85866,9 @@
                           "type": "boolean"
                         },
                         "flies": {
+                          "type": "boolean"
+                        },
+                        "swims": {
                           "type": "boolean"
                         },
                         "followed_by": {
@@ -85643,6 +86364,11 @@
                               },
                               "death_saves": {
                                 "type": "boolean"
+                              },
+                              "death_save_bonus": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
                               },
                               "shares_damage": {
                                 "type": "boolean"
@@ -86853,6 +87579,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -87584,6 +88315,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -87969,6 +88705,9 @@
                                   "no_healing"
                                 ]
                               }
+                            },
+                            "dries": {
+                              "type": "boolean"
                             },
                             "damage": {
                               "default": [],
@@ -88359,6 +89098,38 @@
                       "required": [
                         "to",
                         "uses"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "to": {
+                          "type": "string",
+                          "const": "inks"
+                        },
+                        "when": {
+                          "type": "string",
+                          "enum": [
+                            "damage",
+                            "turn_end"
+                          ]
+                        },
+                        "within": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "size": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "to",
+                        "when",
+                        "size"
                       ],
                       "additionalProperties": false
                     }
@@ -89344,6 +90115,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -90075,6 +90851,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -90460,6 +91241,9 @@
                                     "no_healing"
                                   ]
                                 }
+                              },
+                              "dries": {
+                                "type": "boolean"
                               },
                               "damage": {
                                 "default": [],
@@ -92294,6 +93078,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -93025,6 +93814,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -93410,6 +94204,9 @@
                                     "no_healing"
                                   ]
                                 }
+                              },
+                              "dries": {
+                                "type": "boolean"
                               },
                               "damage": {
                                 "default": [],
@@ -94592,6 +95389,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -95323,6 +96125,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -95708,6 +96515,9 @@
                                     "no_healing"
                                   ]
                                 }
+                              },
+                              "dries": {
+                                "type": "boolean"
                               },
                               "damage": {
                                 "default": [],
@@ -96654,6 +97464,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -97385,6 +98200,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -97771,6 +98591,9 @@
                                   ]
                                 }
                               },
+                              "dries": {
+                                "type": "boolean"
+                              },
                               "damage": {
                                 "default": [],
                                 "type": "array",
@@ -98001,13 +98824,17 @@
                       "type": "string",
                       "enum": [
                         "death",
-                        "turn_start"
+                        "turn_start",
+                        "own_turn_end"
                       ]
                     },
                     {
                       "type": "null"
                     }
                   ]
+                },
+                "underwater": {
+                  "type": "boolean"
                 },
                 "sequence": {
                   "type": "object",
@@ -98043,6 +98870,9 @@
                         },
                         "or_ally": {
                           "type": "string"
+                        },
+                        "trees": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -98079,6 +98909,9 @@
                           "type": "boolean"
                         },
                         "flies": {
+                          "type": "boolean"
+                        },
+                        "swims": {
                           "type": "boolean"
                         },
                         "followed_by": {
@@ -98574,6 +99407,11 @@
                               },
                               "death_saves": {
                                 "type": "boolean"
+                              },
+                              "death_save_bonus": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
                               },
                               "shares_damage": {
                                 "type": "boolean"
@@ -99784,6 +100622,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -100515,6 +101358,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -100900,6 +101748,9 @@
                                   "no_healing"
                                 ]
                               }
+                            },
+                            "dries": {
+                              "type": "boolean"
                             },
                             "damage": {
                               "default": [],
@@ -101290,6 +102141,38 @@
                       "required": [
                         "to",
                         "uses"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "to": {
+                          "type": "string",
+                          "const": "inks"
+                        },
+                        "when": {
+                          "type": "string",
+                          "enum": [
+                            "damage",
+                            "turn_end"
+                          ]
+                        },
+                        "within": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "size": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "to",
+                        "when",
+                        "size"
                       ],
                       "additionalProperties": false
                     }
@@ -102275,6 +103158,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -103006,6 +103894,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -103391,6 +104284,9 @@
                                     "no_healing"
                                   ]
                                 }
+                              },
+                              "dries": {
+                                "type": "boolean"
                               },
                               "damage": {
                                 "default": [],
@@ -105225,6 +106121,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -105956,6 +106857,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -106341,6 +107247,9 @@
                                     "no_healing"
                                   ]
                                 }
+                              },
+                              "dries": {
+                                "type": "boolean"
                               },
                               "damage": {
                                 "default": [],
@@ -107523,6 +108432,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -108254,6 +109168,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -108639,6 +109558,9 @@
                                     "no_healing"
                                   ]
                                 }
+                              },
+                              "dries": {
+                                "type": "boolean"
                               },
                               "damage": {
                                 "default": [],
@@ -109585,6 +110507,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -110316,6 +111243,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -110702,6 +111634,9 @@
                                   ]
                                 }
                               },
+                              "dries": {
+                                "type": "boolean"
+                              },
                               "damage": {
                                 "default": [],
                                 "type": "array",
@@ -110932,13 +111867,17 @@
                       "type": "string",
                       "enum": [
                         "death",
-                        "turn_start"
+                        "turn_start",
+                        "own_turn_end"
                       ]
                     },
                     {
                       "type": "null"
                     }
                   ]
+                },
+                "underwater": {
+                  "type": "boolean"
                 },
                 "sequence": {
                   "type": "object",
@@ -110974,6 +111913,9 @@
                         },
                         "or_ally": {
                           "type": "string"
+                        },
+                        "trees": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -111010,6 +111952,9 @@
                           "type": "boolean"
                         },
                         "flies": {
+                          "type": "boolean"
+                        },
+                        "swims": {
                           "type": "boolean"
                         },
                         "followed_by": {
@@ -111505,6 +112450,11 @@
                               },
                               "death_saves": {
                                 "type": "boolean"
+                              },
+                              "death_save_bonus": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
                               },
                               "shares_damage": {
                                 "type": "boolean"
@@ -112715,6 +113665,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -113446,6 +114401,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -113831,6 +114791,9 @@
                                   "no_healing"
                                 ]
                               }
+                            },
+                            "dries": {
+                              "type": "boolean"
                             },
                             "damage": {
                               "default": [],
@@ -114221,6 +115184,38 @@
                       "required": [
                         "to",
                         "uses"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "to": {
+                          "type": "string",
+                          "const": "inks"
+                        },
+                        "when": {
+                          "type": "string",
+                          "enum": [
+                            "damage",
+                            "turn_end"
+                          ]
+                        },
+                        "within": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "size": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "to",
+                        "when",
+                        "size"
                       ],
                       "additionalProperties": false
                     }
@@ -115206,6 +116201,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -115937,6 +116937,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -116322,6 +117327,9 @@
                                     "no_healing"
                                   ]
                                 }
+                              },
+                              "dries": {
+                                "type": "boolean"
                               },
                               "damage": {
                                 "default": [],
@@ -118230,6 +119238,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -118961,6 +119974,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -119346,6 +120364,9 @@
                                     "no_healing"
                                   ]
                                 }
+                              },
+                              "dries": {
+                                "type": "boolean"
                               },
                               "damage": {
                                 "default": [],
@@ -120528,6 +121549,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -121259,6 +122285,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -121644,6 +122675,9 @@
                                     "no_healing"
                                   ]
                                 }
+                              },
+                              "dries": {
+                                "type": "boolean"
                               },
                               "damage": {
                                 "default": [],
@@ -122590,6 +123624,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -123321,6 +124360,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -123707,6 +124751,9 @@
                                   ]
                                 }
                               },
+                              "dries": {
+                                "type": "boolean"
+                              },
                               "damage": {
                                 "default": [],
                                 "type": "array",
@@ -123937,13 +124984,17 @@
                       "type": "string",
                       "enum": [
                         "death",
-                        "turn_start"
+                        "turn_start",
+                        "own_turn_end"
                       ]
                     },
                     {
                       "type": "null"
                     }
                   ]
+                },
+                "underwater": {
+                  "type": "boolean"
                 },
                 "sequence": {
                   "type": "object",
@@ -123979,6 +125030,9 @@
                         },
                         "or_ally": {
                           "type": "string"
+                        },
+                        "trees": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -124015,6 +125069,9 @@
                           "type": "boolean"
                         },
                         "flies": {
+                          "type": "boolean"
+                        },
+                        "swims": {
                           "type": "boolean"
                         },
                         "followed_by": {
@@ -124510,6 +125567,11 @@
                               },
                               "death_saves": {
                                 "type": "boolean"
+                              },
+                              "death_save_bonus": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
                               },
                               "shares_damage": {
                                 "type": "boolean"
@@ -125720,6 +126782,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -126451,6 +127518,11 @@
                                   "death_saves": {
                                     "type": "boolean"
                                   },
+                                  "death_save_bonus": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
                                   "shares_damage": {
                                     "type": "boolean"
                                   },
@@ -126836,6 +127908,9 @@
                                   "no_healing"
                                 ]
                               }
+                            },
+                            "dries": {
+                              "type": "boolean"
                             },
                             "damage": {
                               "default": [],
@@ -127226,6 +128301,38 @@
                       "required": [
                         "to",
                         "uses"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "to": {
+                          "type": "string",
+                          "const": "inks"
+                        },
+                        "when": {
+                          "type": "string",
+                          "enum": [
+                            "damage",
+                            "turn_end"
+                          ]
+                        },
+                        "within": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "size": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "to",
+                        "when",
+                        "size"
                       ],
                       "additionalProperties": false
                     }
@@ -128211,6 +129318,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -128942,6 +130054,11 @@
                                     "death_saves": {
                                       "type": "boolean"
                                     },
+                                    "death_save_bonus": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
                                     "shares_damage": {
                                       "type": "boolean"
                                     },
@@ -129327,6 +130444,9 @@
                                     "no_healing"
                                   ]
                                 }
+                              },
+                              "dries": {
+                                "type": "boolean"
                               },
                               "damage": {
                                 "default": [],

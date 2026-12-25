@@ -2,7 +2,7 @@
 // like (`deed` in the data), sweeping through others, and the ways to get free of what monsters
 // leave on a creature. Page numbers are from the SRD 5.2.1.
 
-import { squareName } from '../core/grid.js';
+import { distance, inWater, squareName } from '../core/grid.js';
 import { effectOf, NOTHING } from './effects.js';
 import { around, blockOf, engineCheck, follow, isDead, isDown, memberOf, multiattackOf, plain, viewOf } from './fight.js';
 import { attacksOpen } from './multiattack.js';
@@ -102,6 +102,7 @@ export function placesFor(state, me, { ability, target }) {
   if (deed?.do === 'teleport') {
     const who = target ? memberOf(state, target) : me;
     if (!who?.position) return [];
+    if (deed.trees) return besideTrees(state, me, deed.feet);
     // An ally that is taken along instead goes where the one who sends it can see.
     return squaresToAppear(state, who, deed.feet, false, me).map((at) => ({ to: squareName(at), at, feet: feetFrom(who.position, at) }));
   }
@@ -114,16 +115,48 @@ export function placesFor(state, me, { ability, target }) {
     return moveOptions(then, ready, null, { bounds: true }).map(asPlace)
       .map((place) => ({ ...place, feet: feetFrom(me.position, place.at) }));
   }
+  if (deed.swims) return swimsTo(state, me, deed);
   const speeds = speedsOf(state, me);
   const most = Math.floor((deed.share * (deed.flies ? speeds.fly : Math.max(...Object.values(speeds)))) / 5) * 5;
   const drags = deed.carrying ? carriedBy(state, me) : [];
   if (deed.carrying && !drags.length) return [];
   const moves = moveOptions(state, me, null, { apart: true, ...(drags.length ? { drags } : {}) })
     .filter(({ feet, id }) => feet <= most && !(deed.safe && id.endsWith(':short')));
-  const found = deed.toward
-    ? moves.filter(({ action: { path } }) => enemiesOf(state, me).some((x) => path.every((at) => onTheWay(state, me.id, x.id, at))))
-    : moves;
-  return found.map(asPlace).map(({ provokes, ...place }) => ({ ...place, ...(provokes && !deed.safe ? { provokes } : {}) }));
+  return towardEnemies(state, me, deed, moves).map(asPlace).map(({ provokes, ...place }) => ({ ...place, ...(provokes && !deed.safe ? { provokes } : {}) }));
+}
+
+/** The moves that go straight toward an enemy, when a deed asks for that. */
+const towardEnemies = (state, me, { toward }, moves) => (!toward ? moves
+  : moves.filter(({ action: { path } }) => enemiesOf(state, me).some((x) => path.every((at) => onTheWay(state, me.id, x.id, at)))));
+
+/** Where a creature can swim to, without leaving the water (Bubble Dash, Aquatic Charge, Ink Cloud). */
+export function swimsTo(state, me, { share = 1, safe = false, toward = false } = {}) {
+  const { map } = around(state);
+  const { size } = spaceOf(state, me.id);
+  const wet = (at) => !at.altitude && inWater(map, at, size);
+  const { swim = 0 } = speedsOf(state, me);
+  if (!swim || !wet({ ...me.position, altitude: me.altitude })) return [];
+  const most = Math.floor((share * swim) / 5) * 5;
+  const moves = moveOptions(state, me, null, { apart: true })
+    .filter(({ feet, id, action: { path } }) => feet <= most && !(safe && id.endsWith(':short')) && path.every(wet));
+  return towardEnemies(state, me, { toward }, moves).map(asPlace)
+    .map(({ provokes, ...place }) => ({ ...place, ...(provokes && !safe ? { provokes } : {}) }));
+}
+
+/** Whether a tree stands within 5 feet of a space, and which. The map's trees are big enough. */
+const treesBy = ({ map }, position, size) => [...map.trees].map((name) => name.split(',').map(Number))
+  .filter(([x, y]) => distance(map, { position, size, altitude: 0 }, { position: { x, y }, size: 1, altitude: 0 }) <= 5);
+
+/** Tree Stride of a dryad: from beside one tree to beside a second within so many feet of it. */
+function besideTrees(state, me, feet) {
+  const here = around(state);
+  const { position, size } = spaceOf(state, me.id);
+  const near = me.altitude ? [] : treesBy(here, position, size);
+  const apart = ([x, y], [a, b]) => distance(here.map, { position: { x, y }, size: 1, altitude: 0 }, { position: { x: a, y: b }, size: 1, altitude: 0 });
+  // Two times 5 feet beside the trees come on top.
+  return !near.length ? [] : squaresToAppear(state, me, feet + 15, true)
+    .filter((at) => treesBy(here, at, size).some((to) => near.some((from) => (to[0] !== from[0] || to[1] !== from[1]) && apart(from, to) <= feet)))
+    .map((at) => ({ to: squareName(at), at, feet: feetFrom(position, at) }));
 }
 
 /** How far a creature goes from one place to another, however big it is. */

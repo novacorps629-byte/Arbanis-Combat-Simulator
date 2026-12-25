@@ -34,7 +34,7 @@ import { fitsMultiattack, readMultiattack } from './multiattack.js';
 import { bringFamiliars, placeCalled } from './familiars.js';
 import { abilityRefusal, addMonster, namedAbilities, withMultiattack } from './monster-options.js';
 import { startDeed } from '../handlers/monster-deeds.js';
-import { addHoly, castBefore, cursesOn, floodOf, lightsOf, offerHoly, usualPicks } from './holy.js';
+import { addHoly, castBefore, cursesOn, floodOf, lightsOf, offerHoly, usualPicks, vitalityFrom } from './holy.js';
 import { itemsFor, withGear } from './gear.js';
 import { fightSettings } from './settings.js';
 import { addReadied, describeTrigger, readyRefusal, releasedAction } from './ready.js';
@@ -955,7 +955,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     function addAimed({ action, named, cost, label, targets, slot_levels: levels = [], charges = [] }, kind) {
       const { mechanics } = (kind !== 'ability' && around(state).catalog.spells[action.spell]) || {};
       const harms = kind === 'ability' || mechanics?.attack || mechanics?.save || mechanics?.projectiles || mechanics?.mark;
-      const more = { ...(levels.length > 1 ? { slot_level: levels } : {}), ...(charges.length > 1 ? { charges } : {}), ...(kind === 'spell' ? changesTo(state, me, action) : {}) };
+      const more = { ...(levels.length > 1 ? { slot_level: levels } : {}), ...(charges.length > 1 ? { charges } : {}), ...(kind === 'spell' ? { ...changesTo(state, me, action), ...vitalityFrom(state, me, action) } : {}) };
       const offer = (target, change, choose, way, does) =>
         add({
           kind,

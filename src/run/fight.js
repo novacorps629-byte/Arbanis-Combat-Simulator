@@ -3,11 +3,13 @@
 // A plan is plain JSON, so that it can be sent to another processor core and saved with the
 // results:
 //
-//   { id, name, kind: 'fight' | 'day', parts: [{ setup } | { rest }], healers, profiles, settings, changes, quick }
+//   { id, name, kind: 'fight' | 'day', parts: [{ setup } | { rest }], healers, profiles, settings, changes, quick, opening, characters }
 //
 // `quick` is only there when a part was made from a request, and says what in it doesn't work yet.
 //
-// `profiles` holds every tactics profile the plan uses, as it is used.
+// `profiles` holds every tactics profile the plan uses, as it is used. `opening` is a first move that
+// the run asks for (opening.js), and `characters` are builds that take the place of the saved ones.
+// Both are only there when a run needs them (official.js).
 
 import { decide } from '../ai/decide.js';
 import { applyOption, createFight } from '../rules/fight.js';
@@ -17,6 +19,7 @@ import { carriable } from './content.js';
 import { checkDay, checkProfile, checkSetup } from './formats.js';
 import { idsIn } from './members.js';
 import { findNamed, listing, plainly } from './names.js';
+import { openingMove } from './opening.js';
 import { arrange, changeHero, HERO_FIELDS, isQuick, joinFight, prune, rememberItem, tacticsOf, withCharacters } from './quick.js';
 import { giveItems } from './request.js';
 import { unfinishedIn } from './unfinished.js';
@@ -271,22 +274,26 @@ function tuned(profile, field, value, text) {
 }
 
 /** The content a plan is played with: the saved content, and the plan's own profiles and characters. */
-export const contentFor = (content, plan) => ({
-  ...withCharacters(content, plan.parts.flatMap(({ setup }) => setup ?? [])),
-  profiles: new Map(Object.entries(plan.profiles)),
-});
+export function contentFor(content, plan) {
+  const all = withCharacters(content, plan.parts.flatMap(({ setup }) => setup ?? []));
+  return {
+    ...all,
+    characters: plan.characters ? new Map([...all.characters, ...Object.entries(plan.characters)]) : all.characters,
+    profiles: new Map(Object.entries(plan.profiles)),
+  };
+}
 
 /**
  * Plays one fight to its end, with the 'fast' tactics or the 'full' ones, which look ahead. `watch`
- * sees the state before each choice.
+ * sees the state before each choice. `opening` is a first move that the run asks for (opening.js).
  */
-export function playFight(setup, content, seed, settings = {}, carried = {}, tactics = 'fast', watch = () => {}) {
+export function playFight(setup, content, seed, settings = {}, carried = {}, tactics = 'fast', watch = () => {}, opening = null) {
   let state = createFight(setup, content, seed, settings, carried);
   const events = [...state.opening];
   for (let choices = 0; !state.over; choices++) {
     if (choices === TOO_MANY) throw new Error(`The fight didn't end after ${TOO_MANY} choices. It was in round ${state.encounter.round}.`);
     watch(state);
-    const done = applyOption(state, decide(state, content.profiles, tactics));
+    const done = applyOption(state, (opening && openingMove(state, opening)) ?? decide(state, content.profiles, tactics));
     state = done.state;
     events.push(...done.events);
   }

@@ -617,6 +617,8 @@ export const SpellMarkSchema = z.object({
     })
     .optional(),
   word: z.string().optional(),
+  /** `no_healing` only while `on` is out of the water (Mucus Cloud; P31). */
+  dries: z.boolean().optional(),
   /** Whom a confused creature attacks (P24). */
   target: z.string().optional(),
   /** The spell's name: `Guiding Bolt`. */

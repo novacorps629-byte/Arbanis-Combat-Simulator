@@ -1551,6 +1551,8 @@ export const ModifierSchema = z.object({
   heals_most: z.boolean().optional(),
   /** Advantage on its Death Saving Throws (Beacon of Hope). */
   death_saves: z.boolean().optional(),
+  /** Added to its Death Saving Throws alone (another Paladin's aura on a dying Paladin). */
+  death_save_bonus: z.int().optional(),
   /** Whoever put this on it takes the same damage (Warding Bond). */
   shares_damage: z.boolean().optional(),
   /** It ends when the two are more than this many feet apart (Warding Bond). */
@@ -2847,6 +2849,8 @@ export const MonsterEffectSchema = z.strictObject({
   own: z.array(ModifierSchema).default([]),
   /** The next attack roll against the target has Advantage; it can't regain Hit Points. */
   marks: z.array(z.enum(["advantage_against", "no_healing"])).default([]),
+  /** Its `no_healing` counts only out of the water (Mucus Cloud). */
+  dries: z.boolean().optional(),
   /** More damage, such as a charge's. */
   damage: z.array(MonsterDamageSchema).default([]),
   /** The target's Hit Point maximum drops by the damage taken: all of it, or of this type. */
@@ -2899,6 +2903,8 @@ const MonsterDeedSchema = z.discriminatedUnion("do", [
     feet: z.int(),
     /** It takes a willing creature of this type within 10 feet instead of itself. */
     or_ally: z.string().optional(),
+    /** From one tree to another, which it needn't see (the dryad's Tree Stride): the caller knows where they are. */
+    trees: z.boolean().optional(),
   }),
   /** A move of part of its Speed. */
   z.strictObject({
@@ -2912,6 +2918,8 @@ const MonsterDeedSchema = z.discriminatedUnion("do", [
     /** It provokes no Opportunity Attacks. */
     safe: z.boolean().optional(),
     flies: z.boolean().optional(),
+    /** With its Swim Speed, and only in the water (Bubble Dash, Aquatic Charge). */
+    swims: z.boolean().optional(),
     /** Then it can Hide, or make this attack, or let go of whom it holds. */
     followed_by: z.string().optional(),
     /** Only right after it damaged someone who was Bloodied already (Rampage). */
@@ -2999,6 +3007,16 @@ const MonsterReactionSchema = z.discriminatedUnion("to", [
   }),
   /** It uses another of its abilities on whoever hit it (Reflexive Antennae). */
   z.strictObject({ to: z.literal("struck"), uses: z.string() }),
+  /**
+   * In the water, when it takes damage or a creature ends its turn within `within` feet: ink fills
+   * a Cube of `size` feet around it, and then it swims away (Ink Cloud). The caller makes the move.
+   */
+  z.strictObject({
+    to: z.literal("inks"),
+    when: z.enum(["damage", "turn_end"]),
+    within: z.int().optional(),
+    size: z.int(),
+  }),
 ]);
 export type MonsterReaction = z.infer<typeof MonsterReactionSchema>;
 
@@ -3125,9 +3143,12 @@ export const MonsterActionSchema = z.strictObject({
     .optional(),
   /**
    * A trait's `save` happens when the monster dies (Death Burst), in its area; or when a creature
-   * starts its turn in its area, unless the monster is Incapacitated (Stench; P31, our addition).
+   * starts its turn in its area, unless the monster is Incapacitated (Stench; P31, our addition);
+   * or at the end of each of the monster's own turns, for everyone in its area (Mucus Cloud).
    */
-  trigger: z.enum(["death", "turn_start"]).nullable().default(null),
+  trigger: z.enum(["death", "turn_start", "own_turn_end"]).nullable().default(null),
+  /** It only works while the monster is in the water (P31, our addition). */
+  underwater: z.boolean().optional(),
   /** One of several that take turns: the `n`th use of the ability `of` (the Sphinx's Roar). */
   sequence: z.strictObject({ of: z.string(), n: z.int().min(1) }).optional(),
   /** What it does without a roll (P31, our addition). */

@@ -4,6 +4,7 @@
 //   Swoop, Prowl            "without provoking Opportunity Attacks"
 //   Swoop                   "the roc ... drops the Grappled creature"
 //   Pursuit                 `move_ended { who }`: someone in sight ends a move within 120 feet
+//   Ink Cloud               `inked { who }`: it took damage; or `turn_ends { who }` of someone near it
 //   Whirlwind of Sand       `whirls { who }`: the second half of the Reaction, after the attack
 //
 // It also walks whoever hears a harpy's Luring Song toward it at the start of their turns.
@@ -11,7 +12,7 @@
 import { squareName } from '../core/grid.js';
 import { blockOf, engineCheck, isDown, memberOf } from '../rules/fight.js';
 import { addAfter, addReaction, addTask, ask, doNext, wouldAsk } from '../rules/moments.js';
-import { abilityOf, carriedBy, wayTo } from '../rules/monster-options.js';
+import { abilityOf, carriedBy, swimsTo, wayTo } from '../rules/monster-options.js';
 import { feetBetween, spaceOf, startMove } from '../rules/movement.js';
 import { canReact, canSee } from '../rules/senses.js';
 import { squaresToAppear } from '../rules/spell-options.js';
@@ -72,6 +73,45 @@ addReaction({
   choices: (state, who, moment) => besides(state, who, moment)
     .map(({ at, action }) => ({ id: squareName(at), label: `${action.ability}: teleport to ${squareName(at)}, beside ${memberOf(state, moment.who).name}`, to: squareName(at), feet: 0 })),
   take: (work, who, moment, choice) => work.act(besides(work.state, who, moment).find(({ at }) => squareName(at) === choice).action),
+});
+
+// --- Ink Cloud ------------------------------------------------------------------------------------
+
+/** An octopus's Ink Cloud in the water, and where it can swim to after it: its own square is one of them. */
+function inks(state, who, when, by) {
+  const me = memberOf(state, who);
+  if (!me || me.monster === null || !me.position || isDown(state, me) || !canReact(state, who)) return [];
+  const line = blockOf(state, me)?.reactions.find(({ reacts }) => reacts?.to === 'inks' && reacts.when === when);
+  if (!line || (by && feetBetween(state, spaceOf(state, who), spaceOf(state, by)) > line.reacts.within)) return [];
+  const action = { type: 'deed', id: who, ability: line.name };
+  if (engineCheck(state, action).length) return [];
+  const stays = { to: squareName(me.position), feet: 0 };
+  return [stays, ...swimsTo(state, me)].map((place) => ({ ...place, action }));
+}
+
+const inksAt = (id, moment, when, by) => addReaction({
+  id,
+  moment,
+  choices: (state, who, about) => (when === 'damage' && who !== about.who ? [] : inks(state, who, when, by?.(about)))
+    .filter(() => who !== by?.(about))
+    .map(({ to, feet, action }) => ({ id: to, label: `${action.ability}: ${feet ? `swim to ${to}` : 'stay in it'}`, to, feet })),
+  take(work, who, about, choice) {
+    const { path, action } = inks(work.state, who, when, by?.(about)).find(({ to }) => to === choice);
+    work.act(action);
+    if (path) startMove(work, { type: 'move', id: who, path }, 0);
+  },
+});
+inksAt('ink-hurt', 'inked', 'damage');
+inksAt('ink', 'turn_ends', 'turn_end', ({ who }) => who);
+
+addTask('inked', () => {});
+addAfter((work, { events }) => {
+  const { state } = work;
+  const hurt = new Set(events.filter(({ type, from, to, temporary }) => type === 'hp' && (from > to || temporary > 0)).map(({ who }) => who));
+  for (const who of hurt) {
+    const moment = { kind: 'inked', who };
+    if (wouldAsk(state, moment)) ask(work, moment, { kind: 'inked' });
+  }
 });
 
 // --- Whirlwind of Sand ----------------------------------------------------------------------------

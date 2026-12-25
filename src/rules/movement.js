@@ -358,7 +358,7 @@ export function moveOptions(state, me, extra = null, { apart = false, drags, bou
   ].map(({ id }) => id);
   // Whoever flows through a gap can't stop halfway.
   const canStop = (at) => !engine.spaceTakenBy(state.encounter, ctx, me, at) && !(trait('flows') && grid.standBlocked(at, mover.size));
-  const ways = findWays({ from, spent, heights, step: mover.step, dangers, canStop });
+  const ways = findWays({ from, spent, heights, step: mover.step, least: 5, dangers, canStop });
 
   const prone = viewOf(state, me.id).conditions.includes('prone');
   const nameOf = (id) => id === 'water' ? 'the water' : id.startsWith('burns:') ? `${memberOf(state, id.slice(6)).name}'s space, burning them`

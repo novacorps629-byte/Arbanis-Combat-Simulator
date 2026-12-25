@@ -605,7 +605,7 @@ export function monsterEffects(tools: MonsterTools) {
         e.marks = e.marks.filter(
           (m) => !(m.kind === kind && m.by === c.id && m.on === t.id && m.label === label),
         );
-        e.marks.push(markOf(c, t, label, kind, ends));
+        e.marks.push({ ...markOf(c, t, label, kind, ends), ...(x.dries ? { dries: true } : {}) });
       }
       if (x.push) tools.displace(t, c, x.push, "push");
       if (x.pull) tools.displace(t, c, x.pull, "pull");

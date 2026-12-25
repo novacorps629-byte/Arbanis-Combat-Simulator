@@ -28,7 +28,19 @@ npm run test:content
 npm run test:rules
 ```
 
-`node bin/sim.js check` checks every content file and says what is wrong in plain words. `npm test` runs the tests that don't need the rules engine, `npm run test:content` runs the ones for the content and `npm run test:rules` the ones for the rules, the log, the tactics and whole batches, which do. All of them run on Windows and Linux for each pull request.
+`node bin/sim.js check` checks every content file and says what is wrong in plain words. `npm test` runs the quick tests (the few that start `sim` need the engine built, as above), `npm run test:content` runs the ones for the content and `npm run test:rules` the ones for the rules, the log, the tactics and whole batches, which do. All of them run on Allen's Windows PC for each pull request, and on Linux when someone starts that run on GitHub.
+
+## The Windows folder
+
+One folder that runs on a Windows PC without the internet and with nothing installed, not even Node.js. Double-clicking `Start Arbanis.cmd` in it opens a page in the browser, where a saved fight can be chosen, played and watched. To make it, after the steps under Install:
+
+```
+npm run windows:pack
+```
+
+This downloads Node.js for Windows, checks that it is the right file, and writes a zip file in `windows`, which isn't part of the repository. Extract all of it before starting it. `Read me.txt` in the folder says the rest.
+
+`npm start` opens the same page from the repository, on any computer. `src/run/serve.js` is the small server behind it, which only this computer can reach, and `web/start.html` is the page. Results of the folder are in its own `results`. The page always uses the same address, because the browser keeps the marks of a replay by address.
 
 ## Playing fights and asking about them
 
@@ -209,6 +221,10 @@ A profile says how a creature likes to fight. Name one in a setup for a side or 
 A profile can leave settings out. The words that `target` and `rules` may use are in `src/ai/profile.js`, and `sim check` names any it doesn't know. `ruthless: true` lets a creature attack someone who is already down.
 
 `npm run tactics:speed` times 100 fights with each kind of tactics on both sides.
+
+## The official comparison
+
+`npm run official` plays every run of the stage 1 comparison: the five playtest fights and the long day, 1,000 times each, with every way to play Ailsa and the three comparison characters in her seat, and with the healing rule on and off. It takes most of a day on 4 cores. It skips what is finished, so it can be stopped and started again. `npm run official -- --only core` plays only the runs whose names start with "core", and `npm run official -- --report` judges the finished ones by the limits in D49. The runs are in `results/official`, so `sim ask core-careful-on-the-crowd --results results/official` works on them.
 
 ## The engine trial
 

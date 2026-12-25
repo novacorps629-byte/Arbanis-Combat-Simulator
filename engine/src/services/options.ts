@@ -615,7 +615,7 @@ export function combatantOptions(
               id: c.id,
               spell: spell.id,
               targets: spellAim(targets),
-              slot_level: spell.level,
+              ...(spell.level ? { slot_level: spell.level } : {}),
               free: use.key,
             },
             message("label.spell_via", { spell: spellLabel(spell), via: use.name }),

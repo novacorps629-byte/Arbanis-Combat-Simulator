@@ -4220,5 +4220,14 @@
   {"target":"monsters/shield-guardian","op":"set","path":"reactions.0.reacts","value":{"to":"ward_hit","ac":5,"within":5}},
   {"target":"monsters/stone-giant","op":"set","path":"reactions.0.reacts","value":{"to":"missile","dice":"1d10","bonus":6,"types":["bludgeoning","piercing","slashing"]}},
   {"target":"monsters/sphinx-of-wonder","op":"set","path":"reactions.0.reacts","value":{"to":"roll","bonus":2,"within":30}},
-  {"target":"monsters/tarrasque","op":"set","path":"traits.2.reflects_spells","value":true}
+  {"target":"monsters/tarrasque","op":"set","path":"traits.2.reflects_spells","value":true},
+  {"target":"monsters/aboleth","op":"set","path":"traits.3.trigger","value":"own_turn_end"},
+  {"target":"monsters/aboleth","op":"set","path":"traits.3.underwater","value":true},
+  {"target":"monsters/aboleth","op":"set","path":"traits.3.save","value":{"ability":"con","dc":14,"damage":[],"on_success":"none","conditions":["cursed"],"area":{"shape":"emanation","size":5,"width":5},"range":null,"effects":[{"conditions":["cursed"],"marks":["no_healing"],"dries":true}]}},
+  {"target":"monsters/dryad","op":"set","path":"bonus_actions.0.deed","value":{"do":"teleport","feet":60,"trees":true}},
+  {"target":"monsters/giant-seahorse","op":"set","path":"bonus_actions.0.deed","value":{"do":"move","share":0.5,"safe":true,"swims":true}},
+  {"target":"monsters/seahorse","op":"set","path":"actions.0.deed","value":{"do":"move","share":1,"safe":true,"swims":true}},
+  {"target":"monsters/sahuagin-warrior","op":"set","path":"bonus_actions.0.deed","value":{"do":"move","share":1,"toward":true,"swims":true}},
+  {"target":"monsters/giant-octopus","op":"set","path":"reactions.0.reacts","value":{"to":"inks","when":"damage","size":10}},
+  {"target":"monsters/octopus","op":"set","path":"reactions.0.reacts","value":{"to":"inks","when":"turn_end","within":5,"size":5}}
 ]

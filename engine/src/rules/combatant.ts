@@ -1759,12 +1759,13 @@ export function rollDeathSave(
     rng = mathRng,
     decide = recommend,
     advantage = false,
-  }: { rng?: Rng; decide?: Decide; advantage?: boolean } = {},
+    lent = 0,
+  }: { rng?: Rng; decide?: Decide; advantage?: boolean; lent?: number } = {},
 ): { d20: number; dice: number[]; bonus: number } {
   const defy = c.rules.includes("defy_death");
   const mode = defy || advantage ? "advantage" : "normal";
   const dc = 10;
-  let bonus = lastingDice(c, "save", null, [], rng);
+  let bonus = lent + lastingDice(c, "save", null, [], rng);
   let roll = rollD20({ mode, rng });
   const dice = [...roll.rolls];
   const total = () => roll.d20 + bonus + modifiers.trained + modifiers.tired;

@@ -15,14 +15,14 @@ import { offerForms } from './shapes.js';
 import { offerArcane } from './arcane-options.js';
 
 const FEET_UP = 30;
-const averageOf = (dice) => {
+export const averageOf = (dice) => {
   const { groups, modifier } = parseDice(dice);
   return groups.reduce((sum, { sign, count, sides }) => sum + (sign * count * (sides + 1)) / 2, modifier);
 };
 const nothing = { dice: 0, flat: 0, types: [] };
 
 /** The squares it can teleport to: free, on the ground, near enough and in sight. */
-function squaresToAppear(state, me, feet, unseen = false) {
+export function squaresToAppear(state, me, feet, unseen = false, viewer = me) {
   const { map } = around(state);
   const { position, size } = spaceOf(state, me.id);
   const taken = new Set(state.encounter.combatants
@@ -36,7 +36,7 @@ function squaresToAppear(state, me, feet, unseen = false) {
       if ((x === position.x && y === position.y) || standBlocked(map, { x, y }, size)) continue;
       if (spaceSquares(at).some((square) => taken.has(key(square.x, square.y)))) continue;
       if (distance(map, spaceOf(state, me.id), { ...at, altitude: 0 }) > feet) continue;
-      if (unseen || engine.seesSpace(state.encounter, context(state), me, { ...me, position: { x, y }, altitude: 0 })) found.push({ x, y });
+      if (unseen || engine.seesSpace(state.encounter, context(state), viewer, { ...me, position: { x, y }, altitude: 0 })) found.push({ x, y });
     }
   }
   return found;

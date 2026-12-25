@@ -84,8 +84,10 @@ export function checkCreature(creature, hasSpell) {
     problems.push(`"passive_perception" is ${creature.passive_perception}, but Perception gives ${passive}.`);
   }
 
+  // The damage type its Draconic Origin gives it, if it has one.
+  const origin = creature.traits.find((trait) => trait.origin)?.origin;
   for (const list of LISTS) {
-    for (const action of creature[list]) checkAction(action, averageOf, hasSpell, problems);
+    for (const action of creature[list]) checkAction(action, averageOf, hasSpell, problems, origin);
   }
   problems.push(...wrongMultiattack(creature));
   return problems;
@@ -116,7 +118,7 @@ function damageIn(text) {
   return parts;
 }
 
-function checkAction(action, averageOf, hasSpell, problems) {
+function checkAction(action, averageOf, hasSpell, problems, origin) {
   const text = plainText(action.text);
   const mustSay = (words, what) => {
     // Whole numbers only: "+1" isn't what "+10" says.
@@ -134,6 +136,20 @@ function checkAction(action, averageOf, hasSpell, problems) {
       const at = here.indexOf(key(part));
       if (at < 0) problems.push(`${action.name}: its text deals ${key(part)} damage, which is missing here.`);
       else here.splice(at, 1);
+    }
+    // What it deals in its place, or on top of it, in a certain case: "or 6 (1d8 + 2) Piercing damage if
+    // the target is Bloodied", "the target takes an extra 3 (1d6) Slashing damage".
+    for (const [, average, dice, sign, added, type] of text.matchAll(/(?:, |\u2014)or (\d+)(?: \((\d+d\d+)(?: ([+-]) (\d+))?\))? (\w+) damage if /g)) {
+      const part = key({ average, dice, bonus: Number(`${sign ?? ''}${added ?? 0}`), type: type.toLowerCase() });
+      if (!damage.some((one) => one.when && key(one) === part)) problems.push(`${action.name}: its text deals ${part} damage in a certain case, which is missing here.`);
+    }
+    // The half-dragon's own type is chosen for its Draconic Origin trait.
+    for (const [said] of text.matchAll(/\d+ \(\d+d\d+\)(?= damage of the type chosen)/g)) {
+      if (!damage.some((one) => key(one).startsWith(`${said} `))) problems.push(`${action.name}: its text deals ${said} damage of the chosen type, which is missing here.`);
+    }
+    for (const [, average, dice, type] of text.matchAll(/target takes an extra (\d+) \((\d+d\d+)\) (\w+) damage/g)) {
+      const part = key({ average, dice, bonus: 0, type: type.toLowerCase() });
+      if (!damage.some((one) => one.when && key(one) === part)) problems.push(`${action.name}: its text deals an extra ${part} damage in a certain case, which is missing here.`);
     }
   };
   const { attack, save, aura, casts } = action;
@@ -153,12 +169,16 @@ function checkAction(action, averageOf, hasSpell, problems) {
     mustSay(`DC ${save.dc}`, 'the save is');
     mustSay(`${SAVES[save.ability]} Saving Throw`, 'the save is a');
     mustDeal(save.damage, /Failure:\s*/);
+    // "If the target has 20 Hit Points or fewer, ... Otherwise, the target takes 18 (4d8) Psychic damage."
+    mustDeal(save.damage, /Otherwise, the target takes |It otherwise takes /);
     const half = /Success: Half damage/.test(text);
     if (half !== (save.on_success === 'half')) {
       problems.push(`${action.name}: a successful save ${half ? 'halves the damage in its text, but not here' : 'halves the damage here, but not in its text'}.`);
     }
     const [, feet, shape] = AREA.exec(text) ?? [];
-    if (save.area && (save.area.shape !== shape?.toLowerCase() || save.area.size !== Number(feet))) {
+    // "any creature that starts its turn within 20 feet of the mouther": an aura all the same.
+    const within = action.trigger === 'turn_start' && save.area?.shape === 'emanation' && new RegExp(`turn within ${save.area.size} feet`).test(text);
+    if (save.area && !within && (save.area.shape !== shape?.toLowerCase() || save.area.size !== Number(feet))) {
       problems.push(`${action.name}: the area is a ${save.area.size}-foot ${save.area.shape}, but its text ${shape ? `says ${feet}-foot ${shape}` : 'has no area'}.`);
     }
   }
@@ -176,7 +196,9 @@ function checkAction(action, averageOf, hasSpell, problems) {
       if (damage.average !== right) {
         problems.push(`${action.name}: the damage average is ${damage.average}, but ${damage.dice}${added} averages ${right}.`);
       }
-      mustSay(`${damage.average} (${damage.dice}${added}) ${type}`, 'the damage is');
+      // The half-dragon's own type: "7 (2d6) damage of the type chosen for the Draconic Origin trait".
+      const chosen = damage.type === origin && text.includes(`${damage.average} (${damage.dice}${added}) damage of the type chosen`);
+      if (!chosen) mustSay(`${damage.average} (${damage.dice}${added}) ${type}`, 'the damage is');
     }
   }
   for (const { spell } of casts?.spells ?? []) {

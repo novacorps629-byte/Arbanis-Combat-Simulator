@@ -17,7 +17,7 @@ const SPOILT = 0.5;
 const COVER = { none: 0, half: 2, 'three-quarters': 5 };
 
 /** What a use costs, and which of the two actions of a turn it takes. */
-const slotOf = ({ cost }) => (cost === 'bonus_action' ? 'bonus' : cost === 'free' ? 'free' : 'main');
+export const slotOf = ({ cost }) => (cost === 'bonus_action' ? 'bonus' : cost === 'free' ? 'free' : 'main');
 
 /** Whether something only does good, so that it is for one's own side. */
 const isHelp = (does) => Boolean(does.heal || does.temporary || does.removes || does.weaponBonus || does.hides || does.arms || does.veils || does.wards || does.revives || does.cures || does.boost || does.summons || does.restores || does.flies || does.hastens || does.reveals || does.strike || does.shell || does.boosts
@@ -101,7 +101,7 @@ export function usesOf(scene, extras = []) {
       : does.dispels ? [...friends, ...foes].filter((x) => x.space && entry.ways?.has(x.id))
       : helps
       ? friends.filter((x) => x.space && (!entry.ways || entry.ways.has(x.id)) && (entry.aim !== 'self' || x === me))
-      : foes.filter((x) => (!entry.ways || entry.ways.has(x.id)) && (!x.down || (kind === 'attack' && scene.profile.ruthless)));
+      : foes.filter((x) => (!entry.ways || entry.ways.has(x.id)) && (does.down ? x.down && scene.profile.ruthless : !x.down || (kind === 'attack' && scene.profile.ruthless)));
     for (const x of consider) {
       // Some features only work on those it has hit, or done something else to, already.
       if (does.only && !does.only.includes(x.id)) continue;
@@ -126,7 +126,30 @@ export function usesOf(scene, extras = []) {
     }
     if (targets.length) uses.push({ entry, slot: slotOf(entry), targets, scene, reach: does.melee && does.reach ? does.reach : does.long || does.range || does.reach || 0 });
   }
+  uses.push(...withAttacks(scene, uses));
   return uses.filter((one) => one.entry.kind !== 'attack' || !uses.some((two) => two !== one && beats(two, one)));
+}
+
+/**
+ * An ability that is part of a Multiattack goes with the attacks that are left (P31): it is planned
+ * beside them, for what it does less what the attacks it takes the place of would do.
+ */
+function withAttacks({ me }, uses) {
+  const strikes = uses.filter(({ entry, slot }) => entry.kind === 'attack' && slot === 'main');
+  const left = me.attacksLeft || me.attacksPerAction;
+  const more = [];
+  for (const use of uses) {
+    const { action, cost, does } = use.entry;
+    if (!action?.multiattack) continue;
+    const { replaces = 0 } = action;
+    const lost = !replaces || (cost === 'free' && !me.attacksLeft) ? 0
+      : (Math.max(0, ...strikes.flatMap(({ targets }) => targets.map(({ by }) => by[1]))) / left) * replaces;
+    const targets = use.targets.map((target) => ({ ...target, by: target.by.map((value) => value - lost), extra: target.extra - lost }));
+    if (cost === 'free') use.targets = targets;
+    // Before the first attack it can also be all of the action.
+    else if (strikes.length && left > replaces) more.push({ ...use, slot: 'free', targets, entry: { ...use.entry, does: { ...does, attacking: true } } });
+  }
+  return more;
 }
 
 const beats = (one, two) =>
@@ -226,7 +249,7 @@ function aimFrom(scene, use, target, space, threatened) {
   if (feet > use.reach && !(target.x === scene.me)) return null;
   if (target.does.roll !== 'attack') return 0;
   const ally = scene.friends.some((y) => y !== scene.me && !y.down && y.space && distance(scene.grid, y.space, target.x.space) <= 5);
-  return modeOf(scene, target.x, feet, { melee: target.does.melee, normal: target.does.range ?? 0, threatened, ally, tooHeavy: target.does.tooHeavy, ability: target.does.ability, attack: target.does.attack });
+  return modeOf(scene, target.x, feet, { melee: target.does.melee, normal: target.does.range ?? 0, threatened, ally, tooHeavy: target.does.tooHeavy, ability: target.does.ability, attack: target.does.attack, favors: target.does.favors });
 }
 
 /**
@@ -245,6 +268,9 @@ function choicesFrom(scene, uses, space, closely) {
   const all = { main: [], bonus: [], free: [] };
   for (const use of uses) {
     if (use.entry.does.area) continue;
+    // Engulf and the like: only through someone it can get to from there.
+    const { far, parts } = use.entry.does;
+    if (far && !parts.every((part) => scene.foes.some(({ id, space: at }) => id === part.target && distance(scene.grid, space, at) <= far))) continue;
     const found = [];
     for (const target of use.targets) {
       const mode = aimFrom(scene, use, target, space, threatened);

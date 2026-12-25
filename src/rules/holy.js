@@ -83,14 +83,20 @@ export function holyWays(state, m, target) {
   if (m.removes?.includes('curse')) {
     const { conditions } = viewOf(state, target);
     const { character } = memberOf(state, target);
+    const lost = character === null ? memberOf(state, target) : state.characters[character].state;
     const ends = m.removes.filter((id) =>
       id === 'curse' ? isCursed(state, target)
+        : id === 'max_hp' ? lost.max_hp_lost > 0
+          : id === 'ability_score' ? Object.values(lost.ability_lost ?? {}).some((points) => points > 0)
         : id === 'exhaustion' ? character !== null && state.characters[character].state.exhaustion > 0
           : conditions.includes(id));
-    return ends.map((condition) => ({ name: catalog.conditions[condition]?.name ?? 'curse', change: { condition } }));
+    return ends.map((condition) => ({ name: catalog.conditions[condition]?.name ?? REDUCED[condition] ?? 'curse', change: { condition } }));
   }
   return null;
 }
+
+/** What else Greater Restoration gives back. */
+const REDUCED = { max_hp: 'Hit Point maximum', ability_score: 'ability score' };
 
 /** The cursed magic items that a creature is attuned to, by name: Remove Curse ends the Attunement. */
 function cursedItems(state, id) {

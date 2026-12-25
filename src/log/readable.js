@@ -12,6 +12,14 @@ const STATUS = {
   stable: 'is Stable',
   up: 'is conscious again',
 };
+const BODY = {
+  splits: () => 'splits in two',
+  head_dies: (left) => `loses a head (${left} left)`,
+  heads_grow: (now) => `grows new heads (${now} now)`,
+  loses_limb: () => 'loses a limb',
+  suffocates: (count) => `is suffocating, and now has ${count} Exhaustion level${count === 1 ? '' : 's'}`,
+  turns: () => 'turns into a monster',
+};
 const COVER = { half: 'Half Cover', three_quarters: 'Three-Quarters Cover' };
 const listing = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 
@@ -126,8 +134,13 @@ function teller(events) {
     'spell-stopped': (e) => `${name(e.who)}'s spell fails because of ${e.cause}`,
     'aims-at': (e) => `${e.cause} makes ${name(e.who)} aim at ${name(e.target)} instead`,
     away: (e) => (e.gone ? `${name(e.who)} is gone${e.forever ? ' for good' : ''} (${e.cause})` : `${name(e.who)} is back at ${e.at} (${e.cause})`),
-    'attack-wall': (e) => `${e.with} at the ${e.label}, ${test(e, ['other effects'])} against AC ${e.ac}, ${e.critical ? 'Critical Hit' : e.hit ? 'hits' : 'misses'}`,
-    'wall-damage': (e) => (e.left ? `(that section of the ${e.label} has ${e.left} HP left)` : `(that section of the ${e.label} breaks)`),
+    'attack-wall': (e) => `${e.with} at the ${e.label}${e.target ? ` on ${name(e.target)}` : ''}, ${test(e, ['other effects'])} against AC ${e.ac}, ${e.critical ? 'Critical Hit' : e.hit ? 'hits' : 'misses'}`,
+    body: (e) => {
+      // Each half of a pudding has a Hit Point maximum of its own.
+      if (e.max) Object.assign(creatures.get(e.who), { hp: e.hp, max: e.max });
+      return `${name(e.who)} ${BODY[e.what](e.count)}`;
+    },
+    'wall-damage': (e) => (e.target ? `(the ${e.label} on ${name(e.target)} ${e.left ? `has ${e.left} HP left` : 'is destroyed'})` : e.left ? `(that section of the ${e.label} has ${e.left} HP left)` : `(that section of the ${e.label} breaks)`),
     'zone-added': (e) => `${e.label} appears`,
     'zone-ended': () => 'an area ends',
     'unexplained-dice': (e) => `also rolled ${listing(e.dice)}, and the engine didn't say why`,

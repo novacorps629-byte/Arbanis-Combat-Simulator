@@ -156,6 +156,15 @@
         "no_reactions": {
           "type": "boolean"
         },
+        "no_actions": {
+          "type": "boolean"
+        },
+        "no_verbal": {
+          "type": "boolean"
+        },
+        "no_teleport": {
+          "type": "boolean"
+        },
         "curse": {
           "type": "boolean"
         }
@@ -321,6 +330,15 @@
             "type": "boolean"
           },
           "no_reactions": {
+            "type": "boolean"
+          },
+          "no_actions": {
+            "type": "boolean"
+          },
+          "no_verbal": {
+            "type": "boolean"
+          },
+          "no_teleport": {
             "type": "boolean"
           },
           "curse": {

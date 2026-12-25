@@ -51,12 +51,12 @@ import {
   feetApart,
   hasOwnAction,
   monsterDef,
-  statBlockOf,
   outOfFight,
+  reachesFar,
   speedOf,
   spellRangeFeet,
-  reachesFar,
   spellTargetRange,
+  statBlockOf,
 } from "./encounter";
 import { carriedPowers } from "./items";
 import { computePlaySheet, spellSlots } from "./play";
@@ -788,7 +788,7 @@ export function combatantOptions(
             dc: line.dc,
             ability: line.ability.toUpperCase(),
           }),
-          "action",
+          line.cost === "bonus_action" ? "bonus_action" : "action",
           targets,
           { uses: daily(line.name) },
         ),

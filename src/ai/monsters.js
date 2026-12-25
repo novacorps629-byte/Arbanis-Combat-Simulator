@@ -1,0 +1,109 @@
+// The tactics of what monsters do besides attacks, saves and spells (P31): when to break free, to
+// reel someone in, to vanish or to slip into the Ethereal Plane, and what a Rampage or a Swoop is
+// for. Leaps, charges and teleports are weighed as places to be in, with everyone else's (decide.js).
+
+import { distance } from '../core/grid.js';
+import { burden, dangerAt, harm, price, worth, worthOn } from './score.js';
+
+const NOTHING = { roll: 'none', damage: { dice: 0, flat: 0, types: [] } };
+const isLimited = ({ action }) => /\/Day/.test(action.ability);
+
+/** The best attack from a space on anyone who stands, or on one target; with only one of its attacks if named. */
+function strikeFrom(scene, space, { attack, only } = {}) {
+  let best = 0;
+  for (const s of scene.me.strikes) {
+    if (attack && s.name !== attack && !s.name.startsWith(`${attack} (`)) continue;
+    const does = { roll: 'attack', bonus: s.bonus, critical: 20, melee: s.melee, damage: { dice: s.damage, flat: 0, types: [] } };
+    for (const x of only ? [only] : scene.standing) {
+      if (distance(scene.grid, space, x.space) <= (s.melee ? s.reach : s.range)) best = Math.max(best, worthOn(scene, does, x));
+    }
+  }
+  return best;
+}
+
+/** The harm of being struck at on the way. */
+const provoked = (scene, { provokes = [] }) => harm(scene, provokes.reduce((sum, id) => sum + (scene.foes.find((x) => x.id === id)?.power ?? 5), 0));
+const spaceAt = ({ me }, { x, y, altitude = 0 }) => ({ position: { x, y }, size: me.size, altitude });
+
+/**
+ * @param {object} turn see martialSteps: `here` is the worth of its action from where it is, and
+ *   `moves` the places it can still walk to
+ */
+export function monsterSteps(scene, { options, here, acted, moves }) {
+  const { me, standing, friends, foes } = scene;
+  const steps = [];
+  const deed = (name) => options.filter(({ action, does }) => action.type === 'deed' && !does && name(action.ability, action));
+  const find = (id) => [...friends, ...foes].find((x) => x.id === id);
+  const add = (value, option, why, first = false) => steps.push({ value, option, why, first });
+  const threat = harm(scene, dangerAt(scene, me, me.space));
+
+  // Getting out of a web, a stomach's slime or a burning cloak, or helping a friend out of it. An attack
+  // on what holds them is only one of its attacks.
+  for (const option of options.filter(({ frees }) => frees)) {
+    const x = find(option.target);
+    if (!x || x.down) continue;
+    const { chance } = option.frees;
+    const tries = option.action.type === 'sever' ? me.attacksLeft || me.attacksPerAction : 1;
+    add(chance * tries * burden(scene, x, option.frees), option, x === me ? 'to get free' : `to free ${x.name}`);
+  }
+  // Nobody holds on to someone who has fallen while others fight.
+  for (const option of options.filter(({ action }) => action.type === 'let_go')) {
+    if (standing.length && find(option.target)?.down) add(0.2, option, 'to be free for the others', true);
+  }
+
+  // On the Ethereal Plane it goes to its prey first, and comes back beside it.
+  for (const option of deed((name) => name === 'Ethereal Jaunt')) {
+    if (me.ethereal) {
+      if (here > 0.05 || !moves.length) add(0.5, option, 'to strike', here > 0.05);
+    } else if (acted && standing.some(({ near }) => near <= 30)) add(0.6 * threat + 0.1, option, 'to be out of reach');
+  }
+  if (!standing.length || me.ethereal) return steps;
+
+  const nearest = Math.min(...standing.map(({ near }) => near));
+  // Hasten: Dash and Disengage together, and one more Slam.
+  for (const option of deed((name) => name.startsWith('Hasten'))) {
+    const far = nearest > me.speed + 5 && nearest <= 2 * me.speed + 5;
+    const reaches = nearest <= 2 * me.speed + 5;
+    if (!acted && reaches) add(strikeFrom(scene, standing.find(({ near }) => near === nearest).space) * (far ? 2 : 1) + 0.1, option, 'to strike once more', true);
+  }
+  // Reel: whoever it holds from afar comes within reach of its bite.
+  for (const option of deed((name) => name.startsWith('Reel'))) {
+    const held = option.target ? [find(option.target)] : standing.filter((x) => x.conditions.includes('grappled') && x.near > 5);
+    const gain = Math.max(0, ...held.filter((x) => x && !x.down && x.near > 5).map((x) => strikeFrom(scene, x.space, { only: x }) - (x.near <= 10 ? strikeFrom(scene, me.space, { only: x }) : 0)));
+    if (gain > 0) add(gain, option, 'to pull it within reach', !acted || me.attacksLeft > 0);
+  }
+  // Unseen until it attacks, or in a darkness that only it sees through.
+  if (!me.concentrating && !me.conditions.includes('invisible')) {
+    const unseen = worthOn(scene, { ...NOTHING, unseen: true }, me);
+    for (const option of deed((name) => name.startsWith('Vanish'))) add(!acted && here > 0.05 ? 0.35 * unseen : unseen, option, 'to be hard to strike');
+    for (const option of deed((name) => name.startsWith('Darkness Aura'))) {
+      if (nearest <= 30) add(1.2 * unseen + 0.4 * worth(me) * (nearest <= 10 ? 1 : 0.3) - price(scene, { limited: true }), option, 'to fight in the dark');
+    }
+  }
+  // Shadow Stealth, as with any other Hide for a Bonus Action.
+  for (const option of deed((name) => name === 'Shadow Stealth')) {
+    if (acted && nearest > 5) add(0.1 * worth(me) + 0.3 * threat, option, 'to be hard to find');
+  }
+
+  // Rampage: half its Speed and one more attack, from where it is or from where it can get to.
+  for (const option of deed((name) => name.startsWith('Rampage'))) {
+    const { attacks } = option;
+    const cost = isLimited(option) ? 0.5 * price(scene, { limited: true }) : 0;
+    if (!option.choose) {
+      add(strikeFrom(scene, me.space, { attack: attacks }) - cost + 0.01, option, 'to attack once more');
+      continue;
+    }
+    const ways = option.choose.to.ways.map((way) => ({ way, value: strikeFrom(scene, spaceAt(scene, way.at), { attack: attacks }) - provoked(scene, way) - way.feet * 0.002 }));
+    const top = ways.reduce((a, b) => (!a || b.value > a.value ? b : a), null);
+    if (top?.value > 0) add(top.value - cost, { ...option, action: { ...option.action, to: top.way.at } }, 'to attack someone else');
+  }
+  // Swoop: as high as it gets with whoever it holds, and then it lets go (page 181 for the fall).
+  for (const option of deed((name) => name.startsWith('Swoop'))) {
+    const held = standing.filter((x) => x.conditions.includes('grappled') && x.near <= 5);
+    const high = option.choose?.to.ways.reduce((a, b) => (!a || (b.at.altitude ?? 0) > (a.at.altitude ?? 0) ? b : a), null);
+    if (!held.length || !high?.at.altitude) continue;
+    const fall = { ...NOTHING, damage: { dice: 3.5 * Math.floor(high.at.altitude / 10), flat: 0, types: ['bludgeoning'] } };
+    if (acted) add(Math.max(...held.map((x) => worthOn(scene, fall, x))), { ...option, action: { ...option.action, to: high.at } }, 'to drop it from high up');
+  }
+  return steps;
+}

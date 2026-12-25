@@ -12,6 +12,7 @@ import { attackChoices, brewsToThrow, recoverable } from './more-options.js';
 import { formOf } from './shapes.js';
 import { wieldEffect, wieldsOf } from './arcane-options.js';
 import { highest, tricksFor } from './metamagic.js';
+import { abilityEffect, hitEffect, isCase } from './monster-effects.js';
 import { isSentAway } from './senses.js';
 
 /** The average of dice text such as "2d6+3": the dice alone, and what is added to them. */
@@ -26,25 +27,36 @@ function average(text) {
  */
 export const describesItself = (m) => Boolean(m?.force || m?.imbues || m?.heats_metal || m?.tends_plants || m?.zone?.moves_along || m?.zone?.plants || m?.zone?.bars_except || m?.summon
   || m?.zone?.seizes || m?.zone?.bites || m?.zone?.boosts || m?.zone?.passage || m?.modifiers?.some(({ enclosed }) => enclosed));
-const NOTHING = { dice: 0, flat: 0, types: [] };
+export const NOTHING = { dice: 0, flat: 0, types: [] };
 
 /** One hit in this many shows a 20 on the d20, when two in three attacks hit. */
 const HITS_FOR_A_20 = 13;
 
 /**
  * Parts of damage together. A part that only counts sometimes is given on its own: with Advantage,
- * on someone cursed, or against certain kinds of creatures (`versus`, a Dragon Slayer's).
+ * on someone cursed, or against certain kinds of creatures (`versus`, a Dragon Slayer's). `cases` has
+ * what a stat block's attack does more, or less, on someone Grappled, after a charge and so on.
  */
 function damageOf(parts = [], thrown = false) {
   const total = { ...NOTHING, types: [] };
   let withAdvantage = 0;
   let onCursed = 0;
   const against = [];
+  const cases = {};
   for (const { dice, bonus = 0, type, when, versus = [], not_versus: spares = [], thrown: onlyThrown } of parts ?? []) {
     if (onlyThrown && !thrown) continue;
     const { dice: rolled, flat } = average(dice);
     if (versus.length || spares.length) {
       against.push({ versus, spares, damage: (rolled + flat + bonus) / (when === 'twenty' ? HITS_FOR_A_20 : 1) });
+      continue;
+    }
+    if (when?.startsWith('unless_')) {
+      // The usual damage, which the other part takes the place of.
+      const name = when.slice(7);
+      if (name === 'advantage') withAdvantage -= rolled + flat + bonus;
+      else cases[name] = (cases[name] ?? 0) - rolled - flat - bonus;
+    } else if (isCase(when)) {
+      cases[when] = (cases[when] ?? 0) + rolled + flat + bonus;
       continue;
     }
     if (when === 'twenty') total.flat += (rolled + flat + bonus) / HITS_FOR_A_20;
@@ -56,7 +68,7 @@ function damageOf(parts = [], thrown = false) {
     }
     if (type && !total.types.includes(type)) total.types.push(type);
   }
-  return { ...total, ...(withAdvantage ? { withAdvantage } : {}), ...(onCursed ? { onCursed } : {}), ...(against.length ? { against } : {}) };
+  return { ...total, ...(withAdvantage ? { withAdvantage } : {}), ...(onCursed ? { onCursed } : {}), ...(against.length ? { against } : {}), ...(Object.keys(cases).length ? { cases } : {}) };
 }
 
 const sheetOf = (state, id) => {
@@ -80,7 +92,11 @@ const sheetOf = (state, id) => {
 export function effectOf(state, action) {
   const who = action.id;
   const me = memberOf(state, who);
-  if (action.type === 'attack') return attackEffect(viewOf(readyHands(state, action), who), action, () => martialChoices(state, me, action));
+  if (action.type === 'attack') {
+    const does = attackEffect(viewOf(readyHands(state, action), who), action, () => martialChoices(state, me, action));
+    const attack = does && blockOf(state, me)?.actions.find(({ name, attack: strikes }) => strikes && name === action.attack)?.attack;
+    return attack ? { ...does, ...hitEffect({ ...attack, name: action.attack }) } : does;
+  }
   if (action.power !== undefined) return powerEffect(state, me, action);
   if (action.type === 'cast') return spellEffect(state, me, action);
   if (action.type === 'wield') return wieldEffect(state, me, action);
@@ -94,12 +110,7 @@ export function effectOf(state, action) {
   if (action.type === 'save_action') {
     const line = viewOf(state, who).save_actions.find(({ name }) => name === action.ability);
     if (!line) return null;
-    return {
-      roll: 'save', ability: line.ability, dc: line.dc, half: line.on_success === 'half', damage: damageOf(line.damage_parts),
-      conditions: line.conditions.map((condition) => ({ condition })),
-      range: line.range ?? line.area?.size ?? 5, limited: Boolean(line.recharge),
-      ...(line.area ? { area: line.area } : {}),
-    };
+    return abilityEffect(state, me, line, damageOf);
   }
   return null;
 }

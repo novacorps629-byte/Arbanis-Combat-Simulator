@@ -424,6 +424,23 @@ The 93 monster traits and movement rules of P30 now work from structured fields 
 
 `src/rules/traits.ts` is new; `depthOf` and `traitWith` are exported in `src/index.ts` (and `tests/__snapshots__/api.test.ts.snap`). The rest is in `src/services/encounter.ts`, `src/rules` (`grid.ts`, `areas.ts`, `casting.ts`, `combatant.ts`, `sheet.ts`), `src/models`, `src/messages/en.ts`, with `schemas/` regenerated. The tests are in `test/rules/monster-traits.rules.js` and `test/ai/monster-traits.rules.js`, outside the engine.
 
+### Monsters' special attacks and Reactions (P31, 2026-12-25)
+
+A stat block's own text now works from structured fields, on `attack`, `save`, traits and reactions in `src/models/content.ts`. The data is in `content/srd/patches.json`, outside the engine.
+
+- **What a hit or a failed save leaves.** `on_hit`, `effects` and `always` are lists of effects: conditions with an end (`until`, `ends_on`, `repeats`, `second`), an escape DC, damage each turn, an action that ends it (`undo`), something that can be destroyed (`object`), marks, modifiers, curses (`becomes`), drained maximums (`drains`), weakened scores and corrosion. `targets` says whom a save can be used on. `src/services/monster-effects.ts` is new and carries them out.
+- **Being inside or on another creature.** `place` is `inside`, `engulfed`, `attached` or `possessing`. Whoever is there moves along, has the right cover, and comes out when the monster dies. A creature inside gives its swallower no cover, and can't be attacked by it. `suffocates` gives Exhaustion each turn (p. 189).
+- **Deeds without a roll.** The action `deed` does a `deed` of the data: teleport, move, Hasten, Reel, Vanish, Ethereal Jaunt, War Cry, Darkness Aura, Swallow. The caller makes the moves itself. `sweeps` moves through others and makes them save (Engulf, Trampling Charge, Deadly Leap).
+- **More new actions.** `undo`, `sever` and `let_go` end what holds a creature. `save_action` takes `multiattack` and `replaces`, for an ability that is part of a Multiattack.
+- **Reactions.** `reacts` in the data: Split, Whirlwind of Sand, Riposte, Protection, Deflect Missile, Burst of Ingenuity, Unnerving Gaze, Pursuit, Reflexive Antennae and Ink Cloud.
+- **Bodies.** The Hydra's `heads`, the Troll's `limbs`, and creatures that join the fight in the middle of it (`joins`), which act right after the one they come from.
+- **Auras at a turn's start or end** (`trigger`), and `underwater` for what only works in the water.
+- **Changed for this.** Domination and Dominate Mind share one way to change sides, a saving throw can cost a Bonus Action, and effects with a `place` end when their source is down (`lifetimes.ts`).
+- **After Antigravity's review.** The save of an attack's hit goes through `guarded()`, so that Holy Ward counts, and `give` leaves out what Protection from Evil and Good prevents, now possession too. `guardOf` answers spell attacks. A reaction with a Recharge has to recharge. `mends` gives Hit Points back without a spell, which leaves an infernal wound open. `stays` leaves a zone with the ability's own save (Create Whirlwind). `large_fills`, `others_hurt` and the targets' `holds` and `metal` are new in the data. A possessed creature is on the ghost's side.
+- **Two settings.** `split_maximum` and `suffocating`.
+
+`src/messages/en.ts`, `schemas/`, `src/rules` (`combatant.ts`, `damage.ts`, `rng.ts`, `sheet.ts`) and `src/services` (`encounter.ts`, `options.ts`, `play.ts`) changed with it. The tests are `test/rules/monster-hits`, `monster-specials`, `monster-marks`, `monster-bodies`, `monster-reactions`, `monster-corrections` and `monster-water.rules.js`, and `test/ai/monster-specials.rules.js`, outside the engine.
+
 ## Problems found in the engine, not fixed
 
 - Darkness can't be cast on an object that is then carried around, only on a place.
@@ -437,9 +454,9 @@ The 93 monster traits and movement rules of P30 now work from structured fields 
 - With the action of Action Surge, a spell that is already going on can still be used again with a Magic action (Levitate on another creature, Telekinesis, Call Lightning).
 - Arrows and other ammunition aren't counted down. The engine doesn't enforce the Loading rule or changing weapons between attacks. Our `src/rules/hands.js` does, for characters.
 - A few spells in stat blocks are only text, because the importer doesn't read "casts the _..._ spell" and some other wordings. The Cultist Fanatic's Spiritual Weapon is corrected in `content/srd/patches.json`. Still to do, none of them in stage 1: Cloaker, Cloud Giant (Misty Step), Dust Mephit, Ghost, Pit Fiend, Stone Golem, Succubus, Unicorn and the hags' Coven Magic.
-- The number of attacks in a Multiattack is wrong for a few creatures, none of them in stage 1. It adds up alternatives for the Barbed Devil, Clay Golem and Medusa, which is corrected in `content/srd/patches.json`. The Clay Golem has 2, because its Hasten is only text: when Hasten works, it needs 3 in the turns it uses it. It is missing for five more. The Oni and Vampire have theirs, 2, in the same file. The Dryad, Hydra and Mummy Lord are left to P29. For the Dryad and Mummy Lord that makes no difference, but the Hydra makes one attack instead of one for each head.
-- The Storm Giant's Lightning Storm had no area, and the Giant Ape's Boulder Toss no range. Both are corrected in `content/srd/patches.json`. Two saves still have no area, because they last and an area alone wouldn't make them work: the Djinni's Create Whirlwind and the Pit Fiend's Fear Aura.
-- What a Multiattack does besides attacks is only text: "uses Constrict", or "can replace one attack with a use of Spellcasting". The creature can do it as its whole action instead. That is so for 57 of the 177 SRD stat blocks with a Multiattack.
+- The number of attacks in a Multiattack is wrong for a few creatures, none of them in stage 1. It adds up alternatives for the Barbed Devil, Clay Golem and Medusa, which is corrected in `content/srd/patches.json`. The Clay Golem has 2, and 3 in the turns it uses Hasten. It is missing for five more. The Oni and Vampire have theirs, 2, in the same file. The Dryad, Hydra and Mummy Lord are left to P29. For the Dryad and Mummy Lord that makes no difference, but the Hydra makes one attack instead of one for each head.
+- The Storm Giant's Lightning Storm had no area, and the Giant Ape's Boulder Toss no range. Both are corrected in `content/srd/patches.json`.
+- A Multiattack that can replace an attack with a use of Spellcasting still can't: that waits for P32. What else a Multiattack does besides attacks works since P31.
 - A dead character still makes the save at the end of its last turn against an effect such as Hold Person. It changes nothing.
 
 - A thin wall gives no cover to someone right behind it: two creatures on either side of one have no cover from each other, and further back it can count as Half. Our own grid gets this right, so it only matters without a `grid`.

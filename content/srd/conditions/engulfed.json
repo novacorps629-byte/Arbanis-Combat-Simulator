@@ -1,0 +1,7 @@
+{
+  "id": "engulfed",
+  "name": "engulfed",
+  "source": "srd-5.2.1",
+  "description": "It is inside a Gelatinous Cube, goes where the cube goes, and can't cast spells with a Verbal component.",
+  "no_verbal": true
+}

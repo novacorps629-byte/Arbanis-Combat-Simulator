@@ -8,7 +8,14 @@
  */
 
 import { z } from "zod";
-import { ABILITIES, DAMAGE_TYPES, ModifierSchema, SKILLS, SpellAreaSchema } from "./content";
+import {
+  ABILITIES,
+  DAMAGE_TYPES,
+  ModifierSchema,
+  MonsterEffectSchema,
+  SKILLS,
+  SpellAreaSchema,
+} from "./content";
 import { MessageSchema } from "./messages";
 import { ItemInstanceSchema, PlayActionSchema } from "./state";
 import { DocumentVersionSchema } from "./version";
@@ -205,6 +212,42 @@ export const EncounterCombatantSchema = z.object({
   hits: z.array(z.string()).default([]),
   /** It has made an attack roll on this turn of its own (Evil Eye; our addition). */
   attacked: z.boolean().optional(),
+  // Our additions, for the monsters' special abilities (P31).
+  /** A monster's own Hit Point maximum (half a pudding), size, and what is drained of the maximum. */
+  max_hp: z.int().min(1).optional(),
+  size: z.string().optional(),
+  max_hp_lost: z.int().min(0).optional(),
+  /** A monster's ability scores that went down. */
+  ability_lost: z.partialRecord(z.enum(ABILITIES), z.int().min(0)).optional(),
+  /** Living heads, those that died since its last turn, and whether they can't grow back now. */
+  heads: z.object({ alive: z.int(), died: z.int(), stopped: z.boolean() }).optional(),
+  /** Reactions it took for Opportunity Attacks with its other heads since its last turn. */
+  head_reactions: z.int().min(0).optional(),
+  limbs_lost: z.int().min(0).optional(),
+  /** Exhaustion levels from suffocating, which go as soon as it can breathe. */
+  suffocated: z.int().min(1).optional(),
+  /** Damage it took this turn: all of it, by type, and by who dealt it. */
+  taken: z
+    .object({
+      total: z.int(),
+      types: z.record(z.string(), z.int()),
+      by: z.record(z.string(), z.int()),
+    })
+    .optional(),
+  /** Attacks more with its Multiattack this turn (Hasten: a third Slam). */
+  hastened: z.int().optional(),
+  /** Feet it can leap once this turn for 10 feet of movement (Leap). */
+  leaps: z.int().optional(),
+  /** The squares it moved over since it last did something else (a charge). */
+  run: z.array(z.object({ x: z.int(), y: z.int() })).optional(),
+  /** It just damaged a creature that was Bloodied already (Rampage). */
+  bloodlust: z.boolean().optional(),
+  /** Its body is someone else's now: out of the fight, though not dead. */
+  turned: z.boolean().optional(),
+  /** On the Ethereal Plane: out of everyone's reach there, and they out of its. */
+  ethereal: z.boolean().optional(),
+  /** What its reaction still has to do: move somewhere (Whirlwind of Sand), by the ability's name. */
+  owed: z.string().optional(),
   // Our additions, for the martial classes (P21).
   /** Creatures it hit this turn with an Unarmed Strike or a Monk weapon (Stunning Strike). */
   monk_hits: z.array(z.object({ on: z.string(), unarmed: z.boolean() })).optional(),
@@ -337,7 +380,16 @@ export const EncounterEffectSchema = z.object({
   /** The only skill the `escape` check can use (Black Tentacles: Athletics); `null`: either. */
   escape_skill: z.enum(["athletics", "acrobatics"]).nullable().default(null),
   /** It also ends when the target takes damage, or when its source is Incapacitated. */
-  ends_on: z.array(z.enum(["damage", "source_incapacitated", "acting", "spell"])).default([]),
+  ends_on: z
+    .array(
+      z.enum([
+        ...(["damage", "source_incapacitated", "acting", "spell"] as const),
+        // Our additions (P31): Hit Points restored by magic, its source down, and at the end of a
+        // turn without a line to its source.
+        ...(["healing", "source_down", "target_down", "out_of_sight"] as const),
+      ]),
+    )
+    .default([]),
   /** The target repeats this save at the end of each of its turns, ending it on a success. */
   repeat_save: z
     .object({
@@ -347,6 +399,8 @@ export const EncounterEffectSchema = z.object({
       starts: z.object({ dice: z.string(), type: z.string() }).optional(),
       /** The end of this turn comes too soon for the save to end it (a curse; our addition). */
       too_soon: z.boolean().optional(),
+      /** Only when it takes damage, not at the end of its turns (our addition). */
+      on_damage_only: z.boolean().optional(),
       /** Heightened Spell: Disadvantage on it (P24). */
       heightened: z.boolean().optional(),
     })
@@ -370,6 +424,41 @@ export const EncounterEffectSchema = z.object({
   level: z.int().optional(),
   /** It is held in the air meanwhile (Telekinesis). */
   suspended: z.boolean().optional(),
+  // Our additions, for what a monster's ability does (P31, `MonsterEffectSchema`).
+  /** It ends together with this effect, which has the rest. */
+  tied_to: z.string().optional(),
+  /** Hurt, the target repeats the save without Advantage (Dominate Mind). */
+  repeat_plain: z.boolean().optional(),
+  /** Damage by its source gives no such save (Luring Song). */
+  repeat_spares: z.boolean().optional(),
+  /** What a second failure gives instead. */
+  second: MonsterEffectSchema.shape.second,
+  /** Damage at the start or end of `of`'s turns; `loses`: Hit Points are lost instead. */
+  harm: z
+    .object({
+      damage: z.array(z.object({ dice: z.string().nullable(), bonus: z.int(), type: z.string() })),
+      at: z.enum(["start", "end"]),
+      of: z.string(),
+      loses: z.boolean().optional(),
+      /** Turns that go by first (the frog's Swallow: the end of its next turn). */
+      skip: z.boolean().optional(),
+    })
+    .optional(),
+  undo: MonsterEffectSchema.shape.undo,
+  object: MonsterEffectSchema.shape.object,
+  place: MonsterEffectSchema.shape.place,
+  spits: MonsterEffectSchema.shape.spits,
+  shares_damage: z.boolean().optional(),
+  /** Its target fights for the source's side meanwhile, as with `dominates` (Dominate Mind). */
+  controls: z.boolean().optional(),
+  /** At 0 Hit Points the target becomes this monster (a werewolf's curse). */
+  becomes: z.string().optional(),
+  /** Its hold is let go of after this many times its damage came (the frog lets out its meal). */
+  lets_out: z.boolean().optional(),
+  suffocates: z.boolean().optional(),
+  lures: z.boolean().optional(),
+  /** Changed rolls or a mark of the same name go when it ends. */
+  with_marks: z.boolean().optional(),
   // P22. `tally`: its repeated saves so far, and the save that anything else needs to end it
   // (Contagion). `dazes`: moving, an action or a Bonus Action on its turns, only one of them
   // (Abjure Foes).
@@ -521,6 +610,10 @@ export const SpellMarkSchema = z.object({
     "conceals",
     // Our addition: Quivering Palm's vibrations in `on`, until `by` ends them.
     "vibrations",
+    // Our addition: `on` is immune to `by`'s ability `label` for 24 hours (P31).
+    "immune",
+    // Our addition: one of `by`'s tentacles is gone until its next turn (P31).
+    "severed",
   ]),
   /** What a `kept` spell needs to do the same again. */
   kept: z
@@ -533,6 +626,8 @@ export const SpellMarkSchema = z.object({
     })
     .optional(),
   word: z.string().optional(),
+  /** `no_healing` only while `on` is out of the water (Mucus Cloud; P31). */
+  dries: z.boolean().optional(),
   /** Whom a confused creature attacks (P24). */
   target: z.string().optional(),
   /** The spell's name: `Guiding Bolt`. */
@@ -602,6 +697,8 @@ export const ZoneSchema = z.object({
   optional: z.boolean().default(false),
   /** An Emanation from `point` (not its caster): its space, in squares. */
   space: z.int().min(1).default(1),
+  /** The save and effects are those of this ability of the monster `by` (Create Whirlwind; P31). */
+  ability: z.string().optional(),
   /** Its squares are obscured: the caller's `grid` must know (Fog Cloud). */
   obscures: z.enum(["light", "heavy", "darkness"]).optional(),
   /**
@@ -641,7 +738,9 @@ export const ZoneSchema = z.object({
    * The trees and vines of Nature's Sanctuary (our addition): Half Cover in it for its caster's
    * side, and this Resistance for the caster's allies. `moves`: feet, for a Bonus Action.
    */
-  shelters: z.object({ resistance: z.string().nullable(), moves: z.int(), range: z.int() }).optional(),
+  shelters: z
+    .object({ resistance: z.string().nullable(), moves: z.int(), range: z.int() })
+    .optional(),
   // For the Wizard's and the Sorcerer's spells of levels 3 to 5 (P24), as in the spell's `zone`.
   hinders_foes: z.boolean().optional(),
   boosts: z.object({ dice: z.string(), types: z.array(z.enum(DAMAGE_TYPES)) }).optional(),
@@ -758,6 +857,9 @@ export const PendingSchema = z.object({
     // Our addition: cast Counterspell on the spell a creature is casting.
     "counterspell",
     "returns",
+    // Our addition: what a monster does instead of its attack's damage (Smother).
+    "instead",
+    "monster_reaction",
     "new_target",
     // Our addition: cast Feather Fall as someone falls.
     "feather_fall",
@@ -947,6 +1049,16 @@ export const EncounterSettingsSchema = z
      * or its `own` speed, while the others get no more than a Dash with its Speed gives.
      */
     dash: z.enum(["any", "own"]).optional(),
+    /**
+     * The Hit Point maximum of each half when a pudding splits: the `half` it has then (the
+     * default), or the stat block's `whole` maximum (P31, our addition).
+     */
+    split_maximum: z.enum(["half", "whole"]).optional(),
+    /**
+     * Whether whoever "is suffocating" gains Exhaustion from its next turn on (`at_once`, the
+     * default), or first holds its breath, which outlasts any fight (P31, our addition).
+     */
+    suffocating: z.enum(["at_once", "holds_breath"]).optional(),
     // Our additions, for monsters' traits (P30). The first of each is used when it's left out.
     /** The Half-Dragon's Draconic Origin ("GM's choice"); left out, what its data says. */
     origin: z.enum(["acid", "cold", "fire", "lightning", "poison"]).optional(),
@@ -1322,7 +1434,12 @@ const SaveActionSchema = z.object({
   force,
   id: z.string(),
   ability: z.string(),
+  /** Part of its Multiattack, in the place of `replaces` of its attacks (P31, our addition). */
+  multiattack: z.boolean().optional(),
+  replaces: z.int().min(0).optional(),
   targets: z.array(z.string()).optional(),
+  /** Where the monster goes first, when its ability moves it (Engulf; P31). */
+  path: z.array(z.object({ x: n, y: n, altitude: n.min(0).optional() })).optional(),
   /** An area spell or effect: its point (Sphere, Cube) or the square it's aimed toward (Cone,
    * Line); its targets are the positioned creatures in it. */
   area: z
@@ -1616,6 +1733,41 @@ export const EncounterActionSchema = z
     }),
     /** An action that shakes a creature within 5 feet out of a spell (Sleep; our addition). */
     z.object({ type: z.literal("wake"), force, id: z.string(), target: z.string() }),
+    /**
+     * An action that ends what a monster's ability left on it or on a creature within 5 feet (an
+     * infernal wound, burning, a stirge), with a check when the ability asks for one (P31; ours).
+     */
+    z.object({
+      type: z.literal("undo"),
+      force,
+      id: z.string(),
+      target: z.string().optional(),
+      effect: z.string(),
+    }),
+    /** An attack on what holds a creature (a web, a tentacle): one of its attacks (P31; ours). */
+    z.object({
+      type: z.literal("sever"),
+      force,
+      id: z.string(),
+      effect: z.string(),
+      attack: z.string(),
+    }),
+    /** Lets go of a creature it holds, or detaches itself for 5 feet of movement (P31; ours). */
+    z.object({ type: z.literal("let_go"), force, id: z.string(), effect: z.string() }),
+    /**
+     * What a monster does without an attack roll or a save (`deed`; P31, ours): by the ability's
+     * name, and where to, or whom.
+     */
+    z.object({
+      type: z.literal("deed"),
+      force,
+      id: z.string(),
+      ability: z.string(),
+      to: z.object({ x: n, y: n, altitude: n.min(0).optional() }).optional(),
+      target: z.string().optional(),
+      /** Part of its Multiattack: it takes no action of its own. */
+      multiattack: z.boolean().optional(),
+    }),
     /**
      * Use a carried item on itself or a creature within 5 feet (our addition): a potion or a
      * Goodberry as a Bonus Action, a Healer's Kit with the Utilize action.

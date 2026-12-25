@@ -18,21 +18,10 @@ import * as engine from '../../engine/dist/index.js';
 import { squareName } from '../core/grid.js';
 import { around, context, engineCheck, isDown, memberOf, viewOf } from '../rules/fight.js';
 import { feetBetween, moveOptions, spaceOf, startMove } from '../rules/movement.js';
+import { onTheWay } from '../rules/monster-options.js';
 import { addAfter, addReaction, addTask, ask, noteOnMoment, wouldAsk } from '../rules/moments.js';
 
 const canGo = (state, me) => Boolean(me?.position) && !isDown(state, me) && !viewOf(state, me.id).conditions.includes('incapacitated');
-
-/** Whether a place lies on the straight way from one creature to another, no further than it. */
-function onTheWay(state, who, target, at) {
-  const [me, them] = [spaceOf(state, who), spaceOf(state, target)];
-  const middle = ({ position, size }) => ({ x: position.x + size / 2, y: position.y + size / 2 });
-  const [a, b, c] = [middle(me), middle(them), middle({ ...me, position: at })];
-  const long = Math.hypot(b.x - a.x, b.y - a.y);
-  if (!long) return false;
-  const along = ((c.x - a.x) * (b.x - a.x) + (c.y - a.y) * (b.y - a.y)) / long;
-  const aside = Math.abs((c.x - a.x) * (b.y - a.y) - (c.y - a.y) * (b.x - a.x)) / long;
-  return along > 0 && along <= long && aside <= 0.71;
-}
 
 function places(state, { who, from, why, target, moved }) {
   const me = memberOf(state, who);

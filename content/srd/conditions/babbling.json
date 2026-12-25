@@ -1,0 +1,8 @@
+{
+  "id": "babbling",
+  "name": "lost to the gibbering",
+  "source": "srd-5.2.1",
+  "description": "It takes no action or Bonus Action and doesn't move of its own will this turn.",
+  "no_actions": true,
+  "speed_zero": true
+}

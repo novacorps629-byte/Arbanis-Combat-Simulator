@@ -557,6 +557,18 @@ export const ZoneSchema = z.object({
   space: z.int().min(1).default(1),
   /** Its squares are obscured: the caller's `grid` must know (Fog Cloud). */
   obscures: z.enum(["light", "heavy", "darkness"]).optional(),
+  /**
+   * Light it sheds: `"dim"` fills its squares with Dim Light (Moonbeam), or feet of Bright and
+   * Dim Light from its middle (Daylight).
+   */
+  light: z
+    .union([
+      z.enum(["dim"]),
+      z.object({ bright: z.int(), dim: z.int(), sunlight: z.boolean().optional() }),
+    ])
+    .optional(),
+  /** It appeared this turn, so its caster can't move it yet (Moonbeam). */
+  fresh: z.boolean().optional(),
   /** Its squares are Difficult Terrain (Web, Spike Growth). */
   difficult: z.boolean().default(false),
   /** A wall spell's squares (instead of its area), or the grid-line segments it stands on. */
@@ -645,7 +657,6 @@ export const ZoneSchema = z.object({
   solid: z.boolean().optional(),
   bursts: z.int().optional(),
   keeps_out: z.object({ types: z.array(z.string()), inside: z.boolean() }).optional(),
-  light: z.object({ bright: z.int(), dim: z.int(), sunlight: z.boolean().optional() }).optional(),
   cleared: z.array(z.string()).optional(),
   water: z.enum(["flood", "whirlpool"]).optional(),
   ends: EffectEndSchema.nullable().default(null),

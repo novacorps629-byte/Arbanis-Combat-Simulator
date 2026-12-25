@@ -1305,6 +1305,8 @@ function run(
     if (t.character === null || e.round === 0 || !hasReaction(t)) return null;
     // "On a turn, you can expend only one spell slot to cast a spell."
     if (t.cast_this_turn.slot || slotting.has(t.id)) return null;
+    // Raging, for example, or in armor it isn't trained for.
+    if (encounterCombatant(e, t.id, ctx).no_spells) return null;
     const ref = characterRef(ctx, t);
     const sheet = computePlaySheet(ref.build, ref.state, ctx.catalog);
     const spell = sheet.spells
@@ -3534,7 +3536,10 @@ function run(
       x.cast_this_turn = { slot: false, leveled: false, quickened: false };
     }
     // "Only once per turn": every creature's turn is a new one.
-    for (const z of e.zones) z.saved = [];
+    for (const z of e.zones) {
+      z.saved = [];
+      delete z.fresh;
+    }
     // Toggles that last until the start of your next turn (Reckless Attack) end; those with a
     // duration (Rage's 10 minutes) count it down.
     if (c.character !== null) {
@@ -6525,6 +6530,11 @@ function run(
         ...(options.word === "clear" ? { clears: true } : {}),
         difficult: options.word === "thicken" || (zone?.difficult ?? false) || (wallSpec?.difficult ?? false),
         ...(zone?.obscures ? { obscures: zone.obscures } : {}),
+        ...(zone?.light
+          ? { light: typeof zone.light === "string" ? zone.light : { ...zone.light } }
+          : {}),
+        // Moonbeam moves on "later turns" (p. 151). A Flaming Sphere can roll at once (p. 132).
+        ...(zone?.moves && !zone.ram ? { fresh: true } : {}),
         ...(wallSpec?.opaque || zone?.image ? { opaque: true } : {}),
         ...(zone?.image ? { image: { dc: spellDc(c, spell) } } : {}),
         ...(zone?.gas ? { gas: true } : {}),
@@ -6611,7 +6621,7 @@ function run(
     picked: { choice?: string; creature_types?: readonly string[]; point?: GridPoint },
   ): Partial<Zone> => {
     if (!zone) return {};
-    const { aura, flat_damage: flat, keeps_out: types, light, bursts } = zone;
+    const { aura, flat_damage: flat, keeps_out: types, bursts } = zone;
     const kept = types?.filter((x) => picked.creature_types?.includes(x));
     // Control Water (p. 119): the whirlpool is "up to 50 feet wide at the top"; the flood only
     // raises the water, which the caller's map must know.
@@ -6631,7 +6641,6 @@ function run(
       ...(zone.solid ? { solid: true } : {}),
       ...(bursts ? { bursts } : {}),
       ...(kept ? { keeps_out: { types: kept, inside: picked.choice === "inside" } } : {}),
-      ...(light ? { light: { ...light } } : {}),
       ...(zone.water && (picked.choice === "flood" || picked.choice === "whirlpool")
         ? { water: picked.choice }
         : {}),
@@ -7770,7 +7779,11 @@ function run(
       fail(message("refusal.shares_too_much", { feature: f.name, most }));
     }
     for (const [x, amount] of list) {
-      const { hp, max_hp } = encounterCombatant(e, x.id, ctx);
+      const view = encounterCombatant(e, x.id, ctx);
+      // Whoever is chosen "to receive the effects of" something is a target (p. 190), and Total
+      // Cover "can't be targeted directly" (p. 179).
+      withCover(view, coverFor(c, x, undefined, { relevant: false }));
+      const { hp, max_hp } = view;
       if (hp + amount > Math.floor(max_hp / 2)) {
         fail(message("refusal.shares_past_half", { feature: f.name, name: x.name }));
       }
@@ -10161,6 +10174,8 @@ function run(
         const along = way?.moves_along;
         const feet = along ?? way?.moves;
         if (!feet || z.by !== c.id) fail(message("refusal.cant_move_zone", { label: z.label }));
+        // "you can take a Magic action on later turns to move the Cylinder" (p. 151).
+        if (z.fresh) fail(message("refusal.zone_moves_later", { label: z.label }));
         const [from, to] = [z.point as GridPoint, action.point];
         const far = 5 * Math.ceil(Math.max(Math.abs(from.x - to.x), Math.abs(from.y - to.y)));
         if (far > (feet as number)) {

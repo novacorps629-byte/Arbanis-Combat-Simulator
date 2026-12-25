@@ -2093,6 +2093,20 @@ export const SpellMechanicsSchema = z
          * own map has no sight, so only a caller's `grid` can act on it.
          */
         obscures: z.enum(["light", "heavy", "darkness"]).optional(),
+        /**
+         * Light it sheds: `"dim"` fills its area with Dim Light (Moonbeam), or feet of Bright and
+         * Dim Light from its middle (Daylight).
+         */
+        light: z
+          .union([
+            z.enum(["dim"]),
+            z.strictObject({
+              bright: z.int().min(0),
+              dim: z.int().min(0),
+              sunlight: z.boolean().optional(),
+            }),
+          ])
+          .optional(),
         /** Other creatures' Speed is halved in it (Spirit Guardians). */
         speed_halved: z.boolean().default(false),
         /** Its caster can take a Magic action to move it this many feet (Moonbeam; our addition). */
@@ -2128,14 +2142,6 @@ export const SpellMechanicsSchema = z
          * and it guards whoever is on the other side from them (Magic Circle).
          */
         keeps_out: z.array(z.string()).optional(),
-        /** Light it sheds, in feet from its middle. */
-        light: z
-          .strictObject({
-            bright: z.int().min(0),
-            dim: z.int().min(0),
-            sunlight: z.boolean().optional(),
-          })
-          .optional(),
         /** It ends magical Darkness of up to this level that it overlaps (Daylight). */
         ends_darkness: z.int().min(0).optional(),
         /** What it does to the water in it, on a map with water (Control Water). */

@@ -53,12 +53,12 @@ function ownPower(x) {
 }
 
 const grids = new WeakMap();
-/** The map as it is now, made once for each fight and change of doors or clouds. */
-function gridOf({ map, doors, clouds, lights, flooded, settings }) {
+/** The map as it is now, made once for each fight and change of doors, clouds or light. */
+function gridOf({ map, doors, clouds, lights, flooded, glows, settings }) {
   const known = grids.get(clouds);
-  if (known?.map === map && known.doors === doors && known.lights === lights && known.flooded === flooded && known.settings === settings) return known.grid;
-  const grid = createGrid(map, { doors, clouds, lights, flooded, settings });
-  grids.set(clouds, { map, doors, lights, flooded, settings, grid });
+  if (known?.map === map && known.doors === doors && known.lights === lights && known.flooded === flooded && known.glows === glows && known.settings === settings) return known.grid;
+  const grid = createGrid(map, { doors, clouds, lights, flooded, glows, settings });
+  grids.set(clouds, { map, doors, lights, flooded, glows, settings, grid });
   return grid;
 }
 

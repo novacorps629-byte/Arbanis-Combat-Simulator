@@ -104,7 +104,7 @@ export function cursesOn(state, id) {
 // --- where an area goes -----------------------------------------------------------------------------------
 
 /** The spells whose options say themselves what they do, so that effects.js leaves them out. */
-export const isPlaced = (m) => Boolean(m.picks || m.clears_fog || m.zone?.flat_damage || m.zone?.aura?.modifier?.revives || m.zone?.light || m.zone?.water || m.zone?.bursts || m.zone?.keeps_out);
+export const isPlaced = (m) => Boolean(m.picks || m.clears_fog || m.zone?.flat_damage || m.zone?.aura?.modifier?.revives || typeof m.zone?.light === 'object' || m.zone?.water || m.zone?.bursts || m.zone?.keeps_out);
 
 const inSquares = (state, squares) => (x) => spaceSquares(spaceOf(state, x.id)).some(({ x: a, y: b }) => squares.has(key(a, b)));
 const castingOf = (state, me, spell) => {
@@ -213,7 +213,7 @@ export function offerHoly(state, me, { action, targets }, offer) {
     const { squares } = placeArea(map, m.area, spaceOf(state, me.id));
     const fallen = friendsOf(state, me).filter((x) => x.character !== null && isDown(state, x)).filter(inSquares(state, squares));
     offer(undefined, { targets: [], area: {} }, { ...(fallen.length ? { does: doing({ heal: 1, ...cost, parts: fallen.map(({ id }) => ({ target: id, does: doing({ heal: 1 }) })) }) } : {}) });
-  } else if (m.zone?.light) {
+  } else if (typeof m.zone?.light === 'object') {
     // Daylight (page 122) over the magical Darkness it ends, or else where its caster is.
     const dark = state.encounter.zones.filter((z) => z.obscures === 'darkness' && z.point && (z.level ?? 0) <= m.zone.ends_darkness);
     for (const z of dark) {
@@ -371,7 +371,7 @@ export function lightsOf(state) {
     const { position, size } = spaceOf(state, x.id);
     return { x: position.x + size / 2, y: position.y + size / 2 };
   };
-  for (const { light, point } of encounter.zones) if (light && point) shed({ x: point.x, y: point.y }, light.bright, light.dim);
+  for (const { light, point } of encounter.zones) if (light && typeof light === 'object' && point) shed({ x: point.x, y: point.y }, light.bright, light.dim);
   for (const { on, label, kind, modifier } of encounter.marks) {
     const x = memberOf(state, on);
     if (!x?.position) continue;

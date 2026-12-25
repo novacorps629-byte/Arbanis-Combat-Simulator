@@ -463,7 +463,25 @@ function keep(state, { result, dice }) {
   spreadClouds(state);
 }
 
-/** Puts the smoke, fog and Darkness of lasting spells on the map, and takes away what has ended. */
+/**
+ * The Dim Light that spells give (page 151 for Moonbeam). Faerie Fire and Starry Wisp make creatures
+ * shed it 10 feet around them (pages 129 and 165). It only matters where the map is dark.
+ */
+function glowsOf(state) {
+  const { encounter } = state;
+  if (around(state).map.light !== 'dark') return [];
+  const lit = encounter.zones.filter(({ light }) => light === 'dim')
+    .map(({ id }) => ({ squares: engine.zoneSquares(encounter, id, context(state)).map(({ x, y }) => key(x, y)) }));
+  const shining = new Set(encounter.marks.filter(({ kind }) => kind === 'revealed').map((mark) => mark.on));
+  for (const id of shining) {
+    if (!memberOf(state, id)?.position) continue;
+    const { position: { x, y }, size } = spaceOf(state, id);
+    lit.push({ at: { x: x + size / 2, y: y + size / 2 }, dim: 10 + (size - 1) * 2.5 });
+  }
+  return lit;
+}
+
+/** Puts the smoke, fog, Darkness and light of lasting spells on the map, and takes away what has ended. */
 function spreadClouds(state) {
   const clouds = state.encounter.zones.filter(({ obscures }) => obscures).map(({ id, obscures }) => ({
     squares: engine.zoneSquares(state.encounter, id, context(state)).map(({ x, y }) => key(x, y)),
@@ -471,7 +489,8 @@ function spreadClouds(state) {
     magical: obscures === 'darkness',
   }));
   const { id, doors, clouds: were, ...rest } = state.map;
-  const now = { ...lightsOf(state), ...floodOf(state) };
+  const glows = glowsOf(state);
+  const now = { ...lightsOf(state), ...floodOf(state), ...(glows.length ? { glows } : {}) };
   if (JSON.stringify([clouds, now]) === JSON.stringify([were, rest])) return;
   state.map = { id, doors, clouds, ...now };
   const { content } = around(state);
@@ -1290,7 +1309,7 @@ export function observe(state, side) {
     can: onTurn ? abilitiesOf(state, who, listedFor(state, who), optionId) : [],
     map: state.map.id,
     // The whole map, with its doors and clouds as they are now. createGrid reads it.
-    ground: { map: around(state).content.maps.get(state.map.id), doors: state.map.doors, clouds: state.map.clouds, lights: state.map.lights, flooded: state.map.flooded, settings: state.settings.grid },
+    ground: { map: around(state).content.maps.get(state.map.id), doors: state.map.doors, clouds: state.map.clouds, lights: state.map.lights, flooded: state.map.flooded, glows: state.map.glows, settings: state.settings.grid },
     zones: encounter.zones.map((z) => ({
       id: z.id,
       label: z.label,

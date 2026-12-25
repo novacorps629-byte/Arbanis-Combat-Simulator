@@ -3242,6 +3242,41 @@
                           "darkness"
                         ]
                       },
+                      "light": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "dim"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "bright": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "dim": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "sunlight": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "bright",
+                              "dim"
+                            ]
+                          }
+                        ]
+                      },
+                      "fresh": {
+                        "type": "boolean"
+                      },
                       "difficult": {
                         "default": false,
                         "type": "boolean"
@@ -4332,28 +4367,6 @@
                         "required": [
                           "types",
                           "inside"
-                        ]
-                      },
-                      "light": {
-                        "type": "object",
-                        "properties": {
-                          "bright": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          },
-                          "dim": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          },
-                          "sunlight": {
-                            "type": "boolean"
-                          }
-                        },
-                        "required": [
-                          "bright",
-                          "dim"
                         ]
                       },
                       "cleared": {

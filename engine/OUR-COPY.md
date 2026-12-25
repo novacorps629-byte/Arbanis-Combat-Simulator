@@ -328,6 +328,15 @@ These are in `src/services/encounter.ts`, `src/rules/casting.ts`, `src/rules/com
 
 These are in `src/services/encounter.ts`, `src/rules/grid.ts`, `src/rules/combatant.ts` and `src/models/encounter.ts`. `schemas/` is regenerated. The tests are in `test/rules/p19-corrections.rules.js`, outside the engine.
 
+### Corrections after the review of P11 (2026-12-24)
+
+- Shield isn't offered to someone who can't cast spells, for example while raging (p. 29).
+- A lasting area that its caster can move, such as Moonbeam's, can't be moved on the turn it appears (p. 151): `fresh` on a zone.
+- Preserve Life needs a way past Total Cover to whoever it heals (pp. 179 and 190).
+- A lasting area can be filled with Dim Light: `light` in a spell's `zone`, and on the zone itself. Only a caller's `grid` can act on it. Ours also gives Dim Light around creatures with a `revealed` mark (Faerie Fire and Starry Wisp).
+
+These are in `src/services/encounter.ts`, `src/models/encounter.ts` and `src/models/content.ts`. `schemas/` is regenerated. The tests are in `test/rules/p11-corrections.rules.js`, outside the engine.
+
 ### Wizard and Sorcerer spells up to level 2 (P23, 2026-12-24)
 
 As in P20, each of these is a field in a spell's mechanics, so that a later spell only needs data. The data is in `content/srd/patches.json`.

@@ -8,7 +8,7 @@ import { placeArea } from '../core/area.js';
 import { parseDice } from '../core/dice.js';
 import { key, spaceSquares } from '../core/grid.js';
 import { effectOf, itemCasting } from './effects.js';
-import { around, context, isDead, memberOf, viewOf } from './fight.js';
+import { around, context, engineCheck, isDead, memberOf, viewOf } from './fight.js';
 import { canShine, holyWays, offerLayOnHands, offerSacredWeapon } from './holy.js';
 import { inventoryOf } from './item-options.js';
 import { feetBetween, spaceOf } from './movement.js';
@@ -262,7 +262,9 @@ function shareOut(state, me, feature, offer) {
   const gap = (x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id));
   const hurt = sideOf(state, me, true)
     .map((x) => ({ x, view: viewOf(state, x.id) }))
-    .filter(({ x, view }) => view.hp < Math.floor(view.max_hp / 2) && gap(x) <= feature.range)
+    .filter(({ x, view }) => view.hp < Math.floor(view.max_hp / 2) && gap(x) <= feature.range &&
+      // Not behind Total Cover (page 179).
+      !engineCheck(state, { type: 'feature', id: me.id, feature: feature.key, shares: { [x.id]: 1 } }).length)
     .sort((a, b) => a.view.hp / a.view.max_hp - b.view.hp / b.view.max_hp);
   let left = feature.shares;
   const shares = {};
@@ -288,10 +290,14 @@ function burst(state, me, feature, name, offer) {
   const from = spaceOf(state, me.id);
   const spots = [];
   const tried = new Set();
+  // Someone just out of range can still be in the Sphere, so its middle comes as near as it can.
+  const near = (at, start) => Math.min(Math.max(at, start - range / 5), start + from.size - 0.5 + range / 5);
   for (const x of [...enemies, ...allies]) {
     const { position, size } = spaceOf(state, x.id);
-    for (const [dx, dy] of [[0, 0], [size, 0], [0, size], [size, size]]) {
-      const point = { x: position.x + dx, y: position.y + dy };
+    const beyond = feetBetween(state, from, spaceOf(state, x.id)) > range;
+    for (const [dx, dy] of [[0, 0], [size, 0], [0, size], [size, size], ...(beyond ? [[size / 2, size / 2]] : [])]) {
+      const wanted = { x: position.x + dx, y: position.y + dy };
+      const point = beyond ? { x: near(wanted.x, from.position.x), y: near(wanted.y, from.position.y) } : wanted;
       const at = { position: { x: Math.floor(point.x), y: Math.floor(point.y) }, size: 1 };
       if (tried.has(key(point.x, point.y)) || feetBetween(state, from, at) > range) continue;
       tried.add(key(point.x, point.y));

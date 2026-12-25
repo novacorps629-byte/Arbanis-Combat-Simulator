@@ -3050,6 +3050,39 @@
                     "darkness"
                   ]
                 },
+                "light": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "dim"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "bright": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "dim": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "sunlight": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "bright",
+                        "dim"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
                 "speed_halved": {
                   "default": false,
                   "type": "boolean"
@@ -3794,29 +3827,6 @@
                   "items": {
                     "type": "string"
                   }
-                },
-                "light": {
-                  "type": "object",
-                  "properties": {
-                    "bright": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
-                    },
-                    "dim": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
-                    },
-                    "sunlight": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "bright",
-                    "dim"
-                  ],
-                  "additionalProperties": false
                 },
                 "ends_darkness": {
                   "type": "integer",

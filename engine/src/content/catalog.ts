@@ -367,7 +367,8 @@ function addItemPowers(tables: Record<TableName, Record<string, unknown>>): void
           .map(({ id, name }) => ({ id, name, grants: none }));
       }
       // Wand of Fear's 60-foot Cone (P46): the spell, as the item changes it.
-      if (power.changes) {
+      // A spell that doesn't exist is reported by `validateReferences`.
+      if (power.changes && tables.spells[power.spell ?? ""]) {
         const spell = structuredClone(tables.spells[power.spell ?? ""]) as SpellDef;
         for (const [path, value] of Object.entries(power.changes)) change(spell, path, value);
         const id = `${item.id}--${power.id}`;
@@ -401,9 +402,10 @@ function addItemPowers(tables: Record<TableName, Record<string, unknown>>): void
 function change(of: object, path: string, value: unknown): void {
   const keys = path.split(".");
   const last = keys.pop() as string;
-  let at = of as Record<string, unknown>;
-  for (const key of keys) at = at[key] as Record<string, unknown>;
-  at[last] = value;
+  let at = of as Record<string, unknown> | null | undefined;
+  for (const key of keys) at = at?.[key] as Record<string, unknown> | null | undefined;
+  // A spell that is still only text has nothing to change.
+  if (at) at[last] = value;
 }
 
 /** Throw `ContentError` if any id referenced by content doesn't exist. */

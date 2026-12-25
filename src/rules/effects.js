@@ -126,6 +126,21 @@ function martialChoices(state, me, action) {
     // Poison needs a Poisoner's Kit (page 62).
     ...(choose ? { choose: { ...choose, ...(choose.cunning ? { cunning: choose.cunning.filter((id) => id !== 'poison' || kit) } : {}), dc: 8 + bonus + (choose.technique ? modifiers.wis : modifiers.dex) } } : {}),
     used: me.riders_used,
+    ...assassinPart(state, me),
+  };
+}
+
+/**
+ * What the Assassin adds to a Sneak Attack: its Rogue level and Death Strike in the first round, and
+ * the damage of Envenom Weapons (assassin.json).
+ */
+function assassinPart(state, me) {
+  const { rules, proficiency_bonus: bonus, modifiers } = viewOf(state, me.id);
+  const first = state.encounter.round === 1;
+  return {
+    ...(first && rules.includes('surprising_strikes') ? { ambush: sheetOf(state, me.character).classes.find(({ class_id: id }) => id === 'rogue').level } : {}),
+    ...(first && rules.includes('death_strike') ? { deathStrike: 8 + bonus + modifiers.dex } : {}),
+    ...(rules.includes('envenom_weapons') ? { envenoms: true } : {}),
   };
 }
 
@@ -135,7 +150,7 @@ function attackEffect(view, { attack, thrown, light_extra: light, cleave, bonus,
   const parts = (light && line.light_extra_damage_parts) || (cleave && line.cleave_damage_parts)
     || (twoHanded && line.two_handed_damage_parts) || line.damage_parts;
   const melee = line.kind === 'melee' && !thrown;
-  const { used = [], ...chosen } = choices();
+  const { used = [], ambush = 0, ...chosen } = choices();
   const usable = line.riders.filter(({ id }) => !used.includes(id));
   const damage = damageOf([...parts, ...line.riders.filter(({ id }) => riders.some(({ rider }) => rider === id)).map(({ dice, bonus: flat }) => ({ dice, bonus: flat }))], thrown);
   return {
@@ -151,6 +166,7 @@ function attackEffect(view, { attack, thrown, light_extra: light, cleave, bonus,
     ...(usable.length ? {
       riders: usable.map((r) => ({
         id: r.id, damage: average(r.dice).dice + average(r.dice).flat + r.bonus, needs: r.requires, type: typeof r.type === 'string' ? null : r.type[0],
+        ...(ambush && r.id === 'sneak-attack' ? { ambush } : {}),
       })),
     } : {}),
     ...(line.two_handed_damage_parts && melee && !twoHanded ? { twoHanded: damageOf(line.two_handed_damage_parts) } : {}),
@@ -478,6 +494,10 @@ function martialPart(state, c) {
       || !sheetOf(state, c.character).toggles.some(({ key, extends_each_turn: extend }) => key === 'barbarian:rage' && extend),
     reckless: isReckless(state, c),
     steady: c.steady?.advantage === true,
+    // The Assassin: who hasn't started a turn yet in the first round, and aiming on the move.
+    ambushes: state.encounter.round === 1 && viewOf(state, c.id).rules.includes('surprising_strikes')
+      ? state.encounter.order.filter((id, i, all) => i > state.encounter.turn && all.indexOf(id) === i) : [],
+    aimsMoving: viewOf(state, c.id).rules.includes('roving_aim'),
     // Vex and Studied Attacks: Advantage on the next attack against these.
     sureOf: marks('vex', 'studied'),
     sapped: marks('sap'),

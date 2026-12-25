@@ -239,9 +239,10 @@ function takeTurn(state, scene, ahead) {
 
   if (!runs) {
     const attacksOnly = uses.filter(({ entry, slot }) => entry.kind === 'attack' && slot === 'main');
-    const strikes = (how) => {
+    const strikes = (how, anywhere = false) => {
       const mine = { ...me, ...how };
-      return bestFrom({ ...scene, me: mine, friends: scene.friends.map((y) => (y === me ? mine : y)) }, attacksOnly, me.space, true).main?.value ?? 0;
+      const there = { ...scene, me: mine, friends: scene.friends.map((y) => (y === me ? mine : y)) };
+      return Math.max(0, ...(anywhere ? places.map(({ space }) => space) : [me.space]).map((space) => bestFrom(there, attacksOnly, space, !anywhere).main?.value ?? 0));
     };
     const top = Math.max(0, best.value, ...steps.map(({ value }) => value), ...compared.map(({ value }) => value));
     const known = { options: others, strikes, elsewhere: best.value, stay: here.stand, acted, reached: mainHere > LITTLE };

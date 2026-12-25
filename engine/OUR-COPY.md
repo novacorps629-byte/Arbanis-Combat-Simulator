@@ -563,3 +563,19 @@ After an independent review. Pages are from the SRD 5.2.1.
 - **Prescience** is asked about before each Initiative roll (`initiative_declared`), also before the first round. All of them together count as one turn.
 
 The code is in `src/models`, `src/rules` (`combatant.ts`, `grid.ts`, `rng.ts`, `sheet.ts`, `summons.ts`), `src/services/encounter.ts` and `src/messages/en.ts`. `schemas/` and the bundled content are regenerated. The tests are in `test/rules/spell-corrections.rules.js`, outside the engine.
+
+### The Assassin (P51, 2026-12-25)
+
+The rules of a Rogue subclass that isn't in the SRD, from the sheet Allen checked. The subclass itself is in `content/arbanis/subclasses/assassin.json`, outside the engine. Four new `rules`:
+
+- **`surprising_strikes`.** In round 1, Advantage on attacks against anyone whose turn hasn't started, and a Sneak Attack adds the Rogue level to its damage. The level is a flat bonus (`rider_bonus` in `prepareAttack`), so a Critical Hit doesn't double it.
+- **`roving_aim`.** Steady Aim leaves the Speed as it is.
+- **`envenom_weapons`.** 2d6 Poison with each failed save against Cunning Strike's Poison, past Resistance. The repeated saves keep it in `repeat_save.hurts`.
+- **`death_strike`.** A Sneak Attack that hits in round 1 asks for a Constitution save, and on a failure all of the attack's damage is doubled.
+
+- `src/models/content.ts`, `src/models/encounter.ts`: the new values.
+- `src/rules/combatant.ts`, `src/services/encounter.ts`: the rules.
+- `src/messages/en.ts`: the lines in the log.
+- `schemas/`: regenerated with `npm run content`.
+
+The tests are in `test/rules/assassin.rules.js`, outside the engine.

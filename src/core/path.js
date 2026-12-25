@@ -5,12 +5,14 @@
 
 const nodeOf = ({ x, y, altitude = 0 }) => `${x},${y},${altitude}`;
 
-/** The steps from a point: to the 8 squares around it, or straight up and down, by 5 feet. */
+/** The steps from a point: to the 8 squares around it, or up and down to the next height. */
 function stepsFrom({ x, y, altitude = 0 }, heights) {
   const steps = [];
-  for (const up of [0, -5, 5]) {
-    const to = altitude + up;
-    if (up && !heights.includes(to)) continue;
+  const at = heights.indexOf(altitude);
+  for (const up of [0, -1, 1]) {
+    const to = up ? heights[at + up] : altitude;
+    // From a height that isn't one of them, only on the level.
+    if (to === undefined || (up && at < 0)) continue;
     // Straight before diagonal, so that of two equal ways the plainer one is found first.
     for (const [dx, dy] of [[0, 0], [0, -1], [-1, 0], [1, 0], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]]) {
       if (up || dx || dy) steps.push({ x: x + dx, y: y + dy, ...(to ? { altitude: to } : {}) });
@@ -24,7 +26,8 @@ function stepsFrom({ x, y, altitude = 0 }, heights) {
  * @param {object} about
  * @param {{ x, y, altitude? }} about.from
  * @param {number} [about.spent] feet moved already this turn
- * @param {number[]} [about.heights] feet above the ground it may fly at, by fives
+ * @param {number[]} [about.heights] feet above the ground it may be at, lowest first. Below 0 it
+ *   has burrowed
  * @param {(from, to, spent: number) => { cost: number, over: boolean } | { why: string }} about.step
  *   what a step takes after `spent` feet. `over` means there isn't enough movement for it
  * @param {number} [about.least] the least that any step costs, so that fewer of them need to be tried

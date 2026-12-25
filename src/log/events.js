@@ -208,6 +208,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
       add({ type: 'recharge', who: by, ability: why, dice: rolled, total }),
     bonus_die: ({ by, dice: rolled, total, why }) =>
       extra.push({ source: why, value: total, dice: rolled, who: by }),
+    empowered: ({ dice: rolled, rolled: { total } }) => add({ type: 'roll', who: actor, cause: 'Empowered Spell', dice: rolled, total }),
     hit_die: ({ dice: rolled, total, why }) => add({ type: 'roll', who: actor, cause: why, dice: rolled, total }),
     item: ({ dice: rolled, total, why }) => add({ type: 'roll', who: actor, cause: why, dice: rolled, total }),
     cover: (note) => {
@@ -229,7 +230,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
       duplicates = note;
     },
     catches: ({ by, target, why }) => add({ type: 'reaction', who: by, moment: 'falls', used: why, target, label: `${why} for ${view(target).name}` }),
-    chance: ({ by, dice: rolled, total, why }) => add({ type: 'roll', who: by, cause: action.item === undefined ? `${why}, a d100 for a Somatic spell` : why, dice: rolled, total }),
+    chance: ({ by, dice: rolled, total, why }) => add({ type: 'roll', who: by, cause: action.type === 'cast' && action.item === undefined ? `${why}, a d100 for a Somatic spell` : why, dice: rolled, total }),
     fizzles: ({ by, why }) => add({ type: 'spell-stopped', who: by, cause: why }),
     aims_at: ({ by, target, why }) => add({ type: 'aims-at', who: by, target, cause: why }),
     away({ by, why, to, forever }) {
@@ -251,7 +252,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
     because({ by, why }) {
       cause = why;
       // Coming down from the air is told before what it did.
-      const change = changes.find((x) => x.type === 'moved' && x.id === by && x.from.altitude);
+      const change = changes.find((x) => x.type === 'moved' && x.id === by && x.from.altitude > 0);
       if (change && !placed.has(by) && !(action.type === 'move' && by === actor)) {
         placed.add(by);
         add({ type: 'move', who: by, ...places(change), feet: 0, cause });
@@ -384,7 +385,7 @@ function causeOf(action, nameOf) {
   }
 }
 
-/** Where a move starts and ends, and how many feet up when either is in the air. */
+/** Where a move starts and ends, and how many feet up when either is in the air, or under the ground (below 0). */
 function places({ from, to }) {
   const inAir = from.altitude || to.altitude;
   return {

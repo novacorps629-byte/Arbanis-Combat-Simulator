@@ -309,6 +309,10 @@ The engine had all 275 magic items of the SRD, with Attunement, charges and plai
 
 `FIRES`, `carrierOf`, `carriedPowers` and `carriedItems` are new exports, so the snapshot in `tests/api.test.ts` has them. The code is in `src/models`, `src/content/catalog.ts`, `src/rules` (`items.ts` is new), `src/services` (`items.ts` is new) and `src/messages/en.ts`. `schemas/` is regenerated. The tests are in `test/rules/items-weapons.rules.js`, `items-armor-potions.rules.js` and `items-worn.rules.js`, outside the engine.
 
+### Correction after the review of P22 (2026-12-25)
+
+- A magic item whose curse does something here has `cursed` (Armor of Vulnerability, p. 211). Remove Curse (p. 158) and Greater Restoration (p. 137) end its owner's Attunement to it, so its magic stops, the good and the bad: `curseLabels` and `endCurse` in `src/services/encounter.ts`, with the message `item.unattuned`. The items whose curse is left out aren't marked, because ending the Attunement would only take their magic away. `schemas/` is regenerated.
+
 ### Corrections after the review of P08 (2026-12-24)
 
 - A monster's or summoned creature's attack can say `spell_attack`, as Crann's Ill-Wishing does. It can't be an Opportunity Attack, which is made with a weapon or an Unarmed Strike (p. 185).
@@ -408,6 +412,18 @@ The code is in `src/services/encounter.ts`, `src/services/play.ts`, `src/service
 
 The same seeds give the same logs, byte for byte, with and without these changes.
 
+### Monster traits, movement, burrowing, sunlight and Exhaustion (P30, 2026-12-25)
+
+The 93 monster traits and movement rules of P30 now work from structured fields on a monster's traits (`content/srd/patches.json` outside the engine).
+
+- **Movement and spaces.** Burrowing (`burrow` in `SpeedKind` and `moverOf`, one level deep at negative `altitude`, Total Cover and no sight below ground, `burrows_rock` for Tunneler and Earth Glide), Spider Climb (`clings` on a wall), Ice Walk (`ice_walk`), Amorphous (`flows`), Incorporeal Movement (`incorporeal`, passing through walls except Wall of Force), sharing spaces (`shares_space` for elementals and swarms, Prone on ending a turn in an elemental's space), Fire Form (`entering`), Standing Leap (`leap`), Abduct (`light_drag`), and Aberrant Ground (`rough_ground`).
+- **Light, water and ground.** A caller's `grid` can answer `ground(at, size)` (`sunlit`, `water`, `running`, `inside`, `wall`). Sunlight Sensitivity / Hypersensitivity (`light_weakness`), Water Susceptibility (`harmed_by_water`), Running Water (`running_water`), and Magic Resistance / Steam Mephit Blur / Invisible Stalker (`blur`, `invisible`).
+- **Touch, corrosion and special traits.** Corrosive Form (`corrodes`, tracking `corroded: { armor, weapons }` on a combatant and `magical` on weapon attack lines), Adhesive (`sticks`, with `escape_hard` giving Disadvantage on escape checks), Barbed Hide (`barbed`), Stake to the Heart (`stake`), Berserk (`berserk`), Aversion to Fire / Freeze (`hurt_by`), Reactive (`reactive`), Rakshasa's Limited Magic Immunity and Bless-opened Piercing vulnerability (`immune_spells`, `opened_by`), Shield Guardian's Bound (`bound`), Half-Dragon's Draconic Origin (`withChoices` swapping fire for the chosen type), and Swarm of Insects' climbing/flying speed (`insects.speed`).
+- **Exhaustion for monsters.** `exhaustion` is a number on `EncounterCombatant` (p. 181: −2 per level to D20 Tests, −5 feet per level to Speed, death at 6).
+- **Zone point check.** `checkZonePoint` now refuses place-only `sphere`, `cylinder` and `cube` zones without a `point` when the caster is positioned, and `toward` is stored only on `line` and `cone` zones (fixing a crash in `darken` when probing `Darkness` out of range).
+
+`src/rules/traits.ts` is new; `depthOf` and `traitWith` are exported in `src/index.ts` (and `tests/__snapshots__/api.test.ts.snap`). The rest is in `src/services/encounter.ts`, `src/rules` (`grid.ts`, `areas.ts`, `casting.ts`, `combatant.ts`, `sheet.ts`), `src/models`, `src/messages/en.ts`, with `schemas/` regenerated. The tests are in `test/rules/monster-traits.rules.js` and `test/ai/monster-traits.rules.js`, outside the engine.
+
 ## Problems found in the engine, not fixed
 
 - Darkness can't be cast on an object that is then carried around, only on a place.
@@ -420,7 +436,6 @@ The same seeds give the same logs, byte for byte, with and without these changes
 - Steady Aim gives no Advantage on a spell attack roll, and Adamantine Armor doesn't stop a spell attack's Critical Hit.
 - With the action of Action Surge, a spell that is already going on can still be used again with a Magic action (Levitate on another creature, Telekinesis, Call Lightning).
 - Arrows and other ammunition aren't counted down. The engine doesn't enforce the Loading rule or changing weapons between attacks. Our `src/rules/hands.js` does, for characters.
-- A monster can't have Exhaustion. Only characters can. A Sword of Sharpness gives it a mark with the same numbers.
 - A few spells in stat blocks are only text, because the importer doesn't read "casts the _..._ spell" and some other wordings. The Cultist Fanatic's Spiritual Weapon is corrected in `content/srd/patches.json`. Still to do, none of them in stage 1: Cloaker, Cloud Giant (Misty Step), Dust Mephit, Ghost, Pit Fiend, Stone Golem, Succubus, Unicorn and the hags' Coven Magic.
 - The number of attacks in a Multiattack is wrong for a few creatures, none of them in stage 1. It adds up alternatives for the Barbed Devil, Clay Golem and Medusa, which is corrected in `content/srd/patches.json`. The Clay Golem has 2, because its Hasten is only text: when Hasten works, it needs 3 in the turns it uses it. It is missing for five more. The Oni and Vampire have theirs, 2, in the same file. The Dryad, Hydra and Mummy Lord are left to P29. For the Dryad and Mummy Lord that makes no difference, but the Hydra makes one attack instead of one for each head.
 - The Storm Giant's Lightning Storm had no area, and the Giant Ape's Boulder Toss no range. Both are corrected in `content/srd/patches.json`. Two saves still have no area, because they last and an area alone wouldn't make them work: the Djinni's Create Whirlwind and the Pit Fiend's Fear Aura.
@@ -432,7 +447,7 @@ The same seeds give the same logs, byte for byte, with and without these changes
 
 - Leaving the reach of someone at 0 HP still produces the note that they can make an Opportunity Attack. The attack itself must be left out by whoever runs the fight.
 - It also names enemies that can't see the mover, and it names them after the whole move. `src/rules/movement.js` sends a move in pieces and works out Opportunity Attacks itself, so none of this matters to our fights.
-- Draconic Flight and other Fly Speeds that a character turns on for a while are still only text. The effect they need, `speeds` in a modifier, is there.
+- Draconic Flight, which a Dragonborn turns on for a while, is still only text. The effect it needs, `speeds` in a modifier, is there.
 - An area that lasts can't be aimed at a point in the air. It does tell whether a creature in the air is inside it.
 
 ### Changing shape, the Druid and the Ranger (P25, 2026-12-24)
@@ -446,3 +461,17 @@ The features are data in `content/srd-5.2.1/classes/druid.yaml`, `classes/ranger
 - **The Ranger.** Tireless, Relentless Hunter, Nature's Veil (`veils`), Precise Hunter, Feral Senses (`blindsight` on the sheet), Foe Slayer, Hunter's Lore, Horde Breaker (`horde` on an attack), both Defensive Tactics, Superior Hunter's Prey (`spreads_mark`) and Superior Hunter's Defense, a decision of its own.
 
 The code is in `src/models`, `src/rules` (`shapes.ts`, `sheet.ts`, `combatant.ts`, `casting.ts`, `grid.ts`, `build-validation.ts`), `src/services` (`encounter.ts`, `options.ts`, `play.ts`) and `src/messages/en.ts`. `schemas/` is regenerated, and the saved list of public names has `boundsOf`, `challenge`, `formProblem`, `formsKnown`, `isBeast`, `knownForms`, `metalOn`, `reachesFar` and `statBlockOf`. The tests are in `test/rules/shapes.rules.js`, `druid-ranger.rules.js` and `druid-ranger-features.rules.js`, outside the engine.
+
+### Wizard and Sorcerer, part two (P24, 2026-12-25)
+
+As before, each of these is a field in a spell's mechanics or a feature's data, and the data is in `content/srd/patches.json`. Pages are from the SRD 5.2.1.
+
+- **Metamagic and class features (pp. 65 to 70, 80 and 83).** A cast can have two options with Sorcery Incarnate (`metamagic_more`) and one free with Arcane Apotheosis. Extended Spell doubles the duration and gives Advantage on Concentration. Empowered Spell and Seeking Spell are decisions of their own. Overchannel takes the highest dice. Spell Mastery and Signature Spells cast the chosen spells without a slot (`chosen` and `at_will` in a resource's `casts`). Dragon Wings give a Fly Speed of 60 feet, not 60 more than walking.
+- **Spells on a creature.** `blinks`, `strikes_back` (Fire Shield), `vapor` (Gaseous Form), `flees` (Fear), `confused`, `double` (Mislead), `enclosed` (Resilient Sphere) and `repeat_hurts` (Phantasmal Killer) are parts of a modifier. The new action `take_shape` ends Gaseous Form.
+- **Dominated creatures.** `dominates` puts the target on the caster's side for as long as it is Charmed, with a new save each time it takes damage (pp. 125 and 126). The combatant keeps its own side in `dominated`.
+- **Areas that do more.** `gas`, `drifts` and `obscures` (Cloudkill, Stinking Cloud, Sleet Storm), `boosts` and `hinders_foes` (Conjure Minor Elementals), `seizes` (Conjure Elemental), `bites` and `leash` (Faithful Hound), and `passage` (Passwall), which the caller's `grid` opens.
+- **Arcane Hand.** `acts` names what a force can do besides its attack, chosen with `word`, and `force.space` is its size.
+- **What is called.** A summon can last for some rounds without Concentration, share a Resistance (Summon Dragon), carry its caster (`mounts`) at a `speed` of its own, and end when it is damaged (Phantom Steed).
+- **Dimension Door** takes someone along (`brings`), and hurts both when the place is taken.
+
+The code is in `src/models`, `src/rules` (`casting.ts`, `combatant.ts`, `damage.ts`, `rng.ts`, `sheet.ts`), `src/services` (`encounter.ts`, `lifetimes.ts`, `options.ts`, `play.ts`, `spell-turn.ts`) and `src/messages/en.ts`. `schemas/` and the bundled content are regenerated. The tests are in `test/rules/higher-spells.rules.js` and `metamagic.rules.js`, outside the engine.

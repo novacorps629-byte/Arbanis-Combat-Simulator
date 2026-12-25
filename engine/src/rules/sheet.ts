@@ -134,6 +134,8 @@ export interface AttackLine {
   readonly spell_attack?: boolean;
   /** A Monk weapon: Simple Melee, or Martial Melee with the Light property (p. 50). */
   readonly monk_weapon?: boolean;
+  /** Made with a magic weapon, which acid doesn't corrode. */
+  readonly magical?: boolean;
 }
 
 /** A feature used in a turn, with its numbers worked out for the character. */
@@ -879,7 +881,7 @@ export function computeSheet(
       const weapon = magic ? changedWeapon(plain, magic, item.charges_left ?? null) : plain;
       const { attack, damage } = magic?.bonus ?? { attack: 0, damage: 0 };
       const line = attackLine(weapon, attackContext, { name: item.name, attack, damage });
-      const held = { ...line, item: item.id, base: plain.id };
+      const held = { ...line, item: item.id, base: plain.id, ...(item.magic ? { magical: true } : {}) };
       attacks.push(held, ...withAmmunition(held, plain, magic, play.items));
     }
   } else {
@@ -1548,6 +1550,11 @@ function limitedUses(
       else if (r.max.per_class_level !== null) max = r.max.per_class_level * classLevel;
       max = Math.max(max, r.max.min);
       const previous = byKey.get(key);
+      const { chosen } = r.casts ?? {};
+      const pick = chosen ? res.choice(`${src.key}#${chosen.choice}`) : undefined;
+      const spell = pick && res.selected(pick)[chosen?.second ? 1 : 0];
+      const casts =
+        r.casts && chosen ? { ...r.casts, spells: spell ? [spell] : [] } : r.casts;
       if (!previous || src.level >= previous.level) {
         byKey.set(key, {
           line: {
@@ -1556,7 +1563,7 @@ function limitedUses(
             max,
             recharge: r.recharge,
             short_rest_regain: r.short_rest_regain,
-            ...(r.casts ? { casts: r.casts } : {}),
+            ...(casts ? { casts } : {}),
             long_rest_regain: r.long_rest_regain,
           },
           level: src.level,

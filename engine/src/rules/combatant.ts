@@ -100,6 +100,8 @@ export interface Combatant {
   readonly condition_immunities: readonly string[];
   /** Advantage on saving throws against spells (Magic Resistance). */
   readonly magic_resistance?: boolean;
+  /** Its saves against magic succeed and spell attacks miss it, by this trait (our addition). */
+  readonly magic_proof?: string;
   /** Saving throw effects it can use (a breath weapon), resolved by `useSaveAction`. */
   readonly save_actions: readonly SaveActionLine[];
   /** How its conditions change rolls (`conditionRolls`). */
@@ -198,6 +200,9 @@ export interface Decision {
     | "new_target"
     | "feather_fall"
     | "leap"
+    // Our additions, for the Sorcerer (P24).
+    | "empowered_spell"
+    | "seeking_spell"
     // Our additions, for the martial classes (P21).
     | "tactical_mind"
     | "disciplined_survivor"

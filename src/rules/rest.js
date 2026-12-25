@@ -9,6 +9,7 @@
 //     waited for: it regains 1 Hit Point after 1d4 hours (page 18)
 //   - a Wizard uses Arcane Recovery and a Druid Natural Recovery (page 46) in the first rest where
 //     all of it helps, for the highest slots
+//   - a Sorcerer uses Sorcerous Restoration in the first rest where all of it helps (page 66)
 //   - a healer who has Prayer of Healing casts it when it helps at least two (page 154): 2d8 Hit
 //     Points and a Short Rest of their own for up to five, once each until a Long Rest
 //   - during the rest everyone spends a Hit Die for as long as it wouldn't be partly wasted on average
@@ -162,6 +163,14 @@ export function shortRest(party, catalog, seed, { healers = [] } = {}) {
     }
     return { slots: left ? [] : levels, name: use.name };
   };
+  /** Sorcerous Restoration (page 66): up to half the Sorcerer level in points, once until a Long Rest. */
+  const restores = (id) => {
+    const { play, classes } = sheet(id);
+    const use = play.uses.find(({ key, spent, max }) => key === 'sorcerer:sorcerous-restoration' && spent < max);
+    const points = play.uses.find(({ key }) => key === 'sorcerer:sorcery-points');
+    const level = classes.find((c) => c.class_id === 'sorcerer')?.level ?? 0;
+    return use && points?.spent >= Math.floor(level / 2) ? use.name : null;
+  };
   const spentBy = (id) => {
     const { play } = sheet(id);
     return [...play.uses.map(({ key, spent }) => [`uses:${key}`, spent]), ...play.spell_slots.map(({ level, spent }) => [`spell_slot:${level}`, spent])];
@@ -186,7 +195,9 @@ export function shortRest(party, catalog, seed, { healers = [] } = {}) {
       }
     }
     const { slots, name } = recovery(id);
-    act(id, { type: 'short_rest', hit_dice: spend, ...(slots.length ? { recover_slots: slots } : {}) });
+    const points = restores(id);
+    act(id, { type: 'short_rest', hit_dice: spend, ...(slots.length ? { recover_slots: slots } : {}), ...(points ? { recover_points: true } : {}) });
+    if (points) tell('action', id, { does: points });
     if (slots.length) tell('action', id, { does: name });
     if (spend.length) {
       tell('hit-dice', id, { dice: spend.map(({ roll }) => roll), sides: spend[0].die, each: modifiers.con, ...(twice > 1 ? { times: twice } : {}) });

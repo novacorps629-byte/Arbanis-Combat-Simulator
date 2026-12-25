@@ -320,6 +320,18 @@ features:
       always_prepared: true
       rest_change: long
       hint: A level 2 spell in your spellbook with a casting time of an action.
+    # Our additions (P24): each of these spells is cast with its feature instead of a slot.
+    resources:
+    - id: spell-mastery-1
+      name: Spell Mastery (level 1)
+      max: {value: 1}
+      recharge: long
+      casts: {chosen: {choice: mastery_1}, at_will: true}
+    - id: spell-mastery-2
+      name: Spell Mastery (level 2)
+      max: {value: 1}
+      recharge: long
+      casts: {chosen: {choice: mastery_2}, at_will: true}
   '19':
     traits:
     - name: Epic Boon
@@ -360,3 +372,14 @@ features:
       spell_level: 3
       subset_of: wizard-spellbook
       always_prepared: true
+    resources:
+    - id: signature-spell-1
+      name: Signature Spells (first)
+      max: {value: 1}
+      recharge: short
+      casts: {chosen: {choice: signature}}
+    - id: signature-spell-2
+      name: Signature Spells (second)
+      max: {value: 1}
+      recharge: short
+      casts: {chosen: {choice: signature, second: true}}

@@ -1166,6 +1166,649 @@
     ]
   },
   {
+    "target": "monsters/black-pudding",
+    "op": "set",
+    "path": "traits.2.clings",
+    "value": true
+  },
+  {
+    "target": "monsters/drider",
+    "op": "set",
+    "path": "traits.0.clings",
+    "value": true
+  },
+  {
+    "target": "monsters/ettercap",
+    "op": "set",
+    "path": "traits.0.clings",
+    "value": true
+  },
+  {
+    "target": "monsters/giant-lizard",
+    "op": "set",
+    "path": "traits.0.clings",
+    "value": true
+  },
+  {
+    "target": "monsters/giant-spider",
+    "op": "set",
+    "path": "traits.0.clings",
+    "value": true
+  },
+  {
+    "target": "monsters/giant-wolf-spider",
+    "op": "set",
+    "path": "traits.0.clings",
+    "value": true
+  },
+  {
+    "target": "monsters/lizard",
+    "op": "set",
+    "path": "traits.0.clings",
+    "value": true
+  },
+  {
+    "target": "monsters/ochre-jelly",
+    "op": "set",
+    "path": "traits.1.clings",
+    "value": true
+  },
+  {
+    "target": "monsters/phase-spider",
+    "op": "set",
+    "path": "traits.1.clings",
+    "value": true
+  },
+  {
+    "target": "monsters/roper",
+    "op": "set",
+    "path": "traits.0.clings",
+    "value": true
+  },
+  {
+    "target": "monsters/spider",
+    "op": "set",
+    "path": "traits.0.clings",
+    "value": true
+  },
+  {
+    "target": "monsters/swarm-of-insects",
+    "op": "set",
+    "path": "traits.0.clings",
+    "value": true
+  },
+  {
+    "target": "monsters/vampire",
+    "op": "set",
+    "path": "traits.2.clings",
+    "value": true
+  },
+  {
+    "target": "monsters/vampire-spawn",
+    "op": "set",
+    "path": "traits.0.clings",
+    "value": true
+  },
+  {
+    "target": "monsters/drider",
+    "op": "set",
+    "path": "traits.2.web_walker",
+    "value": true
+  },
+  {
+    "target": "monsters/ettercap",
+    "op": "set",
+    "path": "traits.1.web_walker",
+    "value": true
+  },
+  {
+    "target": "monsters/giant-spider",
+    "op": "set",
+    "path": "traits.1.web_walker",
+    "value": true
+  },
+  {
+    "target": "monsters/phase-spider",
+    "op": "set",
+    "path": "traits.2.web_walker",
+    "value": true
+  },
+  {
+    "target": "monsters/spider",
+    "op": "set",
+    "path": "traits.1.web_walker",
+    "value": true
+  },
+  {
+    "target": "monsters/ochre-jelly",
+    "op": "set",
+    "path": "traits.0.flows",
+    "value": true
+  },
+  {
+    "target": "monsters/black-pudding",
+    "op": "set",
+    "path": "traits.0.flows",
+    "value": true
+  },
+  {
+    "target": "monsters/air-elemental",
+    "op": "set",
+    "path": "traits.0.shares_space",
+    "value": "all"
+  },
+  {
+    "target": "monsters/air-elemental",
+    "op": "set",
+    "path": "traits.0.flows",
+    "value": true
+  },
+  {
+    "target": "monsters/invisible-stalker",
+    "op": "set",
+    "path": "traits.0.shares_space",
+    "value": "enemies"
+  },
+  {
+    "target": "monsters/invisible-stalker",
+    "op": "set",
+    "path": "traits.0.flows",
+    "value": true
+  },
+  {
+    "target": "monsters/water-elemental",
+    "op": "set",
+    "path": "traits.1.shares_space",
+    "value": "enemies"
+  },
+  {
+    "target": "monsters/water-elemental",
+    "op": "set",
+    "path": "traits.1.flows",
+    "value": true
+  },
+  {
+    "target": "monsters/fire-elemental",
+    "op": "set",
+    "path": "traits.1.shares_space",
+    "value": "all"
+  },
+  {
+    "target": "monsters/fire-elemental",
+    "op": "set",
+    "path": "traits.1.flows",
+    "value": true
+  },
+  {
+    "target": "monsters/fire-elemental",
+    "op": "set",
+    "path": "traits.1.entering",
+    "value": {
+      "dice": "1d10",
+      "type": "fire"
+    }
+  },
+  {
+    "target": "monsters/swarm-of-bats",
+    "op": "set",
+    "path": "traits.0.shares_space",
+    "value": "swarm"
+  },
+  {
+    "target": "monsters/swarm-of-crawling-claws",
+    "op": "set",
+    "path": "traits.0.shares_space",
+    "value": "swarm"
+  },
+  {
+    "target": "monsters/swarm-of-insects",
+    "op": "set",
+    "path": "traits.1.shares_space",
+    "value": "swarm"
+  },
+  {
+    "target": "monsters/swarm-of-piranhas",
+    "op": "set",
+    "path": "traits.0.shares_space",
+    "value": "swarm"
+  },
+  {
+    "target": "monsters/swarm-of-rats",
+    "op": "set",
+    "path": "traits.0.shares_space",
+    "value": "swarm"
+  },
+  {
+    "target": "monsters/swarm-of-ravens",
+    "op": "set",
+    "path": "traits.0.shares_space",
+    "value": "swarm"
+  },
+  {
+    "target": "monsters/swarm-of-venomous-snakes",
+    "op": "set",
+    "path": "traits.0.shares_space",
+    "value": "swarm"
+  },
+  {
+    "target": "monsters/swarm-of-insects",
+    "op": "set",
+    "path": "traits.1.climbs_or_flies",
+    "value": 20
+  },
+  {
+    "target": "monsters/ghost",
+    "op": "set",
+    "path": "traits.1.incorporeal",
+    "value": {
+      "dice": "1d10"
+    }
+  },
+  {
+    "target": "monsters/specter",
+    "op": "set",
+    "path": "traits.0.incorporeal",
+    "value": {
+      "dice": "1d10"
+    }
+  },
+  {
+    "target": "monsters/wraith",
+    "op": "set",
+    "path": "traits.0.incorporeal",
+    "value": {
+      "dice": "1d10"
+    }
+  },
+  {
+    "target": "monsters/will-o-wisp",
+    "op": "set",
+    "path": "traits.2.incorporeal",
+    "value": {
+      "dice": "1d10"
+    }
+  },
+  {
+    "target": "monsters/drider",
+    "op": "set",
+    "path": "traits.1.light_weakness",
+    "value": {
+      "light": "sunlight",
+      "rolls": [
+        "attack",
+        "check"
+      ]
+    }
+  },
+  {
+    "target": "monsters/kobold-warrior",
+    "op": "set",
+    "path": "traits.1.light_weakness",
+    "value": {
+      "light": "sunlight",
+      "rolls": [
+        "attack",
+        "check"
+      ]
+    }
+  },
+  {
+    "target": "monsters/specter",
+    "op": "set",
+    "path": "traits.1.light_weakness",
+    "value": {
+      "light": "sunlight",
+      "rolls": [
+        "attack",
+        "check"
+      ]
+    }
+  },
+  {
+    "target": "monsters/wight",
+    "op": "set",
+    "path": "traits.0.light_weakness",
+    "value": {
+      "light": "sunlight",
+      "rolls": [
+        "attack",
+        "check"
+      ]
+    }
+  },
+  {
+    "target": "monsters/wraith",
+    "op": "set",
+    "path": "traits.1.light_weakness",
+    "value": {
+      "light": "sunlight",
+      "rolls": [
+        "attack",
+        "check"
+      ]
+    }
+  },
+  {
+    "target": "monsters/shadow",
+    "op": "set",
+    "path": "traits.1.light_weakness",
+    "value": {
+      "light": "sunlight",
+      "rolls": [
+        "attack",
+        "save",
+        "check"
+      ]
+    }
+  },
+  {
+    "target": "monsters/cloaker",
+    "op": "set",
+    "path": "traits.0.light_weakness",
+    "value": {
+      "light": "bright",
+      "rolls": [
+        "attack"
+      ]
+    }
+  },
+  {
+    "target": "monsters/vampire",
+    "op": "set",
+    "path": "traits.7.light_weakness",
+    "value": {
+      "light": "sunlight",
+      "rolls": [
+        "attack",
+        "check"
+      ],
+      "damage": 20
+    }
+  },
+  {
+    "target": "monsters/vampire",
+    "op": "set",
+    "path": "traits.5.running_water",
+    "value": 20
+  },
+  {
+    "target": "monsters/vampire-spawn",
+    "op": "set",
+    "path": "traits.5.light_weakness",
+    "value": {
+      "light": "sunlight",
+      "rolls": [
+        "attack",
+        "check"
+      ],
+      "damage": 20
+    }
+  },
+  {
+    "target": "monsters/vampire-spawn",
+    "op": "set",
+    "path": "traits.3.running_water",
+    "value": 20
+  },
+  {
+    "target": "monsters/vampire-spawn",
+    "op": "set",
+    "path": "traits.4.stake",
+    "value": true
+  },
+  {
+    "target": "monsters/black-pudding",
+    "op": "set",
+    "path": "traits.1.corrodes",
+    "value": {
+      "damage": {
+        "dice": "1d8",
+        "type": "acid"
+      }
+    }
+  },
+  {
+    "target": "monsters/gray-ooze",
+    "op": "set",
+    "path": "traits.1.corrodes",
+    "value": {}
+  },
+  {
+    "target": "monsters/oni",
+    "op": "set",
+    "path": "traits.0.regeneration",
+    "value": {
+      "amount": 10,
+      "stopped_by": [],
+      "needs_life": true
+    }
+  },
+  {
+    "target": "monsters/shield-guardian",
+    "op": "set",
+    "path": "traits.1.regeneration",
+    "value": {
+      "amount": 10,
+      "stopped_by": [],
+      "needs_life": true
+    }
+  },
+  {
+    "target": "monsters/barbed-devil",
+    "op": "set",
+    "path": "traits.0.barbed",
+    "value": {
+      "dice": "1d10",
+      "type": "piercing"
+    }
+  },
+  {
+    "target": "monsters/clay-golem",
+    "op": "set",
+    "path": "traits.1.berserk",
+    "value": true
+  },
+  {
+    "target": "monsters/flesh-golem",
+    "op": "set",
+    "path": "traits.1.berserk",
+    "value": true
+  },
+  {
+    "target": "monsters/flesh-golem",
+    "op": "set",
+    "path": "traits.0.averse_to",
+    "value": "fire"
+  },
+  {
+    "target": "monsters/water-elemental",
+    "op": "set",
+    "path": "traits.0.slowed_by",
+    "value": {
+      "type": "cold",
+      "feet": 20
+    }
+  },
+  {
+    "target": "monsters/fire-elemental",
+    "op": "set",
+    "path": "traits.3.harmed_by_water",
+    "value": {
+      "dice": "1d6",
+      "type": "cold"
+    }
+  },
+  {
+    "target": "monsters/bugbear-stalker",
+    "op": "set",
+    "path": "traits.0.light_drag",
+    "value": true
+  },
+  {
+    "target": "monsters/bugbear-warrior",
+    "op": "set",
+    "path": "traits.0.light_drag",
+    "value": true
+  },
+  {
+    "target": "monsters/cat",
+    "op": "set",
+    "path": "traits.0.leap",
+    "value": {
+      "by_dexterity": true
+    }
+  },
+  {
+    "target": "monsters/frog",
+    "op": "set",
+    "path": "traits.1.leap",
+    "value": {
+      "long": 10,
+      "high": 5
+    }
+  },
+  {
+    "target": "monsters/giant-frog",
+    "op": "set",
+    "path": "traits.1.leap",
+    "value": {
+      "long": 20,
+      "high": 10
+    }
+  },
+  {
+    "target": "monsters/giant-toad",
+    "op": "set",
+    "path": "traits.1.leap",
+    "value": {
+      "long": 20,
+      "high": 10
+    }
+  },
+  {
+    "target": "monsters/lion",
+    "op": "set",
+    "path": "traits.1.leap",
+    "value": {
+      "long": 25,
+      "run": 10
+    }
+  },
+  {
+    "target": "monsters/saber-toothed-tiger",
+    "op": "set",
+    "path": "traits.0.leap",
+    "value": {
+      "long": 25,
+      "run": 10
+    }
+  },
+  {
+    "target": "monsters/adult-white-dragon",
+    "op": "set",
+    "path": "traits.0.ice_walk",
+    "value": true
+  },
+  {
+    "target": "monsters/ancient-white-dragon",
+    "op": "set",
+    "path": "traits.0.ice_walk",
+    "value": true
+  },
+  {
+    "target": "monsters/young-white-dragon",
+    "op": "set",
+    "path": "traits.0.ice_walk",
+    "value": true
+  },
+  {
+    "target": "monsters/white-dragon-wyrmling",
+    "op": "set",
+    "path": "traits.0.ice_walk",
+    "value": true
+  },
+  {
+    "target": "monsters/ankheg",
+    "op": "set",
+    "path": "traits.0.burrows_rock",
+    "value": "half"
+  },
+  {
+    "target": "monsters/purple-worm",
+    "op": "set",
+    "path": "traits.0.burrows_rock",
+    "value": "half"
+  },
+  {
+    "target": "monsters/earth-elemental",
+    "op": "set",
+    "path": "traits.0.burrows_rock",
+    "value": "full"
+  },
+  {
+    "target": "monsters/xorn",
+    "op": "set",
+    "path": "traits.0.burrows_rock",
+    "value": "full"
+  },
+  {
+    "target": "monsters/gibbering-mouther",
+    "op": "set",
+    "path": "traits.0.rough_ground",
+    "value": 10
+  },
+  {
+    "target": "monsters/steam-mephit",
+    "op": "set",
+    "path": "traits.0.blurred",
+    "value": true
+  },
+  {
+    "target": "monsters/invisible-stalker",
+    "op": "set",
+    "path": "traits.1.always_has",
+    "value": "invisible"
+  },
+  {
+    "target": "monsters/marilith",
+    "op": "set",
+    "path": "traits.2.reactive",
+    "value": true
+  },
+  {
+    "target": "monsters/rakshasa",
+    "op": "set",
+    "path": "traits.0.magic_proof",
+    "value": true
+  },
+  {
+    "target": "monsters/rakshasa",
+    "op": "set",
+    "path": "traits.0.opened_by",
+    "value": {
+      "type": "piercing",
+      "spell": "Bless"
+    }
+  },
+  {
+    "target": "monsters/half-dragon",
+    "op": "set",
+    "path": "traits.0.origin",
+    "value": "fire"
+  },
+  {
+    "target": "monsters/shield-guardian",
+    "op": "set",
+    "path": "traits.0.bound",
+    "value": 60
+  },
+  {
+    "target": "monsters/mimic",
+    "op": "set",
+    "path": "traits.0.adhesive",
+    "value": 13
+  },
+  {
     "target": "spells/light",
     "op": "set",
     "path": "mechanics",
@@ -3230,5 +3873,55 @@
   {"target": "spells/phantasmal-force", "op": "set", "path": "mechanics", "value": {"targets": 1, "save": {"ability": "int"}, "phantasm": {"dice": "2d8", "type": "psychic"}}},
   {"target": "spells/ray-of-enfeeblement", "op": "set", "path": "mechanics", "value": {"targets": 1, "save": {"ability": "con"}, "modifiers": [{"on": "failed_save", "repeat_save": true, "weaker": "1d8", "mode": "disadvantage", "rolls": ["attack", "check", "save"], "abilities": ["str"]}, {"on": "saved", "once": true, "mode": "disadvantage", "rolls": ["attack"], "until": "start_of_your_next_turn"}]}},
   {"target": "spells/find-familiar", "op": "set", "path": "mechanics.summon.delivers", "value": 100},
-  {"target": "spells/find-familiar", "op": "set", "path": "mechanics.summon.ends", "value": []}
+  {"target": "spells/find-familiar", "op": "set", "path": "mechanics.summon.ends", "value": []},
+  {"target": "spells/fly", "op": "set", "path": "mechanics", "value": {"willing": true, "targets": 1, "upcast": {"targets": 1}, "modifiers": [{"speeds": {"fly": 60}}]}},
+  {"target": "spells/stoneskin", "op": "set", "path": "mechanics", "value": {"willing": true, "targets": 1, "consumes": "diamond-dust", "modifiers": [{"resists": ["bludgeoning", "piercing", "slashing"]}]}},
+  {"target": "spells/greater-invisibility", "op": "set", "path": "mechanics", "value": {"targets": 1, "grants": {"condition": "invisible"}}},
+  {"target": "spells/blight", "op": "set", "path": "mechanics.save.fail_types", "value": ["plant"]},
+  {"target": "spells/charm-monster", "op": "set", "path": "mechanics.save.advantage_in_fight", "value": true},
+  {"target": "spells/charm-monster", "op": "set", "path": "mechanics.conditions", "value": [{"condition": "charmed", "on": "failed_save", "rounds": 600}]},
+  {"target": "spells/charm-monster", "op": "set", "path": "mechanics.modifiers", "value": [{"on": "failed_save", "charmed": "friend"}]},
+  {"target": "spells/vitriolic-sphere", "op": "set", "path": "mechanics", "value": {"save": {"ability": "dex", "on_success": "half"}, "damage": [{"dice": "10d4", "type": "acid"}], "upcast": {"damage": [{"dice": "2d4", "type": "acid"}]}, "area": {"shape": "sphere", "size": 20}, "later_damage": {"dice": "5d4", "type": "acid"}}},
+  {"target": "spells/ice-storm", "op": "set", "path": "mechanics.zone", "value": {"triggers": [], "on_cast": true, "difficult": true, "until": "end_of_your_next_turn"}},
+  {"target": "spells/hypnotic-pattern", "op": "set", "path": "mechanics.save.sighted", "value": true},
+  {"target": "spells/hypnotic-pattern", "op": "set", "path": "mechanics.conditions", "value": [{"condition": "charmed", "on": "failed_save", "ends_on_damage": true, "wakes": true}, {"condition": "incapacitated", "on": "failed_save", "ends_on_damage": true, "wakes": true, "needs": "charmed"}]},
+  {"target": "spells/hypnotic-pattern", "op": "set", "path": "mechanics.modifiers", "value": [{"on": "failed_save", "speed_zero": true, "tied": true}]},
+  {"target": "spells/hypnotic-pattern", "op": "set", "path": "mechanics.ends_when_free", "value": true},
+  {"target": "spells/fear", "op": "set", "path": "mechanics.disarms", "value": true},
+  {"target": "spells/fear", "op": "set", "path": "mechanics.modifiers", "value": [{"on": "failed_save", "flees": true, "repeat_save": true, "tied": true}]},
+  {"target": "spells/fear", "op": "set", "path": "mechanics.ends_when_free", "value": true},
+  {"target": "spells/confusion", "op": "set", "path": "mechanics", "value": {"save": {"ability": "wis"}, "area": {"shape": "sphere", "size": 10}, "upcast": {"area": 5}, "ends_when_free": true, "modifiers": [{"on": "failed_save", "no_reactions": true, "no_bonus_actions": true, "confused": true, "repeat_save": true}]}},
+  {"target": "spells/phantasmal-killer", "op": "set", "path": "mechanics.modifiers", "value": [{"on": "failed_save", "rolls": ["attack", "check"], "mode": "disadvantage", "repeat_save": true, "repeat_hurts": true}]},
+  {"target": "spells/phantasmal-killer", "op": "set", "path": "mechanics.ends_when_free", "value": true},
+  {"target": "spells/sleet-storm", "op": "set", "path": "mechanics.zone.obscures", "value": "heavy"},
+  {"target": "spells/stinking-cloud", "op": "set", "path": "mechanics.zone.obscures", "value": "heavy"},
+  {"target": "spells/cloudkill", "op": "set", "path": "mechanics.zone.obscures", "value": "heavy"},
+  {"target": "spells/cloudkill", "op": "set", "path": "mechanics.zone.drifts", "value": 10},
+  {"target": "spells/vampiric-touch", "op": "set", "path": "mechanics", "value": {"attack": "melee", "targets": 1, "damage": [{"dice": "3d6", "type": "necrotic"}], "upcast": {"damage": [{"dice": "1d6", "type": "necrotic"}]}, "drains": true, "again": {"economy": "action"}}},
+  {"target": "spells/fire-shield", "op": "set", "path": "mechanics", "value": {"targets": 1, "glows": {"bright": 10, "dim": 10}, "forms": {"warm": [{"resists": ["cold"], "strikes_back": {"dice": "2d8", "type": "fire"}}], "chill": [{"resists": ["fire"], "strikes_back": {"dice": "2d8", "type": "cold"}}]}}},
+  {"target": "spells/gaseous-form", "op": "set", "path": "mechanics", "value": {"willing": true, "targets": 1, "upcast": {"targets": 1}, "modifiers": [{"vapor": true, "resists": ["bludgeoning", "piercing", "slashing"], "unaffected_by": ["prone"], "rolls": ["save"], "abilities": ["str", "dex", "con"], "mode": "advantage"}]}},
+  {"target": "spells/blink", "op": "set", "path": "mechanics", "value": {"targets": 1, "modifiers": [{"blinks": true}]}},
+  {"target": "spells/major-image", "op": "set", "path": "mechanics", "value": {"area": {"shape": "cube", "size": 20}, "zone": {"triggers": [], "on_cast": false, "image": true, "anywhere": true}, "longer": [{"level": 4, "duration": "Until dispelled", "concentration": false}]}},
+  {"target": "spells/modify-memory", "op": "set", "path": "mechanics", "value": {"save": {"ability": "wis", "advantage_in_fight": true}, "targets": 1, "ends_when_free": true, "conditions": [{"condition": "charmed", "on": "failed_save", "ends_on_damage": true, "ends_on_spell": true}, {"condition": "incapacitated", "on": "failed_save", "ends_on_damage": true, "ends_on_spell": true, "needs": "charmed"}]}},
+  {"target": "spells/conjure-minor-elementals", "op": "set", "path": "mechanics", "value": {"area": {"shape": "emanation", "size": 15}, "zone": {"triggers": [], "on_cast": false, "hinders_foes": true, "boosts": {"dice": "2d8", "upcast": "1d8", "types": ["acid", "cold", "fire", "lightning"]}}}},
+  {"target": "spells/conjure-elemental", "op": "set", "path": "mechanics", "value": {"save": {"ability": "dex"}, "damage": [{"dice": "8d8", "type": "lightning"}], "damage_types": ["lightning", "thunder", "fire", "cold"], "upcast": {"damage": [{"dice": "1d8", "type": "lightning"}]}, "conditions": [{"condition": "restrained", "on": "failed_save"}], "area": {"shape": "emanation", "size": 5}, "zone": {"triggers": ["enter", "start_turn"], "once_per_turn": false, "on_cast": false, "optional": true, "anchor": "point", "space": 2, "seizes": {"again": "4d8", "upcast": "1d8"}}}},
+  {"target": "spells/faithful-hound", "op": "set", "path": "mechanics", "value": {"save": {"ability": "dex"}, "damage": [{"dice": "4d8", "type": "force"}], "area": {"shape": "emanation", "size": 5}, "zone": {"triggers": [], "on_cast": false, "anchor": "point", "bites": true, "leash": 300, "moves": 30}, "before_fight": true}},
+  {"target": "spells/dimension-door", "op": "set", "path": "mechanics", "value": {"targets": 2, "teleports": 500, "brings": 5}},
+  {"target": "spells/dominate-beast", "op": "set", "path": "mechanics.save.advantage_in_fight", "value": true},
+  {"target": "spells/dominate-beast", "op": "set", "path": "mechanics.dominates", "value": true},
+  {"target": "spells/dominate-beast", "op": "set", "path": "mechanics.ends_when_free", "value": true},
+  {"target": "spells/dominate-beast", "op": "set", "path": "mechanics.conditions", "value": [{"condition": "charmed", "on": "failed_save", "plain_on_damage": true}]},
+  {"target": "spells/dominate-beast", "op": "set", "path": "mechanics.longer", "value": [{"level": 5, "duration": "Concentration, up to 10 minutes", "concentration": true}, {"level": 6, "duration": "Concentration, up to 1 hour", "concentration": true}, {"level": 7, "duration": "Concentration, up to 8 hours", "concentration": true}]},
+  {"target": "spells/dominate-person", "op": "set", "path": "mechanics.save.advantage_in_fight", "value": true},
+  {"target": "spells/dominate-person", "op": "set", "path": "mechanics.dominates", "value": true},
+  {"target": "spells/dominate-person", "op": "set", "path": "mechanics.ends_when_free", "value": true},
+  {"target": "spells/dominate-person", "op": "set", "path": "mechanics.conditions", "value": [{"condition": "charmed", "on": "failed_save", "plain_on_damage": true}]},
+  {"target": "spells/dominate-person", "op": "set", "path": "mechanics.longer", "value": [{"level": 6, "duration": "Concentration, up to 10 minutes", "concentration": true}, {"level": 7, "duration": "Concentration, up to 1 hour", "concentration": true}, {"level": 8, "duration": "Concentration, up to 8 hours", "concentration": true}]},
+  {"target": "spells/resilient-sphere", "op": "set", "path": "mechanics", "value": {"save": {"ability": "dex", "unwilling_only": true}, "targets": 1, "max_size": "large", "ends_when_free": true, "modifiers": [{"on": "failed_save", "enclosed": true}]}},
+  {"target": "spells/summon-dragon", "op": "set", "path": "mechanics.summon.shares", "value": "resistance"},
+  {"target": "spells/arcane-hand", "op": "set", "path": "mechanics", "value": {"attack": "melee", "targets": 1, "damage": [{"dice": "5d8", "type": "force"}], "upcast": {"damage": [{"dice": "2d8", "type": "force"}]}, "area": {"shape": "cube", "size": 10}, "zone": {"triggers": [], "on_cast": false, "space": 2}, "force": {"moves": 60, "space": 2}, "acts": {"forceful": {"mechanics": {"save": {"ability": "str"}, "max_size": "huge"}, "shoves": 5}, "grasping": {"mechanics": {"save": {"ability": "dex"}, "max_size": "huge", "conditions": [{"condition": "grappled", "on": "failed_save", "escape": "either"}]}}, "crush": {"mechanics": {"damage": [{"dice": "4d6", "type": "bludgeoning", "add_modifier": true}], "upcast": {"damage": [{"dice": "2d6", "type": "bludgeoning"}]}}, "needs_held": true}}}},
+  {"target": "spells/mislead", "op": "set", "path": "mechanics", "value": {"targets": 1, "grants": {"condition": "invisible", "ends_on_acting": true}, "modifiers": [{"double": true}]}},
+  {"target": "spells/passwall", "op": "set", "path": "mechanics", "value": {"area": {"shape": "line", "size": 20, "width": 5}, "zone": {"triggers": [], "on_cast": false, "passage": 20}}},
+  {"target": "spells/phantom-steed", "op": "set", "path": "mechanics", "value": {"before_fight": true, "summon": {"forms": [{"id": "steed", "name": "Phantom Steed", "monster": "riding-horse"}], "ends": ["zero_hp", "damaged"], "unique": true, "mounts": true, "speed": 100}}},
+  {"target": "subclasses/draconic-sorcery", "op": "set", "path": "features.14.toggles.0.grants.effects.0.op", "value": "set"}
 ]

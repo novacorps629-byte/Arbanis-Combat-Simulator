@@ -166,6 +166,8 @@ import {
   type CarriedPower,
   type Carrier,
   carriedPowers,
+  classesOf,
+  extraHitPoints,
   grantsOf,
   speedWithItems,
   withItems,
@@ -299,7 +301,11 @@ export function currentCombatant(encounter: Encounter): EncounterCombatant | nul
 /** What a combatant carries its magic items with (our addition). */
 export function carrierOf(ctx: EncounterContext, c: EncounterCombatant): Carrier {
   if (c.character === null)
-    return { inventory: c.items ?? [], active: c.active ?? [], classes: [] };
+    return {
+      inventory: c.items ?? [],
+      active: c.active ?? [],
+      classes: classesOf(lookup(ctx.catalog.monsters, c.monster ?? ""), ctx.catalog),
+    };
   const { build, state } = characterRef(ctx, c);
   const { classes } = computePlaySheet(build, state, ctx.catalog);
   return { ...state, classes: classes.map((x) => x.class_id) };
@@ -8679,18 +8685,20 @@ function run(
         hp = Math.max(1, roll(def.hit_dice, rng).total);
       }
       const numbered = id === def.id ? def.name : `${def.name} ${id.slice(def.id.length + 1)}`;
-      e.combatants.push(
-        combatant({
-          id,
-          name: action.name ?? numbered,
-          monster: def.id,
-          side: action.side,
-          hp,
-          in_lair: action.in_lair ?? false,
-          ...(action.items?.length ? { items: action.items } : {}),
-          auto_legendary_resistance: action.auto_legendary_resistance ?? true,
-        }),
-      );
+      const joining = combatant({
+        id,
+        name: action.name ?? numbered,
+        monster: def.id,
+        side: action.side,
+        hp,
+        in_lair: action.in_lair ?? false,
+        ...(action.items?.length ? { items: action.items } : {}),
+        auto_legendary_resistance: action.auto_legendary_resistance ?? true,
+      });
+      // Amulet of Health (our addition). Hit Points that were given are what it has.
+      if (action.hp === undefined) hp += extraHitPoints(def, joining, ctx.catalog);
+      joining.hp = hp;
+      e.combatants.push(joining);
       notes.push(message("combatant.joins_hp", { name: action.name ?? numbered, hp }));
       break;
     }
@@ -11734,7 +11742,14 @@ function ownMonsterDef(ctx: EncounterContext, c: EncounterCombatant): MonsterDef
     ? summonedDef(ctx, s.template, s.vars, s.choices)
     : (lookup(ctx.catalog.monsters, c.monster) ??
       fail(message("refusal.unknown_monster", { monster: c.monster ?? "" })));
-  return s?.creature_type ? { ...def, creature_type: s.creature_type } : def;
+  const more = extraHitPoints(def, c, ctx.catalog);
+  return more || s?.creature_type
+    ? {
+        ...def,
+        hit_points: def.hit_points + more,
+        creature_type: s?.creature_type ?? def.creature_type,
+      }
+    : def;
 }
 
 /** Summoned stat blocks, made once per template and values (the reducer asks for them often). */
@@ -12318,11 +12333,15 @@ function ownSenses(ctx: EncounterContext, c: EncounterCombatant): Senses {
     c.monster === null
       ? []
       : grantsOf(c, ctx.catalog).flatMap(({ grants }) =>
-          grants.effects.flatMap((x) =>
-            x.target === sense.toLowerCase() && typeof x.value === "number" ? [x.value] : [],
-          ),
+          grants.effects.filter((x) => x.target === sense.toLowerCase()),
         );
-  const feet = (sense: string) => Math.max(senseFeet(text, sense), ...lent(sense));
+  const feet = (sense: string) => {
+    const by = lent(sense).map(({ op, value }) => ({ op, feet: Number(value) }));
+    const most = by.flatMap((x) => (x.op === "add" ? [] : [x.feet]));
+    // Goggles of Night: "wearing the goggles increases its range by 60 feet".
+    const more = by.reduce((sum, x) => sum + (x.op === "add" ? x.feet : 0), 0);
+    return Math.max(senseFeet(text, sense), ...most) + more;
+  };
   const senses = {
     blindsight: feet("Blindsight"),
     darkvision: feet("Darkvision"),

@@ -30,13 +30,14 @@ function stepsFrom({ x, y, altitude = 0 }, heights) {
  *   has burrowed
  * @param {(from, to, spent: number) => { cost: number, over: boolean } | { why: string }} about.step
  *   what a step takes after `spent` feet. `over` means there isn't enough movement for it
+ * @param {number} [about.least] the least that any step costs, so that fewer of them need to be tried
  * @param {(from, to, step) => string[]} [about.dangers] what is dangerous about a step, by name
  * @param {(at) => boolean} about.canStop whether it can end its move there
  * @returns {{ at, safest: Way, cheapest: Way }[]} nearest first. A Way is
  *   `{ path, feet, dangers: string[] }`. The safest has the fewest dangers, and the cheapest the
  *   fewest feet; when one way is both, they are the same object
  */
-export function findWays({ from, spent = 0, heights = [0], step, dangers = () => [], canStop }) {
+export function findWays({ from, spent = 0, heights = [0], step, least = 0, dangers = () => [], canStop }) {
   const start = { at: from, feet: 0, dangers: [], before: null };
   // At each point, the ways worth keeping: no other way there is both as cheap and as safe.
   const kept = new Map([[nodeOf(from), [start]]]);
@@ -50,12 +51,14 @@ export function findWays({ from, spent = 0, heights = [0], step, dangers = () =>
       const way = now[i];
       if (way.dropped) continue;
       for (const to of stepsFrom(way.at, heights)) {
+        const node = nodeOf(to);
+        const others = kept.get(node) ?? [];
+        // Whatever this step costs, there is a way that is as cheap and as safe.
+        if (others.some((other) => worse({ feet: way.feet + least, dangers: way.dangers }, other))) continue;
         const taken = step(way.at, to, spent + way.feet);
         if (taken.why !== undefined || taken.over) continue;
         const found = dangers(way.at, to, taken).filter((name) => !way.dangers.includes(name));
         const next = { at: to, feet: way.feet + taken.cost, dangers: found.length ? [...way.dangers, ...found] : way.dangers, before: way };
-        const node = nodeOf(to);
-        const others = kept.get(node) ?? [];
         if (others.some((other) => worse(next, other))) continue;
         for (const other of others) if (worse(other, next)) other.dropped = true;
         kept.set(node, [...others.filter(({ dropped }) => !dropped), next]);

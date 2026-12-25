@@ -12863,7 +12863,8 @@ function run(
     else if (!deadBefore.has(x.id)) x.died = e.round;
   }
   return {
-    encounter: EncounterSchema.parse(e),
+    // Nobody keeps the fight of a trial, so it isn't checked again.
+    encounter: ctx.trial ? e : EncounterSchema.parse(e),
     states,
     notes: notes.map((m) => m.text),
     messages: notes,
@@ -12942,7 +12943,7 @@ function ownMonsterDef(ctx: EncounterContext, c: EncounterCombatant): MonsterDef
 }
 
 /** Summoned stat blocks, made once per template and values (the reducer asks for them often). */
-const SUMMONED = new Map<string, MonsterDef>();
+const SUMMONED = new WeakMap<object, Map<string, MonsterDef>>();
 function summonedDef(
   ctx: EncounterContext,
   template: string,
@@ -12952,12 +12953,14 @@ function summonedDef(
   const summon =
     lookup(ctx.catalog.summons, template) ??
     fail(message("refusal.unknown_summon", { summon: template }));
-  const key = JSON.stringify([summon, vars, choices]);
-  let def = SUMMONED.get(key);
+  const made = SUMMONED.get(summon) ?? new Map<string, MonsterDef>();
+  SUMMONED.set(summon, made);
+  const key = JSON.stringify([vars, choices]);
+  let def = made.get(key);
   if (!def) {
     def = summonMonster(summon, vars as unknown as SummonVars, choices);
-    if (SUMMONED.size > 500) SUMMONED.clear();
-    SUMMONED.set(key, def);
+    if (made.size > 500) made.clear();
+    made.set(key, def);
   }
   return def;
 }

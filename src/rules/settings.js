@@ -47,7 +47,7 @@ const SETTINGS = {
   // D91: a Gust of Wind that is turned makes those it now blows on save at the end of their turn, or
   // 'at_once' as well.
   'wind.turned': { value: 'end_of_turn', isRight: (value) => ['end_of_turn', 'at_once'].includes(value) },
-  // Q55: whether a side has 'lost' once everyone of it who still stands is dominated by the other, or
+  // D132: whether a side has 'lost' once everyone of it who still stands is dominated by the other, or
   // the fight goes on until the spell ends.
   'dominated.alone': { value: 'lost', isRight: (value) => ['lost', 'fights_on'].includes(value) },
   // D38: whether the tactics can tell roughly how dangerous an enemy is by looking at it.

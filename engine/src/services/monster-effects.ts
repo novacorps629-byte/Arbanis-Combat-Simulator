@@ -50,6 +50,9 @@ export function swallowedApart(e: Encounter, a: string, b: string): boolean {
   if (away(a) !== away(b)) return true;
   // "The ghost can't be targeted by any attack, spell, or other effect" while in a body.
   if (e.effects.some((z) => z.source === b && z.place === "possessing")) return true;
+  // Its own jaws are outside its stomach too.
+  if (e.effects.some((z) => z.target === b && z.source === a && z.condition === "swallowed"))
+    return true;
   const [x, y] = [insideOf(e, a), insideOf(e, b)];
   return x !== y && x !== b && y !== a;
 }

@@ -267,7 +267,7 @@ test('Consume Life kills a living creature at 0 Hit Points and heals the wisp by
   }
   const healed = find(done.state, 'will-o-wisp').hp - 1;
   assert.ok(healed >= 3 && healed <= 18);
-  assert.ok(viewOf(done.state, 'fighter').dead ?? find(done.state, 'fighter').defeated);
+  assert.ok(done.state.characters.fighter.state.dead);
   assert.ok(find(done.state, 'will-o-wisp').used.bonus_action);
   assert.equal(uses(standing(fight(['will-o-wisp A1'], ['weak B1']), 'will-o-wisp'), 'Consume Life').length, 0, 'not on someone standing');
 });

@@ -15946,6 +15946,8 @@ export function mapCover(
       x.position &&
       !x.defeated &&
       !outOfFight(ctx, x) &&
+      // Whoever is inside a monster is in nobody's way (P31).
+      insideOf(e, x.id) === null &&
       !isBuried(x),
   );
   // Spell walls that give cover to lines through their squares (Blade Barrier).

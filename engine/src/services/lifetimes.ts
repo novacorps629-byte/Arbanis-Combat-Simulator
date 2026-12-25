@@ -60,6 +60,8 @@ export interface SweepEffect {
   readonly label: string;
   readonly concentration: boolean;
   readonly ends_on: readonly string[];
+  /** Its target and source share a space: inside a monster, or with one attached (P31). */
+  readonly place?: string | undefined;
 }
 
 export type SweepReason =
@@ -171,7 +173,8 @@ export function effectEnding(
     return { why: "source_incapacitated", name: source.id };
   }
   if (effect.ends_on.includes("target_down") && target.out) return { why: "target_down" };
-  if (effect.ends_on.includes("source_down") && source?.out) {
+  // "If the behir dies, a swallowed creature is no longer Restrained and can escape" (P31).
+  if ((effect.ends_on.includes("source_down") || effect.place) && source?.out) {
     return { why: "source_down", name: source.id };
   }
   if (effect.concentration && source && source.concentration !== effect.label) {

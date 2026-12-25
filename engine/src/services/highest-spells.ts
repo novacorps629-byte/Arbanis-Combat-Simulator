@@ -980,13 +980,8 @@ export function highestSpells(tools: HighestTools) {
       return;
     }
     kept.host = t.id;
-    tools.addEffects(t, ["charmed"], {
-      source: c.id,
-      label: spell.name,
-      concentration: false,
-      ends: null,
-      controls: true,
-    });
+    // Its body does what the caster wants. Any other way to be Charmed can't keep it from that.
+    give(c, t, ["possessed"], spell.name, { controls: true });
   };
 
   /** Whether a spell of this level from `c` stops at a globe that `t` is in and `c` isn't. */

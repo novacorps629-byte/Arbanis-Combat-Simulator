@@ -375,6 +375,8 @@ function causeOf(action, nameOf) {
     case 'unarmed': return UNARMED[action.shove ?? action.option];
     case 'use_item': return nameOf('item', action.item);
     case 'strike': return nameOf('zone', action.zone);
+    case 'end_zone': return nameOf('zone', action.zone);
+    case 'recover': return 'Collecting itself';
     case 'move_zone': return `Move ${nameOf('zone', action.zone)}`;
     case 'again':
     case 'lift':

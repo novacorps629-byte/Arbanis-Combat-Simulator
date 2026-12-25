@@ -96,6 +96,7 @@ export function formsFor(state, id) {
 export function offerForms(state, me, { spell, targets, range, slot }, offer) {
   const { form_rules: rules, save } = spell.mechanics;
   const { save_dc: dc } = viewOf(state, me.id).spellcasting[0] ?? {};
+  const shaped = [];
   for (const id of targets.ids) {
     const x = memberOf(state, id);
     const own = x.side === me.side;
@@ -114,5 +115,18 @@ export function offerForms(state, me, { spell, targets, range, slot }, offer) {
         ? { roll: 'none', ...doing, shape: { ...numbersOf(form), temporary: form.hit_points, casts: Boolean(rules?.casts) } }
         : { roll: 'save', ability: 'wis', dc, ...doing, conditions: [{ condition: 'shaped', ends_on_damage: !rules?.lasting }] },
     });
+    if (own) shaped.push({ id, form, does: { roll: 'none', ...doing, shape: { ...numbersOf(form), temporary: form.hit_points, casts: false } } });
   }
+  // Animal Shapes (page 108): "any number of willing creatures", and here one form for all of them.
+  // Whoever casts spells keeps its own shape.
+  const others = shaped.filter(({ id }) => id !== me.id && !viewOf(state, id).spellcasting.length);
+  if (spell.mechanics.targets || save || others.length < 2) return;
+  const [{ form }] = others;
+  const alike = others.filter((x) => x.form.id === form.id);
+  if (alike.length < 2) return;
+  offer(undefined, { targets: alike.map(({ id }) => id), form: form.id }, {
+    way: `${form.name} for ${alike.map(({ id }) => memberOf(state, id).name).join(', ')}`,
+    choose: { targets: targets.ids, form: formsUnder(state, rules, alike[0].id).map((x) => x.id) },
+    does: { ...alike[0].does, shape: undefined, parts: alike.map(({ id, does }) => ({ target: id, does })) },
+  });
 }

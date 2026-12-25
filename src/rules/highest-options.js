@@ -338,6 +338,8 @@ export const isHighest = (m) => Boolean(m?.areas || m?.leaves || m?.zone?.heals 
 /** The options of a spell that this file knows, like offerSpell. Returns false for any other spell. */
 export function offerHighest(state, me, { spell, slot }, offer) {
   const m = spell.mechanics;
+  // By itself Wish does nothing: what it duplicates is offered as options of their own.
+  if (spell.id === 'wish') return true;
   const about = { spell, slot };
   if (m.dusts) dusts(state, me, about, offer);
   if (m.wall && m.damage.length && !m.wall.side && !m.wall.between) cuts(state, me, spell, slot, offer);

@@ -404,7 +404,7 @@ export function introduce(state, c) {
   const has = c.character !== null ? { has: resourcesOf(state, c.character) } : c.summon || c.items ? { has: { ...(c.summon ? spellsOf(state, c) : {}), ...suppliesOf(c.items ?? [], catalog) } } : {};
   const owner = c.summon ? { owner: c.summon.by } : {};
   const size = spaceForSize(view.size ?? 'medium');
-  return { id: c.id, name: c.name, side: c.side, at: squareName(c.position), ...(size > 1 ? { size } : {}), hp: view.hp, max: view.max_hp, ac: view.armor_class, ...owner, ...has };
+  return { id: c.id, name: c.name, side: c.side, at: c.position ? squareName(c.position) : null, ...(size > 1 ? { size } : {}), hp: view.hp, max: view.max_hp, ac: view.armor_class, ...owner, ...has };
 }
 
 export function frozen(value) {
@@ -534,11 +534,18 @@ function sayWhere(events, state, encounter) {
   }
 }
 
+/** Whom a Simulacrum was made after: it is built the same way (page 160). */
+function likeness(state, id) {
+  const { simulacrum } = state.encounter.combatants.find(({ character }) => character === id);
+  const { build } = state.characters[memberOf(state, simulacrum.of).character];
+  return { build };
+}
+
 function keep(state, { result, dice }) {
   state.encounter = result.encounter;
   state.rng = { ...state.rng, fight: dice };
   state.characters = { ...state.characters };
-  for (const id in result.states) state.characters[id] = { ...state.characters[id], state: frozen(result.states[id]) };
+  for (const id in result.states) state.characters[id] = { ...(state.characters[id] ?? likeness(state, id)), state: frozen(result.states[id]) };
   spreadClouds(state);
 }
 

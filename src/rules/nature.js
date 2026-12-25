@@ -210,7 +210,7 @@ function addPacks(state, me, add) {
   const enemies = enemiesOf(state, me);
   for (const zone of state.encounter.zones.filter(({ by, point }) => by === me.id && point)) {
     const feet = spells[zone.spell]?.mechanics?.zone?.moves_along;
-    if (!feet || !me.moved) continue;
+    if (!feet || !me.moved || zone.heals) continue;
     const from = { position: zone.point, size: zone.space, altitude: 0 };
     const already = insideOf(state, zone.area, from, zone.point);
     const average = (dice) => { const [n, sides] = dice.split('d').map(Number); return (n * (sides + 1)) / 2; };

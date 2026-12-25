@@ -3603,12 +3603,12 @@ function run(
         applyTo(target, [{ type: "add_condition", condition: "prone" }]);
       }
     }
+    special.ended(effect);
     // "On a success, the spell ends" (Ensnaring Strike): nothing is left to concentrate on.
     const source = e.combatants.find((c) => c.id === effect.source);
     if (effect.ends_when_free && source && !holdsSomeone(source.id, effect.label)) {
       stopConcentrating(source, effect.label);
     }
-    special.ended(effect);
   };
   /**
    * Bound (Shield Guardian, SRD p. 323; our addition): "If the guardian is within 60 feet of the
@@ -4394,7 +4394,7 @@ function run(
   const endZone = (z: Zone, why: Message): void => {
     e.zones = e.zones.filter((x) => x.id !== z.id);
     notes.push(message("zone.ends", { label: z.label, why }));
-    if (why.code !== "why.dispelled") highest.zoneEnds(z);
+    highest.zoneEnds(z);
   };
   /** The creatures in an Emanation of `size` feet around `c` (not `c`), by position. */
   const emanationAround = (c: EncounterCombatant, size: number): EncounterCombatant[] | null => {
@@ -5060,7 +5060,8 @@ function run(
       // The bars of a Forcecage hold whoever is pushed against them.
       const caged = e.zones.some((z) => {
         const squares = z.unique === "forcecage" ? zoneSquares(z) : null;
-        return !!squares && standsIn(squares, t) !== standsIn(squares, { ...t, position: to });
+        const within = (p: GridPoint) => spaceKeys(p, size).filter((sq) => squares?.has(sq)).length;
+        return !!squares && within(at) !== within(to);
       });
       if (caged) break;
       const terrain = terrainOf(e, ctx, t, t.altitude);
@@ -8553,7 +8554,8 @@ function run(
       for (const z of e.zones.filter((x) => x.image && x.by === c.id && x.label === spell.name)) {
         endZone(z, message("why.replaced"));
       }
-      const followsCaster = m.area?.shape === "emanation" && zone?.anchor === "caster";
+      const followsCaster =
+        m.area?.shape === "emanation" && zone?.anchor === "caster" && !zone.stays;
       const until_when = m.conditions.find((x) => x.until === "end_of_its_turn")
         ? "end_of_its_turn"
         : null;
@@ -11340,6 +11342,12 @@ function run(
     );
     e.marks = e.marks.filter((m) => !tied.includes(m));
     modifiersEnd(tied);
+    // "Ending the spell on itself on a success" (Irresistible Dance, Weird): nobody is left (P27).
+    for (const m of tied) {
+      const by = e.combatants.find((x) => x.id === m.by);
+      if (by && spellNamed(m.label)?.mechanics?.ends_when_free && !holdsSomeone(by.id, m.label))
+        stopConcentrating(by, m.label);
+    }
     // Faithful Hound: "or until the two of you are more than 300 feet apart from each other" (P24).
     for (const z of e.zones.filter((x) => x.leash)) {
       const by = e.combatants.find((x) => x.id === z.by);
@@ -13744,8 +13752,10 @@ function run(
           if (c.features_used.includes(key)) {
             fail(message("refusal.already_used_turn_2", { name: c.name, feature: z.label }));
           }
+          // The pack is there itself; Conjure Celestial's light shines on whoever it reaches (P27).
           const taken = e.combatants.find(
             (x) =>
+              !z.heals &&
               x.position &&
               !outOfFight(ctx, x) &&
               !x.altitude &&
@@ -13854,6 +13864,9 @@ function run(
         e.zones.find((x) => x.id === action.zone) ??
         fail(message("refusal.no_zone", { zone: action.zone }));
       endZone(z, message("why.ended"));
+      // The bead of a Delayed Blast Fireball: letting go of it ends the spell (P27).
+      const by = z.unique === "delayed_blast" && e.combatants.find((x) => x.id === z.by);
+      if (by) stopConcentrating(by, z.label, message("why.ended"));
       break;
     }
     case "end_effect": {
@@ -16999,7 +17012,8 @@ export function moverOf(
     // Forcecage (p. 133): "a creature inside the spell's area can't leave it by nonmagical means".
     if (z.unique === "forcecage" && !z.segments.length) {
       const area = zoneArea(e, ctx, z);
-      const within = (at: AirPoint) => !!area && inArea(area, { position: at, size });
+      // No part of it can be on the other side of the bars.
+      const within = (at: AirPoint) => spaceKeys(at, size).filter((sq) => area?.has(sq)).length;
       return [{ label: z.label, stops: (a: AirPoint, b: AirPoint) => within(a) !== within(b) }];
     }
     if (spellOf(ctx, z)?.wall?.windy && ["tiny", "small"].includes(sizeOf(ctx, c) ?? "")) {
@@ -17450,7 +17464,7 @@ function wholeZone(e: Encounter, ctx: EncounterContext, z: Zone): Set<string> | 
   // An Emanation leaves out the space it comes from, but whoever a Flaming Sphere has rolled into
   // stands "within 5 feet of the sphere" all the same, as does whoever is in the Faithful Hound's.
   const own =
-    (z.ram || z.seizes || z.bites || z.shields_from) && z.point ? spaceKeys(z.point, z.space) : [];
+    (z.ram || z.seizes || z.bites || z.shields_from || z.only_types) && z.point ? spaceKeys(z.point, z.space) : [];
   if (ctx.grid) {
     return new Set([...ctx.grid.area(z.area, origin, placement, mapWalls(e)).squares, ...own]);
   }

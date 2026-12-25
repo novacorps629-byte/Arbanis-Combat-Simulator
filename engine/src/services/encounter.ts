@@ -15833,7 +15833,10 @@ function run(
         if (what === "action" && !inAttack) delete c.first_action;
       }
       if (what === "action" && !through) c.features_used.push(CAST_ACTION);
-      if ((result as SpellCastResult).targets.some((x) => x.attack)) subclasses.avenges(c);
+      if ((result as SpellCastResult).targets.some((x) => x.attack)) {
+        subclasses.aimed(c);
+        subclasses.avenges(c);
+      }
       payUses();
       break;
     }

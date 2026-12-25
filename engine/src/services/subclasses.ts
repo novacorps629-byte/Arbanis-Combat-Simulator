@@ -781,6 +781,7 @@ export function subclassFeatures(tools: SubclassTools) {
       steals: third.steals,
       foretold: third.foretold,
       wounded: third.wounded,
+      aimed: third.aimed,
       tripsToo: third.tripsToo,
     } as const),
     attack,

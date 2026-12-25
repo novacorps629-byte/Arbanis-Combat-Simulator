@@ -222,6 +222,10 @@ export function thirdSubclasses(tools: SubclassTools, kit: SubclassKit) {
     c.features_used.push(LUNAR);
     return [{ dice: "2d10", bonus: 0, type: "radiant" }];
   };
+  /** Moonlight Step's Advantage is for one attack, a spell's too. */
+  const aimed = (c: C): void => {
+    e.marks = e.marks.filter((m) => !(m.kind === "stepped" && m.on === c.id && m.word === "any"));
+  };
   /** Who has been hurt by whom in this action, while a Fount of Moonlight is around someone. */
   let wounds: { on: C; by: C }[] = [];
   const wounded = (on: C, by: C): void => {
@@ -455,6 +459,7 @@ export function thirdSubclasses(tools: SubclassTools, kit: SubclassKit) {
   };
 
   return {
+    aimed,
     dazzles,
     enchants,
     feature,

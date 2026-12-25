@@ -178,6 +178,7 @@ export function createFight(setup, content, seed, changes = {}, carried = {}) {
     return rolled.events;
   });
   const prepared = setup.sides.flatMap(({ name }) => prepare(state, name));
+  prepared.push(...storeSpells(state));
   const events = [
     {
       type: 'fight',
@@ -319,6 +320,43 @@ function prepare(state, side) {
     }
   }
   return events;
+}
+
+/**
+ * Spell Storing (page 319): "a spellcaster who wears the guardian's amulet can cause the guardian to
+ * store one spell of level 4 or lower". It did on an earlier day, so that takes no spell slot now.
+ * Which spell is a question of ours (Q60): the one that does the most damage in a fight.
+ */
+function storeSpells(state) {
+  if (state.settings['guardian.stores'] === 'nothing' || state.settings['guardian.amulet'] === 'nobody') return [];
+  const events = [];
+  for (const me of state.encounter.combatants) {
+    const most = blockOf(state, me)?.traits.find(({ stores }) => stores !== undefined)?.stores;
+    const wearer = most !== undefined && state.encounter.combatants.find((x) => x.side === me.side && !x.summon && !blockOf(state, x)?.traits.some(({ bound }) => bound));
+    const best = wearer && strongestSpell(state, wearer, most);
+    if (!best) continue;
+    const done = run(state, { type: 'store', id: me.id, by: wearer.id, ...best });
+    keep(state, done);
+    events.push(...done.events);
+  }
+  return events;
+}
+
+/** The spell of someone, up to this level, that does the most damage at once: `{ spell, level }`, or null. */
+function strongestSpell(state, caster, most) {
+  const { catalog: { spells } } = around(state);
+  let best = null;
+  for (const { action, slot_levels: levels = [] } of engine.combatantOptions(state.encounter, caster.id, context(state), { check: false }).spells) {
+    const { level: own, mechanics, concentration } = spells[action.spell];
+    if (!own || own > most || action.item !== undefined || concentration || mechanics?.after_hit) continue;
+    const level = caster.character === null ? action.slot_level ?? own : Math.max(own, ...levels.filter((x) => x <= most));
+    if (level > most) continue;
+    const does = effectOf(state, { ...action, slot_level: level });
+    if (!does?.damage || !['save', 'attack'].includes(does.roll)) continue;
+    const value = (does.damage.dice + does.damage.flat) * (does.area ? 2 : 1) * (does.roll === 'save' && does.half ? 0.8 : 0.6);
+    if (value > (best?.value ?? 0)) best = { value, spell: action.spell, level };
+  }
+  return best && { spell: best.spell, level: best.level };
 }
 
 /** The version of every rule and number a fight uses, so a result can say what it came from. */
@@ -745,7 +783,7 @@ function refusal(state, action) {
   const wrong = targetRefusal(state, who, action);
   if (wrong) return wrong;
   if (action.type === 'end_zone' && state.encounter.zones.find(({ id }) => id === action.zone)?.by !== who) return "Only its caster can end that.";
-  if (['save_action', 'deed'].includes(action.type) || action.multiattack || action.replaces) {
+  if (['save_action', 'deed'].includes(action.type) || (action.type === 'cast' && action.via)) {
     const why = abilityRefusal(state, me, action);
     if (why) return why;
   }
@@ -776,8 +814,8 @@ export function targetRefusal(state, who, action) {
       if (!prey.includes(id)) return `${me.name} is berserk, and attacks the nearest creature it can see.`;
     } else if (target.side === me.side) {
       if (attacks) return `${target.name} is on ${me.name}'s side.`;
-    } else if (isDown(state, target) && !state.settings.attackDowned && !state.ruthless.includes(who)) {
-      // D15: only ruthless enemies attack someone who is down. An area can still catch them.
+    } else if (isDown(state, target) && !(action.type === 'deed' && isDead(state, target)) && !state.settings.attackDowned && !state.ruthless.includes(who)) {
+      // D15: only ruthless enemies attack someone who is down. An area can still catch them. Create Specter wants a corpse.
       return `${target.name} is at 0 Hit Points, and this fight's settings leave the fallen alone.`;
     }
   }
@@ -1171,7 +1209,7 @@ function listedFor(state, who) {
 const optionId = ({ kind, named, target, action }) =>
   [kind, action.type === 'wield' && 'wield', named ?? (NAMED_BY_TYPE.includes(action.type) ? action.type : action.attack ?? action.spell ?? action.feature ?? action.ability ?? action.item ?? action.shove ?? action.option ?? action.type),
     ...['thrown', 'two_handed', 'light_extra', 'cleave', 'horde', 'granted', 'bonus', 'recovery'].filter((key) => action[key]),
-    action.wall && (action.wall.center ? `around-${squareName(action.wall.center)}` : ['straight', action.wall.side].filter(Boolean).join('-')), action.word, action.unbound && 'unbound', action.weapon, action.summon?.forms[0], action.condition, action.type === 'cast' && action.choice, action.type === 'cast' && action.ability, action.type === 'cast' && action.metamagic?.option, action.unaffected && action.area ? undefined : action.damage_type, action.use, action.does, action.cures?.join('+'), action.slip && 'slip', action.free && 'free', action.wish && 'wish', action.zone, action.effect, action.via, action.level, action.speed, action.bonus_action && 'bonus', target].filter((part) => part !== undefined && part !== false).join(':');
+    action.wall && (action.wall.center ? `around-${squareName(action.wall.center)}` : ['straight', action.wall.side].filter(Boolean).join('-')), action.word, action.unbound && 'unbound', action.weapon, action.summon?.forms[0], action.condition, action.type === 'cast' && action.choice, action.type === 'cast' && action.ability, action.type === 'cast' && action.metamagic?.option, action.unaffected && action.area ? undefined : action.damage_type, action.type === 'deed' && action.form, action.targets && action.type === 'deed' && 'together', action.use, action.does, action.cures?.join('+'), action.slip && 'slip', action.free && 'free', action.wish && 'wish', action.zone, action.effect, action.via, action.level, action.speed, action.bonus_action && 'bonus', target].filter((part) => part !== undefined && part !== false).join(':');
 
 // --- taking an option ---------------------------------------------------------------------------
 
@@ -1303,14 +1341,14 @@ function workOn(from) {
 
 /**
  * Creatures that came from another one, right after it in the order (P31): half a pudding, a troll's
- * limb, a werewolf that was someone else. They fight as the one they come from does, or as those
+ * limb, a werewolf that was someone else, a specter or a tree that has just risen. They fight as the one they come from does, or as those
  * they now belong to.
  */
 function welcome(state, before) {
   const known = new Set(before.encounter.combatants.map(({ id }) => id));
-  return state.encounter.combatants.filter(({ id, summon, position }) => !known.has(id) && !summon && position).map((c) => {
+  return state.encounter.combatants.filter(({ id, position }) => !known.has(id) && position).map((c) => {
     const { order } = state.encounter;
-    const from = memberOf(state, order[order.indexOf(c.id) - 1]);
+    const from = memberOf(state, c.summon?.by ?? order[order.indexOf(c.id) - 1]);
     const kin = [from, ...state.encounter.combatants].find((x) => x && x.id !== c.id && x.side === c.side && state.profiles[x.id]);
     if (kin && !state.profiles[c.id]) state.profiles = { ...state.profiles, [c.id]: state.profiles[kin.id] };
     return { type: 'arrives', who: c.id, creature: introduce(state, c) };

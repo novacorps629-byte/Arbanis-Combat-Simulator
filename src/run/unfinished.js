@@ -159,7 +159,7 @@ function ofCreature(monster, { coverage, catalog }, found) {
       if (WORKING.some((key) => (Array.isArray(entry[key]) ? entry[key].length : entry[key])) || entry.attacks?.length) continue;
       if (NOTHING_LOST.test(entry.name) || QUICK_ACTION.test(entry.text)) continue;
       if (name === 'Multiattack') {
-        if (!readMultiattack(entry.text, attacks, 'same', monster.multiattack, namedAbilities(monster, content.catalog.spells))) add('Multiattack', entry.text);
+        if (!readMultiattack(entry.text, attacks, 'same', monster.multiattack, namedAbilities(monster, catalog.spells))) add('Multiattack', entry.text);
         continue;
       }
       add(name);

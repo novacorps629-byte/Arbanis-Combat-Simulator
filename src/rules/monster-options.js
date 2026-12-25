@@ -3,8 +3,9 @@
 // leave on a creature. Page numbers are from the SRD 5.2.1.
 
 import { distance, inWater, squareName } from '../core/grid.js';
-import { effectOf, NOTHING } from './effects.js';
-import { around, blockOf, engineCheck, follow, isDead, isDown, memberOf, multiattackOf, plain, viewOf } from './fight.js';
+import * as engine from '../../engine/dist/index.js';
+import { effectOf, NOTHING, ownPart } from './effects.js';
+import { around, blockOf, context, engineCheck, follow, isDead, isDown, memberOf, multiattackOf, plain, viewOf } from './fight.js';
 import { attacksOpen } from './multiattack.js';
 import { feetBetween, moveOptions, speedsOf, spaceOf } from './movement.js';
 import { isHiddenFrom } from './senses.js';
@@ -74,10 +75,16 @@ export function abilityRefusal(state, me, action) {
   if (action.type === 'deed' && action.to && !placesFor(state, me, action).some(({ to }) => to === squareName(action.to))) {
     return `${me.name} can't get to ${squareName(action.to)} with ${plain(action.ability)}.`;
   }
+  // "touches another creature with its horn" (Unicorn's Blessing).
+  if (action.type === 'cast' && action.targets?.includes(me.id) && noteOf(state, me, action)?.startsWith('another creature')) return `${me.name} can't cast this on itself.`;
+  if (action.trees?.some((at) => !treesNear(state, me, action).some((tree) => tree.x === at.x && tree.y === at.y))) return `${me.name} needs trees that it can see.`;
   if (!action.multiattack && !action.replaces) return null;
   const replaces = multiattackUse(state, me, action);
   return action.multiattack && replaces === (action.replaces ?? 0) ? null : `${partName(state, action)} isn't part of ${me.name}'s Multiattack like that now.`;
 }
+
+/** What a stat block says about one of the spells that it casts. */
+const noteOf = (state, me, { via, spell }) => abilityOf(state, me, via)?.casts?.spells.find((line) => line.spell === spell)?.note;
 
 // --- moves and teleports --------------------------------------------------------------------------
 
@@ -207,6 +214,7 @@ export function addMonster(state, me, { add, canPay }) {
 }
 
 function addDeed(state, me, deed, { cost, action }, add) {
+  const def = blockOf(state, me);
   const label = plain(action.ability);
   const offer = (more = {}, change = {}) => add({ kind: 'ability', cost, label, ...more, action: { ...action, ...change } });
   const enemies = enemiesOf(state, me);
@@ -257,13 +265,67 @@ function addDeed(state, me, deed, { cost, action }, add) {
     case 'swallow':
       for (const x of enemies) offer({ label: `${label} ${x.name}`, target: x.id, does: swallowing(deed.effect) }, { target: x.id });
       return;
-    case 'ethereal':
-      offer({ label: me.ethereal ? `${label}: come back` : label });
+    case 'ethereal': {
+      const way = me.ethereal ? `${label}: come back` : label;
+      offer({ label: way });
+      // "The nightmare and up to three willing creatures within 5 feet of it".
+      const { count = 0, feet } = deed.brings ?? {};
+      const along = state.encounter.combatants.filter((x) => x.side === me.side && x.id !== me.id && x.position && !isDown(state, x)
+        && Boolean(x.ethereal) === Boolean(me.ethereal) && feetTo(x) <= feet).map(({ id }) => id);
+      if (count && along.length) offer({ label: `${way} with others`, choose: { targets: along, count } }, { targets: along.slice(0, count) });
       return;
+    }
+    case 'shift': {
+      const now = engine.formOf(context(state), me);
+      for (const { is, name } of deed.forms) if (is !== now) offer({ label: `${label}: ${name}`, becomes: inForm(state, me, is) }, { form: is });
+      return;
+    }
+    case 'raise':
+      for (const x of state.encounter.combatants) {
+        const change = { target: x.id };
+        if (x.position && isDead(state, x) && !engineCheck(state, { ...action, ...change }).length) offer({ named: `${action.ability}:${x.id}`, label: `${label} from ${x.name}`, does: coming(around(state).catalog.monsters[deed.monster], 1) }, change);
+      }
+      return;
+    case 'animate': {
+      // The trees nearest to an enemy first.
+      const near = (at) => Math.min(Infinity, ...enemies.map((x) => feetBetween(state, { position: at, size: 1, altitude: 0 }, spaceOf(state, x.id))));
+      const trees = treesNear(state, me, action).sort((a, b) => near(a) - near(b));
+      if (trees.length) offer({ does: { ...coming(def, Math.min(deed.count, trees.length)), limited: true }, choose: { trees: trees.map(squareName), count: deed.count } }, { trees: trees.slice(0, deed.count) });
+      return;
+    }
     default:
       offer();
   }
 }
+
+/** What so many creatures that fight for it are worth, for the tactics. */
+function coming(def, count) {
+  const strikes = def.actions.filter(({ attack }) => attack).map(({ attack: { bonus, damage } }) => ({ bonus, damage: damage.reduce((sum, { average }) => sum + average, 0) }));
+  const best = strikes.reduce((a, b) => (b.damage > a.damage ? b : a), { bonus: 0, damage: 0 });
+  return { roll: 'none', damage: { ...NOTHING }, range: 0, summons: { ...best, attacks: (def.multiattack ?? 1) * count, hp: def.hit_points * count } };
+}
+
+/** What a creature would be in another of its own forms, for the tactics. */
+function inForm(state, me, form) {
+  const combatants = state.encounter.combatants.map((x) => (x.id === me.id ? { ...x, form } : x));
+  const then = follow({ ...state, encounter: { ...state.encounter, combatants } }, state);
+  const { strikes, attacksPerAction, speed, flies } = ownPart(then, me.id);
+  return { form, strikes, attacksPerAction, speed, flies };
+}
+
+/** The trees that a treant can animate: near enough, in sight, and still rooted. */
+function treesNear(state, me, { ability }) {
+  const { deed } = abilityOf(state, me, ability) ?? {};
+  if (deed?.do !== 'animate' || !me.position) return [];
+  const { map } = around(state);
+  const own = spaceOf(state, me.id);
+  return [...map.trees].filter((name) => !state.uprooted?.includes(name)).map((name) => {
+    const [x, y] = name.split(',').map(Number);
+    return { x, y };
+  }).filter((position) => distance(map, own, { position, size: 1, altitude: 0 }) <= deed.feet
+    && engine.seesSpace(state.encounter, context(state), me, { ...me, size: 'medium', position, altitude: 0 }));
+}
+
 const plainAt = ({ x, y, altitude }) => ({ x, y, ...(altitude ? { altitude } : {}) });
 
 /** What being swallowed without a save does, for the tactics. */

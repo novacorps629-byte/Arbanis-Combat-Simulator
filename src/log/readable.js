@@ -19,6 +19,9 @@ const BODY = {
   loses_limb: () => 'loses a limb',
   suffocates: (count) => `is suffocating, and now has ${count} Exhaustion level${count === 1 ? '' : 's'}`,
   turns: () => 'turns into a monster',
+  escapes: () => 'turns to mist and gets away',
+  roots: () => 'takes root again',
+  stores: (_, spell) => `has ${spell} stored in it`,
 };
 const COVER = { half: 'Half Cover', three_quarters: 'Three-Quarters Cover' };
 const listing = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
@@ -138,7 +141,7 @@ function teller(events) {
     body: (e) => {
       // Each half of a pudding has a Hit Point maximum of its own.
       if (e.max) Object.assign(creatures.get(e.who), { hp: e.hp, max: e.max });
-      return `${name(e.who)} ${BODY[e.what](e.count)}`;
+      return `${name(e.who)} ${BODY[e.what](e.count, e.label)}`;
     },
     'wall-damage': (e) => (e.target ? `(the ${e.label} on ${name(e.target)} ${e.left ? `has ${e.left} HP left` : 'is destroyed'})` : e.left ? `(that section of the ${e.label} has ${e.left} HP left)` : `(that section of the ${e.label} breaks)`),
     'zone-added': (e) => `${e.label} appears`,

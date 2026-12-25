@@ -12200,7 +12200,7 @@ function run(
       const { ability, save_dc, attack_bonus, modifier } = own;
       const { level } = action;
       c.stored = { spell: spell.id, level, ability, save_dc, attack_bonus, modifier };
-      rng.note?.({ kind: "changes", by: c.id, dice: [], what: "stores" });
+      rng.note?.({ kind: "changes", by: c.id, dice: [], what: "stores", label: spell.name });
       notes.push(message("monster.stores", { name: c.name, by: by.name, spell: spell.name }));
       break;
     }
@@ -15990,6 +15990,12 @@ export function monsterDef(ctx: EncounterContext, c: EncounterCombatant): Monste
   const now = shift && formNow(ctx, c, shift);
   const def = now ? formedMonster(own, now) : own;
   return c.stored ? storing(def, c.stored) : def;
+}
+
+/** Which of its own forms a creature with Shape-Shift has now (`is`), or null without one (P32). */
+export function formOf(ctx: EncounterContext, c: EncounterCombatant): string | null {
+  const shift = c.monster === null ? null : shiftOf(ownMonsterDef(ctx, c));
+  return shift ? formNow(ctx, c, shift).is : null;
 }
 
 /** The form a creature with Shape-Shift has now: the one it took, or the one it starts in (P32). */

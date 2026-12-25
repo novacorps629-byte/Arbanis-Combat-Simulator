@@ -48,6 +48,7 @@
   },
   "armor-of-vulnerability": {
     "page": 211,
+    "cursed": true,
     "variants": [
       { "id": "bludgeoning", "name": "Bludgeoning", "grants": { "resistances": [ "bludgeoning" ], "vulnerabilities": [ "piercing", "slashing" ] } },
       { "id": "piercing", "name": "Piercing", "grants": { "resistances": [ "piercing" ], "vulnerabilities": [ "bludgeoning", "slashing" ] } },

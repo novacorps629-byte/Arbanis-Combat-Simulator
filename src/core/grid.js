@@ -4,6 +4,8 @@
 // from corner (0, 0) to corner (1, 1). A creature's space is { position, size }, where size is
 // squares on a side. Heights and distances are in feet. Page numbers are from the SRD 5.2.1.
 
+import { inSunlight } from './sight.js';
+
 /**
  * Rules the SRD leaves open. Each is a question in Rulings, and the first value is the answer
  * suggested there.
@@ -459,7 +461,7 @@ export function groundIn(grid, position, size = 1) {
   const water = altitude === 0 && inWater(grid, position, size);
   const under = altitude < 0;
   return {
-    sunlit: !under && squares.some((square) => isIn(grid.sunlit, square) && !grid.magicalDark.has(key(square.x, square.y))),
+    sunlit: !under && squares.some((square) => (isIn(grid.sunlit, square) || inSunlight(grid, square)) && !grid.magicalDark.has(key(square.x, square.y))),
     water,
     running: water && squares.some(({ x, y }) => grid.running.has(key(x, y))),
     // Inside a wall, or something too high to be over.

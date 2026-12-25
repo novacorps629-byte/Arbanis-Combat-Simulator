@@ -89,6 +89,7 @@ features:
       economy: bonus_action
       uses: lay-on-hands
       pool: true
+      range: 5
       target: creature
       heal: {pooled: true}
     - id: lay-on-hands-cure
@@ -96,6 +97,7 @@ features:
       economy: bonus_action
       uses: lay-on-hands
       cost: 5
+      range: 5
       target: creature
       removes: [poisoned]
     resources:

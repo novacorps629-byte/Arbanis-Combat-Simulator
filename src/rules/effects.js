@@ -63,7 +63,7 @@ const sheetOf = (state, id) => {
 
 /**
  * What an action does, or null when the rules only have its text.
- * @returns {{ roll: 'attack'|'save'|'none', bonus?: number, critical?: number, melee?: boolean,
+ * @returns {{ lays?: string, roll: 'attack'|'save'|'none', bonus?: number, critical?: number, melee?: boolean,
  *   reach?: number, range?: number, long?: number, ability?: string, dc?: number, half?: boolean,
  *   damage: { dice: number, flat: number, types: string[], withAdvantage?: number, onCursed?: number },
  *   onMiss?: number, heal?: number, temporary?: number, conditions?: object[], modifiers?: object[], mark?: number,
@@ -456,6 +456,21 @@ export function abilitiesOf(state, who, listed, idOf) {
   );
 }
 
+/**
+ * What a creature's Concentration keeps up: whom it holds, with the save that would end it, and
+ * whose rolls and AC it changes.
+ */
+function keepsUp(state, c) {
+  const { marks, effects } = state.encounter;
+  const held = c.monster === null ? state.characters[c.character].state.concentration : c.concentration;
+  if (!held) return [];
+  return [
+    ...effects.filter(({ source, label, concentration }) => source === c.id && concentration && label === held)
+      .map(({ target, condition, repeat_save: save }) => ({ on: target, condition, dc: save?.dc ?? null })),
+    ...marks.filter(({ by, label, modifier }) => by === c.id && label === held && modifier).map(({ on, modifier }) => ({ on, modifier })),
+  ];
+}
+
 /** The parts of a creature that only its own side knows. */
 export function ownPart(state, id) {
   const view = viewOf(state, id);
@@ -472,12 +487,11 @@ export function ownPart(state, id) {
     // Whether Death Ward still waits for the blow that would drop it.
     warded: c.character !== null && (state.characters[c.character].state.lasting ?? []).some(({ spell }) => around(state).catalog.spells[spell]?.mechanics?.lasts?.wards),
     ...martialPart(state, c),
+    keeps: keepsUp(state, c),
     disengaged: c.disengaged,
     flies: budgets.fly > 0,
     // A familiar can't attack, but it can take the Help action (page 130).
     helper: Boolean(c.summon?.cannot_attack),
-    // The spells, potions and other lasting magic on it, by name.
-    under: [...new Set(state.encounter.marks.filter(({ on }) => on === id).map(({ label }) => label))],
     // Told by a Suggestion to leave.
     sent: isSentAway(state, id),
     packTactics: traits.some((trait) => trait.pack_tactics),

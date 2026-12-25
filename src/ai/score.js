@@ -85,7 +85,9 @@ export function lookAt(view, who, given) {
   });
   const me = creatures.find(({ id }) => id === who);
   if (me.space) for (const x of creatures) if (x.space) x.near = distance(grid, me.space, x.space);
-  const foes = creatures.filter((x) => !x.friend && x.space && !x.enclosed);
+  // Inside a monster there is only that monster to fight, and whoever else it has swallowed.
+  const reached = (x) => (me.inside ? x.id === me.inside || x.inside === me.inside : !x.inside);
+  const foes = creatures.filter((x) => !x.friend && x.space && !x.enclosed && reached(x));
   const friends = creatures.filter((x) => x.friend && (!prey?.length || x === me));
   // Friends who died, for a spell that brings them back.
   const fallen = view.creatures.filter((x) => x.dead && x.own && x.id !== who && x.at).map((x) => {
@@ -116,8 +118,11 @@ const HINDERED = ['blinded', 'frightened', 'poisoned', 'prone', 'restrained'];
 /** Crann's Ill-Wishing is better against someone under his witch's curse. */
 const hunts = (me, target) => Boolean(me.huntsFor) && target.cursedBy.includes(me.huntsFor);
 
+/** Whether it has the Advantage that one of its attacks gets in some cases (`favors`, P31). */
+const favored = ({ round }, favors, target) => (favors === 'grappled' ? has(target, 'grappled') : favors === 'damaged' ? target.damage > 0 : round === 1);
+
 /** Advantage or Disadvantage on an attack from `feet` away, as far as it can be seen. */
-export function modeOf(scene, target, feet, { melee, normal, threatened, ally, tooHeavy, ability, attack }) {
+export function modeOf(scene, target, feet, { melee, normal, threatened, ally, tooHeavy, ability, attack, favors }) {
   const { me } = scene;
   let up = 0;
   let down = 0;
@@ -135,6 +140,7 @@ export function modeOf(scene, target, feet, { melee, normal, threatened, ally, t
   if (me.attackAdvantage === 'bloodied' && me.bloodied) up++;
   if (me.attackAdvantage === 'bloodied_melee' && me.bloodied && melee) up++;
   if (me.attackAdvantage === 'target_damaged' && target.damage > 0) up++;
+  if (favors && favored(scene, favors, target)) up++;
   if (has(me, ...HINDERED)) down++;
   if ((target.dodging && !has(me, 'invisible')) || has(target, 'invisible') || target.seen === false) down++;
   if (!melee && (threatened || feet > normal)) down++;
@@ -206,19 +212,37 @@ const HOLDS = {
   mired: 0.25,
   // Polymorph makes a harmless Beast of it, until that Beast's Hit Points are gone.
   shaped: 1.3,
+  // What monsters do (P31). Someone swallowed fights only what is around them, and what a wound, a
+  // fire or poison does later is counted as damage.
+  swallowed: 0.8, possessed: 1.2, engulfed: 0.4, babbling: 0.8, cursed: 0.2, attached: 0.15, voiceless: 0.1, 'held-fast': 0.1,
+  burning: 0, 'infernal-wound': 0, weakened: 0,
 };
 
 function conditionWorth(target, conditions, chance, others = 1) {
   let best = 0;
-  for (const { condition, repeat_save: repeats, until, rounds, ends_on_damage: fragile, dazes, idles } of conditions) {
-    if (has(target, condition)) continue;
+  for (const { condition, repeat_save: repeats, until, rounds, ends_on_damage: fragile, dazes, idles, worsens_to: worse, most = Infinity } of conditions) {
+    if (has(target, condition) || target.size > most) continue;
     // Only those who cast mind the Silence, and there is little gain in sending the last one away.
     if (condition === 'silenced' && !target.spells) continue;
     if (['gone', 'enclosed'].includes(condition) && !others) continue;
     const lasts = until || condition === 'prone' ? 1 : repeats ? 1 + chance + chance * chance : Math.min(TURNS, rounds ?? TURNS);
-    best = Math.max(best, ((HOLDS[condition] ?? 0.1) + (dazes ? 0.2 : idles ? 0.6 : 0)) * lasts * (fragile ? 0.6 : 1));
+    best = Math.max(best, ((HOLDS[condition] ?? 0.1) + (dazes ? 0.2 : idles ? 0.6 : 0)) * lasts * (fragile ? 0.6 : 1)
+      // A second failed save brings something worse, for much longer.
+      + (until && worse ? chance * (HOLDS[worse] ?? 0.1) * (TURNS - 1) * (fragile ? 0.6 : 1) : 0));
   }
   return Math.min(TURNS, best) * target.power * chance;
+}
+
+/**
+ * What it is worth to someone on one's own side that something which holds or hurts them ends (P31).
+ * @param {{ conditions: string[], later: number }} what the damage is that of each of its turns
+ */
+export function burden(scene, x, { conditions, later }) {
+  const { me, profile: { priorities, teamwork } } = scene;
+  const care = (x === me ? Math.max(1, priorities.survive) : priorities.heal * (0.5 + teamwork)) / 3;
+  const power = Math.max(x.power, 4);
+  const held = Math.max(0, ...conditions.map((id) => HOLDS[id] ?? 0)) * 1.5 * power;
+  return care * (held + shareLost(later * (TURNS - 1), Math.max(1, x.left), x.max) * worth({ power }));
 }
 
 /** Protection from Evil and Good only helps against some kinds: the share of the enemies it counts for. */
@@ -247,6 +271,8 @@ function modifierWorth(target, modifiers, danger, foes = []) {
     if (rolls.includes('save')) sum += (target.friend ? shift : -shift) * 0.4 * worth(target) * lasts;
     // Haste is one more attack a turn, and Slow leaves an enemy one, without its Reactions.
     if (m.extra_action && target.friend) sum += (0.8 / Math.max(1, target.attacksPerAction)) * worth(target) - 0.5 * target.power;
+    // Slowing Breath and the like: no Reactions, and an action or a Bonus Action but not both.
+    if (!target.friend) sum += ((m.no_reactions ? 0.05 : 0) + (m.action_or_bonus || m.no_bonus ? 0.05 : 0) + (m.move_or_action ? 0.15 : 0)) * worth(target) * lasts * TURNS;
     if (m.one_attack && !target.friend) sum += (target.power >= 7 ? 0.4 : 0.1) * worth(target);
     // Mirror Image takes about three hits, Enlarge adds a die to each hit, and Reduce takes one off,
     // like Ray of Enfeeblement.
@@ -426,12 +452,24 @@ export const typeFor = ({ choices }, { shrugs = [] }) => choices.find((type) => 
 /** Average damage of one hit or one failed save. */
 const full = ({ dice, flat }) => dice + flat;
 
+/** What a stat block's attack does more on someone it has Grappled, after a charge, or once hurt. */
+function caseDamage({ me }, { damage: { cases }, charge }, target) {
+  if (!cases) return 0;
+  const { near } = target;
+  const is = {
+    grappled: has(target, 'grappled'), bloodied: me.bloodied, target_bloodied: target.bloodied,
+    // It has come running, or has the room to.
+    charge: me.moved >= charge || (near >= charge + 5 && near <= me.speed + 5),
+  };
+  return Object.entries(cases).reduce((sum, [name, damage]) => sum + (is[name] ? damage : 0), 0);
+}
+
 /** The average damage of one attack, with the chance to miss and to hit critically. */
 function strikeDamage(scene, does, target, mode, cover) {
   const { me } = scene;
   const marked = me.quarry.find(({ on, attack }) => on === target.id && (!attack || attack === does.attack))?.damage ?? 0;
   const chance = hitChance(does.bonus, target.ac + cover, mode);
-  const more = (mode > 0 ? does.damage.withAdvantage ?? 0 : 0) + (hunts(me, target) ? does.damage.onCursed ?? 0 : 0);
+  const more = (mode > 0 ? does.damage.withAdvantage ?? 0 : 0) + (hunts(me, target) ? does.damage.onCursed ?? 0 : 0) + caseDamage(scene, does, target);
   const boosted = me.boosted?.reduce((sum, { feet, damage }) => sum + (target.near <= feet ? damage : 0), 0) ?? 0;
   return chance * (full(does.damage) + more + boosted + againstKind(scene, does.damage, target)) + critChance(does.critical ?? 20, mode) * (does.damage.dice + more + boosted) + chance * marked + (1 - chance) * (does.onMiss ?? 0);
 }
@@ -450,10 +488,15 @@ function outlasts(scene, { left }) {
 /** What a hit brings with it, such as a Cunning Strike's save against Prone (`also` in martial.js). */
 function alsoWorth(scene, also, target) {
   let sum = 0;
-  for (const { id, dc, conditions, stops = 0 } of also) {
+  for (const { id, dc, conditions, stops = 0, modifiers, marks, later, most = Infinity } of also) {
+    if (target.size > most) continue;
     if (id === 'poison' && noticesKind(scene) && target.kind.startsWith('construct')) continue;
     const chance = dc ? failChance(dc, target.save ?? 1) : 1;
-    sum += conditions ? conditionWorth(target, conditions, chance) : stops * target.power * chance;
+    const able = conditions?.filter(({ charge = 0 }) => target.near >= charge || scene.me.moved >= charge);
+    sum += able ? conditionWorth(target, able, chance) : stops * target.power * chance;
+    if (modifiers) sum += chance * modifierWorth(target, modifiers, worth(target));
+    if (marks?.includes('advantage_against')) sum += 0.1 * chance * worth(target);
+    if (later) sum += chance * shareLost(later, target.left, target.max) * worth(target);
   }
   return sum;
 }
@@ -474,7 +517,10 @@ function dispelWorth({ me }, { dispels, level }, counts) {
  * @param {object} does from effectOf (src/rules/effects.js)
  * @param {{ mode?: number, cover?: number, attacks?: number }} how
  */
-export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 } = {}) {
+export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1 } = {}) {
+  // With few Hit Points left, something else happens instead of the damage (Nightmare).
+  const { below } = given;
+  const does = below && !target.friend && target.left <= below.hp ? { ...given, damage: { ...given.damage, dice: 0, flat: 0 }, ...below } : given;
   const { priorities, teamwork } = scene.profile;
   const { me } = scene;
   if (does.creatureTypes && !does.creatureTypes.some((type) => target.kind.startsWith(type))) return 0;
@@ -574,6 +620,8 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
     if (does.slays) expected = chance * target.left + (1 - chance) * full(does.damage);
   } else expected = full(does.damage);
   expected *= attacks * (does.times ?? 1) * dulls;
+  // A wound, a stomach or a fire goes on hurting (P31).
+  if (does.later) expected += does.later * chance * dulls;
   // Dissonant Whispers: whoever fails runs, past the strikes of everyone beside it.
   if (does.bolts && target.space) {
     const strikers = scene.friends.filter((x) => !x.down && x.space && distance(scene.grid, x.space, target.space) <= 5);
@@ -585,7 +633,11 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
   if (does.keeps) expected += 0.6 * (TURNS - 1) * (does.keeps === 'action' ? Math.max(0, expected - me.power) : expected);
 
   const { left, max } = target;
-  let sum = (priorities.kill / 3) * shareLost(expected, left, max) * worth(target);
+  // All or nothing: a chance to drop it is worth more than the same damage spread out.
+  const lost = does.slays && does.roll === 'save'
+    ? chance * shareLost(left, left, max) + (1 - chance) * shareLost(full(does.damage), left, max)
+    : shareLost(expected, left, max);
+  let sum = (priorities.kill / 3) * lost * worth(target);
   // When two ways should both be enough, the harder hit is the safer one.
   sum += 0.01 * expected;
   const control = priorities.control / 3;

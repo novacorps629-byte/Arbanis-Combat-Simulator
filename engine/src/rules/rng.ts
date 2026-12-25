@@ -214,6 +214,38 @@ export type RollNote =
       readonly left: number;
     }
   /** An attack on a section of a wall. */
+  /** An attack on what holds a creature, such as a web (P31). */
+  | {
+      readonly kind: "severs";
+      readonly by: string;
+      readonly target: string;
+      readonly dice: readonly number[];
+      readonly why: string;
+      readonly d20: number;
+      readonly mode: RollMode;
+      readonly bonus: number;
+      readonly total: number;
+      readonly hit: boolean;
+      readonly critical: boolean;
+      readonly ac: number;
+    }
+  | {
+      readonly kind: "severed";
+      readonly by: string;
+      readonly target: string;
+      readonly dice: readonly [];
+      readonly why: string;
+      readonly dealt: number;
+      readonly left: number;
+    }
+  /** What damage did to a body: a pudding splits, a Hydra loses or grows heads (P31). */
+  | {
+      readonly kind: "changes";
+      readonly by: string;
+      readonly dice: readonly [];
+      readonly what: "splits" | "head_dies" | "heads_grow" | "loses_limb" | "turns" | "suffocates";
+      readonly count?: number;
+    }
   | {
       readonly kind: "batters";
       readonly by: string;

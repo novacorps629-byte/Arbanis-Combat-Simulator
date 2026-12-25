@@ -250,6 +250,15 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         total, ac, hit, critical: critical || undefined,
       }),
     wall_hurt: ({ by, zone, section, dealt, left }) => add({ type: 'wall-damage', who: by, zone, section, label: nameOf('zone', zone), dealt, left }),
+    severs: ({ by, target, dice: rolled, why, d20, mode, bonus, total, hit, critical, ac }) =>
+      add({
+        type: 'attack-wall', who: by, target, label: why, with: action.attack, dice: rolled,
+        mode: mode === 'normal' ? undefined : mode, d20, mods: settle([], d20, d20 + bonus).filter(({ value }) => value),
+        total, ac, hit, critical: critical || undefined,
+      }),
+    severed: ({ by, target, why, dealt, left }) => add({ type: 'wall-damage', who: by, target, label: why, dealt, left }),
+    // What damage does to a body: a pudding splits, a Hydra loses a head and grows two (P31).
+    changes: ({ by, what, count }) => add({ type: 'body', who: by, what, count }),
     because({ by, why }) {
       cause = why;
       // Coming down from the air is told before what it did.
@@ -370,7 +379,11 @@ function causeOf(action, nameOf) {
     case 'lift':
     case 'invoke': return nameOf('spell', action.spell);
     case 'stride': return 'Tree Stride';
-    case 'batter': return action.attack;
+    case 'batter':
+    case 'sever': return action.attack;
+    case 'deed': return action.ability;
+    case 'undo': return 'Getting free';
+    case 'let_go': return 'Let go';
     case 'shift': return 'Wild Shape';
     case 'wake': return 'Shake awake';
     case 'wield': return nameOf('spell', action.spell);
@@ -423,7 +436,7 @@ function openingEvent(action, changes, nameOf) {
       ...(action.apart === undefined ? {} : { feet: action.feet, readied: true }),
     };
   }
-  if (['attack', 'batter', 'effects', 'use', 'land', 'next_turn', 'place', 'remove', 'roll_initiative', 'start'].includes(type)) return null;
+  if (['attack', 'batter', 'sever', 'effects', 'use', 'land', 'next_turn', 'place', 'remove', 'roll_initiative', 'start'].includes(type)) return null;
   const does = causeOf(action, nameOf);
   const item = type === 'cast' && action.item !== undefined ? nameOf('item', action.item) : undefined;
   return {

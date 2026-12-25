@@ -75,7 +75,10 @@ export function readyRefusal(state, who, { trigger, action }) {
   if (trigger.on === 'target' && action.type === 'move') return 'A readied move needs another trigger.';
   const { attacks, save_actions: abilities } = viewOf(state, who);
   if (action.type === 'attack' && !attacks.some(({ name }) => name === action.attack)) return `There is no attack called "${action.attack}".`;
-  if (action.two_handed && carriesShield(state, who)) return `${memberOf(state, who).name} has a Shield in one hand.`;
+  // A Two-Handed weapon needs both hands, and a one-handed one that uses ammunition a free hand (pages 89 and 90).
+  const line = action.type === 'attack' && attacks.find(({ name, weapon }) => weapon && name === action.attack);
+  const needsBoth = action.two_handed || ['two-handed', 'ammunition'].some((property) => line?.properties?.includes(property));
+  if (needsBoth && carriesShield(state, who)) return `${memberOf(state, who).name} has a Shield in one hand.`;
   if (action.type === 'save_action' && !abilities.some(({ name }) => name === action.ability)) return `There is no ability called "${action.ability}".`;
   return null;
 }

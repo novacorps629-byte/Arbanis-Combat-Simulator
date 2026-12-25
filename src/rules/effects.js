@@ -437,7 +437,8 @@ export function abilitiesOf(state, who, listed, idOf) {
     entries.filter(({ cost }) => pays[cost]).flatMap(({ action, named, cost, label, targets, slot_levels: levels = [], charges = [], uses }) => {
       if (uses && uses.left < 1) return [];
       if (kind === 'spell' && action.slot_level && levels.length === 0 && !uses) return [];
-      if (action.spell && describesItself(around(state).catalog.spells[action.spell].mechanics)) return [];
+      const m = action.spell && around(state).catalog.spells[action.spell].mechanics;
+      if (m && (m.force || (kind === 'spell' && describesItself(m)))) return [];
       // A spell with each slot that makes it stronger, the lowest first.
       const { upcast } = (kind === 'spell' && around(state).catalog.spells[action.spell].mechanics) || {};
       const higher = !uses && (upcast?.damage.length || upcast?.heal || upcast?.targets || upcast?.projectiles) ? levels.slice(1) : [];

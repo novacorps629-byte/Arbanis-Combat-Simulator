@@ -299,7 +299,7 @@ function carryOut(board, dice, me, { use, target, targets, caught }) {
         p.damage += does.boost.damage;
       }
       if (does.cures) p.holds = p.holds.filter(({ condition }) => !does.cures.includes(condition));
-      for (const looks of does.summons ?? []) join(board, p, looks);
+      if (Array.isArray(does.summons)) for (const looks of does.summons) join(board, p, looks);
       lay(board, me, p, does);
       continue;
     }

@@ -1035,7 +1035,7 @@ function workOn(from) {
     const made = encounter.pending ? [] : attackMade(state, started);
     keep(state, done);
     // Right after what called them, so that the log knows who they are.
-    if (!encounter.pending) done.events.splice(1, 0, ...placeCalled(state, (step) => setUp(state, step)));
+    if (!encounter.pending && !started.to) done.events.splice(1, 0, ...placeCalled(state, (step) => setUp(state, step)));
     // The size and Armor Class of a new form, for a replay.
     for (const event of done.events.filter(({ type }) => type === 'shape')) {
       const view = viewOf(state, event.who);

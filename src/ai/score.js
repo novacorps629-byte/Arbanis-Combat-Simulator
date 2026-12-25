@@ -411,7 +411,7 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
     // Shillelagh: what the better weapon adds to its turns.
     if (does.strike) sum += (priorities.kill / 3) * Math.max(0, struck(does.strike, target.attacksPerAction) - ownPower(target)) * TURNS * 0.8;
     // Giant Insect: one more on its side, for as long as it and the spell last.
-    if (does.summons) sum += (priorities.kill / 3) * struck(does.summons, does.summons.attacks) * TURNS * 0.8;
+    if (does.summons && !Array.isArray(does.summons)) sum += (priorities.kill / 3) * struck(does.summons, does.summons.attacks) * TURNS * 0.8;
     // Antilife Shell: nobody who lives comes close.
     if (does.shell && scene.standing.length) {
       const kept = scene.standing.filter(({ kind }) => !does.shell.except.some((type) => kind.startsWith(type))).length / scene.standing.length;

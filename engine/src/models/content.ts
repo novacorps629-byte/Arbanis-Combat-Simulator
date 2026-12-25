@@ -1776,6 +1776,8 @@ export const ModifierSchema = z.object({
   /** Directed to move in a horizontal direction on its next turn, then repeats the save (Compulsion, SRD p. 117). */
   compelled: z.boolean().optional(),
   // For the spells of levels 6 to 9 (P27).
+  /** It can't cast spells or take the Magic action (Befuddlement). */
+  befuddled: z.boolean().optional(),
   /** Truesight up to this many feet (True Seeing). */
   truesight: z.int().min(5).optional(),
   /** Hit Points it regains at the start of each of its turns (Regenerate). */

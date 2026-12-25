@@ -7,6 +7,7 @@ import { parseDice } from '../core/dice.js';
 import { placeArea } from '../core/area.js';
 import { distance, key, spaceForSize, spaceSquares, squareName, standBlocked } from '../core/grid.js';
 import { around, context, engineCheck, isDead, isDown, memberOf, viewOf } from './fight.js';
+import { beforeWith } from './highest-options.js';
 import { spaceOf } from './movement.js';
 
 const averageOf = (dice) => {
@@ -55,6 +56,8 @@ export function usualPicks(state, me, m) {
   if (picksType(m)) return { damage_type: likelyType(state, me.side, m.damage_types).type };
   // Spirit Guardians (page 164): Radiant "if you are good or neutral", and its own side unaffected.
   if (m?.zone?.designate) return { ...(m.damage_types ? { damage_type: m.damage_types[0] } : {}), unaffected: state.encounter.combatants.filter(({ side }) => side === me.side).map(({ id }) => id) };
+  // Weird (page 173): "Each creature of your choice" in its area.
+  if (m?.save?.spares === 'chosen') return { unaffected: state.encounter.combatants.filter(({ side }) => side === me.side).map(({ id }) => id) };
   if (m?.choose_condition) return { condition: m.conditions[0].condition };
   if (m?.choices?.includes('dodge')) return { choice: 'dodge' };
   if (m?.choose_ability && m.conditions?.some(({ tally }) => tally)) return { ability: 'con' };
@@ -449,7 +452,7 @@ export function auraOf(state, x) {
 const lastsLong = ({ duration }) => /hour|day/i.test(duration);
 /** Whether a profile's "before-fight" rule can name this spell. What only has `lasts` is cast in fight.js. */
 export const isForBefore = ({ mechanics: m, ...spell } = {}) => Boolean(m && (m.lasts || isReadied(spell, m)));
-const isReadied = (spell, m) => Boolean(m.before_fight || (m.summon && !m.summon.count_ability) || (m.modifiers && lastsLong(spell) && !m.save));
+const isReadied = (spell, m) => Boolean(m.before_fight || (m.summon && !m.summon.count_ability) || (m.modifiers && lastsLong(spell) && !m.save && !m.unique));
 
 /**
  * Casts a spell of these before Initiative, for a profile's "before-fight" rule: creatures it brings
@@ -479,10 +482,17 @@ export function castBefore(state, me, spell, act) {
   };
   const enemies = nearestFirst(state, me, present(state).filter((x) => x.side !== me.side));
 
-  if (m.summon) {
+  const known = new Set(encounter.combatants.map(({ id }) => id));
+  const own = beforeWith(state, me, spell, cast, pays.slot_level);
+  if (own) {
+    tryFirst(own);
+    for (const x of state.encounter.combatants.filter(({ id, position }) => !known.has(id) && !position)) {
+      const at = freePlace(state, x, me);
+      if (at) act({ type: 'place', id: x.id, ...at });
+    }
+  } else if (m.summon) {
     const { forms, count_per_level: more } = m.summon;
     const count = more ? 1 + more * (pays.slot_level - spell.level) : 1;
-    const known = new Set(encounter.combatants.map(({ id }) => id));
     const choices = spell.id === 'find-steed' ? { choices: { creature_type: 'Celestial' } } : m.summon.shares ? { choices: { [m.summon.shares]: 'fire' } } : {};
     if (!tryFirst([{ ...cast, summon: { forms: Array(count).fill(forms[0].id), ...choices } }])) return;
     for (const x of state.encounter.combatants.filter(({ id }) => !known.has(id))) {
@@ -573,7 +583,7 @@ export function holyEffect(state, me, spell, { free, above, casting }) {
     // These end all there is, so nothing has to be chosen.
     ...(m.lifts_curses ? { removes: ['curse'], picks: {} } : m.cures ? { removes: m.cures, picks: {} } : {}),
     ...(picks ? { picks } : {}),
-    ...(m.zone?.designate ? { sparesFriends: true } : {}),
+    ...(m.zone?.designate || m.save?.spares === 'chosen' ? { sparesFriends: true } : {}),
     ...(free ? { level: 0, limited: true } : {}),
   };
 }

@@ -4,6 +4,7 @@
 import * as engine from '../../engine/dist/index.js';
 import { parseDice } from '../core/dice.js';
 import { around, context, isDead, memberOf, viewOf } from './fight.js';
+import { formsUnder } from './highest-options.js';
 
 const averageOf = (dice) => {
   const { groups, modifier } = parseDice(dice);
@@ -92,24 +93,26 @@ export function formsFor(state, id) {
  * Polymorph: an enemy becomes the most harmless Beast that can still live on land, and someone of
  * its own side the strongest. Every other Beast that is allowed can be chosen instead.
  */
-export function offerForms(state, me, { targets, range, slot }, offer) {
+export function offerForms(state, me, { spell, targets, range, slot }, offer) {
+  const { form_rules: rules, save } = spell.mechanics;
   const { save_dc: dc } = viewOf(state, me.id).spellcasting[0] ?? {};
   for (const id of targets.ids) {
     const x = memberOf(state, id);
     const own = x.side === me.side;
-    if (isDead(state, x) || (!own && x.hidden !== null) || shapeOf(state, id)?.source === 'polymorph') continue;
-    const forms = formsFor(state, id);
+    if (isDead(state, x) || (!own && x.hidden !== null) || ['polymorph', 'shapechange'].includes(shapeOf(state, id)?.source)) continue;
+    if (!own && !save) continue;
+    const forms = rules ? formsUnder(state, rules, id) : formsFor(state, id);
     const strength = (form) => powerOf(form) * (20 + form.hit_points);
     const onLand = forms.filter((form) => (form.speed.walk ?? 0) >= (own ? 30 : 5));
     const [form] = onLand.sort((a, b) => (own ? strength(b) - strength(a) : strength(a) - strength(b)) || (a.id < b.id ? -1 : 1));
     if (!form) continue;
-    const doing = { damage: nothing, range, level: slot, concentration: true, sight: true };
+    const doing = { damage: nothing, range: spell.range === 'Self' ? 0 : range, level: slot, concentration: spell.concentration, sight: true };
     offer(id, { targets: [id], form: form.id }, {
       way: form.name,
       choose: { form: forms.map((x) => x.id) },
       does: own
-        ? { roll: 'none', ...doing, shape: { ...numbersOf(form), temporary: form.hit_points, casts: false } }
-        : { roll: 'save', ability: 'wis', dc, ...doing, conditions: [{ condition: 'shaped', ends_on_damage: true }] },
+        ? { roll: 'none', ...doing, shape: { ...numbersOf(form), temporary: form.hit_points, casts: Boolean(rules?.casts) } }
+        : { roll: 'save', ability: 'wis', dc, ...doing, conditions: [{ condition: 'shaped', ends_on_damage: !rules?.lasting }] },
     });
   }
 }

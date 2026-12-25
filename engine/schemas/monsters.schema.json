@@ -1782,6 +1782,9 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
                                   "truesight": {
                                     "type": "integer",
                                     "minimum": 5,
@@ -2551,6 +2554,9 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
                                     "type": "boolean"
                                   },
                                   "truesight": {
@@ -4184,6 +4190,9 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
                                   "truesight": {
                                     "type": "integer",
                                     "minimum": 5,
@@ -4953,6 +4962,9 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
                                     "type": "boolean"
                                   },
                                   "truesight": {
@@ -6342,6 +6354,9 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
                                   "truesight": {
                                     "type": "integer",
                                     "minimum": 5,
@@ -7111,6 +7126,9 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
                                     "type": "boolean"
                                   },
                                   "truesight": {
@@ -8357,6 +8375,9 @@
                               "additionalProperties": false
                             },
                             "compelled": {
+                              "type": "boolean"
+                            },
+                            "befuddled": {
                               "type": "boolean"
                             },
                             "truesight": {
@@ -9621,6 +9642,9 @@
                                 "compelled": {
                                   "type": "boolean"
                                 },
+                                "befuddled": {
+                                  "type": "boolean"
+                                },
                                 "truesight": {
                                   "type": "integer",
                                   "minimum": 5,
@@ -10390,6 +10414,9 @@
                                   "additionalProperties": false
                                 },
                                 "compelled": {
+                                  "type": "boolean"
+                                },
+                                "befuddled": {
                                   "type": "boolean"
                                 },
                                 "truesight": {
@@ -12240,6 +12267,9 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
                                   "truesight": {
                                     "type": "integer",
                                     "minimum": 5,
@@ -13009,6 +13039,9 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
                                     "type": "boolean"
                                   },
                                   "truesight": {
@@ -15286,6 +15319,9 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
                                   "truesight": {
                                     "type": "integer",
                                     "minimum": 5,
@@ -16055,6 +16091,9 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
                                     "type": "boolean"
                                   },
                                   "truesight": {
@@ -17688,6 +17727,9 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
                                   "truesight": {
                                     "type": "integer",
                                     "minimum": 5,
@@ -18457,6 +18499,9 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
                                     "type": "boolean"
                                   },
                                   "truesight": {
@@ -19846,6 +19891,9 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
                                   "truesight": {
                                     "type": "integer",
                                     "minimum": 5,
@@ -20615,6 +20663,9 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
                                     "type": "boolean"
                                   },
                                   "truesight": {
@@ -21861,6 +21912,9 @@
                               "additionalProperties": false
                             },
                             "compelled": {
+                              "type": "boolean"
+                            },
+                            "befuddled": {
                               "type": "boolean"
                             },
                             "truesight": {
@@ -23125,6 +23179,9 @@
                                 "compelled": {
                                   "type": "boolean"
                                 },
+                                "befuddled": {
+                                  "type": "boolean"
+                                },
                                 "truesight": {
                                   "type": "integer",
                                   "minimum": 5,
@@ -23894,6 +23951,9 @@
                                   "additionalProperties": false
                                 },
                                 "compelled": {
+                                  "type": "boolean"
+                                },
+                                "befuddled": {
                                   "type": "boolean"
                                 },
                                 "truesight": {
@@ -25744,6 +25804,9 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
                                   "truesight": {
                                     "type": "integer",
                                     "minimum": 5,
@@ -26513,6 +26576,9 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
                                     "type": "boolean"
                                   },
                                   "truesight": {
@@ -28790,6 +28856,9 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
                                   "truesight": {
                                     "type": "integer",
                                     "minimum": 5,
@@ -29559,6 +29628,9 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
                                     "type": "boolean"
                                   },
                                   "truesight": {
@@ -31192,6 +31264,9 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
                                   "truesight": {
                                     "type": "integer",
                                     "minimum": 5,
@@ -31961,6 +32036,9 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
                                     "type": "boolean"
                                   },
                                   "truesight": {
@@ -33350,6 +33428,9 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
                                   "truesight": {
                                     "type": "integer",
                                     "minimum": 5,
@@ -34119,6 +34200,9 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
                                     "type": "boolean"
                                   },
                                   "truesight": {
@@ -35365,6 +35449,9 @@
                               "additionalProperties": false
                             },
                             "compelled": {
+                              "type": "boolean"
+                            },
+                            "befuddled": {
                               "type": "boolean"
                             },
                             "truesight": {
@@ -36629,6 +36716,9 @@
                                 "compelled": {
                                   "type": "boolean"
                                 },
+                                "befuddled": {
+                                  "type": "boolean"
+                                },
                                 "truesight": {
                                   "type": "integer",
                                   "minimum": 5,
@@ -37398,6 +37488,9 @@
                                   "additionalProperties": false
                                 },
                                 "compelled": {
+                                  "type": "boolean"
+                                },
+                                "befuddled": {
                                   "type": "boolean"
                                 },
                                 "truesight": {
@@ -39248,6 +39341,9 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
                                   "truesight": {
                                     "type": "integer",
                                     "minimum": 5,
@@ -40017,6 +40113,9 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
                                     "type": "boolean"
                                   },
                                   "truesight": {
@@ -42294,6 +42393,9 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
                                   "truesight": {
                                     "type": "integer",
                                     "minimum": 5,
@@ -43063,6 +43165,9 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
                                     "type": "boolean"
                                   },
                                   "truesight": {
@@ -44696,6 +44801,9 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
                                   "truesight": {
                                     "type": "integer",
                                     "minimum": 5,
@@ -45465,6 +45573,9 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
                                     "type": "boolean"
                                   },
                                   "truesight": {
@@ -46854,6 +46965,9 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
                                   "truesight": {
                                     "type": "integer",
                                     "minimum": 5,
@@ -47623,6 +47737,9 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
                                     "type": "boolean"
                                   },
                                   "truesight": {
@@ -48869,6 +48986,9 @@
                               "additionalProperties": false
                             },
                             "compelled": {
+                              "type": "boolean"
+                            },
+                            "befuddled": {
                               "type": "boolean"
                             },
                             "truesight": {
@@ -50133,6 +50253,9 @@
                                 "compelled": {
                                   "type": "boolean"
                                 },
+                                "befuddled": {
+                                  "type": "boolean"
+                                },
                                 "truesight": {
                                   "type": "integer",
                                   "minimum": 5,
@@ -50902,6 +51025,9 @@
                                   "additionalProperties": false
                                 },
                                 "compelled": {
+                                  "type": "boolean"
+                                },
+                                "befuddled": {
                                   "type": "boolean"
                                 },
                                 "truesight": {
@@ -52752,6 +52878,9 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
                                   "truesight": {
                                     "type": "integer",
                                     "minimum": 5,
@@ -53521,6 +53650,9 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
                                     "type": "boolean"
                                   },
                                   "truesight": {
@@ -55872,6 +56004,9 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
                                   "truesight": {
                                     "type": "integer",
                                     "minimum": 5,
@@ -56641,6 +56776,9 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
                                     "type": "boolean"
                                   },
                                   "truesight": {
@@ -58274,6 +58412,9 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
                                   "truesight": {
                                     "type": "integer",
                                     "minimum": 5,
@@ -59043,6 +59184,9 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
                                     "type": "boolean"
                                   },
                                   "truesight": {
@@ -60432,6 +60576,9 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
                                   "truesight": {
                                     "type": "integer",
                                     "minimum": 5,
@@ -61201,6 +61348,9 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
                                     "type": "boolean"
                                   },
                                   "truesight": {
@@ -62447,6 +62597,9 @@
                               "additionalProperties": false
                             },
                             "compelled": {
+                              "type": "boolean"
+                            },
+                            "befuddled": {
                               "type": "boolean"
                             },
                             "truesight": {
@@ -63711,6 +63864,9 @@
                                 "compelled": {
                                   "type": "boolean"
                                 },
+                                "befuddled": {
+                                  "type": "boolean"
+                                },
                                 "truesight": {
                                   "type": "integer",
                                   "minimum": 5,
@@ -64480,6 +64636,9 @@
                                   "additionalProperties": false
                                 },
                                 "compelled": {
+                                  "type": "boolean"
+                                },
+                                "befuddled": {
                                   "type": "boolean"
                                 },
                                 "truesight": {
@@ -66330,6 +66489,9 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
                                   "truesight": {
                                     "type": "integer",
                                     "minimum": 5,
@@ -67099,6 +67261,9 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
                                     "type": "boolean"
                                   },
                                   "truesight": {
@@ -69693,6 +69858,9 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
                                     "truesight": {
                                       "type": "integer",
                                       "minimum": 5,
@@ -70462,6 +70630,9 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
                                       "type": "boolean"
                                     },
                                     "truesight": {
@@ -72095,6 +72266,9 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
                                     "truesight": {
                                       "type": "integer",
                                       "minimum": 5,
@@ -72864,6 +73038,9 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
                                       "type": "boolean"
                                     },
                                     "truesight": {
@@ -74253,6 +74430,9 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
                                     "truesight": {
                                       "type": "integer",
                                       "minimum": 5,
@@ -75022,6 +75202,9 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
                                       "type": "boolean"
                                     },
                                     "truesight": {
@@ -76268,6 +76451,9 @@
                                 "additionalProperties": false
                               },
                               "compelled": {
+                                "type": "boolean"
+                              },
+                              "befuddled": {
                                 "type": "boolean"
                               },
                               "truesight": {
@@ -77532,6 +77718,9 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
                                   "truesight": {
                                     "type": "integer",
                                     "minimum": 5,
@@ -78301,6 +78490,9 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
                                     "type": "boolean"
                                   },
                                   "truesight": {
@@ -80151,6 +80343,9 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
                                     "truesight": {
                                       "type": "integer",
                                       "minimum": 5,
@@ -80920,6 +81115,9 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
                                       "type": "boolean"
                                     },
                                     "truesight": {
@@ -83197,6 +83395,9 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
                                     "truesight": {
                                       "type": "integer",
                                       "minimum": 5,
@@ -83966,6 +84167,9 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
                                       "type": "boolean"
                                     },
                                     "truesight": {
@@ -85599,6 +85803,9 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
                                     "truesight": {
                                       "type": "integer",
                                       "minimum": 5,
@@ -86368,6 +86575,9 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
                                       "type": "boolean"
                                     },
                                     "truesight": {
@@ -87757,6 +87967,9 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
                                     "truesight": {
                                       "type": "integer",
                                       "minimum": 5,
@@ -88526,6 +88739,9 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
                                       "type": "boolean"
                                     },
                                     "truesight": {
@@ -89772,6 +89988,9 @@
                                 "additionalProperties": false
                               },
                               "compelled": {
+                                "type": "boolean"
+                              },
+                              "befuddled": {
                                 "type": "boolean"
                               },
                               "truesight": {
@@ -91036,6 +91255,9 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
                                   "truesight": {
                                     "type": "integer",
                                     "minimum": 5,
@@ -91805,6 +92027,9 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
                                     "type": "boolean"
                                   },
                                   "truesight": {
@@ -93655,6 +93880,9 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
                                     "truesight": {
                                       "type": "integer",
                                       "minimum": 5,
@@ -94424,6 +94652,9 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
                                       "type": "boolean"
                                     },
                                     "truesight": {
@@ -96701,6 +96932,9 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
                                     "truesight": {
                                       "type": "integer",
                                       "minimum": 5,
@@ -97470,6 +97704,9 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
                                       "type": "boolean"
                                     },
                                     "truesight": {
@@ -99103,6 +99340,9 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
                                     "truesight": {
                                       "type": "integer",
                                       "minimum": 5,
@@ -99872,6 +100112,9 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
                                       "type": "boolean"
                                     },
                                     "truesight": {
@@ -101261,6 +101504,9 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
                                     "truesight": {
                                       "type": "integer",
                                       "minimum": 5,
@@ -102030,6 +102276,9 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
                                       "type": "boolean"
                                     },
                                     "truesight": {
@@ -103276,6 +103525,9 @@
                                 "additionalProperties": false
                               },
                               "compelled": {
+                                "type": "boolean"
+                              },
+                              "befuddled": {
                                 "type": "boolean"
                               },
                               "truesight": {
@@ -104540,6 +104792,9 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
                                   "truesight": {
                                     "type": "integer",
                                     "minimum": 5,
@@ -105309,6 +105564,9 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
                                     "type": "boolean"
                                   },
                                   "truesight": {
@@ -107159,6 +107417,9 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
                                     "truesight": {
                                       "type": "integer",
                                       "minimum": 5,
@@ -107928,6 +108189,9 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
                                       "type": "boolean"
                                     },
                                     "truesight": {
@@ -110205,6 +110469,9 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
                                     "truesight": {
                                       "type": "integer",
                                       "minimum": 5,
@@ -110974,6 +111241,9 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
                                       "type": "boolean"
                                     },
                                     "truesight": {
@@ -112607,6 +112877,9 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
                                     "truesight": {
                                       "type": "integer",
                                       "minimum": 5,
@@ -113376,6 +113649,9 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
                                       "type": "boolean"
                                     },
                                     "truesight": {
@@ -114765,6 +115041,9 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
                                     "truesight": {
                                       "type": "integer",
                                       "minimum": 5,
@@ -115534,6 +115813,9 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
                                       "type": "boolean"
                                     },
                                     "truesight": {
@@ -116780,6 +117062,9 @@
                                 "additionalProperties": false
                               },
                               "compelled": {
+                                "type": "boolean"
+                              },
+                              "befuddled": {
                                 "type": "boolean"
                               },
                               "truesight": {
@@ -118044,6 +118329,9 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
                                   "truesight": {
                                     "type": "integer",
                                     "minimum": 5,
@@ -118813,6 +119101,9 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
                                     "type": "boolean"
                                   },
                                   "truesight": {
@@ -120663,6 +120954,9 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
                                     "truesight": {
                                       "type": "integer",
                                       "minimum": 5,
@@ -121432,6 +121726,9 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
                                       "type": "boolean"
                                     },
                                     "truesight": {
@@ -123783,6 +124080,9 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
                                     "truesight": {
                                       "type": "integer",
                                       "minimum": 5,
@@ -124552,6 +124852,9 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
                                       "type": "boolean"
                                     },
                                     "truesight": {
@@ -126185,6 +126488,9 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
                                     "truesight": {
                                       "type": "integer",
                                       "minimum": 5,
@@ -126954,6 +127260,9 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
                                       "type": "boolean"
                                     },
                                     "truesight": {
@@ -128343,6 +128652,9 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
                                     "truesight": {
                                       "type": "integer",
                                       "minimum": 5,
@@ -129112,6 +129424,9 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
                                       "type": "boolean"
                                     },
                                     "truesight": {
@@ -130358,6 +130673,9 @@
                                 "additionalProperties": false
                               },
                               "compelled": {
+                                "type": "boolean"
+                              },
+                              "befuddled": {
                                 "type": "boolean"
                               },
                               "truesight": {
@@ -131622,6 +131940,9 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
                                   "truesight": {
                                     "type": "integer",
                                     "minimum": 5,
@@ -132391,6 +132712,9 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
                                     "type": "boolean"
                                   },
                                   "truesight": {
@@ -134241,6 +134565,9 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
                                     "truesight": {
                                       "type": "integer",
                                       "minimum": 5,
@@ -135010,6 +135337,9 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
                                       "type": "boolean"
                                     },
                                     "truesight": {

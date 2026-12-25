@@ -22,6 +22,7 @@ type C = EncounterCombatant;
 
 /** What a cast can bring along that these spells use. */
 export interface HighestOptions {
+  readonly slot_level?: number;
   readonly word?: string;
   readonly choice?: string;
   readonly point?: GridPoint;
@@ -193,7 +194,7 @@ export function highestSpells(tools: HighestTools) {
         const d = tools.feetApart(c, t) ?? 0;
         const told = { other: t.name, d, feature: spell.name, range: m.within };
         if (d > m.within) return message("refusal.feet_away_out_range_3", told);
-        if (!tools.canSee(c, t))
+        if (/you can see/.test(spell.description) && !tools.canSee(c, t))
           return message("refusal.cant_see_target", {
             name: c.name,
             target: t.name,
@@ -216,6 +217,13 @@ export function highestSpells(tools: HighestTools) {
       });
     if (m.unique === "forcecage" && !["cage", "box"].includes(options.word ?? ""))
       return message("refusal.choose_word", { spell: spell.name, words: ["cage", "box"] });
+    if (spell.id === "etherealness") {
+      // "up to three willing creatures (including yourself) for each spell slot level above 7"
+      const others = targets.filter((t) => t !== c).length;
+      const most = Math.max(0, 3 * ((options.slot_level ?? spell.level) - spell.level) - 1);
+      if (others > most)
+        return message("refusal.targets_most", { spell: spell.name, count: most });
+    }
     if (m.dusts) {
       const z = e.zones.find((x) => x.id === options.dispelled);
       if (options.dispelled && !(z && FORCE_SPELLS.has(z.spell)))
@@ -580,7 +588,9 @@ export function highestSpells(tools: HighestTools) {
     if (zone.heals) z.heals = true;
     if (zone.hurts_types) {
       z.no_save = true;
-      z.only_types = zone.hurts_types.filter((x) => options.creature_types?.includes(x));
+      z.only_types = zone.hurts_types
+        .filter((x) => options.creature_types?.includes(x))
+        .map((x) => x.toLowerCase());
     }
     if (z.aura?.modifier.radiates === "spell_dc")
       z.aura.modifier.radiates = tools.spellDc(c, spell);

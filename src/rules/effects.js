@@ -10,6 +10,7 @@ import { holyEffect, holyPart, isWorthAUse } from './holy.js';
 import { inventoryOf, itemPowers, listedPowers } from './item-options.js';
 import { attackChoices, brewsToThrow, recoverable } from './more-options.js';
 import { formOf } from './shapes.js';
+import { isHighest } from './highest-options.js';
 import { wieldEffect, wieldsOf } from './arcane-options.js';
 import { highest, tricksFor } from './metamagic.js';
 import { abilityEffect, hitEffect, isCase } from './monster-effects.js';
@@ -26,7 +27,7 @@ function average(text) {
  * what somebody holds (spell-options.js and nature.js).
  */
 export const describesItself = (m) => Boolean(m?.force || m?.imbues || m?.heats_metal || m?.tends_plants || m?.zone?.moves_along || m?.zone?.plants || m?.zone?.bars_except || m?.summon
-  || m?.zone?.seizes || m?.zone?.bites || m?.zone?.boosts || m?.zone?.passage || m?.compels || m?.modifiers?.some(({ enclosed }) => enclosed));
+  || isHighest(m) || m?.zone?.seizes || m?.zone?.bites || m?.zone?.boosts || m?.zone?.passage || m?.compels || m?.modifiers?.some(({ enclosed }) => enclosed));
 export const NOTHING = { dice: 0, flat: 0, types: [] };
 
 /** One hit in this many shows a 20 on the d20, when two in three attacks hit. */
@@ -162,9 +163,14 @@ function attackEffect(view, { attack, thrown, light_extra: light, cleave, bonus,
  * What a spell does. Cast from an item, `from` has the item's numbers: the attack bonus, the save
  * DC and the level it is cast at.
  */
-function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metamagic }, from = null) {
+function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metamagic, wish }, from = null) {
   const { catalog } = around(state);
   const spell = catalog.spells[id];
+  // Wish casts it at its own level, for a level 9 slot.
+  if (wish) {
+    const does = spellEffect(state, me, { spell: id, slot_level: spell.level, via });
+    return does && { ...does, level: 9, above: 0 };
+  }
   const m = spell?.mechanics;
   if (!m) return null;
   const view = viewOf(state, me.id);
@@ -173,7 +179,7 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
   const level = from?.level ?? slot ?? spell.level;
   const above = Math.max(0, level - spell.level);
   // What needs a place, or a spell to end, comes with its options (spell-options.js).
-  if (m.wall || m.teleports || m.dispels || m.revives || m.shapes || m.forms || m.weapon_attack || m.zone?.image || m.zone?.ram) return null;
+  if (m.wall || m.teleports || m.dispels || m.revives || m.shapes || isHighest(m) || m.forms || m.weapon_attack || m.zone?.image || m.zone?.ram) return null;
   // A smite is cast "immediately after hitting a target with a Melee weapon", so only for that hit.
   const hit = m.after_hit ? me.last_hit : null;
   if (m.after_hit && !hit?.melee) return null;
@@ -206,7 +212,10 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
   // A Critical Hit rolls the smite's dice twice as well.
   if (hit?.critical) damage.dice *= 2;
   if (holy.burns) damage.dice += holy.burns;
-  const heal = m.heal && average(m.heal.dice).dice + (m.heal.bonus ?? 0) + above * average(m.upcast?.heal).dice + (m.heal.add_modifier ? casting.modifier ?? 0 : 0) + disciple;
+  // Prismatic Spray: 12d6 of five of its eight rays, and the eighth is two others (page 154).
+  if (m.unique === 'prismatic_spray') Object.assign(damage, { dice: 42 * (5 / 8 + (2 / 8) * (5 / 7)), types: ['fire', 'acid', 'lightning', 'poison', 'cold'] });
+  // Power Word Heal gives back everything.
+  const heal = (m.restores && 1000) || m.heal && average(m.heal.dice).dice + (m.heal.bonus ?? 0) + above * (average(m.upcast?.heal).dice + (m.heal.upcast ?? 0)) + (m.heal.add_modifier ? casting.modifier ?? 0 : 0) + disciple;
   const mark = m.mark && average(m.mark.dice).dice;
   const temporary = m.temp_hp
     ? (free && me.character !== null && sheetOf(state, me.character)?.limited_uses.find((u) => u.key === free)?.casts?.max_dice
@@ -215,11 +224,11 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
     : 0;
   const works = damage.dice + damage.flat > 0 || heal || temporary || m.pushes || mark || m.conditions.length || m.modifiers?.length || m.zone || m.on_hit.length || m.on_failed_save.length || m.projectiles
     || m.commands || m.weapon_bonus || m.removes || m.grants || m.lasts?.wards || m.carries || holy.removes
-    || m.cures || m.rests || m.slays || m.restores_slot || (from && m.summon);
+    || m.power_word || m.unique || m.cures || m.rests || m.slays || m.restores_slot || (from && m.summon);
   if (!works) return null;
   // "Choose a Humanoid that you can see within range."
   const only = /^(?:Choose|You attempt to \w+) (?:a|one) (Humanoid|Beast|Undead|Construct)\b/.exec(spell.description)?.[1];
-  const feet = m.again?.around ?? (Number(/^(\d+)/.exec(spell.range)?.[1]) || (spell.range === 'Touch' || m.attack === 'melee' ? 5 : 0));
+  const feet = m.again?.around ?? m.within ?? (Number(/^(\d+)/.exec(spell.range)?.[1]) || (spell.range === 'Touch' || m.attack === 'melee' ? 5 : 0));
   // Improved Elemental Fury (page 43) and Eldritch Spear (page 73).
   const farther = (feet >= 10 && engine.reachesFar(view, spell) ? 300 : 0) + engine.spellRangeBonus(context(state), me, spell);
   return {
@@ -247,6 +256,7 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
     ...(m.conditions.length ? { conditions: m.zone?.on_fail.includes('no_actions') ? m.conditions.map((x) => ({ ...x, until: null, repeat_save: true, idles: true })) : m.zone?.on_fail.length ? m.conditions.map((x) => ({ ...x, repeat_save: true })) : m.conditions } : {}),
     ...(m.zone?.on_fail.includes('lose_concentration') ? { breaks: true } : {}),
     ...(m.dominates ? { dominates: true } : {}),
+    ...uniquePart(m),
     ...(m.levitates ? { conditions: [{ condition: 'aloft' }] } : {}),
     ...(m.carries ? { conditions: [{ condition: 'restrained', until: true }] } : {}),
     ...(m.grants?.condition === 'invisible' ? { hides: true, ...(m.grants.ends_on_acting ? {} : { unseen: true }) } : {}),
@@ -271,6 +281,22 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
     ...holy,
     ...pointsFor(state, me, spell, free, level),
     ...(from ? itemPart(state, me, m, above) : {}),
+  };
+}
+
+/** What the spells of levels 6 to 9 do that no other spell does (highest-spells.ts in the engine). */
+function uniquePart(m) {
+  const { most, effect, dice } = { ...m.power_word };
+  return {
+    ...(m.power_word ? { heeds: { word: effect, most, damage: average(dice).dice } } : {}),
+    ...(m.chains ? { chains: m.chains } : {}),
+    ...(m.modifiers?.some(({ truesight }) => truesight) ? { reveals: true } : {}),
+    ...(m.unique === 'maze' ? { conditions: [{ condition: 'gone' }] } : {}),
+    ...(m.unique === 'earthquake' ? { conditions: [{ condition: 'prone', repeat_save: true }], breaks: true } : {}),
+    ...(m.unique === 'reverse_gravity' ? { roll: 'none', conditions: [{ condition: 'aloft' }] } : {}),
+    ...(m.unique === 'prismatic_spray' ? { half: true, conditions: [{ condition: 'restrained' }] } : {}),
+    // The bead explodes a turn later at the soonest, when they may be somewhere else.
+    ...(m.unique === 'delayed_blast' ? { waits: true } : {}),
   };
 }
 
@@ -619,6 +645,8 @@ export function ownPart(state, id) {
     // The extra damage of its hits on whoever is near enough (Conjure Minor Elementals).
     boosted: state.encounter.zones.filter(({ by, boosts }) => by === id && boosts).map(({ area, boosts }) => ({ feet: area.size, damage: average(boosts.dice).dice })),
     disengaged: c.disengaged,
+    // Turns that Time Stop still gives it, in which it can do nothing to anyone else.
+    ...(c.time_stop ? { stopped: c.time_stop.left } : {}),
     flies: budgets.fly > 0,
     // A familiar can't attack, but it can take the Help action (page 130).
     helper: Boolean(c.summon?.cannot_attack),

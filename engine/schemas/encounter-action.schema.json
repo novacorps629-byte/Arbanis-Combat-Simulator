@@ -3924,6 +3924,9 @@
                   "compelled": {
                     "type": "boolean"
                   },
+                  "befuddled": {
+                    "type": "boolean"
+                  },
                   "truesight": {
                     "type": "integer",
                     "minimum": 5,

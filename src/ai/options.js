@@ -93,7 +93,8 @@ export function usesOf(scene, extras = []) {
   for (const entry of [...view.can, ...extras, ...help]) {
     const { does, kind } = entry;
     // Another shape is weighed against all of a turn (wild.js).
-    if (does.extraAction || does.grants || does.shape) continue;
+    // So is leaving, and stopping time (highest.js).
+    if (does.extraAction || does.grants || does.shape || does.leaves || does.stops || does.useless) continue;
     if (does.parts) {
       const targets = shared(scene, entry);
       if (targets.length) uses.push({ entry, slot: slotOf(entry), targets, reach: 0 });
@@ -295,8 +296,10 @@ function choicesFrom(scene, uses, space, closely) {
     const { everyone, count = everyone ? Infinity : 1 } = use.entry.does;
     const taken = found.filter(({ value }) => value > 0);
     // Each target could come first, with the best of the others when it takes several.
-    for (const first of count > 1 ? taken.slice(0, 1) : taken) {
-      const rest = taken.filter((one) => one !== first);
+    const { chains } = use.entry.does;
+    for (const first of count > 1 && !chains ? taken.slice(0, 1) : taken) {
+      // Chain Lightning leaps to others within 30 feet of the first.
+      const rest = taken.filter((one) => one !== first && (!chains || distance(scene.grid, one.target.x.space, first.target.x.space) <= chains));
       const together = [first, ...rest].slice(0, count);
       // Twinned Spell: one more, when that is worth it.
       const twin = rest[count - 1];

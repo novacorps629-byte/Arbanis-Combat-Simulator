@@ -18,6 +18,7 @@ import { arcaneSteps, changesFor } from './arcane.js';
 import { bardWarlockSteps } from './bard-warlock.js';
 import { holySteps } from './holy.js';
 import { martialSteps } from './martial.js';
+import { departures, fromAfar, highestSteps, inStoppedTime } from './highest.js';
 import { wildSteps } from './wild.js';
 import { monsterSteps } from './monsters.js';
 import { answerFor } from './react.js';
@@ -61,8 +62,8 @@ export function decide(state, profiles, tactics = 'fast') {
 function takeTurn(state, scene, ahead) {
   const { me, profile } = scene;
   const end = { id: 'end-turn', who: me.id, kind: 'end-turn', cost: 'none', label: 'End the turn', action: { type: 'next_turn' } };
-  // Banished, it has nowhere to go and nobody to reach.
-  if (!me.space) return end;
+  // Banished, it has nowhere to go and nobody to reach. In a Maze or a Magic Jar it has something to do.
+  if (!me.space) return fromAfar(scene, legalOptions(state)) ?? end;
   if (!scene.view.can.length && !me.speed && !me.raging) return end;
   // Every step it could take now, with what it is worth.
   const steps = [];
@@ -83,7 +84,8 @@ function takeTurn(state, scene, ahead) {
   // Where to drag someone it has Grappled is not something these tactics can judge.
   const listed = legalOptions(state, { tried: false }).filter(({ drags }) => !drags);
   const others = listed.filter(({ to }) => !to);
-  const uses = usesOf(scene, extrasOf(scene, others)).filter(({ slot }) => !runs || slot !== 'main');
+  const uses = usesOf(scene, extrasOf(scene, others)).filter(({ slot }) => !runs || slot !== 'main')
+    .map((use) => inStoppedTime(scene, use)).filter(({ targets }) => targets.length);
   const goal = scene.standing.length ? goalOf(scene, uses) : null;
   const aid = scene.standing.length ? aidOf(scene, uses) : null;
   const range = likedRange(scene);
@@ -96,6 +98,8 @@ function takeTurn(state, scene, ahead) {
   if (runs && others.some(({ id }) => id === 'move:leave')) {
     add(1000, others.find(({ id }) => id === 'move:leave'), 'leaves the fight');
   }
+  // Away from all of it at once, with whoever stands beside it (Teleport, Plane Shift).
+  if (fleeing) for (const { value, option, why } of departures(scene, others)) add(value, option, why);
   if (prone) {
     // Standing first makes everything after it better, unless there is nothing left to do.
     const stand = others.find(({ action }) => action.type === 'stand');
@@ -254,6 +258,7 @@ function takeTurn(state, scene, ahead) {
       ...arcaneSteps(scene, { options: others, elsewhere: mainBest, wants }),
       ...wildSteps(scene, { options: others, elsewhere: mainBest, acted }),
       ...bardWarlockSteps(scene, { options: others, elsewhere: mainBest }),
+      ...highestSteps(scene, { options: others, uses, elsewhere: mainBest }),
       ...monsterSteps(scene, { options: others, here: mainHere, acted, moves }),
     ]) {
       add(first && value > LITTLE ? top + value : value, option, why);

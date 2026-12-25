@@ -230,6 +230,17 @@ export interface OptionsSettings {
   readonly check?: boolean;
 }
 
+/** The spells that Wish is most often for in a fight, as options of their own (P27). */
+const WISHES = [
+  "heal",
+  "sunburst",
+  "maze",
+  "dominate-monster",
+  "power-word-stun",
+  "fire-storm",
+  "finger-of-death",
+] as const;
+
 /** Everything combatant `id` can do now (see `CombatantOptions`). */
 export function combatantOptions(
   encounter: Encounter,
@@ -531,6 +542,28 @@ export function combatantOptions(
 
   // --- spells ----------------------------------------------------------------------------------
   const spells: OptionEntry[] = [];
+  /** What Wish is offered for: any other spell of level 8 or lower can take its place (P27). */
+  const wishes = (levels: readonly number[], via: string | null): OptionEntry[] =>
+    WISHES.flatMap((id) => {
+      const spell = lookup(ctx.catalog.spells, id);
+      if (!spell || (via === null && !levels.length)) return [];
+      const targets = spellTargets(spell);
+      return entry(
+        {
+          type: "cast",
+          id: c.id,
+          spell: spell.id,
+          wish: true,
+          ...(via === null ? {} : { via }),
+          targets: spellAim(targets),
+          slot_level: 9,
+        },
+        message("label.wish", { spell: spell.name }),
+        "action",
+        targets,
+        { slot_levels: [9], ...noted(spellNote(spell)) },
+      );
+    });
   const concentrating =
     c.monster !== null ? c.concentration : characterRef(ctx, c).state.concentration;
   const spellNote = (spell: SpellDef) =>
@@ -542,6 +575,9 @@ export function combatantOptions(
     if (m?.area) {
       return { kind: "area", count: null, range: spellRangeFeet(spell), ids: [], area: m.area };
     }
+    // Eyebite: "One creature of your choice within 60 feet of you", with a range of Self (P27).
+    if (m?.within && !m.leaves && spell.range.startsWith("Self"))
+      return creature(m.within, candidates(m.within), m.targets);
     // Vampiric Touch attacks someone else, for all that its range is Self (P24).
     if (spell.range.startsWith("Self") && (m?.attack !== "melee" || m.wielded)) {
       return { kind: "self", count: null, range: null, ids: [c.id], area: null };
@@ -603,6 +639,7 @@ export function combatantOptions(
           { slot_levels: [...slot_levels], pact_slot, ...noted(spellNote(spell)) },
         ),
       );
+      if (spell.id === "wish") spells.push(...wishes(slot_levels, null));
     }
     // What a feature's use casts instead of a spell slot: one spell (Paladin's Smite), or any of a
     // class's list (Divine Intervention). Our addition.
@@ -695,6 +732,8 @@ export function combatantOptions(
           { slot_levels: fixed === null ? [] : [fixed], uses, ...noted(spellNote(spell)) },
         ),
       );
+      if (spell.id === "wish" && (!uses || uses.left > 0))
+        spells.push(...wishes([9], line.action).map((x) => ({ ...x, uses })));
     }
   }
 

@@ -722,6 +722,7 @@ const lastingSays = (
     | "wards"
     | "sees_invisible"
     | "vapor"
+    | "befuddled"
     | "upended"
     | "hover",
 ): boolean => e.marks.some((m) => m.on === id && m.modifier?.[rule] !== undefined);
@@ -1936,6 +1937,7 @@ function run(
     if (t.cast_this_turn.slot || slotting.has(t.id)) return null;
     // Raging, for example, or in armor it isn't trained for.
     if (encounterCombatant(e, t.id, ctx).no_spells || lastingSays(e, t.id, "vapor")) return null;
+    if (lastingSays(e, t.id, "befuddled")) return null;
     const ref = characterRef(ctx, t);
     const sheet = computePlaySheet(ref.build, ref.state, ctx.catalog);
     const spell = sheet.spells
@@ -1988,6 +1990,7 @@ function run(
     };
     const view = encounterCombatant(e, x.id, ctx);
     if (view.no_spells || lastingSays(e, x.id, "vapor")) return null;
+    if (lastingSays(e, x.id, "befuddled")) return null;
     if (x.character === null) {
       const line = monsterSpells(monsterDef(ctx, x)).find(
         (y) => y.section === "reactions" && counters(y.spell),
@@ -11541,6 +11544,8 @@ function run(
   const takeAction = (c: EncounterCombatant, name: string, bonus?: boolean): void => {
     onTurn(c, name);
     canAct(c);
+    if (name === "Magic" && lastingSays(e, c.id, "befuddled"))
+      fail(message("refusal.befuddled", { name: c.name }));
     if (name === "Magic" && highest.deadened(c))
       fail(message("refusal.antimagic", { name: c.name }));
     if (name === "Magic" && !bonus) magicBy = c.id;
@@ -14933,6 +14938,8 @@ function run(
       const spell =
         lookup(ctx.catalog.spells, action.spell) ??
         fail(message("refusal.unknown_spell", { spell: action.spell }));
+      if (lastingSays(e, c.id, "befuddled"))
+        fail(message("refusal.befuddled", { name: c.name }));
       if (highest.deadened(c)) fail(message("refusal.antimagic", { name: c.name }));
       // Wish (p. 175): "duplicate any other spell of level 8 or lower. If you use it this way, you
       // don't need to meet any requirements to cast that spell, including costly components."

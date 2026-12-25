@@ -2,7 +2,7 @@
 // always make their saves.
 
 import { spaceForSize } from '../../engine/dist/index.js';
-import { applyOption, legalOptions } from '../../src/rules/fight.js';
+import { applyOption, legalOptions, viewOf } from '../../src/rules/fight.js';
 import { changed, content, fight as arenaFight, onTurnOf } from './arena.js';
 
 const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
@@ -32,7 +32,7 @@ const people = [
   dummy('weak', -30), dummy('strong', 30),
   dummy('small', -30, { size: 'Small' }), dummy('huge', -30, { size: 'Huge' }),
   dummy('frail', -30, { hit_points: 10 }), dummy('undead', -30, { creature_type: 'Undead' }),
-  dummy('beast', -30, { creature_type: 'Beast' }),
+  dummy('beast', -30, { creature_type: 'Beast' }), dummy('vast', -30, { size: 'Gargantuan' }),
 ];
 export const from = {
   ...content,
@@ -80,4 +80,76 @@ export function untilTurnOf(state, id, answer) {
     if (state.over || state.encounter.order[state.encounter.turn] === id) break;
   }
   return { state, events };
+}
+
+/** The entries of the coverage list that name this test of this file as their proof. */
+export function proven({ name }, file) {
+  const all = Object.entries(content.coverage.monsters).filter(([, { proof }]) => proof?.includes(`${file}: ${name}`));
+  if (!all.length) throw new Error('no monster has this test as its proof');
+  return all.map(([key, entry]) => {
+    const [id, section] = key.split(':');
+    const monster = from.catalog.monsters[id];
+    return { key, id, monster, bonus: section === 'bonus-actions', ability: monster[section.replace('-', '_')].find((x) => x.name === entry.name) };
+  });
+}
+
+/** Tries every ability that names this test as its proof, and says about all of them what went wrong. */
+export function each(t, file, tries) {
+  const wrong = [];
+  for (const made of proven(t, file)) {
+    try {
+      tries(made);
+    } catch (error) {
+      wrong.push(`${made.key}: ${error.message}`);
+    }
+  }
+  if (wrong.length) throw new Error(wrong.join('\n'));
+}
+
+/** Someone is held by a creature with one of its attacks, as after a hit with it. */
+export function hold(copy, by, who, { label = 'x', conditions = ['grappled'], ...more } = {}) {
+  const { effects, combatants } = copy.encounter;
+  const c = combatants.find(({ id }) => id === who);
+  const id = `effect-9${effects.length}`;
+  conditions.forEach((condition, i) => {
+    if (!c.conditions.includes(condition)) c.conditions.push(condition);
+    effects.push({ id: i ? `${id}-${i}` : id, target: who, condition, label, source: by, concentration: false, ends: null, escape_dc: i ? null : 10, escape_skill: null, ends_on: [], repeat_save: null, ...(i ? { tied_to: id } : more) });
+  });
+}
+/** Everything a creature can do with one of its abilities now. */
+export const uses = (state, name) => legalOptions(state, { moves: false }).filter(({ action }) => action.ability === name);
+export const conditionsOf = (state, id) => viewOf(state, id).conditions;
+
+// --- what a text says ------------------------------------------------------------------------------
+
+const CONDITIONS = ['Blinded', 'Charmed', 'Deafened', 'Frightened', 'Grappled', 'Incapacitated', 'Paralyzed', 'Petrified', 'Poisoned', 'Prone', 'Restrained', 'Stunned', 'Unconscious'];
+/** The conditions in "has the Grappled and Restrained conditions", in small letters. */
+const conditionsIn = (text) => CONDITIONS.filter((name) => new RegExp(`(?:has|have|give it) (?:the )?(?:[A-Z]\\w+(?:,| and|, and) )*${name}(?:(?:,| and|, and) [A-Z]\\w+)* conditions?`).test(text)).map((name) => name.toLowerCase());
+const numberIn = (text, pattern) => { const found = pattern.exec(text); return found ? Number(found[1]) : null; };
+
+/**
+ * What the text of an attack or a saving throw effect says it does on a hit or a failure, read from the
+ * words of the SRD and not from our data, so that the two can be compared.
+ */
+export function said(text) {
+  const [, does] = /(?:_Hit:_|_Hit or Miss:_|_(?:First )?Failure:_)(.*)$/s.exec(text) ?? [null, text];
+  const [failure, success = ''] = does.split('_Success:_');
+  const [first, second = ''] = failure.split('_Second Failure:_');
+  const until = /until the (start|end) of (.*?)(?:'s|’s)? next turn/.exec(first);
+  // A size only counts for what comes after it.
+  const size = /[Ii]f (?:the )?target is (?:a )?(\w+) or smaller/.exec(first);
+  const given = first.search(/ conditions?\b/);
+  return {
+    conditions: conditionsIn(first),
+    most: size && (given < 0 || size.index < given) ? size[1].toLowerCase() : null,
+    charge: numberIn(first, /moved (\d+)\+ feet straight toward/),
+    escape: numberIn(first, /escape DC (\d+)/),
+    until: until && { at: until[1], of: until[2] === 'its' ? 'target' : 'monster' },
+    repeats: /repeats the save at the end of each of its turns/.test(first),
+    pushed: numberIn(first, /(?:pushe[sd]|pushed)[^.]*? (\d+) feet straight away/),
+    pulled: numberIn(first, /(?:pulls|moves) the target (?:up to )?(\d+) feet straight toward/),
+    slower: numberIn(first, /Speed decreases by (\d+) feet/),
+    immune: /is immune to this/.test(success),
+    second: conditionsIn(second),
+  };
 }

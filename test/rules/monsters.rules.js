@@ -122,14 +122,15 @@ test('a Multiattack gives exactly the attacks of its text, and then none', (t) =
     const attacks = monster.actions.filter(({ attack }) => attack);
     const ways = readMultiattack(text, attacks.map(({ name }) => plain(name)), 'same', monster.multiattack);
     for (const way of ways) {
-      let state = turnOf(fight([`${id} A1`], [`weak ${away(id, 5)}`]), id);
+      let state = turnOf(fight([`${id} A1`], [`weak ${away(id, 5)}`, `strong ${away(id, 5).replace('1', '2')}`]), id);
       const made = [];
       for (const names of way) {
-        const { name } = attacks.find((x) => plain(x.name) === names[0]);
-        state = calmly(state, attackWith(id, name, 'weak')).state;
+        // The Tail of a crocodile is for someone it doesn't hold in its jaws.
+        const { name, attack } = attacks.find((x) => plain(x.name) === names[0]);
+        state = calmly(state, attackWith(id, name, attack.spares_held ? 'strong' : 'weak')).state;
         made.push(names[0]);
       }
-      const more = attacks.filter(({ name }) => !whyNot(state, attackWith(id, name, 'weak')).length);
+      const more = attacks.filter(({ name }) => ['weak', 'strong'].some((target) => !whyNot(state, attackWith(id, name, target)).length));
       assert.deepEqual(more.map(({ name }) => name), [], `${key} after ${made.join(', ')}`);
       assert.ok(fitsMultiattack(ways, made) && find(state, id).attacks_left === 0, `${key}: ${made.join(', ')}`);
     }

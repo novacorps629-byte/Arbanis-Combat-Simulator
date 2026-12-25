@@ -12,7 +12,7 @@
   "range": "Touch",
   "components": "V, S, M (a pinch of graveyard dirt)",
   "duration": "1 hour",
-  "description": "Our own summary of the 2014 wording (this spell isn't in the SRD). You touch a willing creature and put it into a trance that looks like death. For the duration it has the Blinded and Incapacitated conditions, its Speed is 0, and it has Resistance to all damage except Psychic. Disease and poison don't work on it meanwhile, which isn't followed here.",
+  "description": "Our own summary of the 2024 rules (this spell isn't in the SRD). You touch a willing creature and put it into a trance that looks like death. For the duration it has the Blinded and Incapacitated conditions, its Speed is 0, and it has Resistance to all damage except Psychic. It also has Immunity to the Poisoned condition.",
   "mechanics": {
     "willing": true,
     "targets": 1,
@@ -35,6 +35,9 @@
           "radiant",
           "slashing",
           "thunder"
+        ],
+        "condition_immunities": [
+          "poisoned"
         ]
       }
     ]

@@ -1758,8 +1758,10 @@ export const ModifierSchema = z.object({
   save_from_types: z.array(z.string()).optional(),
   /** Temporary Hit Points at the start of each of its turns (Heroism). */
   temp_hp: z.union([z.int().min(0), z.literal("spellcasting")]).optional(),
-  /** Its hits with weapons deal this much more (Divine Favor). */
-  weapon_damage: z.strictObject({ dice: Dice, type: z.string() }).optional(),
+  /** Its hits with weapons deal this much more (Divine Favor), with `unarmed` its fists too (P35). */
+  weapon_damage: z
+    .strictObject({ dice: Dice, type: z.string(), unarmed: z.boolean().optional() })
+    .optional(),
   /** Dice that heal it count as their highest number (Beacon of Hope). */
   heals_most: z.boolean().optional(),
   /** Advantage on its Death Saving Throws (Beacon of Hope). */
@@ -2351,8 +2353,13 @@ export const SpellMechanicsSchema = z
       })
       .optional(),
     // Our additions, for the witch's and the War Domain's spells that aren't in the SRD (P35).
-    /** On a failed save its force pulls the target this many feet toward itself (Grasping Vine). */
+    /** On a hit or a failed save its force pulls the target so many feet to itself (Grasping Vine). */
     drags: z.int().min(5).optional(),
+    /**
+     * Its force then has a target of these sizes Grappled, one creature at a time and `upcast` more
+     * for each slot level above the spell's. With no room it lets go of the first (Grasping Vine).
+     */
+    grips: z.strictObject({ sizes: z.array(z.string()), upcast: z.int().min(0) }).optional(),
     /** Its caster can appear in a free space within so many feet of a target (Steel Wind Strike). */
     arrives: z.int().min(5).optional(),
     /**
@@ -2649,8 +2656,13 @@ export const SpellMechanicsSchema = z
         wind: z.boolean().optional(),
         /** Gas or vapor, which wind disperses (Fog Cloud). */
         gas: z.boolean().optional(),
-        /** Damage without a save for whoever starts its turn in it (Hunger of Hadar; P35). */
-        starts: z.strictObject({ dice: Dice, type: z.enum(DAMAGE_TYPES) }).optional(),
+        /**
+         * Damage without a save for whoever starts its turn in it (Hunger of Hadar; P35). `upcast`:
+         * dice per higher slot level, unless the caster picks the spell's own `upcast` instead.
+         */
+        starts: z
+          .strictObject({ dice: Dice, type: z.enum(DAMAGE_TYPES), upcast: Dice.optional() })
+          .optional(),
         // For the spells of levels 6 to 9 (P27).
         /** It stays where its caster was when it was cast (Globe of Invulnerability). */
         stays: z.boolean().optional(),

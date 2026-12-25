@@ -94,14 +94,15 @@ const casting = (spell, foes, { friends = [], change = () => {}, level = 17, pla
   return scene([`${who} ${place}`, ...friends], foes, who, change);
 };
 
-test("Crusader's Mantle: 1d4 more Radiant damage on a weapon hit, for the caster and allies within 30 feet", () => {
+test("Crusader's Mantle: 1d4 more Radiant damage on a hit with a weapon or an Unarmed Strike, for the caster and allies within 30 feet", () => {
   const start = casting('crusaders-mantle', ['tough H3'], { friends: ['fighter G3'], change: sturdy('tough') });
   const option = casts(start, 'crusaders-mantle')[0];
   assert.equal(option.cost, 'action');
   const { state } = take(start, option);
   assert.equal(state.characters.mage.state.concentration, "Crusader's Mantle");
-  const radiant = (from) => only(take(from, 'attack:Greatsword:tough', { dice: [HIT] }).events, 'damage').flatMap(({ parts }) => parts).filter(({ type }) => type === 'radiant').map(({ formula }) => formula);
+  const radiant = (from, attack = 'Greatsword') => only(take(from, `attack:${attack}:tough`, { dice: [HIT] }).events, 'damage').flatMap(({ parts }) => parts).filter(({ type }) => type === 'radiant').map(({ formula }) => formula);
   assert.deepEqual(radiant(later(state, 'fighter')), ['1d4']);
+  assert.deepEqual(radiant(later(state, 'fighter'), 'Unarmed Strike'), ['1d4']);
   assert.deepEqual(radiant(later(start, 'fighter')), []);
   const far = casting('crusaders-mantle', ['tough L3'], { friends: ['fighter K3'], change: sturdy('tough') });
   assert.deepEqual(radiant(later(take(far, casts(far, 'crusaders-mantle')[0]).state, 'fighter')), [], '40 feet away');
@@ -160,13 +161,14 @@ test('Crown of Madness ends unless the caster uses an action on it each turn, an
   assert.ok(!has(saved, 'tough', 'charmed'));
 });
 
-test('Feign Death: a willing creature is Blinded and Incapacitated, can\'t move, and resists all but Psychic damage', () => {
+test('Feign Death: a willing creature is Blinded and Incapacitated, can\'t move or be Poisoned, and resists all but Psychic damage', () => {
   const start = casting('feign-death', ['tough E3'], { friends: ['fighter D3'] });
   assert.ok(!casts(start, 'feign-death', 'tough').length);
   const { state } = take(start, casts(start, 'feign-death', 'fighter')[0]);
   for (const condition of ['blinded', 'incapacitated']) assert.ok(has(state, 'fighter', condition));
   const view = viewOf(state, 'fighter');
   assert.deepEqual([...view.defenses.resistances].sort(), ['acid', 'bludgeoning', 'cold', 'fire', 'force', 'lightning', 'necrotic', 'piercing', 'poison', 'radiant', 'slashing', 'thunder']);
+  assert.ok(view.condition_immunities.includes('poisoned'));
   const left = later(state, 'tough', (_, get) => { get('tough').position = { x: 4, y: 2 }; });
   const away = legalOptions(left).find(({ kind, id }) => kind === 'move' && id === 'move:J3');
   assert.deepEqual(only(take(left, away, { yes: ({ id }) => /^opportunity/.test(id) }).events, 'attack'), [], 'no Reactions either');
@@ -194,24 +196,65 @@ test('Hunger of Hadar: darkness and Difficult Terrain; 2d6 Cold at the start of 
   }
 });
 
-test('Grasping Vine: a creature within 30 feet of the vine is pulled 20 feet towards it, now and as a Bonus Action later', () => {
-  const start = casting('grasping-vine', ['tough K3'], { change: sturdy('tough') });
+test('Hunger of Hadar with a higher slot: 1d6 more for each level, on the Cold or on the Acid damage', () => {
+  const start = casting('hunger-of-hadar', ['tough K6'], { change: sturdy('tough') });
+  const option = casts(start, 'hunger-of-hadar')[0];
+  assert.deepEqual(option.choose.damage_type, ['cold', 'acid']);
+  const rolled = (events) => only(events, 'damage').flatMap(({ parts }) => parts.map(({ formula, type }) => `${formula} ${type}`));
+  for (const [change, cold, acid] of [[{}, '4d6', '2d6'], [{ damage_type: 'cold' }, '4d6', '2d6'], [{ damage_type: 'acid' }, '2d6', '4d6']]) {
+    const { state } = take(start, option, { change: { slot_level: 5, ...change } });
+    const starts = until(state, 'tough');
+    assert.deepEqual(rolled(starts.events), [`${cold} cold`]);
+    assert.deepEqual(rolled(take(starts.state, 'end-turn', { dice: [FAIL] }).events), [`${acid} acid`]);
+  }
+});
+
+test('Grasping Vine: a melee spell attack for 4d8 that pulls 30 feet to the vine and holds the target there, now and as a Bonus Action later', () => {
+  const start = casting('grasping-vine', ['tough M3'], { change: sturdy('tough') });
   const option = casts(start, 'grasping-vine')[0];
   assert.ok(option, ids(start).join(' ').slice(0, 500));
   assert.equal(option.cost, 'bonus_action');
-  const failed = take(start, option, { dice: [FAIL] });
-  const made = take(start, option, { dice: [MAKE] });
-  assert.equal(only(failed.events, 'save')[0].ability, 'dex');
-  assert.deepEqual(at(made.state, 'tough').position, { x: 10, y: 2 });
-  const { position } = at(failed.state, 'tough');
-  assert.equal(Math.max(Math.abs(position.x - 10), Math.abs(position.y - 2)), 4);
-  const turn = later(made.state, 'mage');
+  const hit = take(start, option, { dice: [HIT] });
+  const missed = take(start, option, { dice: [[20, 2]] });
+  assert.equal(only(hit.events, 'attack').length, 1);
+  assert.deepEqual(only(hit.events, 'damage').flatMap(({ parts }) => parts.map(({ formula, type }) => `${formula} ${type}`)), ['4d8 bludgeoning']);
+  assert.deepEqual(at(missed.state, 'tough').position, { x: 12, y: 2 });
+  assert.ok(!has(missed.state, 'tough', 'grappled'));
+  assert.ok(has(hit.state, 'tough', 'grappled'));
+  const { point } = hit.state.encounter.zones[0];
+  const gap = ({ position }) => Math.max(Math.abs(position.x - point.x), Math.abs(position.y - point.y));
+  assert.equal(gap(at(hit.state, 'tough')), 1, 'right beside the vine');
+  const turn = later(missed.state, 'mage');
   const again = legalOptions(turn).find(({ action }) => action.type === 'strike' && action.target === 'tough');
   assert.equal(again.cost, 'bonus_action');
   const spent = slotsSpent(turn).join();
-  const pulled = take(turn, again, { dice: [FAIL] });
+  const pulled = take(turn, again, { dice: [HIT] });
   assert.equal(slotsSpent(pulled.state).join(), spent, 'no slot, for the vine stands');
-  assert.equal(at(pulled.state, 'tough').position.x, 6);
+  assert.ok(has(pulled.state, 'tough', 'grappled'));
+  // It gets out with a check against the spell save DC, or when the vine is gone.
+  const held = later(hit.state, 'tough');
+  const out = legalOptions(held).find(({ action }) => action.type === 'escape');
+  assert.equal(held.encounter.effects.find(({ condition }) => condition === 'grappled').escape_dc, viewOf(held, 'mage').spellcasting[0].save_dc);
+  assert.ok(!has(take(held, out, { dice: [[20, 20]] }).state, 'tough', 'grappled'));
+});
+
+test('Grasping Vine holds one creature, one more with a level 5 slot, and nobody larger than Huge', () => {
+  const foes = ['tough M3', 'bandit M5'];
+  const cast = (slot_level) => {
+    const start = casting('grasping-vine', foes, { change: sturdy('tough', 'bandit') });
+    const first = take(start, casts(start, 'grasping-vine', 'tough')[0], { change: { slot_level }, dice: [HIT] }).state;
+    assert.ok(has(first, 'tough', 'grappled'));
+    const turn = later(first, 'mage');
+    return take(turn, legalOptions(turn).find(({ action }) => action.type === 'strike' && action.target === 'bandit'), { dice: [HIT] }).state;
+  };
+  const one = cast(4);
+  assert.deepEqual([has(one, 'tough', 'grappled'), has(one, 'bandit', 'grappled')], [false, true]);
+  const two = cast(5);
+  assert.deepEqual([has(two, 'tough', 'grappled'), has(two, 'bandit', 'grappled')], [true, true]);
+  const big = casting('grasping-vine', ['tarrasque M5']);
+  const pulled = take(big, casts(big, 'grasping-vine')[0], { dice: [[20, 20]] });
+  assert.ok(lost(pulled.events, 'tarrasque') > 0);
+  assert.ok(!has(pulled.state, 'tarrasque', 'grappled'));
 });
 
 test('whoever had burrowed in a form that ends comes up out of the ground (our addition)', () => {

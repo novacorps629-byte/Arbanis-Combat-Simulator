@@ -1572,6 +1572,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -5098,6 +5101,9 @@
                               },
                               "type": {
                                 "type": "string"
+                              },
+                              "unarmed": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -6701,6 +6707,9 @@
                                   },
                                   "type": {
                                     "type": "string"
+                                  },
+                                  "unarmed": {
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [
@@ -11669,6 +11678,9 @@
                       },
                       "type": {
                         "type": "string"
+                      },
+                      "unarmed": {
+                        "type": "boolean"
                       }
                     },
                     "required": [

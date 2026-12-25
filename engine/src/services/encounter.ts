@@ -6550,9 +6550,12 @@ function run(
       (line.weapon || line.name === "Unarmed Strike")
         ? [{ dice: "1d8", type: "radiant" }]
         : []),
-      ...(line?.weapon
-        ? modifiersOn(e, c.id).flatMap(({ modifier: m }) => m.weapon_damage ?? [])
-        : []),
+      // Crusader's Mantle (P35) adds to an Unarmed Strike as well.
+      ...modifiersOn(e, c.id).flatMap(({ modifier: { weapon_damage: extra } }) =>
+        extra && (line?.weapon || (extra.unarmed && line?.name === "Unarmed Strike"))
+          ? [{ dice: extra.dice, type: extra.type }]
+          : [],
+      ),
       ...suffered(c, t),
       ...boosted(c, t, options.element),
     ];
@@ -9099,7 +9102,7 @@ function run(
         ...(zone?.gas ? { gas: true } : {}),
         ...(zone?.wind ? { wind: true, since: { round: e.round, turn: e.turn } } : {}),
         ...(m.pushes && zone ? { pushes: m.pushes } : {}),
-        ...(zone?.starts ? { starts: { ...zone.starts } } : {}),
+        ...(zone?.starts ? { starts: { dice: zone.starts.dice, type: zone.starts.type } } : {}),
         ...(zone &&
         options.toward &&
         c.position &&
@@ -9419,10 +9422,55 @@ function run(
     const item = items.find((i) => i.name === attack && i.category === "weapon");
     return item && !lookup(ctx.catalog.magic_items, item.item) ? item : null;
   };
+  /** Grasping Vine (P35) has a creature Grappled, and lets go of the first when it holds too many. */
+  const grip = (
+    c: EncounterCombatant,
+    t: EncounterCombatant,
+    spell: SpellDef,
+    slot: number,
+  ): void => {
+    const holds = e.effects.filter((x) => x.source === c.id && x.label === spell.name);
+    if (holds.some((x) => x.target === t.id)) return;
+    const most = 1 + (spell.mechanics?.grips?.upcast ?? 0) * (slot - spell.level);
+    applyTo(t, [{ type: "add_condition", condition: "grappled" }]);
+    if (!conditionsOf(ctx, t).has("grappled")) return;
+    for (const x of holds.slice(0, Math.max(0, holds.length + 1 - most)))
+      endEffect(x, message("why.let_go"));
+    const dc = spellDc(c, spell);
+    addEffects(t, ["grappled"], {
+      source: c.id,
+      label: spell.name,
+      concentration: true,
+      ends: null,
+      escape_dc: dc,
+      range: 100000,
+    });
+    notes.push(message("unarmed.grappled", { target: t.name, name: spell.name, dc }));
+  };
   /** Arcane Hand lets go of whoever it holds. */
   const letGo = (c: EncounterCombatant, spell: SpellDef): void => {
     for (const x of e.effects.filter((y) => y.source === c.id && y.label === spell.name))
       endEffect(x, message("why.let_go"));
+  };
+  /**
+   * Hunger of Hadar (P35): a higher slot adds to the damage at the start of a turn or to the damage
+   * at its end, whichever `type` the caster picks. Without a pick it is the one without a save.
+   */
+  const growing = (spell: SpellDef, slot: number | null, type?: string): SpellDef => {
+    const m = spell.mechanics as NonNullable<SpellDef["mechanics"]>;
+    const { starts, ...zone } = m.zone as NonNullable<typeof m.zone>;
+    if (!starts?.upcast) return spell;
+    const late = m.damage.map((x) => x.type as string);
+    if (type && type !== starts.type && !late.includes(type)) {
+      const options = [starts.type, ...late].join(" or ");
+      fail(message("rule.choose_damage_type", { spell: spell.name, options }));
+    }
+    if (type && type !== starts.type) return spell;
+    const { count, sides } = parseDiceExpression(starts.dice);
+    const above = Math.max(0, (slot ?? spell.level) - spell.level);
+    const more = parseDiceExpression(starts.upcast).count * above;
+    const grown = { ...starts, dice: `${count + more}d${sides}` };
+    return { ...spell, mechanics: { ...m, upcast: null, zone: { ...zone, starts: grown } } };
   };
   /** Arcane Hand (p. 110) with the mechanics of what it does this time, by `word`. */
   const acting = (
@@ -10568,9 +10616,15 @@ function run(
       if (m.pulls && hit.attack?.hit && !outOfFight(ctx, t)) {
         if (m.pulls.sizes.includes(sizeOf(ctx, t) ?? "")) displace(t, c, m.pulls.feet, "pull");
       }
-      // Grasping Vine (P35): "pulled 20 feet directly toward the vine".
-      if (m.drags && failed && options.force && !outOfFight(ctx, t))
-        displace(t, { ...c, position: options.force.at, altitude: 0 }, m.drags, "pull");
+      // Grasping Vine (P35): the vine pulls its target to it and holds it there.
+      if (m.drags && (hit.attack?.hit || failed) && options.force && !outOfFight(ctx, t)) {
+        // It comes up to the vine, not onto it.
+        const { at } = options.force;
+        const gap = t.position ? gridDistance(at, 1, t.position, spaceOf(ctx, t)) - 5 : 0;
+        const feet = Math.min(m.drags, gap);
+        if (feet > 0) displace(t, { ...c, position: at, altitude: 0 }, feet, "pull");
+        if (m.grips?.sizes.includes(sizeOf(ctx, t) ?? "")) grip(c, t, spell, level);
+      }
       // "must immediately use its Reaction, if available, to move as far away from you as it can"
       // (Dissonant Whispers, p. 124; P37).
       if (m.bolts && failed && !outOfFight(ctx, t) && hasReaction(t)) {
@@ -11896,7 +11950,7 @@ function run(
       const hand = e.zones.find((z) => z.by === hold.source && z.label === hold.label && z.force);
       if (hand?.point && held?.position) {
         const far = gridDistance(hand.point, hand.space, held.position, spaceOf(ctx, held));
-        if (far > 5) endEffect(hold, message("why.out_of_reach"));
+        if (far > (hand.force?.reach ?? 5)) endEffect(hold, message("why.out_of_reach"));
         continue;
       }
       const apart = by && held ? feetApart(ctx, by, held) : null;
@@ -15752,7 +15806,9 @@ function run(
         ? giving(cast)
         : cast.mechanics?.acts
           ? acting(c, cast, action.word, action.targets?.[0])
-          : cast;
+          : cast.mechanics?.zone?.starts?.upcast
+            ? growing(cast, slot_level ?? null, action.damage_type)
+            : cast;
       const passage = spell.mechanics?.zone?.passage
         ? passageOf(c, spell, action.passage)
         : undefined;
@@ -15994,7 +16050,10 @@ function run(
         cover: action.cover,
         area: area !== null,
         nearby: action.nearby,
-        damage_type: transmuted ?? action.damage_type,
+        // `growing` has seen to what the caster of Hunger of Hadar picks.
+        damage_type:
+          transmuted ??
+          (spell.mechanics?.zone?.starts?.upcast ? undefined : action.damage_type),
         condition: action.condition,
         weapon: action.weapon,
         word: action.word,

@@ -10,7 +10,7 @@
   "components": "V",
   "duration": "Concentration, up to 1 minute",
   "concentration": true,
-  "description": "Our own summary of the 2014 wording (this spell isn't in the SRD). You radiate a 30-foot Emanation that moves with you. While it lasts, you and your allies in it deal an extra 1d4 Radiant damage when you hit with a weapon attack.",
+  "description": "Our own summary of the 2024 rules (this spell isn't in the SRD). You radiate a 30-foot Emanation that moves with you. While it lasts, you and your allies in it deal an extra 1d4 Radiant damage when you hit with a weapon or an Unarmed Strike.",
   "mechanics": {
     "area": {
       "shape": "emanation",
@@ -24,7 +24,8 @@
         "modifier": {
           "weapon_damage": {
             "dice": "1d4",
-            "type": "radiant"
+            "type": "radiant",
+            "unarmed": true
           }
         }
       }

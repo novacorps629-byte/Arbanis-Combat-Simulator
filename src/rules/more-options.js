@@ -38,6 +38,9 @@ const doing = (more) => ({ roll: 'none', damage: { dice: 0, flat: 0, types: [] }
 const averageDice = (dice) => parseDice(dice).groups.reduce((sum, { sign, count, sides }) => sum + (sign * count * (sides + 1)) / 2, 0);
 const average = (dice) => averageDice(dice) + parseDice(dice).modifier;
 
+/** What Grasping Vine does to whoever it holds, for the tactics (P35). */
+export const GRIPPED = { condition: 'grappled', until: null, escape: 'either' };
+
 /** A lasting force's attack (Spiritual Weapon) with the slot it was cast with. */
 function forceDoes(state, me, spell, zone) {
   const known = sheetOf(state, me)?.spells.find(({ id }) => id === spell.id);
@@ -45,11 +48,11 @@ function forceDoes(state, me, spell, zone) {
   const [item, power] = spell.id.split('--');
   const casting = spell.item_power ? itemCasting(state, me.id, around(state).catalog.magic_items[item].powers.find(({ id }) => id === power))
     : spellcasting.find(({ source }) => source === known?.source) ?? spellcasting[0];
-  const { damage, upcast, attack, save, drags } = spell.mechanics;
+  const { damage, upcast, attack, save, drags, grips } = spell.mechanics;
   const above = zone.force.slot_level - spell.level;
-  if (save && !attack) return doing({ roll: 'save', ability: save.ability, dc: casting.save_dc, range: zone.force.moves + (zone.force.reach ?? 5), drags });
   return doing({
-    roll: 'attack', bonus: casting.attack_bonus, critical: 20, melee: attack === 'melee', range: zone.force.moves + 5,
+    roll: 'attack', bonus: casting.attack_bonus, critical: 20, melee: attack === 'melee', range: zone.force.moves + (zone.force.reach ?? 5),
+    ...(drags ? { drags } : {}), ...(grips ? { conditions: [GRIPPED] } : {}),
     damage: {
       dice: damage.reduce((sum, { dice }) => sum + averageDice(dice), 0) + above * (upcast?.damage ?? []).reduce((sum, { dice }) => sum + averageDice(dice), 0),
       flat: damage.reduce((sum, { bonus }) => sum + (bonus ?? 0), 0) + (damage.some((part) => part.add_modifier) ? casting.modifier : 0),

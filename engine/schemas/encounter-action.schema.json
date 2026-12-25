@@ -3539,6 +3539,9 @@
                       },
                       "type": {
                         "type": "string"
+                      },
+                      "unarmed": {
+                        "type": "boolean"
                       }
                     },
                     "required": [

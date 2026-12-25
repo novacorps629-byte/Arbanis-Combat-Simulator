@@ -1076,7 +1076,10 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
       } else if (targets?.kind === 'area') {
         // The caster picks who sleeps, and spares its own side.
         const picked = mechanics?.zone?.designate ? usualPicks(state, me, mechanics) : null;
-        const types = picked?.damage_type ? { damage_type: mechanics.damage_types } : {};
+        // Hunger of Hadar: which of its two kinds of damage a higher slot adds to.
+        const { starts } = mechanics?.zone ?? {};
+        const types = picked?.damage_type ? { damage_type: mechanics.damage_types }
+          : starts?.upcast && levels.length > 1 ? { damage_type: [starts.type, ...mechanics.damage.map(({ type }) => type)] } : {};
         const spared = picked ?? (mechanics?.save?.spares === 'chosen' ? { unaffected: state.encounter.combatants.filter(({ side }) => side === me.side).map(({ id }) => id) } : {});
         // Shown aimed at the first enemy it can reach.
         const aims = state.encounter.combatants.filter((x) => x.side !== me.side && x.position && !isDead(state, x) && !isHiddenFrom(state, who, x.id));

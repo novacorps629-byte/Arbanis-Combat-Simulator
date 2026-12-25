@@ -8,7 +8,7 @@ import { around, blockOf, context, memberOf, monsterOf, viewOf } from './fight.j
 import { holdsWeapon, readyHands } from './hands.js';
 import { holyEffect, holyPart, isWorthAUse } from './holy.js';
 import { inventoryOf, itemPowers, listedPowers } from './item-options.js';
-import { attackChoices, brewsToThrow, doseOf, recoverable } from './more-options.js';
+import { GRIPPED, attackChoices, brewsToThrow, doseOf, recoverable } from './more-options.js';
 import { formOf } from './shapes.js';
 import { isHighest } from './highest-options.js';
 import { wieldEffect, wieldsOf } from './arcane-options.js';
@@ -247,7 +247,7 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
   if (!works) return null;
   // "Choose a Humanoid that you can see within range."
   const only = /^(?:Choose|You attempt to \w+) (?:a|one) (Humanoid|Beast|Undead|Construct)\b/.exec(spell.description)?.[1];
-  const feet = m.again?.around ?? m.within ?? (Number(/^(\d+)/.exec(spell.range)?.[1]) || (spell.range === 'Touch' || m.attack === 'melee' ? 5 : 0));
+  const feet = m.again?.around ?? m.within ?? (Number(/^(\d+)/.exec(spell.range)?.[1]) || (spell.range === 'Touch' || m.attack === 'melee' ? 5 : 0)) + (m.force?.reach ?? 0);
   // Improved Elemental Fury (page 43) and Eldritch Spear (page 73).
   const farther = (feet >= 10 && engine.reachesFar(view, spell) ? 300 : 0) + engine.spellRangeBonus(context(state), me, spell);
   return {
@@ -271,6 +271,7 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
     ...(m.damage_types?.length ? { choices: [...m.damage_types] } : {}),
     ...(m.pushes ? { pushes: m.pushes } : {}),
     ...(m.drags ? { drags: m.drags } : {}),
+    ...(m.grips ? { conditions: [GRIPPED] } : {}),
     ...(m.crowns ? { crowns: true } : {}),
     // Charm Person: "It does so with Advantage if you or your allies are fighting it."
     ...(m.save?.advantage_in_fight ? { wary: true } : {}),

@@ -280,7 +280,7 @@ function join(board, p, looks) {
   const attacks = power >= 7 ? 2 : 1;
   board.turns = [...board.turns, board.pieces.length];
   board.pieces.push({
-    ...p, id: `called-${board.pieces.length}`, left: hp, max: hp, ac, save, speed: 30, power, attacks, bonus: hit, damage: power / 0.6 / attacks,
+    ...p, id: `called-${board.pieces.length}`, left: hp, max: hp, ac, under: [], save, speed: 30, power, attacks, bonus: hit, damage: power / 0.6 / attacks,
     reach: 5, range: 0, afar: 0, dodging: false, concentrates: false, holds: [], mods: [], struck: 0, told: 0, lost: 0, marked: 0, cares: 0.4,
   });
 }

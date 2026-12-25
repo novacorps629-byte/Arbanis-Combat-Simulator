@@ -309,6 +309,10 @@ The engine had all 275 magic items of the SRD, with Attunement, charges and plai
 
 `FIRES`, `carrierOf`, `carriedPowers` and `carriedItems` are new exports, so the snapshot in `tests/api.test.ts` has them. The code is in `src/models`, `src/content/catalog.ts`, `src/rules` (`items.ts` is new), `src/services` (`items.ts` is new) and `src/messages/en.ts`. `schemas/` is regenerated. The tests are in `test/rules/items-weapons.rules.js`, `items-armor-potions.rules.js` and `items-worn.rules.js`, outside the engine.
 
+### Correction after the review of P22 (2026-12-25)
+
+- A magic item whose curse does something here has `cursed` (Armor of Vulnerability, p. 211). Remove Curse (p. 158) and Greater Restoration (p. 137) end its owner's Attunement to it, so its magic stops, the good and the bad: `curseLabels` and `endCurse` in `src/services/encounter.ts`, with the message `item.unattuned`. The items whose curse is left out aren't marked, because ending the Attunement would only take their magic away. `schemas/` is regenerated.
+
 ### Corrections after the review of P08 (2026-12-24)
 
 - A monster's or summoned creature's attack can say `spell_attack`, as Crann's Ill-Wishing does. It can't be an Opportunity Attack, which is made with a weapon or an Unarmed Strike (p. 185).

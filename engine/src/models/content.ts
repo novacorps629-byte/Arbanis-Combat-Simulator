@@ -2474,6 +2474,8 @@ export const MagicItemSchema = z.strictObject({
   attunement_classes: z.array(z.string()).default([]),
   /** Attunement needs a Spellcasting or Pact Magic feature. */
   attunement_spellcaster: z.boolean().default(false),
+  /** Its curse does something here: Remove Curse ends the Attunement to it (our addition). */
+  cursed: z.boolean().optional(),
   base: z
     .strictObject({
       kind: z.enum(["weapon", "armor", "shield", "ammunition"]),

@@ -79,12 +79,12 @@ export function holyWays(state, m, target) {
     const ability = m.conditions?.some(({ tally }) => tally) ? 'con' : 'str';
     return [{ name: ability, change: { ability }, choose: { ability: m.choose_ability } }];
   }
-  if (m.lifts_curses) return cursesOn(state, target).length ? [{ change: {} }] : [];
+  if (m.lifts_curses) return isCursed(state, target) ? [{ change: {} }] : [];
   if (m.removes?.includes('curse')) {
     const { conditions } = viewOf(state, target);
     const { character } = memberOf(state, target);
     const ends = m.removes.filter((id) =>
-      id === 'curse' ? cursesOn(state, target).length > 0
+      id === 'curse' ? isCursed(state, target)
         : id === 'exhaustion' ? character !== null && state.characters[character].state.exhaustion > 0
           : conditions.includes(id));
     return ends.map((condition) => ({ name: catalog.conditions[condition]?.name ?? 'curse', change: { condition } }));
@@ -92,7 +92,15 @@ export function holyWays(state, m, target) {
   return null;
 }
 
-/** The curses on a creature, by name: what Remove Curse ends. Everyone can see that they are there. */
+/** The cursed magic items that a creature is attuned to, by name: Remove Curse ends the Attunement. */
+function cursedItems(state, id) {
+  const { catalog } = around(state);
+  return engine.carrierOf(context(state), memberOf(state, id)).inventory
+    .filter(({ item, attuned }) => attuned && catalog.magic_items[item]?.cursed)
+    .map(({ item }) => catalog.magic_items[item].name);
+}
+
+/** The curses that spells put on a creature, by name. Everyone can see that they are there. */
 export function cursesOn(state, id) {
   const { conditions } = around(state).catalog;
   return [
@@ -100,6 +108,8 @@ export function cursesOn(state, id) {
     ...state.encounter.marks.filter((x) => x.on === id && (x.modifier?.curse || (x.kind === 'quarry' && x.label === 'Hex'))),
   ].map(({ label }) => label);
 }
+
+const isCursed = (state, id) => cursesOn(state, id).length + cursedItems(state, id).length > 0;
 
 // --- where an area goes -----------------------------------------------------------------------------------
 

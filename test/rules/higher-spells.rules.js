@@ -4,8 +4,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { context, legalOptions, viewOf } from '../../src/rules/fight.js';
+import { context, createFight, legalOptions, viewOf } from '../../src/rules/fight.js';
 import { moverOf } from '../../engine/dist/index.js';
+import { content, onTurnOf } from './arena.js';
 import { hero, mage } from './heroes.js';
 import { at, FAIL, formulas, has, ids, later, lost, MAKE, only, scene, slotsSpent, take, tough, until } from './spell-scenes.js';
 
@@ -546,4 +547,45 @@ test('Summon Dragon: AC, Hit Points and Rends by the slot, and a Resistance shar
   const turn = later(cast, dragon.id);
   assert.match(formulas(take(turn, 'attack:Rend:bandit', { dice: [[20, 19]] }).events).join(), /1d6 piercing/);
   assert.equal(holds(cast), 'Summon Dragon');
+});
+
+// --- Passwall, p. 151 ------------------------------------------------------------------------------------------------------------
+
+/** Two rooms: one with a thin wall between them, and one with ten feet of stone. */
+const ROOMS = { id: 'two-rooms', name: 'Two Rooms', type: 'map', size: [12, 6], light: 'bright' };
+content.maps.set('thin-wall', { ...ROOMS, id: 'thin-wall', walls: [{ from: [6, 0], to: [6, 6], blocks: ['move', 'sight'] }] });
+content.maps.set('thick-wall', { ...ROOMS, id: 'thick-wall', squares: { wall: ['F', 'G'].flatMap((x) => [1, 2, 3, 4, 5, 6].map((y) => `${x}${y}`)) } });
+
+test('Passwall: a way five feet wide through a wall, up to 20 feet deep, that everyone can use', () => {
+  mage(9, 'passwall', 'fire-bolt');
+  for (const [map, from, to] of [['thin-wall', { x: 5, y: 2 }, { x: 6, y: 2 }], ['thick-wall', { x: 4, y: 2 }, { x: 7, y: 2 }]]) {
+    const state = scene(['mage C3'], ['bandit K3'], 'mage', tough('bandit'), { map });
+    assert.ok(!ids(state).includes('spell:fire-bolt:bandit'), 'the wall is in the way');
+    const { state: open } = take(state, 'spell:passwall', { change: { passage: { from, to } } });
+    const turn = later(open, 'mage');
+    assert.ok(ids(turn).includes('spell:fire-bolt:bandit'), map);
+    const bandit = later(open, 'bandit', (_, get) => { get('bandit').position = { x: to.x, y: 2 }; });
+    assert.ok(legalOptions(bandit).some(({ to: at }) => at === 'E3'), 'and it can walk through');
+    const beside = later(open, 'bandit', (_, get) => { get('bandit').position = { x: to.x, y: 4 }; });
+    assert.ok(legalOptions(beside).filter(({ to: at }) => at === 'E3').every(({ feet }) => feet > 15), 'only there');
+  }
+});
+
+// --- Phantom Steed, p. 152 ------------------------------------------------------------------------------------------------------------
+
+test('Phantom Steed: cast before the fight, a Speed of 100 feet for its rider, and gone once it is hurt', () => {
+  mage(5, 'phantom-steed');
+  const profiles = new Map(content.profiles).set('ready', { rules: [{ if: 'before-fight', do: 'phantom-steed', strength: 'always', on: true }] });
+  const from = { ...content, profiles };
+  const sides = [{ name: 'left', members: [{ use: 'mage', at: 'B5', profile: 'ready' }] }, { name: 'right', members: [{ use: 'ogre', at: 'R5' }] }];
+  const state = createFight({ id: 'test', map: 'open-field-20x12', sides }, from, 1);
+  const [steed] = brought(state);
+  assert.equal(at(state, 'mage').rides, steed.id);
+  const mine = onTurnOf(state, 'mage', () => {}, from);
+  assert.ok(Math.max(...legalOptions(mine).map(({ feet = 0 }) => feet)) > 60);
+  assert.equal(speedsOf(mine, 'mage').walk, 100);
+  const hurt = onTurnOf(state, 'mage', (_, get) => { get(steed.id).hp -= 1; }, from);
+  const after = take(hurt, 'end-turn').state;
+  assert.equal(brought(after).length, 0);
+  assert.equal(at(after, 'mage').rides, undefined);
 });

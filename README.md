@@ -112,6 +112,24 @@ Every result of such a fight says that it is provisional until the replays are a
 
 The saved file holds each character's full build under `characters`, so the fight stays the same when the way characters are made changes. In a cloud session, commit new files in `setups` and `profiles`, or they are lost with the session.
 
+## Marking a map
+
+Open `web/mark.html` in a browser, by double-clicking it. It is one file and needs no internet.
+
+1. Choose the map's picture, and set how many squares it has across. The lines should then sit on the picture's own squares.
+2. Mark walls, doors, windows, furniture, trees, Difficult Terrain, cover and height. Windows, other tall things and trees get the `tall` mark, so nobody flies over them (D35).
+3. "Save map" downloads one file with the picture inside it. Then:
+
+```
+node bin/sim.js import-map old-barn.json
+node bin/sim.js fight "four level 5 characters against three ogres" --map old-barn
+node bin/sim.js page latest --out replay.html
+```
+
+`fight` finds everyone a starting square. `import-map` puts the map and its picture in `content/maps`. To change a map later, open the saved file on the page, save it again and add `--replace`. A map that came from a virtual tabletop can be opened there too, from `content/maps`: choose its picture as well.
+
+Nobody opens doors during a fight yet, so a closed door stays shut for the whole fight.
+
 ## Content
 
 - `content/srd` holds corrections to the engine's SRD data, as a list of changes in `patches.json`, and what the magic items do in `magic-items.json`, each with its page. Wands, staffs, rods and scrolls come with P46. The SRD creatures and spells themselves are in the engine.

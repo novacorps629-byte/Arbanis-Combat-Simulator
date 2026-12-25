@@ -2,192 +2,533 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<title>Mark a map</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mark a map — Arbanis Combat Simulator</title>
 <style>
-:root { --bg:#1a1a1a; --ink:#eee; --soft:#aaa; --line:#444; --ours:#4a9; --ground:#222; }
-body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui, sans-serif; }
-main { max-width:1400px; margin:auto; padding:16px; }
-h1 { font-size:24px; margin:0 0 8px; }
-.row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0; }
-label { display:flex; align-items:center; gap:4px; }
-input, select, button { font:inherit; color:inherit; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px 10px; min-height:36px; }
-button { cursor:pointer; }
-button.on { background:var(--ours); color:#111; border-color:var(--ours); }
-.board { overflow:auto; border:1px solid var(--line); border-radius:8px; background:var(--ground); max-height:70vh; }
-canvas { display:block; }
-.note { color:var(--soft); font-size:14px; }
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1217);--ink:light-dark(#10131a,#e9ecf1);--soft:light-dark(#565d69,#a4acb8);--line:light-dark(#d4d8df,#2e3541);--panel:light-dark(#f3f5f8,#181d25);--ours:light-dark(#0b4f8a,#5aa9ea);--on:light-dark(#fff,#0f1217);--ground:light-dark(#fbfbfa,#141922)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+main{max-width:1500px;margin:auto;padding:16px max(16px,2vw) 48px}
+h1{font-size:28px;line-height:1.1;margin:0 0 14px}h2{font-size:18px;margin:0 0 8px}p{margin:0}
+button,select,input{font:inherit;color:inherit;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:6px 12px}
+button,select{cursor:pointer}button:hover{border-color:var(--ink)}button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--ours);outline-offset:2px}
+button.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+[aria-pressed=true]{background:var(--ours);border-color:var(--ours);color:var(--on)}
+input[type=number]{width:96px}
+.work{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;align-items:start}
+.side{display:grid;gap:18px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+label{display:grid;gap:2px;font-size:15px}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tools button{padding:6px 4px}
+.soft{color:var(--soft);font-size:15px}
+.board{overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--ground);height:min(78vh,1000px)}
+.board svg{display:block;touch-action:none;cursor:crosshair;user-select:none}.board svg.move{touch-action:auto;cursor:default}
+#status{background:var(--panel);border-radius:8px;padding:10px 14px;margin:0 0 10px;overflow-wrap:anywhere;white-space:pre-line}
+@media(max-width:860px){.work{grid-template-columns:minmax(0,1fr)}.board{height:65vh}}
 </style>
 </head>
 <body>
 <main>
 <h1>Mark a map</h1>
-<p class="note">Works offline. Load a picture, mark walls, doors, Difficult Terrain, cover, height and the tall mark (D35), then save a map the simulator can run a fight on.</p>
-
-<div class="row">
-  <label>Picture <input type="file" id="pic" accept="image/*"></label>
-  <label>Name <input id="name" value="My Map" size="16"></label>
-  <label>Id <input id="mid" value="my-map" size="12"></label>
-  <label>Width <input id="w" type="number" value="20" min="1" max="500" size="4"></label>
-  <label>Height <input id="h" type="number" value="12" min="1" max="500" size="4"></label>
-  <label>px/sq <input id="pps" type="number" value="100" min="10" size="5"></label>
-  <label>Light <select id="light"><option>bright</option><option>dim</option><option>dark</option></select></label>
+<div class="work">
+<div class="side">
+  <section>
+    <h2>1. Picture</h2>
+    <div class="row">
+      <label>Choose the map's picture <input type="file" id="picture" accept="image/*"></label>
+      <label>Or go on with a saved map <input type="file" id="open" accept=".json,application/json"></label>
+    </div>
+  </section>
+  <section>
+    <h2>2. Grid</h2>
+    <p class="soft">Change these until the lines sit on the picture's own squares.</p>
+    <div class="row">
+      <label>Squares across <input id="across" type="number" min="1" max="500" value="20"></label>
+      <label>Squares down <input id="down" type="number" min="1" max="500" value="12"></label>
+      <label>Pixels in a square <input id="pixels" type="number" min="1" step="any" value="100"></label>
+    </div>
+    <div class="row">
+      <label>Move right (pixels) <input id="right" type="number" step="any" value="0"></label>
+      <label>Move down (pixels) <input id="lower" type="number" step="any" value="0"></label>
+    </div>
+  </section>
+  <section>
+    <h2>3. Mark</h2>
+    <div class="tools" id="tools"></div>
+    <p class="soft" id="help" style="margin:8px 0"></p>
+    <div class="row">
+      <label data-for="line">Draw <select id="shape"><option value="line">a line</option><option value="box">a box</option></select></label>
+      <label data-for="line door">Ends go to <select id="snap"><option value="1">corners</option><option value="2">half squares</option><option value="0">anywhere</option></select></label>
+      <label data-for="door">The door is <select id="state"><option>open</option><option>closed</option></select></label>
+      <label data-for="cover">Cover <select id="cover"><option value="half">Half</option><option value="three-quarters">Three-Quarters</option><option value="total">Total</option></select></label>
+      <label data-for="raised">Feet up <input id="feet" type="number" min="1" max="1000" step="5" value="5"></label>
+    </div>
+  </section>
+  <section>
+    <h2>4. Save</h2>
+    <div class="row">
+      <label>Name of the map <input id="name" maxlength="60" placeholder="Old Barn"></label>
+      <label>Light <select id="light"><option>bright</option><option>dim</option><option>dark</option></select></label>
+      <button id="save" class="main">Save map</button>
+    </div>
+  </section>
 </div>
-<div class="row">
-  <button data-tool="wall" class="on">Wall</button>
-  <button data-tool="door">Door</button>
-  <button data-tool="difficult">Difficult</button>
-  <button data-tool="cover">Cover</button>
-  <button data-tool="height">Height</button>
-  <button data-tool="erase">Erase</button>
-  <label>Tall <input type="checkbox" id="tall"></label>
-  <label>Cover <select id="coverKind"><option>half</option><option>three-quarters</option><option>total</option></select></label>
-  <label>Feet <input id="feet" type="number" value="5" min="1" size="4"></label>
-  <button id="save">Save map</button>
-  <button id="saveSetup">Save setup stub</button>
+<div>
+  <p id="status" role="status">Choose a picture to begin. Everything stays on this computer.</p>
+  <div class="row" style="margin-bottom:10px">
+    <button id="undo" disabled>Undo</button>
+    <button id="out" aria-label="Zoom out">−</button><button id="in" aria-label="Zoom in">+</button><button id="fit">Fit</button>
+    <span class="soft" id="where"></span>
+  </div>
+  <div class="board" id="board"></div>
 </div>
-<p class="note" id="status">Click and drag for walls and doors. Click squares for Difficult Terrain, cover and height. Tall (D35) marks a wall nobody can fly over.</p>
-<div class="board"><canvas id="c"></canvas></div>
+</div>
 </main>
-<script>
-// Offline map marker. Produces the same format as src/run/mark-map.js and the Build Plan.
-const canvas = document.getElementById('c');
-const ctx = canvas.getContext('2d');
-let img = null, tool = 'wall', start = null;
-const marks = { walls: [], doors: [], difficult: new Set(), cover: {}, raised: {} };
+<script id="marking">
+// What a mark does to a map, in the format of src/run/formats.js. Nothing here touches the page:
+// test/run/mark-map.test.js runs this script as it stands.
 
-function sqName(x, y) {
-  let col = '', n = x + 1;
-  while (n > 0) { const r = (n - 1) % 26; col = String.fromCharCode(65 + r) + col; n = Math.floor((n - 1) / 26); }
-  return col + (y + 1);
+/** The line tools: what each stops. "tall" is what nobody can fly over (D35). */
+const LINES = {
+  wall: { blocks: ['move', 'sight'] },
+  window: { blocks: ['move'], tall: true },
+  furniture: { blocks: ['move'] },
+};
+
+function squareName(x, y) {
+  let column = '';
+  for (let n = x + 1; n > 0; n = Math.floor((n - 1) / 26)) column = String.fromCharCode(65 + (n - 1) % 26) + column;
+  return column + (y + 1);
 }
-function grid() {
-  const w = +document.getElementById('w').value || 20;
-  const h = +document.getElementById('h').value || 12;
-  const pps = +document.getElementById('pps').value || 100;
-  return { w, h, pps };
+function squareAt(name) {
+  const [, letters, row] = /^([A-Z]+)(\d+)$/.exec(name);
+  return [[...letters].reduce((sum, c) => sum * 26 + c.charCodeAt(0) - 64, 0) - 1, Number(row) - 1];
 }
-function draw() {
-  const { w, h, pps } = grid();
-  canvas.width = w * pps; canvas.height = h * pps;
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  if (img) ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-  ctx.strokeStyle = '#666'; ctx.lineWidth = 1;
-  for (let x = 0; x <= w; x++) { ctx.beginPath(); ctx.moveTo(x*pps, 0); ctx.lineTo(x*pps, h*pps); ctx.stroke(); }
-  for (let y = 0; y <= h; y++) { ctx.beginPath(); ctx.moveTo(0, y*pps); ctx.lineTo(w*pps, y*pps); ctx.stroke(); }
-  // squares
-  for (const s of marks.difficult) {
-    const m = /^([A-Z]+)(\d+)$/.exec(s); if (!m) continue;
-    const x = [...m[1]].reduce((a,c)=>a*26+c.charCodeAt(0)-64,0)-1, y = +m[2]-1;
-    ctx.fillStyle = 'rgba(180,140,60,.35)'; ctx.fillRect(x*pps, y*pps, pps, pps);
-  }
-  for (const [s, kind] of Object.entries(marks.cover)) {
-    const m = /^([A-Z]+)(\d+)$/.exec(s); if (!m) continue;
-    const x = [...m[1]].reduce((a,c)=>a*26+c.charCodeAt(0)-64,0)-1, y = +m[2]-1;
-    ctx.fillStyle = kind==='total'?'rgba(80,80,80,.5)':kind==='three-quarters'?'rgba(100,100,160,.4)':'rgba(120,160,120,.35)';
-    ctx.fillRect(x*pps, y*pps, pps, pps);
-  }
-  for (const [s, feet] of Object.entries(marks.raised)) {
-    const m = /^([A-Z]+)(\d+)$/.exec(s); if (!m) continue;
-    const x = [...m[1]].reduce((a,c)=>a*26+c.charCodeAt(0)-64,0)-1, y = +m[2]-1;
-    ctx.fillStyle = 'rgba(80,140,200,.3)'; ctx.fillRect(x*pps, y*pps, pps, pps);
-    ctx.fillStyle = '#fff'; ctx.font = '12px sans-serif'; ctx.fillText(feet+'ft', x*pps+4, y*pps+16);
-  }
-  // walls and doors
-  ctx.lineWidth = 3;
-  for (const wall of marks.walls) {
-    ctx.strokeStyle = wall.tall ? '#c44' : '#ddd';
-    ctx.beginPath(); ctx.moveTo(wall.from[0]*pps, wall.from[1]*pps); ctx.lineTo(wall.to[0]*pps, wall.to[1]*pps); ctx.stroke();
-  }
-  for (const door of marks.doors) {
-    ctx.strokeStyle = door.state==='open' ? '#4a4' : '#aa4';
-    ctx.beginPath(); ctx.moveTo(door.from[0]*pps, door.from[1]*pps); ctx.lineTo(door.to[0]*pps, door.to[1]*pps); ctx.stroke();
-  }
+const idFor = (name) => name.normalize('NFKD').replace(/[\u0300-\u036f'’]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+
+const same = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-6;
+/** How far along a line a point is, from 0 to 1 between its ends, and how far from it. */
+function along({ from, to }, [x, y]) {
+  const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+  const t = ((x - from[0]) * dx + (y - from[1]) * dy) / (dx * dx + dy * dy);
+  return { t, off: Math.hypot(from[0] + t * dx - x, from[1] + t * dy - y) };
 }
-function pos(e) {
-  const r = canvas.getBoundingClientRect();
-  const { pps } = grid();
-  const x = (e.clientX - r.left) * (canvas.width / r.width) / pps;
-  const y = (e.clientY - r.top) * (canvas.height / r.height) / pps;
-  return { x, y };
+const pointOn = ({ from, to }, t) => [from[0] + t * (to[0] - from[0]), from[1] + t * (to[1] - from[1])].map((v) => +v.toFixed(4));
+
+/** Walls without the part that a door or window is in. Otherwise the wall would still be there. */
+function cut(walls, hole) {
+  return walls.flatMap((wall) => {
+    if (!wall.blocks.includes('sight')) return [wall];
+    const [a, b] = [along(wall, hole.from), along(wall, hole.to)];
+    const [start, end] = [Math.min(a.t, b.t), Math.max(a.t, b.t)];
+    if (a.off > 1e-3 || b.off > 1e-3 || end < 1e-6 || start > 1 - 1e-6) return [wall];
+    const parts = [];
+    if (start > 1e-6) parts.push({ ...wall, to: pointOn(wall, start) });
+    if (end < 1 - 1e-6) parts.push({ ...wall, from: pointOn(wall, end) });
+    return parts;
+  });
 }
-canvas.addEventListener('mousedown', e => { start = pos(e); });
-canvas.addEventListener('mouseup', e => {
-  if (!start) return;
-  const end = pos(e);
-  const { w, h } = grid();
-  if (tool === 'wall' || tool === 'door') {
-    const from = [Math.round(start.x), Math.round(start.y)];
-    const to = [Math.round(end.x), Math.round(end.y)];
-    if (from[0]!==to[0] || from[1]!==to[1]) {
-      if (tool === 'wall') marks.walls.push({ from, to, blocks:['move','sight'], tall: document.getElementById('tall').checked });
-      else marks.doors.push({ from, to, state: 'closed' });
+
+const treeEdges = (name) => {
+  const [x, y] = squareAt(name);
+  return [[[x, y], [x + 1, y]], [[x + 1, y], [x + 1, y + 1]], [[x + 1, y + 1], [x, y + 1]], [[x, y + 1], [x, y]]]
+    .map(([from, to]) => ({ from, to, ...LINES.window }));
+};
+const isSameLine = (a, b) => (same(a.from, b.from) && same(a.to, b.to)) || (same(a.from, b.to) && same(a.to, b.from));
+const isTall = (wall) => wall.tall === true && !wall.blocks.includes('sight');
+
+/** Moves a door's or window's ends onto the wall it was drawn on. */
+function ontoWall(map, from, to) {
+  const middle = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+  let best = null;
+  for (const wall of map.walls.filter(({ blocks }) => blocks.includes('sight'))) {
+    const at = [from, to, middle].map((point) => along(wall, point));
+    if (at.some(({ off }) => off > 0.35) || at[2].t < 0 || at[2].t > 1) continue;
+    if (!best || at[2].off < best.off) best = { off: at[2].off, ends: at.slice(0, 2).map(({ t }) => pointOn(wall, Math.min(1, Math.max(0, t)))) };
+  }
+  return best && !same(...best.ends) ? best.ends : [from, to];
+}
+
+/** Adds a wall, window, piece of furniture or door. A box is four of them. */
+function addLine(map, kind, from, to, { box = false, state = 'open' } = {}) {
+  if (same(from, to)) return false;
+  if (box && from[0] !== to[0] && from[1] !== to[1]) {
+    const corners = [from, [to[0], from[1]], to, [from[0], to[1]]];
+    corners.forEach((corner, i) => addLine(map, kind, corner, corners[(i + 1) % 4]));
+    return true;
+  }
+  if (kind === 'wall') {
+    const trees = (map.squares.trees ?? []).flatMap(treeEdges);
+    const holes = [...map.doors, ...map.walls.filter((wall) => isTall(wall) && !trees.some((edge) => isSameLine(edge, wall)))];
+    map.walls.push(...holes.reduce(cut, [{ from, to, blocks: [...LINES.wall.blocks] }]));
+    return true;
+  }
+  if (kind !== 'furniture') {
+    [from, to] = ontoWall(map, from, to);
+    map.walls = cut(map.walls, { from, to });
+  }
+  if (kind === 'door') map.doors.push({ from, to, state });
+  else map.walls.push({ from, to, ...LINES[kind], blocks: [...LINES[kind].blocks] });
+  return true;
+}
+
+/** What a square tool has put on a square, or undefined. */
+function markOn(map, kind, name) {
+  const marks = map.squares[kind];
+  return Array.isArray(marks) ? marks.includes(name) || undefined : marks?.[name];
+}
+/** Marks a square, or takes the mark away when value is null. A tree is one that nobody can enter or fly over, with Half Cover (D11, D35). */
+function markSquare(map, kind, name, value) {
+  const { squares } = map;
+  const isList = kind === 'difficult' || kind === 'trees';
+  squares[kind] ??= isList ? [] : {};
+  if (kind === 'trees') {
+    const had = squares.trees.includes(name);
+    if (value !== null && !had) {
+      map.walls.push(...treeEdges(name));
+      markSquare(map, 'cover', name, 'half');
+    } else if (value === null && had) {
+      for (const edge of treeEdges(name)) {
+        const i = map.walls.findIndex((wall) => isTall(wall) && isSameLine(wall, edge));
+        if (i >= 0) map.walls.splice(i, 1);
+      }
+      markSquare(map, 'cover', name, null);
     }
-  } else {
-    const sx = Math.floor(start.x), sy = Math.floor(start.y);
-    if (sx>=0 && sy>=0 && sx<w && sy<h) {
-      const name = sqName(sx, sy);
-      if (tool === 'difficult') marks.difficult.has(name) ? marks.difficult.delete(name) : marks.difficult.add(name);
-      else if (tool === 'cover') marks.cover[name] = document.getElementById('coverKind').value;
-      else if (tool === 'height') marks.raised[name] = +document.getElementById('feet').value || 5;
-      else if (tool === 'erase') { marks.difficult.delete(name); delete marks.cover[name]; delete marks.raised[name]; }
-    }
   }
-  start = null; draw();
-});
-document.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('click', () => {
-  tool = b.dataset.tool;
-  document.querySelectorAll('[data-tool]').forEach(x => x.classList.toggle('on', x===b));
-}));
-document.getElementById('pic').addEventListener('change', e => {
-  const f = e.target.files[0]; if (!f) return;
-  const r = new FileReader();
-  r.onload = () => { img = new Image(); img.onload = draw; img.src = r.result; document.getElementById('status').textContent = 'Picture loaded: ' + f.name + '. Save the picture beside the map JSON.'; };
-  r.readAsDataURL(f);
-});
-['w','h','pps'].forEach(id => document.getElementById(id).addEventListener('change', draw));
-function build() {
-  const { w, h, pps } = grid();
-  const id = document.getElementById('mid').value.trim() || 'my-map';
-  const name = document.getElementById('name').value.trim() || id;
-  const picName = (document.getElementById('pic').files[0] || {}).name || '';
-  const map = {
-    id, name, type:'map', source:'Marked by hand', rulesVersion:'1.0',
-    size:[w,h], light: document.getElementById('light').value,
-  };
-  if (marks.difficult.size) map.squares = map.squares||{}, map.squares.difficult = [...marks.difficult];
-  if (Object.keys(marks.cover).length) map.squares = map.squares||{}, map.squares.cover = {...marks.cover};
-  if (Object.keys(marks.raised).length) map.squares = map.squares||{}, map.squares.raised = {...marks.raised};
-  if (marks.walls.length) map.walls = marks.walls.map(w => ({ from:w.from, to:w.to, blocks:w.blocks, ...(w.tall?{tall:true}:{}) }));
-  if (marks.doors.length) map.doors = marks.doors.map(d => ({ from:d.from, to:d.to, state:d.state }));
-  if (picName) map.picture = { file: picName.replace(/\.[^.]+$/, '.webp'), pixelsPerSquare: pps, offset:[0,0] };
-  return map;
+  if (isList) {
+    squares[kind] = squares[kind].filter((other) => other !== name);
+    if (value !== null) squares[kind].push(name);
+  } else if (value === null) delete squares[kind][name];
+  else squares[kind][name] = value;
 }
-function download(obj, filename) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], {type:'application/json'}));
-  a.download = filename; a.click();
+
+/** Takes away the line nearest to a point, or else everything on its square. */
+function eraseAt(map, point) {
+  let best = { off: 0.2 };
+  for (const kind of ['doors', 'walls']) {
+    map[kind].forEach((line, i) => {
+      const { t } = along(line, point);
+      const [x, y] = pointOn(line, Math.min(1, Math.max(0, t)));
+      const off = Math.hypot(x - point[0], y - point[1]);
+      if (off < best.off) best = { off, kind, i };
+    });
+  }
+  const name = squareName(Math.floor(point[0]), Math.floor(point[1]));
+  const isTree = markOn(map, 'trees', name);
+  if (best.kind && !isTree) {
+    map[best.kind].splice(best.i, 1);
+    return true;
+  }
+  const kinds = ['trees', 'difficult', 'cover', 'raised'].filter((kind) => markOn(map, kind, name) !== undefined);
+  for (const kind of kinds) markSquare(map, kind, name, null);
+  return kinds.length > 0;
 }
-document.getElementById('save').addEventListener('click', () => {
-  const map = build();
-  download(map, map.id + '.json');
-  document.getElementById('status').textContent = 'Saved ' + map.id + '.json. Put it in content/maps/ with the picture, then make a setup that uses this map id.';
+
+/** An empty map, or a saved one ready to go on with. What this page doesn't mark, such as lights, stays. */
+const startMap = (saved = {}) => ({ ...saved, squares: { ...saved.squares }, walls: [...(saved.walls ?? [])], doors: [...(saved.doors ?? [])] });
+
+/** The map to save, and how many marks were left out because the grid has become smaller. */
+function finishMap(marks, { name, size, light, picture }) {
+  let left = 0;
+  const keep = (is) => (is || (left++, false));
+  const onMap = ([x, y]) => x >= 0 && y >= 0 && x <= size[0] && y <= size[1];
+  const inside = (square) => { const [x, y] = squareAt(square); return keep(x < size[0] && y < size[1]); };
+  const squares = {};
+  for (const [kind, value] of Object.entries(marks.squares)) {
+    const kept = value === 'all' ? value
+      : Array.isArray(value) ? value.filter(inside)
+        : Object.fromEntries(Object.entries(value).filter(([square]) => inside(square)));
+    if (kept === 'all' || Object.keys(kept).length) squares[kind] = kept;
+  }
+  const lines = (list) => list.filter(({ from, to }) => keep(onMap(from) && onMap(to)));
+  const { id: _, name: __, squares: ___, walls: ____, doors: _____, picture: ______, ...rest } = marks;
+  const map = { id: idFor(name), name: name.trim(), type: 'map', source: 'Marked by hand', rulesVersion: '1.0', ...rest, size, light };
+  if (Object.keys(squares).length) map.squares = squares;
+  map.walls = lines(marks.walls);
+  map.doors = lines(marks.doors);
+  if (map.lights) map.lights = map.lights.filter(({ at }) => keep(onMap(at)));
+  if (picture) map.picture = { file: `${map.id}.${picture.data.startsWith('data:image/jpeg') ? 'jpg' : picture.data.startsWith('data:image/webp') ? 'webp' : 'png'}`, ...picture };
+  return { map, left };
+}
+
+/** A first guess at the grid of a picture: from a file name such as "tavern 30x20.jpg", or 100 pixels in a square. */
+function guessGrid(file, width, height) {
+  const [, across, down] = /(?:^|\D)(\d{1,3}) ?x ?(\d{1,3})(?:\D|$)/i.exec(file) ?? [];
+  // Only when it fits the picture's shape: the numbers can mean something else.
+  if (across > 0 && down > 0 && Math.abs(width / across / (height / down) - 1) < 0.03) return { size: [Number(across), Number(down)], pixels: width / across };
+  const squares = Math.min(500, Math.max(1, Math.round(width / 100)));
+  return { size: [squares, Math.min(500, Math.max(1, Math.round(height / (width / squares))))], pixels: width / squares };
+}
+</script>
+<script>
+const $ = (id) => document.getElementById(id);
+const TOOLS = {
+  wall: ['Wall', 'line', 'Drag from one end to the other. Nobody can see, walk or fly past it.'],
+  door: ['Door', 'door', 'Drag along the doorway, on a wall if there is one. Nobody opens doors during a fight yet, so a closed door stays shut like a wall.'],
+  window: ['Window, tall thing', 'line', 'Drag along it. It can be seen past, gives Half Cover, and nobody can walk through it or fly over it. For a window, a statue or a hedge.'],
+  furniture: ['Furniture', 'line', 'Drag along it, or draw a box around it. It can be seen past and gives Half Cover. Nobody walks through it, but someone 10 feet up can fly over it.'],
+  trees: ['Tree', 'square', 'Click the square of the trunk. It gives Half Cover, and nobody can enter it or fly over it.'],
+  difficult: ['Difficult Terrain', 'square', 'Click squares, or drag over them. Click a marked one to take the mark away.'],
+  cover: ['Cover', 'cover', 'Click squares, or drag over them. Whoever stands there has this cover. Click a marked one to take the mark away.'],
+  raised: ['Height', 'raised', 'Click squares, or drag over them. This is how many feet the ground is above the lowest ground.'],
+  erase: ['Eraser', '', 'Click a line, or a square to clear it. A door leaves a gap: draw the wall there again.'],
+  move: ['Look around', '', 'Nothing is marked. On a phone, use this to move the map with a finger.'],
+};
+let marks = startMap(), picture = null, tool = 'wall', zoom = 40, drag = null, undo = [], isSaved = true;
+
+const size = () => [$('across'), $('down')].map((box) => Math.min(500, Math.max(1, Math.round(Number(box.value)) || 1)));
+const pixels = () => Math.max(1, Number($('pixels').value) || 100);
+const offset = () => [Number($('right').value) || 0, Number($('lower').value) || 0];
+const say = (words) => { $('status').textContent = words; };
+
+const COLORS = { wall: '#e8112d', window: '#00b7ff', furniture: '#ff9d00', door: '#19c232' };
+const kindOf = (wall) => (wall.blocks.includes('sight') ? 'wall' : wall.tall ? 'window' : 'furniture');
+const line = ({ from, to }, color, dash = '') => ['#000', color].map((stroke, i) =>
+  `<line x1="${from[0]}" y1="${from[1]}" x2="${to[0]}" y2="${to[1]}" stroke="${stroke}" stroke-width="${i ? 0.09 : 0.16}" stroke-linecap="round" ${i ? `stroke-dasharray="${dash}"` : ''}/>`).join('');
+const fill = (name, color, words = '', row = 0) => {
+  const [x, y] = squareAt(name);
+  return `<rect x="${x}" y="${y}" width="1" height="1" fill="${color}"/>${words && `<text x="${x + 0.06}" y="${y + 0.3 + row * 0.3}" font-size=".26" font-weight="700" fill="#fff" stroke="#000" stroke-width=".06" paint-order="stroke">${words}</text>`}`;
+};
+
+/** The picture and grid. Only drawn again when one of them changes, because a picture can be large. */
+function drawGround() {
+  const [w, h] = size();
+  const [x, y] = offset();
+  $('board').innerHTML = `<svg id="map" viewBox="0 0 ${w} ${h}" role="img" aria-label="The map"><defs><pattern id="lines" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M0 0H1M0 0V1" stroke="#000" stroke-width=".07"/><path d="M0 0H1M0 0V1" stroke="#fff" stroke-width=".025"/></pattern></defs>`
+    + (picture ? `<image id="shown" x="${-x / pixels()}" y="${-y / pixels()}" width="${picture.width / pixels()}" height="${picture.height / pixels()}" preserveAspectRatio="none"/>` : '')
+    + `<rect width="${w}" height="${h}" fill="url(#lines)" opacity=".75"/><g id="marks"></g><g id="draft"></g></svg>`;
+  if (picture) $('shown').setAttribute('href', picture.data);
+  resize();
+  drawMarks();
+}
+function resize() {
+  const [w, h] = size();
+  $('map').setAttribute('width', w * zoom);
+  $('map').setAttribute('height', h * zoom);
+  $('map').classList.toggle('move', tool === 'move');
+}
+function drawMarks() {
+  const { difficult = [], cover = {}, raised = {}, trees = [] } = marks.squares;
+  const words = { half: 'Half', 'three-quarters': '3/4', total: 'Total' };
+  $('marks').innerHTML = [
+    ...difficult.map((name) => fill(name, 'rgba(200,120,0,.4)', 'Rough', 2)),
+    ...Object.entries(raised).map(([name, feet]) => fill(name, 'rgba(150,60,255,.35)', `${Number(feet)} ft`, 1)),
+    ...Object.entries(cover).filter(([name]) => !trees.includes(name)).map(([name, kind]) => fill(name, 'rgba(0,110,255,.35)', words[kind])),
+    ...trees.map((name) => fill(name, 'rgba(0,140,40,.5)', 'Tree')),
+    ...marks.walls.map((wall) => line(wall, COLORS[kindOf(wall)])),
+    ...marks.doors.map((door) => line(door, COLORS.door, door.state === 'open' ? '.15 .2' : '')),
+  ].join('');
+  $('undo').disabled = !undo.length;
+}
+
+function choose(name) {
+  tool = name;
+  for (const button of $('tools').children) button.setAttribute('aria-pressed', button.dataset.tool === name);
+  $('help').textContent = TOOLS[name][2];
+  for (const label of document.querySelectorAll('[data-for]')) label.hidden = !label.dataset.for.split(' ').includes(TOOLS[name][1]);
+  resize();
+}
+
+// --- marking ---
+const point = (event) => {
+  const box = $('map').getBoundingClientRect();
+  const [w, h] = size();
+  return [Math.min(w, Math.max(0, (event.clientX - box.left) / box.width * w)), Math.min(h, Math.max(0, (event.clientY - box.top) / box.height * h))];
+};
+const nameUnder = ([x, y]) => { const [w, h] = size(); return squareName(Math.min(w - 1, Math.floor(x)), Math.min(h - 1, Math.floor(y))); };
+const snapped = (at) => { const n = Number($('snap').value); return at.map((v) => (n ? Math.round(v * n) / n : +v.toFixed(3))); };
+const isLine = () => ['line', 'door'].includes(TOOLS[tool][1]);
+const valueOf = () => ({ cover: $('cover').value, raised: Math.min(1000, Math.max(1, Number($('feet').value) || 5)) })[tool] ?? true;
+const isBox = () => TOOLS[tool][1] === 'line' && $('shape').value === 'box';
+
+$('board').addEventListener('pointerdown', (event) => {
+  if (tool === 'move' || event.button !== 0 || !event.target.closest('#map')) return;
+  event.preventDefault();
+  $('board').setPointerCapture(event.pointerId);
+  const at = point(event);
+  drag = { id: event.pointerId, before: JSON.stringify(marks), from: at, changed: false };
+  if (!isLine() && tool !== 'erase') drag.value = markOn(marks, tool, nameUnder(at)) === valueOf() ? null : valueOf();
+  during(at);
 });
-document.getElementById('saveSetup').addEventListener('click', () => {
-  const map = build();
-  const setup = {
-    id: map.id + '-fight', name: 'Fight on ' + map.name, type:'setup', source:'Marked map', rulesVersion:'1.0',
-    map: map.id,
-    sides: [
-      { name:'party', profile:'careful-party', members:[{ use:'halvard', at:'C3' }] },
-      { name:'enemies', profile:'eager-raiders', members:[{ use:'bandit', at:'O3' }] }
-    ],
-    limits: { maxRounds: 30 }
-  };
-  download(setup, setup.id + '.json');
-  document.getElementById('status').textContent = 'Saved setup stub. Edit the members and positions, put it in setups/, then: sim run ' + setup.id;
+$('board').addEventListener('pointermove', (event) => {
+  if (!event.target.closest('#map') && !drag) return;
+  $('where').textContent = nameUnder(point(event));
+  if (drag?.id === event.pointerId) during(point(event));
 });
-draw();
+function during(at) {
+  if (isLine()) {
+    const [from, to] = [snapped(drag.from), snapped(at)];
+    drag.to = at;
+    const corners = isBox() ? [from, [to[0], from[1]], to, [from[0], to[1]]] : [from, to];
+    $('draft').innerHTML = corners.map((corner, i) => (isBox() || i === 0 ? line({ from: corner, to: corners[(i + 1) % corners.length] }, COLORS[tool]) : '')).join('');
+    return;
+  }
+  // A quick hand jumps over squares between two moves, so the way between them is followed.
+  const before = drag.last ?? at;
+  const steps = Math.ceil(Math.hypot(at[0] - before[0], at[1] - before[1]) * 4) || 1;
+  drag.last = at;
+  let isNew = false;
+  for (let i = 1; i <= steps; i++) isNew = touch([0, 1].map((axis) => before[axis] + (at[axis] - before[axis]) * i / steps)) || isNew;
+  if (!isNew) return;
+  drag.changed = true;
+  drawMarks();
+}
+function touch(at) {
+  if (tool === 'erase') return eraseAt(marks, at);
+  const name = nameUnder(at);
+  if ((markOn(marks, tool, name) ?? null) === drag.value) return false;
+  markSquare(marks, tool, name, drag.value);
+  return true;
+}
+$('board').addEventListener('pointerup', (event) => {
+  if (drag?.id !== event.pointerId) return;
+  if (isLine()) drag.changed = addLine(marks, tool, snapped(drag.from), snapped(point(event)), { box: isBox(), state: $('state').value });
+  finishDrag();
+});
+$('board').addEventListener('pointercancel', () => {
+  if (!drag) return;
+  marks = JSON.parse(drag.before);
+  drag.changed = false;
+  finishDrag();
+});
+function finishDrag() {
+  if (drag.changed) { undo.push(drag.before); isSaved = false; }
+  drag = null;
+  $('draft').innerHTML = '';
+  drawMarks();
+}
+function takeBack() {
+  if (!undo.length || drag) return;
+  marks = JSON.parse(undo.pop());
+  isSaved = false;
+  drawMarks();
+}
+$('undo').addEventListener('click', takeBack);
+addEventListener('keydown', (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z' && !event.target.closest('input')) { event.preventDefault(); takeBack(); }
+});
+
+// --- picture and grid ---
+const read = (file, how) => new Promise((done, fail) => {
+  const reader = new FileReader();
+  reader.onload = () => done(reader.result);
+  reader.onerror = () => fail(new Error(`${file.name} can't be read.`));
+  reader[how](file);
+});
+async function loadPicture(data) {
+  const image = new Image();
+  image.src = data;
+  try { await image.decode(); } catch { throw new Error("That file isn't a picture this browser can show."); }
+  if (!/^data:image\/(png|jpeg|webp);base64,/.test(data)) {
+    // The simulator only knows these three kinds.
+    const canvas = Object.assign(document.createElement('canvas'), { width: image.naturalWidth, height: image.naturalHeight });
+    canvas.getContext('2d').drawImage(image, 0, 0);
+    data = canvas.toDataURL('image/png');
+  }
+  return { data, width: image.naturalWidth, height: image.naturalHeight };
+}
+const round = (value) => +value.toFixed(3);
+function setGrid([across, down], inSquare, [x, y] = [0, 0]) {
+  $('across').value = across; $('down').value = down; $('pixels').value = round(inSquare); $('right').value = round(x); $('lower').value = round(y);
+}
+function fit() {
+  const [w, h] = size();
+  zoom = Math.max(4, Math.min(($('board').clientWidth - 20) / w, ($('board').clientHeight - 20) / h));
+  resize();
+}
+$('picture').addEventListener('change', async ({ target }) => {
+  const [file] = target.files;
+  if (!file) return;
+  try {
+    const next = await loadPicture(await read(file, 'readAsDataURL'));
+    // A saved map that came without its picture keeps its own grid. So does one that has marks.
+    const keeps = marks.picture || marks.walls.length || marks.doors.length || Object.keys(marks.squares).length;
+    picture = next;
+    if (!keeps) {
+      const { size: guess, pixels: inSquare } = guessGrid(file.name, picture.width, picture.height);
+      setGrid(guess, inSquare);
+      if (!$('name').value) $('name').value = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim().slice(0, 60);
+    }
+    isSaved = false;
+    drawGround();
+    fit();
+    say(keeps ? 'The picture is in. The grid and marks are as they were.' : `The picture is ${picture.width} by ${picture.height} pixels. Set how many squares it has, then mark it.`);
+  } catch (error) { say(error.message); }
+});
+$('open').addEventListener('change', async ({ target }) => {
+  const [file] = target.files;
+  if (!file) return;
+  try {
+    let saved;
+    try { saved = JSON.parse(await read(file, 'readAsText')); } catch { throw new Error(`${file.name} isn't a saved map.`); }
+    if (!Array.isArray(saved?.size)) throw new Error(`${file.name} isn't a saved map.`);
+    if (!isSaved && !confirm('Leave the map you are marking now? It isn\'t saved.')) return;
+    picture = saved.picture?.data ? await loadPicture(saved.picture.data) : null;
+    marks = startMap(saved);
+    if (marks.picture) marks.picture = { ...marks.picture, data: undefined };
+    setGrid(saved.size, saved.picture?.pixelsPerSquare ?? 100, saved.picture?.offset);
+    $('name').value = saved.name ?? '';
+    $('light').value = saved.light ?? 'bright';
+    undo = [];
+    isSaved = true;
+    drawGround();
+    fit();
+    say(picture || !saved.picture ? `${saved.name} is open.` : `${saved.name} is open. Choose its picture too: ${saved.picture.file}.`);
+  } catch (error) { say(error.message); } finally { target.value = ''; }
+});
+for (const id of ['across', 'down', 'pixels', 'right', 'lower']) {
+  $(id).addEventListener('change', () => {
+    if (picture && id === 'across') {
+      $('pixels').value = round((picture.width - offset()[0]) / size()[0]);
+      $('down').value = Math.min(500, Math.max(1, Math.round((picture.height - offset()[1]) / pixels())));
+    } else if (picture && id === 'pixels') {
+      // A last square that is nearly whole still counts.
+      const fits = (length) => Math.min(500, Math.max(1, Math.floor(length / pixels() + 0.05)));
+      $('across').value = fits(picture.width - offset()[0]);
+      $('down').value = fits(picture.height - offset()[1]);
+    }
+    isSaved = false;
+    drawGround();
+  });
+}
+$('in').addEventListener('click', () => { zoom = Math.min(200, zoom * 1.25); resize(); });
+$('out').addEventListener('click', () => { zoom = Math.max(4, zoom / 1.25); resize(); });
+$('fit').addEventListener('click', fit);
+
+// --- saving ---
+$('save').addEventListener('click', () => {
+  const name = $('name').value;
+  if (!idFor(name)) { say('Give the map a name first.'); $('name').focus(); return; }
+  if (!picture && marks.picture) { say(`Choose the map's picture first: ${marks.picture.file}.`); return; }
+  const { map, left } = finishMap(marks, {
+    name, size: size(), light: $('light').value,
+    picture: picture && { pixelsPerSquare: pixels(), offset: offset(), data: picture.data },
+  });
+  const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([`${JSON.stringify(map, null, 2)}\n`], { type: 'application/json' })), download: `${map.id}.json` });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  isSaved = true;
+  say([
+    `Saved ${map.id}.json in your downloads, with the picture inside it.${left ? ` ${left} mark${left === 1 ? ' is' : 's are'} off the map and left out.` : ''}`,
+    'Give that file to Claude and say who fights, or in the simulator\'s folder run:',
+    `node bin/sim.js import-map "path to ${map.id}.json"`,
+    `node bin/sim.js fight "four level 5 characters against three ogres" --map ${map.id}`,
+  ].join('\n'));
+});
+for (const id of ['name', 'light']) $(id).addEventListener('change', () => { isSaved = false; });
+addEventListener('beforeunload', (event) => { if (!isSaved) event.preventDefault(); });
+
+for (const [name, [label]] of Object.entries(TOOLS)) {
+  const button = Object.assign(document.createElement('button'), { textContent: label });
+  button.dataset.tool = name;
+  button.addEventListener('click', () => choose(name));
+  $('tools').append(button);
+}
+drawGround();
+fit();
+choose('wall');
 </script>
 </body>
 </html>

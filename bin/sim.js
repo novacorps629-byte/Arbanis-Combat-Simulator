@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { check, describe } from '../src/run/check.js';
 import { coverage, describeCoverage } from '../src/run/coverage.js';
 import { isCommand, runCommand } from '../src/run/commands.js';
-import { fromUvtt, fromPicture } from '../src/run/import-map.js';
+import { fromMarked, fromUvtt, fromPicture } from '../src/run/import-map.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(__dirname, '..');
@@ -83,7 +83,9 @@ node bin/sim.js check                  check every content file
 node bin/sim.js coverage               list which class features and spells work so far
 node bin/sim.js import-map <file> --name old-barn
                                        bring in a virtual tabletop map, or a picture
-                                       (--size 30x20 or --pixels-per-square 102.4)
+                                       (--size 30x20 or --pixels-per-square 102.4),
+                                       or one saved by the marking page, web/mark.html
+                                       (--replace to put it over an older one)
 node bin/sim.js --version              print the version
 node bin/sim.js --help                 print this help
 
@@ -115,7 +117,9 @@ Every command first says one sentence that can be read aloud. Add --json for the
   const args = process.argv.slice(3);
   const file = args.find((a) => !a.startsWith('--'));
   const nameFlag = args.indexOf('--name');
-  const name = nameFlag >= 0 ? args[nameFlag + 1] : (file ? basename(file, extname(file)).toLowerCase().replace(/[^a-z0-9]+/g, '-') : '');
+  const isMarked = file && extname(file).toLowerCase() === '.json';
+  const isReplacing = isMarked && args.includes('--replace');
+  let name = nameFlag >= 0 ? args[nameFlag + 1] : (file ? basename(file, extname(file)).toLowerCase().replace(/[^a-z0-9]+/g, '-') : '');
   if (!file || !name) {
     console.error('Usage: sim import-map <file> --name old-barn');
     console.error('Give a file name and a map name.');
@@ -124,16 +128,31 @@ Every command first says one sentence that can be read aloud. Add --json for the
     try {
       if (!existsSync(file)) throw new Error(`Cannot find the file "${file}".`);
       const ext = extname(file).toLowerCase();
+      let marked;
+      if (isMarked) {
+        // The map says its own name: a browser can have saved it as "old-barn (1).json".
+        let saved;
+        try { saved = JSON.parse(readFileSync(file, 'utf8')); } catch { throw new Error('The file is not valid JSON.'); }
+        marked = fromMarked(saved, nameFlag >= 0 ? name : undefined);
+        name = marked.map.id;
+      }
       const outJson = join(MAPS_DIR, `${name}.json`);
-      if (existsSync(outJson)) {
-        throw new Error(`A map named "${name}" already exists at ${outJson}. Choose a different name.`);
+      if (existsSync(outJson) && !isReplacing) {
+        throw new Error(`A map named "${name}" already exists at ${outJson}. Choose a different name${isMarked ? ', or add --replace to put this one in its place' : ''}.`);
       }
 
       let result;
       let imageName;
       let imageBuf = null;
 
-      if (['.uvtt', '.dd2vtt', '.df2vtt'].includes(ext)) {
+      if (marked) {
+        result = marked;
+        if (marked.image) {
+          const imagePath = join(MAPS_DIR, marked.map.picture.file);
+          if (existsSync(imagePath) && !isReplacing) throw new Error(`A picture named "${marked.map.picture.file}" already exists. Choose a different map name.`);
+          writeFileSync(imagePath, marked.image);
+        }
+      } else if (['.uvtt', '.dd2vtt', '.df2vtt'].includes(ext)) {
         const raw = readFileSync(file, 'utf8');
         let uvtt;
         try { uvtt = JSON.parse(raw); } catch { throw new Error('The file is not valid JSON.'); }
@@ -169,7 +188,7 @@ Every command first says one sentence that can be read aloud. Add --json for the
         result = fromPicture({ name, file: imageName, size, pixelsPerSquare: pps, width, height });
         copyFileSync(file, imagePath);
       } else {
-        throw new Error(`Cannot import a ${ext} file. Use .uvtt, .dd2vtt, .df2vtt or a picture (.png, .jpg, .webp).`);
+        throw new Error(`Cannot import a ${ext} file. Use .uvtt, .dd2vtt, .df2vtt, a picture (.png, .jpg, .webp) or a .json from the marking page.`);
       }
 
       writeFileSync(outJson, JSON.stringify(result.map, null, 2) + '\n');

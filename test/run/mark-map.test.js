@@ -1,83 +1,163 @@
-// Tests for P42 map marking: the format builder produces maps the simulator can run.
+// Tests for the marking page (P42): what its marks do to a map, and bringing the saved map in.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildMap, setupFor, squareName, squareAt } from '../../src/run/mark-map.js';
-import { checkMap, checkSetup } from '../../src/run/formats.js';
+import { readFileSync } from 'node:fs';
+import { createGrid, parseSquare, stepBlocked } from '../../src/core/grid.js';
+import { look } from '../../src/core/sight.js';
+import { checkMap } from '../../src/run/formats.js';
+import { canStep, fromMarked } from '../../src/run/import-map.js';
 
-test('square names round-trip', () => {
-  assert.equal(squareName(0, 0), 'A1');
-  assert.equal(squareName(2, 6), 'C7');
-  assert.equal(squareName(25, 0), 'Z1');
-  assert.equal(squareName(26, 0), 'AA1');
-  assert.deepEqual(squareAt('C7'), { x: 2, y: 6 });
-  assert.equal(squareAt('nope'), null);
+// The page is one file that opens without a server, so its script is taken out of it here.
+const page = readFileSync(new URL('../../web/mark.html', import.meta.url), 'utf8');
+const [, script] = /<script id="marking">([\s\S]*?)<\/script>/.exec(page);
+const { startMap, addLine, markSquare, eraseAt, finishMap, guessGrid, squareName, squareAt, idFor } = new Function(
+  `${script}\nreturn { startMap, addLine, markSquare, eraseAt, finishMap, guessGrid, squareName, squareAt, idFor };`,
+)();
+
+const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+const picture = { pixelsPerSquare: 68.182, offset: [3, 0], data: PNG };
+const finish = (marks, more = {}) => finishMap(marks, { name: 'Old Barn', size: [12, 8], light: 'bright', ...more }).map;
+const at = parseSquare;
+
+test('squares have the same names as in the simulator, also after Z', () => {
+  for (const [x, y] of [[0, 0], [2, 6], [25, 0], [26, 0], [499, 499]]) {
+    assert.deepEqual(at(squareName(x, y)), { x, y });
+    assert.deepEqual(squareAt(squareName(x, y)), [x, y]);
+  }
 });
 
-test('a marked map with walls, doors, difficult, cover, height and tall passes the checker', () => {
-  const { map, problems } = buildMap({
-    id: 'test-barn',
-    name: 'Test Barn',
-    size: [12, 8],
-    light: 'bright',
-    walls: [
-      { from: [0, 0], to: [12, 0], blocks: ['move', 'sight'] },
-      { from: [4, 2], to: [6, 2], blocks: ['move'], tall: true }, // D35 tree or window
-    ],
-    doors: [{ from: [6, 0], to: [7, 0], state: 'closed' }],
-    difficult: ['C4', 'C5'],
-    cover: { F4: 'half', G5: 'three-quarters' },
-    raised: { H1: 5 },
-    picture: { file: 'test-barn.webp', pixelsPerSquare: 100, offset: [0, 0] },
-  });
-  assert.deepEqual(problems, [], 'checker problems: ' + problems.join('; '));
-  assert.equal(map.id, 'test-barn');
-  assert.equal(map.type, 'map');
-  assert.deepEqual(map.size, [12, 8]);
-  assert.equal(map.walls.length, 2);
-  assert.equal(map.walls[1].tall, true);
-  assert.equal(map.doors[0].state, 'closed');
-  assert.deepEqual(map.squares.difficult, ['C4', 'C5']);
-  assert.equal(map.squares.cover.F4, 'half');
-  assert.equal(map.squares.raised.H1, 5);
-  assert.equal(map.picture.pixelsPerSquare, 100);
-  // The real checker also accepts it.
+test('a map with every kind of mark is one the simulator accepts', () => {
+  const marks = startMap();
+  addLine(marks, 'wall', [0, 0], [12, 0]);
+  addLine(marks, 'window', [2, 0], [3, 0]);
+  addLine(marks, 'door', [6, 0], [7, 0], { state: 'closed' });
+  addLine(marks, 'furniture', [4, 4], [6, 6], { box: true });
+  markSquare(marks, 'trees', 'K6', true);
+  markSquare(marks, 'difficult', 'C4', true);
+  markSquare(marks, 'cover', 'B2', 'three-quarters');
+  markSquare(marks, 'raised', 'H1', 10);
+  const saved = finish(marks, { picture });
+  const { map, image } = fromMarked(saved);
   assert.deepEqual(checkMap(map), []);
+  assert.equal(map.id, 'old-barn');
+  assert.deepEqual(map.squares, { trees: ['K6'], cover: { K6: 'half', B2: 'three-quarters' }, difficult: ['C4'], raised: { H1: 10 } });
+  assert.deepEqual(map.picture, { file: 'old-barn.png', pixelsPerSquare: 68.182, offset: [3, 0] });
+  assert.equal(image.toString('base64'), PNG.split(',')[1]);
 });
 
-test('a setup stub for a marked map is valid enough to name the map', () => {
-  const { map } = buildMap({
-    id: 'my-map',
-    name: 'My Map',
-    size: [20, 12],
-    walls: [{ from: [0, 0], to: [20, 0], blocks: ['move', 'sight'] }],
+test('a wall stops sight; a window and furniture do not, and only the window stops flyers (D35)', () => {
+  const kinds = Object.fromEntries(['wall', 'window', 'furniture'].map((kind) => {
+    const marks = startMap();
+    addLine(marks, kind, [5, 0], [5, 8]);
+    const map = finish(marks);
+    const grid = createGrid(map);
+    return [kind, {
+      walks: canStep(map, at('E4'), at('F4')),
+      flies: stepBlocked(grid, { ...at('E4'), altitude: 10 }, { ...at('F4'), altitude: 10 }) === null,
+      sees: look(grid, { position: at('E4'), size: 1 }, {}, { position: at('G4'), size: 1 }).sees,
+    }];
+  }));
+  assert.deepEqual(kinds, {
+    wall: { walks: false, flies: false, sees: false },
+    window: { walks: false, flies: false, sees: true },
+    furniture: { walks: false, flies: true, sees: true },
   });
-  const setup = setupFor(map, {
-    party: [{ use: 'halvard', at: 'C3' }],
-    enemies: [{ use: 'bandit', at: 'O3' }],
-  });
-  assert.equal(setup.map, 'my-map');
-  assert.equal(setup.type, 'setup');
-  assert.equal(setup.sides.length, 2);
-  // checkSetup needs known maps; we only check the shape here.
-  assert.equal(setup.sides[0].members[0].use, 'halvard');
 });
 
-test('bad size is reported and does not pretend to be valid', () => {
-  const { problems } = buildMap({ id: 'bad', size: [0, 10] });
-  assert.ok(problems.length > 0);
+test('a tree is marked as those of the Light Woodland are (D11, D35), and can be taken away again', () => {
+  const woodland = JSON.parse(readFileSync(new URL('../../content/maps/light-woodland-16x12.json', import.meta.url), 'utf8'));
+  const marks = startMap();
+  for (const name of woodland.squares.trees) markSquare(marks, 'trees', name, true);
+  const map = finish(marks, { size: [16, 12] });
+  assert.deepEqual(map.walls, woodland.walls);
+  assert.deepEqual(map.squares.cover, woodland.squares.cover);
+  for (const name of woodland.squares.trees) eraseAt(marks, squareAt(name).map((v) => v + 0.5));
+  const bare = finish(marks);
+  assert.deepEqual(bare.walls, []);
+  assert.equal(bare.squares, undefined);
 });
 
-test('tall defaults off, door defaults closed, blocks default to move and sight', () => {
-  const { map, problems } = buildMap({
-    id: 'plain',
-    name: 'Plain',
-    size: [5, 5],
-    walls: [{ from: [1, 1], to: [3, 1] }],
-    doors: [{ from: [3, 1], to: [4, 1] }],
-  });
-  assert.deepEqual(problems, []);
-  assert.equal(map.walls[0].tall, undefined);
-  assert.deepEqual(map.walls[0].blocks, ['move', 'sight']);
-  assert.equal(map.doors[0].state, 'closed');
+test('an open door in a wall can be walked through, whichever was drawn first', () => {
+  for (const doorFirst of [false, true]) {
+    for (const state of ['open', 'closed']) {
+      const marks = startMap();
+      const steps = [() => addLine(marks, 'wall', [5, 8], [5, 0]), () => addLine(marks, 'door', [5, 3], [5, 4], { state })];
+      for (const step of doorFirst ? steps.reverse() : steps) step();
+      const map = finish(marks);
+      assert.equal(map.walls.length, 2);
+      assert.equal(canStep(map, at('E4'), at('F4')), state === 'open');
+      assert.equal(canStep(map, at('E3'), at('F3')), false);
+      assert.equal(canStep(map, at('E5'), at('F5')), false);
+    }
+  }
+});
+
+test('a door drawn a little beside a slanting wall lands on it', () => {
+  const marks = startMap();
+  addLine(marks, 'wall', [0, 1], [10, 2]);
+  addLine(marks, 'door', [4, 1.6], [6, 1.5]);
+  const map = finish(marks);
+  assert.equal(map.walls.length, 2);
+  assert.equal(canStep(map, at('F1'), at('F2')), true);
+  assert.equal(canStep(map, at('B1'), at('B2')), false);
+});
+
+test('a wall along a tree keeps its whole length', () => {
+  const marks = startMap();
+  markSquare(marks, 'trees', 'C3', true);
+  addLine(marks, 'wall', [0, 2], [12, 2]);
+  assert.equal(finish(marks).walls.filter(({ blocks }) => blocks.includes('sight')).length, 1);
+});
+
+test('the eraser takes the line it is on, or clears the square', () => {
+  const marks = startMap();
+  addLine(marks, 'wall', [0, 2], [12, 2]);
+  markSquare(marks, 'cover', 'C3', 'half');
+  markSquare(marks, 'raised', 'C3', 5);
+  assert.equal(eraseAt(marks, [2.5, 2.5]), true);
+  assert.deepEqual([finish(marks).walls.length, finish(marks).squares], [1, undefined]);
+  assert.equal(eraseAt(marks, [8, 2.1]), true);
+  assert.equal(finish(marks).walls.length, 0);
+  assert.equal(eraseAt(marks, [8, 2.1]), false);
+});
+
+test('marks that a smaller grid leaves outside are left out and counted', () => {
+  const marks = startMap();
+  addLine(marks, 'wall', [0, 2], [12, 2]);
+  addLine(marks, 'wall', [0, 1], [4, 1]);
+  markSquare(marks, 'difficult', 'L8', true);
+  const { map, left } = finishMap(marks, { name: 'Old Barn', size: [6, 4], light: 'dim' });
+  assert.deepEqual(checkMap(map), []);
+  assert.deepEqual([left, map.walls.length, map.squares], [2, 1, undefined]);
+});
+
+test('a saved map opened again keeps what the page does not mark', () => {
+  const lights = [{ at: [4.5, 2.5], bright: 10, dim: 20 }];
+  const old = { id: 'mill', name: 'Mill', type: 'map', source: 'imported', rulesVersion: '1.1', size: [12, 8], light: 'dark', squares: { water: ['A1'], plants: 'all' }, walls: [], doors: [], lights };
+  const map = finish(startMap(old), { name: 'Mill', light: 'dark' });
+  assert.deepEqual(map, old);
+});
+
+test('names make ids, and the grid is guessed from the picture', () => {
+  assert.equal(idFor("  Ailsa's Café, 2nd floor "), 'ailsas-cafe-2nd-floor');
+  assert.deepEqual(guessGrid('tavern 30x20.jpg', 1500, 1000), { size: [30, 20], pixels: 50 });
+  assert.deepEqual(guessGrid('tavern-1500x1000.jpg', 1500, 1000).size, [15, 10]);
+  assert.deepEqual(guessGrid('scan 4x6.jpg', 1500, 1000).size, [15, 10]);
+});
+
+test('a map without its picture, or that is no map, gives a clear error', () => {
+  const map = finish(startMap(), { picture });
+  assert.throws(() => fromMarked({ ...map, picture: { file: 'old-barn.png', pixelsPerSquare: 100, offset: [0, 0] } }), /no picture inside it/);
+  assert.throws(() => fromMarked([]), /isn't a map/);
+  assert.throws(() => fromMarked({ ...map, light: 'pink' }), /not valid/);
+  assert.throws(() => fromMarked(map, '../up'), /not valid/);
+});
+
+test('closed doors are named, because nobody opens them during a fight', () => {
+  const marks = startMap();
+  addLine(marks, 'door', [5, 3], [5, 4], { state: 'closed' });
+  assert.match(fromMarked(finish(marks)).notes.join(' '), /1 door is closed/);
+  marks.doors[0].state = 'open';
+  assert.deepEqual(fromMarked(finish(marks)).notes, []);
 });

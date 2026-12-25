@@ -18,7 +18,7 @@ const COVER = { none: 0, half: 2, 'three-quarters': 5 };
 const slotOf = ({ cost }) => (cost === 'bonus_action' ? 'bonus' : cost === 'free' ? 'free' : 'main');
 
 /** Whether something only does good, so that it is for one's own side. */
-const isHelp = (does) => Boolean(does.heal || does.temporary || does.removes || does.weaponBonus || does.hides || does.arms || does.veils || does.wards || does.revives || does.strike || does.shell || does.summons
+const isHelp = (does) => Boolean(does.heal || does.temporary || does.removes || does.weaponBonus || does.hides || does.arms || does.veils || does.wards || does.revives || does.cures || does.boost || does.summons || does.restores || does.flies || does.hastens || does.reveals || does.strike || does.shell
   || (does.roll === 'none' && does.modifiers?.length && !(does.damage.dice + does.damage.flat)));
 
 /**
@@ -194,7 +194,7 @@ function aimFrom(scene, use, target, space, threatened) {
   if (feet > use.reach && !(target.x === scene.me)) return null;
   if (target.does.roll !== 'attack') return 0;
   const ally = scene.friends.some((y) => y !== scene.me && !y.down && y.space && distance(scene.grid, y.space, target.x.space) <= 5);
-  return modeOf(scene, target.x, feet, { melee: target.does.melee, normal: target.does.range ?? 0, threatened, ally, tooHeavy: target.does.tooHeavy, ability: target.does.ability });
+  return modeOf(scene, target.x, feet, { melee: target.does.melee, normal: target.does.range ?? 0, threatened, ally, tooHeavy: target.does.tooHeavy, ability: target.does.ability, attack: target.does.attack });
 }
 
 /**
@@ -323,13 +323,16 @@ export function bestArea(scene, uses, space) {
     const { area, range, everyone } = does;
     if (!area || everyone) continue;
     const own = friends.filter((x) => x.space).map((x) => ({ x, space: x === me ? space : x.space, cost: regret(scene, does, x) }));
+    const blow = does.damage.dice + does.damage.flat;
     /** What an area is worth that has these squares in it. */
     const valueOf = (has) => {
       const isIn = (at) => spaceSquares(at).some(has);
       const caught = use.targets.filter(({ x }) => isIn(x.space));
       if (!caught.length) return null;
-      const hurt = own.filter((one) => isIn(one.space));
-      const value = caught.reduce((sum, { by, extra }, i) => sum + by[1] - (i ? extra : 0), 0) - hurt.reduce((sum, { cost }) => sum + cost, 0);
+      const hurt = own.filter((one) => isIn(one.space) || (one.x === me && does.onSelf));
+      // A Fireball bead is kept for a group, when most of it would be wasted on the only one it reaches.
+      const used = use.entry.kind === 'item' && caught.length === 1 && blow ? Math.min(1, caught[0].x.left / blow) : 1;
+      const value = used * caught.reduce((sum, { by, extra }, i) => sum + by[1] - (i ? extra : 0), 0) - hurt.reduce((sum, { cost }) => sum + cost, 0);
       return { value, ids: [...caught, ...(does.roll !== 'none' ? hurt : [])].map(({ x }) => x.id) };
     };
     let spots;

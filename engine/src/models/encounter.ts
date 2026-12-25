@@ -10,7 +10,7 @@
 import { z } from "zod";
 import { ABILITIES, DAMAGE_TYPES, ModifierSchema, SKILLS, SpellAreaSchema } from "./content";
 import { MessageSchema } from "./messages";
-import { PlayActionSchema } from "./state";
+import { ItemInstanceSchema, PlayActionSchema } from "./state";
 import { DocumentVersionSchema } from "./version";
 
 const id = z.string().regex(/^[a-z0-9][a-z0-9-]*$/, "ids are lowercase slugs");
@@ -117,6 +117,11 @@ export const EncounterCombatantSchema = z.object({
    * encounter (no rests).
    */
   daily_used: z.record(z.string(), z.int().min(0)).default({}),
+  /** Monsters only: magic items it carries, and their toggles that are on (our addition). */
+  items: z.array(ItemInstanceSchema).optional(),
+  active: z.array(z.string()).optional(),
+  /** Its Cloak of Displacement does nothing until the start of its next turn (our addition). */
+  seen_through: z.boolean().optional(),
   /** Monsters only: the Beast whose form Polymorph gives it, by id (our addition). */
   shape: z.string().optional(),
   /** Monsters only: what it's concentrating on. */
@@ -469,6 +474,8 @@ export const SpellMarkSchema = z.object({
   // at the end of each of its turns to end it (Slow).
   level: z.int().optional(),
   repeat_save: z.object({ ability: z.enum(ABILITIES), dc: z.int() }).optional(),
+  /** Only for attacks with this weapon it carries (Oathbow). */
+  item: z.string().optional(),
   /** The check that sees through it (Phantasmal Force). */
   dc: z.int().optional(),
 });
@@ -613,6 +620,7 @@ export const PendingSchema = z.object({
     "hunters_defense",
     "zone_force",
     "indomitable",
+    "ring_of_evasion",
     "deflect_attacks",
     "relentless_rage",
     "roll_reaction",
@@ -940,6 +948,8 @@ const AttackActionSchema = z.object({
   within_5ft: z.boolean().optional(),
   reaction: z.boolean().optional(),
   opportunity: z.boolean().optional(),
+  /** As a Bonus Action, with a weapon that allows it (Scimitar of Speed; our addition). */
+  bonus: z.boolean().optional(),
   light_extra: z.boolean().optional(),
   cleave: z.boolean().optional(),
   /** Horde Breaker's attack (our addition). */
@@ -1069,6 +1079,13 @@ const CastActionSchema = z.object({
     .optional(),
   /** The weapon (its attack line) a spell like Magic Weapon goes on; our addition. */
   weapon: z.string().optional(),
+  /**
+   * Not cast by its caster but through a magic item it carries (`item`: the inventory entry), with
+   * one of its powers, taking `charges` of it; our addition.
+   */
+  item: z.string().optional(),
+  power: z.string().optional(),
+  charges: n.min(0).optional(),
   /** The word of a Command; our addition. */
   word: z.string().optional(),
   /** The Beast a creature turns into, by monster id (Polymorph); our addition. */
@@ -1180,6 +1197,8 @@ export const EncounterActionSchema = z
       hp: n.min(1).optional(),
       roll_hp: z.boolean().optional(),
       /** In its lair: the stat block's lair values for legendary uses. */
+      /** Magic items it carries, such as `{ id: "i1", item: "flame-tongue" }` (our addition). */
+      items: z.array(ItemInstanceSchema).optional(),
       in_lair: z.boolean().optional(),
       /** `false`: don't spend Legendary Resistance automatically on a failed save. */
       auto_legendary_resistance: z.boolean().optional(),
@@ -1401,6 +1420,8 @@ export const EncounterActionSchema = z
       force,
       id: z.string(),
       item: z.string(),
+      /** A power that switches one of the item's toggles on or off (Flame Tongue; our addition). */
+      power: z.string().optional(),
       /** As a Bonus Action, with Fast Hands (our addition). */
       bonus_action: z.boolean().optional(),
       target: z.string().optional(),

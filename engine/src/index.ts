@@ -411,6 +411,7 @@ export {
   type Terrain,
   type Wall,
 } from "./rules/grid";
+export { FIRES } from "./rules/items";
 export {
   formatMessage,
   type MessageCatalog,
@@ -489,6 +490,7 @@ export {
   type Cover,
   canReact,
   canSee,
+  carrierOf,
   combatantPassivePerception,
   createEncounter,
   creatureTypeOf,
@@ -519,6 +521,7 @@ export {
   replayHistory,
   undoAction,
 } from "./services/history";
+export { type CarriedPower, type Carrier, carriedPowers } from "./services/items";
 export {
   checkAction,
   combatantOptions,
@@ -526,6 +529,7 @@ export {
 } from "./services/options";
 export {
   applyAction,
+  carriedItems,
   combatantFromCharacter,
   computePlaySheet,
   createState,

@@ -46,6 +46,8 @@ function teller(events) {
   const name = (id) => creatures.get(id)?.name ?? id;
   const hpOf = (id) => `${creatures.get(id).hp}/${creatures.get(id).max}`;
 
+  for (const { who: id, ...e } of events) if (e.type === 'joins') creatures.set(id, { id, ...e });
+
   const tell = {
     initiative: (e) => `${name(e.who)} ${test(e, ['Initiative'])}`,
     move: (e) => {
@@ -56,6 +58,7 @@ function teller(events) {
       // Being pushed uses none of its movement, so there are no feet to give.
       return e.cause ? `${e.cause} moves ${name(e.who)} ${way}` : `${e.jumps ? 'jumps' : 'moves'} ${way} (${e.free ? 'free, without provoking' : `${e.feet} feet${e.readied ? ' of a readied move' : ''}`})${e.drags ? `, dragging ${listing(e.drags.map(name))}` : ''}`;
     },
+    joins: (e) => `${name(e.who)} appears at ${e.at} (AC ${e.ac}, ${e.hp}/${e.max} HP)`,
     arrives: ({ creature: c }) => {
       creatures.set(c.id, { ...c });
       return `${c.name} appears at ${c.at} (AC ${c.ac}, ${c.hp}/${c.max} HP)`;
@@ -64,7 +67,7 @@ function teller(events) {
     stopped: (e) => `${name(e.who)} stops at ${e.at} on the way to ${e.short}`,
     action: (e, turn) => {
       const at = [e.target, ...(e.targets ?? [])].filter((id) => id && id !== e.who).map(name);
-      return `${e.who === turn ? '' : `${name(e.who)}: `}${e.does}${e.choice ? ` (${e.choice})` : ''}${at.length ? ` at ${listing(at)}` : ''}${e.level ? ` (level ${e.level})` : ''}${e.until ? `, ${e.until}` : ''}`;
+      return `${e.who === turn ? '' : `${name(e.who)}: `}${e.does}${e.using ? ` from the ${e.using}` : ''}${e.choice ? ` (${e.choice})` : ''}${at.length ? ` at ${listing(at)}` : ''}${e.level ? ` (level ${e.level})` : ''}${e.until ? `, ${e.until}` : ''}`;
     },
     attack: (e, turn) => {
       const cover = e.cover ? ` with ${COVER[e.cover.degree]}${e.cover.by ? ` from ${e.cover.by}` : ''}` : '';
@@ -196,7 +199,7 @@ export function readableRest(events, names) {
     check: (e) => `${name(e.who)} ${ABILITIES[e.ability]} (${e.skill}) check, ${test(e, [e.skill])} against DC ${e.dc}, ${e.success ? 'succeeds' : 'fails'}`,
     'death-save': (e) => `${name(e.who)}: Death Saving Throw, ${e.d20}, ${e.success ? 'success' : 'failure'}`,
     wait: (e) => `${name(e.who)} comes round after ${e.hours} hour${e.hours === 1 ? '' : 's'}`,
-    'hit-dice': (e) => `${name(e.who)} spends ${e.dice.length} Hit Di${e.dice.length === 1 ? 'e' : 'ce'}, d${e.sides} (${e.dice.join(', ')})${e.each ? ` with ${e.each} added to each` : ''}`,
+    'hit-dice': (e) => `${name(e.who)} spends ${e.dice.length} Hit Di${e.dice.length === 1 ? 'e' : 'ce'}, d${e.sides} (${e.dice.join(', ')})${e.each ? ` with ${e.each} added to each` : ''}${e.times ? ', which counts twice' : ''}`,
     resource: (e) => `${name(e.who)} gets back ${e.from - e.to} of ${e.resource.replace(/^spell_slot:(.*)/, 'level $1 spell slots').replace(/^.*:/, '').replaceAll('-', ' ').replaceAll('_', ' ')}`,
   };
   const lines = events.filter(({ type }) => tell[type]).map((e) => `- ${tell[e.type](e)}.`);

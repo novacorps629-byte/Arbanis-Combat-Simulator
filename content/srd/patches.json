@@ -238,6 +238,30 @@
     "value": 2
   },
   {
+    "target": "spells/animal-friendship",
+    "op": "set",
+    "path": "mechanics.only_types",
+    "value": [
+      "Beast"
+    ]
+  },
+  {
+    "target": "spells/dominate-beast",
+    "op": "set",
+    "path": "mechanics.only_types",
+    "value": [
+      "Beast"
+    ]
+  },
+  {
+    "target": "spells/dominate-person",
+    "op": "set",
+    "path": "mechanics.only_types",
+    "value": [
+      "Humanoid"
+    ]
+  },
+  {
     "target": "monsters/hydra",
     "op": "set",
     "path": "multiattack",

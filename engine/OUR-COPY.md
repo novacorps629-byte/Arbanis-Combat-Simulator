@@ -476,6 +476,21 @@ As before, each of these is a field in a spell's mechanics or a feature's data, 
 
 The code is in `src/models`, `src/rules` (`casting.ts`, `combatant.ts`, `damage.ts`, `rng.ts`, `sheet.ts`), `src/services` (`encounter.ts`, `lifetimes.ts`, `options.ts`, `play.ts`, `spell-turn.ts`) and `src/messages/en.ts`. `schemas/` and the bundled content are regenerated. The tests are in `test/rules/higher-spells.rules.js` and `metamagic.rules.js`, outside the engine.
 
+### Corrections to the Cleric's and the Paladin's features (P22, 2026-12-25)
+
+After an independent review. Pages are from the SRD 5.2.1.
+
+- **Lay On Hands (p. 54)** has a range of 5 feet in `classes/paladin.yaml`, and `cures` can end Poisoned beside the healing and Restoring Touch. No condition counts twice.
+- **Aura of Protection (p. 55).** `death_save_bonus` gives a dying Paladin another Paladin's bonus on Death Saving Throws. Of two auras with the same bonus, the one that does more counts.
+- **Aura of Devotion (p. 56).** `spareCharmer` lets go of a Charmed creature that shrugs the condition off.
+- **Holy Ward (p. 57).** `warded` is the part of `guarded` that gives the Advantage, and the saves that didn't use it now do: repeated ones, Counterspell, weapon masteries, Cunning Strike, Open Hand Technique, magic weapons, walls and Unarmed Strikes.
+- **Improved Blessed Strikes (p. 38)** looks at the damage after Immunity.
+- **Divine Intervention (p. 38)** takes a cantrip too.
+- **Improve Fate (p. 88)** works on its owner's own D20 Tests.
+- **Truesight (p. 190)** sees through an image, and through Mirror Image only within its range.
+
+The tests are in `test/rules/p22-corrections.rules.js`, outside the engine.
+
 ### The Bard and the Warlock (P26, 2026-12-25)
 
 The class features and Eldritch Invocations are data in `content/srd-5.2.1/classes/bard.yaml`, `classes/warlock.yaml`, `subclasses.yaml` and `features.yaml`, and the spell additions are in `content/srd/patches.json`. Pages are from the SRD 5.2.1.
@@ -486,4 +501,3 @@ The class features and Eldritch Invocations are data in `content/srd-5.2.1/class
 - **Spells (pp. 117, 124 and 140).** Dissonant Whispers (`flees_reaction`, immediately consuming the target's Reaction and marking it for safest-route flight in `src/handlers/lost-control.js`), Compulsion (`compels`, `compelled` modifier, Bonus Action direction via `again` with `word`, and repeat WIS save via `compulsion_save`), Hellish Rebuke (Reaction check in `cast`, triggered in `src/handlers/hellish-rebuke.js`), and Hex (transferring its ability-check Disadvantage modifier in `move_mark`).
 
 The code is in `src/models`, `src/rules` (`casting.ts`, `combatant.ts`, `grid.ts`, `sheet.ts`), `src/services` (`encounter.ts`, `options.ts`, `play.ts`) and `src/messages/en.ts`. `schemas/` and the bundled content are regenerated, and the saved list of public names has `spellRangeBonus`. The tests are in `test/rules/bard-warlock.rules.js`, `test/rules/warlock-invocations.rules.js` and `test/ai/bard-warlock.rules.js`, outside the engine.
-

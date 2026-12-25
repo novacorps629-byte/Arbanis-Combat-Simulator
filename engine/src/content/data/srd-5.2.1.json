@@ -11357,7 +11357,7 @@
                             "after_damage_reduced": false,
                             "once_per_turn": false,
                             "save": null,
-                            "range": null,
+                            "range": 5,
                             "many": false,
                             "creature_types": [],
                             "removes": [],
@@ -11385,7 +11385,7 @@
                             "after_damage_reduced": false,
                             "once_per_turn": false,
                             "save": null,
-                            "range": null,
+                            "range": 5,
                             "many": false,
                             "creature_types": [],
                             "removes": [

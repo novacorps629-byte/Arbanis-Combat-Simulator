@@ -255,6 +255,14 @@ export function offerHoly(state, me, { action, targets }, offer) {
 
 // --- features, the steed and what a spell goes on doing ---------------------------------------------------
 
+/** Who can have the Temporary Hit Points of Improved Blessed Strikes (page 38): the Cleric, unless another is named. */
+export function vitalityFrom(state, me, action) {
+  const { level, lists } = around(state).catalog.spells[action.spell];
+  if (level !== 0 || !lists.includes('cleric') || !viewOf(state, me.id).rules.includes('sustaining_cantrips')) return {};
+  const near = friendsOf(state, me).filter((x) => feetTo(state, me, x) <= 60).map(({ id }) => id);
+  return near.length > 1 ? { vitality: near } : {};
+}
+
 /** What Lay On Hands can do for each ally (pages 53 and 56), or false for any other feature. */
 export function offerLayOnHands(state, me, feature, entry, { offer, canAimAt }) {
   if (!feature.heal?.pooled || !feature.uses) return false;
@@ -268,17 +276,23 @@ export function offerLayOnHands(state, me, feature, entry, { offer, canAimAt }) 
       const amount = Math.min(left, missing);
       offer({ target: x.id, amount }, { label: `${feature.name} on ${x.name}`, target: x.id, choose: { amount: Math.min(left, missing) }, does: doing({ heal: amount, range: 5, limited: true, share: amount / Math.max(1, left) }) });
     }
-    if (!restores || left < 5) continue;
-    const ends = TOUCHED.filter((id) => conditions.includes(id)).slice(0, Math.floor(left / 5));
-    if (ends.length) {
+    if (left < 5) continue;
+    const ends = TOUCHED.filter((id) => (restores || id === 'poisoned') && conditions.includes(id)).slice(0, Math.floor(left / 5));
+    // Poisoned alone has an option of its own, unless some healing comes with it.
+    const only = ends.join() === 'poisoned';
+    const spare = left - 5 * ends.length;
+    if (only) {
+      const amount = Math.min(spare, missing);
+      if (amount > 0) offer({ target: x.id, amount, cures: ends }, { label: `${feature.name} on ${x.name}, ending Poisoned too`, target: x.id, choose: { cures: ends, amount }, does: doing({ heal: amount, removes: ends, range: 5, limited: true, share: (amount + 5) / left }) });
+    } else if (ends.length) {
       const names = ends.map((id) => around(state).catalog.conditions[id].name).join(', ');
       offer({ target: x.id, amount: undefined, cures: ends }, { label: `${feature.name} on ${x.name}, ending ${names}`, target: x.id, choose: { cures: ends, amount: left - 5 * ends.length }, does: doing({ removes: ends, range: 5, limited: true, share: (5 * ends.length) / left }) });
     }
   }
   return true;
 }
-/** What Restoring Touch ends, the worst first (page 56). */
-const TOUCHED = ['paralyzed', 'stunned', 'blinded', 'frightened', 'charmed', 'deafened'];
+/** What Lay On Hands ends (Poisoned, page 54) and Restoring Touch (page 55), the worst first. */
+const TOUCHED = ['paralyzed', 'stunned', 'blinded', 'poisoned', 'frightened', 'charmed', 'deafened'];
 
 /** Sacred Weapon (page 56): one option for each Melee weapon held that isn't blessed yet. */
 export function offerSacredWeapon(state, me, entry, offer) {
@@ -377,12 +391,12 @@ export function lightsOf(state) {
   const { encounter } = state;
   const { spells } = around(state).catalog;
   const lights = [];
-  const shed = (at, bright, dim) => lights.push({ at, bright, dim: bright + dim });
+  const shed = (at, bright, dim, sun) => lights.push({ at, bright, dim: bright + dim, ...(sun ? { sun: true } : {}) });
   const from = (x) => {
     const { position, size } = spaceOf(state, x.id);
     return { x: position.x + size / 2, y: position.y + size / 2 };
   };
-  for (const { light, point } of encounter.zones) if (light && typeof light === 'object' && point) shed({ x: point.x, y: point.y }, light.bright, light.dim);
+  for (const { light, point } of encounter.zones) if (light && typeof light === 'object' && point) shed({ x: point.x, y: point.y }, light.bright, light.dim, light.sunlight);
   for (const { on, label, kind, modifier } of encounter.marks) {
     const x = memberOf(state, on);
     if (!x?.position) continue;
@@ -395,7 +409,7 @@ export function lightsOf(state) {
   }
   for (const x of encounter.combatants) {
     const aura = auraOf(state, x);
-    if (aura?.nimbus && x.position) shed(from(x), aura.feet, 0);
+    if (aura?.nimbus && x.position) shed(from(x), aura.feet, 0, true); // "The aura is filled with Bright Light that is sunlight"
   }
   return lights.length ? { lights } : {};
 }

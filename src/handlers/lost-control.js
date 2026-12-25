@@ -56,7 +56,7 @@ addAfter((work, { before }) => {
     if (m.kind !== 'flee_reaction' || had.has(`${m.on}:${m.by}`)) continue;
     const target = memberOf(state, m.on);
     if (!target?.position || isDown(state, target) || !memberOf(state, m.by)?.position) continue;
-    const way = wayOut(state, m.on, m.by, { apart: true });
+    const way = wayOut(state, m.on, m.by, { apart: true, furthestFirst: true });
     if (!way) continue;
     work.events.push({ type: 'action', who: m.on, does: 'runs away', cause: m.label, by: m.by });
     startMove(work, way.action, 0);
@@ -126,13 +126,19 @@ function flee(work, who, { by, label }) {
   if (way) startMove(work, way.action);
 }
 
-/** The safest way to somewhere further from `by`: no strikes on the way if it can, then the furthest. */
-function wayOut(state, who, by, opts) {
+/**
+ * A way to somewhere further from `by`. Fear avoids dangers first; Dissonant Whispers (SRD p. 124,
+ * Rulings D141) goes as far away as Speed allows first and uses the safest route to break ties.
+ */
+function wayOut(state, who, by, opts = {}) {
+  const { furthestFirst = false, ...moveOpts } = opts;
   const feet = (at) => feetBetween(state, spaceOf(state, who, at), spaceOf(state, by));
   const now = feet(memberOf(state, who).position);
   const dangers = ({ provokes = [], crosses = [] }) => provokes.length + crosses.length;
-  return moveOptions(state, memberOf(state, who), null, opts)
+  return moveOptions(state, memberOf(state, who), null, moveOpts)
     .map((option) => ({ option, away: feet(option.action.path.at(-1)) }))
     .filter(({ away }) => away > now)
-    .sort((a, b) => dangers(a.option) - dangers(b.option) || b.away - a.away || a.option.feet - b.option.feet)[0]?.option;
+    .sort((a, b) => (furthestFirst
+      ? b.away - a.away || dangers(a.option) - dangers(b.option) || a.option.feet - b.option.feet
+      : dangers(a.option) - dangers(b.option) || b.away - a.away || a.option.feet - b.option.feet))[0]?.option;
 }

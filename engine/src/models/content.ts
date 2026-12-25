@@ -1619,6 +1619,8 @@ export const ModifierSchema = z.object({
   heals_most: z.boolean().optional(),
   /** Advantage on its Death Saving Throws (Beacon of Hope). */
   death_saves: z.boolean().optional(),
+  /** Added to its Death Saving Throws alone (another Paladin's aura on a dying Paladin). */
+  death_save_bonus: z.int().optional(),
   /** Whoever put this on it takes the same damage (Warding Bond). */
   shares_damage: z.boolean().optional(),
   /** It ends when the two are more than this many feet apart (Warding Bond). */

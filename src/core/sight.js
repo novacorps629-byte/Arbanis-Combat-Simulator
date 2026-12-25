@@ -270,6 +270,19 @@ export function coverFrom(grid, from, target, creatures = [], { walls = [], scre
 
 const LIGHT = ['dark', 'dim', 'bright'];
 
+/** How far a square is from a light, in feet. */
+function feetFrom(grid, { at }, centre) {
+  const across = Math.abs(centre.x - at.x);
+  const down = Math.abs(centre.y - at.y);
+  return 5 * (grid.settings['area.sphere'] === 'round' ? Math.hypot(across, down) : Math.max(across, down));
+}
+
+/** Whether the sunlight of a spell or feature (Daylight, Holy Nimbus) reaches a square. */
+export function inSunlight(grid, { x, y }) {
+  const centre = { x: x + 0.5, y: y + 0.5 };
+  return grid.lights.some((light) => light.sun && feetFrom(grid, light, centre) <= light.bright + TINY && lineClear(light.at, centre, grid.sightWalls));
+}
+
 /** The light in a square: "bright", "dim" or "dark" (page 11). */
 export function lightAt(grid, x, y) {
   if (grid.magicalDark.has(key(x, y))) return 'dark'; // ordinary light can't brighten it
@@ -277,9 +290,7 @@ export function lightAt(grid, x, y) {
   let level = Math.max(LIGHT.indexOf(grid.light), grid.dimmed.has(key(x, y)) ? 1 : 0);
   const centre = { x: x + 0.5, y: y + 0.5 };
   for (const light of grid.lights) {
-    const across = Math.abs(centre.x - light.at.x);
-    const down = Math.abs(centre.y - light.at.y);
-    const feet = 5 * (grid.settings['area.sphere'] === 'round' ? Math.hypot(across, down) : Math.max(across, down));
+    const feet = feetFrom(grid, light, centre);
     const gives = feet <= light.bright + TINY ? 2 : feet <= light.dim + TINY ? 1 : 0;
     if (gives > level && lineClear(light.at, centre, grid.sightWalls)) level = gives;
   }

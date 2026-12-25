@@ -1,0 +1,8 @@
+{
+  "id": "death-knock",
+  "name": "cursed with Death Knock",
+  "source": "arbanis",
+  "description": "A witch's greater curse. Once per round, the first attack that hits the creature while it is Bloodied is a Critical Hit.",
+  "dooms": true,
+  "curse": true
+}

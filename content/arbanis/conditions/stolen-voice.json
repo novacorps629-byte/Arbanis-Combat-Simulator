@@ -1,0 +1,8 @@
+{
+  "id": "stolen-voice",
+  "name": "cursed with Stolen Voice",
+  "source": "arbanis",
+  "description": "A witch's curse. The creature can't speak, make vocal sounds or cast spells with a Verbal component.",
+  "no_verbal": true,
+  "curse": true
+}

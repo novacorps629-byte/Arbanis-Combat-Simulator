@@ -46,6 +46,7 @@ import {
   type DerivedSheet,
   type FeatureActionLine,
   type PlayContext,
+  poolOf,
   type SpellLine,
 } from "../rules/sheet";
 import { BuildError, setChoice } from "./builder";
@@ -394,7 +395,7 @@ function makePlaySheet(
   const { sheet, items, restKeys } = playedSheet(build, state, catalog, other_weapon);
   // What is drained of it comes back with a Long Rest (P31, our addition).
   const whole = sheet.max_hp?.total ?? 0;
-  const max = Math.max(Math.min(whole, 1), whole - (state.max_hp_lost ?? 0));
+  const max = Math.max(Math.min(whole, 1), whole - (state.max_hp_lost ?? 0) - (state.withered ?? 0));
   const current = Math.min(state.hp.current ?? max, max);
   const weightOf = (id: string | null) => {
     if (!id) return null;
@@ -455,7 +456,7 @@ function makePlaySheet(
       key: u.key,
       name: u.name,
       max: u.max,
-      spent: state.uses_spent[u.key] ?? 0,
+      spent: state.uses_spent[poolOf(u) ?? u.key] ?? 0,
       recharge: u.recharge,
     })),
     inventory,
@@ -996,9 +997,13 @@ export function applyAction(
   /** Prescience: "you roll two d20s and record the numbers rolled", and lose the old ones (P37). */
   const foretell = () => {
     delete s.foretold;
-    if (!sheet.rules.includes("prescience")) return;
-    s.foretold = [rng.int(1, 20), rng.int(1, 20)];
-    rng.note?.({ kind: "foretold", by: undefined, dice: [...s.foretold], why: "Prescience" });
+    // A Seer's omens are the same thing: two of them, or three with Threads in Hand (P35).
+    const threads = sheet.rules.includes("threads_in_hand");
+    const omens = threads || sheet.rules.includes("omens");
+    if (!omens && !sheet.rules.includes("prescience")) return;
+    s.foretold = Array.from({ length: threads ? 3 : 2 }, () => rng.int(1, 20));
+    const why = omens ? "Omens" : "Prescience";
+    rng.note?.({ kind: "foretold", by: undefined, dice: [...s.foretold], why });
   };
 
   switch (action.type) {
@@ -1274,6 +1279,8 @@ export function applyAction(
       }
       delete s.uses_owed;
       if (owed.length) s.uses_owed = Object.fromEntries(owed.map(([key, n]) => [key, n - 1]));
+      if (!owed.some(([key]) => sheet.limited_uses.some((u) => u.key === key && u.casts?.withers)))
+        delete s.withered;
       delete s.prayed_for;
       foretell();
       if (s.exhaustion > 0) {
@@ -1321,8 +1328,15 @@ export function applyAction(
       const amount = action.amount ?? 1;
       if (use.spent + amount > use.max)
         fail(message("refusal.uses_left_count", { name: use.name, left: use.max - use.spent }));
-      s.uses_spent[use.key] = use.spent + amount;
+      const line = sheet.limited_uses.find((u) => u.key === use.key);
+      s.uses_spent[(line && poolOf(line)) ?? use.key] = use.spent + amount;
       if (action.long_rests) s.uses_owed = { ...s.uses_owed, [use.key]: action.long_rests };
+      break;
+    }
+    case "wither": {
+      // Withering (the witch; P35): the slot she doesn't spend is paid with her Hit Point maximum.
+      s.withered = Math.min(action.amount, Math.max(0, p.hp.max - 1)) || undefined;
+      s.hp.current = Math.min(current, p.hp.max - (s.withered ?? 0));
       break;
     }
     case "prayed_for":
@@ -1430,7 +1444,7 @@ export function applyAction(
     }
     case "drain": {
       s.max_hp_lost = (s.max_hp_lost ?? 0) + Math.min(action.amount, Math.max(0, p.hp.max - 1));
-      s.hp.current = Math.min(current, (sheet.max_hp?.total ?? 0) - s.max_hp_lost);
+      s.hp.current = Math.min(current, (sheet.max_hp?.total ?? 0) - s.max_hp_lost - (s.withered ?? 0));
       break;
     }
     case "make_whole": {

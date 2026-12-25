@@ -1,0 +1,32 @@
+{
+  "id": "sleep-dust-strong",
+  "name": "Sleep Dust",
+  "source": "arbanis",
+  "level": 1,
+  "school": "transmutation",
+  "lists": [],
+  "casting_time": "Action",
+  "range": "30 feet",
+  "components": "M",
+  "duration": "3 rounds",
+  "description": "What a thrown strong Sleep Dust does. Creatures that don't sleep succeed on the save, as for the Sleep spell (D21 in Rulings). Damage wakes the sleeper, and so does another creature's action. Nobody casts this as a spell.",
+  "mechanics": {
+    "save": {
+      "ability": "wis",
+      "sleepless_succeed": true
+    },
+    "area": {
+      "shape": "sphere",
+      "size": 10
+    },
+    "conditions": [
+      {
+        "condition": "unconscious",
+        "on": "failed_save",
+        "ends_on_damage": true,
+        "wakes": true
+      }
+    ]
+  },
+  "brew": true
+}

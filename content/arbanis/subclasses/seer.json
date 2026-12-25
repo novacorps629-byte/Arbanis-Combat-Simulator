@@ -3,7 +3,7 @@
   "name": "Seer",
   "source": "arbanis",
   "class": "witch",
-  "description": "A witch tradition from the build kit (witch_build_kit_rules.md V4). Levels 6 and 10 aren't written yet.",
+  "description": "A witch tradition from the build kit (witch_build_kit_rules.md V4).",
   "features": {
     "2": {
       "resources": [
@@ -39,11 +39,91 @@
       "traits": [
         {
           "name": "Signs in Everything",
-          "text": "You gain 2 charm charges when you finish a Long Rest, with a cap of 3."
+          "text": "You gain 2 charm charges when you finish a Long Rest, with a cap of 3 (4 at level 5, 5 at level 9, 6 at level 17)."
         },
         {
           "name": "Marked Fate",
           "text": "Once per round, as a free action, you mark an enemy you can see within 60 feet. Until the end of its next turn, your charms against it can skip the Reaction, as many times per Long Rest as your Proficiency Bonus. They still cost a charge."
+        }
+      ]
+    },
+    "5": {
+      "resources": [
+        {
+          "id": "charm-charges",
+          "name": "Charm Charges",
+          "max": {
+            "value": 4
+          },
+          "recharge": "long",
+          "long_rest_regain": 2
+        }
+      ]
+    },
+    "6": {
+      "rules": [
+        "omens"
+      ],
+      "traits": [
+        {
+          "name": "Omens",
+          "text": "When you finish a Long Rest you roll two d20s and keep them as omens. As a Reaction, you can replace an attack roll or saving throw made by a creature you can see with one of them. Unused omens are lost at your next Long Rest."
+        }
+      ]
+    },
+    "9": {
+      "resources": [
+        {
+          "id": "charm-charges",
+          "name": "Charm Charges",
+          "max": {
+            "value": 5
+          },
+          "recharge": "long",
+          "long_rest_regain": 2
+        }
+      ]
+    },
+    "10": {
+      "actions": [
+        {
+          "id": "marked-fate",
+          "name": "Marked Fate",
+          "economy": "free",
+          "target": "other",
+          "range": 60,
+          "marks_fate": true,
+          "per_turn": 2
+        }
+      ],
+      "traits": [
+        {
+          "name": "Twice-Marked Fate",
+          "text": "You can use Marked Fate twice each round, on two different enemies."
+        }
+      ]
+    },
+    "14": {
+      "rules": [
+        "threads_in_hand"
+      ],
+      "traits": [
+        {
+          "name": "Threads in Hand",
+          "text": "You roll three omens instead of two. Using one no longer costs your Reaction, and it can replace any D20 Test. You can use one omen per turn."
+        }
+      ]
+    },
+    "17": {
+      "resources": [
+        {
+          "id": "charm-charges",
+          "name": "Charm Charges",
+          "max": {
+            "value": 6
+          },
+          "recharge": "long",
+          "long_rest_regain": 2
         }
       ]
     }

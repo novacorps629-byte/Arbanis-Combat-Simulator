@@ -327,6 +327,14 @@
                       "foretold_on": {
                         "type": "string"
                       },
+                      "branded_on": {
+                        "type": "string"
+                      },
+                      "knocked": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
                       "cast_this_turn": {
                         "default": {},
                         "type": "object",
@@ -1041,6 +1049,9 @@
                             "items": {
                               "type": "object",
                               "properties": {
+                                "blessed": {
+                                  "type": "boolean"
+                                },
                                 "kind": {
                                   "type": "string",
                                   "enum": [
@@ -1447,6 +1458,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -1472,6 +1486,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -1555,6 +1572,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -4558,6 +4578,9 @@
                   "items": {
                     "type": "object",
                     "properties": {
+                      "blessed": {
+                        "type": "boolean"
+                      },
                       "kind": {
                         "type": "string",
                         "enum": [
@@ -4964,6 +4987,9 @@
                           "one_attack": {
                             "type": "boolean"
                           },
+                          "no_legendary": {
+                            "type": "boolean"
+                          },
                           "spell_fails": {
                             "type": "integer",
                             "minimum": 1,
@@ -4989,6 +5015,9 @@
                             "type": "boolean"
                           },
                           "wards": {
+                            "type": "boolean"
+                          },
+                          "keeps_warding": {
                             "type": "boolean"
                           },
                           "resists": {
@@ -5072,6 +5101,9 @@
                               },
                               "type": {
                                 "type": "string"
+                              },
+                              "unarmed": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -5575,6 +5607,9 @@
                   "items": {
                     "type": "object",
                     "properties": {
+                      "blessed": {
+                        "type": "boolean"
+                      },
                       "id": {
                         "type": "string"
                       },
@@ -6112,11 +6147,31 @@
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
+                          },
+                          "reach": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
                           }
                         },
                         "required": [
                           "slot_level",
                           "moves"
+                        ]
+                      },
+                      "starts": {
+                        "type": "object",
+                        "properties": {
+                          "dice": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "dice",
+                          "type"
                         ]
                       },
                       "level": {
@@ -6541,6 +6596,9 @@
                               "one_attack": {
                                 "type": "boolean"
                               },
+                              "no_legendary": {
+                                "type": "boolean"
+                              },
                               "spell_fails": {
                                 "type": "integer",
                                 "minimum": 1,
@@ -6566,6 +6624,9 @@
                                 "type": "boolean"
                               },
                               "wards": {
+                                "type": "boolean"
+                              },
+                              "keeps_warding": {
                                 "type": "boolean"
                               },
                               "resists": {
@@ -6649,6 +6710,9 @@
                                   },
                                   "type": {
                                     "type": "string"
+                                  },
+                                  "unarmed": {
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [
@@ -7322,6 +7386,8 @@
                             "returns",
                             "instead",
                             "monster_reaction",
+                            "charm",
+                            "crown",
                             "new_target",
                             "feather_fall",
                             "leap",
@@ -7881,6 +7947,11 @@
                       "minimum": 1,
                       "maximum": 9007199254740991
                     }
+                  },
+                  "withered": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
                   },
                   "prayed_for": {
                     "type": "boolean"
@@ -9697,6 +9768,9 @@
             "target": {
               "type": "string"
             },
+            "condition": {
+              "type": "string"
+            },
             "area": {
               "type": "object",
               "properties": {
@@ -11497,6 +11571,9 @@
                   "one_attack": {
                     "type": "boolean"
                   },
+                  "no_legendary": {
+                    "type": "boolean"
+                  },
                   "spell_fails": {
                     "type": "integer",
                     "minimum": 1,
@@ -11522,6 +11599,9 @@
                     "type": "boolean"
                   },
                   "wards": {
+                    "type": "boolean"
+                  },
+                  "keeps_warding": {
                     "type": "boolean"
                   },
                   "resists": {
@@ -11605,6 +11685,9 @@
                       },
                       "type": {
                         "type": "string"
+                      },
+                      "unarmed": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -14031,6 +14114,24 @@
           "properties": {
             "type": {
               "type": "string",
+              "const": "wither"
+            },
+            "amount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "type",
+            "amount"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
               "const": "foretell"
             }
           },
@@ -14996,6 +15097,20 @@
           "enum": [
             "all",
             "first"
+          ]
+        },
+        "charms_hurt": {
+          "type": "string",
+          "enum": [
+            "before",
+            "after"
+          ]
+        },
+        "corn_dolly": {
+          "type": "string",
+          "enum": [
+            "turn",
+            "damage"
           ]
         }
       }

@@ -20,5 +20,6 @@
       "on_cast": false,
       "obscures": "heavy"
     }
-  }
+  },
+  "brew": true
 }

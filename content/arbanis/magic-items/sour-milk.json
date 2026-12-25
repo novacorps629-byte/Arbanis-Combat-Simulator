@@ -1,0 +1,29 @@
+{
+  "id": "sour-milk",
+  "name": "Sour Milk",
+  "source": "arbanis",
+  "category": "potion",
+  "rarity": "Common",
+  "consumable": true,
+  "description": "A witch's brew. As an action you throw it up to 30 feet. Each creature in a 10-foot-radius Sphere makes a Charisma saving throw or subtracts 1d4 (1d6 from witch level 15) from its attack rolls and saving throws for 1 minute. The DC is 13, or 15 from witch level 15.",
+  "throws": {
+    "spell": "sour-milk",
+    "dc": 13
+  },
+  "brew": [
+    {
+      "level": 1,
+      "throws": {
+        "spell": "sour-milk",
+        "dc": 13
+      }
+    },
+    {
+      "level": 15,
+      "throws": {
+        "spell": "sour-milk-deep",
+        "dc": 15
+      }
+    }
+  ]
+}

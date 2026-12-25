@@ -5,6 +5,12 @@
   "category": "potion",
   "rarity": "Common",
   "consumable": true,
-  "description": "A level 3 witch's brew. As a Bonus Action you drink it, or give it to a creature within 5 feet, which gains Temporary Hit Points equal to 4 plus the witch's level. They last for 1 minute, which isn't counted: they stay for the rest of the fight.",
-  "temp_hp": 7
+  "description": "A witch's brew. As a Bonus Action you drink it, or give it to a creature within 5 feet, which gains Temporary Hit Points equal to 4 plus the witch's level. The minute (10 minutes from witch level 15) isn't counted: they stay for the rest of the fight.",
+  "temp_hp": 5,
+  "brew": [
+    {
+      "level": 1,
+      "temp_hp": 4
+    }
+  ]
 }

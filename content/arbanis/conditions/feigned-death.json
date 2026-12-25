@@ -1,0 +1,10 @@
+{
+  "id": "feigned-death",
+  "name": "in a trance like death",
+  "source": "arbanis",
+  "description": "What Feign Death does: the creature has the Blinded and Incapacitated conditions.",
+  "implies": [
+    "blinded",
+    "incapacitated"
+  ]
+}

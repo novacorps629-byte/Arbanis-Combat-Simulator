@@ -455,6 +455,11 @@ export const FEATURE_RULES = [
   // P37: two foretelling rolls each Long Rest, and the Proficiency Bonus on Passive Perception.
   "prescience",
   "uncanny_observation",
+  // P35: the Seer's two or three omens, One Shadow, and The Old Magic Remembers.
+  "omens",
+  "threads_in_hand",
+  "one_shadow",
+  "old_magic_remembers",
   "overcome_defenses",
   "overwhelming_strike",
   "merge_with_shadows",
@@ -635,6 +640,25 @@ export const SummonOverridesSchema = z.strictObject({
   cannot_attack: z.boolean().optional(),
 });
 export type SummonOverrides = z.infer<typeof SummonOverridesSchema>;
+
+/** The witch's charms that `modifies_roll` and `save` can't say (P35, our addition). */
+export const CHARMS = [
+  "blackthorn",
+  "evil_eye_bead",
+  "witch_bottle",
+  "iron_nail",
+  "corn_dolly",
+  "poppet",
+  "hand_of_glory",
+  "witchs_ladder",
+  "puppet_thread",
+  "rekindling",
+  "wishbone",
+  "broken_mirror",
+  "coffin_nail",
+  "straw_double",
+] as const;
+export type Charm = (typeof CHARMS)[number];
 
 /** Features of subclasses outside the SRD that you use in a turn (`services/subclasses.ts`). */
 export const SUBCLASS_FEATURES = [
@@ -834,6 +858,8 @@ export const FeatureActionSchema = z.strictObject({
       dazes: z.boolean().optional(),
       /** The conditions last until the start of the target's next turn (Knotted Cord; our addition). */
       until_its_turn: z.boolean().optional(),
+      /** The conditions last until the end of the target's next turn (Ill Omen; P35). */
+      until_its_turn_ends: z.boolean().optional(),
       /** The target repeats the save at the end of each of its turns (Intimidating Presence). */
       repeats: z.boolean().optional(),
     })
@@ -844,6 +870,12 @@ export const FeatureActionSchema = z.strictObject({
    * addition). Once a round, so also `once_per_turn`.
    */
   marks_fate: z.boolean().optional(),
+  /** How often it can be used in one turn, each time on another enemy (Twice-Marked Fate; P35). */
+  per_turn: z.int().min(2).optional(),
+  /** A witch's charm that answers something other than a roll's outcome (`witchcraft.ts`; P35). */
+  charm: z.enum(CHARMS).optional(),
+  /** It calls its user's familiar back beside them with all its Hit Points (One Shadow; P35). */
+  recalls: z.boolean().optional(),
   /** Its user has to see its target (Divine Spark; our addition). */
   needs_sight: z.boolean().optional(),
   /**
@@ -1097,6 +1129,18 @@ export const ResourceSchema = z.strictObject({
         .optional(),
       /** P37: its targets must be able to hear the caster. */
       heard: z.boolean().optional(),
+      /**
+       * P35: her Hit Point maximum drops by twice her class level, until she has finished three Long
+       * Rests (one with `old_magic_remembers`), and only then its use comes back (Withering).
+       */
+      withers: z.boolean().optional(),
+      /**
+       * P35: without Concentration, for 1 minute, until its caster casts that spell again, is
+       * Incapacitated or dies (War God's Blessing).
+       */
+      blessed: z.boolean().optional(),
+      /** P35: it spends a use of this other resource of the class (Channel Divinity), not its own. */
+      spends: z.string().optional(),
     })
     .optional(),
   /** For `long` resources that regain only this many uses on a Long Rest (our addition). */
@@ -1692,6 +1736,8 @@ export const ModifierSchema = z.object({
   move_or_action: z.boolean().optional(),
   /** One attack when it takes the Attack action (Slow). */
   one_attack: z.boolean().optional(),
+  /** It can't take Legendary Actions (Coffin Nail; P35). */
+  no_legendary: z.boolean().optional(),
   /** The chance in a hundred that a spell with a Somatic component fails (Slow). */
   spell_fails: z.int().min(1).max(100).optional(),
   /** What it has until the end of its next turn, once this ends for whatever reason (Haste). */
@@ -1700,6 +1746,8 @@ export const ModifierSchema = z.object({
   aloft: z.boolean().optional(),
   /** Dropping to 0 Hit Points leaves it at 1 instead, once (Death Ward). */
   wards: z.boolean().optional(),
+  /** Such a ward stays for as long as it lasts, however often it helps (Corn Dolly, P35). */
+  keeps_warding: z.boolean().optional(),
   // What the Cleric's and the Paladin's spells and auras do (P22).
   /** Resistance to these types, or to `all` (Protection from Energy, Warding Bond). */
   resists: z.array(z.string()).optional(),
@@ -1719,8 +1767,10 @@ export const ModifierSchema = z.object({
   save_from_types: z.array(z.string()).optional(),
   /** Temporary Hit Points at the start of each of its turns (Heroism). */
   temp_hp: z.union([z.int().min(0), z.literal("spellcasting")]).optional(),
-  /** Its hits with weapons deal this much more (Divine Favor). */
-  weapon_damage: z.strictObject({ dice: Dice, type: z.string() }).optional(),
+  /** Its hits with weapons deal this much more (Divine Favor), with `unarmed` its fists too (P35). */
+  weapon_damage: z
+    .strictObject({ dice: Dice, type: z.string(), unarmed: z.boolean().optional() })
+    .optional(),
   /** Dice that heal it count as their highest number (Beacon of Hope). */
   heals_most: z.boolean().optional(),
   /** Advantage on its Death Saving Throws (Beacon of Hope). */
@@ -2305,7 +2355,30 @@ export const SpellMechanicsSchema = z
      * within 5 feet of it, then again on later turns with `strike`, a Bonus Action that moves it
      * up to `moves` feet first (Spiritual Weapon; our addition).
      */
-    force: z.strictObject({ moves: z.int().min(5), space: z.int().min(1).optional() }).optional(),
+    force: z
+      .strictObject({
+        moves: z.int().min(0),
+        space: z.int().min(1).optional(),
+        /** How far it reaches, when that isn't 5 feet (Grasping Vine; P35). */
+        reach: z.int().min(5).optional(),
+      })
+      .optional(),
+    // Our additions, for the witch's and the War Domain's spells that aren't in the SRD (P35).
+    /** On a hit or a failed save its force pulls the target so many feet to itself (Grasping Vine). */
+    drags: z.int().min(5).optional(),
+    /**
+     * Its force then has a target of these sizes Grappled, one creature at a time and `upcast` more
+     * for each slot level above the spell's. With no room it lets go of the first (Grasping Vine).
+     */
+    grips: z.strictObject({ sizes: z.array(z.string()), upcast: z.int().min(0) }).optional(),
+    /** Its caster can appear in a free space within so many feet of a target (Steel Wind Strike). */
+    arrives: z.int().min(5).optional(),
+    /**
+     * As each of its turns starts, its target uses its action for a melee attack against a creature
+     * of the caster's choice, if one is in reach. The caster spends an action on each later turn to
+     * keep it up, or the spell ends (Crown of Madness).
+     */
+    crowns: z.boolean().optional(),
     /**
      * On a failed save its target takes the form of a Beast, picked with `form`, of its Challenge
      * Rating or level at most, for as long as the spell lasts (Polymorph; our addition).
@@ -2596,6 +2669,13 @@ export const SpellMechanicsSchema = z
         wind: z.boolean().optional(),
         /** Gas or vapor, which wind disperses (Fog Cloud). */
         gas: z.boolean().optional(),
+        /**
+         * Damage without a save for whoever starts its turn in it (Hunger of Hadar; P35). `upcast`:
+         * dice per higher slot level, unless the caster picks the spell's own `upcast` instead.
+         */
+        starts: z
+          .strictObject({ dice: Dice, type: z.enum(DAMAGE_TYPES), upcast: Dice.optional() })
+          .optional(),
         // For the spells of levels 6 to 9 (P27).
         /** It stays where its caster was when it was cast (Globe of Invulnerability). */
         stays: z.boolean().optional(),
@@ -2714,6 +2794,8 @@ export const SpellDefSchema = z.strictObject({
   concentration: z.boolean().default(false),
   /** Not a spell, but what a magic item does, written like one (`ItemPowerSchema`; our addition). */
   item_power: z.boolean().optional(),
+  /** Not a spell, but what a witch's thrown brew does (P35, our addition). */
+  brew: z.boolean().optional(),
   /** A spell as one magic item changes it, such as the longer Fear of a Wand of Fear (our addition, P46). */
   item_version: z.boolean().optional(),
   /** What the spell does, as data; `null` while it's only text. */
@@ -2769,6 +2851,15 @@ export const ConditionSchema = z.strictObject({
   no_teleport: z.boolean().optional(),
   /** A curse: one creature has at most one of them from the same witch (our addition). */
   curse: z.boolean().optional(),
+  // Our additions, for the witch's curses (P35).
+  /** The first damage it takes each turn is this much more: its source's Proficiency Bonus. */
+  branded: z.boolean().optional(),
+  /** It makes one fewer attack with the Attack action or a Multiattack, but at least one. */
+  fewer_attacks: z.boolean().optional(),
+  /** It can't regain Hit Points, and has no Resistance to Necrotic damage. */
+  wastes: z.boolean().optional(),
+  /** The first attack each round that hits it while it is Bloodied is a Critical Hit. */
+  dooms: z.boolean().optional(),
 });
 export type ConditionDef = z.infer<typeof ConditionSchema>;
 
@@ -2933,6 +3024,27 @@ export const ItemHitSchema = z.strictObject({
 });
 export type ItemHit = z.infer<typeof ItemHitSchema>;
 
+/** What a brew does from a witch level on (P35, our addition). */
+export const BrewSchema = z.strictObject({
+  level: z.int().min(1).max(20),
+  /** Hit Points regained, as dice. */
+  heal: z.string().optional(),
+  /** Temporary Hit Points: this many, and the witch's level on top. */
+  temp_hp: z.int().min(0).optional(),
+  /** Thrown, as `throws`. */
+  throws: z.strictObject({ spell: z.string(), dc: z.int() }).optional(),
+  /** Whoever drinks it is rid of these conditions: of one of them, or with `all` of every one. */
+  removes: z.array(z.string()).default([]),
+  all: z.boolean().default(false),
+  /**
+   * What it changes for whoever drinks it, for so many rounds. A `resists` of `$variant` is the type
+   * that this kind of the item is named after (Warding Tonic).
+   */
+  modifiers: z.array(ModifierSchema).default([]),
+  rounds: z.int().min(1).default(10),
+});
+export type Brew = z.infer<typeof BrewSchema>;
+
 /**
  * A magic item. Armor, weapons and some staffs are magic versions of a mundane item: `base`
  * says which ones, and each item in an inventory records the one it is. While the item is
@@ -2987,6 +3099,11 @@ export const MagicItemSchema = z.strictObject({
    * (Smoke Pot, Sleep Dust; our addition).
    */
   throws: z.strictObject({ spell: z.string(), dc: z.int() }).optional(),
+  /**
+   * A witch's brew by the level of whoever brewed it: the last of these that isn't above it counts
+   * (strong brews at 9, deep-steeped ones at 15; P35, our addition).
+   */
+  brew: z.array(BrewSchema).min(1).optional(),
   /** What its holder can do with it, and what its hits do more (our additions, P45). */
   powers: z.array(ItemPowerSchema).optional(),
   on_hit: z.array(ItemHitSchema).optional(),

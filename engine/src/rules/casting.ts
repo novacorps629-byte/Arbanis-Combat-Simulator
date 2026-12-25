@@ -869,7 +869,7 @@ function healParts(m: SpellMechanics, modifier: number, above: number): DamagePa
   const parts: DamagePart[] = [
     {
       dice: heal.dice,
-      bonus: (heal.add_modifier ? modifier : 0) + (heal.bonus ?? 0),
+      bonus: (heal.add_modifier ? modifier : 0) + (heal.bonus ?? 0) + (heal.upcast ?? 0) * above,
       type: "healing",
     },
   ];

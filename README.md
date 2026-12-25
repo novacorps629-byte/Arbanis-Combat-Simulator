@@ -198,6 +198,8 @@ The same file offers jumps and dragging. An option with `jumps: true` is a leap,
 
 `src/rules/higher-options.js` offers the Wizard's and Sorcerer's spells of levels 3 to 5 that need more than a target: where a spirit, a hound or an Arcane Hand appears, what the hand does, whom a Resilient Sphere closes around, and where Passwall opens. `src/rules/metamagic.js` says which Metamagic a spell can have, and `src/handlers/lost-control.js` plays the turns of whoever Fear or Confusion has hold of. Someone dominated is on its master's side until the spell ends. Phantom Steed is cast before the fight, by a profile rule with `before-fight`. The tactics don't cast Passwall or Gaseous Form by themselves.
 
+`src/rules/highest-options.js` offers the spells of levels 6 to 9 that need more than a target: where walls, cages and several areas go, who leaves the fight along with a Teleport, which spell a Wish stands in for, and what goes on in later turns, such as a new target for Eyebite. Contingency, Create Undead, Forbiddance, Foresight, Heroes' Feast, Magic Jar, Mind Blank, Regenerate, Simulacrum and Symbol are cast before the fight, by a profile rule with `before-fight`. `content/srd/coverage.json` says for each spell what was left out. The tactics seldom cast Earthquake or Storm of Vengeance by themselves, because on most maps these would hit their own side too.
+
 `src/rules/familiars.js` puts a familiar on the map before the fight starts: a witch's, or that of a character who knows Find Familiar. For the second, a setup says `"familiar": { "form": "owl", "type": "fey", "at": "D8" }`.
 
 `src/handlers` holds the few rules that data can't describe. `knotted-cord.js` is the witch's charm. `command.js` carries out the word of a Command at the start of the target's turn, and `critical-move.js` offers the Champion's move after a Critical Hit. The Barbarian, Fighter, Monk and Rogue have `free-moves.js` (moves that come with something else, such as Tactical Shift), `retaliation.js`, `monk.js` (Deflect Attacks' redirect and Self-Restoration) and `initiative.js` (what comes back when Initiative is rolled). A creature that dropped its weapons picks them up again as `src/rules/hands.js` says.
@@ -215,6 +217,8 @@ There are two kinds. The **fast** tactics take the whole turn with the best scor
 `src/ai/arcane.js` has what the Sorcerer and the Wizard do to their spells: which Metamagic goes with one, whom Sculpt Spells spares, when to overchannel, and when Innate Sorcery and Dragon Wings are worth a Bonus Action. `test/ai/higher-spells.rules.js` has their test positions.
 
 `src/ai/holy.js` has what the Cleric and the Paladin do besides their attacks and spells: Holy Nimbus, a steed's own action, where an Aura of Protection does the most good, and whom to attack instead of someone in Sanctuary. `test/ai/holy.rules.js` has their test positions.
+
+`src/ai/highest.js` has the tactics for the spells of levels 6 to 9 that aren't weighed like others: leaving a lost fight with a Teleport, what to do in stopped time, how to get out of a Maze or a dance, and whose body to take with Magic Jar. `test/ai/highest-spells.rules.js` has their test positions.
 
 An area of effect is placed where it catches the most enemies and spares friends, also those at 0 Hit Points. Giving up Concentration costs what it still keeps up, such as the turns of whoever Hold Person holds. Parry and Uncanny Dodge are kept when someone worse is about to attack.
 

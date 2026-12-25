@@ -66,10 +66,19 @@ export const CharacterStateSchema = z.object({
   active: z.array(z.string()).default([]),
   heroic_inspiration: z.boolean().default(false),
   /** Spells on you that last for hours, until a Long Rest (Mage Armor, Aid; our addition). */
-  lasting: z.array(z.object({ spell: z.string(), slot_level: z.int().min(1).max(9) })).default([]),
+  lasting: z
+    .array(
+      z.object({
+        spell: z.string(),
+        slot_level: z.int().min(1).max(9),
+        /** What its dice gave (Heroes' Feast; P27). */
+        rolled: z.int().optional(),
+      }),
+    )
+    .default([]),
   /** The Beast's form it has now, and what gave it (Wild Shape, Polymorph; our addition). */
   shape: z
-    .object({ form: z.string(), source: z.enum(["wild-shape", "polymorph"]) })
+    .object({ form: z.string(), source: z.enum(["wild-shape", "polymorph", "shapechange"]) })
     .nullable()
     .optional(),
   /** Spent spell slots per spell level: `[1, 0, 2]`. */
@@ -235,7 +244,12 @@ export const PlayActionSchema = z
     z.object({ type: z.literal("set_concentration"), spell: z.string().nullable() }),
     z.object({ type: z.literal("set_inspiration"), value: z.boolean() }),
     /** A spell that lasts for hours starts or ends on you (Mage Armor, Aid; our addition). */
-    z.object({ type: z.literal("add_lasting"), spell: id, slot_level: n.min(1).max(9) }),
+    z.object({
+      type: z.literal("add_lasting"),
+      spell: id,
+      slot_level: n.min(1).max(9),
+      rolled: n.min(1).optional(),
+    }),
     z.object({ type: z.literal("remove_lasting"), spell: id }),
     /** Prayer of Healing: Hit Points and a Short Rest's benefits, once until a Long Rest (P22). */
     z.object({ type: z.literal("prayed_for") }),
@@ -246,7 +260,9 @@ export const PlayActionSchema = z
     z.object({
       type: z.literal("take_shape"),
       form: id,
-      source: z.enum(["wild-shape", "polymorph"]),
+      source: z.enum(["wild-shape", "polymorph", "shapechange"]),
+      /** The second form of the same spell brings no new Temporary Hit Points (Shapechange; P27). */
+      again: z.boolean().optional(),
     }),
     z.object({ type: z.literal("leave_shape") }),
     /** A dead character is alive again, with this many Hit Points (Revivify; our addition). */

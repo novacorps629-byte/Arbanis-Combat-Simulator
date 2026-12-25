@@ -1782,6 +1782,35 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
+                                    "type": "boolean"
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -2525,6 +2554,35 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
                                     "type": "boolean"
                                   },
                                   "protector": {
@@ -4132,6 +4190,35 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
+                                    "type": "boolean"
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -4875,6 +4962,35 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
                                     "type": "boolean"
                                   },
                                   "protector": {
@@ -6238,6 +6354,35 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
+                                    "type": "boolean"
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -6981,6 +7126,35 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
                                     "type": "boolean"
                                   },
                                   "protector": {
@@ -8201,6 +8375,35 @@
                               "additionalProperties": false
                             },
                             "compelled": {
+                              "type": "boolean"
+                            },
+                            "befuddled": {
+                              "type": "boolean"
+                            },
+                            "truesight": {
+                              "type": "integer",
+                              "minimum": 5,
+                              "maximum": 9007199254740991
+                            },
+                            "regenerates": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            },
+                            "radiates": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "spell_dc"
+                                }
+                              ]
+                            },
+                            "upended": {
                               "type": "boolean"
                             },
                             "protector": {
@@ -9439,6 +9642,35 @@
                                 "compelled": {
                                   "type": "boolean"
                                 },
+                                "befuddled": {
+                                  "type": "boolean"
+                                },
+                                "truesight": {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 9007199254740991
+                                },
+                                "regenerates": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                },
+                                "radiates": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "spell_dc"
+                                    }
+                                  ]
+                                },
+                                "upended": {
+                                  "type": "boolean"
+                                },
                                 "protector": {
                                   "type": "string"
                                 }
@@ -10182,6 +10414,35 @@
                                   "additionalProperties": false
                                 },
                                 "compelled": {
+                                  "type": "boolean"
+                                },
+                                "befuddled": {
+                                  "type": "boolean"
+                                },
+                                "truesight": {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 9007199254740991
+                                },
+                                "regenerates": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                },
+                                "radiates": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "spell_dc"
+                                    }
+                                  ]
+                                },
+                                "upended": {
                                   "type": "boolean"
                                 },
                                 "protector": {
@@ -12006,6 +12267,35 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
+                                    "type": "boolean"
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -12749,6 +13039,35 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
                                     "type": "boolean"
                                   },
                                   "protector": {
@@ -15000,6 +15319,35 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
+                                    "type": "boolean"
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -15743,6 +16091,35 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
                                     "type": "boolean"
                                   },
                                   "protector": {
@@ -17350,6 +17727,35 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
+                                    "type": "boolean"
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -18093,6 +18499,35 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
                                     "type": "boolean"
                                   },
                                   "protector": {
@@ -19456,6 +19891,35 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
+                                    "type": "boolean"
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -20199,6 +20663,35 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
                                     "type": "boolean"
                                   },
                                   "protector": {
@@ -21419,6 +21912,35 @@
                               "additionalProperties": false
                             },
                             "compelled": {
+                              "type": "boolean"
+                            },
+                            "befuddled": {
+                              "type": "boolean"
+                            },
+                            "truesight": {
+                              "type": "integer",
+                              "minimum": 5,
+                              "maximum": 9007199254740991
+                            },
+                            "regenerates": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            },
+                            "radiates": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "spell_dc"
+                                }
+                              ]
+                            },
+                            "upended": {
                               "type": "boolean"
                             },
                             "protector": {
@@ -22657,6 +23179,35 @@
                                 "compelled": {
                                   "type": "boolean"
                                 },
+                                "befuddled": {
+                                  "type": "boolean"
+                                },
+                                "truesight": {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 9007199254740991
+                                },
+                                "regenerates": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                },
+                                "radiates": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "spell_dc"
+                                    }
+                                  ]
+                                },
+                                "upended": {
+                                  "type": "boolean"
+                                },
                                 "protector": {
                                   "type": "string"
                                 }
@@ -23400,6 +23951,35 @@
                                   "additionalProperties": false
                                 },
                                 "compelled": {
+                                  "type": "boolean"
+                                },
+                                "befuddled": {
+                                  "type": "boolean"
+                                },
+                                "truesight": {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 9007199254740991
+                                },
+                                "regenerates": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                },
+                                "radiates": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "spell_dc"
+                                    }
+                                  ]
+                                },
+                                "upended": {
                                   "type": "boolean"
                                 },
                                 "protector": {
@@ -25224,6 +25804,35 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
+                                    "type": "boolean"
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -25967,6 +26576,35 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
                                     "type": "boolean"
                                   },
                                   "protector": {
@@ -28218,6 +28856,35 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
+                                    "type": "boolean"
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -28961,6 +29628,35 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
                                     "type": "boolean"
                                   },
                                   "protector": {
@@ -30568,6 +31264,35 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
+                                    "type": "boolean"
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -31311,6 +32036,35 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
                                     "type": "boolean"
                                   },
                                   "protector": {
@@ -32674,6 +33428,35 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
+                                    "type": "boolean"
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -33417,6 +34200,35 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
                                     "type": "boolean"
                                   },
                                   "protector": {
@@ -34637,6 +35449,35 @@
                               "additionalProperties": false
                             },
                             "compelled": {
+                              "type": "boolean"
+                            },
+                            "befuddled": {
+                              "type": "boolean"
+                            },
+                            "truesight": {
+                              "type": "integer",
+                              "minimum": 5,
+                              "maximum": 9007199254740991
+                            },
+                            "regenerates": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            },
+                            "radiates": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "spell_dc"
+                                }
+                              ]
+                            },
+                            "upended": {
                               "type": "boolean"
                             },
                             "protector": {
@@ -35875,6 +36716,35 @@
                                 "compelled": {
                                   "type": "boolean"
                                 },
+                                "befuddled": {
+                                  "type": "boolean"
+                                },
+                                "truesight": {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 9007199254740991
+                                },
+                                "regenerates": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                },
+                                "radiates": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "spell_dc"
+                                    }
+                                  ]
+                                },
+                                "upended": {
+                                  "type": "boolean"
+                                },
                                 "protector": {
                                   "type": "string"
                                 }
@@ -36618,6 +37488,35 @@
                                   "additionalProperties": false
                                 },
                                 "compelled": {
+                                  "type": "boolean"
+                                },
+                                "befuddled": {
+                                  "type": "boolean"
+                                },
+                                "truesight": {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 9007199254740991
+                                },
+                                "regenerates": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                },
+                                "radiates": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "spell_dc"
+                                    }
+                                  ]
+                                },
+                                "upended": {
                                   "type": "boolean"
                                 },
                                 "protector": {
@@ -38442,6 +39341,35 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
+                                    "type": "boolean"
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -39185,6 +40113,35 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
                                     "type": "boolean"
                                   },
                                   "protector": {
@@ -41436,6 +42393,35 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
+                                    "type": "boolean"
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -42179,6 +43165,35 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
                                     "type": "boolean"
                                   },
                                   "protector": {
@@ -43786,6 +44801,35 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
+                                    "type": "boolean"
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -44529,6 +45573,35 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
                                     "type": "boolean"
                                   },
                                   "protector": {
@@ -45892,6 +46965,35 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
+                                    "type": "boolean"
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -46635,6 +47737,35 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
                                     "type": "boolean"
                                   },
                                   "protector": {
@@ -47855,6 +48986,35 @@
                               "additionalProperties": false
                             },
                             "compelled": {
+                              "type": "boolean"
+                            },
+                            "befuddled": {
+                              "type": "boolean"
+                            },
+                            "truesight": {
+                              "type": "integer",
+                              "minimum": 5,
+                              "maximum": 9007199254740991
+                            },
+                            "regenerates": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            },
+                            "radiates": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "spell_dc"
+                                }
+                              ]
+                            },
+                            "upended": {
                               "type": "boolean"
                             },
                             "protector": {
@@ -49093,6 +50253,35 @@
                                 "compelled": {
                                   "type": "boolean"
                                 },
+                                "befuddled": {
+                                  "type": "boolean"
+                                },
+                                "truesight": {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 9007199254740991
+                                },
+                                "regenerates": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                },
+                                "radiates": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "spell_dc"
+                                    }
+                                  ]
+                                },
+                                "upended": {
+                                  "type": "boolean"
+                                },
                                 "protector": {
                                   "type": "string"
                                 }
@@ -49836,6 +51025,35 @@
                                   "additionalProperties": false
                                 },
                                 "compelled": {
+                                  "type": "boolean"
+                                },
+                                "befuddled": {
+                                  "type": "boolean"
+                                },
+                                "truesight": {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 9007199254740991
+                                },
+                                "regenerates": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                },
+                                "radiates": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "spell_dc"
+                                    }
+                                  ]
+                                },
+                                "upended": {
                                   "type": "boolean"
                                 },
                                 "protector": {
@@ -51660,6 +52878,35 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
+                                    "type": "boolean"
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -52403,6 +53650,35 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
                                     "type": "boolean"
                                   },
                                   "protector": {
@@ -54728,6 +56004,35 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
+                                    "type": "boolean"
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -55471,6 +56776,35 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
                                     "type": "boolean"
                                   },
                                   "protector": {
@@ -57078,6 +58412,35 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
+                                    "type": "boolean"
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -57821,6 +59184,35 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
                                     "type": "boolean"
                                   },
                                   "protector": {
@@ -59184,6 +60576,35 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
+                                    "type": "boolean"
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -59927,6 +61348,35 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
                                     "type": "boolean"
                                   },
                                   "protector": {
@@ -61147,6 +62597,35 @@
                               "additionalProperties": false
                             },
                             "compelled": {
+                              "type": "boolean"
+                            },
+                            "befuddled": {
+                              "type": "boolean"
+                            },
+                            "truesight": {
+                              "type": "integer",
+                              "minimum": 5,
+                              "maximum": 9007199254740991
+                            },
+                            "regenerates": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            },
+                            "radiates": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "spell_dc"
+                                }
+                              ]
+                            },
+                            "upended": {
                               "type": "boolean"
                             },
                             "protector": {
@@ -62385,6 +63864,35 @@
                                 "compelled": {
                                   "type": "boolean"
                                 },
+                                "befuddled": {
+                                  "type": "boolean"
+                                },
+                                "truesight": {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 9007199254740991
+                                },
+                                "regenerates": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                },
+                                "radiates": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "spell_dc"
+                                    }
+                                  ]
+                                },
+                                "upended": {
+                                  "type": "boolean"
+                                },
                                 "protector": {
                                   "type": "string"
                                 }
@@ -63128,6 +64636,35 @@
                                   "additionalProperties": false
                                 },
                                 "compelled": {
+                                  "type": "boolean"
+                                },
+                                "befuddled": {
+                                  "type": "boolean"
+                                },
+                                "truesight": {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 9007199254740991
+                                },
+                                "regenerates": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                },
+                                "radiates": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "string",
+                                      "const": "spell_dc"
+                                    }
+                                  ]
+                                },
+                                "upended": {
                                   "type": "boolean"
                                 },
                                 "protector": {
@@ -64952,6 +66489,35 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
+                                    "type": "boolean"
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -65695,6 +67261,35 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
                                     "type": "boolean"
                                   },
                                   "protector": {
@@ -68263,6 +69858,35 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
+                                      "type": "boolean"
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -69006,6 +70630,35 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
                                       "type": "boolean"
                                     },
                                     "protector": {
@@ -70613,6 +72266,35 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
+                                      "type": "boolean"
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -71356,6 +73038,35 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
                                       "type": "boolean"
                                     },
                                     "protector": {
@@ -72719,6 +74430,35 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
+                                      "type": "boolean"
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -73462,6 +75202,35 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
                                       "type": "boolean"
                                     },
                                     "protector": {
@@ -74682,6 +76451,35 @@
                                 "additionalProperties": false
                               },
                               "compelled": {
+                                "type": "boolean"
+                              },
+                              "befuddled": {
+                                "type": "boolean"
+                              },
+                              "truesight": {
+                                "type": "integer",
+                                "minimum": 5,
+                                "maximum": 9007199254740991
+                              },
+                              "regenerates": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "radiates": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "string",
+                                    "const": "spell_dc"
+                                  }
+                                ]
+                              },
+                              "upended": {
                                 "type": "boolean"
                               },
                               "protector": {
@@ -75920,6 +77718,35 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
+                                    "type": "boolean"
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -76663,6 +78490,35 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
                                     "type": "boolean"
                                   },
                                   "protector": {
@@ -78487,6 +80343,35 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
+                                      "type": "boolean"
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -79230,6 +81115,35 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
                                       "type": "boolean"
                                     },
                                     "protector": {
@@ -81481,6 +83395,35 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
+                                      "type": "boolean"
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -82224,6 +84167,35 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
                                       "type": "boolean"
                                     },
                                     "protector": {
@@ -83831,6 +85803,35 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
+                                      "type": "boolean"
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -84574,6 +86575,35 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
                                       "type": "boolean"
                                     },
                                     "protector": {
@@ -85937,6 +87967,35 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
+                                      "type": "boolean"
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -86680,6 +88739,35 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
                                       "type": "boolean"
                                     },
                                     "protector": {
@@ -87900,6 +89988,35 @@
                                 "additionalProperties": false
                               },
                               "compelled": {
+                                "type": "boolean"
+                              },
+                              "befuddled": {
+                                "type": "boolean"
+                              },
+                              "truesight": {
+                                "type": "integer",
+                                "minimum": 5,
+                                "maximum": 9007199254740991
+                              },
+                              "regenerates": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "radiates": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "string",
+                                    "const": "spell_dc"
+                                  }
+                                ]
+                              },
+                              "upended": {
                                 "type": "boolean"
                               },
                               "protector": {
@@ -89138,6 +91255,35 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
+                                    "type": "boolean"
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -89881,6 +92027,35 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
                                     "type": "boolean"
                                   },
                                   "protector": {
@@ -91705,6 +93880,35 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
+                                      "type": "boolean"
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -92448,6 +94652,35 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
                                       "type": "boolean"
                                     },
                                     "protector": {
@@ -94699,6 +96932,35 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
+                                      "type": "boolean"
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -95442,6 +97704,35 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
                                       "type": "boolean"
                                     },
                                     "protector": {
@@ -97049,6 +99340,35 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
+                                      "type": "boolean"
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -97792,6 +100112,35 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
                                       "type": "boolean"
                                     },
                                     "protector": {
@@ -99155,6 +101504,35 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
+                                      "type": "boolean"
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -99898,6 +102276,35 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
                                       "type": "boolean"
                                     },
                                     "protector": {
@@ -101118,6 +103525,35 @@
                                 "additionalProperties": false
                               },
                               "compelled": {
+                                "type": "boolean"
+                              },
+                              "befuddled": {
+                                "type": "boolean"
+                              },
+                              "truesight": {
+                                "type": "integer",
+                                "minimum": 5,
+                                "maximum": 9007199254740991
+                              },
+                              "regenerates": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "radiates": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "string",
+                                    "const": "spell_dc"
+                                  }
+                                ]
+                              },
+                              "upended": {
                                 "type": "boolean"
                               },
                               "protector": {
@@ -102356,6 +104792,35 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
+                                    "type": "boolean"
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -103099,6 +105564,35 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
                                     "type": "boolean"
                                   },
                                   "protector": {
@@ -104923,6 +107417,35 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
+                                      "type": "boolean"
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -105666,6 +108189,35 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
                                       "type": "boolean"
                                     },
                                     "protector": {
@@ -107917,6 +110469,35 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
+                                      "type": "boolean"
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -108660,6 +111241,35 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
                                       "type": "boolean"
                                     },
                                     "protector": {
@@ -110267,6 +112877,35 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
+                                      "type": "boolean"
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -111010,6 +113649,35 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
                                       "type": "boolean"
                                     },
                                     "protector": {
@@ -112373,6 +115041,35 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
+                                      "type": "boolean"
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -113116,6 +115813,35 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
                                       "type": "boolean"
                                     },
                                     "protector": {
@@ -114336,6 +117062,35 @@
                                 "additionalProperties": false
                               },
                               "compelled": {
+                                "type": "boolean"
+                              },
+                              "befuddled": {
+                                "type": "boolean"
+                              },
+                              "truesight": {
+                                "type": "integer",
+                                "minimum": 5,
+                                "maximum": 9007199254740991
+                              },
+                              "regenerates": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "radiates": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "string",
+                                    "const": "spell_dc"
+                                  }
+                                ]
+                              },
+                              "upended": {
                                 "type": "boolean"
                               },
                               "protector": {
@@ -115574,6 +118329,35 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
+                                    "type": "boolean"
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -116317,6 +119101,35 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
                                     "type": "boolean"
                                   },
                                   "protector": {
@@ -118141,6 +120954,35 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
+                                      "type": "boolean"
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -118884,6 +121726,35 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
                                       "type": "boolean"
                                     },
                                     "protector": {
@@ -121209,6 +124080,35 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
+                                      "type": "boolean"
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -121952,6 +124852,35 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
                                       "type": "boolean"
                                     },
                                     "protector": {
@@ -123559,6 +126488,35 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
+                                      "type": "boolean"
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -124302,6 +127260,35 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
                                       "type": "boolean"
                                     },
                                     "protector": {
@@ -125665,6 +128652,35 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
+                                      "type": "boolean"
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -126408,6 +129424,35 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
                                       "type": "boolean"
                                     },
                                     "protector": {
@@ -127628,6 +130673,35 @@
                                 "additionalProperties": false
                               },
                               "compelled": {
+                                "type": "boolean"
+                              },
+                              "befuddled": {
+                                "type": "boolean"
+                              },
+                              "truesight": {
+                                "type": "integer",
+                                "minimum": 5,
+                                "maximum": 9007199254740991
+                              },
+                              "regenerates": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "radiates": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "string",
+                                    "const": "spell_dc"
+                                  }
+                                ]
+                              },
+                              "upended": {
                                 "type": "boolean"
                               },
                               "protector": {
@@ -128866,6 +131940,35 @@
                                   "compelled": {
                                     "type": "boolean"
                                   },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
+                                    "type": "boolean"
+                                  },
                                   "protector": {
                                     "type": "string"
                                   }
@@ -129609,6 +132712,35 @@
                                     "additionalProperties": false
                                   },
                                   "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "befuddled": {
+                                    "type": "boolean"
+                                  },
+                                  "truesight": {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "regenerates": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "radiates": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "spell_dc"
+                                      }
+                                    ]
+                                  },
+                                  "upended": {
                                     "type": "boolean"
                                   },
                                   "protector": {
@@ -131433,6 +134565,35 @@
                                     "compelled": {
                                       "type": "boolean"
                                     },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
+                                      "type": "boolean"
+                                    },
                                     "protector": {
                                       "type": "string"
                                     }
@@ -132176,6 +135337,35 @@
                                       "additionalProperties": false
                                     },
                                     "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "befuddled": {
+                                      "type": "boolean"
+                                    },
+                                    "truesight": {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "regenerates": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "radiates": {
+                                      "anyOf": [
+                                        {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "spell_dc"
+                                        }
+                                      ]
+                                    },
+                                    "upended": {
                                       "type": "boolean"
                                     },
                                     "protector": {

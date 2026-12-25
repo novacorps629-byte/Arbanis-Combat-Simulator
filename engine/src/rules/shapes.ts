@@ -22,7 +22,7 @@ import { combatantFromMonster } from "./combatant";
 import { abilityModifier } from "./dice";
 import { type AttackLine, computeSheet, type DerivedSheet, type PlayContext, stat } from "./sheet";
 
-export type ShapeSource = "wild-shape" | "polymorph";
+export type ShapeSource = "wild-shape" | "polymorph" | "shapechange";
 
 /** The Beast Shapes table (p. 42), by Druid level: how many forms, their highest CR, and flying. */
 const BEAST_SHAPES = [
@@ -217,6 +217,53 @@ export function polymorphSheet(
     wild_shape: null,
     warnings: [],
     form,
+  };
+}
+
+/**
+ * A character's sheet while its own Shapechange lasts (p. 161, P27): as with Polymorph, but it
+ * retains its "Intelligence, Wisdom, and Charisma scores", its proficiencies and its Spellcasting.
+ */
+export function shapechangeSheet(
+  own: DerivedSheet,
+  form: MonsterDef,
+  play: PlayContext,
+): DerivedSheet {
+  const sheet = polymorphSheet(own, form, play);
+  const mind = (a: Ability) => a === "int" || a === "wis" || a === "cha";
+  const kept = <T>(mine: Record<Ability, T>, its: Record<Ability, T>) =>
+    Object.fromEntries(ABILITIES.map((a) => [a, mind(a) ? mine[a] : its[a]])) as Record<Ability, T>;
+  const modifiers = kept(own.modifiers, sheet.modifiers);
+  const bonus = own.proficiency_bonus;
+  const tired = -2 * play.exhaustion;
+  return {
+    ...sheet,
+    scores: kept(own.scores, sheet.scores),
+    modifiers,
+    proficiency_bonus: bonus,
+    saving_throws: Object.fromEntries(
+      ABILITIES.map((a) => {
+        const { proficient } = own.saving_throws[a];
+        const mine = modifiers[a] + (proficient ? bonus : 0) + tired;
+        const its = sheet.saving_throws[a];
+        return [
+          a,
+          mind(a)
+            ? own.saving_throws[a]
+            : { modifier: Math.max(mine, its.modifier), proficient: proficient || its.proficient },
+        ];
+      }),
+    ) as DerivedSheet["saving_throws"],
+    ability_checks: kept(own.ability_checks, sheet.ability_checks),
+    skills: own.skills.map((x) => {
+      const its = sheet.skills.find((y) => y.skill === x.skill);
+      const add = x.expertise ? 2 * bonus : x.proficient_from ? bonus : 0;
+      const modifier = mind(x.ability) ? x.modifier : modifiers[x.ability] + add + tired;
+      return { ...x, modifier: Math.max(modifier, its?.modifier ?? modifier) };
+    }),
+    spells: own.spells,
+    cantrips: own.cantrips,
+    spell_damage: own.spell_damage,
   };
 }
 

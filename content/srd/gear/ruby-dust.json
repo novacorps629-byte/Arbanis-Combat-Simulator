@@ -1,0 +1,7 @@
+{
+  "id": "ruby-dust",
+  "name": "Ruby Dust (1,500 GP)",
+  "source": "srd-5.2.1",
+  "cost": "1,500 GP",
+  "description": "Ruby dust worth 1,500 GP, which the Forcecage spell consumes."
+}

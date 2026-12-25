@@ -82,10 +82,7 @@ export const CharacterStateSchema = z.object({
     )
     .default([]),
   /** The Beast's form it has now, and what gave it (Wild Shape, Polymorph; our addition). */
-  shape: z
-    .object({ form: z.string(), source: SHAPE_SOURCES })
-    .nullable()
-    .optional(),
+  shape: z.object({ form: z.string(), source: SHAPE_SOURCES }).nullable().optional(),
   /** Spent spell slots per spell level: `[1, 0, 2]`. */
   spell_slots_spent: z.array(z.int().min(0)).default([]),
   /**

@@ -543,7 +543,8 @@ export function highestSpells(tools: HighestTools) {
         prismaticSpray(c, spell, aimed, r);
         break;
       case "reverse_gravity":
-        for (const { hit, t } of hits) lift(c, spell, t, hit.save?.success === true && !hit.willing);
+        for (const { hit, t } of hits)
+          lift(c, spell, t, hit.save?.success === true && !hit.willing);
         break;
       case "earthquake":
         for (const { hit, t } of hits) if (failed(hit)) topple(t, spell.name);
@@ -920,8 +921,7 @@ export function highestSpells(tools: HighestTools) {
     const huge = (t: C) => tools.sizeOf(t) !== "gargantuan";
     // 50 feet lower and 1d10 less after each turn: there is water left for a sixth, without damage.
     const count = 6 - z.count;
-    if (count > 0)
-      for (const t of caught(z)) if (huge(t)) wash(c, z, t, `${count}d10`, false);
+    if (count > 0) for (const t of caught(z)) if (huge(t)) wash(c, z, t, `${count}d10`, false);
   };
 
   const closeTo = (z: Zone, c: C) => (tools.feetToZone(c, z) ?? Number.POSITIVE_INFINITY) <= 20;
@@ -1025,9 +1025,7 @@ export function highestSpells(tools: HighestTools) {
     let any = false;
     // Prismatic Wall: "If another creature … moves within 20 feet of it".
     for (const z of e.zones.filter((x) => x.unique === "prismatic_wall")) {
-      const close = e.combatants.filter(
-        (c) => c.position && closeTo(z, c) && tools.seesWall(z, c),
-      );
+      const close = e.combatants.filter((c) => c.position && closeTo(z, c) && tools.seesWall(z, c));
       const fresh = z.close ? close.filter((c) => !z.close?.includes(c.id)) : [];
       z.close = close.map((c) => c.id);
       for (const c of fresh) dazzle(z, c);

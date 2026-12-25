@@ -37,7 +37,6 @@ import {
   applyEncounterAction,
   carrierOf,
   castableWith,
-  usesFor,
   castingEconomy,
   characterRef,
   conditionsOf,
@@ -54,10 +53,11 @@ import {
   outOfFight,
   reachesFar,
   speedOf,
-  spellRangeFeet,
   spellRangeBonus,
+  spellRangeFeet,
   spellTargetRange,
   statBlockOf,
+  usesFor,
 } from "./encounter";
 import { carriedPowers } from "./items";
 import { computePlaySheet, spellSlots } from "./play";

@@ -11,10 +11,10 @@ import {
   ABILITIES,
   type Ability,
   type MonsterDef,
+  type Size,
   SKILL_ABILITY,
   SKILLS,
   type Skill,
-  type Size,
   type SpellDef,
 } from "../models/content";
 import type { ShapeSource } from "../models/state";
@@ -228,7 +228,10 @@ export function animalSheet(own: DerivedSheet, form: MonsterDef, play: PlayConte
   const sheet = polymorphSheet(own, form, play);
   const tired = -2 * play.exhaustion;
   const kept = <T>(mine: Record<Ability, T>, its: Record<Ability, T>) =>
-    Object.fromEntries(ABILITIES.map((a) => [a, isMind(a) ? mine[a] : its[a]])) as Record<Ability, T>;
+    Object.fromEntries(ABILITIES.map((a) => [a, isMind(a) ? mine[a] : its[a]])) as Record<
+      Ability,
+      T
+    >;
   const plain = (a: Ability) => own.modifiers[a] + tired;
   return {
     ...sheet,
@@ -299,7 +302,10 @@ export function shapechangeSheet(
 /** The Beast's statistics with the target's own Intelligence, Wisdom and Charisma (Animal Shapes). */
 function withMind(own: MonsterDef, form: MonsterDef): Partial<MonsterDef> {
   const kept = <T>(mine: (a: Ability) => T, its: Record<Ability, T>) =>
-    Object.fromEntries(ABILITIES.map((a) => [a, isMind(a) ? mine(a) : its[a]])) as Record<Ability, T>;
+    Object.fromEntries(ABILITIES.map((a) => [a, isMind(a) ? mine(a) : its[a]])) as Record<
+      Ability,
+      T
+    >;
   return {
     abilities: kept((a) => own.abilities[a], form.abilities),
     saving_throws: kept((a) => abilityModifier(own.abilities[a]), form.saving_throws),

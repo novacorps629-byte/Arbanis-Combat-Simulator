@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { decide } from '../../src/ai/decide.js';
 import { applyOption, createFight, legalOptions, whyNot } from '../../src/rules/fight.js';
+import { beforeWith } from '../../src/rules/highest-options.js';
 import { content, onTurnOf } from '../rules/arena.js';
 import { hero, mage } from '../rules/heroes.js';
 import { at, FAIL, find, ids as idsOf, later, scene, take, tough } from '../rules/spell-scenes.js';
@@ -258,14 +259,9 @@ test('Mind Blank is cast in a fight, and Wish can stand in for more spells', () 
 });
 
 test('a monster without any character beside it can start with a Tsunami too', () => {
-  mage(17, 'tsunami', 'fire-bolt');
-  const ready = new Map(profiles).set('ready', { rules: [{ if: 'before-fight', do: 'tsunami', strength: 'always', on: true }] });
-  const from = { ...content, profiles: ready };
-  const sides = [
-    { name: 'left', members: [{ use: 'mage', at: 'B5', profile: 'ready' }] },
-    { name: 'right', members: [{ use: 'ogre', at: 'K5' }] },
-  ];
-  const { encounter } = createFight({ id: 'test', map: 'open-field-20x12', sides }, from, 1);
-  const wave = encounter.zones.find(({ spell }) => spell === 'tsunami');
-  assert.ok(Number.isFinite(wave.point.x));
+  mage(17, 'fire-bolt');
+  const state = scene(['mage B5'], ['ogre K5'], 'ogre');
+  const spell = content.catalog.spells.tsunami;
+  const [{ area }] = beforeWith(state, at(state, 'ogre'), spell, { type: 'cast', id: 'ogre', spell: 'tsunami' }, 8);
+  assert.ok(Number.isFinite(area.point.x) && area.point.x < 10, JSON.stringify(area));
 });

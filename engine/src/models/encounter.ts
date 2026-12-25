@@ -171,7 +171,9 @@ export const EncounterCombatantSchema = z.object({
       effects: z.array(z.lazy(() => EncounterEffectSchema)),
       marks: z.array(z.lazy(() => SpellMarkSchema)),
       /** The form a spell gave it, with the Temporary Hit Points it had. */
-      shape: z.object({ form: z.string(), source: SPELL_SHAPES, temp_hp: z.int().min(0) }).optional(),
+      shape: z
+        .object({ form: z.string(), source: SPELL_SHAPES, temp_hp: z.int().min(0) })
+        .optional(),
       /** What lasts for hours on a character (Mage Armor). */
       lasting: z
         .array(

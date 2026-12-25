@@ -68,10 +68,12 @@ test('one short request gives a saved setup and a result', async () => {
 });
 
 test('a fight with an unfinished ability names it, and its result is never called accurate', async () => {
+  // The Trolls have nothing unfinished any more. A Wraith's Create Specter waits for P32.
+  await sim('fight', 'four level 5 characters against a Wraith', '--fights', '2');
   const { sentence, lines } = await sim('ask', 'latest', '--about', 'damage');
-  assert.match(sentence, /This isn't accurate yet: .*Loathsome Limbs for the Troll/);
+  assert.match(sentence, /This isn't accurate yet: .*Create Specter for the Wraith/);
   assert.match(sentence, /provisional/);
-  assert.ok(lines.some((line) => /The Troll: Loathsome Limbs, Charge\./.test(line)));
+  assert.ok(lines.some((line) => /The Wraith: Create Specter\./.test(line)));
   const replay = await sim('replay', 'latest');
   assert.match(replay.sentence, /isn't accurate yet.*provisional/);
 });
@@ -278,8 +280,10 @@ test('a feature that is only unfinished for some choices is named for those who 
 
 test('unfinished abilities of creatures come from their stat blocks', () => {
   const missing = (use) => unfinishedIn({ sides: [{ members: [{ use }] }] }, content).missing.map(({ what }) => what);
-  assert.deepEqual(missing('troll'), ['Loathsome Limbs', 'Charge']);
-  assert.deepEqual(missing('wolf'), ['what Bite does besides damage']);
+  assert.deepEqual(missing('troll'), []);
+  assert.deepEqual(missing('wolf'), []);
+  assert.deepEqual(missing('wraith'), ['Create Specter']);
+  assert.deepEqual(missing('doppelganger'), ['Shape-Shift']);
   assert.ok(missing('adult-red-dragon').includes('Legendary Actions'));
   // The stage 1 creatures were built and tested completely.
   const text = readFileSync(join(home, 'test/content/srd-stage-1-creatures.txt'), 'utf8');

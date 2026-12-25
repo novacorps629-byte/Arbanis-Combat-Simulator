@@ -324,7 +324,7 @@ function addEndings(state, me, { add, canPay }) {
       later: (x.harm?.damage ?? []).reduce((sum, { dice, bonus: flat }) => sum + (dice ? averageOf(dice) : 0) + flat, 0),
     };
     if (x.undo && canPay.action && t.side === me.side && !(mine && x.undo.by === 'others') && !(!mine && x.undo.by === 'target')) {
-      const label = `${mine ? 'Get free of' : `Free ${t.name} from`} ${x.label}`;
+      const label = mine ? `Get free of ${x.label}` : `Free ${t.name} from ${x.label}`;
       const { skill, dc } = x.undo;
       const view = viewOf(state, me.id);
       const bonus = skill ? view.skills[skill] ?? view.ability_checks[skill === 'medicine' ? 'wis' : 'str'] : 0;

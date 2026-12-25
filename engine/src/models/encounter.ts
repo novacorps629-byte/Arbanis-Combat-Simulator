@@ -244,8 +244,6 @@ export const EncounterCombatantSchema = z.object({
   ethereal: z.boolean().optional(),
   /** What its reaction still has to do: move somewhere (Whirlwind of Sand), by the ability's name. */
   owed: z.string().optional(),
-  /** The one a Shield Guardian's amulet makes it protect. */
-  guards: z.string().optional(),
   // Our additions, for the martial classes (P21).
   /** Creatures it hit this turn with an Unarmed Strike or a Monk weapon (Stunning Strike). */
   monk_hits: z.array(z.object({ on: z.string(), unarmed: z.boolean() })).optional(),

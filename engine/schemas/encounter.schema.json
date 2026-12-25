@@ -760,9 +760,6 @@
           "owed": {
             "type": "string"
           },
-          "guards": {
-            "type": "string"
-          },
           "monk_hits": {
             "type": "array",
             "items": {

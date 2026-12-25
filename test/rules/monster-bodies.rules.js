@@ -227,7 +227,7 @@ test('whoever is engulfed, whelmed or clung to is free when the monster dies', (
     });
     const { state } = ability.attack
       ? hitting(start, id, ability.name)
-      : taking(start, uses(start, ability.name).find((option) => (option.action.path ? option.label.includes('weak') : (option.target ?? option.action.targets?.[0]) === 'weak'));
+      : taking(start, uses(start, ability.name).find((option) => (option.action.path ? option.label.includes('weak') : (option.target ?? option.action.targets?.[0]) === 'weak')));
     const mine = (now) => now.encounter.effects.filter(({ target, source }) => target === 'weak' && source === id);
     assert.ok(mine(state).length);
     const last = turnOf(state, 'strong', (_, get) => {

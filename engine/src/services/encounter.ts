@@ -1567,7 +1567,7 @@ function run(
       };
     }
     for (const x of e.combatants) {
-      if (x.guards !== t.id || x.monster === null || !hasReaction(x)) continue;
+      if (x.monster === null || !bound(x) || wearerOf(x) !== t.id || !hasReaction(x)) continue;
       const found = monsterDef(ctx, x).reactions.find((a) => a.reacts?.to === "ward_hit");
       if (found?.reacts?.to !== "ward_hit") continue;
       const { ac, within } = found.reacts;
@@ -3164,17 +3164,21 @@ function run(
    * amulet's wearer, half of any damage the wearer takes (round up) is transferred to the guardian".
    * What is left for the wearer has its defenses counted already.
    */
+  const bound = (x: EncounterCombatant) => traitWith(defOf(ctx, x), "bound");
+  /** Who wears the amulet of a Shield Guardian (Bound, and its Protection). */
+  const wearerOf = (x: EncounterCombatant): string | null =>
+    settings.amulet === "nobody"
+      ? null
+      : (e.combatants.find((y) => y.side === x.side && !y.summon && !bound(y))?.id ?? null);
   const sharedWithGuardian = (
     c: EncounterCombatant,
     a: Extract<PlayAction, { type: "damage" }>,
   ): Extract<PlayAction, { type: "damage" }> => {
-    if (settings.amulet === "nobody" || outOfFight(ctx, c)) return a;
-    const bound = (x: EncounterCombatant) => traitWith(defOf(ctx, x), "bound");
+    if (outOfFight(ctx, c)) return a;
     const guardian = e.combatants.find((x) => {
       const trait = bound(x);
       if (!trait || x.side !== c.side || outOfFight(ctx, x)) return false;
-      const wearer = e.combatants.find((y) => y.side === x.side && !y.summon && !bound(y));
-      return wearer?.id === c.id && (feetBetween(x, c) ?? 0) <= trait.bound;
+      return wearerOf(x) === c.id && (feetBetween(x, c) ?? 0) <= trait.bound;
     });
     if (!guardian) return a;
     const { defenses } = encounterCombatant(e, c.id, ctx);

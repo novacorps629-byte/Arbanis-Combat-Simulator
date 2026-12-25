@@ -281,6 +281,8 @@ const levelName = (altitude) => (altitude < 0 ? `, ${-altitude} feet under the g
 /** Someone Dazed "can do only one of the following: move or take an action or a Bonus Action" (page 63). */
 const hasChosen = ({ encounter }, { id, used }) => (used.action || used.bonus_action)
   && (encounter.marks.some(({ kind, on, ends }) => kind === 'dazed' && on === id && !ends?.skip_current)
+    // The Ice Devil's spear (page 300) as well.
+    || encounter.marks.some(({ on, modifier }) => modifier?.move_or_action && on === id)
     // Abjure Foes (page 55) does the same.
     || encounter.effects.some(({ dazes, target }) => dazes && target === id));
 

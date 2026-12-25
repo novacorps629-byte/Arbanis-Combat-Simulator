@@ -1,0 +1,20 @@
+{
+  "id": "restoring-draught",
+  "name": "Restoring Draught",
+  "source": "arbanis",
+  "category": "potion",
+  "rarity": "Potent",
+  "consumable": true,
+  "description": "A witch's brew. As a Bonus Action you drink it, or give it to a creature within 5 feet, which is rid of one of the conditions Blinded, Deafened, Paralyzed and Poisoned.",
+  "brew": [
+    {
+      "level": 1,
+      "removes": [
+        "blinded",
+        "deafened",
+        "paralyzed",
+        "poisoned"
+      ]
+    }
+  ]
+}

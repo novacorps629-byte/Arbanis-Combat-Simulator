@@ -1,0 +1,29 @@
+{
+  "id": "spider-silk-flask",
+  "name": "Spider-Silk Flask",
+  "source": "arbanis",
+  "category": "potion",
+  "rarity": "Potent",
+  "consumable": true,
+  "description": "A witch's brew. As an action you throw it up to 30 feet. Webs fill a 20-foot square, as for the Web spell, without Concentration. The DC is 15, or 17 from witch level 15.",
+  "throws": {
+    "spell": "spider-silk-flask",
+    "dc": 15
+  },
+  "brew": [
+    {
+      "level": 1,
+      "throws": {
+        "spell": "spider-silk-flask",
+        "dc": 15
+      }
+    },
+    {
+      "level": 15,
+      "throws": {
+        "spell": "spider-silk-flask",
+        "dc": 17
+      }
+    }
+  ]
+}

@@ -84,7 +84,7 @@ function teller(events) {
     attack: (e, turn) => {
       const cover = e.cover ? ` with ${COVER[e.cover.degree]}${e.cover.by ? ` from ${e.cover.by}` : ''}` : '';
       const result = e.decoy ? `hits, but only a duplicate (${e.decoy.cause}, rolls ${listing(e.decoy.dice)})`
-        : e.critical ? 'Critical Hit' : e.hit ? 'hits' : e.automaticMiss ? 'natural 1, misses' : 'misses';
+        : e.critical ? 'Critical Hit' : e.hit ? 'hits' : e.automaticMiss ? 'natural 1, misses' : e.thwarted ? `misses because of ${e.thwarted}` : 'misses';
       const who = e.who === turn ? '' : `${name(e.who)}: `;
       return `${who}${e.with} at ${name(e.target)}, ${test(e, [e.with])} against AC ${e.ac}${e.parry ? ` (${e.parry.ac} from ${e.parry.cause})` : ''}${cover}, ${result}`;
     },
@@ -113,7 +113,7 @@ function teller(events) {
       const about = `${name(e.who)} ${ABILITIES[e.ability]} save${e.cause ? ` for ${e.cause}` : ''}`;
       const result = e.success ? 'succeeds' : 'fails';
       if (e.d20 === undefined) return `${about} ${result} automatically (${e.automatic})`;
-      return `${about}, ${test(e, [`${e.ability} save`])} against DC ${e.dc}, ${result}${e.legendaryResistance ? ' with Legendary Resistance' : ''}`;
+      return `${about}, ${test(e, [`${e.ability} save`])} against DC ${e.dc}, ${result}${e.legendaryResistance ? ' with Legendary Resistance' : ''}${e.turned ? ` because of ${e.turned}` : ''}`;
     },
     check: (e) => {
       const what = e.skill ? `${ABILITIES[e.ability]} (${e.skill})` : ABILITIES[e.ability];

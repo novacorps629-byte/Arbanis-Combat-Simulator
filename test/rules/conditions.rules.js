@@ -129,9 +129,10 @@ test('conditions change attack rolls as their entries say', () => {
     far[id] = modeOf(duel(has('zombie', id), 'H3'), 'Light Crossbow', 'zombie')?.mode;
   }
   const those = (modes, mode) => Object.keys(modes).filter((id) => modes[id] === mode).sort();
-  assert.deepEqual(those(near, 'advantage'), ['blinded', 'paralyzed', 'petrified', 'prone', 'restrained', 'stunned', 'unconscious']);
+  // The trance of Feign Death includes Blinded (P35).
+  assert.deepEqual(those(near, 'advantage'), ['blinded', 'feigned-death', 'paralyzed', 'petrified', 'prone', 'restrained', 'stunned', 'unconscious']);
   // Unconscious includes Prone, which cancels it out from afar.
-  assert.deepEqual(those(far, 'advantage'), ['blinded', 'paralyzed', 'petrified', 'restrained', 'stunned']);
+  assert.deepEqual(those(far, 'advantage'), ['blinded', 'feigned-death', 'paralyzed', 'petrified', 'restrained', 'stunned']);
   assert.deepEqual(those(near, 'disadvantage'), ['invisible']);
   assert.deepEqual(those(far, 'disadvantage'), ['invisible', 'prone']);
 });

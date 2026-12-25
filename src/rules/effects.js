@@ -10,7 +10,7 @@ import { around, blockOf, context, goesWith, memberOf, monsterOf, plain, viewOf 
 import { holdsWeapon, readyHands } from './hands.js';
 import { holyEffect, holyPart, isWorthAUse } from './holy.js';
 import { inventoryOf, itemPowers, listedPowers } from './item-options.js';
-import { attackChoices, brewsToThrow, recoverable } from './more-options.js';
+import { GRIPPED, attackChoices, brewsToThrow, doseOf, recoverable } from './more-options.js';
 import { spaceOf } from './movement.js';
 import { formOf } from './shapes.js';
 import { isHighest } from './highest-options.js';
@@ -107,7 +107,7 @@ export function effectOf(state, action) {
   if (action.type === 'feature' && me.character !== null) return featureEffect(state, me, action);
   if (action.type === 'use_item') {
     // A thrown brew does what its spell does, with a DC of its own.
-    const { throws } = around(state).catalog.magic_items[action.item] ?? {};
+    const { throws } = doseOf(state, me, action.item);
     const does = throws && spellEffect(state, me, { spell: throws.spell });
     return does ? { ...does, ...(does.roll === 'save' ? { dc: throws.dc } : {}), level: 0, limited: true } : null;
   }
@@ -205,6 +205,7 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
   // Nor what needs a place that holy.js finds.
   const holy = holyEffect(state, me, spell, { free, above, casting });
   if (!holy) return null;
+  const casts = free && me.character !== null ? sheetOf(state, me.character)?.limited_uses.find(({ key }) => key === free)?.casts : null;
   const cantrip = spell.level === 0 && m.cantrip_scaling ? 1 + [5, 11, 17].filter((at) => view.level >= at).length : 1;
 
   // Potent Cantrip: a cantrip that misses, or is saved against, still does half its damage.
@@ -245,11 +246,11 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
     : 0;
   const works = damage.dice + damage.flat > 0 || heal || temporary || m.pushes || mark || m.conditions.length || m.modifiers?.length || m.zone || m.on_hit.length || m.on_failed_save.length || m.projectiles
     || m.commands || m.weapon_bonus || m.removes || m.grants || m.lasts?.wards || m.carries || holy.removes
-    || m.power_word || m.unique || m.cures || m.rests || m.slays || m.restores_slot || m.makes_slot || (from && m.summon);
+    || m.drags || m.crowns || m.power_word || m.unique || m.cures || m.rests || m.slays || m.restores_slot || m.makes_slot || (from && m.summon);
   if (!works) return null;
   // "Choose a Humanoid that you can see within range."
   const only = /^(?:Choose|You attempt to \w+) (?:a|one) (Humanoid|Beast|Undead|Construct)\b/.exec(spell.description)?.[1];
-  const feet = m.again?.around ?? m.within ?? (Number(/^(\d+)/.exec(spell.range)?.[1]) || (spell.range === 'Touch' || m.attack === 'melee' ? 5 : 0));
+  const feet = m.again?.around ?? m.within ?? (Number(/^(\d+)/.exec(spell.range)?.[1]) || (spell.range === 'Touch' || m.attack === 'melee' ? 5 : 0)) + (m.force?.reach ?? 0);
   // Improved Elemental Fury (page 43) and Eldritch Spear (page 73).
   const farther = (feet >= 10 && engine.reachesFar(view, spell) ? 300 : 0) + engine.spellRangeBonus(context(state), me, spell);
   return {
@@ -265,7 +266,9 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
     ...tricks,
     level,
     ...(above ? { above } : {}),
-    concentration: spell.concentration,
+    concentration: spell.concentration && !casts?.blessed,
+    // Withering takes twice her witch level off her Hit Points (P35).
+    ...(casts?.withers ? { backfires: 2 * witchLevelOf(state, me) } : {}),
     ...(m.again || m.zone?.moves_along || m.quick || (m.force && m.attack && spell.concentration && !m.acts) ? { keeps: m.again?.economy === 'action' ? 'action' : 'free' } : {}),
     sight: /you can see/.test(spell.description),
     ...(heal ? { heal } : {}),
@@ -273,6 +276,9 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
     ...(m.half_on_miss ? { onMiss: splash } : {}),
     ...(m.damage_types?.length ? { choices: [...m.damage_types] } : {}),
     ...(m.pushes ? { pushes: m.pushes } : {}),
+    ...(m.drags ? { drags: m.drags } : {}),
+    ...(m.grips ? { conditions: [GRIPPED] } : {}),
+    ...(m.crowns ? { crowns: true } : {}),
     // Charm Person: "It does so with Advantage if you or your allies are fighting it."
     ...(m.save?.advantage_in_fight ? { wary: true } : {}),
     ...(mark ? { mark } : {}),
@@ -283,6 +289,8 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
     ...uniquePart(m),
     ...(m.levitates ? { conditions: [{ condition: 'aloft' }] } : {}),
     ...(m.carries ? { conditions: [{ condition: 'restrained', until: true }] } : {}),
+    // Feign Death: nobody who still has a turn to take wants to be Incapacitated (P35).
+    ...(m.grants?.condition === 'feigned-death' ? { useless: true } : {}),
     ...(m.grants?.condition === 'invisible' ? { hides: true, ...(m.grants.ends_on_acting ? {} : { unseen: true }) } : {}),
     ...(m.lasts?.wards ? { wards: true } : {}),
     ...(m.modifiers?.length ? { modifiers: m.modifiers } : {}),
@@ -307,6 +315,8 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
     ...(from ? itemPart(state, me, m, above) : {}),
   };
 }
+
+const witchLevelOf = (state, me) => engine.computePlaySheet(state.characters[me.character].build, state.characters[me.character].state, around(state).catalog).classes.find(({ class_id: id }) => id === 'witch')?.level ?? 0;
 
 /** What the spells of levels 6 to 9 do that no other spell does (highest-spells.ts in the engine). */
 function uniquePart(m) {
@@ -739,6 +749,15 @@ function keepsUp(state, c) {
   ];
 }
 
+/** What the tactics need to know about a witch: the DC of her charms, and who her familiar is. */
+function witchPart(state, c) {
+  if (c.character === null) return {};
+  const line = viewOf(state, c.id).spellcasting.find(({ list }) => list === 'witch');
+  if (!line) return {};
+  const pet = state.encounter.combatants.find((x) => x.summon?.by === c.id && x.summon.source.endsWith(':familiar-bond'));
+  return { dc: line.save_dc, ...(pet ? { familiar: pet.id } : {}) };
+}
+
 /** The parts of a creature that only its own side knows. */
 export function ownPart(state, id) {
   const view = viewOf(state, id);
@@ -777,6 +796,8 @@ export function ownPart(state, id) {
     immunities: [...view.defenses.immunities],
     // The witch whose curses it hunts, as Crann does with Ill-Wishing.
     huntsFor: view.attacks.some((line) => line.hunts_cursed) ? c.summon?.by ?? null : null,
+    // A witch's save DC, and her familiar (P35).
+    ...witchPart(state, c),
     // Who its Hunter's Mark or Hex is on, and the damage that adds to each hit.
     quarry: state.encounter.marks.filter(({ kind, by, damage }) => kind === 'quarry' && by === id && damage)
       .map(({ on, damage, item }) => ({ on, damage: average(damage.dice).dice, ...(item ? { attack: view.attacks.find((line) => line.item === item)?.name } : {}) })),

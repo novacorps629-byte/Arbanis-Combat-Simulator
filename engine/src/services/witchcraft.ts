@@ -1,0 +1,673 @@
+/**
+ * The witch's charms, curses and brews that no other feature works like (P35, our addition; the
+ * rules are Allen's, from the build kit). Like `highestSpells`, `witchcraft` gets the encounter's
+ * own tools from `applyEncounterAction`.
+ *
+ * A charm costs its witch a charge and her Reaction, or a use of Marked Fate against a creature she
+ * has marked. Those that change a roll as it is made work at once. Those that answer a hit, a spell
+ * or damage wait until what set them off is over (`owed`).
+ */
+
+import { lookup } from "../content/catalog";
+import type { Ability, Brew, Charm, SpellDef } from "../models/content";
+import { ModifierSchema } from "../models/content";
+import type { EffectEnd, Encounter, EncounterCombatant } from "../models/encounter";
+import type { Message } from "../models/messages";
+import type { GridPoint } from "../rules/areas";
+import {
+  type BeforeReaction,
+  type Combatant,
+  type Decision,
+  type DecisionAbout,
+  decision,
+  type RollToCome,
+  rollSavingThrow,
+  type SaveResult,
+} from "../rules/combatant";
+import { rollDamage } from "../rules/damage";
+import { message } from "../rules/messages";
+import type { FeatureActionLine } from "../rules/sheet";
+import type { EncounterContext } from "./encounter";
+import type { MonsterTools } from "./monster-effects";
+import { computePlaySheet, type PlaySheet } from "./play";
+
+type C = EncounterCombatant;
+
+/** What a saving throw is against, when somebody caused it. */
+export interface SaveSource {
+  readonly by: C;
+  readonly what: "spell" | "curse" | "brew" | "charm" | "effect";
+}
+
+export interface WitchTools extends MonsterTools {
+  sheetOf(c: C): PlaySheet;
+  allied(a: string, b: C): boolean;
+  hasReaction(c: C): boolean;
+  /** Whether `t` is marked by the Marked Fate of `c`. */
+  fatedBy(c: C, t: C): boolean;
+  inTurnOrder(): C[];
+  pick(d: Decision): string | null;
+  /** What the saving throw being made is against. */
+  saving(): SaveSource | null;
+  /** Rolls saves against `source`, or with `null` against nobody's doing. */
+  against<T>(source: SaveSource | null, run: () => T): T;
+  hurt(by: C, t: C, damage: readonly { amount: number; type: string }[], label: string): void;
+  /** The free places within so many feet that it can see, nearest first. */
+  places(c: C, feet: number): GridPoint[];
+  /** The curses of `by` on `t`. */
+  cursesOf(t: C, by: C): readonly { label: string }[];
+  settings: { charms_hurt?: "before" | "after"; corn_dolly?: "turn" | "damage" };
+}
+
+/** One way to use a charm: its Reaction, or a use of Marked Fate instead. */
+type Way = "reaction" | "fate";
+
+const SLEEP_FEET = 20;
+
+const witchLevel = (ctx: EncounterContext, c: C): number => {
+  const ref = c.character === null ? undefined : ctx.characters?.[c.character];
+  if (!ref) return 0;
+  const { classes } = computePlaySheet(ref.build, ref.state, ctx.catalog);
+  return classes.find((x) => x.class_id === "witch")?.level ?? 0;
+};
+/** The witch who made a brew: the highest one on the side of whoever uses it. */
+const brewerFor = (e: Encounter, ctx: EncounterContext, c: C): C | undefined =>
+  e.combatants
+    .filter((x) => x.character !== null && x.side === c.side)
+    .map((x) => ({ x, level: witchLevel(ctx, x) }))
+    .filter(({ level }) => level > 0)
+    .sort((a, b) => b.level - a.level)[0]?.x;
+/**
+ * A brew as its witch made it: strong from level 9, and deep-steeped from 15. Without a witch on
+ * the side of `c`, it is a level 1 witch's.
+ */
+export function brewDose(
+  e: Encounter,
+  ctx: EncounterContext,
+  c: C,
+  brew: readonly Brew[],
+): Brew & { readonly witch: number } {
+  const maker = brewerFor(e, ctx, c);
+  const witch = maker ? witchLevel(ctx, maker) : 1;
+  return { ...(brew.findLast((b) => b.level <= witch) ?? (brew[0] as Brew)), witch };
+}
+
+export function witchcraft(tools: WitchTools) {
+  const { e, ctx, rng, decide, notes } = tools;
+  const byId = (id: string | null | undefined) => e.combatants.find((x) => x.id === id);
+  /** What still has to happen, once what set it off is over. */
+  const owed: (() => void)[] = [];
+  /** Evil-Eye Beads used on the attack roll being made, and Witch Bottles on the save. */
+  let beads: { by: C; attacker: string }[] = [];
+  let bottles: { by: C; from: C }[] = [];
+
+  const familiarOf = (witch: C): C | undefined =>
+    e.combatants.find(
+      (x) => x.summon?.by === witch.id && x.summon.source.endsWith(":familiar-bond"),
+    );
+  const isFamiliar = (witch: C, t: C) => familiarOf(witch) === t;
+  const within = (a: C, b: C, feet: number) => (tools.feetApart(a, b) ?? 0) <= feet;
+  const dcOf = (witch: C): number =>
+    tools.sheetOf(witch).spellcasting.find((x) => x.list === "witch")?.save_dc ?? 10;
+
+  // --- charms ---------------------------------------------------------------------------------
+
+  /** Who can use this charm now, and how: against `at`, whose mark can stand for the Reaction. */
+  const holders = (charm: Charm, at: C | null): { x: C; f: FeatureActionLine; ways: Way[] }[] => {
+    if (e.round === 0) return [];
+    return tools.inTurnOrder().flatMap((x) => {
+      if (x.character === null || tools.outOfFight(x)) return [];
+      if (tools.conditionsOf(x).has("incapacitated")) return [];
+      const sheet = tools.sheetOf(x);
+      const f = sheet.actions.find((a) => a.charm === charm);
+      const left = (key: string | null) => {
+        const use = sheet.play.uses.find((u) => u.key === key);
+        return use ? use.max - use.spent : 0;
+      };
+      if (!f || left(f.uses) < f.cost) return [];
+      const ways: Way[] = [];
+      if (tools.hasReaction(x)) ways.push("reaction");
+      if (at && f.fate && tools.fatedBy(x, at) && left(f.fate) > 0) ways.push("fate");
+      return ways.length ? [{ x, f, ways }] : [];
+    });
+  };
+  const pay = (x: C, f: FeatureActionLine, way: Way): void => {
+    if (way === "reaction") x.used.reaction = true;
+    else tools.play(x, { type: "use", key: f.fate as string });
+    tools.play(x, { type: "use_feature", key: f.key });
+    rng.note?.({ kind: "because", by: x.id, dice: [], why: f.name });
+    notes.push(message(way === "fate" ? "charm.used_free" : "charm.used", told(x, f)));
+  };
+  const told = (x: C, f: FeatureActionLine) => ({ name: x.name, charm: f.name });
+  /**
+   * Asks a witch whether she uses a charm, and if there is a choice, what for. The options' ids are
+   * `way:choice`. Returns the choice, with the charm paid for.
+   */
+  const ask = (
+    { x, f, ways }: { x: C; f: FeatureActionLine; ways: Way[] },
+    about: Omit<DecisionAbout, "feature">,
+    wise: boolean,
+    choices: readonly { id: string; label: string }[] = [{ id: "", label: "" }],
+  ): string | null => {
+    const options = ways.flatMap((way) =>
+      choices.map(({ id, label }) => ({
+        id: id ? `${way}:${id}` : way,
+        label: [label, way === "fate" ? "Marked Fate" : "Reaction"].filter(Boolean).join(", "),
+      })),
+    );
+    const question = message("decision.charm", told(x, f));
+    const more = { options, about: { ...about, feature: f.name } };
+    const picked = tools.pick(decision("charm", tools.view(x.id), question, wise, more));
+    if (picked === null) return null;
+    const [way, choice = ""] = picked.split(":") as [Way, string?];
+    pay(x, f, way);
+    return choice;
+  };
+  /** A save against a charm, not a magical effect (D85), and what comes of it. */
+  const charmSave = (
+    x: C,
+    t: C,
+    ability: Ability,
+    label: string,
+    against: readonly string[] = [],
+  ): SaveResult => {
+    const save = tools.against({ by: x, what: "charm" }, () =>
+      rollSavingThrow(tools.guarded(x, t), ability, dcOf(x), { rng, decide, against, why: label }),
+    );
+    tools.spendLegendaryResistance(t, save);
+    notes.push(message("charm.save", { name: t.name, label, save: tools.saveText(save) }));
+    return save;
+  };
+  const damage = (x: C, t: C, dice: string, type: string, label: string): void => {
+    if (tools.outOfFight(t)) return;
+    rng.note?.({ kind: "because", by: t.id, dice: [], why: label });
+    const rolled = rollDamage([{ dice, bonus: 0, type }], { rng });
+    tools.hurt(
+      x,
+      t,
+      rolled.parts.map((p) => ({ amount: p.total, type: p.type })),
+      label,
+    );
+  };
+  /** A condition on `t` from a charm, unless it can't have it. */
+  const give = (
+    x: C,
+    t: C,
+    condition: string,
+    label: string,
+    ends: EffectEnd,
+    more: Partial<Parameters<WitchTools["addEffects"]>[2]> = {},
+  ): void => {
+    if (tools.outOfFight(t) || tools.guarded(x, t).condition_immunities.includes(condition)) return;
+    tools.applyTo(t, [{ type: "add_condition", condition }]);
+    tools.addEffects(t, [condition], { source: x.id, label, concentration: false, ends, ...more });
+  };
+  /** Until the start or the end of `c`'s next turn. */
+  const next = (at: "start" | "end", c: C): EffectEnd => ({
+    at,
+    of: c.id,
+    count: 1,
+    skip_current: at === "end" && tools.current()?.id === c.id,
+  });
+
+  // --- curses ---------------------------------------------------------------------------------
+
+  /** Whether `t` got rid of this curse, and can't have it again before a rest. */
+  const resisted = (t: C, label: string) =>
+    e.marks.some((m) => m.kind === "curse_resisted" && m.on === t.id && m.label === label);
+  /** The ongoing curses that a witch can lay on `t` with a Blackthorn. */
+  const layable = (x: C, t: C): { id: string; label: string; conditions: readonly string[] }[] => {
+    if (tools.cursesOf(t, x).length) return [];
+    const known = tools
+      .sheetOf(x)
+      .actions.filter((a) => a.save?.curse && a.save.rounds)
+      .map((a) => ({ id: a.save?.conditions[0] ?? "", label: a.name, conditions: a.save?.conditions ?? [] }))
+      .sort((a, b) => Number(b.id === "evil-eye") - Number(a.id === "evil-eye"));
+    const eye = { id: "evil-eye", label: "Evil Eye", conditions: ["evil-eye"] };
+    return (known.length ? known : [eye]).filter((a) => !resisted(t, a.label));
+  };
+
+  // --- what sets a charm off ------------------------------------------------------------------
+
+  /** An attack was made against `target`: the charms that answer it once it is over. */
+  const attacked = (
+    attacker: Combatant,
+    target: Combatant,
+    how: { hit: boolean; melee: boolean },
+  ): void => {
+    const by = byId(attacker.id);
+    const t = byId(target.id);
+    if (!by || !t || e.round === 0) return;
+    for (const { by: x, attacker: who } of beads) {
+      // Evil-Eye Bead: "if the attack misses, the attacker takes 1d6 psychic damage".
+      if (who === by.id && !how.hit) owed.push(() => damage(x, by, "1d6", "psychic", "Evil-Eye Bead"));
+    }
+    beads = [];
+    const about = { moment: "attack_hits", by: by.id, target: t.id } as const;
+    if (how.hit) {
+      if (how.melee) owed.push(() => blackthorn(by, t, about));
+      owed.push(() => poppet(by, t, about));
+    }
+    owed.push(() => handOfGlory(by, { ...about, moment: "attack_rolled" }));
+  };
+  /**
+   * Blackthorn: "when a creature hits her or her familiar with a melee attack, it takes 2d8 piercing
+   * damage and must make a Charisma saving throw or fall under one of her ongoing curses".
+   */
+  const blackthorn = (by: C, t: C, about: Omit<DecisionAbout, "feature">): void => {
+    for (const h of holders("blackthorn", by)) {
+      const { x, f } = h;
+      if ((x !== t && !isFamiliar(x, t)) || tools.outOfFight(by) || tools.allied(x.id, by)) continue;
+      const curses = layable(x, by);
+      const picked = ask(h, about, true, curses.length ? curses : undefined);
+      if (picked === null) continue;
+      damage(x, by, "2d8", "piercing", f.name);
+      const curse = curses.find((a) => a.id === picked);
+      if (!curse || tools.outOfFight(by)) continue;
+      const dc = dcOf(x);
+      const save = charmSave(x, by, "cha", f.name, curse.conditions);
+      if (save.success) continue;
+      for (const condition of curse.conditions) {
+        const ends = { at: "start" as const, of: x.id, count: 10, skip_current: false };
+        const repeat_save = { ability: "cha" as const, dc, too_soon: true };
+        give(x, by, condition, curse.label, ends, { repeat_save });
+      }
+    }
+  };
+  /**
+   * Poppet: "when a creature under one of her curses hits her or an ally with an attack, it takes 4d8
+   * psychic damage and must make a Wisdom saving throw or be Paralyzed until the end of its next
+   * turn".
+   */
+  const poppet = (by: C, t: C, about: Omit<DecisionAbout, "feature">): void => {
+    for (const h of holders("poppet", by)) {
+      const { x, f } = h;
+      if (x !== t && !tools.allied(x.id, t)) continue;
+      if (tools.outOfFight(by) || !tools.cursesOf(by, x).length || x === by) continue;
+      if (ask(h, about, !tools.allied(x.id, by)) === null) continue;
+      damage(x, by, "4d8", "psychic", f.name);
+      if (tools.outOfFight(by)) continue;
+      const save = charmSave(x, by, "wis", f.name, ["paralyzed"]);
+      if (!save.success) give(x, by, "paralyzed", f.name, next("end", by));
+    }
+  };
+  /**
+   * Hand of Glory: "when an enemy within 30 ft casts a spell or makes an attack, each enemy within 20
+   * ft of her must make a Wisdom saving throw or fall asleep (Unconscious) for 2 rounds, waking if
+   * damaged or if another creature uses an action to wake it".
+   */
+  const handOfGlory = (by: C, about: Omit<DecisionAbout, "feature">): void => {
+    for (const h of holders("hand_of_glory", by)) {
+      const { x, f } = h;
+      if (x === by || tools.allied(x.id, by) || !within(x, by, 30)) continue;
+      const near = e.combatants.filter(
+        (t) =>
+          t !== x && !tools.allied(x.id, t) && !tools.outOfFight(t) && within(x, t, SLEEP_FEET) && !t.away,
+      );
+      const awake = near.filter((t) => !tools.conditionsOf(t).has("unconscious"));
+      if (!awake.length) continue;
+      if (ask(h, about, awake.length > 1) === null) continue;
+      for (const t of near) {
+        const view = tools.guarded(x, t);
+        // Creatures that don't sleep succeed on the save, as against Sleep Dust (D21).
+        if (view.rules.includes("sleepless") || view.condition_immunities.includes("exhaustion")) {
+          notes.push(message("charm.sleepless", { name: t.name, label: f.name }));
+          continue;
+        }
+        if (charmSave(x, t, "wis", f.name, ["unconscious"]).success) continue;
+        const ends = { at: "start" as const, of: x.id, count: 2, skip_current: false };
+        give(x, t, "unconscious", f.name, ends, { ends_on: ["damage"], wakes: true });
+      }
+    }
+  };
+  /**
+   * Evil-Eye Bead: "when a creature attacks her or her familiar, the attack roll has Disadvantage".
+   * Witch Bottle: "when she makes a saving throw against an enemy's spell or effect, she has
+   * Advantage on the save".
+   */
+  const before = (roll: RollToCome): BeforeReaction[] => {
+    const roller = byId(roll.roller.id);
+    if (!roller) return [];
+    if (roll.kind === "attack") {
+      const at = byId(roll.at?.id);
+      if (!at) return [];
+      return holders("evil_eye_bead", roller)
+        .filter(({ x }) => (x === at || isFamiliar(x, at)) && !tools.allied(x.id, roller))
+        .flatMap((h) =>
+          entries(h, "disadvantage", () => beads.push({ by: h.x, attacker: roller.id })),
+        );
+    }
+    const from = roll.kind === "save" ? tools.saving()?.by : undefined;
+    if (!from || from === roller || tools.allied(roller.id, from)) return [];
+    return holders("witch_bottle", from)
+      .filter(({ x }) => x === roller)
+      .flatMap((h) => entries(h, "advantage", () => bottles.push({ by: h.x, from })));
+  };
+  /** The two ways to use a charm before a roll; once one is taken, the other isn't asked about. */
+  const entries = (
+    { x, f, ways }: { x: C; f: FeatureActionLine; ways: Way[] },
+    mode: "advantage" | "disadvantage",
+    then: () => void,
+  ): BeforeReaction[] => {
+    let done = false;
+    return ways.map((way) => ({
+      by: tools.view(x.id),
+      name: way === "fate" ? `${f.name} (no Reaction)` : f.name,
+      mode,
+      sign: 0 as const,
+      die: null,
+      bonus: 0,
+      d20: null,
+      gone: () => done || (way === "reaction" && !tools.hasReaction(x)),
+      used: () => {
+        done = true;
+        pay(x, f, way);
+        then();
+      },
+    }));
+  };
+  /**
+   * Puppet Thread: "when an enemy within 60 ft makes an attack roll against her or an ally, the
+   * attack misses, and the attacker must make a Wisdom saving throw or take 3d10 psychic damage".
+   * It is asked once the roll is known to hit, as for the Hagstone (D19).
+   */
+  const thwarts = (attacker: Combatant, target: Combatant, total: number): boolean => {
+    const by = byId(attacker.id);
+    const t = byId(target.id);
+    if (!by || !t) return false;
+    for (const h of holders("puppet_thread", by)) {
+      const { x, f } = h;
+      if (x === by || tools.allied(x.id, by) || !within(x, by, 60)) continue;
+      if (x !== t && !tools.allied(x.id, t)) continue;
+      const about = { moment: "attack_hits", by: by.id, target: t.id, total } as const;
+      if (ask(h, about, true) === null) continue;
+      owed.push(() => {
+        if (tools.outOfFight(by)) return;
+        if (!charmSave(x, by, "wis", f.name).success) damage(x, by, "3d10", "psychic", f.name);
+      });
+      return true;
+    }
+    return false;
+  };
+  /**
+   * Death Knock: "once per round, the first attack that hits the creature while it is Bloodied is a
+   * Critical Hit".
+   */
+  const dooms = (_: Combatant, target: Combatant): boolean => {
+    const t = byId(target.id);
+    if (!t || !target.bloodied || target.hp <= 0 || t.knocked === e.round) return false;
+    if (![...tools.conditionsOf(t)].some((id) => lookup(ctx.catalog.conditions, id)?.dooms))
+      return false;
+    t.knocked = e.round;
+    notes.push(message("curse.dooms", { name: t.name }));
+    return true;
+  };
+  /**
+   * Witch's Ladder: "when an enemy succeeds on a saving throw against one of her spells, curses, or
+   * brews, she can force it to reroll or treat the save as a failed save instead". "The Ladder can't
+   * undo a success from Legendary Resistance, and the creature can use Legendary Resistance after
+   * the Ladder makes it fail."
+   */
+  const undoes = (roller: Combatant, total: number): "fail" | "reroll" | null => {
+    const t = byId(roller.id);
+    const source = tools.saving();
+    if (!t || !source || !["spell", "curse", "brew"].includes(source.what)) return null;
+    const mine = source.what === "brew" ? brewerFor(e, ctx, source.by) : source.by;
+    if (!mine || mine === t || tools.allied(mine.id, t)) return null;
+    for (const h of holders("witchs_ladder", t)) {
+      if (h.x !== mine) continue;
+      const about = { moment: "save_succeeds", by: t.id, target: null, total } as const;
+      const choices = [
+        { id: "fail", label: "The save fails" },
+        { id: "reroll", label: "It rolls again" },
+      ];
+      const picked = ask(h, about, true, choices);
+      if (picked === "fail" || picked === "reroll") return picked;
+    }
+    return null;
+  };
+  /**
+   * Wishbone: "when she or an ally she can see within 60 ft fails a saving throw, it succeeds
+   * instead".
+   */
+  const rescues = (roller: Combatant, total: number): boolean => {
+    const t = byId(roller.id);
+    if (!t) return false;
+    const from = tools.saving()?.by ?? null;
+    for (const h of holders("wishbone", from && from !== t ? from : null)) {
+      const { x } = h;
+      if (x !== t && (!tools.allied(x.id, t) || !within(x, t, 60) || !tools.canSee(x, t))) continue;
+      const about = { moment: "save_fails", by: t.id, target: t.id, total } as const;
+      if (ask(h, about, true) !== null) return true;
+    }
+    return false;
+  };
+  /** Witch Bottle: "if she succeeds, the source takes 2d8 psychic damage". */
+  const saved = (roller: Combatant, success: boolean): void => {
+    for (const { by, from } of bottles.filter((b) => b.by.id === roller.id)) {
+      if (success) owed.push(() => damage(by, from, "2d8", "psychic", "Witch Bottle"));
+    }
+    bottles = bottles.filter((b) => b.by.id !== roller.id);
+  };
+
+  // --- damage ---------------------------------------------------------------------------------
+
+  /**
+   * Straw Double: "when she would take damage, a straw figure takes it for her. She takes none of
+   * that damage, teleports up to 60 ft to an unoccupied space she can see, and is Invisible until the
+   * start of her next turn." Whether it took the damage.
+   */
+  const strawDouble = (t: C, amount: number, by: C | null): boolean => {
+    if (amount <= 0) return false;
+    const h = holders("straw_double", by && by !== t ? by : null).find(({ x }) => x === t);
+    if (!h) return false;
+    const { hp, temp_hp, max_hp } = tools.view(t.id);
+    const about = { moment: "damage", by: by?.id ?? null, target: t.id, total: amount } as const;
+    if (ask(h, about, amount >= hp + temp_hp || amount * 3 >= max_hp) === null) return false;
+    const free = tools.places(t, 60);
+    if (free.length) {
+      // Without anyone to ask: as far from the enemies as it gets.
+      const foes = e.combatants.filter((y) => !tools.allied(t.id, y) && y !== t && !tools.outOfFight(y));
+      const room = ({ x, y }: GridPoint) =>
+        Math.min(
+          99,
+          ...foes.flatMap(({ position: p }) => (p ? [Math.max(Math.abs(p.x - x), Math.abs(p.y - y))] : [])),
+        );
+      const sorted = [...free].sort((a, b) => room(b) - room(a));
+      const options = sorted.map(({ x, y }) => ({ id: `${x},${y}`, label: `${x},${y}` }));
+      const question = message("decision.straw_double", { name: t.name });
+      const picked = tools.pick(decision("returns", tools.view(t.id), question, true, { options }));
+      const to = free.find(({ x, y }) => `${x},${y}` === picked) ?? sorted[0];
+      if (to) tools.putAt(t, { ...to, altitude: t.altitude });
+    }
+    give(t, t, "invisible", h.f.name, next("start", t));
+    return true;
+  };
+  /**
+   * Corn Dolly: "when she or an ally she can see within 60 ft takes damage while at or below half hit
+   * points, the target drops to no lower than 1 hit point if that damage would reduce it to 0 hit
+   * points before the start of her next turn, and the dolly is consumed". Returns what ends it
+   * after this damage, when the setting says that it is only for that.
+   */
+  const cornDolly = (t: C, amount: number, by: C | null): (() => void) | null => {
+    const { hp, temp_hp, max_hp, bloodied } = tools.view(t.id);
+    const low = tools.settings.charms_hurt === "after" ? hp + temp_hp - amount <= max_hp / 2 : bloodied;
+    if (amount <= 0 || hp <= 0 || !low) return null;
+    if (e.marks.some((m) => m.on === t.id && m.modifier?.wards)) return null;
+    for (const h of holders("corn_dolly", by && by !== t ? by : null)) {
+      const { x, f } = h;
+      if (x !== t && (!tools.allied(x.id, t) || !within(x, t, 60) || !tools.canSee(x, t))) continue;
+      const about = { moment: "damage", by: by?.id ?? null, target: t.id, total: amount } as const;
+      if (ask(h, about, amount >= hp + temp_hp) === null) continue;
+      const modifier = ModifierSchema.parse({ wards: true, keeps_warding: true });
+      tools.addModifiers(t, x.id, f.name, [{ modifier, ends: next("start", x) }], false);
+      if (tools.settings.corn_dolly !== "damage") return null;
+      return () => {
+        e.marks = e.marks.filter((m) => !(m.on === t.id && m.by === x.id && m.label === f.name));
+      };
+    }
+    return null;
+  };
+  /**
+   * Rekindling: "when she or her familiar takes damage while below one-quarter of its hit point
+   * maximum, she regains all her hit points, and her familiar within 100 ft also regains all its hit
+   * points". Told of the damage as it is taken, and asked about once it is over.
+   */
+  const rekindling = (t: C, had: number, by: C | null): void => {
+    const { hp, max_hp } = tools.view(t.id);
+    const low = (tools.settings.charms_hurt === "after" ? hp : had) < max_hp / 4;
+    if (!low || e.round === 0) return;
+    owed.push(() => {
+      for (const h of holders("rekindling", by && by !== t ? by : null)) {
+        const { x } = h;
+        if (x !== t && !isFamiliar(x, t)) continue;
+        const own = tools.view(x.id);
+        const about = { moment: "damage", by: by?.id ?? null, target: t.id } as const;
+        if (ask(h, about, own.hp < own.max_hp / 2) === null) continue;
+        const pet = familiarOf(x);
+        for (const y of [x, ...(pet && !tools.outOfFight(pet) && within(x, pet, 100) ? [pet] : [])]) {
+          const view = tools.view(y.id);
+          const amount = view.max_hp - view.hp;
+          if (amount <= 0) continue;
+          tools.mends(y, amount);
+          notes.push(message("feature.heals", { name: y.name, amount }));
+        }
+      }
+    });
+  };
+  /**
+   * Witch's Brand: "the first time on each turn the creature takes damage from anyone, it takes extra
+   * necrotic damage equal to her proficiency bonus".
+   */
+  const brand = (t: C): { amount: number; type: string } | null => {
+    const now = `${e.round}:${e.turn}`;
+    if (t.branded_on === now) return null;
+    const by = e.effects.find(
+      (x) => x.target === t.id && lookup(ctx.catalog.conditions, x.condition)?.branded,
+    );
+    const witch = byId(by?.source);
+    if (!witch) return null;
+    t.branded_on = now;
+    const amount =
+      witch.character === null ? 2 : tools.sheetOf(witch).proficiency_bonus;
+    notes.push(message("curse.brands", { name: t.name, amount }));
+    return { amount, type: "necrotic" };
+  };
+
+  // --- spells and Legendary Actions -----------------------------------------------------------
+
+  /**
+   * Broken Mirror: "when an enemy within 60 ft casts a spell of 7th level or lower that targets only
+   * her or only one ally she can see, the spell doesn't affect that target. It affects the caster
+   * instead, using the caster's own save DC and attack bonus."
+   */
+  const mirrored = (c: C, spell: SpellDef, targets: readonly C[], level: number): boolean => {
+    const t = targets[0];
+    if (!t || t === c || level > 7 || targets.some((x) => x !== t)) return false;
+    for (const h of holders("broken_mirror", c)) {
+      const { x } = h;
+      if (x === c || tools.allied(x.id, c) || !within(x, c, 60)) continue;
+      if (x !== t && (!tools.allied(x.id, t) || !tools.canSee(x, t))) continue;
+      const about = { moment: "spell_cast", by: c.id, target: t.id } as const;
+      if (ask(h, about, true) === null) continue;
+      notes.push(message("charm.mirrored", { name: c.name, spell: spell.name }));
+      return true;
+    }
+    return false;
+  };
+  /** An enemy cast a spell: the Hand of Glory. */
+  const cast = (c: C): void => {
+    if (e.round === 0) return;
+    owed.push(() => handOfGlory(c, { moment: "spell_cast", by: c.id, target: null }));
+  };
+  /**
+   * Coffin Nail: "when an enemy she can see within 60 ft takes a Legendary Action, that action has no
+   * effect. The enemy makes a Charisma save, and on a failure it can't take Legendary Actions or
+   * reactions until the end of its next turn." Whether it has no effect.
+   */
+  const coffinNail = (c: C): boolean => {
+    for (const h of holders("coffin_nail", c)) {
+      const { x, f } = h;
+      if (x === c || tools.allied(x.id, c) || !within(x, c, 60) || !tools.canSee(x, c)) continue;
+      if (ask(h, { moment: "legendary_action", by: c.id, target: null }, true) === null) continue;
+      if (!charmSave(x, c, "cha", f.name).success) {
+        const modifier = ModifierSchema.parse({ no_reactions: true, no_legendary: true });
+        tools.addModifiers(c, x.id, f.name, [{ modifier, ends: next("end", c) }], false);
+      }
+      return true;
+    }
+    return false;
+  };
+  /**
+   * Iron Nail: "when a fey, fiend, or undead moves into her reach (5 ft), it takes 3d8 piercing damage
+   * and its speed becomes 0 until the start of its next turn". Used as a feature, like the Knotted
+   * Cord, so it is paid for already.
+   */
+  const ironNail = (x: C, t: C, label: string): void => {
+    damage(x, t, "3d8", "piercing", label);
+    give(x, t, "knotted", label, next("start", t));
+  };
+
+  // --- the familiar ---------------------------------------------------------------------------
+
+  /**
+   * One Shadow: "While it is within 1 mile of her, she can measure a curse's range from the familiar,
+   * and either of them can be the one who sees the target." The familiar, when it can stand in.
+   */
+  const shadowOf = (x: C): C | null => {
+    if (x.character === null || !tools.sheetOf(x).rules.includes("one_shadow")) return null;
+    const pet = familiarOf(x);
+    return pet && !tools.outOfFight(pet) && !pet.away ? pet : null;
+  };
+  /**
+   * "Once per long rest she can call it back as a bonus action, even in combat; it appears within 5 ft
+   * of her with full hit points." Returns `null`, or why it can't come.
+   */
+  const recall = (x: C): Message | null => {
+    const pet = familiarOf(x);
+    if (!pet) return message("refusal.no_familiar", { name: x.name });
+    const at = x.position && tools.places({ ...pet, position: x.position, altitude: x.altitude }, 5)[0];
+    if (x.position && !at) return message("refusal.no_room", { name: pet.name });
+    pet.defeated = false;
+    delete pet.died;
+    pet.conditions = [];
+    e.effects = e.effects.filter((f) => f.target !== pet.id);
+    delete pet.away;
+    pet.hp = tools.view(pet.id).max_hp;
+    if (at) {
+      pet.altitude = 0;
+      tools.putAt(pet, { ...at, altitude: 0 });
+    }
+    notes.push(message("familiar.recalled", { name: x.name, familiar: pet.name }));
+    return null;
+  };
+
+  return {
+    before,
+    thwarts,
+    dooms,
+    attacked,
+    undoes,
+    rescues,
+    saved,
+    strawDouble,
+    cornDolly,
+    rekindling,
+    brand,
+    mirrored,
+    cast,
+    coffinNail,
+    ironNail,
+    shadowOf,
+    recall,
+    /** Does what is owed, and what that brings about in its turn. */
+    settle: (): boolean => {
+      let any = false;
+      for (let next = owed.shift(); next; next = owed.shift()) {
+        next();
+        any = true;
+      }
+      return any;
+    },
+  };
+}

@@ -1,0 +1,62 @@
+{
+  "id": "warding-tonic",
+  "name": "Warding Tonic",
+  "source": "arbanis",
+  "category": "potion",
+  "rarity": "Potent",
+  "consumable": true,
+  "description": "A witch's brew. As a Bonus Action you drink it, or give it to a creature within 5 feet, which has Resistance to the damage type it was brewed for for 1 minute (10 minutes from witch level 15).",
+  "variants": [
+    {
+      "id": "acid",
+      "name": "Acid"
+    },
+    {
+      "id": "cold",
+      "name": "Cold"
+    },
+    {
+      "id": "fire",
+      "name": "Fire"
+    },
+    {
+      "id": "lightning",
+      "name": "Lightning"
+    },
+    {
+      "id": "necrotic",
+      "name": "Necrotic"
+    },
+    {
+      "id": "poison",
+      "name": "Poison"
+    },
+    {
+      "id": "thunder",
+      "name": "Thunder"
+    }
+  ],
+  "brew": [
+    {
+      "level": 1,
+      "modifiers": [
+        {
+          "resists": [
+            "$variant"
+          ]
+        }
+      ]
+    },
+    {
+      "level": 15,
+      "modifiers": [
+        {
+          "resists": [
+            "$variant"
+          ]
+        }
+      ],
+      "rounds": 100
+    }
+  ]
+}

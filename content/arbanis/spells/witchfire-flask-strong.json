@@ -1,0 +1,29 @@
+{
+  "id": "witchfire-flask-strong",
+  "name": "Witchfire Flask",
+  "source": "arbanis",
+  "level": 1,
+  "school": "transmutation",
+  "lists": [],
+  "casting_time": "Action",
+  "brew": true,
+  "range": "30 feet",
+  "components": "M",
+  "duration": "Instantaneous",
+  "description": "What a thrown brew does. Each creature in a 10-foot-radius Sphere makes a Dexterity saving throw or takes 4d6 Fire damage. Nobody casts this as a spell.",
+  "mechanics": {
+    "save": {
+      "ability": "dex"
+    },
+    "damage": [
+      {
+        "dice": "4d6",
+        "type": "fire"
+      }
+    ],
+    "area": {
+      "shape": "sphere",
+      "size": 10
+    }
+  }
+}

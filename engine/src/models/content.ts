@@ -1928,6 +1928,8 @@ export const SpellMechanicsSchema = z
          * own map has no sight, so only a caller's `grid` can act on it.
          */
         obscures: z.enum(["light", "heavy", "darkness"]).optional(),
+        /** Dim Light fills it (Moonbeam; our addition), for a caller's `grid` too. */
+        light: z.enum(["dim"]).optional(),
         /** Other creatures' Speed is halved in it (Spirit Guardians). */
         speed_halved: z.boolean().default(false),
         /** Its caster can take a Magic action to move it this many feet (Moonbeam; our addition). */

@@ -844,6 +844,12 @@
   {
     "target": "spells/moonbeam",
     "op": "set",
+    "path": "mechanics.zone.light",
+    "value": "dim"
+  },
+  {
+    "target": "spells/moonbeam",
+    "op": "set",
     "path": "mechanics.area.height",
     "value": 40
   },

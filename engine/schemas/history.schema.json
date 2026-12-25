@@ -2928,6 +2928,15 @@
                           "darkness"
                         ]
                       },
+                      "light": {
+                        "type": "string",
+                        "enum": [
+                          "dim"
+                        ]
+                      },
+                      "fresh": {
+                        "type": "boolean"
+                      },
                       "difficult": {
                         "default": false,
                         "type": "boolean"

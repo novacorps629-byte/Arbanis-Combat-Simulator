@@ -137,6 +137,10 @@ export interface Combatant {
    * left; `null` without it.
    */
   readonly indomitable?: number | null;
+  /** The bonus of a reroll with Fanatical Focus, while it can (Path of the Zealot; our addition). */
+  readonly fanatical_focus?: number | null;
+  /** The Superiority Die it can add to a failed check with one of these skills (our addition). */
+  readonly maneuver_checks?: { readonly die: number; readonly skills: readonly string[] } | null;
   /** Dice on its rolls for a while (Bless, Bane). */
   readonly roll_dice?: readonly RollDie[];
   /** Advantage or Disadvantage on its rolls, or on attacks against it, for a while. */
@@ -230,7 +234,9 @@ export interface Decision {
     | "chain_resistance"
     // Our additions, for monsters (P31): a hit's other effect, and a stat block's own reactions.
     | "instead"
-    | "monster_reaction";
+    | "monster_reaction"
+    /** A feature of a subclass outside the SRD, named in `about` (P50 to P53). */
+    | "feature_choice";
   /** Who decides. */
   readonly combatant: Combatant;
   /** The question for the table, with the roll: "Brakka: Dexterity saving throw 7 vs 15…". */
@@ -361,7 +367,11 @@ export interface ParryReaction {
   readonly bonus: number;
   /** The AC stays for later attacks (Shield). */
   readonly lasts?: boolean;
-  /** Pays for it. `false`: it came to nothing (a Shield that is countered). */
+  /** The bonus is a die that `used` rolls, about this much (Combat Inspiration; our addition). */
+  readonly likely?: number;
+  /**
+   * Pays for it. `false`: it came to nothing (a Shield that is countered). A number is the bonus.
+   */
   readonly used: () => unknown;
 }
 
@@ -736,10 +746,11 @@ export function parryHit(
     target: target.id ?? null,
     feature: parry.name,
   } as const;
-  const wise = total < target.armor_class + parry.bonus;
+  const wise = total < target.armor_class + (parry.likely ?? parry.bonus);
   if (!decide(decision("parry", target, question, wise, { about }))) return null;
-  if (parry.used() === false) return null;
-  return { feature: parry.name, bonus: parry.bonus };
+  const paid = parry.used();
+  if (paid === false) return null;
+  return { feature: parry.name, bonus: typeof paid === "number" ? paid : parry.bonus };
 }
 
 /** A legendary action: an attack it makes, an action it uses, a saving throw effect, or text. */
@@ -1139,8 +1150,12 @@ export interface AttackOptions {
   forgo_advantage?: boolean;
   /** A flat bonus to the attack roll (Sundering Blow: +5). */
   bonus?: number;
-  /** The target's reaction to being hit by it (Parry). */
-  parry?: ParryReaction | null;
+  /** The target's reaction to being hit by it (Parry): the first of several it agrees to. */
+  parry?: ParryReaction | readonly ParryReaction[] | null;
+  /** What it adds to a roll that misses (Precision Attack; our addition). */
+  boost?: (total: number, ac: number) => number;
+  /** More damage, chosen once it is known to hit (maneuvers, Dreadful Strike; our addition). */
+  on_hit?: (total: number, critical: boolean) => readonly DamagePart[];
   /** Asked once the attack is known to hit: a duplicate takes the hit instead (Mirror Image). */
   decoy?: () => boolean;
   /**
@@ -1459,6 +1474,8 @@ export function makeAttack(
           rng,
         );
   if (peerless) total += peerless.rolled;
+  if (options.boost && !criticalRoll && !critical_miss && total < target.armor_class)
+    total += options.boost(total, target.armor_class);
   if (!criticalRoll && !critical_miss) {
     total += othersReact(
       { kind: "attack", roller: attacker, total, target: target.armor_class, at: target },
@@ -1501,9 +1518,10 @@ export function makeAttack(
   }
   const decoy = hit && options.decoy?.() === true;
   const canParry = hit && !decoy && !criticalRoll && !instead;
-  const parry = canParry
-    ? parryHit(attacker, target, { d20: roll.d20, total }, what, options.parry, decide)
-    : null;
+  let parry: ReturnType<typeof parryHit> = null;
+  for (const way of canParry ? [options.parry ?? []].flat() : []) {
+    parry ??= parryHit(attacker, target, { d20: roll.d20, total }, what, way, decide);
+  }
   if (parry) {
     target = { ...target, armor_class: target.armor_class + parry.bonus };
     hit = lands();
@@ -1550,7 +1568,9 @@ export function makeAttack(
     // Pact of the Blade (SRD p. 74): weapon deals Necrotic, Psychic, or Radiant instead of normal type.
     // Investment of the Chain Master (SRD p. 73): familiar B/P/S deals Necrotic or Radiant instead.
     base_parts = base_parts.map((p) =>
-      line.pact_weapon || PHYSICAL.includes(p.type) ? { ...p, type: options.damage_type as string } : p,
+      line.pact_weapon || PHYSICAL.includes(p.type)
+        ? { ...p, type: options.damage_type as string }
+        : p,
     );
   }
   const whens = {
@@ -1569,6 +1589,7 @@ export function makeAttack(
   const counts = (p: DamagePart) =>
     isSo(p) && countsAgainst(p, options.foe ?? "", options.thrown ?? false);
   const parts = [...base_parts, ...extra].filter(counts);
+  parts.push(...(options.on_hit?.(total, critical_hit) ?? []));
   const own = base_parts.filter((p) => !p.extra && counts(p)).length;
   // Overwhelming Strike (p. 88; our addition): "When you roll a 20 on the d20 for an attack roll".
   if (attacker.overwhelming_strike && roll.d20 === 20) {
@@ -1694,6 +1715,8 @@ export interface SaveResult {
   readonly inspiration: number | null;
   /** It failed and was rerolled with Indomitable (one use spent): `roll` is the new roll. */
   readonly indomitable?: boolean;
+  /** It was rerolled with Fanatical Focus instead (our addition). */
+  readonly refocused?: boolean;
   /** The d20 rolled again with Heroic Inspiration: the die it replaced, and the new one. */
   readonly heroic?: { readonly from: number; readonly again: number };
   /** Dark One's Own Luck (SRD p. 76; P26): 1d10 added to the saving throw. */
@@ -1788,16 +1811,19 @@ export function rollSavingThrow(
   // Indomitable: "If you fail a saving throw, you can reroll it with a bonus equal to your
   // Fighter level. You must use the new roll."
   let indomitable = false;
-  const reroll = combatant.indomitable ?? null;
+  // Fanatical Focus (Path of the Zealot; our addition) does the same with the Rage Damage bonus.
+  const focus = combatant.indomitable == null ? (combatant.fanatical_focus ?? null) : null;
+  const reroll = combatant.indomitable ?? focus;
   if (total < dc && reroll !== null) {
-    const question = message("decision.indomitable", {
+    const question = message(focus === null ? "decision.indomitable" : "decision.refocus", {
       name: combatant.name,
       what,
       total,
       dc,
       bonus: reroll,
     });
-    if (decide(decision("indomitable", combatant, question, dc - bonus - reroll - lasting <= 20))) {
+    const kind = focus === null ? "indomitable" : "feature_choice";
+    if (decide(decision(kind, combatant, question, dc - bonus - reroll - lasting <= 20))) {
       indomitable = true;
       roll = rollD20({ mode: resolved.mode, rng });
       dice.push(...roll.rolls);
@@ -1825,7 +1851,13 @@ export function rollSavingThrow(
   // a Bard within 30 feet (including self) can take a Reaction to reroll the save with Advantage.
   let countercharmed = false;
   if (total < dc && against.length) {
-    const reactable: ReactableRoll = { kind: "save", roller: combatant, total, target: dc, against };
+    const reactable: ReactableRoll = {
+      kind: "save",
+      roller: combatant,
+      total,
+      target: dc,
+      against,
+    };
     for (const r of decide.reactions?.(reactable) ?? []) {
       if (!r.reroll_advantage) continue;
       const question = message("decision.roll_reaction", {
@@ -1890,7 +1922,8 @@ export function rollSavingThrow(
     ...base,
     roll,
     total,
-    indomitable,
+    indomitable: indomitable && focus === null,
+    ...(indomitable && focus !== null ? { refocused: true } : {}),
     ...(evaded ? { evaded } : {}),
     ...(darkLuck !== null ? { dark_ones_own_luck: darkLuck } : {}),
     ...(countercharmed ? { countercharmed: true } : {}),
@@ -1964,7 +1997,8 @@ export function rollDeathSave(
   if (roll.d20 > 1 && roll.d20 < (defy ? 18 : 20) && !c.rules.includes("wound_closure")) {
     // Dark One's Own Luck (SRD p. 76; D116): a Death Saving Throw is a saving throw.
     if (fails()) {
-      bonus += darkOnesOwnLuck(c, { kind: "save", total: total(), target: dc }, what, decide, rng) ?? 0;
+      bonus +=
+        darkOnesOwnLuck(c, { kind: "save", total: total(), target: dc }, what, decide, rng) ?? 0;
     }
     bonus += othersReact(
       { kind: "save", roller: c, total: total(), target: dc },
@@ -2214,6 +2248,8 @@ export interface CheckResult {
   readonly heroic?: { readonly from: number; readonly again: number };
   /** Tactical Mind was used, and whether that made it a success, which takes a Second Wind. */
   readonly tactical_mind?: boolean;
+  /** A Superiority Die was added to it (our addition). */
+  readonly maneuver?: true;
   /** Peerless Skill (SRD p. 35; P26): whether it made the check a success (spends BI only then). */
   readonly peerless_skill?: boolean;
   /** Dark One's Own Luck (SRD p. 76; P26): 1d10 added to the check. */
@@ -2298,6 +2334,20 @@ export function rollAbilityCheck(
       tactical = total >= dc;
     }
   }
+  // Ambush, Commanding Presence and Tactical Assessment (Battle Master; our addition).
+  const maneuver = combatant.maneuver_checks;
+  let maneuvered = false;
+  if (dc !== null && total < dc && skill && maneuver?.skills.includes(skill)) {
+    const told = { name: combatant.name, what: rolled, total, dc, die: maneuver.die };
+    const ask = message("decision.maneuver_check", told);
+    if (decide(decision("feature_choice", combatant, ask, dc - total <= maneuver.die))) {
+      const die = rng.int(1, maneuver.die);
+      const why = "Superiority Die";
+      rng.note?.({ kind: "bonus_die", by: combatant.id, dice: [die], total: die, why });
+      total += die;
+      maneuvered = true;
+    }
+  }
   const heroic =
     dc !== null && total < dc
       ? rerollInspired(combatant, roll, { kind: "check", total, target: dc }, rolled, decide, rng)
@@ -2337,6 +2387,7 @@ export function rollAbilityCheck(
     ability,
     skill,
     ...(tactical === null ? {} : { tactical_mind: tactical }),
+    ...(maneuvered ? { maneuver: true } : {}),
     ...(peerless === null ? {} : { peerless_skill: dc !== null && total >= dc }),
     ...(darkLuck === null ? {} : { dark_ones_own_luck: darkLuck }),
     dc,

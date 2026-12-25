@@ -11,6 +11,7 @@ import { itemPowers, listedPowers } from './item-options.js';
 import { attackChoices, brewsToThrow, recoverable } from './more-options.js';
 import { formOf } from './shapes.js';
 import { wieldEffect, wieldsOf } from './arcane-options.js';
+import { highest, tricksFor } from './metamagic.js';
 import { isSentAway } from './senses.js';
 
 /** The average of dice text such as "2d6+3": the dice alone, and what is added to them. */
@@ -23,7 +24,8 @@ function average(text) {
  * Spells whose options say themselves what they do, because it depends on where they are put or on
  * what somebody holds (spell-options.js and nature.js).
  */
-export const describesItself = (m) => Boolean(m?.force || m?.imbues || m?.heats_metal || m?.tends_plants || m?.zone?.moves_along || m?.zone?.plants || m?.zone?.bars_except || m?.summon);
+export const describesItself = (m) => Boolean(m?.force || m?.imbues || m?.heats_metal || m?.tends_plants || m?.zone?.moves_along || m?.zone?.plants || m?.zone?.bars_except || m?.summon
+  || m?.zone?.seizes || m?.zone?.bites || m?.zone?.boosts || m?.zone?.passage || m?.modifiers?.some(({ enclosed }) => enclosed));
 const NOTHING = { dice: 0, flat: 0, types: [] };
 
 /** One hit in this many shows a 20 on the d20, when two in three attacks hit. */
@@ -148,7 +150,7 @@ function attackEffect(view, { attack, thrown, light_extra: light, cleave, bonus,
  * What a spell does. Cast from an item, `from` has the item's numbers: the attack bonus, the save
  * DC and the level it is cast at.
  */
-function spellEffect(state, me, { spell: id, slot_level: slot, via, free }, from = null) {
+function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metamagic }, from = null) {
   const { catalog } = around(state);
   const spell = catalog.spells[id];
   const m = spell?.mechanics;
@@ -173,6 +175,8 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free }, from
   const damage = damageOf(m.damage.map((part) => ({ ...part, bonus: part.bonus + (part.add_modifier ? casting.modifier ?? 0 : 0) })));
   if (m.cantrip_scaling === 'dice') damage.dice *= cantrip;
   for (const part of m.upcast?.damage ?? []) damage.dice += above * average(part.dice).dice;
+  const tricks = from ? {} : tricksFor(state, me, spell, level, metamagic);
+  if (tricks.overchannel) damage.dice *= highest(m.damage);
   const later = m.later_damage ? average(m.later_damage.dice).dice + above * average(m.later_damage.upcast).dice : 0;
   // Acid Arrow: "On a miss, the arrow splashes the target with acid for half as much of the initial damage only."
   const splash = (damage.dice + damage.flat) / 2;
@@ -199,7 +203,7 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free }, from
   if (!works) return null;
   // "Choose a Humanoid that you can see within range."
   const only = /^(?:Choose|You attempt to \w+) (?:a|one) (Humanoid|Beast|Undead|Construct)\b/.exec(spell.description)?.[1];
-  const feet = m.again?.around ?? (Number(/^(\d+)/.exec(spell.range)?.[1]) || (spell.range === 'Touch' ? 5 : 0));
+  const feet = m.again?.around ?? (Number(/^(\d+)/.exec(spell.range)?.[1]) || (spell.range === 'Touch' || m.attack === 'melee' ? 5 : 0));
   // Improved Elemental Fury (page 43): "the spell's range increases by 300 feet".
   const farther = feet >= 10 && engine.reachesFar(view, spell) ? 300 : 0;
   return {
@@ -207,8 +211,9 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free }, from
     ...(m.modifiers?.length ? { lays: spell.name } : {}),
     ...(m.attack ? { bonus: casting.attack_bonus ?? 0, critical: 20, melee: m.attack === 'melee', ...(potent ? { onMiss: (damage.dice + damage.flat) / 2 } : {}) } : {}),
     ...(m.save ? { ability: m.save.ability, dc: casting.save_dc ?? 10, half: potent || m.save.on_success === 'half' } : {}),
-    range: hit ? 10_000 : feet + farther,
+    range: hit ? 10_000 : (feet + farther) * (metamagic?.option === 'distant' ? 2 : 1),
     damage,
+    ...tricks,
     level,
     ...(above ? { above } : {}),
     concentration: spell.concentration,
@@ -222,10 +227,12 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free }, from
     // Charm Person: "It does so with Advantage if you or your allies are fighting it."
     ...(m.save?.advantage_in_fight ? { wary: true } : {}),
     ...(mark ? { mark } : {}),
-    ...(m.conditions.length ? { conditions: m.conditions } : {}),
+    // Stinking Cloud takes the action too, and does it again for whoever stays in it (page 165).
+    ...(m.conditions.length ? { conditions: m.zone?.on_fail.includes('no_actions') ? m.conditions.map((x) => ({ ...x, until: null, repeat_save: true, idles: true })) : m.conditions } : {}),
+    ...(m.dominates ? { dominates: true } : {}),
     ...(m.levitates ? { conditions: [{ condition: 'aloft' }] } : {}),
     ...(m.carries ? { conditions: [{ condition: 'restrained', until: true }] } : {}),
-    ...(m.grants?.condition === 'invisible' ? { hides: true } : {}),
+    ...(m.grants?.condition === 'invisible' ? { hides: true, ...(m.grants.ends_on_acting ? {} : { unseen: true }) } : {}),
     ...(m.lasts?.wards ? { wards: true } : {}),
     ...(m.modifiers?.length ? { modifiers: m.modifiers } : {}),
     ...(m.on_hit.length || m.on_failed_save.length ? { marks: [...m.on_hit, ...m.on_failed_save] } : {}),
@@ -415,6 +422,7 @@ function martialPart(state, c) {
     sapped: marks('sap'),
     isHidden: c.hidden !== null,
     focus: poolOf(state, c, FOCUS),
+    sorcery: poolOf(state, c, 'sorcerer:sorcery-points'),
     rages: poolOf(state, c, 'barbarian:rage'),
     martialDie: average(viewOf(state, c.id).attacks.find(({ name }) => name === 'Unarmed Strike')?.damage_parts[0]?.dice).dice,
     vibrates: vibrating(state, c.id),
@@ -516,6 +524,8 @@ export function ownPart(state, id) {
     ...martialPart(state, c),
     ...holyPart(state, c),
     keeps: keepsUp(state, c),
+    // The extra damage of its hits on whoever is near enough (Conjure Minor Elementals).
+    boosted: state.encounter.zones.filter(({ by, boosts }) => by === id && boosts).map(({ area, boosts }) => ({ feet: area.size, damage: average(boosts.dice).dice })),
     disengaged: c.disengaged,
     flies: budgets.fly > 0,
     // A familiar can't attack, but it can take the Help action (page 130).

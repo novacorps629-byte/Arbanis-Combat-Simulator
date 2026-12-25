@@ -29,7 +29,11 @@ const SummonedSchema = z.object({
   /** Its creature type instead of the stat block's (a familiar: Celestial, Fey or Fiend). */
   creature_type: z.string().nullable().default(null),
   turn: z.enum(["after_caster", "own"]).default("after_caster"),
-  ends: z.array(z.enum(["zero_hp", "spell", "caster_dies"])).default([]),
+  ends: z.array(z.enum(["zero_hp", "spell", "caster_dies", "damaged"])).default([]),
+  /** Turns of its caster it has left, without Concentration (P24). */
+  rounds_left: z.int().optional(),
+  /** Its walking Speed instead of the stat block's (Phantom Steed; P24). */
+  speed: z.int().optional(),
   /** Concentration: it ends with the caster's Concentration on `label`. */
   concentration: z.boolean().default(false),
   cannot_attack: z.boolean().default(false),
@@ -89,11 +93,15 @@ export const EncounterCombatantSchema = z.object({
   extra_used: z.boolean().optional(),
   /** It has made the Jump spell's leap this turn. */
   bounded: z.boolean().optional(),
+  /** It has used a Metamagic option for nothing this turn (Arcane Apotheosis; ours for P24). */
+  free_metamagic: z.boolean().optional(),
   /** How many categories larger or smaller a spell has made it (Enlarge/Reduce; our addition). */
   resized: z.int().min(-1).max(1).optional(),
   first_action: z.string().optional(),
   /** The round it died in, for Revivify (our addition). */
   died: z.int().optional(),
+  /** The side it is really on, while someone else commands it (Dominate Person; P24). */
+  dominated: z.object({ by: z.string(), label: z.string(), side: z.string() }).optional(),
   // P22. `away`: it is gone from the map for a while, and this is where it was (Banishment).
   // `rides`: the steed under it, which goes where it goes (Find Steed).
   away: z
@@ -305,20 +313,25 @@ export const EncounterEffectSchema = z.object({
   /** The only skill the `escape` check can use (Black Tentacles: Athletics); `null`: either. */
   escape_skill: z.enum(["athletics", "acrobatics"]).nullable().default(null),
   /** It also ends when the target takes damage, or when its source is Incapacitated. */
-  ends_on: z.array(z.enum(["damage", "source_incapacitated", "acting"])).default([]),
+  ends_on: z.array(z.enum(["damage", "source_incapacitated", "acting", "spell"])).default([]),
   /** The target repeats this save at the end of each of its turns, ending it on a success. */
   repeat_save: z
     .object({
       ability: z.enum(ABILITIES),
       dc: z.int(),
+      /** At the start of its turns instead, with this damage on a failure (Conjure Elemental; P24). */
+      starts: z.object({ dice: z.string(), type: z.string() }).optional(),
       /** The end of this turn comes too soon for the save to end it (a curse; our addition). */
       too_soon: z.boolean().optional(),
+      /** Heightened Spell: Disadvantage on it (P24). */
+      heightened: z.boolean().optional(),
     })
     .nullable()
     .default(null),
   // Our additions, from the spell's condition of the same name (`SpellMechanicsSchema`).
   worsens_to: z.string().optional(),
   repeat_on_damage: z.boolean().optional(),
+  plain_on_damage: z.boolean().optional(),
   held: z.boolean().optional(),
   wakes: z.boolean().optional(),
   escape_by_others: z.boolean().optional(),
@@ -464,6 +477,8 @@ export const SpellMarkSchema = z.object({
     "modifier",
     // Our addition: on its next turn `on` follows `word` (Command); the caller carries it out.
     "commanded",
+    // P24: what Confusion makes of the turn that `on` is taking, as `word`; the caller carries it out.
+    "confused",
     // Our additions, for the witch: `on` resisted the curse `label`, for as long as the encounter
     // lasts (no rest comes in it), and `by`'s Marked Fate is on `on`.
     "curse_resisted",
@@ -490,6 +505,8 @@ export const SpellMarkSchema = z.object({
     })
     .optional(),
   word: z.string().optional(),
+  /** Whom a confused creature attacks (P24). */
+  target: z.string().optional(),
   /** The spell's name: `Guiding Bolt`. */
   label: z.string(),
   by: z.string(),
@@ -503,7 +520,9 @@ export const SpellMarkSchema = z.object({
   // Our additions: the level of its spell, while that can be dispelled, and the save `on` repeats
   // at the end of each of its turns to end it (Slow).
   level: z.int().optional(),
-  repeat_save: z.object({ ability: z.enum(ABILITIES), dc: z.int() }).optional(),
+  repeat_save: z
+    .object({ ability: z.enum(ABILITIES), dc: z.int(), heightened: z.boolean().optional() })
+    .optional(),
   // P22. `aura`: it is there because `on` stands in an area or an Aura of Protection, and is worked
   // out again whenever someone moves. `spent`: used this turn (Resistance). `tied`: it ends with
   // the condition from the same source.
@@ -595,6 +614,14 @@ export const ZoneSchema = z.object({
    * side, and this Resistance for the caster's allies. `moves`: feet, for a Bonus Action.
    */
   shelters: z.object({ resistance: z.string().nullable(), moves: z.int(), range: z.int() }).optional(),
+  // For the Wizard's and the Sorcerer's spells of levels 3 to 5 (P24), as in the spell's `zone`.
+  hinders_foes: z.boolean().optional(),
+  boosts: z.object({ dice: z.string(), types: z.array(z.enum(DAMAGE_TYPES)) }).optional(),
+  seizes: z.object({ dice: z.string(), type: z.string() }).optional(),
+  bites: z.boolean().optional(),
+  leash: z.int().optional(),
+  /** Its squares are a way through a wall: the caller's `grid` must know (Passwall). */
+  passage: z.boolean().optional(),
   /** Its plants part: none of its squares are Difficult Terrain (Speak with Plants; ours). */
   clears: z.boolean().optional(),
   /** Other creatures' Speed is halved in it (Spirit Guardians). */
@@ -609,7 +636,7 @@ export const ZoneSchema = z.object({
   /** It ends when its caster stops concentrating on `label`. */
   concentration: z.boolean().default(false),
   /** A force that attacks (Spiritual Weapon; our addition): the slot it was cast with. */
-  force: z.object({ slot_level: z.int(), moves: z.int() }).optional(),
+  force: z.object({ slot_level: z.int(), moves: z.int(), space: z.int().optional() }).optional(),
   // Our additions: the level of its spell, while that can be dispelled; that it stops sight; and
   // the pieces of a wall that can be broken, whose lines `segments` has too.
   level: z.int().optional(),
@@ -618,6 +645,8 @@ export const ZoneSchema = z.object({
   image: z.object({ dc: z.int() }).optional(),
   /** Where a Line from its caster points, as squares from the caster's space (Gust of Wind). */
   toward: z.object({ x: z.int(), y: z.int() }).optional(),
+  /** Feet it moves away from its caster as each of its caster's turns starts (Cloudkill; P24). */
+  drifts: z.int().optional(),
   /** Feet it pushes whoever fails its save away from its caster. */
   pushes: z.int().optional(),
   wind: z.boolean().optional(),
@@ -705,6 +734,9 @@ export const PendingSchema = z.object({
     "feather_fall",
     // Our addition: the creature a spell leaps to next (Chromatic Orb).
     "leap",
+    // Our additions, for the Sorcerer (P24).
+    "empowered_spell",
+    "seeking_spell",
   ]),
   question: z.string(),
   /** `question` as a message (for translation); absent in documents saved before it. */
@@ -1018,6 +1050,8 @@ const AttackActionSchema = z.object({
   bonus: z.boolean().optional(),
   light_extra: z.boolean().optional(),
   cleave: z.boolean().optional(),
+  /** The type of the extra damage of Conjure Minor Elementals (P24). */
+  element: z.enum(DAMAGE_TYPES).optional(),
   /** Radiant damage instead of the weapon's own type, with Sacred Weapon on it (P22). */
   radiant: z.boolean().optional(),
   /** Horde Breaker's attack (our addition). */
@@ -1114,6 +1148,10 @@ const CastActionSchema = z.object({
    * the ground there with `altitude`; our addition.
    */
   to: z.object({ x: n, y: n, altitude: n.min(0).optional() }).optional(),
+  /** Passwall's opening: a straight row of squares, from one side of the wall to the other (P24). */
+  passage: z.object({ from: z.object({ x: n, y: n }), to: z.object({ x: n, y: n }) }).optional(),
+  /** The type of the extra damage of Conjure Minor Elementals (P24). */
+  element: z.enum(DAMAGE_TYPES).optional(),
   /** The familiar that delivers a spell with a range of touch (Find Familiar); our addition. */
   through: z.string().optional(),
   /** True Strike's weapon is held in two hands; our addition. */
@@ -1147,6 +1185,21 @@ const CastActionSchema = z.object({
       damage_type: z.enum(DAMAGE_TYPES).optional(),
     })
     .optional(),
+  /**
+   * A second Metamagic option on the same spell, for a Sorcerer whose Innate Sorcery is active
+   * (Sorcery Incarnate, SRD p. 67; our addition for P24).
+   */
+  metamagic_more: z
+    .object({
+      option: z.enum(METAMAGIC_OPTIONS),
+      targets: z.array(z.string()).optional(),
+      damage_type: z.enum(DAMAGE_TYPES).optional(),
+    })
+    .optional(),
+  /** Summon Dragon for 1 minute without Concentration (Dragon Companion; P24). */
+  unbound: z.boolean().optional(),
+  /** All of its damage dice show their highest number (Overchannel, SRD p. 83; ours for P24). */
+  overchannel: z.boolean().optional(),
   /** The weapon (its attack line) a spell like Magic Weapon goes on; our addition. */
   weapon: z.string().optional(),
   /**
@@ -1312,7 +1365,11 @@ export const EncounterActionSchema = z
       id: z.string(),
       spell: z.string(),
       area: z.object({ point: z.object({ x: half, y: half }).optional() }).optional(),
+      /** Whom it attacks this time (Vampiric Touch; P24). */
+      target: z.string().optional(),
     }),
+    /** A Magic action that ends Gaseous Form on itself (our addition for P24). */
+    z.object({ type: z.literal("take_shape"), force, id: z.string() }),
     /** Our addition: into this `tree`, and out beside another; the caller knows the trees. */
     z.object({
       type: z.literal("stride"),
@@ -1537,6 +1594,9 @@ export const EncounterActionSchema = z
       zone: z.string(),
       target: z.string(),
       point: z.object({ x: half, y: half }).optional(),
+      /** What it does there, when it can do several things (Arcane Hand; P24). */
+      word: z.string().optional(),
+      element: z.enum(DAMAGE_TYPES).optional(),
     }),
     /** Right itself from Prone: half its Speed in movement. */
     z.object({ type: z.literal("stand"), force, id: z.string() }),

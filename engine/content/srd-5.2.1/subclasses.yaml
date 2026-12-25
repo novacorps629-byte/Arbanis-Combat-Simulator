@@ -990,6 +990,24 @@
         name: Dragon Wings
         max: {value: 1}
         recharge: long
+      # Our additions (P24), p. 70.
+      toggles:
+      - id: dragon-wings
+        name: Dragon Wings
+        uses: dragon-wings
+        rounds: 600
+        grants:
+          effects:
+          - {target: speed.fly, value: 60}
+      actions:
+      - {id: dragon-wings, name: Dragon Wings, economy: bonus_action, activates: dragon-wings}
+      - id: dragon-wings-again
+        name: Dragon Wings for 3 Sorcery Points
+        economy: bonus_action
+        uses: sorcery-points
+        cost: 3
+        restores: {resource: dragon-wings, up_to: 1}
+        activates: dragon-wings
     '18':
       traits:
       - name: Dragon Companion
@@ -997,6 +1015,13 @@
           You can cast _Summon Dragon_ without a Material component. You can also cast it once without a spell slot, and you regain the ability to cast it in this way when you finish a Long Rest.
 
           Whenever you start casting the spell, you can modify it so that it doesn't require Concentration. If you do so, the spell's duration becomes 1 minute for that casting.
+      rules: [dragon_companion]
+      resources:
+      - id: dragon-companion
+        name: Dragon Companion
+        max: {value: 1}
+        recharge: long
+        casts: {spells: [summon-dragon]}
 - id: fiend-patron
   name: Fiend Patron
   class: warlock
@@ -1254,6 +1279,12 @@
           The first time you do so, you suffer no adverse effect. If you use this feature again before you finish a Long Rest, you take 2d12 Necrotic damage for each level of the spell slot immediately after you cast it. This damage ignores Resistance and Immunity.
 
           Each time you use this feature again before finishing a Long Rest, the Necrotic damage per spell level increases by 1d12.
+      rules: [overchannel]
+      resources:
+      - id: overchannel
+        name: Overchannel (uses since a Long Rest)
+        max: {value: 20}
+        recharge: long
     '15':
       choices:
       - id: evocation_savant

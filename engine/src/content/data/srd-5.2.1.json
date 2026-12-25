@@ -15816,7 +15816,37 @@
                     "advantages": [],
                     "rules": [],
                     "spell_damage": [],
-                    "actions": [],
+                    "actions": [
+                        {
+                            "id": "innate-sorcery",
+                            "name": "Innate Sorcery",
+                            "economy": "bonus_action",
+                            "activates": "innate-sorcery",
+                            "uses": null,
+                            "cost": 1,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        }
+                    ],
                     "toggles": [
                         {
                             "id": "innate-sorcery",
@@ -16377,7 +16407,23 @@
                     "spellcasting": null,
                     "ac_calculations": [],
                     "ability_bonuses": [],
-                    "resources": [],
+                    "resources": [
+                        {
+                            "id": "sorcerous-restoration",
+                            "name": "Sorcerous Restoration",
+                            "max": {
+                                "value": 1,
+                                "progression": null,
+                                "ability": null,
+                                "proficiency": false,
+                                "per_class_level": null,
+                                "min": 0
+                            },
+                            "recharge": "long",
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
+                        }
+                    ],
                     "on_long_rest": [],
                     "effects": [],
                     "damage_riders": [],
@@ -16514,9 +16560,45 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "sorcery_incarnate"
+                    ],
                     "spell_damage": [],
-                    "actions": [],
+                    "actions": [
+                        {
+                            "id": "sorcery-incarnate",
+                            "name": "Innate Sorcery for 2 Sorcery Points",
+                            "economy": "bonus_action",
+                            "activates": "innate-sorcery",
+                            "restores": {
+                                "resource": "innate-sorcery",
+                                "up_to": 1
+                            },
+                            "uses": "sorcery-points",
+                            "cost": 2,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        }
+                    ],
                     "toggles": [],
                     "items": [],
                     "gp": 0,
@@ -17422,7 +17504,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "arcane_apotheosis"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -21348,7 +21432,52 @@
                     "spellcasting": null,
                     "ac_calculations": [],
                     "ability_bonuses": [],
-                    "resources": [],
+                    "resources": [
+                        {
+                            "id": "spell-mastery-1",
+                            "name": "Spell Mastery (level 1)",
+                            "max": {
+                                "value": 1,
+                                "progression": null,
+                                "ability": null,
+                                "proficiency": false,
+                                "per_class_level": null,
+                                "min": 0
+                            },
+                            "recharge": "long",
+                            "short_rest_regain": null,
+                            "casts": {
+                                "max_level": 9,
+                                "chosen": {
+                                    "choice": "mastery_1"
+                                },
+                                "at_will": true
+                            },
+                            "long_rest_regain": null
+                        },
+                        {
+                            "id": "spell-mastery-2",
+                            "name": "Spell Mastery (level 2)",
+                            "max": {
+                                "value": 1,
+                                "progression": null,
+                                "ability": null,
+                                "proficiency": false,
+                                "per_class_level": null,
+                                "min": 0
+                            },
+                            "recharge": "long",
+                            "short_rest_regain": null,
+                            "casts": {
+                                "max_level": 9,
+                                "chosen": {
+                                    "choice": "mastery_2"
+                                },
+                                "at_will": true
+                            },
+                            "long_rest_regain": null
+                        }
+                    ],
                     "on_long_rest": [],
                     "effects": [],
                     "damage_riders": [],
@@ -21570,7 +21699,51 @@
                     "spellcasting": null,
                     "ac_calculations": [],
                     "ability_bonuses": [],
-                    "resources": [],
+                    "resources": [
+                        {
+                            "id": "signature-spell-1",
+                            "name": "Signature Spells (first)",
+                            "max": {
+                                "value": 1,
+                                "progression": null,
+                                "ability": null,
+                                "proficiency": false,
+                                "per_class_level": null,
+                                "min": 0
+                            },
+                            "recharge": "short",
+                            "short_rest_regain": null,
+                            "casts": {
+                                "max_level": 9,
+                                "chosen": {
+                                    "choice": "signature"
+                                }
+                            },
+                            "long_rest_regain": null
+                        },
+                        {
+                            "id": "signature-spell-2",
+                            "name": "Signature Spells (second)",
+                            "max": {
+                                "value": 1,
+                                "progression": null,
+                                "ability": null,
+                                "proficiency": false,
+                                "per_class_level": null,
+                                "min": 0
+                            },
+                            "recharge": "short",
+                            "short_rest_regain": null,
+                            "casts": {
+                                "max_level": 9,
+                                "chosen": {
+                                    "choice": "signature",
+                                    "second": true
+                                }
+                            },
+                            "long_rest_regain": null
+                        }
+                    ],
                     "on_long_rest": [],
                     "effects": [],
                     "damage_riders": [],
@@ -44755,8 +44928,124 @@
                     "advantages": [],
                     "rules": [],
                     "spell_damage": [],
-                    "actions": [],
-                    "toggles": [],
+                    "actions": [
+                        {
+                            "id": "dragon-wings",
+                            "name": "Dragon Wings",
+                            "economy": "bonus_action",
+                            "activates": "dragon-wings",
+                            "uses": null,
+                            "cost": 1,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        },
+                        {
+                            "id": "dragon-wings-again",
+                            "name": "Dragon Wings for 3 Sorcery Points",
+                            "economy": "bonus_action",
+                            "activates": "dragon-wings",
+                            "restores": {
+                                "resource": "dragon-wings",
+                                "up_to": 1
+                            },
+                            "uses": "sorcery-points",
+                            "cost": 3,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        }
+                    ],
+                    "toggles": [
+                        {
+                            "id": "dragon-wings",
+                            "name": "Dragon Wings",
+                            "uses": "dragon-wings",
+                            "grants": {
+                                "size": null,
+                                "skills": [],
+                                "tools": [],
+                                "languages": [],
+                                "saving_throws": [],
+                                "armor_training": [],
+                                "weapon_proficiencies": [],
+                                "feats": [],
+                                "resistances": [],
+                                "cantrips": [],
+                                "spells": [],
+                                "expanded_spells": [],
+                                "spellcasting": null,
+                                "ac_calculations": [],
+                                "ability_bonuses": [],
+                                "resources": [],
+                                "on_long_rest": [],
+                                "effects": [
+                                    {
+                                        "target": "speed.fly",
+                                        "op": "add",
+                                        "value": 60,
+                                        "min": null,
+                                        "when": null
+                                    }
+                                ],
+                                "damage_riders": [],
+                                "condition_immunities": [],
+                                "advantages": [],
+                                "rules": [],
+                                "spell_damage": [],
+                                "actions": [],
+                                "toggles": [],
+                                "items": [],
+                                "gp": 0,
+                                "traits": [],
+                                "choices": [],
+                                "at_class_level": [],
+                                "at_level": []
+                            },
+                            "blocked_when": [],
+                            "ends_on": [],
+                            "no_spells": false,
+                            "extends_each_turn": false,
+                            "ends_at_turn_start": false,
+                            "rounds": 600
+                        }
+                    ],
                     "items": [],
                     "gp": 0,
                     "traits": [
@@ -44785,13 +45074,37 @@
                     "spellcasting": null,
                     "ac_calculations": [],
                     "ability_bonuses": [],
-                    "resources": [],
+                    "resources": [
+                        {
+                            "id": "dragon-companion",
+                            "name": "Dragon Companion",
+                            "max": {
+                                "value": 1,
+                                "progression": null,
+                                "ability": null,
+                                "proficiency": false,
+                                "per_class_level": null,
+                                "min": 0
+                            },
+                            "recharge": "long",
+                            "short_rest_regain": null,
+                            "casts": {
+                                "spells": [
+                                    "summon-dragon"
+                                ],
+                                "max_level": 9
+                            },
+                            "long_rest_regain": null
+                        }
+                    ],
                     "on_long_rest": [],
                     "effects": [],
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "dragon_companion"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -46142,13 +46455,31 @@
                     "spellcasting": null,
                     "ac_calculations": [],
                     "ability_bonuses": [],
-                    "resources": [],
+                    "resources": [
+                        {
+                            "id": "overchannel",
+                            "name": "Overchannel (uses since a Long Rest)",
+                            "max": {
+                                "value": 20,
+                                "progression": null,
+                                "ability": null,
+                                "proficiency": false,
+                                "per_class_level": null,
+                                "min": 0
+                            },
+                            "recharge": "long",
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
+                        }
+                    ],
                     "on_long_rest": [],
                     "effects": [],
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "overchannel"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],

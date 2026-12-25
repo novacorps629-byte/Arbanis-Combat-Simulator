@@ -9,6 +9,7 @@ import { itemCasting } from './effects.js';
 import { around, context, isDead, memberOf, viewOf } from './fight.js';
 import { itemPowers } from './item-options.js';
 import { spaceOf } from './movement.js';
+import { isHiddenFrom } from './senses.js';
 import { offerForms } from './shapes.js';
 import { offerArcane } from './arcane-options.js';
 
@@ -20,11 +21,11 @@ const averageOf = (dice) => {
 const nothing = { dice: 0, flat: 0, types: [] };
 
 /** The squares it can teleport to: free, on the ground, near enough and in sight. */
-function squaresToAppear(state, me, feet) {
+function squaresToAppear(state, me, feet, unseen = false) {
   const { map } = around(state);
   const { position, size } = spaceOf(state, me.id);
   const taken = new Set(state.encounter.combatants
-    .filter((x) => x.id !== me.id && x.position && !x.altitude && !isDead(state, x))
+    .filter((x) => x.id !== me.id && x.position && !x.altitude && !isDead(state, x) && !(unseen && isHiddenFrom(state, me.id, x.id)))
     .flatMap((x) => spaceSquares(spaceOf(state, x.id)).map(({ x: a, y: b }) => key(a, b))));
   const found = [];
   const reach = feet / 5;
@@ -34,7 +35,7 @@ function squaresToAppear(state, me, feet) {
       if ((x === position.x && y === position.y) || standBlocked(map, { x, y }, size)) continue;
       if (spaceSquares(at).some((square) => taken.has(key(square.x, square.y)))) continue;
       if (distance(map, spaceOf(state, me.id), { ...at, altitude: 0 }) > feet) continue;
-      if (engine.seesSpace(state.encounter, context(state), me, { ...me, position: { x, y }, altitude: 0 })) found.push({ x, y });
+      if (unseen || engine.seesSpace(state.encounter, context(state), me, { ...me, position: { x, y }, altitude: 0 })) found.push({ x, y });
     }
   }
   return found;
@@ -147,12 +148,16 @@ export function offerSpell(state, me, { action, targets }, offer) {
   const power = action.power && itemPowers(state, me.id).find((x) => x.instance.id === action.item && x.power.id === action.power).power;
   const slot = action.slot_level ?? Math.max(spell.level, power?.level ?? 0);
   if (m.teleports) {
-    const squares = squaresToAppear(state, me, m.teleports);
+    const squares = squaresToAppear(state, me, m.teleports, Boolean(m.brings));
     const enemies = enemiesOf(state, me);
     const away = ({ x, y }) => Math.min(...enemies.map(({ position: p }) => Math.max(Math.abs(p.x - x), Math.abs(p.y - y))));
     squares.sort((a, b) => away(b) - away(a));
     // Shown to the place furthest from every enemy.
-    squares.slice(0, 5).some((to) => offer(undefined, { targets: [me.id], to }, { choose: { to: { feet: m.teleports, squares: squares.map(squareName) } } }));
+    const choose = { to: { feet: m.teleports, squares: squares.map(squareName) } };
+    squares.slice(0, 5).some((to) => offer(undefined, { targets: [me.id], to }, { choose }));
+    // Dimension Door takes a willing creature within 5 feet along (page 123).
+    const near = m.brings ? state.encounter.combatants.filter((x) => x.id !== me.id && x.side === me.side && x.position && !isDead(state, x) && distance(around(state).map, spaceOf(state, me.id), spaceOf(state, x.id)) <= m.brings) : [];
+    for (const x of near) squares.slice(0, 5).some((to) => offer(x.id, { targets: [me.id, x.id], to }, { way: `with ${x.name}`, choose }));
   } else if (m.dispels) dispels(state, { targets, range, level: slot }, offer);
   else if (m.wall) walls(state, me, spell, slot, offer, power && itemCasting(state, me.id, power));
   else if (m.levitates) {

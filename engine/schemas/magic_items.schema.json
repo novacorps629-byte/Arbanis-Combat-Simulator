@@ -1942,6 +1942,24 @@
                       "long_rests"
                     ],
                     "additionalProperties": false
+                  },
+                  "chosen": {
+                    "type": "object",
+                    "properties": {
+                      "choice": {
+                        "type": "string"
+                      },
+                      "second": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "choice"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "at_will": {
+                    "type": "boolean"
                   }
                 },
                 "additionalProperties": false
@@ -2427,6 +2445,10 @@
               "savage_attacker",
               "sleepless",
               "critical_move",
+              "sorcery_incarnate",
+              "arcane_apotheosis",
+              "overchannel",
+              "dragon_companion",
               "dexterity_jump",
               "aura_of_protection",
               "aura_of_courage",
@@ -3685,9 +3707,21 @@
                           "enum": [
                             "zero_hp",
                             "spell",
-                            "caster_dies"
+                            "caster_dies",
+                            "damaged"
                           ]
                         }
+                      },
+                      "mounts": {
+                        "type": "boolean"
+                      },
+                      "speed": {
+                        "type": "integer",
+                        "minimum": 5,
+                        "maximum": 9007199254740991
+                      },
+                      "shares": {
+                        "type": "string"
                       },
                       "unique": {
                         "default": false,
@@ -4334,6 +4368,15 @@
                 },
                 "advantage_in_fight": {
                   "type": "boolean"
+                },
+                "fail_types": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "sighted": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -4561,7 +4604,8 @@
                   {
                     "type": "string",
                     "enum": [
-                      "athletics"
+                      "athletics",
+                      "either"
                     ]
                   },
                   {
@@ -4581,6 +4625,9 @@
                 "type": "string"
               },
               "repeat_on_damage": {
+                "type": "boolean"
+              },
+              "plain_on_damage": {
                 "type": "boolean"
               },
               "held": {
@@ -4645,6 +4692,12 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 9007199254740991
+              },
+              "needs": {
+                "type": "string"
+              },
+              "ends_on_spell": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -5068,6 +5121,18 @@
               "curse": {
                 "type": "boolean"
               },
+              "enclosed": {
+                "type": "boolean"
+              },
+              "double": {
+                "type": "boolean"
+              },
+              "seen_by": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
               "half_cover": {
                 "type": "boolean"
               },
@@ -5270,6 +5335,53 @@
                 ],
                 "additionalProperties": false
               },
+              "strikes_back": {
+                "type": "object",
+                "properties": {
+                  "dice": {
+                    "type": "string",
+                    "pattern": "^\\d+d\\d+$"
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "acid",
+                      "bludgeoning",
+                      "cold",
+                      "fire",
+                      "force",
+                      "lightning",
+                      "necrotic",
+                      "piercing",
+                      "poison",
+                      "psychic",
+                      "radiant",
+                      "slashing",
+                      "thunder"
+                    ]
+                  }
+                },
+                "required": [
+                  "dice",
+                  "type"
+                ],
+                "additionalProperties": false
+              },
+              "vapor": {
+                "type": "boolean"
+              },
+              "blinks": {
+                "type": "boolean"
+              },
+              "no_bonus_actions": {
+                "type": "boolean"
+              },
+              "confused": {
+                "type": "boolean"
+              },
+              "flees": {
+                "type": "boolean"
+              },
               "wields": {
                 "type": "object",
                 "properties": {
@@ -5339,6 +5451,9 @@
                 ]
               },
               "repeat_save": {
+                "type": "boolean"
+              },
+              "repeat_hurts": {
                 "type": "boolean"
               },
               "chosen_ability": {
@@ -5786,6 +5901,18 @@
                 "curse": {
                   "type": "boolean"
                 },
+                "enclosed": {
+                  "type": "boolean"
+                },
+                "double": {
+                  "type": "boolean"
+                },
+                "seen_by": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "half_cover": {
                   "type": "boolean"
                 },
@@ -5988,6 +6115,53 @@
                   ],
                   "additionalProperties": false
                 },
+                "strikes_back": {
+                  "type": "object",
+                  "properties": {
+                    "dice": {
+                      "type": "string",
+                      "pattern": "^\\d+d\\d+$"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "acid",
+                        "bludgeoning",
+                        "cold",
+                        "fire",
+                        "force",
+                        "lightning",
+                        "necrotic",
+                        "piercing",
+                        "poison",
+                        "psychic",
+                        "radiant",
+                        "slashing",
+                        "thunder"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "dice",
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                "vapor": {
+                  "type": "boolean"
+                },
+                "blinks": {
+                  "type": "boolean"
+                },
+                "no_bonus_actions": {
+                  "type": "boolean"
+                },
+                "confused": {
+                  "type": "boolean"
+                },
+                "flees": {
+                  "type": "boolean"
+                },
                 "wields": {
                   "type": "object",
                   "properties": {
@@ -6057,6 +6231,9 @@
                   ]
                 },
                 "repeat_save": {
+                  "type": "boolean"
+                },
+                "repeat_hurts": {
                   "type": "boolean"
                 },
                 "chosen_ability": {
@@ -6272,6 +6449,12 @@
           },
           "additionalProperties": false
         },
+        "drains": {
+          "type": "boolean"
+        },
+        "disarms": {
+          "type": "boolean"
+        },
         "choose_ability": {
           "type": "array",
           "items": {
@@ -6472,6 +6655,44 @@
           "type": "integer",
           "minimum": 5,
           "maximum": 9007199254740991
+        },
+        "brings": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 9007199254740991
+        },
+        "dominates": {
+          "type": "boolean"
+        },
+        "acts": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "mechanics": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              "needs_held": {
+                "type": "boolean"
+              },
+              "shoves": {
+                "type": "integer",
+                "minimum": 5,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "mechanics"
+            ],
+            "additionalProperties": false
+          }
         },
         "dispels": {
           "type": "boolean"
@@ -6678,6 +6899,11 @@
             "moves": {
               "type": "integer",
               "minimum": 5,
+              "maximum": 9007199254740991
+            },
+            "space": {
+              "type": "integer",
+              "minimum": 1,
               "maximum": 9007199254740991
             }
           },
@@ -7176,6 +7402,17 @@
                   "default": false,
                   "type": "boolean"
                 },
+                "drifts": {
+                  "type": "integer",
+                  "minimum": 5,
+                  "maximum": 9007199254740991
+                },
+                "until": {
+                  "type": "string",
+                  "enum": [
+                    "end_of_your_next_turn"
+                  ]
+                },
                 "moves": {
                   "type": "integer",
                   "minimum": 5,
@@ -7607,6 +7844,18 @@
                         "curse": {
                           "type": "boolean"
                         },
+                        "enclosed": {
+                          "type": "boolean"
+                        },
+                        "double": {
+                          "type": "boolean"
+                        },
+                        "seen_by": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
                         "half_cover": {
                           "type": "boolean"
                         },
@@ -7809,6 +8058,53 @@
                           ],
                           "additionalProperties": false
                         },
+                        "strikes_back": {
+                          "type": "object",
+                          "properties": {
+                            "dice": {
+                              "type": "string",
+                              "pattern": "^\\d+d\\d+$"
+                            },
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "acid",
+                                "bludgeoning",
+                                "cold",
+                                "fire",
+                                "force",
+                                "lightning",
+                                "necrotic",
+                                "piercing",
+                                "poison",
+                                "psychic",
+                                "radiant",
+                                "slashing",
+                                "thunder"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "dice",
+                            "type"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "vapor": {
+                          "type": "boolean"
+                        },
+                        "blinks": {
+                          "type": "boolean"
+                        },
+                        "no_bonus_actions": {
+                          "type": "boolean"
+                        },
+                        "confused": {
+                          "type": "boolean"
+                        },
+                        "flees": {
+                          "type": "boolean"
+                        },
                         "wields": {
                           "type": "object",
                           "properties": {
@@ -7950,6 +8246,79 @@
                 "cost": {
                   "type": "integer",
                   "minimum": 2,
+                  "maximum": 9007199254740991
+                },
+                "hinders_foes": {
+                  "type": "boolean"
+                },
+                "boosts": {
+                  "type": "object",
+                  "properties": {
+                    "dice": {
+                      "type": "string",
+                      "pattern": "^\\d+d\\d+$"
+                    },
+                    "upcast": {
+                      "type": "string",
+                      "pattern": "^\\d+d\\d+$"
+                    },
+                    "types": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "acid",
+                          "bludgeoning",
+                          "cold",
+                          "fire",
+                          "force",
+                          "lightning",
+                          "necrotic",
+                          "piercing",
+                          "poison",
+                          "psychic",
+                          "radiant",
+                          "slashing",
+                          "thunder"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "dice",
+                    "types"
+                  ],
+                  "additionalProperties": false
+                },
+                "seizes": {
+                  "type": "object",
+                  "properties": {
+                    "again": {
+                      "type": "string",
+                      "pattern": "^\\d+d\\d+$"
+                    },
+                    "upcast": {
+                      "type": "string",
+                      "pattern": "^\\d+d\\d+$"
+                    }
+                  },
+                  "required": [
+                    "again"
+                  ],
+                  "additionalProperties": false
+                },
+                "bites": {
+                  "type": "boolean"
+                },
+                "leash": {
+                  "type": "integer",
+                  "minimum": 5,
+                  "maximum": 9007199254740991
+                },
+                "passage": {
+                  "type": "integer",
+                  "minimum": 5,
                   "maximum": 9007199254740991
                 },
                 "bars_except": {
@@ -8387,9 +8756,21 @@
                     "enum": [
                       "zero_hp",
                       "spell",
-                      "caster_dies"
+                      "caster_dies",
+                      "damaged"
                     ]
                   }
+                },
+                "mounts": {
+                  "type": "boolean"
+                },
+                "speed": {
+                  "type": "integer",
+                  "minimum": 5,
+                  "maximum": 9007199254740991
+                },
+                "shares": {
+                  "type": "string"
                 },
                 "unique": {
                   "default": false,

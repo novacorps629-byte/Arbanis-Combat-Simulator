@@ -296,6 +296,13 @@ export function currentCombatant(encounter: Encounter): EncounterCombatant | nul
   return encounter.combatants.find((c) => c.id === id) ?? null;
 }
 
+/** A curse on a creature: who laid it, its name, and the item it comes from, if it is one. */
+interface Curse {
+  readonly by: string | null;
+  readonly label: string;
+  readonly item?: string;
+}
+
 /** What a combatant carries its magic items with (our addition). */
 export function carrierOf(ctx: EncounterContext, c: EncounterCombatant): Carrier {
   if (c.character === null)
@@ -7082,8 +7089,8 @@ function run(
   const exhausted = (t: EncounterCombatant, condition: string | undefined): boolean =>
     condition === "exhaustion" && t.character !== null && characterRef(ctx, t).state.exhaustion > 0;
   /** The curses on a creature (Remove Curse, Greater Restoration): who laid them, and their names. */
-  const curseLabels = (t: EncounterCombatant): { by: string | null; label: string }[] => {
-    const found = new Map<string, { by: string | null; label: string }>();
+  const curseLabels = (t: EncounterCombatant): Curse[] => {
+    const found = new Map<string, Curse>();
     const add = (by: string | null, label: string) => found.set(`${by} ${label}`, { by, label });
     for (const x of e.effects) {
       if (x.target === t.id && lookup(ctx.catalog.conditions, x.condition)?.curse)
@@ -7093,7 +7100,22 @@ function run(
       if (m.on === t.id && (m.modifier?.curse || (m.kind === "quarry" && m.label === "Hex")))
         add(m.by, m.label);
     }
-    return [...found.values()];
+    // A cursed magic item, such as Armor of Vulnerability (p. 211), curses whoever is attuned to it.
+    const items = carrierOf(ctx, t).inventory.flatMap((i) => {
+      const magic = lookup(ctx.catalog.magic_items, i.item);
+      return i.attuned && magic?.cursed ? [{ by: null, label: magic.name, item: i.id }] : [];
+    });
+    return [...found.values(), ...items];
+  };
+  /** Ends a curse. That of a magic item stays on it, "but the spell breaks its owner's Attunement". */
+  const endCurse = (t: EncounterCombatant, { by, label, item }: Curse): void => {
+    if (item === undefined) {
+      endSpell(by, label, t.id);
+      return;
+    }
+    if (t.character !== null) play(t, { type: "attune", id: item, attuned: false });
+    else t.items = t.items?.map((i) => (i.id === item ? { ...i, attuned: false } : i));
+    notes.push(message("item.unattuned", { name: t.name, item: label }));
   };
   /**
    * Whether something that ends a condition does so. Contagion (p. 119): "the target must succeed
@@ -7586,7 +7608,7 @@ function run(
         const { condition } = options;
         const why = message("why.restored", { spell: spell.name });
         const [curse] = condition === "curse" ? curseLabels(t) : [];
-        if (curse) endSpell(curse.by, curse.label, t.id);
+        if (curse) endCurse(t, curse);
         else if (exhausted(t, condition)) {
           const { exhaustion } = characterRef(ctx, t).state;
           applyTo(t, [{ type: "set_exhaustion", level: exhaustion - 1 }]);
@@ -7608,7 +7630,7 @@ function run(
         }
         applyTo(t, [{ type: "short_rest", hit_dice }, { type: "prayed_for" }]);
       }
-      if (m.lifts_curses) for (const x of curseLabels(t)) endSpell(x.by, x.label, t.id);
+      if (m.lifts_curses) for (const x of curseLabels(t)) endCurse(t, x);
       if (m.burns && !outOfFight(ctx, t)) {
         const { ability, type } = m.burns;
         const { count, sides } = parseDiceExpression(m.burns.dice);

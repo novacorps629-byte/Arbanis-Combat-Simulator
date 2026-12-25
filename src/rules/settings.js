@@ -60,7 +60,7 @@ const SETTINGS = {
   // D132: whether a side has 'lost' once everyone of it who still stands is dominated by the other, or
   // the fight goes on until the spell ends.
   'dominated.alone': { value: 'lost', isRight: (value) => ['lost', 'fights_on'].includes(value) },
-  // Q56: whether Empowered Words raises 'all' the spells of a Warrior of the Weird Sisterhood, who has
+  // D143: whether Empowered Words raises 'all' the spells of a Warrior of the Weird Sisterhood, who has
   // to be heard for them, or only the 'first' three, from Weird Words itself.
   'weirdWords.covers': { value: 'all', isRight: (value) => ['all', 'first'].includes(value) },
   // D38: whether the tactics can tell roughly how dangerous an enemy is by looking at it.

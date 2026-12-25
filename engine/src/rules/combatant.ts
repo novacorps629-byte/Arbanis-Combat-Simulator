@@ -1734,7 +1734,8 @@ export function rollDeathSave(
     rng = mathRng,
     decide = recommend,
     advantage = false,
-  }: { rng?: Rng; decide?: Decide; advantage?: boolean } = {},
+    lent = 0,
+  }: { rng?: Rng; decide?: Decide; advantage?: boolean; lent?: number } = {},
 ): { d20: number; dice: number[]; bonus: number } {
   const defy = c.rules.includes("defy_death");
   const mode = defy || advantage ? "advantage" : "normal";
@@ -1743,7 +1744,7 @@ export function rollDeathSave(
   // A foretelling roll can be put in its place (P37), and so can whatever else comes before a save.
   const before = reactBefore({ kind: "save", roller: c, dc }, what, decide);
   const resolved = resolveMode(mode, [...before.modes]).mode;
-  let bonus = lastingDice(c, "save", null, before.dice, rng);
+  let bonus = lent + lastingDice(c, "save", null, before.dice, rng);
   let roll = d20Or(before.d20, resolved, rng);
   const dice = [...roll.rolls];
   const total = () => roll.d20 + bonus + modifiers.trained + modifiers.tired;

@@ -424,6 +424,15 @@
                   }
                 ]
               },
+              "charges": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
               "odds": {
                 "default": null,
                 "anyOf": [
@@ -694,6 +703,7 @@
               "slot_levels",
               "pact_slot",
               "uses",
+              "charges",
               "odds",
               "note",
               "note_message",
@@ -995,6 +1005,15 @@
                   }
                 ]
               },
+              "charges": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
               "odds": {
                 "default": null,
                 "anyOf": [
@@ -1265,6 +1284,588 @@
               "slot_levels",
               "pact_slot",
               "uses",
+              "charges",
+              "odds",
+              "note",
+              "note_message",
+              "strikes"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "$ref": "#/$defs/EncounterAction"
+              },
+              "label": {
+                "type": "string"
+              },
+              "label_message": {
+                "$ref": "#/$defs/Message"
+              },
+              "cost": {
+                "type": "string",
+                "enum": [
+                  "action",
+                  "bonus_action",
+                  "reaction",
+                  "attack",
+                  "free",
+                  "movement",
+                  "legendary"
+                ]
+              },
+              "available": {
+                "type": "boolean"
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "code": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "pending_decision",
+                      "not_started",
+                      "not_your_turn",
+                      "incapacitated",
+                      "defeated",
+                      "economy_used",
+                      "no_attacks_left",
+                      "once_per_turn",
+                      "out_of_range",
+                      "off_map",
+                      "total_cover",
+                      "no_target",
+                      "no_path",
+                      "no_movement",
+                      "no_resources",
+                      "unknown",
+                      "incomplete",
+                      "refused"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "reason_message": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Message"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "reasons": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "pending_decision",
+                        "not_started",
+                        "not_your_turn",
+                        "incapacitated",
+                        "defeated",
+                        "economy_used",
+                        "no_attacks_left",
+                        "once_per_turn",
+                        "out_of_range",
+                        "off_map",
+                        "total_cover",
+                        "no_target",
+                        "no_path",
+                        "no_movement",
+                        "no_resources",
+                        "unknown",
+                        "incomplete",
+                        "refused"
+                      ]
+                    },
+                    "category": {
+                      "type": "string",
+                      "enum": [
+                        "economy",
+                        "turn",
+                        "target",
+                        "movement",
+                        "resource",
+                        "state",
+                        "input",
+                        "other"
+                      ]
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "$ref": "#/$defs/Message"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "category",
+                    "text",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "rollable": {
+                "default": false,
+                "type": "boolean"
+              },
+              "targets": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "creature",
+                          "area",
+                          "self",
+                          "point"
+                        ]
+                      },
+                      "count": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "range": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "ids": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "area": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "shape": {
+                                "type": "string",
+                                "enum": [
+                                  "cone",
+                                  "cube",
+                                  "cylinder",
+                                  "emanation",
+                                  "line",
+                                  "sphere"
+                                ]
+                              },
+                              "size": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "width": {
+                                "default": 5,
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "height": {
+                                "type": "integer",
+                                "minimum": 5,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "shape",
+                              "size",
+                              "width"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "count",
+                      "range",
+                      "ids",
+                      "area"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "slot_levels": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "pact_slot": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "uses": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "left": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "max": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "left",
+                      "max"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "charges": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "odds": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "target": {
+                        "type": "string"
+                      },
+                      "hit": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "critical": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "fail_save": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "average_damage": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "target",
+                      "hit",
+                      "critical",
+                      "fail_save",
+                      "average_damage"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "note": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "note_message": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Message"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "strikes": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "send": {
+                      "type": "string",
+                      "enum": [
+                        "cunning",
+                        "brutal"
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "cost": {
+                      "type": "string"
+                    },
+                    "cost_message": {
+                      "$ref": "#/$defs/Message"
+                    },
+                    "sneak_attack_dice": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "action": {
+                      "$ref": "#/$defs/EncounterAction"
+                    },
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "code": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "pending_decision",
+                            "not_started",
+                            "not_your_turn",
+                            "incapacitated",
+                            "defeated",
+                            "economy_used",
+                            "no_attacks_left",
+                            "once_per_turn",
+                            "out_of_range",
+                            "off_map",
+                            "total_cover",
+                            "no_target",
+                            "no_path",
+                            "no_movement",
+                            "no_resources",
+                            "unknown",
+                            "incomplete",
+                            "refused"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "reason_message": {
+                      "default": null,
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/Message"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "reasons": {
+                      "default": [],
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "pending_decision",
+                              "not_started",
+                              "not_your_turn",
+                              "incapacitated",
+                              "defeated",
+                              "economy_used",
+                              "no_attacks_left",
+                              "once_per_turn",
+                              "out_of_range",
+                              "off_map",
+                              "total_cover",
+                              "no_target",
+                              "no_path",
+                              "no_movement",
+                              "no_resources",
+                              "unknown",
+                              "incomplete",
+                              "refused"
+                            ]
+                          },
+                          "category": {
+                            "type": "string",
+                            "enum": [
+                              "economy",
+                              "turn",
+                              "target",
+                              "movement",
+                              "resource",
+                              "state",
+                              "input",
+                              "other"
+                            ]
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "$ref": "#/$defs/Message"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "category",
+                          "text",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "rollable": {
+                      "default": false,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "send",
+                    "id",
+                    "name",
+                    "cost",
+                    "cost_message",
+                    "sneak_attack_dice",
+                    "action",
+                    "available",
+                    "reason",
+                    "code",
+                    "reason_message",
+                    "reasons",
+                    "rollable"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "action",
+              "label",
+              "label_message",
+              "cost",
+              "available",
+              "reason",
+              "code",
+              "reason_message",
+              "reasons",
+              "rollable",
+              "targets",
+              "slot_levels",
+              "pact_slot",
+              "uses",
+              "charges",
               "odds",
               "note",
               "note_message",
@@ -1566,6 +2167,15 @@
                   }
                 ]
               },
+              "charges": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
               "odds": {
                 "default": null,
                 "anyOf": [
@@ -1836,6 +2446,7 @@
               "slot_levels",
               "pact_slot",
               "uses",
+              "charges",
               "odds",
               "note",
               "note_message",
@@ -2137,6 +2748,15 @@
                   }
                 ]
               },
+              "charges": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
               "odds": {
                 "default": null,
                 "anyOf": [
@@ -2407,6 +3027,7 @@
               "slot_levels",
               "pact_slot",
               "uses",
+              "charges",
               "odds",
               "note",
               "note_message",
@@ -2708,6 +3329,15 @@
                   }
                 ]
               },
+              "charges": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
               "odds": {
                 "default": null,
                 "anyOf": [
@@ -2978,6 +3608,7 @@
               "slot_levels",
               "pact_slot",
               "uses",
+              "charges",
               "odds",
               "note",
               "note_message",
@@ -3279,6 +3910,15 @@
                   }
                 ]
               },
+              "charges": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
               "odds": {
                 "default": null,
                 "anyOf": [
@@ -3549,6 +4189,7 @@
               "slot_levels",
               "pact_slot",
               "uses",
+              "charges",
               "odds",
               "note",
               "note_message",
@@ -3850,6 +4491,15 @@
                   }
                 ]
               },
+              "charges": {
+                "default": [],
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
               "odds": {
                 "default": null,
                 "anyOf": [
@@ -4120,6 +4770,7 @@
               "slot_levels",
               "pact_slot",
               "uses",
+              "charges",
               "odds",
               "note",
               "note_message",
@@ -4136,6 +4787,7 @@
         "economy",
         "attacks",
         "spells",
+        "items",
         "features",
         "save_actions",
         "legendary",
@@ -4173,6 +4825,84 @@
             },
             "roll_hp": {
               "type": "boolean"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "item": {
+                    "type": "string"
+                  },
+                  "base": {
+                    "default": null,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "variant": {
+                    "default": null,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "qty": {
+                    "default": 1,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "equipped": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "attuned": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "charges_spent": {
+                    "default": 0,
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "powers_spent": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "expires": {
+                    "type": "boolean"
+                  },
+                  "notes": {
+                    "default": "",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "item",
+                  "base",
+                  "variant",
+                  "qty",
+                  "equipped",
+                  "attuned",
+                  "charges_spent",
+                  "notes"
+                ],
+                "additionalProperties": false
+              }
             },
             "in_lair": {
               "type": "boolean"
@@ -4301,6 +5031,116 @@
             "id",
             "spell",
             "target"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "again"
+            },
+            "force": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string"
+            },
+            "spell": {
+              "type": "string"
+            },
+            "area": {
+              "type": "object",
+              "properties": {
+                "point": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "number",
+                      "multipleOf": 0.5
+                    },
+                    "y": {
+                      "type": "number",
+                      "multipleOf": 0.5
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "spell"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "stride"
+            },
+            "force": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string"
+            },
+            "tree": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "y": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "x",
+                "y"
+              ],
+              "additionalProperties": false
+            },
+            "to": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "y": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "x",
+                "y"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "tree",
+            "to"
           ],
           "additionalProperties": false
         },
@@ -5066,6 +5906,33 @@
           "properties": {
             "type": {
               "type": "string",
+              "const": "shift"
+            },
+            "force": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string"
+            },
+            "form": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "form"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
               "const": "land"
             },
             "id": {
@@ -5251,11 +6118,105 @@
             },
             "target": {
               "type": "string"
+            },
+            "slip": {
+              "type": "boolean"
             }
           },
           "required": [
             "type",
             "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "invoke"
+            },
+            "force": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string"
+            },
+            "spell": {
+              "type": "string"
+            },
+            "use": {
+              "type": "string",
+              "enum": [
+                "break_enchantment",
+                "dismissal"
+              ]
+            },
+            "target": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "spell",
+            "use",
+            "target"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "steed"
+            },
+            "force": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string"
+            },
+            "does": {
+              "type": "string",
+              "enum": [
+                "dash",
+                "disengage",
+                "dodge",
+                "healing_touch",
+                "fey_step",
+                "fell_glare"
+              ]
+            },
+            "target": {
+              "type": "string"
+            },
+            "to": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "y": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "x",
+                "y"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "does"
           ],
           "additionalProperties": false
         },
@@ -5297,6 +6258,9 @@
               "type": "string"
             },
             "item": {
+              "type": "string"
+            },
+            "power": {
               "type": "string"
             },
             "bonus_action": {
@@ -5664,10 +6628,19 @@
                     "opportunity": {
                       "type": "boolean"
                     },
+                    "bonus": {
+                      "type": "boolean"
+                    },
                     "light_extra": {
                       "type": "boolean"
                     },
                     "cleave": {
+                      "type": "boolean"
+                    },
+                    "radiant": {
+                      "type": "boolean"
+                    },
+                    "horde": {
                       "type": "boolean"
                     },
                     "mastery": {
@@ -5887,6 +6860,32 @@
                     "pact": {
                       "type": "boolean"
                     },
+                    "recovery": {
+                      "type": "boolean"
+                    },
+                    "except": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "y": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "wall": {
                       "type": "object",
                       "properties": {
@@ -6091,7 +7090,47 @@
                     "weapon": {
                       "type": "string"
                     },
+                    "item": {
+                      "type": "string"
+                    },
+                    "power": {
+                      "type": "string"
+                    },
+                    "charges": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
                     "word": {
+                      "type": "string"
+                    },
+                    "ability": {
+                      "type": "string",
+                      "enum": [
+                        "str",
+                        "dex",
+                        "con",
+                        "int",
+                        "wis",
+                        "cha"
+                      ]
+                    },
+                    "choice": {
+                      "type": "string"
+                    },
+                    "creature_types": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "free": {
+                      "type": "string"
+                    },
+                    "vitality": {
+                      "type": "string"
+                    },
+                    "form": {
                       "type": "string"
                     },
                     "unaffected": {
@@ -6752,6 +7791,44 @@
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
+                      },
+                      "imbued": {
+                        "type": "object",
+                        "properties": {
+                          "better": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "dice": {
+                            "type": "string",
+                            "pattern": "^\\d+d\\d+$"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "acid",
+                              "bludgeoning",
+                              "cold",
+                              "fire",
+                              "force",
+                              "lightning",
+                              "necrotic",
+                              "piercing",
+                              "poison",
+                              "psychic",
+                              "radiant",
+                              "slashing",
+                              "thunder"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "better",
+                          "dice",
+                          "type"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
@@ -6815,6 +7892,252 @@
                   },
                   "wards": {
                     "type": "boolean"
+                  },
+                  "resists": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "immune": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "reduces": {
+                    "type": "object",
+                    "properties": {
+                      "dice": {
+                        "type": "string",
+                        "pattern": "^\\d+d\\d+$"
+                      },
+                      "type": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "dice",
+                      "type"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "unaffected_by": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "magic_proof": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "gives": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "save_against": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "save_from_types": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "temp_hp": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "string",
+                        "const": "spellcasting"
+                      }
+                    ]
+                  },
+                  "weapon_damage": {
+                    "type": "object",
+                    "properties": {
+                      "dice": {
+                        "type": "string",
+                        "pattern": "^\\d+d\\d+$"
+                      },
+                      "type": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "dice",
+                      "type"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "heals_most": {
+                    "type": "boolean"
+                  },
+                  "death_saves": {
+                    "type": "boolean"
+                  },
+                  "shares_damage": {
+                    "type": "boolean"
+                  },
+                  "leash": {
+                    "type": "integer",
+                    "minimum": 5,
+                    "maximum": 9007199254740991
+                  },
+                  "sanctuary": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "string",
+                        "const": "spell_dc"
+                      }
+                    ]
+                  },
+                  "sure_footed": {
+                    "type": "boolean"
+                  },
+                  "slips_free": {
+                    "type": "boolean"
+                  },
+                  "indifferent": {
+                    "type": "boolean"
+                  },
+                  "only_against_source": {
+                    "type": "boolean"
+                  },
+                  "suffers": {
+                    "type": "object",
+                    "properties": {
+                      "dice": {
+                        "type": "string",
+                        "pattern": "^\\d+d\\d+$"
+                      },
+                      "type": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "dice",
+                      "type"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "forced_dodge": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "string",
+                        "const": "spell_dc"
+                      }
+                    ]
+                  },
+                  "curse": {
+                    "type": "boolean"
+                  },
+                  "half_cover": {
+                    "type": "boolean"
+                  },
+                  "no_verbal": {
+                    "type": "boolean"
+                  },
+                  "revives": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "aura_cover": {
+                    "type": "boolean"
+                  },
+                  "hallowed": {
+                    "type": "object",
+                    "properties": {
+                      "attack": {
+                        "type": "string"
+                      },
+                      "bonus": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "attack",
+                      "bonus"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "resistances": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "acid",
+                        "bludgeoning",
+                        "cold",
+                        "fire",
+                        "force",
+                        "lightning",
+                        "necrotic",
+                        "piercing",
+                        "poison",
+                        "psychic",
+                        "radiant",
+                        "slashing",
+                        "thunder"
+                      ]
+                    }
+                  },
+                  "immunities": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "acid",
+                        "bludgeoning",
+                        "cold",
+                        "fire",
+                        "force",
+                        "lightning",
+                        "necrotic",
+                        "piercing",
+                        "poison",
+                        "psychic",
+                        "radiant",
+                        "slashing",
+                        "thunder"
+                      ]
+                    }
+                  },
+                  "condition_immunities": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "strength": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
                   },
                   "darkvision": {
                     "type": "integer",
@@ -6881,7 +8204,8 @@
                     "type": "string",
                     "enum": [
                       "friend",
-                      "leaves"
+                      "leaves",
+                      "charmer"
                     ]
                   },
                   "spared_by": {
@@ -7087,10 +8411,19 @@
             "opportunity": {
               "type": "boolean"
             },
+            "bonus": {
+              "type": "boolean"
+            },
             "light_extra": {
               "type": "boolean"
             },
             "cleave": {
+              "type": "boolean"
+            },
+            "radiant": {
+              "type": "boolean"
+            },
+            "horde": {
               "type": "boolean"
             },
             "mastery": {
@@ -7282,6 +8615,15 @@
                 "slashing",
                 "thunder"
               ]
+            },
+            "weapon": {
+              "type": "string"
+            },
+            "cures": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             },
             "summon": {
               "type": "object",
@@ -7505,6 +8847,32 @@
             "pact": {
               "type": "boolean"
             },
+            "recovery": {
+              "type": "boolean"
+            },
+            "except": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "y": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "x",
+                  "y"
+                ],
+                "additionalProperties": false
+              }
+            },
             "wall": {
               "type": "object",
               "properties": {
@@ -7709,7 +9077,47 @@
             "weapon": {
               "type": "string"
             },
+            "item": {
+              "type": "string"
+            },
+            "power": {
+              "type": "string"
+            },
+            "charges": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
             "word": {
+              "type": "string"
+            },
+            "ability": {
+              "type": "string",
+              "enum": [
+                "str",
+                "dex",
+                "con",
+                "int",
+                "wis",
+                "cha"
+              ]
+            },
+            "choice": {
+              "type": "string"
+            },
+            "creature_types": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "free": {
+              "type": "string"
+            },
+            "vitality": {
+              "type": "string"
+            },
+            "form": {
               "type": "string"
             },
             "unaffected": {
@@ -8131,6 +9539,13 @@
                       "null"
                     ]
                   },
+                  "lent": {
+                    "type": "string",
+                    "enum": [
+                      "resistance",
+                      "immunity"
+                    ]
+                  },
                   "ignores_resistance": {
                     "type": "boolean"
                   }
@@ -8142,6 +9557,12 @@
               }
             },
             "resistances": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "immunities": {
               "type": "array",
               "items": {
                 "type": "string"
@@ -8232,6 +9653,9 @@
               "type": "integer",
               "minimum": -9007199254740991,
               "maximum": 9007199254740991
+            },
+            "advantage": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -8383,6 +9807,11 @@
               "type": "string"
             },
             "amount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "long_rests": {
               "type": "integer",
               "minimum": 1,
               "maximum": 9007199254740991
@@ -8573,6 +10002,57 @@
           "required": [
             "type",
             "spell"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "prayed_for"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "take_shape"
+            },
+            "form": {
+              "type": "string"
+            },
+            "source": {
+              "type": "string",
+              "enum": [
+                "wild-shape",
+                "polymorph"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "form",
+            "source"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "leave_shape"
+            }
+          },
+          "required": [
+            "type"
           ],
           "additionalProperties": false
         },
@@ -8823,6 +10303,31 @@
             "type",
             "id",
             "spent"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "spend_power"
+            },
+            "id": {
+              "type": "string"
+            },
+            "power": {
+              "type": "string"
+            },
+            "charges": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "type",
+            "id"
           ],
           "additionalProperties": false
         },

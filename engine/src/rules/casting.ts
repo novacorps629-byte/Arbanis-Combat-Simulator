@@ -37,6 +37,7 @@ import {
   type DamageInstance,
   type DamagePart,
   type DamageResult,
+  mostOf,
   type RolledDamage,
   rollDamage,
   takeDamage,
@@ -109,6 +110,8 @@ export interface CastOptions {
   extraOnHit?: (target: number) => readonly DamagePart[];
   /** Targets (by index) that don't resist: no save, as if it failed (Levitate; our addition). */
   willing?: ReadonlySet<number>;
+  /** It isn't magic, though it does what a spell does: a witch's thrown brew (our addition). */
+  nonmagical?: boolean;
   /** Whether a duplicate of `targets[target]` takes the hit instead (Mirror Image; ours). */
   decoyFor?: (target: number) => boolean;
   /**
@@ -269,6 +272,7 @@ export function castSpell(
     succeed,
     extraOnHit,
     willing,
+    nonmagical = false,
     decoyFor,
     leapFrom,
     keeps_concentration = false,
@@ -402,7 +406,7 @@ export function castSpell(
     (d) =>
       parts.length > 0 &&
       (!d.cantrip || cantrip) &&
-      (d.list === null || spell.lists.includes(d.list)) &&
+      (d.list === null || spell.lists.includes(d.list) || d.also?.includes(spell.id)) &&
       (d.school === null || spell.school.toLowerCase() === d.school) &&
       (d.damage_type === null || types.has(d.damage_type)) &&
       (d.spell == null || d.spell === spell.id),
@@ -422,7 +426,7 @@ export function castSpell(
       : withBonus;
   };
   // Potent Cantrip: a cantrip that misses or is saved against still deals half damage.
-  const potent = cantrip && caster.rules.includes("potent_cantrip");
+  const potent = cantrip && !spell.item_power && caster.rules.includes("potent_cantrip");
 
   if (by_hand) {
     // The caster's dice only: an attack roll per beam or ray with its damage, else the damage
@@ -632,7 +636,7 @@ export function castSpell(
     const resolved = resolveSave(effect, partsFor(true), targets, rng, decide, potent, {
       careful,
       heightened,
-      magic: true,
+      magic: !nonmagical,
       modesFor: saveModesFor,
       succeed,
       willing,
@@ -662,9 +666,10 @@ export function castSpell(
     }
     const rolled = sharedDamage();
     for (const [i, target] of targets.entries()) {
-      results.push(
-        targetResult(i, target, { instances: rolled ? toInstances(rolled) : [], critical }),
-      );
+      const instances = rolled ? toInstances(rolled) : [];
+      // Shining Smite's light, after the hit it rides on.
+      const on_hit = m.after_hit ? m.on_hit : [];
+      results.push(targetResult(i, target, { instances, critical, on_hit }));
     }
   }
 
@@ -676,7 +681,7 @@ export function castSpell(
     const dc = line?.save_dc ?? 0;
     const effect = { ...f.save, dc, conditions: [] };
     const resolved = resolveSave(effect, followParts, [...targets, ...nearby], rng, decide, false, {
-      magic: true,
+      magic: !nonmagical,
     });
     follow_up = { ability: f.save.ability, dc, damage: resolved.damage, targets: resolved.targets };
   }
@@ -689,7 +694,9 @@ export function castSpell(
     const disciple = slotted && caster.rules.includes("disciple_of_life") ? 2 + slot : 0;
     for (const [i, target] of targets.entries()) {
       const current = results[i] ?? targetResult(i, target, {});
-      const amount = healing + disciple;
+      // Beacon of Hope (p. 112): it "regains the maximum number of Hit Points possible".
+      const amount =
+        (target.heals_most ? mostOf(healParts(m, modifier, above)) : healing) + disciple;
       const actions: PlayAction[] = [...current.actions, { type: "heal", amount }];
       results[i] = { ...current, healing: amount, actions };
     }
@@ -741,18 +748,18 @@ function followUpParts(f: NonNullable<SpellMechanics["follow_up"]>, above: numbe
 function healRoll(parts: readonly DamagePart[], caster: Combatant, rng: Rng): number {
   if (!caster.rules.includes("supreme_healing")) return rollDamage(parts, { rng }).total;
   // "instead use the highest number possible for each die"
-  return parts.reduce((total, p) => {
-    if (!p.dice) return total + p.bonus;
-    const { count, sides } = parseDiceExpression(p.dice);
-    return total + count * sides + p.bonus;
-  }, 0);
+  return mostOf(parts);
 }
 
 /** A healing spell's parts, with the dice a higher slot adds. */
 function healParts(m: SpellMechanics, modifier: number, above: number): DamagePart[] {
   const heal = m.heal as NonNullable<SpellMechanics["heal"]>;
   const parts: DamagePart[] = [
-    { dice: heal.dice, bonus: heal.add_modifier ? modifier : 0, type: "healing" },
+    {
+      dice: heal.dice,
+      bonus: (heal.add_modifier ? modifier : 0) + (heal.bonus ?? 0),
+      type: "healing",
+    },
   ];
   if (m.upcast?.heal && above) {
     const { count, sides } = parseDiceExpression(m.upcast.heal);
@@ -893,7 +900,7 @@ function resolveSave(
       modes.push(modeReason("disadvantage", message("reason.heightened")));
     }
     // Magic Resistance: "Advantage on saving throws against spells".
-    if (metamagic.magic && t.magic_resistance) {
+    if (metamagic.magic && (t.magic_resistance || t.rules.includes("spell_resistance"))) {
       modes.push(modeReason("advantage", message("reason.magic_resistance", { name: t.name })));
     }
     return rollSavingThrow(t, effect.ability, effect.dc, {

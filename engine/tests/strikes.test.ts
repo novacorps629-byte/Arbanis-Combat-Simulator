@@ -11,6 +11,7 @@ import {
   createState,
   type Encounter,
   type EncounterAction,
+  encounterCombatant,
   scriptedRng,
 } from "../src/index";
 import { autocomplete, catalog, classBuild, levelUpIn } from "./helpers";
@@ -286,10 +287,20 @@ describe("Agonizing Blast and Sacred Weapon", () => {
     const vera = level("paladin", 3, "Vera");
     const before = computePlaySheet(vera, createState(vera, catalog), catalog);
     const s = session({ vera });
-    s.act([], toggle("vera", "paladin:sacred-weapon"));
-    const after = computePlaySheet(vera, s.states.vera as CharacterState, catalog);
-    const sword = (sheet: typeof before) => sheet.attacks.find((a) => a.weapon)?.attack_bonus ?? 0;
-    expect(sword(after) - sword(before)).toBe(Math.max(1, before.modifiers.cha));
+    const weapon = before.attacks.find((a) => a.weapon && a.kind === "melee");
+    const attack_bonus = () =>
+      encounterCombatant(s.encounter(), "vera", {
+        catalog,
+        characters: { vera: { build: vera, state: s.states.vera as CharacterState } },
+      }).attacks.find((a) => a.name === weapon?.name)?.attack_bonus ?? 0;
+    const plain = attack_bonus();
+    s.act([], {
+      type: "feature",
+      id: "vera",
+      feature: "paladin:sacred-weapon",
+      weapon: weapon?.name,
+    });
+    expect(attack_bonus() - plain).toBe(Math.max(1, before.modifiers.cha));
     expect(s.states.vera?.uses_spent).toMatchObject({ "paladin:channel-divinity": 1 });
   });
 });

@@ -25,14 +25,15 @@ const SETTINGS = {
   // D58: the first weapon a character uses in a fight was in its hands already, or its hands are
   // 'empty' and it has to draw one.
   'hands.start': { value: 'first_weapon', isRight: (value) => ['first_weapon', 'empty'].includes(value) },
-  // Q42: Frightened counts while the source of fear is 'seen', or in a 'line' that nothing blocks.
-  'frightened.sight': { value: 'seen', isRight: (value) => ['seen', 'line'].includes(value) },
-  // Q41: whether Blinded still changes the attack rolls of and against someone with Blindsight.
+  // D93: Frightened counts while nothing on the map blocks the 'line' to the source of fear, also when
+  // it is Invisible, or only while the source is 'seen'.
+  'frightened.sight': { value: 'line', isRight: (value) => ['seen', 'line'].includes(value) },
+  // D92: whether Blinded still changes the attack rolls of and against someone with Blindsight.
   'blindsight.blinded': { value: 'counts', isRight: (value) => ['counts', 'ignores_blinded'].includes(value) },
   // D68: whether the extra movement of a Dash with a Fly, Climb or Swim Speed is for 'any' movement,
   // or for its 'own' speed only.
   'dash.special': { value: 'any', isRight: (value) => ['any', 'own'].includes(value) },
-  // Q44: whether someone with a weapon that reaches 10 feet can make an Opportunity Attack only when
+  // D94: whether someone with a weapon that reaches 10 feet can make an Opportunity Attack only when
   // a creature leaves its 'longest' reach, or also when it leaves the 5 feet of 'each' shorter one.
   'opportunity.reach': { value: 'longest', isRight: (value) => ['longest', 'each'].includes(value) },
   // D22: a witch's familiar acts right after her, or on its own Initiative.

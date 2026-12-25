@@ -10,7 +10,7 @@
 
 import { type Catalog, lookup } from "../content/catalog";
 import type { CharacterBuild } from "../models/build";
-import type { ConditionDef, MagicItemDef } from "../models/content";
+import type { ConditionDef, ItemPower, MagicItemDef } from "../models/content";
 import type { Message } from "../models/messages";
 import type { OptionReason } from "../models/options";
 import {
@@ -25,6 +25,7 @@ import { type Resolution, resolve } from "../rules/build-resolution";
 import { choiceIssues } from "../rules/build-validation";
 import {
   type Combatant,
+  combatantFromMonster,
   conditionRolls,
   type D20TestRequest,
   type D20TestResult,
@@ -45,6 +46,7 @@ import {
   type PlayContext,
   type SpellLine,
 } from "../rules/sheet";
+import { polymorphSheet, wildShapeSheet } from "../rules/shapes";
 import { BuildError, setChoice } from "./builder";
 import { optionReason } from "./refusals";
 
@@ -160,7 +162,10 @@ function restChoiceKeys(res: Resolution): Set<string> {
 }
 
 /** Resolve inventory entries against the catalog: names, bases, whether their magic works. */
-export function carriedItems(state: CharacterState, catalog: Catalog): CarriedItem[] {
+export function carriedItems(
+  state: { readonly inventory: readonly ItemInstance[] },
+  catalog: Catalog,
+): CarriedItem[] {
   return state.inventory.map((i) => {
     const magic = lookup(catalog.magic_items, i.item) ?? null;
     const base = magic ? (i.base ?? onlyBase(magic)) : i.item;
@@ -177,6 +182,7 @@ export function carriedItems(state: CharacterState, catalog: Catalog): CarriedIt
       active,
       attuned: i.attuned,
       variant: i.variant,
+      charges_left: magic?.charges == null ? null : magic.charges - i.charges_spent,
     };
   });
 }
@@ -257,9 +263,9 @@ function playedSheet(build: CharacterBuild, state: CharacterState, catalog: Cata
     if (fixed) frozenStates.set(state, { build, catalog, played });
     return played;
   };
-  const { choices, inventory, conditions, exhaustion, active, lasting = [] } = state;
+  const { choices, inventory, conditions, exhaustion, active, lasting = [], shape = null } = state;
   const key = keep
-    ? JSON.stringify([choices, inventory, conditions, exhaustion, active, lasting])
+    ? JSON.stringify([choices, inventory, conditions, exhaustion, active, lasting, shape])
     : "";
   const known = keep ? playedSheets.get(build)?.get(catalog)?.get(key) : undefined;
   if (known) return remember(known);
@@ -275,7 +281,13 @@ function playedSheet(build: CharacterBuild, state: CharacterState, catalog: Cata
     active: new Set(active),
     lasting: lasting.map((x) => ({ ...x })),
   };
-  const sheet = computeSheet(played, catalog, res, context);
+  const trueForm = computeSheet(played, catalog, res, context);
+  const form = shape && lookup(catalog.monsters, shape.form);
+  const sheet = !form
+    ? trueForm
+    : shape.source === "polymorph"
+      ? polymorphSheet(trueForm, form, context)
+      : wildShapeSheet(trueForm, form, played, catalog, res, context);
   const made = { sheet, items, restKeys: restChoiceKeys(res) };
   if (!keep) return made;
   deepFreeze(sheet);
@@ -438,12 +450,14 @@ export function spellSlots(
 function characterDefenses(
   sheet: DerivedSheet,
   conditions: ReadonlySet<string>,
-  more: readonly string[] = [],
+  more: Pick<Defenses, "resistances" | "immunities"> = {},
 ): Required<Defenses> {
-  const resistances = conditions.has("petrified")
-    ? [...sheet.resistances, ...more, "all"]
-    : [...sheet.resistances, ...more];
-  return { resistances, vulnerabilities: [], immunities: [] };
+  const resistances = [...sheet.resistances, ...(more.resistances ?? [])];
+  if (conditions.has("petrified")) resistances.push("all");
+  const { vulnerabilities: formVuln = [], immunities: formImm = [] } = sheet.form ?? {};
+  const vulnerabilities = [...sheet.vulnerabilities, ...formVuln];
+  const immunities = [...sheet.immunities, ...formImm, ...(more.immunities ?? [])];
+  return { resistances, vulnerabilities, immunities };
 }
 
 /**
@@ -501,7 +515,8 @@ export function combatantFromCharacter(
     no_spells: sheet.untrained_armor !== null || sheet.toggles.some((t) => t.active && t.no_spells),
     untrained_armor: sheet.untrained_armor,
     condition_immunities: sheet.condition_immunities,
-    save_actions: [],
+    // The saving throw effects of a form it has (a Giant Spider's Web).
+    save_actions: sheet.form ? combatantFromMonster(sheet.form).save_actions : [],
     condition_rolls: conditionRolls(conditions, catalog.conditions),
     legendary_actions: [],
     legendary_resistance: 0,
@@ -522,6 +537,7 @@ export function combatantFromCharacter(
     heroic_inspiration: sheet.play.heroic_inspiration,
     // Indomitable (a named rule): the Fighter level, while a use is left.
     indomitable: sheet.rules.includes("indomitable") ? indomitableBonus(sheet) : null,
+    ranged_ac: sheet.ranged_ac,
     spellcasting: sheet.spellcasting.flatMap((line) =>
       line.ability === null || line.save_dc === null || line.attack_bonus === null
         ? []
@@ -855,6 +871,12 @@ function attunementBlocker(res: Resolution, magic: MagicItemDef): Message | null
 
 // --- actions ------------------------------------------------------------------------------
 
+/** Back to its true form. Polymorph's Temporary Hit Points "vanish if any remain". */
+function leaveShape(s: CharacterState): void {
+  if (s.shape?.source === "polymorph") s.hp.temp = 0;
+  delete s.shape;
+}
+
 /**
  * Apply one action. Throws `PlayError` (with readable messages) if the action isn't possible;
  * otherwise returns the new state (the old one is untouched) and notes.
@@ -893,7 +915,7 @@ export function applyAction(
       const hit = takeDamage(
         { hp: current, temp: s.hp.temp, max: p.hp.max },
         action.instances ?? [{ amount: action.amount ?? 0, type: action.damage_type ?? null }],
-        characterDefenses(sheet, conditionsNow, action.resistances),
+        characterDefenses(sheet, conditionsNow, action),
         { critical: action.critical },
       );
       notes.push(...hit.messages);
@@ -966,6 +988,23 @@ export function applyAction(
       }
       break;
     }
+    case "take_shape": {
+      const form =
+        lookup(catalog.monsters, action.form) ??
+        fail(message("refusal.unknown_monster", { monster: action.form }));
+      if (s.dead) fail(message("refusal.character_dead"));
+      leaveShape(s);
+      s.shape = { form: form.id, source: action.source };
+      // "you gain a number of Temporary Hit Points equal to your Druid level" (p. 43); "The target
+      // gains a number of Temporary Hit Points equal to the Hit Points of the Beast form" (p. 153).
+      if (action.source === "polymorph") s.hp.temp = form.hit_points;
+      else s.hp.temp = Math.max(s.hp.temp, sheet.wild_shape?.temp_hp ?? 0);
+      break;
+    }
+    case "leave_shape": {
+      leaveShape(s);
+      break;
+    }
     case "revive": {
       if (!s.dead) fail(message("refusal.character_not_dead"));
       s.dead = false;
@@ -985,7 +1024,9 @@ export function applyAction(
       // Defy Death (Survivor): "Advantage on Death Saving Throws … when you roll 18–20 on a Death
       // Saving Throw, you gain the benefit of rolling a 20 on it". A roll given by hand is final.
       const defy = sheet.rules.includes("defy_death");
-      const dice = action.roll ? [] : [rng.int(1, 20), ...(defy ? [rng.int(1, 20)] : [])];
+      const dice = action.roll
+        ? []
+        : [rng.int(1, 20), ...(defy || action.advantage ? [rng.int(1, 20)] : [])];
       const d20 = action.roll ?? Math.max(...dice);
       // A Death Saving Throw is a D20 Test, which Exhaustion reduces by 2 per level (p. 180-181).
       const tired = s.exhaustion ? -2 * s.exhaustion : 0;
@@ -1003,7 +1044,10 @@ export function applyAction(
         notes.push(message("death_save.natural_20"));
         break;
       }
-      if (d20 === 1) s.death_saves.failures = Math.min(3, s.death_saves.failures + 2);
+      // Periapt of Wound Closure (our addition): "you can change a roll of 9 or lower to a 10,
+      // turning a failed save into a successful one".
+      if (sheet.rules.includes("wound_closure")) s.death_saves.successes += 1;
+      else if (d20 === 1) s.death_saves.failures = Math.min(3, s.death_saves.failures + 2);
       else if (d20 + (action.bonus ?? 0) + tired >= 10) s.death_saves.successes += 1;
       else s.death_saves.failures += 1;
       notes.push(
@@ -1032,6 +1076,7 @@ export function applyAction(
     case "short_rest": {
       if (s.dead || current < 1) fail(message("refusal.you_need_least_hit"));
       endToggles(s, sheet, notes, message("why.rest"));
+      leaveShape(s);
       let hp = current;
       for (const spend of action.hit_dice ?? []) {
         const pool = p.hit_dice.find((d) => d.die === spend.die);
@@ -1040,7 +1085,9 @@ export function applyAction(
           fail(message("refusal.no_hit_point_dice", { die: spend.die }));
         const d = spend.roll ?? rng.int(1, spend.die);
         if (d < 1 || d > spend.die) fail(message("refusal.roll_between", { die: spend.die }));
-        const gained = Math.max(1, d + sheet.modifiers.con);
+        // Periapt of Wound Closure doubles it (our addition).
+        const twice = sheet.rules.includes("wound_closure") ? 2 : 1;
+        const gained = twice * Math.max(1, d + sheet.modifiers.con);
         const dice = spend.roll === undefined ? [d] : [];
         rng.note?.({ kind: "hit_die", by: undefined, dice, total: gained, why: "Hit Point Die" });
         hp = Math.min(p.hp.max, hp + gained);
@@ -1056,6 +1103,10 @@ export function applyAction(
           s.uses_spent[u.key] = Math.max(0, spent - u.short_rest_regain);
       }
       s.pact_slots_spent = 0;
+      for (const i of s.inventory) restoreUses(i, catalog, "short");
+      // Tireless (Ranger, SRD p. 59; our addition): "Whenever you finish a Short Rest, your
+      // Exhaustion level, if any, decreases by 1."
+      if (sheet.rules.includes("tireless") && s.exhaustion > 0) s.exhaustion -= 1;
       if (action.recover_slots?.length) recoverSlots(action.recover_slots, s, sheet, notes);
       notes.push(message("rest.short"));
       break;
@@ -1063,6 +1114,7 @@ export function applyAction(
     case "long_rest": {
       if (s.dead || current < 1) fail(message("refusal.you_need_least_hit_2"));
       endToggles(s, sheet, notes, message("why.rest"));
+      leaveShape(s);
       s.lasting = [];
       s.inventory = s.inventory.filter((i) => !i.expires);
       s.hp = { current: null, temp: 0 };
@@ -1072,11 +1124,22 @@ export function applyAction(
       s.spell_slots_spent = [];
       s.spell_slots_created = []; // "Any spell slot you create … vanishes when you finish a Long Rest"
       s.pact_slots_spent = 0;
-      s.uses_spent = {};
+      // A Wish keeps Divine Intervention away for 2d4 Long Rests, this one included (P22).
+      const before = s.uses_spent;
+      const owed = Object.entries(s.uses_owed ?? {}).filter(([, rests]) => rests > 1);
+      s.uses_spent = Object.fromEntries(owed.map(([key]) => [key, 1]));
+      for (const u of sheet.limited_uses) {
+        const left = Math.max(0, (before[u.key] ?? 0) - (u.long_rest_regain ?? Infinity));
+        if (left) s.uses_spent[u.key] = Math.max(s.uses_spent[u.key] ?? 0, left);
+      }
+      delete s.uses_owed;
+      if (owed.length) s.uses_owed = Object.fromEntries(owed.map(([key, n]) => [key, n - 1]));
+      delete s.prayed_for;
       if (s.exhaustion > 0) {
         s.exhaustion -= 1;
         notes.push(message("rest.exhaustion", { level: s.exhaustion }));
       }
+      for (const i of s.inventory) rechargeItem(i, catalog, rng);
       const played = resolve(playBuild(build, state, catalog), catalog);
       if (played.sources.some((src) => src.grants.on_long_rest.includes("heroic_inspiration"))) {
         s.heroic_inspiration = true;
@@ -1118,8 +1181,12 @@ export function applyAction(
       if (use.spent + amount > use.max)
         fail(message("refusal.uses_left_count", { name: use.name, left: use.max - use.spent }));
       s.uses_spent[use.key] = use.spent + amount;
+      if (action.long_rests) s.uses_owed = { ...s.uses_owed, [use.key]: action.long_rests };
       break;
     }
+    case "prayed_for":
+      s.prayed_for = true;
+      break;
     case "use_feature": {
       const feature =
         sheet.actions.find((a) => a.key === action.key) ??
@@ -1127,6 +1194,13 @@ export function applyAction(
       if (feature.pool && action.amount === undefined)
         fail(message("refusal.how_much_amount", { feature: feature.name }));
       const amount = feature.pool ? (action.amount as number) : feature.cost;
+      if (feature.limited_by) {
+        // "you can't do so again until you finish a Long Rest" (our addition).
+        const limit = p.uses.find((u) => u.key === feature.limited_by);
+        if (!limit || limit.spent >= limit.max)
+          fail(message("refusal.no_uses", { feature: feature.name }));
+        else s.uses_spent[limit.key] = limit.spent + 1;
+      }
       if (feature.slot_exchange) {
         exchangeSlot(feature, action.level, s, p, notes);
         break;
@@ -1433,6 +1507,14 @@ export function applyAction(
       item.charges_spent = action.spent;
       break;
     }
+    case "spend_power": {
+      const item = needItem(action.id);
+      const magic =
+        lookup(catalog.magic_items, item.item) ??
+        fail(message("refusal.not_magic", { item: item.item }));
+      spendPower(s, item, magic, action.power, action.charges ?? 0, fail);
+      break;
+    }
     case "buy": {
       const qty = action.qty ?? 1;
       const def = itemPrice(catalog, action.item);
@@ -1586,11 +1668,13 @@ function recoverSlots(
   sheet: PlaySheet,
   notes: Message[],
 ): void {
-  const use = sheet.play.uses.find((u) => u.key.endsWith(":arcane-recovery"));
-  if (!use || use.spent >= use.max)
-    throw new PlayError([message("refusal.no_uses", { feature: "Arcane Recovery" })]);
-  const wizard = sheet.classes.find((c) => c.class_id === "wizard")?.level ?? 0;
-  const most = Math.ceil(wizard / 2);
+  const use = sheet.play.uses.find(
+    (u) => /:(arcane|natural)-recovery$/.test(u.key) && u.spent < u.max,
+  );
+  if (!use) throw new PlayError([message("refusal.no_uses", { feature: "Arcane Recovery" })]);
+  // Natural Recovery (Circle of the Land, SRD p. 46) is the same for a Druid (our addition).
+  const from = use.key.split(":")[0];
+  const most = Math.ceil((sheet.classes.find((c) => c.class_id === from)?.level ?? 0) / 2);
   if (levels.reduce((sum, level) => sum + level, 0) > most || levels.some((level) => level > 5))
     throw new PlayError([message("refusal.recover_too_much", { most })]);
   for (const level of levels) {
@@ -1599,7 +1683,7 @@ function recoverSlots(
     s.spell_slots_spent[level - 1] = spent - 1;
   }
   s.uses_spent[use.key] = use.spent + 1;
-  notes.push(message("rest.arcane_recovery", { levels: levels.map(String) }));
+  notes.push(message("rest.arcane_recovery", { name: use.name, levels: levels.map(String) }));
 }
 
 /** Every active toggle ends (a rest lasts longer than Rage's 10 minutes). */
@@ -1609,6 +1693,61 @@ function endToggles(s: CharacterState, sheet: PlaySheet, notes: Message[], why: 
     notes.push(message("toggle.ends", { toggle: name, why }));
   }
   s.active = [];
+}
+
+/** How often one of an item's powers was used since it came back, by what counts its uses. */
+export const usesOfPower = (power: ItemPower): string => power.shares ?? power.id;
+
+/** Takes what a magic item's power costs from it: charges, a use, or the item (our addition). */
+export function spendPower(
+  s: { inventory: ItemInstance[] },
+  item: ItemInstance,
+  magic: MagicItemDef,
+  powerId: string | undefined,
+  charges: number,
+  fail: (why: Message) => never,
+): void {
+  const power = magic.powers?.find((x) => x.id === powerId);
+  if (powerId !== undefined && !power) {
+    fail(message("refusal.no_power", { item: magic.name, power: powerId }));
+  }
+  if (charges > (magic.charges ?? 0) - item.charges_spent) {
+    fail(message("refusal.no_charges_left", { item: magic.name }));
+  }
+  item.charges_spent += charges;
+  if (power?.uses !== undefined) {
+    const key = usesOfPower(power);
+    const spent = item.powers_spent?.[key] ?? 0;
+    if (spent >= power.uses) fail(message("refusal.no_uses_left", { toggle: power.name }));
+    item.powers_spent = { ...item.powers_spent, [key]: spent + 1 };
+  }
+  if (!power?.uses_up) return;
+  if (item.qty > 1) item.qty -= 1;
+  else s.inventory = s.inventory.filter((i) => i.id !== item.id);
+}
+
+/** Gives an item's powers back the uses that this rest restores. */
+function restoreUses(item: ItemInstance, catalog: Catalog, rest: "short" | "long"): void {
+  if (!item.powers_spent) return;
+  const powers = lookup(catalog.magic_items, item.item)?.powers ?? [];
+  const kept = Object.entries(item.powers_spent).filter(([key]) =>
+    powers.some(
+      (p) =>
+        usesOfPower(p) === key &&
+        (p.recharge === "never" || (rest === "short" && p.recharge === "long")),
+    ),
+  );
+  if (kept.length) item.powers_spent = Object.fromEntries(kept);
+  else delete item.powers_spent;
+}
+
+/** A Long Rest stands for the next dawn, when most magic items regain charges and uses. */
+function rechargeItem(item: ItemInstance, catalog: Catalog, rng: Rng): void {
+  restoreUses(item, catalog, "long");
+  const regains = lookup(catalog.magic_items, item.item)?.regains;
+  if (!regains || !item.charges_spent) return;
+  const back = regains === "all" ? item.charges_spent : roll(regains, rng).total;
+  item.charges_spent = Math.max(0, item.charges_spent - back);
 }
 
 function regainConsciousness(s: CharacterState, notes: Message[]): void {

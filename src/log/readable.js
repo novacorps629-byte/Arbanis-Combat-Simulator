@@ -38,19 +38,15 @@ function test({ dice, mode, why, d20, mods = [], total = d20, heroic, reroll, re
   return `${text}${d20}${added(mods, named)}${mods.length ? ` = ${total}` : ''}`;
 }
 
-/** @param {object[]} events a whole fight's events, from the first */
-export function readableLog(events) {
+/** How each kind of event is told. It follows Hit Points and places, so tell every event, in order. */
+function teller(events) {
   const fight = events.find(({ type }) => type === 'fight');
   if (!fight) throw new Error('A log starts with the "fight" event, which names the creatures.');
   const creatures = new Map(fight.creatures.map((c) => [c.id, { ...c }]));
   const name = (id) => creatures.get(id)?.name ?? id;
   const hpOf = (id) => `${creatures.get(id).hp}/${creatures.get(id).max}`;
 
-  const lines = [`# ${fight.setup ?? 'Fight'}`, '', `Map ${fight.map}, seed ${fight.seed}.`, '', '## Setup', ''];
-  for (const side of new Set(fight.creatures.map((c) => c.side))) {
-    const members = fight.creatures.filter((c) => c.side === side);
-    lines.push(`- ${side}: ${members.map((c) => `${c.name} (${c.at}, AC ${c.ac}, ${c.hp}/${c.max} HP)`).join(', ')}.`);
-  }
+  for (const { who: id, ...e } of events) if (e.type === 'joins') creatures.set(id, { id, ...e });
 
   const tell = {
     initiative: (e) => `${name(e.who)} ${test(e, ['Initiative'])}`,
@@ -62,11 +58,16 @@ export function readableLog(events) {
       // Being pushed uses none of its movement, so there are no feet to give.
       return e.cause ? `${e.cause} moves ${name(e.who)} ${way}` : `${e.jumps ? 'jumps' : 'moves'} ${way} (${e.free ? 'free, without provoking' : `${e.feet} feet${e.readied ? ' of a readied move' : ''}`})${e.drags ? `, dragging ${listing(e.drags.map(name))}` : ''}`;
     },
+    joins: (e) => `${name(e.who)} appears at ${e.at} (AC ${e.ac}, ${e.hp}/${e.max} HP)`,
+    arrives: ({ creature: c }) => {
+      creatures.set(c.id, { ...c });
+      return `${c.name} appears at ${c.at} (AC ${c.ac}, ${c.hp}/${c.max} HP)`;
+    },
     left: (e) => `${name(e.who)} leaves the map from ${e.from}`,
     stopped: (e) => `${name(e.who)} stops at ${e.at} on the way to ${e.short}`,
     action: (e, turn) => {
       const at = [e.target, ...(e.targets ?? [])].filter((id) => id && id !== e.who).map(name);
-      return `${e.who === turn ? '' : `${name(e.who)}: `}${e.does}${e.choice ? ` (${e.choice})` : ''}${at.length ? ` at ${listing(at)}` : ''}${e.level ? ` (level ${e.level})` : ''}${e.until ? `, ${e.until}` : ''}`;
+      return `${e.who === turn ? '' : `${name(e.who)}: `}${e.does}${e.using ? ` from the ${e.using}` : ''}${e.choice ? ` (${e.choice})` : ''}${at.length ? ` at ${listing(at)}` : ''}${e.level ? ` (level ${e.level})` : ''}${e.until ? `, ${e.until}` : ''}`;
     },
     attack: (e, turn) => {
       const cover = e.cover ? ` with ${COVER[e.cover.degree]}${e.cover.by ? ` from ${e.cover.by}` : ''}` : '';
@@ -120,15 +121,37 @@ export function readableLog(events) {
     choice: (e) => `${name(e.who)} has a choice: ${e.question}`,
     answer: (e) => `${name(e.who)} says ${typeof e.use === 'string' ? `yes, with ${name(e.use)}` : e.use ? 'yes' : 'no'}`,
     reaction: (e) => (e.used === null ? `${name(e.who)} doesn't react` : `${name(e.who)} reacts: ${e.label}`),
+    drops: (e) => `${name(e.who)} drops what it holds`,
+    shape: (e) => (e.form ? `${name(e.who)} takes the form of a ${e.form}` : `${name(e.who)} has its own form again`),
     'spell-stopped': (e) => `${name(e.who)}'s spell fails because of ${e.cause}`,
+    'aims-at': (e) => `${e.cause} makes ${name(e.who)} aim at ${name(e.target)} instead`,
+    away: (e) => (e.gone ? `${name(e.who)} is gone${e.forever ? ' for good' : ''} (${e.cause})` : `${name(e.who)} is back at ${e.at} (${e.cause})`),
     'attack-wall': (e) => `${e.with} at the ${e.label}, ${test(e, ['other effects'])} against AC ${e.ac}, ${e.critical ? 'Critical Hit' : e.hit ? 'hits' : 'misses'}`,
     'wall-damage': (e) => (e.left ? `(that section of the ${e.label} has ${e.left} HP left)` : `(that section of the ${e.label} breaks)`),
     'zone-added': (e) => `${e.label} appears`,
     'zone-ended': () => 'an area ends',
     'unexplained-dice': (e) => `also rolled ${listing(e.dice)}, and the engine didn't say why`,
   };
+  return { fight, creatures, name, tell };
+}
 
-  const starts = events.filter(({ type }) => type === 'initiative');
+/** The words of the log for each event of a fight, or null for one that the log leaves out. */
+export function tellEach(events) {
+  const { tell } = teller(events);
+  return events.map((event) => tell[event.type]?.(event, event.turn) ?? null);
+}
+
+/** @param {object[]} events a whole fight's events, from the first */
+export function readableLog(events) {
+  const { fight, creatures, name, tell } = teller(events);
+  const lines = [`# ${fight.setup ?? 'Fight'}`, '', `Map ${fight.map}, seed ${fight.seed}.`, '', '## Setup', ''];
+  for (const side of new Set(fight.creatures.map((c) => c.side))) {
+    const members = fight.creatures.filter((c) => c.side === side);
+    lines.push(`- ${side}: ${members.map((c) => `${c.name} (${c.at}, AC ${c.ac}, ${c.hp}/${c.max} HP)`).join(', ')}.`);
+  }
+
+  // Whoever is called in the middle of a fight rolls later, in its round.
+  const starts = events.filter(({ type, round }) => type === 'initiative' && !round);
   if (starts.length) lines.push(`- Initiative: ${starts.map((e) => tell.initiative(e)).join('; ')}.`);
   const early = events.filter(({ type, round: when }) => when === 0 && type === 'action');
   if (early.length) lines.push(`- Before the fight: ${early.map((e) => tell.action(e, null)).join('; ')}.`);
@@ -178,7 +201,7 @@ export function readableRest(events, names) {
     check: (e) => `${name(e.who)} ${ABILITIES[e.ability]} (${e.skill}) check, ${test(e, [e.skill])} against DC ${e.dc}, ${e.success ? 'succeeds' : 'fails'}`,
     'death-save': (e) => `${name(e.who)}: Death Saving Throw, ${e.d20}, ${e.success ? 'success' : 'failure'}`,
     wait: (e) => `${name(e.who)} comes round after ${e.hours} hour${e.hours === 1 ? '' : 's'}`,
-    'hit-dice': (e) => `${name(e.who)} spends ${e.dice.length} Hit Di${e.dice.length === 1 ? 'e' : 'ce'}, d${e.sides} (${e.dice.join(', ')})${e.each ? ` with ${e.each} added to each` : ''}`,
+    'hit-dice': (e) => `${name(e.who)} spends ${e.dice.length} Hit Di${e.dice.length === 1 ? 'e' : 'ce'}, d${e.sides} (${e.dice.join(', ')})${e.each ? ` with ${e.each} added to each` : ''}${e.times ? ', which counts twice' : ''}`,
     resource: (e) => `${name(e.who)} gets back ${e.from - e.to} of ${e.resource.replace(/^spell_slot:(.*)/, 'level $1 spell slots').replace(/^.*:/, '').replaceAll('-', ' ').replaceAll('_', ' ')}`,
   };
   const lines = events.filter(({ type }) => tell[type]).map((e) => `- ${tell[e.type](e)}.`);

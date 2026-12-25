@@ -7,7 +7,10 @@
 //   - the day's healers cast Cure Wounds on anyone at 0 Hit Points, who couldn't rest otherwise
 //     (page 187: "you must have at least 1 Hit Point"). Without a healer, a Stable creature is
 //     waited for: it regains 1 Hit Point after 1d4 hours (page 18)
-//   - a Wizard uses Arcane Recovery in the first rest where all of it helps, for the highest slots
+//   - a Wizard uses Arcane Recovery and a Druid Natural Recovery (page 46) in the first rest where
+//     all of it helps, for the highest slots
+//   - a healer who has Prayer of Healing casts it when it helps at least two (page 154): 2d8 Hit
+//     Points and a Short Rest of their own for up to five, once each until a Long Rest
 //   - during the rest everyone spends a Hit Die for as long as it wouldn't be partly wasted on average
 //   - after it, the healers cast Cure Wounds on anyone still below half their Hit Points. Not during
 //     it: casting a spell stops a rest (page 187)
@@ -18,10 +21,11 @@ import { createRng, rollDie } from '../core/rng.js';
 import { frozen } from './fight.js';
 
 const HEALING = 'cure-wounds';
+const PRAYER = 'prayer-of-healing';
 
 /**
  * How the characters of one side come out of a finished fight, by id. What lasted from the fight
- * is over: Concentration, conditions and spells. Everything spent stays spent, also what the
+ * is over: Concentration, conditions, spells and other shapes. Everything spent stays spent, also what the
  * familiars of each have cast (`familiars`, by id).
  */
 export function afterFight(state, side) {
@@ -31,7 +35,7 @@ export function afterFight(state, side) {
     if (members.find((c) => c.id === id)?.side !== side) continue;
     // Falling to 0 Hit Points is what makes someone Unconscious, so that one stays.
     const down = now.hp.current === 0;
-    out[id] = { build, state: { ...structuredClone(now), concentration: null, conditions: now.conditions.filter((x) => down && x === 'unconscious') } };
+    out[id] = { build, state: { ...structuredClone(now), concentration: null, shape: null, conditions: now.conditions.filter((x) => down && x === 'unconscious') } };
     const familiars = members.filter(({ summon }) => summon?.by === id).map((c) => [c.id, { daily_used: { ...c.daily_used } }]);
     if (familiars.length) out[id].familiars = Object.fromEntries(familiars);
   }
@@ -127,7 +131,7 @@ export function shortRest(party, catalog, seed, { healers = [] } = {}) {
       const tired = -2 * all[who].state.exhaustion;
       const [d20] = act(who, { type: 'death_save' });
       const sums = tired ? { mods: [{ source: 'Exhaustion', value: tired }], total: d20 + tired } : {};
-      tell('death-save', who, { dice: [d20], d20, ...sums, success: d20 === 20 || (d20 > 1 && d20 + tired >= 10) });
+      tell('death-save', who, { dice: [d20], d20, ...sums, success: d20 === 20 || (d20 > 1 && d20 + tired >= 10) || sheet(who).rules.includes('wound_closure') });
       const { dead, stable } = all[who].state;
       if (dead || stable) tell('status', who, { status: dead ? 'dead' : 'stable' });
     }
@@ -144,24 +148,28 @@ export function shortRest(party, catalog, seed, { healers = [] } = {}) {
     healed(who, who, 'Time', 0);
   }
 
-  /** The slots a Wizard gets back with Arcane Recovery, highest first, or none when some would be wasted. */
+  /** The slots that Arcane or Natural Recovery gives back, highest first, or none when some would be wasted. */
   const recovery = (id) => {
     const { play, classes } = sheet(id);
-    if (!play.uses.some(({ key, spent, max }) => key.endsWith(':arcane-recovery') && spent < max)) return [];
-    let left = Math.ceil((classes.find((c) => c.class_id === 'wizard')?.level ?? 0) / 2);
+    const use = play.uses.find(({ key, spent, max }) => /^(wizard:arcane|druid:natural)-recovery$/.test(key) && spent < max);
+    if (!use) return { slots: [] };
+    let left = Math.ceil(classes.find((c) => use.key.startsWith(`${c.class_id}:`)).level / 2);
     const levels = [];
     for (const { level, spent } of [...play.spell_slots].sort((a, b) => b.level - a.level)) {
       for (let i = 0; i < spent && level <= left && level < 6; i++, left -= level) levels.push(level);
     }
-    return left ? [] : levels;
+    return { slots: left ? [] : levels, name: use.name };
   };
   const spentBy = (id) => {
     const { play } = sheet(id);
     return [...play.uses.map(({ key, spent }) => [`uses:${key}`, spent]), ...play.spell_slots.map(({ level, spent }) => [`spell_slot:${level}`, spent])];
   };
 
-  for (const id of alive()) {
-    const { play, modifiers } = sheet(id);
+  /** What a Short Rest gives someone back. */
+  const restOf = (id) => {
+    const { play, modifiers, rules } = sheet(id);
+    // Periapt of Wound Closure: Hit Dice restore twice as much.
+    const twice = rules.includes('wound_closure') ? 2 : 1;
     const before = spentBy(id);
     const from = play.hp.current;
     let now = from;
@@ -169,24 +177,49 @@ export function shortRest(party, catalog, seed, { healers = [] } = {}) {
     for (const { die, total, spent } of play.hit_dice) {
       for (let left = total - spent; left > 0; left--) {
         // The average of the die, rounded up, with the Constitution modifier.
-        if (play.hp.max - now < Math.max(1, die / 2 + 1 + modifiers.con)) break;
+        if (play.hp.max - now < twice * Math.max(1, die / 2 + 1 + modifiers.con)) break;
         const roll = rollDie(rng, die);
-        now = Math.min(play.hp.max, now + Math.max(1, roll + modifiers.con));
+        now = Math.min(play.hp.max, now + twice * Math.max(1, roll + modifiers.con));
         spend.push({ die, roll });
       }
     }
-    const slots = recovery(id);
+    const { slots, name } = recovery(id);
     act(id, { type: 'short_rest', hit_dice: spend, ...(slots.length ? { recover_slots: slots } : {}) });
-    if (slots.length) tell('action', id, { does: 'Arcane Recovery' });
+    if (slots.length) tell('action', id, { does: name });
     if (spend.length) {
-      tell('hit-dice', id, { dice: spend.map(({ roll }) => roll), sides: spend[0].die, each: modifiers.con });
+      tell('hit-dice', id, { dice: spend.map(({ roll }) => roll), sides: spend[0].die, each: modifiers.con, ...(twice > 1 ? { times: twice } : {}) });
       healed(id, id, 'Hit Dice', from);
     }
     const after = new Map(spentBy(id));
     for (const [resource, spent] of before) {
       if (after.get(resource) < spent) tell('resource', id, { resource, from: spent, to: after.get(resource) });
     }
+  };
+
+  const praying = () => healers.filter((id) => awake().includes(id)).map((id) => ({ id, known: sheet(id).spells.find((spell) => spell.id === PRAYER) })).find(({ known }) => known?.slot_levels.length);
+  // Those who aren't helped by it yet and wouldn't waste any of it on average, the worst off first.
+  const inNeed = () => awake().filter((id) => !all[id].state.prayed_for && hp(id).max - hp(id).current >= 9)
+    .sort((a, b) => hp(a).current / hp(a).max - hp(b).current / hp(b).max).slice(0, 5);
+  for (let by; inNeed().length > 1 && (by = praying()); ) {
+    const { mechanics: { heal, upcast }, name, level: lowest } = catalog.spells[PRAYER];
+    const level = Math.min(...by.known.slot_levels);
+    const targets = inNeed();
+    act(by.id, { type: 'spend_slot', level });
+    tell('action', by.id, { does: name, targets, level });
+    for (const who of targets) {
+      const from = hp(who).current;
+      const rolls = [heal.dice, ...Array(level - lowest).fill(upcast.heal)].map((dice) => rollDice(rng, dice));
+      const extra = sheet(by.id).rules.includes('disciple_of_life') ? 2 + level : 0;
+      const total = rolls.reduce((sum, roll) => sum + roll.total, extra);
+      tell('roll', by.id, { cause: name, dice: rolls.flatMap(({ groups }) => groups.flatMap((g) => g.rolls)), mods: extra ? [{ source: 'Disciple of Life', value: extra }] : [], total });
+      act(who, { type: 'heal', amount: total });
+      act(who, { type: 'prayed_for' });
+      healed(who, by.id, name, from);
+      // "gain the benefits of a Short Rest" in ten minutes, before the hour that everyone takes.
+      restOf(who);
+    }
   }
+  for (const id of alive()) restOf(id);
 
   for (const id of alive().sort((a, b) => hp(a).current / hp(a).max - hp(b).current / hp(b).max)) {
     for (let caster; hp(id).current < hp(id).max / 2 && (caster = healer()); ) cure(id, caster);

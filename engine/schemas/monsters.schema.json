@@ -549,6 +549,9 @@
                       },
                       "hunts_cursed": {
                         "type": "boolean"
+                      },
+                      "spell_attack": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -1689,6 +1692,9 @@
                         }
                       },
                       "hunts_cursed": {
+                        "type": "boolean"
+                      },
+                      "spell_attack": {
                         "type": "boolean"
                       }
                     },
@@ -2831,6 +2837,9 @@
                       },
                       "hunts_cursed": {
                         "type": "boolean"
+                      },
+                      "spell_attack": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -3971,6 +3980,9 @@
                         }
                       },
                       "hunts_cursed": {
+                        "type": "boolean"
+                      },
+                      "spell_attack": {
                         "type": "boolean"
                       }
                     },
@@ -5186,6 +5198,9 @@
                         }
                       },
                       "hunts_cursed": {
+                        "type": "boolean"
+                      },
+                      "spell_attack": {
                         "type": "boolean"
                       }
                     },
@@ -6645,6 +6660,9 @@
                         },
                         "hunts_cursed": {
                           "type": "boolean"
+                        },
+                        "spell_attack": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -7785,6 +7803,9 @@
                           }
                         },
                         "hunts_cursed": {
+                          "type": "boolean"
+                        },
+                        "spell_attack": {
                           "type": "boolean"
                         }
                       },
@@ -8927,6 +8948,9 @@
                         },
                         "hunts_cursed": {
                           "type": "boolean"
+                        },
+                        "spell_attack": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -10067,6 +10091,9 @@
                           }
                         },
                         "hunts_cursed": {
+                          "type": "boolean"
+                        },
+                        "spell_attack": {
                           "type": "boolean"
                         }
                       },
@@ -11282,6 +11309,9 @@
                           }
                         },
                         "hunts_cursed": {
+                          "type": "boolean"
+                        },
+                        "spell_attack": {
                           "type": "boolean"
                         }
                       },

@@ -291,6 +291,52 @@ These are in `src/services/encounter.ts`, `src/models/encounter.ts` and `src/rul
 
 These are in `src/services/encounter.ts`, `src/rules/casting.ts`, `src/rules/sheet.ts`, `src/models/` and `content/srd-5.2.1/classes/cleric.yaml`. `schemas/` and the bundled content are regenerated. The tests are in `test/rules/p07-corrections.rules.js`, outside the engine.
 
+### Magic weapons, armor, potions and worn items (P45, 2026-12-24)
+
+The engine had all 275 magic items of the SRD, with Attunement, charges and plain bonuses. What an item does besides that was only text. The data for the 240 that aren't wands, staffs, rods or scrolls is outside the engine, in `content/srd/magic-items.json`, with the page of each. The code reads these new fields:
+
+- **Powers.** An item can have `powers`: a spell it casts with its own DC, attack bonus and level (`spell`), something of its own that works as a spell does (`does`), or a switch (`toggles`). A power has a cost (`economy`, `charges`, `uses`), and can use the item up. What `does` is filed among the spells as `item--power`, with `item_power`, so everything that lists spells has to leave those out. The actions `cast` and `use_item` name the item and the `power`.
+- **Hits.** `on_hit` says what a magic weapon does besides its bonus: more damage, only against some creature types or on a 20, a save, healing itself, taking off a head. Some only count while a switch is on.
+- **Weapons.** `weapon` changes the weapon itself: its damage type, properties and range, a Bonus Action attack, or no ammunition.
+- **Kinds.** `variants` for items that come in kinds, such as a Potion of Resistance.
+- **Rules.** New rules for armor, rings and cloaks, such as `no_criticals`, `spell_resistance`, `displaced`, `free_action` and `evasion_charges`. They are listed at `FEATURE_RULES`.
+- **Creatures carry items.** A combatant with a stat block can have `items`, worn, held and attuned to. A magic weapon takes the place of an attack of its own with such a weapon. Potions work for them too.
+- **Exhaustion of a monster**, from a Sword of Sharpness, is a mark that lowers its D20 Tests and its Speed.
+- **Damage.** `resistances` and `immunities` can come with one instance of damage, and the notes for the log count them.
+- A mark or a modifier without an end and without Concentration now lasts. Before, it was swept away at once.
+- A monster's attack counts as one with a weapon when it has the name of one, such as "Light Crossbow", for the Shield of Missile Attraction and the Gloves of Missile Snaring.
+
+`FIRES`, `carrierOf`, `carriedPowers` and `carriedItems` are new exports, so the snapshot in `tests/api.test.ts` has them. The code is in `src/models`, `src/content/catalog.ts`, `src/rules` (`items.ts` is new), `src/services` (`items.ts` is new) and `src/messages/en.ts`. `schemas/` is regenerated. The tests are in `test/rules/items-weapons.rules.js`, `items-armor-potions.rules.js` and `items-worn.rules.js`, outside the engine.
+
+### Corrections after the review of P08 (2026-12-24)
+
+- A monster's or summoned creature's attack can say `spell_attack`, as Crann's Ill-Wishing does. It can't be an Opportunity Attack, which is made with a weapon or an Unarmed Strike (p. 185).
+- Magic Resistance doesn't help against a thrown brew. It is for spells and other magical effects (p. 185 says what counts as magical), and nothing in the witch's rules calls a brew magical: `nonmagical` in `castSpell`.
+- A limited use can come back only in part on a Long Rest: `long_rest_regain`. A Seer gains 2 charm charges, with a cap of 3.
+- The size of a list that grows with the class can add an ability modifier: `count_ability` in `scaling`. A witch prepares her Wisdom modifier plus her witch level (at least 1).
+
+These are in `src/services/encounter.ts`, `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/sheet.ts`, `src/rules/build-resolution.ts`, `src/services/play.ts` and `src/models/content.ts`. `schemas/` is regenerated. The tests are in `test/rules/p08-corrections.rules.js`, outside the engine.
+
+### Corrections after the review of P19 (2026-12-24)
+
+- Readying a spell with a slot counts as the one spell slot of the turn (pp. 105 and 187), like casting it.
+- During a Long Jump a creature isn't in what covers the ground, such as Grease (`grounded`). It enters where it lands (pp. 137 and 184).
+- Taking a readied move ends it: `move` with `apart` clears `readied`.
+- A run-up for a High Jump is on foot, so swimming and climbing don't count (p. 183): `leap.on_foot`. For a Long Jump they do (p. 184).
+- Someone who falls into water can use a Reaction for a DC 15 check to halve the damage (p. 182). The new question is `fall_into_water`.
+- A grid can say whether a Long Jump bends (`jumpBends`) and whether a space is in the water (`water`). Both are optional.
+
+These are in `src/services/encounter.ts`, `src/rules/grid.ts`, `src/rules/combatant.ts` and `src/models/encounter.ts`. `schemas/` is regenerated. The tests are in `test/rules/p19-corrections.rules.js`, outside the engine.
+
+### Corrections after the review of P11 (2026-12-24)
+
+- Shield isn't offered to someone who can't cast spells, for example while raging (p. 29).
+- A lasting area that its caster can move, such as Moonbeam's, can't be moved on the turn it appears (p. 151): `fresh` on a zone.
+- Preserve Life needs a way past Total Cover to whoever it heals (pp. 179 and 190).
+- A lasting area can be filled with Dim Light: `light` in a spell's `zone`, and on the zone itself. Only a caller's `grid` can act on it. Ours also gives Dim Light around creatures with a `revealed` mark (Faerie Fire and Starry Wisp).
+
+These are in `src/services/encounter.ts`, `src/models/encounter.ts` and `src/models/content.ts`. `schemas/` is regenerated. The tests are in `test/rules/p11-corrections.rules.js`, outside the engine.
+
 ### Wizard and Sorcerer spells up to level 2 (P23, 2026-12-24)
 
 As in P20, each of these is a field in a spell's mechanics, so that a later spell only needs data. The data is in `content/srd/patches.json`.
@@ -312,6 +358,27 @@ As in P20, each of these is a field in a spell's mechanics, so that a later spel
 - `boundsOf` is a new public name: our layer uses it to find where a jump can go.
 
 The code is in `src/services/encounter.ts`, `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/damage.ts`, `src/rules/grid.ts`, `src/rules/rng.ts`, `src/models` and `src/messages/en.ts`. The schemas are regenerated, and the saved list of public names has `boundsOf`. The tests are in `test/rules/arcane-spells.rules.js`, `test/rules/arcane-level-2.rules.js` and `test/ai/arcane-spells.rules.js`, outside the engine.
+### The Cleric and the Paladin (P22, 2026-12-24)
+
+The features of both classes and their SRD subclasses that were only text have data now, in `classes/cleric.yaml`, `classes/paladin.yaml`, `subclasses.yaml` and `feats.yaml`. The 33 spells of level 0 to 5 that were still missing from their lists have their mechanics in `content/srd/patches.json`, outside the engine. The pages are in the comments.
+
+- **Features.** Sear Undead, Divine Intervention and the Greater one (a spell cast with `free`), Potent Spellcasting's Temporary Hit Points (`vitality`), Abjure Foes (`dazes`, `most`), Radiant Strikes, Restoring Touch, Holy Nimbus and its level 5 slot, and Smite of Protection. Sacred Weapon is on one weapon, can deal Radiant damage, sheds light, and starts the Attack action if that hasn't begun (p. 56).
+- **The Aura of Protection** belongs to the Paladin and is worked out from where everyone stands: saves, Aura of Courage, Aura of Devotion, Half Cover and burning. A caller lends the auras with `lendAuras()`.
+- **What a spell can change** has more to it: Resistance to a chosen type, less damage once a turn, shared damage (Warding Bond), Temporary Hit Points each turn (Heroism), a save before someone is aimed at and a new target (Sanctuary), curses, the most from healing, and no Difficult Terrain or bonds.
+- **Areas** can be silent, bright, halve Speed for enemies, spare those the caster picks, keep kinds of creatures out, do a fixed amount of damage up to a limit, and explode once.
+- **Banishment** takes its target off the map: its position is `null` until the spell ends, and it comes back to the nearest free space (p. 112).
+- **Steeds and the dead.** Find Steed and Animate Dead bring their creatures, and a rider and its steed share a turn and a place.
+- **Concentration.** Casting a spell again while concentrating on it ends the first casting before the new one begins (p. 179). Before, the first target of Hold Person stayed held.
+- **The Boon of Spell Recall** rolls a 1d4 whenever a slot of level 1 to 4 is spent (p. 88), also for a readied spell.
+- A modifier of a spell without Concentration that has no end in the fight is kept (Contagion).
+
+The code is in `src/services` (`encounter.ts`, `lifetimes.ts`, `options.ts`, `play.ts`), `src/models`, `src/rules` (`casting.ts`, `combatant.ts`, `damage.ts`, `grid.ts`, `rng.ts`, `sheet.ts`) and `src/messages/en.ts`. `schemas/` and the bundled content are regenerated. The tests are in `test/rules/holy-spells.rules.js` and `test/rules/holy-classes.rules.js`, outside the engine.
+
+### Corrections after the review of the tactics (2026-12-24)
+
+- Casting or readying a spell that needs Concentration ends the one before it also when it is the same spell again (p. 179). A second Hold Person left whoever the first one held Paralyzed, because both have the same label.
+
+This is `startAnew` in `src/services/encounter.ts`. The tests are in `test/rules/same-concentration.rules.js`, outside the engine.
 
 ## Problems found in the engine, not fixed
 
@@ -321,7 +388,7 @@ The code is in `src/services/encounter.ts`, `src/rules/casting.ts`, `src/rules/c
 - Spells with `lasts` work only on characters, not on monsters.
 - Heroic Inspiration isn't offered for a Death Saving Throw, a check or a damage roll.
 - Arrows and other ammunition aren't counted down. The engine doesn't enforce the Loading rule or changing weapons between attacks. Our `src/rules/hands.js` does, for characters.
-- A monster can't have Exhaustion. Only characters can.
+- A monster can't have Exhaustion. Only characters can. A Sword of Sharpness gives it a mark with the same numbers.
 - A few spells in stat blocks are only text, because the importer doesn't read "casts the _..._ spell" and some other wordings. The Cultist Fanatic's Spiritual Weapon is corrected in `content/srd/patches.json`. Still to do, none of them in stage 1: Cloaker, Cloud Giant (Misty Step), Dust Mephit, Ghost, Pit Fiend, Stone Golem, Succubus, Unicorn and the hags' Coven Magic.
 - The number of attacks in a Multiattack is wrong for a few creatures, none of them in stage 1. It adds up alternatives for the Barbed Devil, Clay Golem and Medusa, which is corrected in `content/srd/patches.json`. The Clay Golem has 2, because its Hasten is only text: when Hasten works, it needs 3 in the turns it uses it. It is missing for five more. The Oni and Vampire have theirs, 2, in the same file. The Dryad, Hydra and Mummy Lord are left to P29. For the Dryad and Mummy Lord that makes no difference, but the Hydra makes one attack instead of one for each head.
 - The Storm Giant's Lightning Storm had no area, and the Giant Ape's Boulder Toss no range. Both are corrected in `content/srd/patches.json`. Two saves still have no area, because they last and an area alone wouldn't make them work: the Djinni's Create Whirlwind and the Pit Fiend's Fear Aura.
@@ -335,3 +402,15 @@ The code is in `src/services/encounter.ts`, `src/rules/casting.ts`, `src/rules/c
 - It also names enemies that can't see the mover, and it names them after the whole move. `src/rules/movement.js` sends a move in pieces and works out Opportunity Attacks itself, so none of this matters to our fights.
 - Draconic Flight and other Fly Speeds that a character turns on for a while are still only text. The effect they need, `speeds` in a modifier, is there.
 - An area that lasts can't be aimed at a point in the air. It does tell whether a creature in the air is inside it.
+
+### Changing shape, the Druid and the Ranger (P25, 2026-12-24)
+
+The features are data in `content/srd-5.2.1/classes/druid.yaml`, `classes/ranger.yaml` and `subclasses.yaml` where they can be, and the spells are changed in our `content/srd/patches.json`. The pages are in the comments.
+
+- **Other shapes.** The new file `src/rules/shapes.ts` gives a character the statistics of a Beast for Wild Shape (pp. 42 and 43) and Polymorph (p. 153): the better of its own and the stat block's skills and saves, its own mental scores and Hit Points, and its Concentration. A character's state has `shape`, a build has `forms`, and the action `shift` changes shape or back. `build-validation.ts` checks the forms.
+- **Spells that go on.** `again` does a kept spell's effect again (Call Lightning, Heat Metal), `stride` goes from tree to tree (Tree Stride), `moves_along` moves an area with its caster (Conjure Animals), and `quick` gives a Bonus Action (Conjure Woodland Beings).
+- **Spells on the ground and on others.** `plants` and `cost` (Plant Growth, Speak with Plants), `bars_except` (Antilife Shell), `windy` (Wind Wall), `imbues` (Shillelagh), `heats_metal`, `conceals` (Pass without Trace), `ac_min` (Barkskin), `hurls` (Produce Flame) and the Charm that spares only its caster (Animal Friendship). The caller's `grid` says where plants grow, in `plants`.
+- **The Druid.** Wild Resurgence and Nature Magician (`limited_by`, `for_slot`), a use of Wild Shape with Initiative, cantrips 300 feet farther (`reachesFar`), Circle Spells that count as Druid spells for Potent Spellcasting (p. 42), Natural Recovery (`recovery` on a cast), Nature's Ward and Nature's Sanctuary (`shelters`, a zone that `move_zone` can move). Wild Companion can also be used before the fight.
+- **The Ranger.** Tireless, Relentless Hunter, Nature's Veil (`veils`), Precise Hunter, Feral Senses (`blindsight` on the sheet), Foe Slayer, Hunter's Lore, Horde Breaker (`horde` on an attack), both Defensive Tactics, Superior Hunter's Prey (`spreads_mark`) and Superior Hunter's Defense, a decision of its own.
+
+The code is in `src/models`, `src/rules` (`shapes.ts`, `sheet.ts`, `combatant.ts`, `casting.ts`, `grid.ts`, `build-validation.ts`), `src/services` (`encounter.ts`, `options.ts`, `play.ts`) and `src/messages/en.ts`. `schemas/` is regenerated, and the saved list of public names has `boundsOf`, `challenge`, `formProblem`, `formsKnown`, `isBeast`, `knownForms`, `metalOn`, `reachesFar` and `statBlockOf`. The tests are in `test/rules/shapes.rules.js`, `druid-ranger.rules.js` and `druid-ranger-features.rules.js`, outside the engine.

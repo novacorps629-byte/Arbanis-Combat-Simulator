@@ -1,0 +1,7 @@
+{
+  "id": "salt-and-silver",
+  "name": "Salt and Powdered Silver (100 GP)",
+  "source": "srd-5.2.1",
+  "cost": "100 GP",
+  "description": "Salt and powdered silver worth 100 GP, which the Magic Circle spell consumes."
+}

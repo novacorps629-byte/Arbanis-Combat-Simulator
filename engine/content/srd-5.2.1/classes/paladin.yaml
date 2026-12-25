@@ -144,6 +144,7 @@ features:
       name: Paladin's Smite (free Divine Smite)
       max: {value: 1}
       recharge: long
+      casts: {spells: [divine-smite]}
   '3':
     traits:
     - name: Channel Divinity
@@ -197,6 +198,12 @@ features:
     effects:
     - {target: attacks, op: max, value: 2}
     spells: [find-steed]
+    resources:
+    - id: faithful-steed
+      name: Faithful Steed (free Find Steed)
+      max: {value: 1}
+      recharge: long
+      casts: {spells: [find-steed]}
   '6':
     traits:
     - name: Aura of Protection
@@ -208,6 +215,7 @@ features:
         If another Paladin is present, a creature can benefit from only one Aura of Protection at a time; the creature chooses which aura while in them.
     effects:
     - {target: saves, value: cha, min: 1}
+    rules: [aura_of_protection]
   '8':
     choices:
     - id: feat
@@ -223,16 +231,35 @@ features:
         Each target must succeed on a Wisdom saving throw or have the Frightened condition for 1 minute
         or until it takes any damage. While Frightened in this way, a target can do only one of the following
         on its turns: move, take an action, or take a Bonus Action.'
+    actions:
+    - id: abjure-foes
+      name: Abjure Foes
+      economy: action
+      uses: channel-divinity
+      target: other
+      many: true
+      most: cha
+      sees: true
+      range: 60
+      save:
+        ability: wis
+        dc_ability: spell
+        conditions: [frightened]
+        rounds: 10
+        ends_on: [damage]
+        dazes: true
   '10':
     traits:
     - name: Aura of Courage
       text: You and your allies have Immunity to the Frightened condition while in your Aura of Protection.
         If a Frightened ally enters the aura, that condition has no effect on that ally while there.
+    rules: [aura_of_courage]
   '11':
     traits:
     - name: Radiant Strikes
       text: Your strikes now carry supernatural power. When you hit a target with an attack roll using
         a Melee weapon or an Unarmed Strike, the target takes an extra 1d8 Radiant damage.
+    rules: [radiant_strikes]
   '12':
     choices:
     - id: feat
@@ -246,6 +273,7 @@ features:
         conditions from the creature: Blinded, Charmed, Deafened, Frightened, Paralyzed, or Stunned. You
         must expend 5 Hit Points from the healing pool of Lay On Hands for each of these conditions you
         remove; those points don''t also restore Hit Points to the creature.'
+    rules: [restoring_touch]
   '16':
     choices:
     - id: feat
@@ -256,6 +284,7 @@ features:
     traits:
     - name: Aura Expansion
       text: Your Aura of Protection is now a 30-foot Emanation.
+    rules: [aura_expansion]
   '19':
     traits:
     - name: Epic Boon

@@ -411,6 +411,7 @@ export {
   type Terrain,
   type Wall,
 } from "./rules/grid";
+export { FIRES } from "./rules/items";
 export {
   formatMessage,
   type MessageCatalog,
@@ -449,6 +450,14 @@ export {
   type TraitLine,
   type UsesLine,
 } from "./rules/sheet";
+export {
+  challenge,
+  formProblem,
+  formsKnown,
+  isBeast,
+  knownForms,
+  type ShapeSource,
+} from "./rules/shapes";
 export { type SummonVars, summonMonster } from "./rules/summons";
 export {
   evaluateExpression,
@@ -483,6 +492,7 @@ export {
   type Cover,
   canReact,
   canSee,
+  carrierOf,
   combatantPassivePerception,
   createEncounter,
   creatureTypeOf,
@@ -498,6 +508,9 @@ export {
   type MapCover,
   mapCover,
   monsterDef,
+  metalOn,
+  reachesFar,
+  statBlockOf,
   moverOf,
   seesSpace,
   spaceTakenBy,
@@ -511,6 +524,7 @@ export {
   replayHistory,
   undoAction,
 } from "./services/history";
+export { type CarriedPower, type Carrier, carriedPowers } from "./services/items";
 export {
   checkAction,
   combatantOptions,
@@ -518,6 +532,7 @@ export {
 } from "./services/options";
 export {
   applyAction,
+  carriedItems,
   combatantFromCharacter,
   computePlaySheet,
   createState,

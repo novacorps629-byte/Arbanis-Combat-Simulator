@@ -121,27 +121,27 @@ test('the tactics play on when their best target has charmed them', () => {
   }
 });
 
-// --- Frightened (p. 182, Q42) ---------------------------------------------------------------------
+// --- Frightened (p. 182, D93) ---------------------------------------------------------------------
 
-test('Frightened counts while the source of fear is seen, or by the setting while it is in line', () => {
+test('Frightened counts while nothing blocks the line to the source of fear, or by the setting only while it is seen', () => {
   const scared = (settings, ...changes) => {
     const start = onTurnOf(fight(['bandit C3'], ['zombie D3', 'wolf H3'], { changes: settings }), 'bandit');
     return changes.reduce((state, change) => changed(state, change), under(start, 'bandit', 'frightened', 'wolf'));
   };
-  const line = { 'frightened.sight': 'line' };
+  const seen = { 'frightened.sight': 'seen' };
   assert.equal(roll(scared({}), 'Scimitar', 'zombie').mode, 'disadvantage');
-  assert.equal(roll(scared({}, has('wolf', 'invisible')), 'Scimitar', 'zombie').mode, undefined);
-  assert.equal(roll(scared(line, has('wolf', 'invisible')), 'Scimitar', 'zombie').mode, 'disadvantage');
+  assert.equal(roll(scared(seen, has('wolf', 'invisible')), 'Scimitar', 'zombie').mode, undefined);
+  assert.equal(roll(scared({}, has('wolf', 'invisible')), 'Scimitar', 'zombie').mode, 'disadvantage');
   const check = (state) => {
     const view = engine.encounterCombatant(state.encounter, 'bandit', context(state));
     return engine.rollAbilityCheck(view, { skill: 'athletics' }, 10, { rng: { int: () => 10 } }).roll.mode;
   };
   assert.equal(check(scared({})), 'disadvantage');
-  assert.equal(check(scared({}, has('bandit', 'blinded'))), 'normal');
-  assert.equal(check(scared(line, has('bandit', 'blinded'))), 'disadvantage');
+  assert.equal(check(scared(seen, has('bandit', 'blinded'))), 'normal');
+  assert.equal(check(scared({}, has('bandit', 'blinded'))), 'disadvantage');
 });
 
-// --- Blinded with Blindsight (p. 177, Q41) --------------------------------------------------------
+// --- Blinded with Blindsight (p. 177, D92) --------------------------------------------------------
 
 test('Blinded counts for someone with Blindsight too, unless the setting says otherwise', () => {
   const modes = (settings) => {

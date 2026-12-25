@@ -42,6 +42,8 @@ export interface Terrain {
   readonly costs?: ReadonlyMap<string, number>;
   /** The caller's map, asked besides the walls and squares above. */
   readonly grid?: CallerGrid;
+  /** Squares of it that a spell has made easy to cross (our addition). */
+  readonly clear?: ReadonlySet<string>;
   /** How the mover goes: `climbs` with a Climb Speed. */
   readonly way?: Way;
   /** What stops this mover: not walls, not its size, not rock (our addition). */
@@ -82,6 +84,8 @@ export interface Way {
   readonly burrows?: "half" | "full";
   /** Ice doesn't slow it. */
   readonly on_ice?: boolean;
+  /** Difficult Terrain costs it no extra movement (Freedom of Movement, Ring of Free Action; our addition). */
+  readonly sure?: boolean;
 }
 
 /** A square on a path, and how many feet above its ground when flying. */
@@ -117,12 +121,18 @@ export interface CallerGrid {
     from: AirPoint,
     to: AirPoint,
     size: number,
-    mover: { difficult: boolean; times: number } & Way,
+    mover: { difficult: boolean; times: number; clear?: ReadonlySet<string> } & Way,
   ): number;
+  /** Where plants grow, for the spells that need them (our addition). */
+  readonly plants?: ReadonlySet<string>;
   /** Whether ground between two squares is too high to be pushed over, or pulled. */
   pushBlocked?(from: AirPoint, to: AirPoint, size: number, way?: "push" | "pull"): boolean;
   /** Feet the ground falls away between two squares, for someone moved without climbing down. */
   drop?(from: GridPoint, to: GridPoint, size: number): number;
+  /** Whether a Long Jump of `feet` that began at `from` hasn't gone straight to `to`. */
+  jumpBends?(from: GridPoint, to: GridPoint, feet: number): boolean;
+  /** Whether a space is in the water. */
+  water?(at: GridPoint, size: number): boolean;
   /** Whether any of a space is Difficult Terrain, for someone who lands there. */
   difficult?(at: GridPoint, size: number): boolean;
   /** From a creature's space, or from the point an area came from (`area`'s `from`). */
@@ -190,7 +200,7 @@ export function straightPath(from: GridPoint, to: GridPoint): GridPoint[] {
 }
 
 /** The squares of a `size`-wide space at `p`. */
-function spaceSquares(p: GridPoint, size: number): GridPoint[] {
+export function spaceSquares(p: GridPoint, size: number): GridPoint[] {
   const out: GridPoint[] = [];
   for (let dx = 0; dx < size; dx++)
     for (let dy = 0; dy < size; dy++) {
@@ -268,19 +278,23 @@ export function stepBlocked(
 /** Feet a step costs: 5, or 10 when a square it enters is Difficult Terrain. */
 export function stepCost(terrain: Terrain, from: AirPoint, to: AirPoint, size = 1): number {
   const before = new Set(spaceSquares(from, size).map(key));
+  const way = terrain.way ?? {};
   // Rough ground doesn't slow down someone in the air above it.
   const entered = to.altitude
     ? []
     : spaceSquares(to, size).filter((s) => from.altitude || !before.has(key(s)));
   const difficult =
-    terrain.through === true ||
-    entered.some(
-      (s) => terrain.difficult.has(key(s)) || terrain.creatures?.get(key(s)) === "difficult",
-    );
+    !way.sure &&
+    (terrain.through === true ||
+      entered.some(
+        (s) => terrain.difficult.has(key(s)) || terrain.creatures?.get(key(s)) === "difficult",
+      ));
   // A square that costs more per foot (Wall of Thorns) replaces Difficult Terrain's doubling.
-  const times = Math.max(1, ...entered.map((s) => terrain.costs?.get(key(s)) ?? 1));
-  const way = terrain.way ?? {};
-  if (terrain.grid) return terrain.grid.stepCost(from, to, size, { difficult, times, ...way });
+  const times = way.sure ? 1 : Math.max(1, ...entered.map((s) => terrain.costs?.get(key(s)) ?? 1));
+  const { clear } = terrain;
+  if (terrain.grid) {
+    return terrain.grid.stepCost(from, to, size, { difficult, times, ...(clear ? { clear } : {}), ...way });
+  }
   // "While you're crawling, each foot of movement costs 1 extra foot (2 extra feet in Difficult
   // Terrain)."
   const rise = Math.abs((to.altitude ?? 0) - (from.altitude ?? 0));

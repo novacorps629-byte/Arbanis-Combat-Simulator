@@ -217,6 +217,18 @@
             "type": "string"
           }
         },
+        "immunities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "vulnerabilities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "cantrips": {
           "default": [],
           "type": "array",
@@ -496,6 +508,62 @@
                     "type": "null"
                   }
                 ]
+              },
+              "casts": {
+                "type": "object",
+                "properties": {
+                  "spells": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "list": {
+                    "type": "string"
+                  },
+                  "max_level": {
+                    "default": 9,
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9
+                  },
+                  "magic_action": {
+                    "type": "boolean"
+                  },
+                  "wish": {
+                    "type": "object",
+                    "properties": {
+                      "max_level": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 8
+                      },
+                      "long_rests": {
+                        "type": "string",
+                        "pattern": "^\\d+d\\d+$"
+                      }
+                    },
+                    "required": [
+                      "max_level",
+                      "long_rests"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
+              },
+              "long_rest_regain": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -527,12 +595,14 @@
                 "type": "string",
                 "enum": [
                   "ac",
+                  "ac.ranged",
                   "attack.critical",
                   "attack.ranged",
                   "attacks",
                   "checks",
                   "darkvision",
                   "truesight",
+                  "blindsight",
                   "hp_per_class_level",
                   "hp_per_level",
                   "initiative",
@@ -628,6 +698,11 @@
                     "type": "null"
                   }
                 ]
+              },
+              "cap": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
               },
               "when": {
                 "default": null,
@@ -778,6 +853,15 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "weapons": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "beast_form": {
+                    "type": "boolean"
                   }
                 },
                 "additionalProperties": false
@@ -861,7 +945,9 @@
                   "attack.spell",
                   "attacked",
                   "check.athletics",
+                  "check.stealth",
                   "save_against.charmed",
+                  "save_against.poisoned",
                   "save.str",
                   "save.dex",
                   "save.con",
@@ -887,7 +973,9 @@
                       "attack.spell",
                       "attacked",
                       "check.athletics",
+                      "check.stealth",
                       "save_against.charmed",
+                      "save_against.poisoned",
                       "save.str",
                       "save.dex",
                       "save.con",
@@ -946,6 +1034,40 @@
               "sleepless",
               "critical_move",
               "dexterity_jump",
+              "aura_of_protection",
+              "aura_of_courage",
+              "aura_of_devotion",
+              "aura_expansion",
+              "smite_of_protection",
+              "radiant_strikes",
+              "sear_undead",
+              "sustaining_cantrips",
+              "restoring_touch",
+              "no_criticals",
+              "spell_resistance",
+              "spell_guard",
+              "displaced",
+              "sure_footed",
+              "free_action",
+              "missile_proof",
+              "evasion_charges",
+              "quick_heels",
+              "warmth",
+              "spell_turning",
+              "wound_closure",
+              "feather_fall",
+              "missile_resistance",
+              "beast_spells",
+              "far_cantrips",
+              "tireless",
+              "relentless_hunter",
+              "precise_hunter",
+              "foe_slayer",
+              "hunters_lore",
+              "horde_breaker",
+              "escape_the_horde",
+              "multiattack_defense",
+              "superior_hunters_defense",
               "primal_knowledge",
               "instinctive_pounce",
               "retaliation",
@@ -971,7 +1093,8 @@
               "improve_fate",
               "overcome_defenses",
               "overwhelming_strike",
-              "merge_with_shadows"
+              "merge_with_shadows",
+              "free_casting"
             ]
           }
         },
@@ -1124,6 +1247,9 @@
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991
+                  },
+                  "for_slot": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -1160,6 +1286,22 @@
                       ],
                       "additionalProperties": false
                     }
+                  },
+                  "bonus": {
+                    "type": "string",
+                    "enum": [
+                      "str",
+                      "dex",
+                      "con",
+                      "int",
+                      "wis",
+                      "cha"
+                    ]
+                  },
+                  "min": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
                   }
                 },
                 "required": [
@@ -1197,6 +1339,35 @@
               },
               "vanishes": {
                 "type": "boolean"
+              },
+              "limited_by": {
+                "type": "string"
+              },
+              "veils": {
+                "type": "boolean"
+              },
+              "spreads_mark": {
+                "type": "boolean"
+              },
+              "shelters": {
+                "type": "object",
+                "properties": {
+                  "size": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "moves": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "size",
+                  "moves"
+                ],
+                "additionalProperties": false
               },
               "unarmored": {
                 "type": "boolean"
@@ -1546,6 +1717,9 @@
                       "curse": {
                         "type": "boolean"
                       },
+                      "dazes": {
+                        "type": "boolean"
+                      },
                       "until_its_turn": {
                         "type": "boolean"
                       },
@@ -1626,6 +1800,28 @@
               "many": {
                 "default": false,
                 "type": "boolean"
+              },
+              "most": {
+                "type": "string",
+                "enum": [
+                  "str",
+                  "dex",
+                  "con",
+                  "int",
+                  "wis",
+                  "cha"
+                ]
+              },
+              "sees": {
+                "type": "boolean"
+              },
+              "hallows": {
+                "type": "boolean"
+              },
+              "slot_restores": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9
               },
               "creature_types": {
                 "default": [],
@@ -2107,6 +2303,12 @@
                           "type": "string"
                         }
                       },
+                      "random": {
+                        "type": "boolean"
+                      },
+                      "all": {
+                        "type": "boolean"
+                      },
                       "cannot_attack": {
                         "default": false,
                         "type": "boolean"
@@ -2514,6 +2716,25 @@
                         "minimum": 0,
                         "maximum": 9007199254740991
                       }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "count_ability": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "str",
+                        "dex",
+                        "con",
+                        "int",
+                        "wis",
+                        "cha"
+                      ]
                     },
                     {
                       "type": "null"

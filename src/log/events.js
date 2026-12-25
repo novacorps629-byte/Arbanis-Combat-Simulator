@@ -221,13 +221,21 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         if (change) add({ type: 'move', who: id, ...places(change), feet: 0, cause: why });
       }
     },
+    // A Beast's form, or its own again when there is no `form`.
+    drops: ({ who, why }) => add({ type: 'drops', who, cause: why }),
+    shape: ({ who, form, why }) => add({ type: 'shape', who, form, cause: why }),
     reacts: ({ by, target, why }) => add({ type: 'reaction', who: by, moment: 'casts', used: why, target, label: `${why} at ${view(target).name}'s spell` }),
     duplicates: (note) => {
       duplicates = note;
     },
     catches: ({ by, target, why }) => add({ type: 'reaction', who: by, moment: 'falls', used: why, target, label: `${why} for ${view(target).name}` }),
-    chance: ({ by, dice: rolled, total, why }) => add({ type: 'roll', who: by, cause: `${why}, a d100 for a Somatic spell`, dice: rolled, total }),
+    chance: ({ by, dice: rolled, total, why }) => add({ type: 'roll', who: by, cause: action.item === undefined ? `${why}, a d100 for a Somatic spell` : why, dice: rolled, total }),
     fizzles: ({ by, why }) => add({ type: 'spell-stopped', who: by, cause: why }),
+    aims_at: ({ by, target, why }) => add({ type: 'aims-at', who: by, target, cause: why }),
+    away({ by, why, to, forever }) {
+      placed.add(by);
+      add({ type: 'away', who: by, gone: to === null, at: to && squareName(to), forever, cause: why });
+    },
     teleports({ by, from, to }) {
       placed.add(by);
       const change = changes.find(({ type, id }) => type === 'moved' && id === by) ?? { from, to };
@@ -293,7 +301,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
       }
       continue;
     }
-    if (change.type === 'moved' && (placed.has(change.id) || (action.type === 'move' && change.id === actor))) continue;
+    if (change.type === 'moved' && (!change.from || !change.to || placed.has(change.id) || (action.type === 'move' && change.id === actor))) continue;
     writeChange(change, add, nameOf, changes, cause);
   }
 
@@ -356,8 +364,12 @@ function causeOf(action, nameOf) {
     case 'use_item': return nameOf('item', action.item);
     case 'strike': return nameOf('zone', action.zone);
     case 'move_zone': return `Move ${nameOf('zone', action.zone)}`;
-    case 'lift': return nameOf('spell', action.spell);
+    case 'again':
+    case 'lift':
+    case 'invoke': return nameOf('spell', action.spell);
+    case 'stride': return 'Tree Stride';
     case 'batter': return action.attack;
+    case 'shift': return 'Wild Shape';
     case 'wake': return 'Shake awake';
     case 'wield': return nameOf('spell', action.spell);
     case 'help': return action.stabilize ? 'First aid' : 'Help';
@@ -382,6 +394,14 @@ function places({ from, to }) {
   };
 }
 
+/** What was picked with a spell of the Cleric or Paladin: Bestow Curse's effect, a damage type, an ability. */
+function pickedBy({ type, choice, ability, damage_type: damage, does, use }) {
+  if (type === 'steed') return does.replaceAll('_', ' ');
+  if (type === 'invoke') return use.replaceAll('_', ' ');
+  if (type !== 'cast') return undefined;
+  return [choice, ability, damage].filter(Boolean).join(', ') || undefined;
+}
+
 /** What the creature chose, when the rolls that follow don't already say it. */
 function openingEvent(action, changes, nameOf) {
   const { type, id: who } = action;
@@ -401,12 +421,16 @@ function openingEvent(action, changes, nameOf) {
       ...(action.apart === undefined ? {} : { feet: action.feet, readied: true }),
     };
   }
-  if (['attack', 'batter', 'effects', 'use', 'land', 'next_turn', 'remove', 'roll_initiative', 'start'].includes(type)) return null;
+  if (['attack', 'batter', 'effects', 'use', 'land', 'next_turn', 'place', 'remove', 'roll_initiative', 'start'].includes(type)) return null;
+  const does = causeOf(action, nameOf);
+  const item = type === 'cast' && action.item !== undefined ? nameOf('item', action.item) : undefined;
   return {
     type: 'action',
     who,
-    does: causeOf(action, nameOf),
-    choice: action.word ?? action.weapon ?? (action.condition && nameOf('condition', action.condition)),
+    does,
+    // A spell cast from an item, such as Fireball from a Ring of Elemental Command.
+    using: item === undefined || does.startsWith(item) ? undefined : item,
+    choice: action.word ?? action.weapon ?? (action.condition && nameOf('condition', action.condition)) ?? pickedBy(action),
     target: action.target,
     targets: action.targets?.length ? action.targets : undefined,
     until: action.trigger,
@@ -447,8 +471,10 @@ function writeChange(change, add, nameOf, changes, cause) {
       add({ type: 'effect', who: change.target, effect: change.label, gained: change.type === 'modifier_added' });
       break;
     case 'moved':
+      if (!change.to) return; // Another creature that was called has taken its place.
       // The mover's own move is told already; this is someone being moved.
-      if (cause !== 'Move') add({ type: 'move', who: change.id, ...places(change), feet: change.feet, cause });
+      // Somebody new comes from nowhere: the event "arrives" says where it stands.
+      if (cause !== 'Move' && change.from) add({ type: 'move', who: change.id, ...places(change), feet: change.feet, cause });
       break;
     default:
   }

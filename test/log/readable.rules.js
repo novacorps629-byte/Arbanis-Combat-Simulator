@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readableLog } from '../../src/log/readable.js';
 import { applyOption, isOver, legalOptions, whoDecides } from '../../src/rules/fight.js';
 import { changed, endTurn, fight, onTurnOf, play, simple, strike, withDice } from '../rules/arena.js';
+import { hero } from '../rules/heroes.js';
 
 const column = (letter) => [2, 4, 6, 8].map((row) => `bandit ${letter}${row}`);
 const bandits = (seed) => fight(column('C'), column('M'), { seed });
@@ -177,4 +178,13 @@ test('the log tells a move that was stopped, an Opportunity Attack, a push and a
   const bird = onTurnOf(fight(['hippogriff C3'], ['berserker K9']), 'hippogriff');
   assert.match(told(bird, ['move:D3:10-up', 'move:lie']),
     /moves C3 on the ground to D3, 10 feet up \(10 feet\); Drop Prone; Hippogriff falls from D3, 10 feet up, to D3 on the ground; 1d6 \(\d\) = \d bludgeoning damage \(Hippogriff \d+\/26\); Hippogriff is now Prone\.$/);
+});
+
+test("a feature is named as its own character has it, and not as someone else's", () => {
+  const initiate = (name, spell) => hero('fighter', 1, { name, wanted: ['magic-initiate', 'wizard', spell] });
+  const [one, two] = [initiate('a-detective', 'detect-magic'), initiate('b-shooter', 'magic-missile')];
+  const start = onTurnOf(fight([`${one} C3`, `${two} C5`], ['ogre H5']), two);
+  const free = legalOptions(start).find(({ kind, label }) => kind === 'feature' && label.startsWith('Magic Missile'));
+  const [{ does }] = applyOption(start, free).events.filter(({ type }) => type === 'action');
+  assert.match(does, /^Magic Missile/);
 });

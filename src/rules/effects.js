@@ -4,9 +4,12 @@
 
 import * as engine from '../../engine/dist/index.js';
 import { parseDice } from '../core/dice.js';
-import { around, context, memberOf, monsterOf, viewOf } from './fight.js';
+import { around, blockOf, context, memberOf, monsterOf, viewOf } from './fight.js';
+import { holyEffect, holyPart, isWorthAUse } from './holy.js';
 import { holdsWeapon } from './hands.js';
-import { attackChoices, brewsToThrow } from './more-options.js';
+import { itemPowers, listedPowers } from './item-options.js';
+import { attackChoices, brewsToThrow, recoverable } from './more-options.js';
+import { formOf } from './shapes.js';
 import { wieldEffect, wieldsOf } from './arcane-options.js';
 import { isSentAway } from './senses.js';
 
@@ -16,16 +19,34 @@ function average(text) {
   const { groups, modifier } = parseDice(text);
   return { dice: groups.reduce((sum, { sign, count, sides }) => sum + (sign * count * (sides + 1)) / 2, 0), flat: modifier };
 }
+/**
+ * Spells whose options say themselves what they do, because it depends on where they are put or on
+ * what somebody holds (spell-options.js and nature.js).
+ */
+export const describesItself = (m) => Boolean(m?.force || m?.imbues || m?.heats_metal || m?.tends_plants || m?.zone?.moves_along || m?.zone?.plants || m?.zone?.bars_except || m?.summon);
 const NOTHING = { dice: 0, flat: 0, types: [] };
 
-/** Parts of damage together. A part that only counts sometimes is given on its own. */
-function damageOf(parts = []) {
+/** One hit in this many shows a 20 on the d20, when two in three attacks hit. */
+const HITS_FOR_A_20 = 13;
+
+/**
+ * Parts of damage together. A part that only counts sometimes is given on its own: with Advantage,
+ * on someone cursed, or against certain kinds of creatures (`versus`, a Dragon Slayer's).
+ */
+function damageOf(parts = [], thrown = false) {
   const total = { ...NOTHING, types: [] };
   let withAdvantage = 0;
   let onCursed = 0;
-  for (const { dice, bonus = 0, type, when } of parts ?? []) {
+  const against = [];
+  for (const { dice, bonus = 0, type, when, versus = [], not_versus: spares = [], thrown: onlyThrown } of parts ?? []) {
+    if (onlyThrown && !thrown) continue;
     const { dice: rolled, flat } = average(dice);
-    if (when === 'advantage') withAdvantage += rolled + flat + bonus;
+    if (versus.length || spares.length) {
+      against.push({ versus, spares, damage: (rolled + flat + bonus) / (when === 'twenty' ? HITS_FOR_A_20 : 1) });
+      continue;
+    }
+    if (when === 'twenty') total.flat += (rolled + flat + bonus) / HITS_FOR_A_20;
+    else if (when === 'advantage') withAdvantage += rolled + flat + bonus;
     else if (when === 'cursed') onCursed += rolled + flat + bonus;
     else {
       total.dice += rolled;
@@ -33,7 +54,7 @@ function damageOf(parts = []) {
     }
     if (type && !total.types.includes(type)) total.types.push(type);
   }
-  return { ...total, ...(withAdvantage ? { withAdvantage } : {}), ...(onCursed ? { onCursed } : {}) };
+  return { ...total, ...(withAdvantage ? { withAdvantage } : {}), ...(onCursed ? { onCursed } : {}), ...(against.length ? { against } : {}) };
 }
 
 const sheetOf = (state, id) => {
@@ -43,19 +64,22 @@ const sheetOf = (state, id) => {
 
 /**
  * What an action does, or null when the rules only have its text.
- * @returns {{ roll: 'attack'|'save'|'none', bonus?: number, critical?: number, melee?: boolean,
+ * @returns {{ lays?: string, roll: 'attack'|'save'|'none', bonus?: number, critical?: number, melee?: boolean,
  *   reach?: number, range?: number, long?: number, ability?: string, dc?: number, half?: boolean,
  *   damage: { dice: number, flat: number, types: string[], withAdvantage?: number, onCursed?: number },
  *   onMiss?: number, heal?: number, temporary?: number, conditions?: object[], modifiers?: object[], mark?: number,
  *   marks?: string[], count?: number, times?: number, area?: object, zone?: boolean,
  *   concentration?: boolean, level?: number, above?: number, limited?: boolean, creatureTypes?: string[],
  *   extraAction?: boolean, attack?: string, commands?: string[], weaponBonus?: number, removes?: string[],
- *   sleepless?: boolean } | null} distances are in feet
+ *   sleepless?: boolean, boost?: object, cures?: string[], slays?: boolean, summons?: number[],
+ *   restores?: number, flies?: boolean, hastens?: boolean, reveals?: boolean, backfires?: number } | null}
+ *   distances are in feet. The last line is what magic items do (item-options.js)
  */
 export function effectOf(state, action) {
   const who = action.id;
   const me = memberOf(state, who);
   if (action.type === 'attack') return attackEffect(viewOf(state, who), action, () => martialChoices(state, me, action));
+  if (action.power !== undefined) return powerEffect(state, me, action);
   if (action.type === 'cast') return spellEffect(state, me, action);
   if (action.type === 'wield') return wieldEffect(state, me, action);
   if (action.type === 'feature' && me.character !== null) return featureEffect(state, me, action);
@@ -92,7 +116,7 @@ function martialChoices(state, me, action) {
   };
 }
 
-function attackEffect(view, { attack, thrown, light_extra: light, cleave, two_handed: twoHanded, riders = [] }, choices) {
+function attackEffect(view, { attack, thrown, light_extra: light, cleave, bonus, two_handed: twoHanded, riders = [] }, choices) {
   const line = view.attacks.find(({ name }) => name === attack);
   if (!line) return null;
   const parts = (light && line.light_extra_damage_parts) || (cleave && line.cleave_damage_parts)
@@ -100,10 +124,10 @@ function attackEffect(view, { attack, thrown, light_extra: light, cleave, two_ha
   const melee = line.kind === 'melee' && !thrown;
   const { used = [], ...chosen } = choices();
   const usable = line.riders.filter(({ id }) => !used.includes(id));
-  const damage = damageOf([...parts, ...line.riders.filter(({ id }) => riders.some(({ rider }) => rider === id)).map(({ dice, bonus }) => ({ dice, bonus }))]);
+  const damage = damageOf([...parts, ...line.riders.filter(({ id }) => riders.some(({ rider }) => rider === id)).map(({ dice, bonus: flat }) => ({ dice, bonus: flat }))], thrown);
   return {
     roll: 'attack', attack, bonus: line.attack_bonus, critical: view.critical_hit_on, melee, damage,
-    ...(melee ? { reach: line.reach ?? 5 } : { range: line.range?.normal ?? 0, long: line.range?.long ?? 0 }),
+    ...(melee ? { reach: (bonus && line.bonus_attack) || (line.reach ?? 5) } : { range: line.range?.normal ?? 0, long: line.range?.long ?? 0 }),
     ...(line.mastery === 'Graze' && line.ability ? { onMiss: Math.max(0, view.modifiers[line.ability]) } : {}),
     // Its own gear gives it Disadvantage: too heavy a weapon, or armor it isn't trained with.
     ...(line.too_heavy || (view.untrained_armor && ['str', 'dex'].includes(line.ability)) ? { tooHeavy: true } : {}),
@@ -120,18 +144,28 @@ function attackEffect(view, { attack, thrown, light_extra: light, cleave, two_ha
   };
 }
 
-function spellEffect(state, me, { spell: id, slot_level: slot, via }) {
+/**
+ * What a spell does. Cast from an item, `from` has the item's numbers: the attack bonus, the save
+ * DC and the level it is cast at.
+ */
+function spellEffect(state, me, { spell: id, slot_level: slot, via, free }, from = null) {
   const { catalog } = around(state);
   const spell = catalog.spells[id];
   const m = spell?.mechanics;
   if (!m) return null;
   const view = viewOf(state, me.id);
   const source = me.monster === null ? sheetOf(state, me.character).spells.find((line) => line.id === id)?.source : via;
-  const casting = view.spellcasting.find((line) => line.source === source) ?? view.spellcasting[0] ?? {};
-  const level = slot ?? spell.level;
+  const casting = from?.casting ?? view.spellcasting.find((line) => line.source === source) ?? view.spellcasting[0] ?? {};
+  const level = from?.level ?? slot ?? spell.level;
   const above = Math.max(0, level - spell.level);
   // What needs a place, or a spell to end, comes with its options (spell-options.js).
-  if (m.wall || m.teleports || m.dispels || m.revives || m.forms || m.weapon_attack || m.zone?.image || m.zone?.ram) return null;
+  if (m.wall || m.teleports || m.dispels || m.revives || m.shapes || m.forms || m.weapon_attack || m.zone?.image || m.zone?.ram) return null;
+  // A smite is cast "immediately after hitting a target with a Melee weapon", so only for that hit.
+  const hit = m.after_hit ? me.last_hit : null;
+  if (m.after_hit && !hit?.melee) return null;
+  // Nor what needs a place that holy.js finds.
+  const holy = holyEffect(state, me, spell, { free, above, casting });
+  if (!holy) return null;
   const cantrip = spell.level === 0 && m.cantrip_scaling ? 1 + [5, 11, 17].filter((at) => view.level >= at).length : 1;
 
   // Potent Cantrip: a cantrip that misses, or is saved against, still does half its damage.
@@ -151,25 +185,34 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via }) {
     return { roll: 'none', lays: spell.name, damage: { ...NOTHING }, ...(m.damage_types?.length ? { choices: [...m.damage_types] } : {}), arms: usual * (damage.dice + damage.flat), range: spell.range === 'Touch' ? 5 : 0, level, ...(above ? { above } : {}), concentration: spell.concentration };
   }
   const disciple = level > 0 && view.rules.includes('disciple_of_life') ? 2 + level : 0;
-  const heal = m.heal && average(m.heal.dice).dice + above * average(m.upcast?.heal).dice + (m.heal.add_modifier ? casting.modifier ?? 0 : 0) + disciple;
+  // "The damage increases by 1d8 if the target is a Fiend or an Undead" (page 125).
+  if (hit && m.bonus_vs?.creature_types.includes(kindOf(state, hit.target).split(' ')[0])) damage.dice += average(m.bonus_vs.dice).dice;
+  // A Critical Hit rolls the smite's dice twice as well.
+  if (hit?.critical) damage.dice *= 2;
+  if (holy.burns) damage.dice += holy.burns;
+  const heal = m.heal && average(m.heal.dice).dice + (m.heal.bonus ?? 0) + above * average(m.upcast?.heal).dice + (m.heal.add_modifier ? casting.modifier ?? 0 : 0) + disciple;
   const mark = m.mark && average(m.mark.dice).dice;
   const temporary = m.temp_hp ? average(m.temp_hp.dice).dice + (m.temp_hp.bonus ?? 0) + above * (m.temp_hp.upcast ?? 0) : 0;
   const works = damage.dice + damage.flat > 0 || heal || temporary || m.pushes || mark || m.conditions.length || m.modifiers?.length || m.zone || m.on_hit.length || m.on_failed_save.length || m.projectiles
-    || m.commands || m.weapon_bonus || m.removes || m.grants || m.lasts?.wards || m.carries;
+    || m.commands || m.weapon_bonus || m.removes || m.grants || m.lasts?.wards || m.carries || holy.removes
+    || m.cures || m.rests || m.slays || m.restores_slot || (from && m.summon);
   if (!works) return null;
   // "Choose a Humanoid that you can see within range."
   const only = /^(?:Choose|You attempt to \w+) (?:a|one) (Humanoid|Beast|Undead|Construct)\b/.exec(spell.description)?.[1];
-  const feet = Number(/^(\d+)/.exec(spell.range)?.[1]) || (spell.range === 'Touch' ? 5 : 0);
+  const feet = m.again?.around ?? (Number(/^(\d+)/.exec(spell.range)?.[1]) || (spell.range === 'Touch' ? 5 : 0));
+  // Improved Elemental Fury (page 43): "the spell's range increases by 300 feet".
+  const farther = feet >= 10 && engine.reachesFar(view, spell) ? 300 : 0;
   return {
     roll: m.attack ? 'attack' : m.save ? 'save' : 'none',
     ...(m.modifiers?.length ? { lays: spell.name } : {}),
     ...(m.attack ? { bonus: casting.attack_bonus ?? 0, critical: 20, melee: m.attack === 'melee', ...(potent ? { onMiss: (damage.dice + damage.flat) / 2 } : {}) } : {}),
     ...(m.save ? { ability: m.save.ability, dc: casting.save_dc ?? 10, half: potent || m.save.on_success === 'half' } : {}),
-    range: feet,
+    range: hit ? 10_000 : feet + farther,
     damage,
     level,
     ...(above ? { above } : {}),
     concentration: spell.concentration,
+    ...(m.again || m.zone?.moves_along || m.quick ? { keeps: m.again?.economy === 'action' ? 'action' : 'free' } : {}),
     sight: /you can see/.test(spell.description),
     ...(heal ? { heal } : {}),
     ...(temporary ? { temporary } : {}),
@@ -189,22 +232,119 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via }) {
     ...(m.targets ? { count: m.targets + above * (m.upcast?.targets ?? 0) } : {}),
     ...(m.projectiles ? { times: m.projectiles.count + above * m.projectiles.upcast } : m.cantrip_scaling === 'beams' ? { times: cantrip } : {}),
     ...(m.area && !m.force ? { area: m.area } : {}),
+    ...(m.includes_self ? { onSelf: true } : {}),
     ...(m.zone ? { zone: true } : {}),
+    // A smite comes right after the hit it is for.
+    ...(hit ? { smites: true, only: [hit.target] } : {}),
     // Command, Magic Weapon, and the conditions that Lesser Restoration ends.
     ...(m.commands ? { commands: m.commands } : {}),
     ...(m.weapon_bonus ? { weaponBonus: m.weapon_bonus.filter((step) => step.level <= level).at(-1)?.bonus ?? 0 } : {}),
     ...(m.removes ? { removes: m.removes } : {}),
     // Those who never sleep, or are immune to Exhaustion, always save against it.
     ...(m.save?.sleepless_succeed ? { sleepless: true } : {}),
-    ...(only ? { creatureTypes: [only.toLowerCase()] } : {}),
+    ...(only ? { creatureTypes: [only.toLowerCase()] } : m.only_types?.length ? { creatureTypes: m.only_types.map((type) => type.toLowerCase()) } : {}),
+    ...holy,
+    ...(from ? itemPart(state, me, m, above) : {}),
   };
+}
+
+/** What only the powers of magic items do. */
+function itemPart(state, me, m, above) {
+  const strong = Math.max(0, ...(m.modifiers ?? []).map(({ strength = 0 }) => strength));
+  // A Potion of Giant Strength adds to the attack rolls and the damage of whoever drinks it.
+  const stronger = Math.max(0, Math.floor((strong - 10) / 2) - viewOf(state, me.id).modifiers.str);
+  const { slots = [] } = m.restores_slot ? { slots: sheetOf(state, me.character)?.play.spell_slots } : {};
+  const spent = Math.max(0, ...slots.filter((slot) => slot.spent > 0 && slot.level <= m.restores_slot).map(({ level }) => level));
+  return {
+    ...(m.cures || m.rests ? { cures: [...(m.cures ?? []), ...(m.rests ? ['exhaustion'] : [])] } : {}),
+    ...(m.slays ? { slays: true, damage: { ...NOTHING, dice: average(m.slays.dice).dice } } : {}),
+    ...(m.summon ? { summons: summoned(state, m.summon, above) } : {}),
+    ...(spent ? { restores: spent } : {}),
+    ...(strong ? { boost: { hit: stronger, damage: stronger, melee: true, own: true } } : {}),
+    ...(m.modifiers?.some(({ speeds }) => speeds?.fly) ? { flies: true } : {}),
+  };
+}
+
+/** How dangerous what is called looks, one number for each creature that comes. */
+function summoned(state, { forms = [], count = 1, count_per_level: each = 0, random }, above) {
+  const { monsters } = around(state).catalog;
+  const looks = forms.filter(({ monster }) => monsters[monster]).map(({ monster }) => looksOfRating(monsters[monster].cr));
+  if (!looks.length) return [];
+  const usual = random ? Math.round(looks.reduce((sum, x) => sum + x, 0) / looks.length) : looks[0];
+  return Array(count + above * each).fill(usual);
+}
+
+/**
+ * What a magic item's power does (SRD pages 204 to 253). One that switches something on, such as a
+ * Flame Tongue's flames, does nothing by itself, so what it adds to the attacks after it counts.
+ */
+function powerEffect(state, me, action) {
+  const found = itemPowers(state, me.id).find(({ instance, power }) => instance.id === action.item && power.id === action.power);
+  if (!found) return null;
+  const { power, spell, item } = found;
+  if (!spell) return found.on ? null : switchEffect(state, me, found);
+  const extra = Math.max(0, (action.charges ?? power.cost) - power.cost);
+  const casting = itemCasting(state, me.id, power);
+  const does = spellEffect(state, me, { spell: spell.id }, { casting, level: Math.max(spell.level, power.level ?? 0) + extra });
+  if (!does) return null;
+  const isSpent = power.cost > 0 || power.uses !== undefined || power.uses_up;
+  const { backfires } = power;
+  return {
+    ...does, name: spell.name, level: 0, above: extra ? extra * 0.3 : 0, limited: isSpent || item.magic.consumable,
+    ...(backfires ? { backfires: (backfires.chance / 100) * average(backfires.dice).dice } : {}),
+  };
+}
+
+/** The attack bonus and save DC of an item's power: the item's own, or its holder's (page 205). */
+export function itemCasting(state, id, power) {
+  const view = viewOf(state, id);
+  const [own] = [...view.spellcasting].sort((a, b) => b.save_dc - a.save_dc);
+  const plain = view.proficiency_bonus;
+  return {
+    save_dc: power.dc ?? own?.save_dc ?? 8 + plain,
+    attack_bonus: power.attack_bonus ?? (power.attack_ability ? view.modifiers[power.attack_ability] + plain : own?.attack_bonus ?? plain),
+    modifier: own?.modifier ?? 0,
+  };
+}
+
+/** What switching on one of an item's powers changes, or null when the tactics can't use it. */
+function switchEffect(state, me, { item, power, toggle }) {
+  const { magic } = item;
+  const { attacks } = viewOf(state, me.id);
+  const kind = magic.variants.find(({ id }) => id === item.variant);
+  const { grants = {}, ends_at_turn_start: brief } = [magic.grants, kind?.grants].flatMap((x) => x?.toggles ?? []).find(({ id }) => id === power.toggles) ?? {};
+  const does = { roll: 'none', range: 0, damage: { ...NOTHING }, limited: power.cost > 0 || power.uses !== undefined };
+  const hits = magic.on_hit?.filter((hit) => hit.while_active === power.toggles) ?? [];
+  const names = attacks.filter((line) => line.item === item.id).map(({ name }) => name);
+  const [bestOf, value] = [(list) => Math.max(0, ...list), (line, parts) => { const { dice, flat } = damageOf(parts ?? line.damage_parts); return dice + flat; }];
+  if (hits.length && names.length) {
+    const sum = (key) => hits.reduce((total, hit) => total + hit[key], 0);
+    // The Dagger of Venom's poison is gone after one hit, and a save may stop it.
+    const once = hits.some((hit) => hit.ends_toggle);
+    const saved = hits.reduce((total, { save }) => total + (save?.damage ? average(save.damage.dice).dice / 2 : 0), 0);
+    does.boost = { weapons: names, hit: sum('attack'), damage: sum('bonus') + hits.reduce((total, hit) => total + average(hit.dice).dice, 0) + saved, ...(once ? { once } : brief ? { brief } : {}) };
+  }
+  const riders = (grants.damage_riders ?? []).reduce((sum, { damage }) => sum + average(damage).dice + average(damage).flat, 0);
+  if (riders) does.boost = { hit: 0, damage: riders };
+  const effect = (target) => (grants.effects ?? []).find((x) => x.target === target)?.value ?? 0;
+  if (effect('ac')) does.modifiers = [{ ac: effect('ac'), ...(brief ? { until: 'start_of_your_next_turn' } : {}) }];
+  if (effect('speed.fly')) does.flies = true;
+  if (effect('truesight')) does.reveals = true;
+  if (grants.rules?.includes('quick_heels')) does.hastens = true;
+  // An Animated Shield leaves both hands free for a heavier weapon.
+  if (magic.base?.kind === 'shield' && toggle) {
+    const both = bestOf(attacks.filter((x) => x.weapon && (x.two_handed_damage_parts || x.properties.includes('two-handed'))).map((x) => value(x, x.two_handed_damage_parts ?? x.damage_parts)));
+    const one = bestOf(attacks.filter((x) => x.weapon && !x.properties.includes('two-handed')).map((x) => value(x)));
+    if (both > one) does.boost = { hit: 0, damage: both - one };
+  }
+  return does.boost || does.modifiers || does.flies || does.reveals || does.hastens ? does : null;
 }
 
 function featureEffect(state, me, { feature }) {
   const f = sheetOf(state, me.character).actions.find(({ key }) => key === feature);
   if (!f) return null;
   // The options for these say what they do themselves, with whom they are for (more-options.js).
-  if (f.shares || f.area?.shape === 'sphere') return null;
+  if (f.shares || f.shelters || f.area?.shape === 'sphere' || f.heal?.pooled || f.hallows) return null;
   // Deflect Attacks' redirect is asked about when its chance comes (handlers/monk.js).
   if (f.after_damage_reduced) return null;
   // A spell without its slot, such as the Ranger's free Hunter's Mark.
@@ -214,24 +354,33 @@ function featureEffect(state, me, { feature }) {
   }
   const heal = f.heal && !f.heal.pooled ? average(f.heal.dice).dice + f.heal.bonus : 0;
   const { save } = f;
-  if (!heal && !save && !f.extra_action && !f.attacks && !f.marks_fate) return null;
+  // Tireless and Nature's Veil (page 59).
+  if (f.veils || (f.temp_hp && f.economy === 'action')) {
+    return { roll: 'none', damage: { ...NOTHING }, range: 0, limited: true, ...(f.veils ? { hides: true } : { temporary: average(f.temp_hp.dice).dice + f.temp_hp.bonus }) };
+  }
+  const sheet = sheetOf(state, me.character);
+  // Sear Undead: a d8 for each point of Wisdom on every Undead that fails (page 37).
+  const sears = feature.endsWith(':turn-undead') && sheet.rules.includes('sear_undead') ? damageOf([{ dice: `${Math.max(1, sheet.modifiers.wis)}d8`, bonus: 0, type: 'radiant' }]) : null;
+  if (!heal && !save && !f.extra_action && !f.attacks && !f.marks_fate && !f.removes.length) return null;
   // What needs a hit first (Stunning Strike), or vibrations in someone (Quivering Palm).
   const only = f.vibrations === 'ends' ? vibrating(state, me.id) : f.after_hit_with ? (me.monk_hits ?? []).filter(({ unarmed }) => unarmed || f.after_hit_with === 'monk').map(({ on }) => on) : null;
   return {
     roll: save ? 'save' : 'none',
     ...(save ? { ability: save.ability, dc: save.dc, half: Boolean(save.damage?.half) } : {}),
     range: f.vibrations === 'ends' ? 10_000 : f.range ?? (f.target === 'self' ? 0 : 5),
-    damage: save?.damage ? damageOf([{ dice: save.damage.dice, bonus: save.damage.bonus, type: save.damage.types?.[0] }]) : { ...NOTHING },
+    damage: save?.damage ? damageOf([{ dice: save.damage.dice, bonus: save.damage.bonus, type: save.damage.types?.[0] }]) : sears ?? { ...NOTHING },
     limited: f.uses !== null,
     ...(f.uses === FOCUS ? { share: f.cost / focusLeft(state, me) } : {}),
     ...(only ? { only } : {}),
     ...(heal ? { heal } : {}),
-    ...(save?.conditions.length ? { conditions: save.conditions.map((condition) => ({ condition, rounds: save.rounds, ends_on_damage: save.ends_on.includes('damage'), ...(save.repeats ? { repeat_save: true } : {}), ...(save.curse ? { repeat_save: true, curse: true } : {}) })) } : {}),
+    ...(save?.conditions.length ? { conditions: save.conditions.map((condition) => ({ condition, rounds: save.rounds, ends_on_damage: save.ends_on.includes('damage'), ...(save.dazes ? { dazes: true } : {}), ...(save.repeats ? { repeat_save: true } : {}), ...(save.curse ? { repeat_save: true, curse: true } : {}) })) } : {}),
     ...(f.marks_fate ? { marks: ['fated'] } : {}),
     ...(f.area ? { area: f.area } : {}),
     ...(f.extra_action ? { extraAction: true } : {}),
     ...(f.attacks ? { grants: f.attacks } : {}),
     ...(f.many ? { everyone: true } : {}),
+    ...(f.most ? { count: f.most, sight: true } : {}),
+    ...(f.removes.length ? { removes: f.removes } : {}),
     ...(f.creature_types.length ? { creatureTypes: f.creature_types } : {}),
   };
 }
@@ -275,8 +424,11 @@ function martialPart(state, c) {
 /** How dangerous a creature looks, from 0 (a Bandit) to 6: roughly its Challenge Rating. */
 export function looksOf(state, id) {
   const c = memberOf(state, id);
-  if (c.monster === null) return [3, 6, 11, 17].filter((level) => viewOf(state, id).level >= level).length + 1;
-  const { cr } = monsterOf(state, c);
+  const form = formOf(state, id);
+  if (c.monster === null && !form) return [3, 6, 11, 17].filter((level) => viewOf(state, id).level >= level).length + 1;
+  return looksOfRating((form ?? monsterOf(state, c)).cr);
+}
+function looksOfRating(cr) {
   const [over, under = 1] = String(cr).split('/').map(Number);
   return [1 / 4, 1, 3, 5, 9, 13].filter((least) => over / under >= least).length;
 }
@@ -298,24 +450,31 @@ export function abilitiesOf(state, who, listed, idOf) {
   const { economy } = listed;
   const pays = { action: economy.action, bonus_action: economy.bonus_action, attack: economy.action || economy.attacks_left > 0 || economy.extra_action.includes('attack'), free: true };
   const attacks = listed.attacks.filter(({ action }) => holdsWeapon(state, who, action));
-  const groups = [['attack', attacks], ['spell', listed.spells], ['feature', listed.features], ['ability', listed.save_actions],
+  const groups = [['item', listedPowers(state, who, listed)], ['attack', attacks], ['spell', [...listed.spells, ...recoverable(state, memberOf(state, who), listed.spells)]], ['feature', listed.features], ['ability', listed.save_actions],
     ['spell', wieldsOf(state, memberOf(state, who))],
     ['feature', brewsToThrow(state, memberOf(state, who)).map((brew) => ({ ...brew, targets: { kind: 'area' } }))]];
   return groups.flatMap(([kind, entries]) =>
-    entries.filter(({ cost }) => pays[cost]).flatMap(({ action, cost, label, targets, slot_levels: levels = [], uses }) => {
+    entries.filter(({ cost }) => pays[cost]).flatMap(({ action, named, cost, label, targets, slot_levels: levels = [], charges = [], uses }) => {
       if (uses && uses.left < 1) return [];
       if (kind === 'spell' && action.slot_level && levels.length === 0 && !uses) return [];
-      // The options for a spell's force (Spiritual Weapon) come with a place for it, and say this themselves.
-      if (kind === 'spell' && around(state).catalog.spells[action.spell].mechanics?.force) return [];
+      const m = action.spell && around(state).catalog.spells[action.spell].mechanics;
+      if (m && (m.force || (kind === 'spell' && describesItself(m)))) return [];
+      const spell = kind === 'spell' && around(state).catalog.spells[action.spell];
+      if (action.free && cost === 'action' && !isWorthAUse(spell, mostOf(entries, action.free))) return [];
+      // "On a turn, you can expend only one spell slot to cast a spell" (page 105).
+      if (kind === 'spell' && action.slot_level && !action.free && memberOf(state, who).cast_this_turn?.slot) return [];
       // A spell with each slot that makes it stronger, the lowest first.
       const { upcast } = (kind === 'spell' && around(state).catalog.spells[action.spell].mechanics) || {};
       const higher = !uses && (upcast?.damage.length || upcast?.heal || upcast?.targets || upcast?.projectiles) ? levels.slice(1) : [];
-      return [action, ...higher.map((level) => ({ ...action, slot_level: level }))].flatMap((way, i) => {
+      const more = [...higher.map((level) => ({ slot_level: level })), ...charges.slice(1).map((n) => ({ charges: n }))];
+      return [action, ...more.map((change) => ({ ...action, ...change }))].flatMap((way, i) => {
         const does = effectOf(state, way);
         if (!does) return [];
         const { target, targets: aimed, ...rest } = way;
-        const id = idOf({ kind, action });
-        return [{ id: i ? `${id}:slot-${way.slot_level}` : id, kind, cost, ...(kind === 'feature' ? { label } : {}), action: rest, aim: targets?.kind ?? 'self', does }];
+        const id = idOf({ kind, named, action });
+        const how = i && (way.charges ? `charges-${way.charges}` : `slot-${way.slot_level}`);
+        const title = kind === 'item' ? `${label}${way.charges > 1 ? ` (${way.charges} charges)` : ''}` : label;
+        return [{ id: i ? `${id}:${how}` : id, kind, cost, ...(['feature', 'item'].includes(kind) ? { label: title } : {}), action: rest, aim: does.summons ? 'self' : targets?.kind ?? 'self', does }];
       });
     }),
   );
@@ -336,12 +495,30 @@ function traitPart(state, c) {
   return Object.keys(known).length ? { minds: known } : {};
 }
 
+/** The highest level of the spells that one use casts without a slot. */
+const mostOf = (entries, use) => ({ most: Math.max(...entries.filter(({ action }) => action.free === use).map(({ action }) => action.slot_level)) });
+
+/**
+ * What a creature's Concentration keeps up: whom it holds, with the save that would end it, and
+ * whose rolls and AC it changes.
+ */
+function keepsUp(state, c) {
+  const { marks, effects } = state.encounter;
+  const held = c.monster === null ? state.characters[c.character].state.concentration : c.concentration;
+  if (!held) return [];
+  return [
+    ...effects.filter(({ source, label, concentration }) => source === c.id && concentration && label === held)
+      .map(({ target, condition, repeat_save: save }) => ({ on: target, condition, dc: save?.dc ?? null })),
+    ...marks.filter(({ by, label, modifier }) => by === c.id && label === held && modifier).map(({ on, modifier }) => ({ on, modifier })),
+  ];
+}
+
 /** The parts of a creature that only its own side knows. */
 export function ownPart(state, id) {
   const view = viewOf(state, id);
   const c = memberOf(state, id);
   const { budgets, spent } = engine.moverOf(state.encounter, context(state), c);
-  const traits = c.monster === null ? [] : monsterOf(state, c).traits;
+  const traits = blockOf(state, c)?.traits ?? [];
   return {
     attacksPerAction: view.attacks_per_action,
     speed: Math.max(...Object.values(budgets)),
@@ -352,11 +529,12 @@ export function ownPart(state, id) {
     // Whether Death Ward still waits for the blow that would drop it.
     warded: c.character !== null && (state.characters[c.character].state.lasting ?? []).some(({ spell }) => around(state).catalog.spells[spell]?.mechanics?.lasts?.wards),
     ...martialPart(state, c),
+    ...holyPart(state, c),
+    keeps: keepsUp(state, c),
     disengaged: c.disengaged,
+    flies: budgets.fly > 0,
     // A familiar can't attack, but it can take the Help action (page 130).
     helper: Boolean(c.summon?.cannot_attack),
-    // The spells that are on it already.
-    under: [...new Set(state.encounter.marks.filter(({ on, modifier }) => on === id && modifier).map(({ label }) => label))],
     // Told by a Suggestion to leave.
     sent: isSentAway(state, id),
     packTactics: traits.some((trait) => trait.pack_tactics),
@@ -368,7 +546,7 @@ export function ownPart(state, id) {
     huntsFor: view.attacks.some((line) => line.hunts_cursed) ? c.summon?.by ?? null : null,
     // Who its Hunter's Mark or Hex is on, and the damage that adds to each hit.
     quarry: state.encounter.marks.filter(({ kind, by, damage }) => kind === 'quarry' && by === id && damage)
-      .map(({ on, damage }) => ({ on, damage: average(damage.dice).dice })),
+      .map(({ on, damage, item }) => ({ on, damage: average(damage.dice).dice, ...(item ? { attack: view.attacks.find((line) => line.item === item)?.name } : {}) })),
     strikes: c.summon?.cannot_attack ? [] : view.attacks.map((line) => {
       const { dice, flat } = damageOf(line.damage_parts);
       return {

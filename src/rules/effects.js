@@ -7,7 +7,7 @@ import { parseDice } from '../core/dice.js';
 import { around, blockOf, context, memberOf, monsterOf, viewOf } from './fight.js';
 import { holdsWeapon, readyHands } from './hands.js';
 import { holyEffect, holyPart, isWorthAUse } from './holy.js';
-import { itemPowers, listedPowers } from './item-options.js';
+import { inventoryOf, itemPowers, listedPowers } from './item-options.js';
 import { attackChoices, brewsToThrow, recoverable } from './more-options.js';
 import { formOf } from './shapes.js';
 import { wieldEffect, wieldsOf } from './arcane-options.js';
@@ -541,6 +541,8 @@ export function ownPart(state, id) {
     // The Berserker's Bloodied Frenzy and the like.
     attackAdvantage: traits.find((trait) => trait.attack_advantage)?.attack_advantage ?? null,
     ...traitPart(state, c),
+    // Whether it still carries a healing potion to walk toward a hurt ally for next turn.
+    healReach: inventoryOf(state, id).some(({ item }) => around(state).catalog.magic_items[item]?.category === 'potion' && around(state).catalog.magic_items[item]?.heal) ? 5 : 0,
     immunities: [...view.defenses.immunities],
     // The witch whose curses it hunts, as Crann does with Ill-Wishing.
     huntsFor: view.attacks.some((line) => line.hunts_cursed) ? c.summon?.by ?? null : null,

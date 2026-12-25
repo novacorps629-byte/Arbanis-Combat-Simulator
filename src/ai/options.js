@@ -168,7 +168,7 @@ export function likedRange(scene) {
 }
 
 /** What standing somewhere is worth, before anything is done there. Zero is a safe, good place. */
-export function placeWorth(scene, space, goal, range = likedRange(scene)) {
+export function placeWorth(scene, space, goal, range = likedRange(scene), aid = null) {
   const { profile, me, standing, friends, grid, view } = scene;
   const { aggression, teamwork, cunning, priorities } = profile;
   let sum = -harm(scene, dangerAt(scene, me, space)) * (cover(scene, space) ? 0.85 : 1) - groundHarm(scene, space);
@@ -186,6 +186,10 @@ export function placeWorth(scene, space, goal, range = likedRange(scene)) {
   if (goal) {
     const left = feetLeft(scene, goal, space.position) + 5;
     if (left > range[1]) sum -= ((left - range[1]) / 5) * unit * (0.4 + aggression);
+  }
+  if (aid) {
+    const left = feetLeft(scene, aid.x, space.position) + 5;
+    if (left > aid.reach) sum -= ((left - aid.reach) / 5) * unit * (priorities.heal / 3) * (0.5 + teamwork) * 2.5;
   }
   for (const zone of view.zones) {
     if (zone.harms && !zone.spares.includes(me.id) && zone.squares.includes(key(space.position.x, space.position.y))) sum -= harm(scene, 7);
@@ -400,6 +404,31 @@ export function goalOf(scene, uses) {
     if (!best || value > best.value) best = { x, value };
   }
   return best?.x ?? null;
+}
+
+/** An ally it urgently wants to heal, and the reach of that heal, so it walks toward someone out of reach. */
+export function aidOf(scene, uses) {
+  let best = null;
+  const offer = (x, reach, score) => {
+    const value = score / (1 + feetLeft(scene, x, scene.me.space.position) / Math.max(20, scene.me.speed));
+    if (!best || value > best.value) best = { x, reach, value };
+  };
+  for (const use of uses) {
+    if (!use.entry.does.heal) continue;
+    for (const target of use.targets) {
+      if (!target.x.friend || target.x === scene.me || !target.x.space) continue;
+      if (target.by[1] >= 100 || target.x.down) offer(target.x, use.reach, target.by[1]);
+    }
+  }
+  if (!best && scene.me.healReach) {
+    const stub = { id: 'heal', kind: 'feature', does: { heal: 1 } };
+    for (const x of scene.friends) {
+      if (x === scene.me || !x.space || x.left >= x.max) continue;
+      const rule = ruleWorth(scene, stub, x);
+      if (rule >= 100 || x.down) offer(x, scene.me.healReach, Math.max(rule, 100));
+    }
+  }
+  return best;
 }
 
 const takesSlot = (choice) => choice?.use.entry.kind === 'spell' && choice.use.entry.does.level > 0;

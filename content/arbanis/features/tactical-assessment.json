@@ -1,0 +1,18 @@
+{
+  "id": "tactical-assessment",
+  "name": "Tactical Assessment",
+  "source": "arbanis",
+  "category": "maneuver",
+  "description": "Add a Superiority Die to an Intelligence (History or Investigation) or Wisdom (Insight) check. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "grants": {
+    "rules": [
+      "maneuver_tactical_assessment"
+    ],
+    "traits": [
+      {
+        "name": "Tactical Assessment",
+        "text": "Add a Superiority Die to an Intelligence (History or Investigation) or Wisdom (Insight) check."
+      }
+    ]
+  }
+}

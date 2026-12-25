@@ -285,6 +285,8 @@ export const DamageRiderSchema = z.strictObject({
     z.string().regex(/^[+-]\d+$/, "a flat amount like +2"),
     z.strictObject({ progression: z.string(), die: z.int().min(2).optional() }),
   ]),
+  /** Half the source class's level on top, rounded down (Divine Fury; our addition). */
+  half_level: z.boolean().optional(),
   /** The weapon's damage type, a type, or a choice of types made when it's applied. */
   type: z
     .union([z.literal("weapon"), z.enum(DAMAGE_TYPES), z.array(z.enum(DAMAGE_TYPES)).min(2)])
@@ -469,6 +471,40 @@ export const FEATURE_RULES = [
   "pact_of_the_chain",
   "chain_master",
   "gift_of_the_protectors",
+  // P50, P51 and P53, the first group: Battle Master (and its maneuvers), Gloom Stalker, Oath of
+  // Vengeance, Path of the Zealot, College of Valor.
+  "maneuver_ambush",
+  "maneuver_bait_and_switch",
+  "maneuver_commanders_strike",
+  "maneuver_commanding_presence",
+  "maneuver_disarming_attack",
+  "maneuver_distracting_strike",
+  "maneuver_evasive_footwork",
+  "maneuver_feinting_attack",
+  "maneuver_goading_attack",
+  "maneuver_lunging_attack",
+  "maneuver_maneuvering_attack",
+  "maneuver_menacing_attack",
+  "maneuver_parry",
+  "maneuver_precision_attack",
+  "maneuver_pushing_attack",
+  "maneuver_rally",
+  "maneuver_riposte",
+  "maneuver_sweeping_attack",
+  "maneuver_tactical_assessment",
+  "maneuver_trip_attack",
+  "relentless_maneuvers",
+  "dread_ambusher",
+  "dreadful_strike",
+  "stalkers_flurry",
+  "umbral_sight",
+  "shadowy_dodge",
+  "relentless_avenger",
+  "soul_of_vengeance",
+  "fanatical_focus",
+  "rage_of_the_gods",
+  "combat_inspiration",
+  "cantrip_attack",
 ] as const;
 export type FeatureRule = (typeof FEATURE_RULES)[number];
 
@@ -615,6 +651,22 @@ export const CHARMS = [
 ] as const;
 export type Charm = (typeof CHARMS)[number];
 
+/** Features of subclasses outside the SRD that you use in a turn (`services/subclasses.ts`). */
+export const SUBCLASS_FEATURES = [
+  "know_your_enemy",
+  "evasive_footwork",
+  "feinting_attack",
+  "lunging_attack",
+  "rally",
+  "bait_and_switch",
+  "commanders_strike",
+  "vow_of_enmity",
+  "warrior_of_the_gods",
+  "zealous_presence",
+  "rage_of_the_gods",
+  "battle_magic",
+] as const;
+
 /**
  * A feature you use in a turn (Second Wind, Action Surge, Flurry of Blows): its economy, the
  * resource it spends, and what it does. The encounter action `feature` resolves it; the play
@@ -639,6 +691,8 @@ export const FeatureActionSchema = z.strictObject({
     "initiative",
   ]),
   // Our additions, for the martial classes (P21).
+  /** What it does is in `services/subclasses.ts` (P50 to P53). */
+  subclass: z.enum(SUBCLASS_FEATURES).optional(),
   /** It switches on this toggle of the same source, which spends the toggle's own use (Rage). */
   activates: z.string().optional(),
   /** Only while this toggle of the same source is active (extending a Rage). */
@@ -1407,7 +1461,9 @@ export const GrantsSchema: z.ZodType<Grants, unknown> = z
           z.strictObject({
             spell: z.string(),
             feet: z.int().min(5),
-            max_size: z.enum(["tiny", "small", "medium", "large", "huge", "gargantuan"]).default("large"),
+            max_size: z
+              .enum(["tiny", "small", "medium", "large", "huge", "gargantuan"])
+              .default("large"),
           }),
         )
         .optional(),
@@ -1724,6 +1780,8 @@ export const ModifierSchema = z.object({
   indifferent: z.boolean().optional(),
   /** `mode` is only for rolls against whoever put this on it (Bestow Curse). */
   only_against_source: z.boolean().optional(),
+  /** On its attack rolls against anyone but whoever gave it (Goading Attack; our addition). */
+  spares_source: z.boolean().optional(),
   /** Hits and spells of whoever put this on it deal this much more (Bestow Curse). */
   suffers: z.strictObject({ dice: Dice, type: z.string() }).optional(),
   /** A failed save as its turn starts leaves it nothing but the Dodge action (Bestow Curse). */

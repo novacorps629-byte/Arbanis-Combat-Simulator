@@ -1085,7 +1085,11 @@
                                     "severed",
                                     "contingent",
                                     "rising",
-                                    "violet"
+                                    "violet",
+                                    "vowed",
+                                    "feinted",
+                                    "lunging",
+                                    "known"
                                   ]
                                 },
                                 "kept": {
@@ -1151,6 +1155,9 @@
                                 },
                                 "target": {
                                   "type": "string"
+                                },
+                                "others": {
+                                  "type": "boolean"
                                 },
                                 "label": {
                                   "type": "string"
@@ -1615,6 +1622,9 @@
                                       "type": "boolean"
                                     },
                                     "only_against_source": {
+                                      "type": "boolean"
+                                    },
+                                    "spares_source": {
                                       "type": "boolean"
                                     },
                                     "suffers": {
@@ -2511,6 +2521,18 @@
                           "type": "string"
                         }
                       },
+                      "refocused": {
+                        "type": "boolean"
+                      },
+                      "free_move": {
+                        "type": "string"
+                      },
+                      "haunts": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
                       "horde": {
                         "type": "array",
                         "items": {
@@ -2896,6 +2918,9 @@
                                       },
                                       "via": {
                                         "type": "string"
+                                      },
+                                      "in_attack": {
+                                        "type": "boolean"
                                       },
                                       "targets": {
                                         "type": "array",
@@ -4586,7 +4611,11 @@
                           "severed",
                           "contingent",
                           "rising",
-                          "violet"
+                          "violet",
+                          "vowed",
+                          "feinted",
+                          "lunging",
+                          "known"
                         ]
                       },
                       "kept": {
@@ -4652,6 +4681,9 @@
                       },
                       "target": {
                         "type": "string"
+                      },
+                      "others": {
+                        "type": "boolean"
                       },
                       "label": {
                         "type": "string"
@@ -5116,6 +5148,9 @@
                             "type": "boolean"
                           },
                           "only_against_source": {
+                            "type": "boolean"
+                          },
+                          "spares_source": {
                             "type": "boolean"
                           },
                           "suffers": {
@@ -6718,6 +6753,9 @@
                               "only_against_source": {
                                 "type": "boolean"
                               },
+                              "spares_source": {
+                                "type": "boolean"
+                              },
                               "suffers": {
                                 "type": "object",
                                 "properties": {
@@ -7341,7 +7379,8 @@
                             "seeking_spell",
                             "peerless_skill",
                             "dark_ones_own_luck",
-                            "chain_resistance"
+                            "chain_resistance",
+                            "feature_choice"
                           ]
                         },
                         "question": {
@@ -10267,6 +10306,9 @@
                     "via": {
                       "type": "string"
                     },
+                    "in_attack": {
+                      "type": "boolean"
+                    },
                     "targets": {
                       "type": "array",
                       "items": {
@@ -11679,6 +11721,9 @@
                   "only_against_source": {
                     "type": "boolean"
                   },
+                  "spares_source": {
+                    "type": "boolean"
+                  },
                   "suffers": {
                     "type": "object",
                     "properties": {
@@ -12589,6 +12634,9 @@
             },
             "via": {
               "type": "string"
+            },
+            "in_attack": {
+              "type": "boolean"
             },
             "targets": {
               "type": "array",

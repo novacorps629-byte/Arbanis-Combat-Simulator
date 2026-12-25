@@ -135,6 +135,10 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
 
   // Offered at its own moment, as an attack's follow-up or after a roll.
   if (feature.teleports || feature.modifies_roll || feature.after_damage_reduced || feature.spreads_mark || feature.protects) return;
+  if (feature.subclass) {
+    offerSubclass(state, me, feature, entry, { offer, canAimAt });
+    return;
+  }
   if (feature.key === 'druid:wild-companion') {
     offerCompanion(state, me, entry, add);
     return;
@@ -264,6 +268,45 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
   }
 }
 
+/** What a subclass outside the SRD can do in its turn (P50 to P53): whom it is for, and whether it can now. */
+function offerSubclass(state, me, feature, entry, { offer, canAimAt }) {
+  const { subclass: what } = feature;
+  const sheet = sheetOf(state, me);
+  const from = spaceOf(state, me.id);
+  const on = (list) => {
+    for (const x of list.filter(({ id }) => canAimAt(id))) {
+      if (!x.position || (feature.range && feetBetween(state, from, spaceOf(state, x.id)) > feature.range)) continue;
+      offer({ target: x.id }, { label: `${entry.label} ${what === 'bait_and_switch' ? 'with' : 'on'} ${x.name}`, target: x.id });
+    }
+  };
+  if (MANEUVERS.includes(what) && !engine.superiorityOf(sheet, me.features_used)) return;
+  if (what === 'warrior_of_the_gods') {
+    // As many of its d12s as it takes to be whole again, on average.
+    const { spent, max } = sheet.play.uses.find(({ key }) => key.endsWith(':warrior-of-the-gods'));
+    const { hp, max_hp: most } = viewOf(state, me.id);
+    const amount = Math.min(max - spent, Math.ceil((most - hp) / 6.5));
+    if (amount > 0) offer({ amount }, { choose: { amount: max - spent }, does: doing({ heal: Math.min(6.5 * amount, most - hp), range: 0, limited: true, share: amount / (max - spent) }) });
+  } else if (what === 'rage_of_the_gods') {
+    if (me.toggled_on.some((key) => key.endsWith(':rage'))) offer();
+  } else if (what === 'battle_magic') {
+    if (me.features_used.includes('cast-with-an-action')) offer();
+  } else if (what === 'know_your_enemy') {
+    const known = new Set(state.encounter.marks.filter(({ kind }) => kind === 'known').map(({ on: id }) => id));
+    on(others(state, me, { ally: false }).filter(({ id }) => !known.has(id)));
+  } else if (feature.target === 'self') offer();
+  else on(others(state, me, { ally: ['rally', 'bait_and_switch', 'commanders_strike'].includes(what) }));
+}
+const MANEUVERS = ['evasive_footwork', 'feinting_attack', 'lunging_attack', 'rally', 'bait_and_switch', 'commanders_strike'];
+
+/** The College of Valor's cantrips in place of an attack, one in each Attack action (college-of-valor.json). */
+export function inAttacks(state, me, spells) {
+  if (me.character === null || !viewOf(state, me.id).rules.includes('cantrip_attack') || me.features_used.includes('cantrip-attack')) return [];
+  const { catalog } = around(state);
+  return spells
+    .filter(({ cost, action }) => cost === 'action' && catalog.spells[action.spell].level === 0 && !catalog.spells[action.spell].mechanics?.no_combat_effect)
+    .map((entry) => ({ ...entry, cost: 'attack', label: `${entry.label} (in place of an attack)`, action: { ...entry.action, in_attack: true } }));
+}
+
 /**
  * Our own rules on a feature. Martial Arts' Bonus Unarmed Strike is only for someone "unarmed or
  * wielding only Monk weapons" (page 50): the sheet knows about armor, and hands.js what is held.
@@ -280,7 +323,8 @@ const BRUTAL = { forceful: 'brutal_strike', hamstring: 'brutal_strike', staggeri
 /**
  * What can be chosen with an attack: Cunning Strikes (pages 62 to 64), Brutal Strikes (pages 29 and
  * 30), Open Hand Technique (page 52), Tactical Master (page 48). `usual` is what it has unless that
- * is changed: Frenzy's dice, which come with the first hit (page 30), and Force damage (page 51).
+ * is changed: Frenzy's dice, which come with the first hit (page 30), like the Zealot's Divine Fury,
+ * and Force damage (page 51).
  */
 export function attackChoices(state, me, { attack, granted }) {
   const view = viewOf(state, me.id);
@@ -302,8 +346,10 @@ export function attackChoices(state, me, { attack, granted }) {
     ...(line.pact_weapon ? { damage_type: [...new Set([line.damage_type, 'necrotic', 'psychic', 'radiant'])] } : {}),
     ...(canShine(state, me.id, attack) ? { radiant: [true, false] } : {}),
   };
+  const firsts = line.riders.filter(({ id }) => ['frenzy', 'divine-fury'].includes(id) && unused(id))
+    .map(({ id, type }) => ({ rider: id, ...(typeof type === 'string' ? {} : { type: type[0] }) }));
   const usual = {
-    ...(line.riders.some(({ id }) => id === 'frenzy') && unused('frenzy') ? { riders: [{ rider: 'frenzy' }] } : {}),
+    ...(firsts.length ? { riders: firsts } : {}),
     ...(choose.force_damage ? { force_damage: true } : {}),
   };
   return { ...(Object.keys(choose).length ? { choose: { choose } } : {}), usual };

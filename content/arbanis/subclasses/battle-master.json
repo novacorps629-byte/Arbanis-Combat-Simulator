@@ -1,0 +1,187 @@
+{
+  "id": "battle-master",
+  "name": "Battle Master",
+  "source": "arbanis",
+  "class": "fighter",
+  "description": "A Fighter who wins with maneuvers: trips, feints, ripostes and orders to allies. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "resources": [
+        {
+          "id": "superiority-dice",
+          "name": "Superiority Dice",
+          "max": {
+            "value": 4
+          },
+          "recharge": "short"
+        }
+      ],
+      "choices": [
+        {
+          "id": "maneuvers",
+          "label": "Battle Master maneuvers",
+          "kind": "feature",
+          "count": 3,
+          "category": "maneuver",
+          "tag": "battle-master-maneuvers",
+          "swap": "class_level"
+        },
+        {
+          "id": "student_tool",
+          "label": "Student of War (Artisan's Tools)",
+          "kind": "tool",
+          "count": 1,
+          "category": "artisan"
+        },
+        {
+          "id": "student_skill",
+          "label": "Student of War (skill)",
+          "kind": "skill",
+          "count": 1,
+          "allowed": [
+            "acrobatics",
+            "animal-handling",
+            "athletics",
+            "history",
+            "insight",
+            "intimidation",
+            "persuasion",
+            "perception",
+            "survival"
+          ]
+        }
+      ],
+      "traits": [
+        {
+          "name": "Combat Superiority",
+          "text": "You know three maneuvers and have four Superiority Dice, which are d8s. You use up a die with each maneuver, and one maneuver at most with each attack. All the dice come back on a Short or Long Rest. A save against a maneuver has DC 8 plus your Proficiency Bonus and your Strength or Dexterity modifier."
+        },
+        {
+          "name": "Student of War",
+          "text": "You gain proficiency with one kind of Artisan's Tools and one more skill from the Fighter's list."
+        }
+      ]
+    },
+    "7": {
+      "resources": [
+        {
+          "id": "superiority-dice",
+          "name": "Superiority Dice",
+          "max": {
+            "value": 5
+          },
+          "recharge": "short"
+        },
+        {
+          "id": "know-your-enemy",
+          "name": "Know Your Enemy",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "choices": [
+        {
+          "id": "maneuvers",
+          "label": "Battle Master maneuvers",
+          "kind": "feature",
+          "count": 2,
+          "category": "maneuver",
+          "tag": "battle-master-maneuvers",
+          "swap": "class_level"
+        }
+      ],
+      "actions": [
+        {
+          "id": "know-your-enemy",
+          "name": "Know Your Enemy",
+          "economy": "bonus_action",
+          "subclass": "know_your_enemy",
+          "uses": "know-your-enemy",
+          "target": "other",
+          "range": 30,
+          "needs_sight": true
+        },
+        {
+          "id": "know-your-enemy-die",
+          "name": "Know Your Enemy: Restore",
+          "economy": "free",
+          "uses": "superiority-dice",
+          "restores": {
+            "resource": "know-your-enemy"
+          }
+        }
+      ],
+      "traits": [
+        {
+          "name": "Know Your Enemy",
+          "text": "As a Bonus Action, you learn the Immunities, Resistances and Vulnerabilities of a creature you can see within 30 feet. You can do this once per Long Rest, or again by spending a Superiority Die."
+        },
+        {
+          "name": "More maneuvers",
+          "text": "You have five Superiority Dice and know five maneuvers."
+        }
+      ]
+    },
+    "10": {
+      "choices": [
+        {
+          "id": "maneuvers",
+          "label": "Battle Master maneuvers",
+          "kind": "feature",
+          "count": 2,
+          "category": "maneuver",
+          "tag": "battle-master-maneuvers",
+          "swap": "class_level"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Improved Combat Superiority",
+          "text": "Your Superiority Dice are d10s, and you know seven maneuvers."
+        }
+      ]
+    },
+    "15": {
+      "resources": [
+        {
+          "id": "superiority-dice",
+          "name": "Superiority Dice",
+          "max": {
+            "value": 6
+          },
+          "recharge": "short"
+        }
+      ],
+      "choices": [
+        {
+          "id": "maneuvers",
+          "label": "Battle Master maneuvers",
+          "kind": "feature",
+          "count": 2,
+          "category": "maneuver",
+          "tag": "battle-master-maneuvers",
+          "swap": "class_level"
+        }
+      ],
+      "rules": [
+        "relentless_maneuvers"
+      ],
+      "traits": [
+        {
+          "name": "Relentless",
+          "text": "Once per turn, a maneuver can use a free d8 instead of one of your Superiority Dice. You have six dice and know nine maneuvers."
+        }
+      ]
+    },
+    "18": {
+      "traits": [
+        {
+          "name": "Ultimate Combat Superiority",
+          "text": "Your Superiority Dice are d12s."
+        }
+      ]
+    }
+  }
+}

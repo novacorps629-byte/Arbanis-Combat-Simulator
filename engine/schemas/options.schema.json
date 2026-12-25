@@ -7044,6 +7044,9 @@
                     "via": {
                       "type": "string"
                     },
+                    "in_attack": {
+                      "type": "boolean"
+                    },
                     "targets": {
                       "type": "array",
                       "items": {
@@ -8491,6 +8494,9 @@
                   "only_against_source": {
                     "type": "boolean"
                   },
+                  "spares_source": {
+                    "type": "boolean"
+                  },
                   "suffers": {
                     "type": "object",
                     "properties": {
@@ -9428,6 +9434,9 @@
             },
             "via": {
               "type": "string"
+            },
+            "in_attack": {
+              "type": "boolean"
             },
             "targets": {
               "type": "array",

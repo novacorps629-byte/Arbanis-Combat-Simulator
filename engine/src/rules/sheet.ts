@@ -20,6 +20,7 @@ import {
   type EffectCondition,
   type EffectOp,
   type EffectTarget,
+  type FeatureActionDef,
   type FeatureRule,
   type ItemHit,
   type MagicItemDef,
@@ -260,6 +261,8 @@ export interface FeatureActionLine {
   readonly most?: number;
   readonly sees?: boolean;
   readonly hallows?: boolean;
+  /** What it does is in `services/subclasses.ts` (P50 to P53). */
+  readonly subclass?: NonNullable<FeatureActionDef["subclass"]>;
   readonly presents?: boolean;
   readonly slot_restores?: number;
   readonly creature_types: readonly string[];
@@ -931,7 +934,9 @@ export function computeSheet(
   if (martialArtsDie && attackContext.martialArtsDie === 0) {
     warnings.push("Martial Arts doesn't work while you wear armor or wield a Shield.");
   }
-  const allRules = [...new Set([...res.sources, ...itemSources].flatMap((src) => src.grants.rules))];
+  const allRules = [
+    ...new Set([...res.sources, ...itemSources].flatMap((src) => src.grants.rules)),
+  ];
   const pactWeapon = allRules.includes("pact_of_the_blade") ? (play?.pact_weapon ?? null) : null;
   const attacks: AttackLine[] = [unarmedStrike(attackContext)];
   if (form) {
@@ -950,7 +955,12 @@ export function computeSheet(
       const { attack, damage } = magic?.bonus ?? { attack: 0, damage: 0 };
       const isPact = pactWeapon !== null && pactWeapon.item === item.id;
       if (isPact) bondedFound = true;
-      const line = attackLine(weapon, attackContext, { name: item.name, attack, damage, pact: isPact });
+      const line = attackLine(weapon, attackContext, {
+        name: item.name,
+        attack,
+        damage,
+        pact: isPact,
+      });
       const held = {
         ...line,
         item: item.id,
@@ -1285,6 +1295,7 @@ export function computeSheet(
             ...(a.most ? { most: Math.max(1, mod[a.most]) } : {}),
             ...(a.sees ? { sees: true } : {}),
             ...(a.hallows ? { hallows: true } : {}),
+            ...(a.subclass ? { subclass: a.subclass } : {}),
             ...(a.presents ? { presents: true } : {}),
             ...(a.slot_restores ? { slot_restores: a.slot_restores } : {}),
             creature_types: a.creature_types,
@@ -1973,6 +1984,18 @@ interface ResolvedRider {
 }
 
 function resolveRider(
+  def: DamageRider,
+  src: ActiveSource,
+  catalog: Catalog,
+  classLevels: ReadonlyMap<string, number>,
+): ResolvedRider | null {
+  const rider = plainRider(def, src, catalog, classLevels);
+  if (!rider || !def.half_level) return rider;
+  const level = src.class_id ? (classLevels.get(src.class_id) ?? 0) : 0;
+  return { ...rider, bonus: rider.bonus + Math.floor(level / 2) };
+}
+
+function plainRider(
   def: DamageRider,
   src: ActiveSource,
   catalog: Catalog,

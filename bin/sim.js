@@ -84,6 +84,8 @@ node bin/sim.js coverage               list which class features and spells work
 node bin/sim.js import-map <file> --name old-barn
                                        bring in a virtual tabletop map, or a picture
                                        (--size 30x20 or --pixels-per-square 102.4)
+node bin/sim.js import-monster <file>  read a pasted monster stat block and check it
+                                       (--save to save it, --name "New Name" to rename it)
 node bin/sim.js --version              print the version
 node bin/sim.js --help                 print this help
 

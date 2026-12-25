@@ -44,6 +44,27 @@ export function readMultiattack(text, known, either = 'same', heads = null, abil
       if (either === 'mixed') add([repeat(NUMBERS[count], names)]);
       else add(names.map((name) => repeat(NUMBERS[count], [name])));
     }
+    // 2014 phrasing: "makes three attacks: one with its bite and two with its claws".
+    if (found.length === 1 && !found[0].length) {
+      const matchKnown = (raw) => {
+        const clean = raw.trim().toLowerCase();
+        return known.find((name) => {
+          const low = name.toLowerCase();
+          return low === clean || `${low}s` === clean || `${low}es` === clean || low === clean.replace(/s$/, '');
+        });
+      };
+      for (const [, count, raw] of left.matchAll(new RegExp(`\\b(${COUNT}) with its ([a-zA-Z][\\w' -]*?)(?=,|\\s+and\\b|\\s+or\\b|$)`, 'gi'))) {
+        const matched = matchKnown(raw);
+        if (matched) add([repeat(NUMBERS[count], [matched])]);
+      }
+      // 2014 phrasing: "makes two greatsword attacks" (lowercase weapon name).
+      if (found.length === 1 && !found[0].length) {
+        for (const [, count, raw] of left.matchAll(new RegExp(`\\b(${COUNT}) ([a-z][\\w' -]*?) attacks?\\b`, 'g'))) {
+          const matched = matchKnown(raw);
+          if (matched) add([repeat(NUMBERS[count], [matched])]);
+        }
+      }
+    }
     const each = /\bas many ([A-Z][\w' -]*?) attacks as it has heads\b/.exec(part);
     if (each && heads) add([repeat(heads, [each[1]])]);
     for (const [, words, twice] of part.matchAll(USES)) {

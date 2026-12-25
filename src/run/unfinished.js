@@ -24,8 +24,8 @@ const NOTHING_LOST = /^(?:Amphibious|Limited Amphibiousness|Hold Breath|Water Br
 /** "The goblin takes the Disengage or Hide action.", which movement.js reads. */
 const QUICK_ACTION = /^The [\w -]+ takes the [\w, ]+ action\.$/;
 /** What an attack's text says after its damage. The goblins' extra damage is in the data. */
-const DAMAGE = /^.*?_Hit(?: or Miss)?:_\s*/s;
-const DEALT = /^(?:,? ?(?:plus|or)? ?\d+(?: \([^)]*\))? \w+ damage(?: (?:if|when) the attack roll had Advantage)?)*/;
+const DAMAGE = /^.*?_?Hit(?: or Miss)?:_?\s*/s;
+const DEALT = /^(?:,? ?(?:plus|or)? ?\d+(?: \([^)]*\))? \w+ damage(?: (?:if|when) the attack roll had Advantage)?)+/i;
 
 /**
  * Everything in a setup that doesn't work, or not fully.

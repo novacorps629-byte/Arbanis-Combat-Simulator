@@ -13,6 +13,7 @@ import { caution, cautions } from './caution.js';
 import { findResult, listResults, readFights } from './results.js';
 
 const text = { type: 'string' };
+const flag = { type: 'boolean' };
 const many = { type: 'string', multiple: true };
 const RUNNING = { fights: text, seed: text, tactics: text, set: many, add: many, without: many, cores: text, name: text };
 
@@ -28,6 +29,7 @@ const COMMANDS = {
   marks: { usage: 'sim marks marks.txt', words: [1, 1], options: { folder: text }, act: marks },
   ask: { usage: 'sim ask latest --count hagstone --where changed-result', words: [0, 1], options: { about: text, count: text, where: many, who: text, part: text }, act: ask },
   compare: { usage: 'sim compare <result> <result>', words: [2, 2], options: {}, act: compare },
+  'import-monster': { usage: 'sim import-monster creature.txt [--save] [--name "New Name"]', words: [1, 1], options: { save: flag, replace: flag, name: text, id: text }, act: importMonster },
 };
 export const isCommand = (name) => Object.hasOwn(COMMANDS, name);
 
@@ -280,4 +282,21 @@ async function compare([first, second], _, { root }) {
   const [worst] = plans.sort((a, b) => b.quick.unfinished.missing.length - a.quick.unfinished.missing.length);
   const all = [...lines, ...(worst ? cautions(worst) : [])];
   return { sentence: worst ? withCaution(sentence, worst) : sentence, lines: all, data: { ...data, details: all } };
+}
+
+/** Reads a plain-text monster stat block for checking, and saves it only when told to with --save. */
+async function importMonster([file], { save = false, replace = false, name, id }, { contentRoot }) {
+  if (!existsSync(file)) throw new Error(`Cannot find the file "${file}".`);
+  const [{ importMonsterText }, content] = await Promise.all([import('./import-monster.js'), readContent(contentRoot)]);
+  const rawText = readFileSync(file, 'utf8');
+  const result = await importMonsterText(rawText, content, {
+    save,
+    replace,
+    name,
+    id,
+    contentRoot,
+    fileLabel: file,
+  });
+  const { sentence, lines, ...data } = result;
+  return { sentence, lines, data };
 }

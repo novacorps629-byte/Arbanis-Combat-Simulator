@@ -17,7 +17,7 @@ const home = fileURLToPath(new URL('../../', import.meta.url));
 /** A copy of the content so nothing is written into the repository during tests. */
 const contentRoot = newFolder();
 for (const folder of ['content', 'setups', 'profiles']) cpSync(join(home, folder), join(contentRoot, folder), { recursive: true });
-const { url, server } = await serve({ results: join(contentRoot, 'results'), contentRoot, port: 47240 });
+const { url, server } = await serve({ results: join(contentRoot, 'results'), contentRoot, port: 47260 });
 after(() => {
   server.close();
   server.closeAllConnections();

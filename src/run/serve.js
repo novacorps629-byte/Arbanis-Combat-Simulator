@@ -1,6 +1,7 @@
 // The start page: a small server that only this computer can reach. The page (web/start.html) asks it
 // for the saved fights, has one played, and shows the replay. It runs the same commands as bin/sim.js.
-// The fight screen (web/fight.html) makes and changes fights and tactics through builder.js.
+// The fight screen (web/fight.html) makes and changes fights and tactics through builder.js, and the
+// paste screen (web/creature.html) reads and saves creatures through creature-screen.js.
 
 import { mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -86,26 +87,14 @@ export function createStartServer({ results = RESULTS, contentRoot } = {}) {
       throw new Refused(500, `Some content has problems, so nothing can be made or saved. The first is in ${file}: ${message}`);
     }
     try {
-      return act(builder, content);
+      return await act(builder, content);
     } catch (error) {
       // What the rules or the map don't allow is told in the same plain words as on the command line.
       throw error instanceof Refused || error instanceof TypeError || error instanceof RangeError || error instanceof ReferenceError || error.code ? error : new Refused(400, error.message);
     }
   }
-  /** Does something with the content as it is on disk now, and with the character screen's own code. */
-  async function character(act) {
-    const [screen, { loadContent }] = await Promise.all([import('./character-screen.js'), import('./content.js')]);
-    const content = await loadContent(contentRoot);
-    if (content.problems.length) {
-      const [{ file, message }] = content.problems;
-      throw new Refused(500, `Some content has problems, so nothing can be made or saved. The first is in ${file}: ${message}`);
-    }
-    try {
-      return act(screen, content);
-    } catch (error) {
-      throw error instanceof Refused || error instanceof TypeError || error instanceof RangeError || error instanceof ReferenceError || error.code ? error : new Refused(400, error.message);
-    }
-  }
+  const character = (act) => build(async (_, content) => act(await import('./character-screen.js'), content));
+  const creature = (act) => build(async (_, content) => act(await import('./creature-screen.js'), content));
   const picture = (id) => build((_, { maps }) => {
     const map = maps.get(id);
     if (!map?.picture) throw new Refused(404, 'There is no such picture.');
@@ -132,6 +121,10 @@ export function createStartServer({ results = RESULTS, contentRoot } = {}) {
     'GET /api/character': () => character((screen, content) => screen.viewCharacter(screen.newCharacter(), {}, content)),
     'POST /api/character': ({ build: raw, carry, step }) => character((screen, content) => screen.changeCharacter(raw, carry, step, content)),
     'POST /api/character/save': (sent) => character((screen, content) => screen.saveCharacter(sent, content, contentRoot)),
+    'GET /creature': () => ({ html: readFileSync(join(HOME, 'web/creature.html')) }),
+    'POST /api/creature': (sent) => creature((screen, content) => screen.readCreature(sent, content, contentRoot)),
+    'POST /api/creature/fill': (sent) => creature((screen) => screen.fillIn(sent)),
+    'POST /api/creature/save': (sent) => creature((screen, content) => screen.saveCreature(sent, content, contentRoot)),
     'GET /api/run': () => job ?? { state: 'none' },
     'POST /api/run': startRun,
     'POST /api/stop': () => {

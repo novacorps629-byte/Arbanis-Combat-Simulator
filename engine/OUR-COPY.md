@@ -301,6 +301,7 @@ The engine had all 275 magic items of the SRD, with Attunement, charges and plai
 - **Kinds.** `variants` for items that come in kinds, such as a Potion of Resistance.
 - **Rules.** New rules for armor, rings and cloaks, such as `no_criticals`, `spell_resistance`, `displaced`, `free_action` and `evasion_charges`. They are listed at `FEATURE_RULES`.
 - **Creatures carry items.** A combatant with a stat block can have `items`, worn, held and attuned to. A magic weapon takes the place of an attack of its own with such a weapon. Potions work for them too.
+- **Creatures with items count what they have** (corrected 2026-12-25). `services/items.ts` reads the Gear of a stat block. A Shield or armor it hasn't got counts in full (p. 255), and Bracers of Defense and the Robe of the Archmagi work without armor. Bracers of Archery and a Helm of Brilliance add their damage (`withPlainRiders`), Goggles of Night lengthen Darkvision, and an Amulet of Health raises the Hit Point maximum. A creature with a class tag is of that class for Attunement (p. 256).
 - **Exhaustion of a monster**, from a Sword of Sharpness, is a mark that lowers its D20 Tests and its Speed.
 - **Damage.** `resistances` and `immunities` can come with one instance of damage, and the notes for the log count them.
 - A mark or a modifier without an end and without Concentration now lasts. Before, it was swept away at once.

@@ -538,7 +538,9 @@ export const SummonSpecSchema = z.strictObject({
    * It disappears when it drops to 0 Hit Points, when the spell ends (Concentration), or when
    * its caster dies (Find Steed).
    */
-  ends: z.array(z.enum(["zero_hp", "spell", "caster_dies", "damaged"])).default(["zero_hp", "spell"]),
+  ends: z
+    .array(z.enum(["zero_hp", "spell", "caster_dies", "damaged"]))
+    .default(["zero_hp", "spell"]),
   /** Its caster rides it from the start (Phantom Steed), and its Speed is this (P24). */
   mounts: z.boolean().optional(),
   speed: z.int().min(5).optional(),
@@ -1523,7 +1525,9 @@ export const ModifierSchema = z.object({
       attack: z.string(),
       bonus: z.int(),
       /** Its melee attacks use another ability, this much better, and other dice (Shillelagh). */
-      imbued: z.strictObject({ better: z.int(), dice: Dice, type: z.enum(DAMAGE_TYPES) }).optional(),
+      imbued: z
+        .strictObject({ better: z.int(), dice: Dice, type: z.enum(DAMAGE_TYPES) })
+        .optional(),
     })
     .optional(),
   /** Its Speed is doubled or halved (Haste: 2, Slow: 0.5). */
@@ -1535,6 +1539,9 @@ export const ModifierSchema = z.object({
   no_reactions: z.boolean().optional(),
   /** An action or a Bonus Action on its turn, not both (Slow). */
   action_or_bonus: z.boolean().optional(),
+  /** It can't take a Bonus Action; it can move or take one action, not both (Ice Spear). */
+  no_bonus: z.boolean().optional(),
+  move_or_action: z.boolean().optional(),
   /** One attack when it takes the Attack action (Slow). */
   one_attack: z.boolean().optional(),
   /** The chance in a hundred that a spell with a Somatic component fails (Slow). */
@@ -1606,6 +1613,8 @@ export const ModifierSchema = z.object({
   no_verbal: z.boolean().optional(),
   /** At 0 Hit Points it regains this many at the start of its turn (Aura of Life). */
   revives: z.int().min(1).optional(),
+  /** Its Hit Point maximum can't be reduced (Aura of Life; P31). */
+  keeps_maximum: z.boolean().optional(),
   /** The Aura of Protection of whoever has this gives Half Cover (Smite of Protection). */
   aura_cover: z.boolean().optional(),
   /**
@@ -2285,7 +2294,11 @@ export const SpellMechanicsSchema = z
         hinders_foes: z.boolean().optional(),
         /** Its caster's hits on creatures in it deal more, of one of these types (the same). */
         boosts: z
-          .strictObject({ dice: Dice, upcast: Dice.optional(), types: z.array(z.enum(DAMAGE_TYPES)).min(1) })
+          .strictObject({
+            dice: Dice,
+            upcast: Dice.optional(),
+            types: z.array(z.enum(DAMAGE_TYPES)).min(1),
+          })
           .optional(),
         /**
          * It holds one creature at a time: nobody saves while it has someone Restrained, who saves
@@ -2463,6 +2476,13 @@ export const ConditionSchema = z.strictObject({
   speed_halved: z.boolean().optional(),
   /** It can't take Reactions (Heavy Limbs; our addition). */
   no_reactions: z.boolean().optional(),
+  // Our additions, for monsters' special abilities (P31).
+  /** It takes no action or Bonus Action (Gibbering). */
+  no_actions: z.boolean().optional(),
+  /** It can't cast spells with a Verbal component (inside a Gelatinous Cube). */
+  no_verbal: z.boolean().optional(),
+  /** It can't teleport (in the Tarrasque's jaws). */
+  no_teleport: z.boolean().optional(),
   /** A curse: one creature has at most one of them from the same witch (our addition). */
   curse: z.boolean().optional(),
 });
@@ -2682,16 +2702,367 @@ export const MagicItemSchema = z.strictObject({
 });
 export type MagicItemDef = z.infer<typeof MagicItemSchema>;
 
+/** When a part of a monster's damage counts, if it doesn't always (P31, our addition). */
+export const DAMAGE_WHEN = [
+  "advantage",
+  "unless_advantage",
+  "cursed",
+  "twenty",
+  "grappled",
+  "unless_grappled",
+  "charge",
+  "unless_charge",
+  "bloodied",
+  "unless_bloodied",
+  "target_bloodied",
+  "unless_target_bloodied",
+] as const;
+export type DamageWhen = (typeof DAMAGE_WHEN)[number];
+
 /** Damage as a stat block writes it: `13 (1d10 + 8) Slashing`, or a fixed `1 Piercing`. */
 const MonsterDamageSchema = z.strictObject({
   average: z.int(),
   dice: Dice.nullable().default(null),
   bonus: z.int().default(0),
   type: z.enum(DAMAGE_TYPES),
-  /** Only "if the attack roll had Advantage" (the goblins' extra 1d4). */
-  when: z.enum(["advantage", "cursed"]).optional(),
+  /**
+   * Only "if the attack roll had Advantage" (the goblins' extra 1d4), or if something else is so
+   * (P31, our additions): the target is under its witch's curse, Grappled by it or Bloodied, it is
+   * Bloodied itself, or it moved the attack's `charge` straight toward the target. `unless_…` is
+   * the damage of the usual hit, which the other one replaces.
+   */
+  when: z.enum(DAMAGE_WHEN).optional(),
 });
 export type MonsterDamage = z.infer<typeof MonsterDamageSchema>;
+
+/** When something that a monster's ability started ends (P31, our addition). `mine`: its turns. */
+export const MONSTER_UNTIL = [
+  "start_of_mine",
+  "end_of_mine",
+  "start_of_its",
+  "end_of_its",
+  "end_of_turn",
+  "minute",
+  "ten_minutes",
+  "hour",
+  "day",
+] as const;
+const MonsterUntil = z.enum(MONSTER_UNTIL);
+/** What else ends it early. `out_of_sight`: at the end of a turn without a line to its source. */
+const MonsterEndsOn = z.array(
+  z.enum([
+    "damage",
+    "healing",
+    "source_down",
+    "source_incapacitated",
+    "target_down",
+    "out_of_sight",
+  ]),
+);
+
+/**
+ * What a monster's attack does on a hit, or its saving throw effect on a failure, besides the
+ * damage and conditions written next to it (P31, our addition). Everything it says has to be so for
+ * it to happen at all: whom it works on, then a saving throw of its own.
+ */
+export const MonsterEffectSchema = z.strictObject({
+  /** "If the target is a Large or smaller creature". */
+  max_size: z.string().optional(),
+  /** Only these creature types or species, or any but these ("a creature that isn't an Undead or elf"). */
+  types: z.array(z.string()).optional(),
+  not_types: z.array(z.string()).optional(),
+  /** It moved this many feet straight toward the target immediately before the hit. */
+  charge: z.int().min(5).optional(),
+  /** The attack roll had Advantage. */
+  advantage: z.boolean().optional(),
+  /** The damage reduced the target to 0 Hit Points. */
+  drops: z.boolean().optional(),
+  /** The target has this many Hit Points or fewer: this comes instead of the damage. */
+  hp_at_most: z.int().optional(),
+  /** Only on a "Failure by 5 or More"; the failure's other effects still count. */
+  fails_by: z.int().optional(),
+  /** The monster can do this instead of the damage (Smother). */
+  instead: z.boolean().optional(),
+  /** Its own saving throw, after a hit. */
+  save: z.strictObject({ ability: z.enum(ABILITIES), dc: z.int() }).optional(),
+  /** "_Success:_ The target is immune to this … for 24 hours." */
+  immune: z.boolean().optional(),
+  /** Conditions it gives, and how they end. The first one carries the rest: they end together. */
+  conditions: z.array(z.string()).default([]),
+  until: MonsterUntil.optional(),
+  ends_on: MonsterEndsOn.default([]),
+  /** The save is repeated at the end of each of the target's turns, or when it takes damage. */
+  repeats: z.enum(["turn", "damage", "turn_and_damage"]).optional(),
+  /** Damage by the monster itself doesn't count for that (Luring Song). */
+  others_hurt: z.boolean().optional(),
+  /** "a creature within 5 feet of it takes an action to wake it". */
+  wakes: z.boolean().optional(),
+  /** What a second failure gives instead of the first one's conditions. */
+  second: z
+    .strictObject({
+      conditions: z.array(z.string()).min(1),
+      until: MonsterUntil.optional(),
+      ends_on: MonsterEndsOn.default([]),
+      wakes: z.boolean().optional(),
+      repeats: z.boolean().optional(),
+    })
+    .optional(),
+  /** The Grappled condition's escape DC; how many creatures it can hold so; escaping is harder. */
+  escape_dc: z.int().optional(),
+  holds: z.int().min(1).optional(),
+  /** A Large one takes all of that room ("one Large creature or up to two Medium or smaller"). */
+  large_fills: z.boolean().optional(),
+  /** It lets go of whoever it held with this before (Entangling Rope). */
+  only_one: z.boolean().optional(),
+  slippery: z.boolean().optional(),
+  /** Damage at the start or end of each of the target's turns, or of the monster's. */
+  turn_damage: z
+    .strictObject({
+      damage: z.array(MonsterDamageSchema).min(1),
+      at: z.enum(["start", "end"]).default("start"),
+      of: z.enum(["target", "monster"]).default("target"),
+      /** Hit Points are lost: no damage, so nothing resists it (an infernal wound). */
+      loses: z.boolean().optional(),
+    })
+    .optional(),
+  /** An action that ends it: with a check or without, by the target, someone beside it, or both. */
+  undo: z
+    .strictObject({
+      by: z.enum(["target", "others", "anyone"]),
+      skill: z.enum(["athletics", "medicine"]).optional(),
+      dc: z.int().optional(),
+      /** It also gives itself the Prone condition (burning). */
+      prone: z.boolean().optional(),
+    })
+    .optional(),
+  /** What holds it can be attacked and destroyed (a web, a rope, a tentacle). */
+  object: z
+    .strictObject({
+      ac: z.int(),
+      hp: z.int(),
+      immune: z.array(z.string()).default([]),
+      vulnerable: z.array(z.string()).default([]),
+      /** It's back at the start of the monster's next turn (the Roper's tentacles). */
+      regrows: z.boolean().optional(),
+    })
+    .optional(),
+  /**
+   * Where the target is meanwhile. `inside`: in the monster's space, with Total Cover from outside,
+   * carried along (Swallow); `engulfed`: the same, but others can reach it; `attached`: the monster
+   * hangs on to the target and goes where it goes; `possessing`: the same, out of everyone's reach.
+   */
+  place: z.enum(["inside", "engulfed", "attached", "possessing"]).optional(),
+  /** A swallowed creature is let out: damage it does in one turn, and the save to keep it in. */
+  spits: z
+    .strictObject({ damage: z.int(), dc: z.int(), within: z.int(), all: z.boolean().default(true) })
+    .optional(),
+  /** Once its `turn_damage` came, the target is let out (the frog's Swallow). */
+  lets_out: z.boolean().optional(),
+  /** It lasts while the monster concentrates on it (Luring Song). */
+  concentrates: z.boolean().optional(),
+  /** On its turns the target goes to the monster by the shortest way (Luring Song). */
+  lures: z.boolean().optional(),
+  /**
+   * The target is suffocating (page 189): 1 Exhaustion level at the end of each of its turns, until
+   * it can breathe again. `air`: unless it can breathe water (Whelm).
+   */
+  suffocates: z.enum(["always", "air"]).optional(),
+  /** It rolls for what it does this turn: nothing, or an attack on anyone near it (Gibbering). */
+  babbles: z.boolean().optional(),
+  /** Attached, the monster attacks only the target, with Advantage (Darkmantle). */
+  clings: z.boolean().optional(),
+  /** Half of the damage to the monster goes to the target instead (Cloaker, Rug of Smothering). */
+  shares_damage: z.boolean().optional(),
+  /** The grapple ends: it is thrown (Fling). */
+  frees: z.boolean().optional(),
+  /** The monster can make this attack at once (the allosaurus's Claws). */
+  grants: z.string().optional(),
+  /** The monster regains these Hit Points (Consume Life). */
+  regains: Dice.optional(),
+  /** Under it already, the target's Hit Point maximum drops by this instead (the death dog). */
+  again_drains: Dice.optional(),
+  /** Feet straight away from the monster, or toward it. */
+  push: z.int().optional(),
+  pull: z.int().optional(),
+  /** Rolls and Speed that change for the target, or for the monster itself, until `until`. */
+  modifiers: z.array(ModifierSchema).default([]),
+  own: z.array(ModifierSchema).default([]),
+  /** The next attack roll against the target has Advantage; it can't regain Hit Points. */
+  marks: z.array(z.enum(["advantage_against", "no_healing"])).default([]),
+  /** Its `no_healing` counts only out of the water (Mucus Cloud). */
+  dries: z.boolean().optional(),
+  /** More damage, such as a charge's. */
+  damage: z.array(MonsterDamageSchema).default([]),
+  /** The target's Hit Point maximum drops by the damage taken: all of it, or of this type. */
+  drains: z.union([z.literal("all"), z.enum(DAMAGE_TYPES)]).optional(),
+  /** The monster regains as many Hit Points as were drained. */
+  heals: z.boolean().optional(),
+  /** An ability score goes down, and at 0 the target dies (Shadow). */
+  weakens: z.strictObject({ ability: z.enum(ABILITIES), dice: Dice }).optional(),
+  /** The target drops to 0 Hit Points, is dead, or is Stable at 0. */
+  kills: z.enum(["zero", "dead", "stable"]).optional(),
+  /** A cursed creature that drops to 0 Hit Points becomes this monster, with 10 Hit Points. */
+  becomes: z.string().optional(),
+  /** Its nonmagical armor takes a −1 penalty; `any`: armor, or else a weapon (Antennae). */
+  corrodes: z.enum(["armor", "any"]).optional(),
+  /** The target is on the monster's side while the first condition lasts (Dominate Mind). */
+  controls: z.boolean().optional(),
+});
+export type MonsterEffect = z.infer<typeof MonsterEffectSchema>;
+
+/** Who can be the target of a monster's saving throw effect (P31, our addition). */
+export const MonsterTargetsSchema = z.strictObject({
+  max_size: z.string().optional(),
+  types: z.array(z.string()).optional(),
+  not_types: z.array(z.string()).optional(),
+  /** It has one of these conditions, from the monster itself with `mine`. */
+  conditions: z.array(z.string()).optional(),
+  mine: z.boolean().optional(),
+  /** "each enemy": its own side is left out. */
+  enemies: z.boolean().optional(),
+  /** It can see the monster, or the monster can see it. */
+  sees: z.boolean().optional(),
+  seen: z.boolean().optional(),
+  /** It has 0 Hit Points (Consume Life). */
+  down: z.boolean().optional(),
+  /** Creatures of these types succeed automatically (Stunning Screech). */
+  safe: z.array(z.string()).optional(),
+  /** Every creature that fits is a target, not one of them ("each creature Grappled by it"). */
+  each: z.boolean().optional(),
+  /** Not someone who is under this effect already (Weakening Breath). */
+  unaffected: z.boolean().optional(),
+  /** The monster has room for so many at a time (Swallow). */
+  holds: z.int().min(1).optional(),
+  /** It wears or holds something nonmagical of metal (Antennae). */
+  metal: z.boolean().optional(),
+});
+
+export type MonsterTargets = z.infer<typeof MonsterTargetsSchema>;
+
+/** Something a monster does without an attack roll or a saving throw (P31, our addition). */
+const MonsterDeedSchema = z.discriminatedUnion("do", [
+  /** To an unoccupied space it can see. */
+  z.strictObject({
+    do: z.literal("teleport"),
+    feet: z.int(),
+    /** It takes a willing creature of this type within 10 feet instead of itself. */
+    or_ally: z.string().optional(),
+    /** From one tree to another, which it needn't see (the dryad's Tree Stride): the caller knows where they are. */
+    trees: z.boolean().optional(),
+  }),
+  /** A move of part of its Speed. */
+  z.strictObject({
+    do: z.literal("move"),
+    share: z.number().positive().optional(),
+    feet: z.int().optional(),
+    /** Movement it costs, for a leap. */
+    costs: z.int().optional(),
+    /** Straight toward an enemy it can see. */
+    toward: z.boolean().optional(),
+    /** It provokes no Opportunity Attacks. */
+    safe: z.boolean().optional(),
+    flies: z.boolean().optional(),
+    /** With its Swim Speed, and only in the water (Bubble Dash, Aquatic Charge). */
+    swims: z.boolean().optional(),
+    /** Then it can Hide, or make this attack, or let go of whom it holds. */
+    followed_by: z.string().optional(),
+    /** Only right after it damaged someone who was Bloodied already (Rampage). */
+    after_bloodied: z.boolean().optional(),
+    /** Only while it has Grappled a creature, which it takes along (Swoop). */
+    carrying: z.boolean().optional(),
+  }),
+  /** The plain actions it takes, all of them (Hasten). `dark`: only in Dim Light or Darkness. */
+  z.strictObject({
+    do: z.literal("actions"),
+    actions: z.array(z.enum(["dash", "disengage", "hide"])).min(1),
+    /** Its Multiattack has so many attacks more this turn. */
+    attacks: z.int().min(1).optional(),
+    dark: z.boolean().optional(),
+  }),
+  /** It pulls whom it holds with this ability toward itself (Reel). */
+  z.strictObject({
+    do: z.literal("reel"),
+    feet: z.int(),
+    range: z.int().optional(),
+    label: z.string(),
+    all: z.boolean().optional(),
+  }),
+  /** It is Invisible while it concentrates, until it attacks or uses one of these (Vanish). */
+  z.strictObject({ do: z.literal("vanish"), ends_with: z.array(z.string()).default([]) }),
+  /** It goes to the Ethereal Plane, or comes back. */
+  z.strictObject({ do: z.literal("ethereal") }),
+  /** Temporary Hit Points and changed rolls for itself or a creature that sees or hears it. */
+  z.strictObject({
+    do: z.literal("bolster"),
+    temp_hp: z.strictObject({ dice: Dice, bonus: z.int() }),
+    modifiers: z.array(ModifierSchema),
+  }),
+  /** Magical Darkness around it while it concentrates (Darkness Aura). */
+  z.strictObject({ do: z.literal("darkness"), size: z.int() }),
+  /** It swallows a creature it has Grappled, without a save. */
+  z.strictObject({
+    do: z.literal("swallow"),
+    max_size: z.string(),
+    count: z.int().min(1).default(1),
+    effect: MonsterEffectSchema,
+  }),
+]);
+export type MonsterDeed = z.infer<typeof MonsterDeedSchema>;
+
+/** What a monster's reaction does (P31, our addition). The rules of a fight say when. */
+const MonsterReactionSchema = z.discriminatedUnion("to", [
+  /** It splits in two when it's Bloodied, or damage of these types hurts it (Split). */
+  z.strictObject({
+    to: z.literal("split"),
+    types: z.array(z.enum(DAMAGE_TYPES)),
+    min_hp: z.int(),
+    sizes: z.array(z.string()),
+  }),
+  /** More AC against any attack that hit it; `parry` is for melee attacks only. */
+  z.strictObject({
+    to: z.literal("hit"),
+    ac: z.int(),
+    melee: z.boolean().default(false),
+    /** Then: it teleports this far and blinds those beside it; or, on a miss, it makes this attack. */
+    teleports: z.int().optional(),
+    blinds: z.int().optional(),
+    strikes: z.string().optional(),
+  }),
+  /** The one it guards gets more AC until its next turn (Protection). */
+  z.strictObject({ to: z.literal("ward_hit"), ac: z.int(), within: z.int() }),
+  /** Less damage from a ranged attack, and at 0 its `save` hits someone else (Deflect Missile). */
+  z.strictObject({
+    to: z.literal("missile"),
+    dice: Dice,
+    bonus: z.int(),
+    types: z.array(z.string()),
+  }),
+  /** It adds to an ability check or a saving throw near it (Burst of Ingenuity). */
+  z.strictObject({ to: z.literal("roll"), bonus: z.int(), within: z.int() }),
+  /** Its own `save` against someone who starts a turn near it (Unnerving Gaze). */
+  z.strictObject({ to: z.literal("turn_start"), within: z.int() }),
+  /** It uses its Teleport to get near someone who has moved (Pursuit). */
+  z.strictObject({
+    to: z.literal("moved"),
+    within: z.int(),
+    uses: z.string(),
+    /** Its destination is no farther from that creature than this. */
+    beside: z.int(),
+  }),
+  /** It uses another of its abilities on whoever hit it (Reflexive Antennae). */
+  z.strictObject({ to: z.literal("struck"), uses: z.string() }),
+  /**
+   * In the water, when it takes damage or a creature ends its turn within `within` feet: ink fills
+   * a Cube of `size` feet around it, and then it swims away (Ink Cloud). The caller makes the move.
+   */
+  z.strictObject({
+    to: z.literal("inks"),
+    when: z.enum(["damage", "turn_end"]),
+    within: z.int().optional(),
+    size: z.int(),
+  }),
+]);
+export type MonsterReaction = z.infer<typeof MonsterReactionSchema>;
 
 /**
  * A trait or action of a stat block. `text` is always the SRD's; `attack` (an attack roll) or
@@ -2747,6 +3118,16 @@ export const MonsterActionSchema = z.strictObject({
        * with `when: cursed` count (Ill-Wishing; our addition).
        */
       hunts_cursed: z.boolean().optional(),
+      // P31, our additions.
+      /** Feet straight toward the target that make the damage with `when: charge` count. */
+      charge: z.int().min(5).optional(),
+      /** Advantage against a creature it has Grappled, or that is hurt, or in the first round. */
+      advantage: z.enum(["grappled", "damaged", "first_round"]).optional(),
+      /** Not against a creature it has Grappled itself (the Tail of whoever bites). */
+      spares_held: z.boolean().optional(),
+      /** Not while its ability of this name holds someone: not at all, or not against others. */
+      busy: z.strictObject({ label: z.string(), others: z.boolean().default(false) }).optional(),
+      on_hit: z.array(MonsterEffectSchema).min(1).optional(),
       /** An attack roll of a spell, and no weapon, so no Opportunity Attack (our addition). */
       spell_attack: z.boolean().optional(),
     })
@@ -2765,6 +3146,31 @@ export const MonsterActionSchema = z.strictObject({
       area: SpellAreaSchema.nullable().default(null),
       /** "within 90 feet": how far its target, or its area's point, can be. */
       range: z.int().nullable().default(null),
+      // P31, our additions.
+      targets: MonsterTargetsSchema.optional(),
+      /** On a failure. When there are any, they take the place of `conditions`. */
+      effects: z.array(MonsterEffectSchema).min(1).optional(),
+      /** On a failure or a success. */
+      always: z.array(MonsterEffectSchema).min(1).optional(),
+      /** On a success it is put in a free space beside the monster, or fails for want of one (Engulf). */
+      aside: z.boolean().optional(),
+      /** Its area stays while the monster concentrates, and whoever enters it saves (Create Whirlwind). */
+      stays: z.boolean().optional(),
+      /** On a success it is pushed this many feet (Deadly Leap). */
+      pushes: z.int().optional(),
+      /**
+       * The monster moves first, provoking nothing, and the save is for each creature of at most
+       * `max_size` whose space it enters: its Speed (Engulf, Trampling Charge), or a jump of `leap`
+       * feet that costs `costs` feet of movement (Deadly Leap). `stops`: only in a free space.
+       */
+      sweeps: z
+        .strictObject({
+          max_size: z.string(),
+          leap: z.int().optional(),
+          costs: z.int().optional(),
+          stops: z.boolean().optional(),
+        })
+        .optional(),
     })
     .nullable()
     .default(null),
@@ -2781,8 +3187,43 @@ export const MonsterActionSchema = z.strictObject({
   redirect: z
     .strictObject({ within: z.int().min(5), sizes: z.array(z.string()).min(1) })
     .optional(),
-  /** A trait's `save` happens when the monster dies (Death Burst), in its area. */
-  trigger: z.enum(["death"]).nullable().default(null),
+  /**
+   * A trait's `save` happens when the monster dies (Death Burst), in its area; or when a creature
+   * starts its turn in its area, unless the monster is Incapacitated (Stench; P31, our addition);
+   * or at the end of each of the monster's own turns, for everyone in its area (Mucus Cloud).
+   */
+  trigger: z.enum(["death", "turn_start", "own_turn_end"]).nullable().default(null),
+  /** It only works while the monster is in the water (P31, our addition). */
+  underwater: z.boolean().optional(),
+  /** One of several that take turns: the `n`th use of the ability `of` (the Sphinx's Roar). */
+  sequence: z.strictObject({ of: z.string(), n: z.int().min(1) }).optional(),
+  /** What it does without a roll (P31, our addition). */
+  deed: MonsterDeedSchema.optional(),
+  /** What a reaction does (P31, our addition), when the rules above don't say it. */
+  reacts: MonsterReactionSchema.optional(),
+  /** Its heads (Hydra): one dies for so much damage in a turn, and two grow for each that did. */
+  heads: z
+    .strictObject({
+      count: z.int(),
+      damage: z.int(),
+      grows: z.int(),
+      heals: z.int(),
+      stopped_by: z.array(z.enum(DAMAGE_TYPES)),
+    })
+    .optional(),
+  /** An extra Reaction for each head after the first, for Opportunity Attacks only. */
+  head_reactions: z.boolean().optional(),
+  /** Its limbs (Troll): one comes off when it ends a turn Bloodied and this much was cut. */
+  limbs: z
+    .strictObject({
+      count: z.int(),
+      damage: z.int(),
+      type: z.enum(DAMAGE_TYPES),
+      monster: z.string(),
+    })
+    .optional(),
+  /** A spell that needs a ranged attack roll, or Magic Missile, never affects it: on a 6 it turns. */
+  reflects_spells: z.boolean().optional(),
   /**
    * Damage at the end of each of its turns to each creature in an Emanation of `size` feet (Fire
    * Aura); `choice`: the creatures of its choice (its enemies, by default); `not_incapacitated`:
@@ -2792,6 +3233,8 @@ export const MonsterActionSchema = z.strictObject({
     .strictObject({
       size: z.int().min(5),
       damage: z.array(MonsterDamageSchema).min(1),
+      /** What it leaves on them besides (the Fire Elemental's burning; P31). */
+      effects: z.array(MonsterEffectSchema).min(1).optional(),
       choice: z.boolean().default(false),
       not_incapacitated: z.boolean().default(false),
     })

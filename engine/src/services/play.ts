@@ -39,6 +39,7 @@ import { roll } from "../rules/dice";
 import { spaceForSize } from "../rules/grid";
 import { message, texts, toMessage } from "../rules/messages";
 import { mathRng, type Rng } from "../rules/rng";
+import { polymorphSheet, wildShapeSheet } from "../rules/shapes";
 import {
   type CarriedItem,
   computeSheet,
@@ -47,7 +48,6 @@ import {
   type PlayContext,
   type SpellLine,
 } from "../rules/sheet";
-import { polymorphSheet, wildShapeSheet } from "../rules/shapes";
 import { BuildError, setChoice } from "./builder";
 import { optionReason } from "./refusals";
 
@@ -141,6 +141,17 @@ export interface PlaySheet extends DerivedSheet {
      */
     readonly starting_equipment_taken: boolean;
   };
+}
+
+/** The ability scores that are still reduced once the worst of them is whole again. */
+export function withoutWorst<K extends string>(
+  lost: Partial<Record<K, number>> | undefined,
+): Partial<Record<K, number>> | undefined {
+  const [worst, ...rest] = (Object.entries(lost ?? {}) as [K, number][]).sort(
+    ([, a], [, b]) => b - a,
+  );
+  if (!worst || !rest.length) return undefined;
+  return Object.fromEntries(rest) as Partial<Record<K, number>>;
 }
 
 /**
@@ -269,7 +280,16 @@ function playedSheet(
     if (fixed) frozenStates.set(state, { build, catalog, played });
     return played;
   };
-  const { choices, inventory, conditions, exhaustion, active, lasting = [], shape = null } = state;
+  const {
+    choices,
+    inventory,
+    conditions,
+    exhaustion,
+    active,
+    lasting = [],
+    shape = null,
+    ability_lost,
+  } = state;
   const key = keep
     ? JSON.stringify([
         choices,
@@ -279,6 +299,7 @@ function playedSheet(
         active,
         lasting,
         shape,
+        ability_lost,
         other_weapon,
       ])
     : "";
@@ -295,6 +316,7 @@ function playedSheet(
     exhaustion,
     active: new Set(active),
     lasting: lasting.map((x) => ({ ...x })),
+    ...(ability_lost ? { ability_lost: { ...ability_lost } } : {}),
     other_weapon,
   };
   const trueForm = computeSheet(played, catalog, res, context);
@@ -361,7 +383,9 @@ function makePlaySheet(
 ): PlaySheet {
   const conditions = activeConditions(state, catalog);
   const { sheet, items, restKeys } = playedSheet(build, state, catalog, other_weapon);
-  const max = sheet.max_hp?.total ?? 0;
+  // What is drained of it comes back with a Long Rest (P31, our addition).
+  const whole = sheet.max_hp?.total ?? 0;
+  const max = Math.max(Math.min(whole, 1), whole - (state.max_hp_lost ?? 0));
   const current = Math.min(state.hp.current ?? max, max);
   const weightOf = (id: string | null) => {
     if (!id) return null;
@@ -1177,6 +1201,10 @@ export function applyAction(
       leaveShape(s);
       s.lasting = [];
       s.inventory = s.inventory.filter((i) => !i.expires);
+      // "If your Hit Point maximum or any of your ability scores were reduced, they return to normal"
+      // (Long Rest; our addition).
+      delete s.max_hp_lost;
+      delete s.ability_lost;
       s.hp = { current: null, temp: 0 };
       s.hit_dice_spent = {};
       s.death_saves = { successes: 0, failures: 0 };
@@ -1332,6 +1360,21 @@ export function applyAction(
       if (!s.conditions.includes(action.condition))
         fail(message("refusal.not", { condition: action.condition }));
       s.conditions = s.conditions.filter((c) => c !== action.condition);
+      break;
+    }
+    case "drain": {
+      s.max_hp_lost = (s.max_hp_lost ?? 0) + Math.min(action.amount, Math.max(0, p.hp.max - 1));
+      s.hp.current = Math.min(current, (sheet.max_hp?.total ?? 0) - s.max_hp_lost);
+      break;
+    }
+    case "make_whole": {
+      if (action.what === "max_hp") delete s.max_hp_lost;
+      else s.ability_lost = withoutWorst(s.ability_lost);
+      break;
+    }
+    case "weaken": {
+      const { ability, amount } = action;
+      s.ability_lost = { ...s.ability_lost, [ability]: (s.ability_lost?.[ability] ?? 0) + amount };
       break;
     }
     case "set_exhaustion": {

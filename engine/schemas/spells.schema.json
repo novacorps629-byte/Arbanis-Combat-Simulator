@@ -811,6 +811,12 @@
               "action_or_bonus": {
                 "type": "boolean"
               },
+              "no_bonus": {
+                "type": "boolean"
+              },
+              "move_or_action": {
+                "type": "boolean"
+              },
               "one_attack": {
                 "type": "boolean"
               },
@@ -1029,6 +1035,9 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 9007199254740991
+              },
+              "keeps_maximum": {
+                "type": "boolean"
               },
               "aura_cover": {
                 "type": "boolean"
@@ -1597,6 +1606,12 @@
                 "action_or_bonus": {
                   "type": "boolean"
                 },
+                "no_bonus": {
+                  "type": "boolean"
+                },
+                "move_or_action": {
+                  "type": "boolean"
+                },
                 "one_attack": {
                   "type": "boolean"
                 },
@@ -1815,6 +1830,9 @@
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 9007199254740991
+                },
+                "keeps_maximum": {
+                  "type": "boolean"
                 },
                 "aura_cover": {
                   "type": "boolean"
@@ -3549,6 +3567,12 @@
                         "action_or_bonus": {
                           "type": "boolean"
                         },
+                        "no_bonus": {
+                          "type": "boolean"
+                        },
+                        "move_or_action": {
+                          "type": "boolean"
+                        },
                         "one_attack": {
                           "type": "boolean"
                         },
@@ -3767,6 +3791,9 @@
                           "type": "integer",
                           "minimum": 1,
                           "maximum": 9007199254740991
+                        },
+                        "keeps_maximum": {
+                          "type": "boolean"
                         },
                         "aura_cover": {
                           "type": "boolean"

@@ -23,6 +23,7 @@ import {
   type ItemHit,
   type MagicItemDef,
   type MonsterDef,
+  type MonsterEffect,
   type ResourceDef,
   type Size,
   SKILL_ABILITY,
@@ -85,6 +86,12 @@ export interface AttackRider {
 
 export interface AttackLine {
   readonly name: string;
+  // P31, our additions, from a monster's stat block (`MonsterActionSchema.attack`).
+  readonly charge?: number;
+  readonly advantage?: "grappled" | "damaged" | "first_round";
+  readonly spares_held?: boolean;
+  readonly busy?: { readonly label: string; readonly others: boolean };
+  readonly brings?: readonly MonsterEffect[];
   readonly kind: "melee" | "ranged";
   /** The ability the attack uses (`null` for a monster's attack, which doesn't say). */
   readonly ability: Ability | null;
@@ -366,6 +373,8 @@ export interface PlayContext {
   /** Active condition ids, including implied ones (Unconscious → Prone, Incapacitated). */
   readonly conditions: ReadonlySet<string>;
   readonly exhaustion: number;
+  /** What its ability scores lost (P31, our addition). */
+  readonly ability_lost?: Partial<Record<Ability, number>>;
   /** Spells on it that last for hours (Mage Armor, Aid). */
   readonly lasting?: readonly { readonly spell: string; readonly slot_level: number }[];
   /** It holds a weapon that isn't a Monk weapon (our addition). */
@@ -596,6 +605,8 @@ export function computeSheet(
   }
   const { form = null, attacks: formAttacks = [], own = res } = play?.shape ?? {};
   if (form) for (const a of ["str", "dex", "con"] as const) scores[a] = form.abilities[a];
+  // A Shadow's Draining Swipe takes some away (P31, our addition).
+  for (const a of ABILITIES) scores[a] = Math.max(0, scores[a] - (play?.ability_lost?.[a] ?? 0));
   const mod = mapAbilities((a) => abilityModifier(scores[a]));
   const classLevels = res.classLevels();
   const warnings: string[] = [];
@@ -881,7 +892,12 @@ export function computeSheet(
       const weapon = magic ? changedWeapon(plain, magic, item.charges_left ?? null) : plain;
       const { attack, damage } = magic?.bonus ?? { attack: 0, damage: 0 };
       const line = attackLine(weapon, attackContext, { name: item.name, attack, damage });
-      const held = { ...line, item: item.id, base: plain.id, ...(item.magic ? { magical: true } : {}) };
+      const held = {
+        ...line,
+        item: item.id,
+        base: plain.id,
+        ...(item.magic ? { magical: true } : {}),
+      };
       attacks.push(held, ...withAmmunition(held, plain, magic, play.items));
     }
   } else {
@@ -1092,7 +1108,11 @@ export function computeSheet(
             first_attack: a.first_attack ?? false,
             turn_start: a.turn_start ?? false,
             restores: a.restores
-              ? { key: `${scope}:${a.restores.resource}`, up_to: a.restores.up_to ?? null, for_slot: a.restores.for_slot ?? false }
+              ? {
+                  key: `${scope}:${a.restores.resource}`,
+                  up_to: a.restores.up_to ?? null,
+                  for_slot: a.restores.for_slot ?? false,
+                }
               : null,
             temp_hp: a.temp_hp
               ? {

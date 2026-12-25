@@ -17,7 +17,7 @@ import { engineGrid } from '../core/engine-grid.js';
 import { createGrid, key, parseSquare, segmentsMeet, spaceForSize, squareName } from '../core/grid.js';
 import { createStreams, rollDie } from '../core/rng.js';
 import { credit, describeAction } from '../log/events.js';
-import { abilitiesOf, cursersOf, effectOf, isReckless, kindOf, looksOf, ownPart } from './effects.js';
+import { abilitiesOf, cursersOf, effectOf, healReachOf, isReckless, kindOf, looksOf, ownPart } from './effects.js';
 import { isCharmedBy, isHiddenFrom, isSentAway, preyOf } from './senses.js';
 import { addTask, answer, ask, carryOn, doNext, lookAfter, question, wouldAsk } from './moments.js';
 import { addFeature, addMore, recoverable, attackChoices, castWays, featureRefusal, cubesBeside, forcePoints, isHelpful } from './more-options.js';
@@ -1009,6 +1009,8 @@ function listedFor(state, who) {
   // Nick's extra attack is part of an Attack action already taken (page 90), so it takes nothing
   // more, also when that action has no attacks left.
   listed.attacks = listed.attacks.map((entry) => (entry.action.light_extra && entry.cost === 'attack' ? { ...entry, cost: 'free' } : entry));
+  // Those it may cast on a later turn as well, to see how near a hurt friend it has to be by then.
+  listed.known = listed.spells;
   // A spell without a slot left for it can't be cast, and only one a turn may take a slot (page 186).
   const { slot: slotted } = memberOf(state, who).cast_this_turn;
   listed.spells = listed.spells.filter(({ action, slot_levels: levels, uses, pact_slot: pact }) =>
@@ -1319,6 +1321,10 @@ export function observe(state, side) {
   const mine = who !== null && memberOf(state, who).side === side;
   const pending = mine ? pendingOf(state) : null;
   const onTurn = mine && !pending && !question(state) && isConscious(state, memberOf(state, who)) && memberOf(state, who).position !== null;
+  if (onTurn) {
+    const me = creatures.find(({ id }) => id === who);
+    me.healReach = healReachOf(state, who, listedFor(state, who).known);
+  }
   return {
     side,
     round: encounter.round,

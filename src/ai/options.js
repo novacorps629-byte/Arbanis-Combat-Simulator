@@ -406,7 +406,10 @@ export function goalOf(scene, uses) {
   return best?.x ?? null;
 }
 
-/** An ally it urgently wants to heal, and the reach of that heal, so it walks toward someone out of reach. */
+/**
+ * An ally it urgently wants to heal, and how near it has to be for that, so that it doesn't back away
+ * from someone out of reach. With no healing left this turn, it thinks of the next one.
+ */
 export function aidOf(scene, uses) {
   let best = null;
   const offer = (x, reach, score) => {

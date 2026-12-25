@@ -495,6 +495,19 @@ function traitPart(state, c) {
   return Object.keys(known).length ? { minds: known } : {};
 }
 
+/**
+ * From how far away it can heal a friend on its next turn: the longest range of the healing spells
+ * it still has a slot or a use for, 5 feet with a healing potion, and 0 without either.
+ */
+export function healReachOf(state, who, spells) {
+  const { magic_items: items, spells: known } = around(state).catalog;
+  const potion = inventoryOf(state, who).some(({ item }) => items[item]?.category === 'potion' && items[item].heal);
+  const ranges = spells
+    .filter(({ action, slot_levels: levels, uses, targets }) => known[action.spell]?.mechanics?.heal && targets?.kind !== 'self' && (uses ? uses.left > 0 : !action.slot_level || levels?.length > 0))
+    .map(({ action }) => { const does = effectOf(state, action); return does?.heal ? does.range || does.reach || 5 : 0; });
+  return Math.max(potion ? 5 : 0, ...ranges);
+}
+
 /** The highest level of the spells that one use casts without a slot. */
 const mostOf = (entries, use) => ({ most: Math.max(...entries.filter(({ action }) => action.free === use).map(({ action }) => action.slot_level)) });
 
@@ -541,8 +554,6 @@ export function ownPart(state, id) {
     // The Berserker's Bloodied Frenzy and the like.
     attackAdvantage: traits.find((trait) => trait.attack_advantage)?.attack_advantage ?? null,
     ...traitPart(state, c),
-    // Whether it still carries a healing potion to walk toward a hurt ally for next turn.
-    healReach: inventoryOf(state, id).some(({ item }) => around(state).catalog.magic_items[item]?.category === 'potion' && around(state).catalog.magic_items[item]?.heal) ? 5 : 0,
     immunities: [...view.defenses.immunities],
     // The witch whose curses it hunts, as Crann does with Ill-Wishing.
     huntsFor: view.attacks.some((line) => line.hunts_cursed) ? c.summon?.by ?? null : null,

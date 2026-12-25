@@ -20,7 +20,7 @@ import { credit, describeAction } from '../log/events.js';
 import { abilitiesOf, cursersOf, effectOf, healReachOf, isReckless, kindOf, looksOf, ownPart } from './effects.js';
 import { isCharmedBy, isHiddenFrom, isSentAway, preyOf } from './senses.js';
 import { addTask, answer, ask, carryOn, doNext, lookAfter, question, wouldAsk } from './moments.js';
-import { addFeature, addMore, recoverable, attackChoices, castWays, featureRefusal, cubesBeside, forcePoints, isHelpful } from './more-options.js';
+import { addFeature, addMore, inAttacks, recoverable, attackChoices, castWays, featureRefusal, cubesBeside, forcePoints, isHelpful } from './more-options.js';
 import { inventoryOf, itemPowers, listedPowers } from './item-options.js';
 import { addHigher, boostOn, elementsFor, typeAgainst } from './higher-options.js';
 import { addFromAfar, addHighest } from './highest-options.js';
@@ -689,7 +689,7 @@ const isConscious = (state, c) => !isDown(state, c) && !(c.away && c.defeated) &
 const ALLOWED = {
   attack: ['target', 'attack', 'two_handed', 'riders', 'light_extra', 'cleave', 'granted', 'thrown', 'bonus', 'mastery', 'cunning', 'brutal', 'technique', 'force_damage', 'horde', 'radiant', 'element', 'damage_type'],
   unarmed: ['target', 'option', 'shove', 'granted'],
-  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'metamagic_more', 'overchannel', 'unbound', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'ability', 'choice', 'creature_types', 'free', 'vitality', 'form', 'except', 'recovery', 'through', 'two_handed', 'item', 'power', 'charges', 'bonus_action', 'passage', 'element', 'push', 'wish', 'multiattack', 'replaces'],
+  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'metamagic_more', 'overchannel', 'unbound', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'ability', 'choice', 'creature_types', 'free', 'vitality', 'form', 'except', 'recovery', 'through', 'two_handed', 'item', 'power', 'charges', 'bonus_action', 'passage', 'element', 'push', 'wish', 'multiattack', 'replaces', 'in_attack'],
   again: ['spell', 'area', 'target', 'word', 'condition', 'form'],
   recover: [],
   end_zone: ['zone'],
@@ -1196,7 +1196,7 @@ function listedFor(state, who) {
   const { slot: slotted } = memberOf(state, who).cast_this_turn;
   listed.spells = listed.spells.filter(({ action, slot_levels: levels, uses, pact_slot: pact }) =>
     !action.slot_level || uses || ((levels?.length || pact) && !slotted));
-  listed.spells.push(...quickened(state, memberOf(state, who), listed.spells));
+  listed.spells.push(...quickened(state, memberOf(state, who), listed.spells), ...inAttacks(state, memberOf(state, who), listed.spells));
   // Moving through others is an option of its own for each way (monster-options.js).
   const sweeps = new Set(viewOf(state, who).save_actions.filter((line) => line.sweeps).map(({ name }) => name));
   listed.save_actions = listed.save_actions.filter(({ action }) => !sweeps.has(action.ability))
@@ -1208,7 +1208,7 @@ function listedFor(state, who) {
 
 const optionId = ({ kind, named, target, action }) =>
   [kind, action.type === 'wield' && 'wield', named ?? (NAMED_BY_TYPE.includes(action.type) ? action.type : action.attack ?? action.spell ?? action.feature ?? action.ability ?? action.item ?? action.shove ?? action.option ?? action.type),
-    ...['thrown', 'two_handed', 'light_extra', 'cleave', 'horde', 'granted', 'bonus', 'recovery'].filter((key) => action[key]),
+    ...['thrown', 'two_handed', 'light_extra', 'cleave', 'horde', 'granted', 'bonus', 'recovery', 'in_attack'].filter((key) => action[key]),
     action.wall && (action.wall.center ? `around-${squareName(action.wall.center)}` : ['straight', action.wall.side].filter(Boolean).join('-')), action.word, action.unbound && 'unbound', action.weapon, action.summon?.forms[0], action.condition, action.type === 'cast' && action.choice, action.type === 'cast' && action.ability, action.type === 'cast' && action.metamagic?.option, action.unaffected && action.area ? undefined : action.damage_type, action.type === 'deed' && action.form, action.targets && action.type === 'deed' && 'together', action.use, action.does, action.cures?.join('+'), action.slip && 'slip', action.free && 'free', action.wish && 'wish', action.zone, action.effect, action.via, action.level, action.speed, action.bonus_action && 'bonus', target].filter((part) => part !== undefined && part !== false).join(':');
 
 // --- taking an option ---------------------------------------------------------------------------
@@ -1493,7 +1493,9 @@ function learn(state, events, action) {
 function loreOf(state, side, c, learnt = UNKNOWN) {
   const { encounter } = state;
   const knows = (id) => memberOf(state, id)?.side === side && viewOf(state, id).rules?.includes('hunters_lore');
-  if (!encounter.marks.some(({ kind, on, by, label }) => kind === 'quarry' && on === c.id && label === "Hunter's Mark" && knows(by))) return {};
+  // Know Your Enemy tells the same of whoever a Battle Master has looked at (battle-master.json).
+  const told = encounter.marks.some(({ kind, on, by }) => kind === 'known' && on === c.id && memberOf(state, by)?.side === side);
+  if (!told && !encounter.marks.some(({ kind, on, by, label }) => kind === 'quarry' && on === c.id && label === "Hunter's Mark" && knows(by))) return {};
   const { defenses, condition_immunities: immune } = viewOf(state, c.id);
   const { resistances = [], immunities = [], vulnerabilities = [] } = defenses;
   return { shrugs: [...new Set([...learnt.shrugs, ...resistances, ...immunities])], weakTo: [...vulnerabilities], immuneTo: [...immune] };
@@ -1542,7 +1544,8 @@ export function observe(state, side) {
       // the spells that it cast itself.
       under: [...new Set(encounter.marks.filter(({ on, by, modifier }) => on === c.id && (c.side === side || (modifier && memberOf(state, by)?.side === side))).map(({ label }) => label))],
       // Magic that everyone can see: the next attack on it has Advantage, as after Guiding Bolt.
-      opened: encounter.marks.some(({ kind, on }) => on === c.id && ['advantage_against', 'outlined'].includes(kind)) || isReckless(state, c),
+      // Distracting Strike's is only for others than whoever made it.
+      opened: encounter.marks.some(({ kind, on, by, others }) => on === c.id && ['advantage_against', 'outlined'].includes(kind) && !(others && by === encounter.order[encounter.turn])) || isReckless(state, c),
       // Anyone can see that a blow would wake it, as after the Rogue's Knock Out or Sleep.
       wakes: encounter.effects.some(({ target, condition, ends_on: ends }) => target === c.id && condition === 'unconscious' && ends.includes('damage')),
       // Unseen isn't unknown: only someone who has hidden can't be placed (page 14).

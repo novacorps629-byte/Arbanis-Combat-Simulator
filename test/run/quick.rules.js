@@ -153,6 +153,7 @@ test('requests as people say them', () => {
     'What if a third level druid with two potions of healing fought a druid': ['1 druid 3 2xpotion-of-healing', '1 druid'],
     'level 5 bard with protection from evil and good and a longbow against a dozen wolves': ['1 bard 5 protection-from-evil-and-good 1xlongbow', '12 wolf'],
     'an archer against a level 6 wizard': ['1 fighter 6 1xlongbow', '1 wizard 6'],
+    'a level 5 battle master fighter against two ogres': ['1 fighter 5 battle-master', '2 ogre'],
     'a wizard against a wolf': ['1 wizard 3', '1 wolf'],
   };
   for (const [said, wanted] of Object.entries(cases)) assert.deepEqual(sidesOf(said), wanted, said);

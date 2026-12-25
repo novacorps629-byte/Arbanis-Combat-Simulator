@@ -204,6 +204,13 @@ function afterRoll(scene, asked, ways, no, ahead) {
   if (kind === 'before_roll') return profile.spending >= 0.5 ? yes : null;
   if (kind === 'parry' && feature === 'Shield') return worthShielding(scene, find(by)) ? yes : null;
   if ((kind === 'parry' || kind === 'uncanny_dodge' || kind === 'hunters_defense') && worseToCome(scene, find(by ?? scene.view.turn))) return null;
+  // A feature of a subclass outside the SRD: the engine puts the best way first. Precision Attack is
+  // judged by what is known of the enemy's AC, like a friend's help above.
+  if (kind === 'feature_choice') {
+    const aimed = find(target);
+    if (total !== undefined && aimed) return total + (amount + 1) / 2 >= aimed.ac && total <= (aimed.acAtMost ?? Infinity) ? yes : null;
+    return asked.recommended ? yes : null;
+  }
   // Legendary Resistance and the like cost little and are always good.
   return yes;
 }

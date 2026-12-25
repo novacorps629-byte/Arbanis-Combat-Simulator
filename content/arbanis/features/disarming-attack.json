@@ -1,0 +1,18 @@
+{
+  "id": "disarming-attack",
+  "name": "Disarming Attack",
+  "source": "arbanis",
+  "category": "maneuver",
+  "description": "When you hit with an attack roll, spend a Superiority Die and add it to the damage. The target makes a Strength save or drops one thing it holds, which lands in its space. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "grants": {
+    "rules": [
+      "maneuver_disarming_attack"
+    ],
+    "traits": [
+      {
+        "name": "Disarming Attack",
+        "text": "When you hit with an attack roll, spend a Superiority Die and add it to the damage. The target makes a Strength save or drops one thing it holds, which lands in its space."
+      }
+    ]
+  }
+}

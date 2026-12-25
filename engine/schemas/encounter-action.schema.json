@@ -2242,6 +2242,9 @@
                       "minimum": 0,
                       "maximum": 9007199254740991
                     },
+                    "in_attack": {
+                      "type": "boolean"
+                    },
                     "targets": {
                       "type": "array",
                       "items": {
@@ -3648,6 +3651,9 @@
                   "only_against_source": {
                     "type": "boolean"
                   },
+                  "spares_source": {
+                    "type": "boolean"
+                  },
                   "suffers": {
                     "type": "object",
                     "properties": {
@@ -4566,6 +4572,9 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 9007199254740991
+            },
+            "in_attack": {
+              "type": "boolean"
             },
             "targets": {
               "type": "array",

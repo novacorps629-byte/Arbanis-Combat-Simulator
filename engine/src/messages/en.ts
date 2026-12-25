@@ -141,6 +141,16 @@ export const MESSAGES_EN = {
   "cunning.save":
     "Cunning Strike ({effect, select, poison {Poison} daze {Daze} knock_out {Knock Out} obscure {Obscure} other {Trip}}): {name} {success, select, true {succeeds} other {fails}} ({save}).",
   "cunning.envenomed": "Envenom Weapons: {name} takes {dealt}.",
+  "subclass.uses": "{name} uses {feature}{target, select, none {} other { ({target})}}.",
+  "subclass.save": "{feature}: {name} {success, select, true {succeeds} other {fails}} ({save}).",
+  "subclass.rescued": "Rage of the Gods: {name} keeps {target} up with {hp} Hit Points.",
+  "refusal.no_superiority": "{name} has no Superiority Dice left.",
+  "refusal.cant_switch": "{name} can't switch places with {target}.",
+  "refusal.no_reaction_left": "{name} can't take a Reaction now.",
+  "refusal.nobody_in_reach": "{name} has nobody to attack from there.",
+  "refusal.none_left": "{name} hasn't that many left for {feature}.",
+  "refusal.as_rage_starts": "{name} can only use {feature} on the turn a Rage starts.",
+  "refusal.after_a_spell": "{name} can only use {feature} after casting a spell with an action.",
   "assassin.death_strike":
     "Death Strike: {name} {success, select, true {succeeds} other {fails, and the attack's damage is doubled}} ({save}).",
   "cunning.dazed":
@@ -968,6 +978,12 @@ export const MESSAGES_EN = {
     "{name}: use Empowered Spell on {spell} ({total} damage), and roll up to {most, plural, one {# die} other {# dice}} again?",
   "decision.seeking_spell": "{name}: use Seeking Spell on {spell} ({total} misses)?",
   "decision.returns": "{name}: where does it come back from {spell}?",
+  // Subclasses outside the SRD (P50 to P53).
+  "decision.feature": "{name}: use {feature}{target, select, none {} other { ({target})}}?",
+  "decision.precision":
+    "{name}: {what} {total} misses AC {target}. Add a Superiority Die (d{die}) with Precision Attack?",
+  "decision.maneuver_check": "{name}: {what} {total} vs DC {dc}. Add a Superiority Die (d{die})?",
+  "decision.refocus": "{name}: {what} {total} vs DC {dc}. Reroll with Fanatical Focus (+{bonus})?",
   "decision.leap": "{name}: {spell} leaps on. Does it go for someone else?",
   "spell.drains": "{name} regains {amount} Hit Points from it.",
   "mislead.hit": "{by} hits only the illusory double of {name}.",

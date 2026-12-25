@@ -326,6 +326,12 @@ export const EncounterCombatantSchema = z.object({
     .default(null),
   /** Once-per-turn features used this turn. */
   features_used: z.array(z.string()).default([]),
+  // Our additions, for P50 to P53: a failed save was rerolled in this Rage (Fanatical Focus); a
+  // move it may make at once, up to half its Speed, without Opportunity Attacks (until the next
+  // action); and who is in its aura (Avenging Angel).
+  refocused: z.boolean().optional(),
+  free_move: z.string().optional(),
+  haunts: z.array(z.string()).optional(),
   // Our additions, for the Hunter (P25). Attacks with a weapon this turn, for Horde Breaker, and
   // everyone it attacked; whom it has just hurt with Hunter's Mark (Superior Hunter's Prey, until
   // the next action); who has hit it this turn (Multiattack Defense); what it resists until the
@@ -671,6 +677,12 @@ export const SpellMarkSchema = z.object({
     "contingent",
     "rising",
     "violet",
+    // P50 to P53: `on` is under `by`'s Vow of Enmity; `by` has feinted at `on`; `on` is lunging; and
+    // `by` knows what `on` resists (Know Your Enemy).
+    "vowed",
+    "feinted",
+    "lunging",
+    "known",
   ]),
   /** What a `kept` spell needs to do the same again. */
   kept: z
@@ -690,6 +702,8 @@ export const SpellMarkSchema = z.object({
   dries: z.boolean().optional(),
   /** Whom a confused creature attacks (P24). */
   target: z.string().optional(),
+  /** `advantage_against` for anyone but `by` (Distracting Strike; our addition). */
+  others: z.boolean().optional(),
   /** The spell's name: `Guiding Bolt`. */
   label: z.string(),
   by: z.string(),
@@ -948,6 +962,8 @@ export const PendingSchema = z.object({
     "peerless_skill",
     "dark_ones_own_luck",
     "chain_resistance",
+    // P50 to P53: a feature of a subclass outside the SRD, with its name in `about`.
+    "feature_choice",
   ]),
   question: z.string(),
   /** `question` as a message (for translation); absent in documents saved before it. */
@@ -1363,6 +1379,8 @@ const CastActionSchema = z.object({
   /** Part of a monster's Multiattack, in the place of `replaces` of its attacks (P32, our addition). */
   multiattack: z.boolean().optional(),
   replaces: z.int().min(0).optional(),
+  /** A cantrip in place of one attack of the Attack action (College of Valor; our addition). */
+  in_attack: z.boolean().optional(),
   targets: z.array(z.string()).optional(),
   /** An area spell or effect: its point (Sphere, Cube) or the square it's aimed toward (Cone,
    * Line); its targets are the positioned creatures in it. */

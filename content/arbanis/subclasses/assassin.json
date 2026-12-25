@@ -1,0 +1,52 @@
+{
+  "id": "assassin",
+  "name": "Assassin",
+  "source": "arbanis",
+  "class": "rogue",
+  "description": "A Rogue who strikes first, with ambushes and poison. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "tools": ["disguise-kit", "poisoners-kit"],
+      "items": [{ "item": "disguise-kit", "qty": 1 }, { "item": "poisoners-kit", "qty": 1 }],
+      "advantages": ["initiative"],
+      "rules": ["surprising_strikes"],
+      "traits": [
+        {
+          "name": "Assassinate",
+          "text": "You have Advantage on Initiative rolls. In the first round of a fight, you have Advantage on attack rolls against anyone who hasn't taken a turn yet, and a Sneak Attack that hits deals extra damage equal to your Rogue level, of the weapon's type."
+        },
+        {
+          "name": "Assassin's Tools",
+          "text": "You have a Disguise Kit and a Poisoner's Kit, and proficiency with both."
+        }
+      ]
+    },
+    "9": {
+      "rules": ["roving_aim"],
+      "traits": [
+        {
+          "name": "Infiltration Expertise",
+          "text": "Steady Aim doesn't reduce your Speed to 0. You can also mimic someone's speech and handwriting, which has no use in a fight."
+        }
+      ]
+    },
+    "13": {
+      "rules": ["envenom_weapons"],
+      "traits": [
+        {
+          "name": "Envenom Weapons",
+          "text": "Each time a target fails the save against the Poison option of your Cunning Strike, it also takes 2d6 Poison damage, which ignores Resistance."
+        }
+      ]
+    },
+    "17": {
+      "rules": ["death_strike"],
+      "traits": [
+        {
+          "name": "Death Strike",
+          "text": "When your Sneak Attack hits in the first round of a fight, the target makes a Constitution save (DC 8 plus your Dexterity modifier and Proficiency Bonus). On a failure, the attack's damage is doubled."
+        }
+      ]
+    }
+  }
+}

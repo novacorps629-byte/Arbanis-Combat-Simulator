@@ -37,7 +37,6 @@ import {
   applyEncounterAction,
   carrierOf,
   castableWith,
-  usesFor,
   castingEconomy,
   characterRef,
   conditionsOf,
@@ -54,10 +53,11 @@ import {
   outOfFight,
   reachesFar,
   speedOf,
-  spellRangeFeet,
   spellRangeBonus,
+  spellRangeFeet,
   spellTargetRange,
   statBlockOf,
+  usesFor,
 } from "./encounter";
 import { carriedPowers } from "./items";
 import { computePlaySheet, spellSlots } from "./play";
@@ -698,7 +698,8 @@ export function combatantOptions(
       if (line.section === "legendary_actions" || isDisguise(line)) continue;
       const spell = lookup(ctx.catalog.spells, line.spell);
       if (!spell) continue;
-      if (e.marks.some((m) => m.kind === "stolen" && m.on === c.id && m.word === spell.id)) continue;
+      if (e.marks.some((m) => m.kind === "stolen" && m.on === c.id && m.word === spell.id))
+        continue;
       const fixed = spell.level === 0 ? null : (line.level ?? spell.level);
       const targets: TargetSpec = line.note.startsWith("self only")
         ? { kind: "self", count: null, range: null, ids: [c.id], area: null }

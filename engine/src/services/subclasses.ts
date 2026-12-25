@@ -225,7 +225,9 @@ export function subclassFeatures(tools: SubclassTools) {
   const attacksAt = (c: C, t: C, melee: boolean): AttackLine[] =>
     tools
       .view(c.id)
-      .attacks.filter((x) => !x.granted_only && (!melee || x.kind === "melee") && tools.canStrike(c, t, x))
+      .attacks.filter(
+        (x) => !x.granted_only && (!melee || x.kind === "melee") && tools.canStrike(c, t, x),
+      )
       .sort((a, b) => worthOf(b) - worthOf(a));
   const kit = {
     knows,
@@ -747,7 +749,9 @@ export function subclassFeatures(tools: SubclassTools) {
     c.character !== null &&
     (tools
       .sheetOf(c)
-      ?.toggles.some((x) => x.active && /:(avenging-angel|rage-of-the-gods|starry-dragon)$/.test(x.key)) ??
+      ?.toggles.some(
+        (x) => x.active && /:(avenging-angel|rage-of-the-gods|starry-dragon)$/.test(x.key),
+      ) ??
       false);
 
   /** Ambush on an Initiative roll: the die it adds. */

@@ -873,11 +873,13 @@ export function computeSheet(
   // Improved Circle Forms (Circle of the Moon; our addition): Wisdom on Constitution saves in a form.
   const moonlit = form && res.sources.some((x) => x.grants.rules.includes("improved_circle_forms"));
   const savingThrows = mapAbilities((a) => ({
-    modifier: (moonlit && a === "con" ? mod.wis : 0) + orForm(
-      mod[a] + (saveProfs.has(a) ? pb : 0) + allSaves + sum(effects(`save.${a}`)) + d20Penalty,
-      form?.saving_throws[a],
-      allSaves + d20Penalty,
-    ),
+    modifier:
+      (moonlit && a === "con" ? mod.wis : 0) +
+      orForm(
+        mod[a] + (saveProfs.has(a) ? pb : 0) + allSaves + sum(effects(`save.${a}`)) + d20Penalty,
+        form?.saving_throws[a],
+        allSaves + d20Penalty,
+      ),
     proficient: saveProfs.has(a),
   }));
   const ownedSkills = own.skills();
@@ -1134,8 +1136,8 @@ export function computeSheet(
             { source: ABBREVIATIONS.wis, value: mod.wis },
           ])
         : form && form.armor_class >= armorClass
-        ? stat([{ source: form.name, value: form.armor_class }])
-        : stat(ac.parts),
+          ? stat([{ source: form.name, value: form.armor_class }])
+          : stat(ac.parts),
     armor_worn: armor ? armor.name : null,
     untrained_armor: untrainedArmor,
     initiative,

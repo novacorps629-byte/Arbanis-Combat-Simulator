@@ -158,7 +158,13 @@ export function thirdSubclasses(tools: SubclassTools, kit: SubclassKit) {
       .filter((t) => can(t, "frightened") || can(t, "charmed"))
       .sort((a, b) => tools.view(b.id).hp - tools.view(a.id).hp);
     if (!near.length) return;
-    const picked = ask(c, BEGUILING, null, !again || leftOf(c, "bardic-inspiration") > 1, listed(near));
+    const picked = ask(
+      c,
+      BEGUILING,
+      null,
+      !again || leftOf(c, "bardic-inspiration") > 1,
+      listed(near),
+    );
     const t = near.find(({ id }) => id === picked);
     if (!t) return;
     const ways = ["frightened", "charmed"]
@@ -253,7 +259,9 @@ export function thirdSubclasses(tools: SubclassTools, kit: SubclassKit) {
 
   // --- Circle of the Sea -----------------------------------------------------------------------
   const oceans = (c: C): C[] =>
-    e.combatants.filter((x) => e.marks.some((m) => m.label === SEA && m.by === c.id && m.on === x.id));
+    e.combatants.filter((x) =>
+      e.marks.some((m) => m.label === SEA && m.by === c.id && m.on === x.id),
+    );
   const druidDc = (c: C): number =>
     tools.sheetOf(c)?.spellcasting.find((x) => x.list === "druid")?.save_dc ?? 10;
   const druidLevel = (c: C): number =>
@@ -447,8 +455,7 @@ export function thirdSubclasses(tools: SubclassTools, kit: SubclassKit) {
         return true;
       }
       case "mage_hand_legerdemain":
-        if (apart(c, t) > 30)
-          tools.fail(message("refusal.nobody_in_reach", { name: c.name }));
+        if (apart(c, t) > 30) tools.fail(message("refusal.nobody_in_reach", { name: c.name }));
         e.marks = e.marks.filter((m) => !(m.kind === "handed" && m.by === c.id));
         mark("handed", "Mage Hand", c, t, {
           ends: { at: "start", of: c.id, count: 10, skip_current: false },

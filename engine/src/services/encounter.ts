@@ -15511,8 +15511,7 @@ function run(
         if (inAttack) {
           spendAttack(c, false);
           if (spell.level > 0) {
-            if (!c.attacks_left)
-              refuse(message("refusal.no_attacks_left_turn", { name: c.name }));
+            if (!c.attacks_left) refuse(message("refusal.no_attacks_left_turn", { name: c.name }));
             else spendAttack(c, false);
           }
           c.features_used.push(CANTRIP_ATTACK);

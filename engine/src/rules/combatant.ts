@@ -1811,7 +1811,11 @@ export function rollSavingThrow(
   let roll = d20Or(before.d20, resolved.mode, rng);
   const dice = [...roll.rolls];
   // The Dragon of a Starry Form (Circle of the Stars; our addition).
-  if (why === "Concentration" && combatant.rules.includes("dragon_constellation") && roll.d20 < 10) {
+  if (
+    why === "Concentration" &&
+    combatant.rules.includes("dragon_constellation") &&
+    roll.d20 < 10
+  ) {
     roll = { ...roll, d20: 10 };
     const counts = message("reason.dragon_constellation");
     resolved.reasons.push(counts.text);

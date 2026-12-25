@@ -651,3 +651,24 @@ The rules of eight more subclasses that aren't in the SRD, from the sheets Allen
 - `schemas/`: regenerated with `npm run content`.
 
 The tests are in `test/rules` (one file for each subclass) and `test/ai/phb-second.rules.js`, outside the engine.
+
+### The Eldritch Knight, Arcane Trickster, Light, Glamour, Moon, Sea and Stars (P53, group 3, 2026-12-25)
+
+The rules of seven more subclasses that aren't in the SRD, from the sheets Allen checked. The subclasses and the spell Fount of Moonlight are in `content/arbanis`, outside the engine. `src/services/subclasses-third.ts` is new and holds what they do. `subclasses.ts` calls it at the same moments as its own.
+
+- **New `rules`** for what a fight has to know of, such as `eldritch_strike`, `spell_thief`, `beguiling_magic`, `circle_forms` and `cosmic_omen`. The constellations of a Starry Form belong to toggles: `archer_constellation`, `chalice_constellation`, `dragon_constellation`.
+- **New `subclass` values** on an action: `arcane_charge`, `mage_hand_legerdemain`, `radiance_of_the_dawn`, `mantle_of_inspiration`, `moonlight_step`, `wrath_of_the_sea`, `crashing_waves`, `oceanic_gift`, `oceanic_gift_for_both`, `starry_form`.
+- **Spells in place of two attacks** (`spell_in_attacks`), for the Eldritch Knight.
+- **`formProblem` and `knownForms`** take a last argument, `moon`: a third of the Druid level as Challenge Rating.
+- **`granted_only` on an attack line:** only a feature gives it (the Luminous Arrow).
+- **`slot_or_higher`** beside `slot_restores`, **`bonus_action`** in `casts`, **`melee_damage`** in a modifier, and `class_level` as the bonus of a save's damage.
+- **`damage_type: radiant` on an attack** also works for a Druid of the Moon in a Wild Shape form.
+- **New marks:** `opened` (Eldritch Strike), `handed` (the Mage Hand), `stolen` (Spell Thief) and `omen` (Cosmic Omen). The last two last for the whole fight.
+- **Simplified:** the Mage Hand only marks the creature it hovers beside. War Magic works once a turn, also with Action Surge. A stolen spell stays stolen for the whole fight. The Druid of an Oceanic Gift chooses whom the waves strike, with its own Bonus Action. A Cosmic Omen is rolled as the fight begins. War Bond does nothing by itself.
+
+- `src/models/content.ts`, `src/models/encounter.ts`: the new values.
+- `src/rules/build-validation.ts`, `src/rules/combatant.ts`, `src/rules/shapes.ts`, `src/rules/sheet.ts`, `src/services/encounter.ts`, `src/services/lifetimes.ts`, `src/services/options.ts`, `src/services/subclasses.ts`, `src/services/subclasses-second.ts`: the rules.
+- `src/messages/en.ts`: the questions and the lines in the log.
+- `schemas/`: regenerated with `npm run content`.
+
+The tests are in `test/rules` (one file for each subclass) and `test/ai/phb-third.rules.js`, outside the engine.

@@ -11,10 +11,10 @@ import {
   ABILITIES,
   type Ability,
   type MonsterDef,
+  type Size,
   SKILL_ABILITY,
   SKILLS,
   type Skill,
-  type Size,
   type SpellDef,
 } from "../models/content";
 import type { ActiveSource, Resolution } from "./build-resolution";

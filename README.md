@@ -130,7 +130,17 @@ What the computer fills in, in `src/run`:
 | `heroes.js` | Ability scores, background and feats as the SRD advises (pages 19 to 21), and spells that work before ones that don't. From level 5, armor and Potions of Healing for the money on SRD page 24. No magic items unless asked for |
 | `places.js` | The sides face each other, front line first, those who fight from a distance behind |
 | `quick.js` | Tactics: `front-line`, `archer`, `careful-caster` or `careful-healer` by class, and one of the ready profiles for each kind of creature |
-| `unfinished.js` | What doesn't work yet, from the coverage lists. For a creature that isn't in the SRD, every ability that is only text in its stat block |
+| `unfinished.js` | What doesn't work yet, from the coverage lists. For a creature that isn't in the SRD, every ability that is only text in its stat block, and every part of one that its data leaves out |
+
+## Bringing in a creature
+
+```
+node bin/sim.js import-monster creature.txt
+```
+
+This reads the text of a stat block, in the 2024 layout or the 2014 one, and says what it read, what looks doubtful and what won't work in a fight. Nothing is saved without `--save`, which writes `content/arbanis/monsters/<id>.json`. `--name "New Name"` renames it, `--id` picks the file's name, and `--replace` writes over a creature that was saved this way before. An SRD creature is never written over.
+
+`src/rules/stat-block.js` reads the text and `src/rules/stat-block-effects.js` what a hit or a failed save does. Whatever they don't understand stays in the creature's text and is named, there and in the result of every fight: "part of Hooked Staff" is an attack that works but for some of its words. A condition is only used when its end is understood, so that none lasts a whole fight by mistake.
 
 Every result of such a fight says that it is provisional until the replays are approved (P13). When someone in it has an ability that doesn't work yet, it says that it isn't accurate yet and names the ability. Results also name the creatures that aren't in the SRD, because their numbers can't be compared with it.
 

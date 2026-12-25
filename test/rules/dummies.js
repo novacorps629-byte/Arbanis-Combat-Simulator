@@ -48,7 +48,7 @@ export const from = {
     .set('lake', { ...content.maps.get('open-field-20x12'), id: 'lake', squares: { water: squaresOf('ABCDEFGHIJKLMNO') } })
     .set('grove', { ...content.maps.get('open-field-20x12'), id: 'grove', squares: { trees: ['B2', 'L2', 'S12'] } }),
 };
-/** Lycanthropes start in their hybrid form (Q59), which has every ability of the stat block, and its size. */
+/** Lycanthropes start in their hybrid form (D190), which has every ability of the stat block, and its size. */
 export const HYBRIDS = { 'shapes.start': 'fighting' };
 export const fight = (left, right, { map, changes = {}, ...more } = {}) => arenaFight(left, right, { from, changes: { ...HYBRIDS, ...changes }, ...(map ? { map } : {}), ...more });
 export const turnOf = (state, id, more) => onTurnOf(state, id, more, from);

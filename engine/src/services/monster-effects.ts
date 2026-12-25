@@ -334,7 +334,9 @@ export function monsterEffects(tools: MonsterTools) {
     if (!first) return true;
     const ends = endOf(c, t, x.until);
     const loses = x.turn_damage?.loses;
-    if (loses && e.effects.some((y) => y.target === t.id && y.condition === first)) return false;
+    // An infernal wound is there once, and so is a fire: a creature burns or it doesn't.
+    const once = loses || first === "burning";
+    if (once && e.effects.some((y) => y.target === t.id && y.condition === first)) return false;
     const old = e.effects.filter(
       (y) => y.target === t.id && y.source === c.id && y.label === label && y.condition === first,
     );

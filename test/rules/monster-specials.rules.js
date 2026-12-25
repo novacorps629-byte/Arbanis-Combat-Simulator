@@ -5,26 +5,10 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyOption, legalOptions, viewOf, whyNot } from '../../src/rules/fight.js';
-import { feetBetween, spaceOf } from '../../src/rules/movement.js';
-import { withDiceIn } from './arena.js';
-import { attackWith, away, change, conditionsOf, each, fight, find, from, hold, standing, taking, turnOf, untilTurnOf, uses, width } from './dummies.js';
+import { legalOptions, viewOf, whyNot } from '../../src/rules/fight.js';
+import { attackWith, away, beside, change, conditionsOf, each, feetApart, fight, find, from, hitting, hold, hurtBy, rested, roll, standing, taking, turnOf, untilTurnOf, uses, width, yes } from './dummies.js';
 
 const FILE = 'test/rules/monster-specials.rules.js';
-const yes = (answers) => answers[0];
-const dice = (state, ...faces) => withDiceIn(from, state, ...faces);
-const roll = (events, type, who) => events.find((e) => e.type === type && (!who || e.who === who));
-/** Hits for certain: a 15 on the d20, twice when there are two, against AC 5. */
-const hitting = (state, id, name, who = 'weak', more) => taking(dice(state, [20, 15], [20, 15]), attackWith(id, name, who, more), yes);
-const beside = (id, who = 'weak', more) => standing(fight([`${id} A1`], [`${who} ${away(id, 5)}`]), id, more);
-const hurtBy = (events, who = 'weak') => events.filter((e) => e.type === 'hp' && e.who === who && e.to < e.from).reduce((sum, e) => sum + e.from - e.to, 0);
-const feet = (state, a, b) => feetBetween(state, spaceOf(state, a), spaceOf(state, b));
-const effectsOn = (state, who, label) => state.encounter.effects.filter((x) => x.target === who && x.label === label);
-/** Its action and Bonus Action are there again, and what it can do only now and then. */
-const rested = (state, id) => change(state, (_, get) => {
-  Object.assign(get(id).used, { action: false, bonus_action: false, reaction: false });
-  Object.assign(get(id), { attacks_left: 0, expended: [], moved: 1000 });
-});
 
 // --- attacks --------------------------------------------------------------------------------------
 
@@ -240,7 +224,7 @@ test('Engulf, Trampling Charge and Deadly Leap: a save for everyone on the way, 
     if (/pushed 5 feet/.test(ability.text)) {
       const made = turnOf(fight([`${id} C5`], [`strong ${spot(3).replace('1', '5')}`]), id);
       const done = taking(made, uses(made, ability.name)[0]);
-      assert.equal(feet(done.state, id, 'strong'), 5, 'beside it after a success');
+      assert.equal(feetApart(done.state, id, 'strong'), 5, 'beside it after a success');
     }
     if (/Prone/.test(ability.text)) assert.ok(conditionsOf(state, 'weak').includes('prone'));
     assert.ok(!events.some(({ type }) => type === 'attack'), 'no Opportunity Attack');

@@ -3,7 +3,8 @@
 
 import { spaceForSize } from '../../engine/dist/index.js';
 import { applyOption, legalOptions, viewOf } from '../../src/rules/fight.js';
-import { changed, content, fight as arenaFight, onTurnOf } from './arena.js';
+import { feetBetween, spaceOf } from '../../src/rules/movement.js';
+import { changed, content, fight as arenaFight, onTurnOf, withDiceIn } from './arena.js';
 
 const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 export const TYPES = ['acid', 'cold', 'fire', 'force', 'lightning', 'necrotic', 'poison', 'psychic', 'radiant', 'thunder', 'slashing'];
@@ -119,6 +120,23 @@ export function hold(copy, by, who, { label = 'x', conditions = ['grappled'], ..
 /** Everything a creature can do with one of its abilities now. */
 export const uses = (state, name) => legalOptions(state, { moves: false }).filter(({ action }) => action.ability === name);
 export const conditionsOf = (state, id) => viewOf(state, id).conditions;
+
+/** The first answer, which is yes: for taking(). */
+export const yes = (answers) => answers[0];
+export const dice = (state, ...faces) => withDiceIn(from, state, ...faces);
+export const roll = (events, type, who) => events.find((e) => e.type === type && (!who || e.who === who));
+/** Hits for certain: a 15 on the d20, twice when there are two, against AC 5. */
+export const hitting = (state, id, name, who = 'weak', more = {}) => taking(dice(state, [20, 15], [20, 15]), attackWith(id, name, who, more), yes);
+export const beside = (id, who = 'weak', more = undefined) => standing(fight([`${id} A1`], [`${who} ${away(id, 5)}`]), id, more);
+/** How many Hit Points someone loses in these events. */
+export const hurtBy = (events, who = 'weak') => events.filter((e) => e.type === 'hp' && e.who === who && e.to < e.from).reduce((sum, e) => sum + e.from - e.to, 0);
+export const feetApart = (state, a, b) => feetBetween(state, spaceOf(state, a), spaceOf(state, b));
+export const effectsOn = (state, who, label) => state.encounter.effects.filter((x) => x.target === who && x.label === label);
+/** Its action and Bonus Action are there again, and what it can do only now and then. */
+export const rested = (state, id) => change(state, (_, get) => {
+  Object.assign(get(id).used, { action: false, bonus_action: false, reaction: false });
+  Object.assign(get(id), { attacks_left: 0, expended: [], moved: 1000 });
+});
 
 // --- what a text says ------------------------------------------------------------------------------
 

@@ -550,7 +550,8 @@ const lastingSays = (
     | "spell_fails"
     | "aloft"
     | "wards"
-    | "sees_invisible",
+    | "sees_invisible"
+    | "vapor",
 ): boolean => e.marks.some((m) => m.on === id && m.modifier?.[rule] !== undefined);
 
 /** What a spell lets it do with an action more on its turn, while it still has it (Haste). */
@@ -2180,7 +2181,11 @@ function run(
         (x) => x.source === effect.source && x.label === effect.label && x.repeat_save,
       );
       const by = e.combatants.find((x) => x.id === effect.source);
-      const modes: ModeReason[] = hurt ? [modeReason("advantage", message("reason.hurt"))] : [];
+      // Dominate Person repeats it whenever it is hurt, without that Advantage (P24).
+      const eased = hurt && !same.some((x) => x.plain_on_damage);
+      const modes: ModeReason[] = eased ? [modeReason("advantage", message("reason.hurt"))] : [];
+      if (effect.repeat_save.heightened)
+        modes.push(modeReason("disadvantage", message("reason.heightened")));
       // Protection from Evil and Good: Advantage on a new save against an effect it now prevents.
       const guard = by && guardsAgainst(c, by).find((g) => g.prevents.includes(effect.condition));
       if (guard) {
@@ -2213,8 +2218,14 @@ function run(
       else if (!hurt) for (const x of same) if (x.worsens_to) worsen(c, x, x.worsens_to);
     }
   };
+  /** Fear: "a space where it doesn't have line of sight to you", because of what is on the map. */
+  const outOfLine = (c: EncounterCombatant, by: string): boolean => {
+    const x = e.combatants.find((y) => y.id === by);
+    return !!x && !seesSpace(e, ctx, c, x);
+  };
   /** The same against what only changes its numbers (Slow): "ending the spell on itself". */
   const repeatMarkSaves = (c: EncounterCombatant): void => {
+    if (outOfFight(ctx, c)) return;
     const done = new Set<string>();
     // A fire's save comes at the start of the turn, with its damage (`burning`).
     for (const mark of e.marks.filter(
@@ -2222,22 +2233,35 @@ function run(
     )) {
       const from = `${mark.by} ${mark.label}`;
       if (!mark.repeat_save || done.has(from)) continue;
+      if (mark.modifier?.flees && !outOfLine(c, mark.by)) continue;
       done.add(from);
       const { ability, dc } = mark.repeat_save;
       const save = rollSavingThrow(encounterCombatant(e, c.id, ctx), ability, dc, {
         rng,
         decide,
         why: mark.label,
+        modes: mark.repeat_save.heightened
+          ? [modeReason("disadvantage", message("reason.heightened"))]
+          : [],
       });
       spendLegendaryResistance(c, save);
       const told = { name: c.name, label: mark.label, save: saveText(save) };
       notes.push(message("effect.repeat_save", told));
-      if (!save.success) continue;
+      if (!save.success) {
+        // Phantasmal Killer: "On a failed save, it takes the Psychic damage again."
+        if (mark.damage) markDamage(mark);
+        continue;
+      }
       const over = e.marks.filter(
         (m) => m.on === c.id && m.by === mark.by && m.label === mark.label,
       );
       e.marks = e.marks.filter((m) => !over.includes(m));
       modifiersEnd(over);
+      // The condition that came with it is over too (Fear; P24).
+      for (const x of e.effects.filter(
+        (y) => y.target === c.id && y.source === mark.by && y.label === mark.label,
+      ))
+        endEffect(x, message("why.saved"));
       const by = e.combatants.find((x) => x.id === mark.by);
       if (by && !holdsSomeone(by.id, mark.label)) stopConcentrating(by, mark.label);
     }
@@ -2797,6 +2821,7 @@ function run(
       EncounterEffect,
       | "worsens_to"
       | "repeat_on_damage"
+      | "plain_on_damage"
       | "held"
       | "wakes"
       | "escape_by_others"
@@ -2856,6 +2881,8 @@ function run(
       told.add(`${m.label} ${m.on}`);
       const t = e.combatants.find((x) => x.id === m.on);
       notes.push(message("modifier.ends", { label: m.label, target: t?.name ?? m.on }));
+      // "You return … when the spell ends if you are on the Ethereal Plane" (Blink; P24).
+      if (t?.away && m.modifier.blinks && t.away.spell === m.label) comeBack(t, false);
       if (!t || outOfFight(ctx, t)) continue;
       const { after } = m.modifier;
       if (after) {
@@ -2995,6 +3022,7 @@ function run(
       modifier: Modifier;
       ends: EffectEnd | null;
       repeat_save?: SpellMark["repeat_save"];
+      damage?: { dice: string; type: string };
       tied?: boolean;
     }[],
     concentration: boolean,
@@ -3003,7 +3031,7 @@ function run(
     e.marks = e.marks.filter(
       (m) => !(m.modifier && m.on === t.id && m.by === by && m.label === label),
     );
-    for (const { modifier, ends, repeat_save, tied } of list) {
+    for (const { modifier, ends, repeat_save, damage, tied } of list) {
       const what = { kind: "modifier" as const, label, by, on: t.id, damage: null };
       e.marks.push({
         ...what,
@@ -3011,6 +3039,7 @@ function run(
         modifier,
         ...(concentration || ends === null ? { concentration } : {}),
         ...(repeat_save ? { repeat_save } : {}),
+        ...(damage ? { damage } : {}),
         ...(tied ? { tied } : {}),
       });
     }
@@ -3396,10 +3425,14 @@ function run(
     }
     auraDamage(c);
     zoneTurn(c, "end_turn");
+    blinksOut(c);
     // "At the end of each of its turns … repeats the save, ending the effect on itself on a success."
     repeatSaves(
       c,
-      e.effects.filter((x) => x.target === c.id && x.repeat_save && !x.repeat_save.too_soon),
+      e.effects.filter(
+        (x) =>
+          x.target === c.id && x.repeat_save && !x.repeat_save.too_soon && !x.plain_on_damage,
+      ),
     );
     repeatMarkSaves(c);
     // "a save at the end of its first turn under the curse can't end it": it isn't rolled.
@@ -3446,6 +3479,73 @@ function run(
     delete c.fleet;
     delete c.blinks;
     delete c.sneaking;
+  };
+  /** Blink (p. 113): "Roll 1d6 at the end of each of your turns … On a roll of 4–6, you vanish". */
+  const blinksOut = (c: EncounterCombatant): void => {
+    const mark = e.marks.find((m) => m.on === c.id && m.modifier?.blinks);
+    if (!mark || c.away || outOfFight(ctx, c) || encounterCombatant(e, c.id, ctx).hp === 0) return;
+    const d6 = rng.int(1, 6);
+    rng.note?.({ kind: "chance", by: c.id, dice: [d6], total: d6, why: mark.label });
+    notes.push(message("blink.roll", { name: c.name, label: mark.label, roll: d6 }));
+    if (d6 >= 4) sendAway(c, c, mark.label);
+  };
+  /** Cloudkill (p. 116): "The Sphere moves 10 feet away from you at the start of each of your turns." */
+  const drift = (c: EncounterCombatant): void => {
+    for (const z of e.zones.filter((x) => x.by === c.id && x.drifts)) {
+      const { point } = z;
+      if (!point || !c.position) continue;
+      const half = spaceOf(ctx, c) / 2;
+      const away = { x: point.x - (c.position.x + half), y: point.y - (c.position.y + half) };
+      const length = Math.hypot(away.x, away.y);
+      const squares = (z.drifts ?? 0) / 5;
+      const along = length ? { x: away.x / length, y: away.y / length } : { x: 1, y: 0 };
+      const before = zoneOccupants();
+      z.point = {
+        x: point.x + Math.round(along.x * squares),
+        y: point.y + Math.round(along.y * squares),
+      };
+      notes.push(message("zone.drifts", { label: z.label, feet: z.drifts ?? 0 }));
+      zoneEntries(before);
+    }
+  };
+  /** Confusion's table (p. 117): "at the start of each of its turns to determine its behavior". */
+  const confuse = (c: EncounterCombatant): void => {
+    e.marks = e.marks.filter((m) => !(m.kind === "confused" && m.on === c.id));
+    const mark = e.marks.find((m) => m.on === c.id && m.modifier?.confused);
+    if (!mark || outOfFight(ctx, c)) return;
+    if (mark.modifier?.no_bonus_actions) c.used.bonus_action = true;
+    const d10 = rng.int(1, 10);
+    const d4 = d10 === 1 ? rng.int(1, 4) : 0;
+    const word =
+      d10 === 1
+        ? (["north", "east", "south", "west"][d4 - 1] as string)
+        : d10 <= 6
+          ? "nothing"
+          : d10 <= 8
+            ? "strike"
+            : "free";
+    // "one melee attack against a random creature within reach"
+    const view = encounterCombatant(e, c.id, ctx);
+    const reach = Math.max(0, ...view.attacks.map((a) => (a.kind === "melee" ? (a.reach ?? 5) : 0)));
+    const near = e.combatants.filter(
+      (x) => x !== c && x.position && !outOfFight(ctx, x) && (feetApart(ctx, c, x) ?? 99) <= reach,
+    );
+    const target = word === "strike" && near.length ? near[rng.int(1, near.length) - 1] : undefined;
+    const dice = d4 ? [d10, d4] : [d10];
+    rng.note?.({ kind: "chance", by: c.id, dice, total: d10, why: mark.label });
+    notes.push(message("confusion.roll", { name: c.name, label: mark.label, roll: d10 }));
+    const ends = { at: "end" as const, of: c.id, count: 1, skip_current: false };
+    e.marks.push({
+      kind: "confused",
+      label: mark.label,
+      by: mark.by,
+      on: c.id,
+      ends,
+      damage: null,
+      concentration: true,
+      word,
+      ...(target ? { target: target.id } : {}),
+    });
   };
   /** What P22's spells and features do at the start of a creature's turn. */
   const turnStarts = (c: EncounterCombatant): void => {
@@ -3519,6 +3619,8 @@ function run(
   /** The start of `c`'s turn: effects, recharges; once-per-turn riders reset for everyone. */
   const startTurn = (c: EncounterCombatant): void => {
     starting = c.id;
+    // Blink: "You return to the other plane at the start of your next turn".
+    if (c.away && c.away.by === c.id) comeBack(c, false);
     delete c.seen_through;
     itemToggles(c);
     regenerate(c);
@@ -3619,8 +3721,10 @@ function run(
     delete c.free_metamagic;
     tick(c, "start");
     lendAuras();
+    drift(c);
     zoneTurn(c, "start_turn");
     turnStarts(c);
+    confuse(c);
     // Phantasmal Force: "On each of your turns, such a phantasm can deal 2d8 Psychic damage".
     for (const m of e.marks.filter((x) => x.kind === "phantasm" && x.by === c.id)) {
       if (concentrationOf(c) === m.label) markDamage(m);
@@ -4291,6 +4395,9 @@ function run(
       count: ids.length,
       names: ids.map((id) => find(id).name),
     });
+  /** Whether it sees something bright all around it (Hypnotic Pattern). */
+  const seesPattern = (t: EncounterCombatant): boolean =>
+    !conditionsOf(ctx, t).has("blinded") && seesSpace(e, ctx, t, t);
   /** The creatures in a spell's area (its point within the spell's range), noted. */
   const spellArea = (
     c: EncounterCombatant,
@@ -4313,7 +4420,8 @@ function run(
         (!kinds || kinds.includes(creatureTypeOf(ctx, find(id)).toLowerCase())) &&
         !(spares === "caster" && id === c.id) &&
         !((spares === "chosen" || picks) && unaffected.includes(id)) &&
-        !(grounded && find(id).altitude > 0),
+        !(grounded && find(id).altitude > 0) &&
+        !(spell.mechanics?.save?.sighted && !seesPattern(find(id))),
     );
     if (spell.mechanics?.save || spell.mechanics?.damage.length) spareCharmer(c, reached);
     return reached;
@@ -4930,6 +5038,7 @@ function run(
       const halved = shot && target.rules.includes("missile_resistance");
       const resistances = halved ? { resistances: ["all"] } : {};
       applyTo(t, [{ type: "damage", instances, critical: hit.critical_hit, ...resistances }]);
+      if (melee) strikesBack(t, c);
       if (line?.on_hit) itemHits(c, t, line, hit, target.hp, thrown);
       // Superior Hunter's Prey: "when you deal damage to a creature marked by your Hunter's Mark".
       if (quarry.some((m) => m.label === "Hunter's Mark")) c.prey = t.id;
@@ -6133,6 +6242,12 @@ function run(
     for (const [i, t] of targets.entries()) {
       const type = creatureTypeOf(ctx, t);
       if (casting?.succeed_types?.includes(type.toLowerCase())) succeed.set(i, type);
+      // Blight: "A Plant creature automatically fails the save."
+      if (casting?.fail_types?.includes(type.toLowerCase())) {
+        const view = views[i] as Combatant;
+        const fail_saves = { ...view.condition_rolls.fail_saves, [casting.ability]: type };
+        views[i] = { ...view, condition_rolls: { ...view.condition_rolls, fail_saves } };
+      }
     }
     const saveModesFor = (index: number): ModeReason[] => {
       const t = targets[index] as EncounterCombatant;
@@ -6418,6 +6533,18 @@ function run(
     // "you make an attack roll" ends it too, without a word spoken (Ice Knife).
     else if (r.targets.some((hit) => hit.attack)) unhide(c, message("why.attack_roll"));
     const struck = new Set<string>();
+    const needed = new Map(
+      (m?.conditions ?? []).flatMap((x) => (x.needs ? [[x.condition, x.needs] as const] : [])),
+    );
+    // Modify Memory: "If it … is targeted by another spell, this spell ends".
+    if (spell.level > 0 || m?.attack || m?.save) {
+      for (const t of new Set(targets)) {
+        for (const x of e.effects.filter(
+          (y) => y.target === t.id && y.ends_on.includes("spell") && y.label !== spell.name,
+        ))
+          endEffect(x, message("why.targeted"));
+      }
+    }
     for (const hit of r.targets) {
       const t = targets[hit.target] as EncounterCombatant;
       useInspiration(c, hit.attack?.inspiration);
@@ -6442,9 +6569,23 @@ function run(
             ? { ...a, immunities: [...(a.immunities ?? []), "force"] }
             : a,
         );
-        applyTo(t, actions);
+        const drained = m?.drains ? drainedBy(t, actions) : 0;
+        applyTo(
+          t,
+          actions.filter((a) => !(a.type === "add_condition" && needed.has(a.condition))),
+        );
+        for (const a of actions) {
+          // "While Charmed, the creature has the Incapacitated condition" (Hypnotic Pattern).
+          const first = a.type === "add_condition" ? needed.get(a.condition) : undefined;
+          if (first && conditionsOf(ctx, t).has(first)) applyTo(t, [a]);
+        }
+        if (drained > 0) {
+          notes.push(message("spell.drains", { name: c.name, amount: drained }));
+          applyTo(c, [{ type: "heal", amount: drained }]);
+        }
         hexed(c, t, actions);
         if (t.rides && spell.level >= 1) lifeBond(t, actions);
+        if (hit.attack?.hit && m?.attack === "melee") strikesBack(t, c);
       }
       if (hit.on_hit.length && !outOfFight(ctx, t)) {
         e.marks = e.marks.filter((m) => !(m.on === t.id && m.label === spell.name));
@@ -6489,6 +6630,9 @@ function run(
         applyTo(t, [{ type: "damage", instances: [{ amount: more, type: kind }] }]);
       }
     }
+    // Heightened Spell: "Disadvantage on saves against the spell", on each of them.
+    const harder = (t: EncounterCombatant) =>
+      heightenedIds?.includes(t.id) ? { heightened: true } : {};
     // Bless, Shield of Faith: what changes on the targets while the spell lasts.
     const changes = [...(m?.modifiers ?? []), ...(m?.forms?.[options.word ?? ""] ?? [])];
     if (changes.some((x) => x.shares_damage)) {
@@ -6513,6 +6657,8 @@ function run(
           .filter((x) => {
             // Who can't be Charmed isn't talked into anything either.
             if (x.charmed && !conditionsOf(ctx, t).has("charmed")) return false;
+            // Nor does what only comes with a condition reach who can't have that (Fear).
+            if (x.tied && !hit.conditions.some((y) => conditionsOf(ctx, t).has(y))) return false;
             if (x.on === "target") return true;
             if (x.on === "hit") return hit.attack?.hit;
             if (x.on === "saved") return hit.save?.success;
@@ -6521,11 +6667,20 @@ function run(
           .filter((x) => x.choice === undefined || x.choice === options.choice)
           .filter((x) => !x.side || (x.side === "ally") === (t === c || alliesOf(e, t.id, c)))
           .map((x) => ({ ...x, ...pickedFor(c, spell, x, options) }))
-          .map(({ on: _on, until: end, repeat_save: repeats, tied, ...modifier }) => ({
+          .map(({ on: _on, until: end, repeat_save: repeats, repeat_hurts, tied, ...modifier }) => ({
             modifier: modifier.unarmed ? withCaster(c, spell, modifier) : modifier,
             ...(tied ? { tied } : {}),
             ...(repeats && spell.mechanics?.save && r.save_dc !== null
-              ? { repeat_save: { ability: spell.mechanics.save.ability, dc: r.save_dc } }
+              ? {
+                  repeat_save: {
+                    ability: spell.mechanics.save.ability,
+                    dc: r.save_dc,
+                    ...harder(t),
+                  },
+                }
+              : {}),
+            ...(repeat_hurts && r.damage_parts[0]?.dice
+              ? { damage: { dice: r.damage_parts[0].dice, type: r.damage_parts[0].type } }
               : {}),
             ends:
               end === "end_of_its_next_turn"
@@ -6637,8 +6792,8 @@ function run(
       const defs = new Map((spell.mechanics?.conditions ?? []).map((x) => [x.condition, x]));
       const save = spell.mechanics?.save;
       const repeat = (x: string) =>
-        defs.get(x)?.repeat_save && save && r.save_dc !== null
-          ? { ability: save.ability, dc: r.save_dc }
+        (defs.get(x)?.repeat_save || defs.get(x)?.plain_on_damage) && save && r.save_dc !== null
+          ? { ability: save.ability, dc: r.save_dc, ...harder(t) }
           : null;
       const span = (x: string) => defs.get(x)?.rounds ?? rounds;
       if (spell.concentration && lasting.length) {
@@ -6652,7 +6807,10 @@ function run(
             escape_dc: defs.get(x)?.escape ? escapeDc : null,
             escape_skill: defs.get(x)?.escape ?? null,
             repeat_save: repeat(x),
-            ends_on: defs.get(x)?.ends_on_damage ? ["damage"] : [],
+            ends_on: [
+              ...(defs.get(x)?.ends_on_damage ? (["damage"] as const) : []),
+              ...(defs.get(x)?.ends_on_spell ? (["spell"] as const) : []),
+            ],
             ...lastingRules(spell, defs.get(x), r.slot_level),
           });
         }
@@ -6687,7 +6845,7 @@ function run(
         endZone(z, message("why.replaced"));
       }
       const followsCaster = m.area?.shape === "emanation" && zone?.anchor === "caster";
-      const until = m.conditions.find((x) => x.until === "end_of_its_turn")
+      const until_when = m.conditions.find((x) => x.until === "end_of_its_turn")
         ? "end_of_its_turn"
         : null;
       // Speak with Plants: an Emanation that stays where its caster was.
@@ -6720,7 +6878,7 @@ function run(
         conditions: m.conditions.filter((x) => x.on === "failed_save").map((x) => x.condition),
         escape_dc: escapeDc,
         escape_skill: hold,
-        until,
+        until: until_when,
         triggers: [...triggers],
         once_per_turn: zone?.once_per_turn ?? true,
         optional: zone?.optional ?? false,
@@ -6758,7 +6916,12 @@ function run(
           ...(zone?.image && settings.images !== "caster_fooled" ? [c.id] : []),
         ].map((x) => find(x).id),
         concentration: spell.concentration,
-        ends: rounds ? { at: "start", of: c.id, count: rounds, skip_current: false } : null,
+        ends: rounds
+          ? { at: "start", of: c.id, count: rounds, skip_current: false }
+          : zone?.until
+            ? until("end")
+            : null,
+        ...(zone?.drifts ? { drifts: zone.drifts } : {}),
         // The save on casting counts as this turn's.
         saved: r.targets.map((x) => (targets[x.target] as EncounterCombatant).id),
         ...lastingArea(zone, options),
@@ -6812,6 +6975,33 @@ function run(
     /** Until the start or end of `c`'s next turn. */
     function until(at: "start" | "end"): EffectEnd {
       return { at, of: c.id, count: 1, skip_current: at === "end" && current()?.id === c.id };
+    }
+  };
+  /** Vampiric Touch (p. 171): "Hit Points equal to half the amount of Necrotic damage dealt". */
+  const drainedBy = (t: EncounterCombatant, actions: readonly PlayAction[]): number => {
+    const { defenses } = encounterCombatant(e, t.id, ctx);
+    let dealt = 0;
+    for (const a of actions) {
+      if (a.type !== "damage") continue;
+      for (const d of softened(t, a).instances ?? []) dealt += adjustDamage(d, defenses).amount;
+    }
+    return Math.floor(dealt / 2);
+  };
+  /** Fire Shield (p. 132): "whenever a creature within 5 feet of you hits you with a melee attack roll". */
+  const strikesBack = (t: EncounterCombatant, by: EncounterCombatant): void => {
+    if (t === by || outOfFight(ctx, by) || (feetApart(ctx, t, by) ?? 0) > 5) return;
+    for (const { label, modifier } of modifiersOn(e, t.id)) {
+      if (!modifier.strikes_back) continue;
+      const before = damager;
+      damager = t;
+      rng.note?.({ kind: "because", by: by.id, dice: [], why: label });
+      const rolled = rollDamage([{ ...modifier.strikes_back, bonus: 0 }], { rng });
+      const instances = rolled.parts.map((p) => ({ amount: p.total, type: p.type }));
+      notes.push(
+        message("effect.turn_damage", { label, name: by.name, dealt: dealtMsg(instances) }),
+      );
+      applyTo(by, [{ type: "damage", instances }]);
+      damager = before;
     }
   };
   /** What P22's lasting areas have besides their save and damage. */
@@ -6888,7 +7078,8 @@ function run(
     }
     return {
       ...(def?.worsens_to ? { worsens_to: def.worsens_to } : {}),
-      ...(def?.repeat_on_damage ? { repeat_on_damage: true } : {}),
+      ...(def?.repeat_on_damage || def?.plain_on_damage ? { repeat_on_damage: true } : {}),
+      ...(def?.plain_on_damage ? { plain_on_damage: true } : {}),
       ...(def?.held ? { held: true } : {}),
       ...(def?.wakes ? { wakes: true } : {}),
       ...(def?.escape_by_others ? { escape_by_others: true } : {}),
@@ -7654,7 +7845,7 @@ function run(
         notes.push(message("spell.temp_hp", { name: t.name, amount }));
         applyTo(t, [{ type: "set_temp_hp", amount, replace: false }]);
       }
-      if (m.later_damage && hit.attack?.hit && !outOfFight(ctx, t)) {
+      if (m.later_damage && (hit.attack?.hit || (hit.save && failed)) && !outOfFight(ctx, t)) {
         const { count, sides } = parseDiceExpression(m.later_damage.dice);
         const more = m.later_damage.upcast ? parseDiceExpression(m.later_damage.upcast).count : 0;
         const dice = `${count + more * (level - spell.level)}d${sides}`;
@@ -7667,6 +7858,8 @@ function run(
           damage: { dice, type: m.later_damage.type },
         });
       }
+      if (m.disarms && failed && conditionsOf(ctx, t).has("frightened"))
+        rng.note?.({ kind: "drops", who: t.id, dice: [], why: spell.name });
       if (m.phantasm && failed && !outOfFight(ctx, t)) {
         const mark: SpellMark = {
           kind: "phantasm",
@@ -8379,6 +8572,15 @@ function run(
       e.marks = e.marks.filter((m) => !parted.includes(m));
       modifiersEnd(parted);
     }
+    // Gaseous Form (p. 134): "The spell ends on the target if it drops to 0 Hit Points".
+    const thinned = e.marks.filter((m) => {
+      const on = m.modifier?.vapor && e.combatants.find((x) => x.id === m.on);
+      return on && encounterCombatant(e, on.id, ctx).hp === 0;
+    });
+    if (thinned.length) {
+      e.marks = e.marks.filter((m) => !thinned.includes(m));
+      modifiersEnd(thinned);
+    }
     // Contagion's Disadvantage lasts "While Poisoned" by it; a glow or a fire on someone out of the
     // fight goes out.
     const tied = e.marks.filter(
@@ -8824,6 +9026,9 @@ function run(
     damager = e.combatants.find((x) => "id" in action && x.id === action.id) ?? null;
   // A spell cast "immediately after hitting" comes before anything else its caster does.
   const doer = "id" in action ? e.combatants.find((x) => x.id === action.id) : undefined;
+  // Gaseous Form: it "can't attack or cast spells", nor "manipulate objects" (P24).
+  if (doer && SOLID.has(action.type) && lastingSays(e, doer.id, "vapor"))
+    fail(message("refusal.vapor", { name: doer.name }));
   if (doer?.last_hit && TOO_LATE.has(action.type)) {
     const rides =
       action.type === "cast" && lookup(ctx.catalog.spells, action.spell)?.mechanics?.after_hit;
@@ -9847,6 +10052,16 @@ function run(
         result = castBy(c, spell, [t.id], how);
         break;
       }
+      if (spell.mechanics?.attack) {
+        // Vampiric Touch: "you can make the attack again … targeting the same creature or a
+        // different one".
+        const t = find(
+          action.target ?? fail(message("refusal.no_target_again", { spell: spell.name })),
+        );
+        if (outOfFight(ctx, t)) fail(message("refusal.already_defeated", { name: t.name }));
+        result = castBy(c, spell, [t.id], how);
+        break;
+      }
       const point =
         action.area?.point ?? fail(message("refusal.no_point_force", { spell: spell.name }));
       const area = spell.mechanics?.area as SpellArea;
@@ -9855,6 +10070,20 @@ function run(
       notes.push(areaNote(spell.name, area, ids));
       spareCharmer(c, ids);
       result = castBy(c, spell, ids, { ...how, area: true, point });
+      break;
+    }
+    case "take_shape": {
+      const c = find(action.id);
+      const over = e.marks.filter((x) => x.on === c.id && x.modifier?.vapor);
+      if (!over.length) fail(message("refusal.no_vapor", { name: c.name }));
+      canAct(c);
+      takeAction(c, "Magic");
+      e.marks = e.marks.filter((x) => !over.includes(x));
+      modifiersEnd(over);
+      for (const x of over) {
+        const by = e.combatants.find((y) => y.id === x.by);
+        if (by && !holdsSomeone(by.id, x.label)) stopConcentrating(by, x.label);
+      }
       break;
     }
     case "stride": {
@@ -12062,6 +12291,8 @@ export function speedOf(
     if (walk > 0) speed = Math.max(speed, ...lent.map((x) => (x === "speed" ? walk : x)));
   }
   if (lastingSays(e, c.id, "speed_zero")) return 0;
+  // Gaseous Form (p. 134): "the target's only method of movement is a Fly Speed of 10 feet".
+  if (lastingSays(e, c.id, "vapor")) return kind === "fly" && own("walk") > 0 ? 10 : 0;
   // Slow: −10 feet, however many times it was hit by Slow weapons; Ray of Frost: −10 feet too.
   const slowed = e.masteries.some((m) => m.mastery === "slow" && m.on === c.id);
   // Freedom of Movement (p. 134): "spells and other magical effects can neither reduce the
@@ -12111,6 +12342,12 @@ export function outOfFight(ctx: EncounterContext, c: EncounterCombatant): boolea
 }
 
 /** What comes between a hit and a spell cast "immediately after" it. */
+/** What a cloud of mist can't do (Gaseous Form; P24). */
+const SOLID: ReadonlySet<string> = new Set([
+  ...["attack", "unarmed", "cast", "save_action", "strike", "use_item", "wield", "again", "batter"],
+  ...["utilize", "stabilize", "legendary", "invoke"],
+]);
+
 const TOO_LATE: ReadonlySet<string> = new Set([
   ...["attack", "unarmed", "cast", "feature", "save_action", "use_item", "strike", "ready"],
   ...["move", "stand", "dash", "disengage", "dodge", "hide", "help", "search", "study"],
@@ -12478,6 +12715,8 @@ export function reachesFar(view: Combatant, spell: SpellDef): boolean {
 /** How far a spell's target can be: its range in feet, 5 for Touch, else `null` (unchecked). */
 export function spellTargetRange(spell: SpellDef, level: number, far = false): number | null {
   let range = spell.range === "Touch" ? 5 : spellRangeFeet(spell);
+  // Vampiric Touch: a range of Self, and an attack "against one creature within reach".
+  if (spell.range === "Self" && spell.mechanics?.attack === "melee") range = 5;
   if (far && range !== null && range >= 10) range += 300;
   // Spare the Dying: "The range doubles when you reach levels 5 …, 11 …, and 17".
   return range !== null && spell.mechanics?.range_doubles
@@ -12800,6 +13039,8 @@ function occupantFor(
 ): Occupant {
   const size = sizeOf(ctx, x);
   if (size === "tiny" || alliesOf(e, x.id, mover)) return "pass";
+  // Gaseous Form: "The target can enter and occupy the space of another creature."
+  if (lastingSays(e, mover.id, "vapor")) return "pass";
   const gap = Math.abs(
     SIZES.indexOf(size ?? "medium") - SIZES.indexOf(sizeOf(ctx, mover) ?? "medium"),
   );
@@ -12817,9 +13058,11 @@ export function spaceTakenBy(
   to: AirPoint,
 ): EncounterCombatant | undefined {
   const size = spaceOf(ctx, c);
+  if (lastingSays(e, c.id, "vapor")) return undefined;
   return e.combatants.find(
     (x) =>
       x.id !== c.id &&
+      !lastingSays(e, x.id, "vapor") &&
       x.id !== c.rides &&
       x.rides !== c.id &&
       !x.defeated &&

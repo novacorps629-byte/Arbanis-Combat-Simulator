@@ -26,6 +26,7 @@ import { addNature, arrivalRefusal, offerNature, treeRefusal } from './nature.js
 import { addBatters, addLifts, offerSpell } from './spell-options.js';
 import { addShapes, shapeOf, shapeRefusal } from './shapes.js';
 import { addArcane } from './arcane-options.js';
+import { addHigher } from './higher-options.js';
 import { feetBetween, moveOptions, quickActions, spaceOf, specialMoves, startLift, startMove } from './movement.js';
 import { carriesShield, dropWeapons, holdsWeapon, readyHands, useWeapon } from './hands.js';
 import { changesTo, farther, quickened } from './metamagic.js';
@@ -38,6 +39,7 @@ import { addReadied, describeTrigger, readyRefusal, releasedAction } from './rea
 import { endTurn } from './turns.js';
 import '../handlers/command.js';
 import '../handlers/turn-undead.js';
+import '../handlers/lost-control.js';
 import '../handlers/knotted-cord.js';
 import { afterCritical } from '../handlers/critical-move.js';
 import '../handlers/free-moves.js';
@@ -565,7 +567,8 @@ const ALLOWED = {
   attack: ['target', 'attack', 'two_handed', 'riders', 'light_extra', 'cleave', 'granted', 'thrown', 'bonus', 'mastery', 'cunning', 'brutal', 'technique', 'force_damage', 'horde', 'radiant'],
   unarmed: ['target', 'option', 'shove', 'granted'],
   cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'metamagic_more', 'overchannel', 'unbound', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'ability', 'choice', 'creature_types', 'free', 'vitality', 'form', 'except', 'recovery', 'through', 'two_handed', 'item', 'power', 'charges', 'bonus_action'],
-  again: ['spell', 'area'],
+  again: ['spell', 'area', 'target'],
+  take_shape: [],
   stride: ['tree', 'to'],
   shift: ['form'],
   wield: ['spell', 'targets', 'area', 'word'],
@@ -899,6 +902,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     addNature(state, me, { add, canPay });
     const spells = payable([...listed.spells, ...recoverable(state, me, listed.spells)]);
     addArcane(state, me, payable(listed.spells), { add, canPay });
+    addHigher(state, me, { add, canPay });
     for (const entry of spells) addAimed(entry, 'spell');
     for (const entry of payable(listed.save_actions)) addAimed(entry, 'ability');
     for (const entry of payable(listedPowers(state, who, listed))) {

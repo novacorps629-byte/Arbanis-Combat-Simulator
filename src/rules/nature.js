@@ -262,7 +262,7 @@ export function addNature(state, me, { add, canPay }) {
       add(option(x, { does: { ...does, ...hinders, range: Number.parseInt(spell.range, 10) } }));
       continue;
     }
-    addBolts(state, me, { spell, kept, does, option }, add);
+    if (kept.point) addBolts(state, me, { spell, kept, does, option }, add);
   }
 }
 

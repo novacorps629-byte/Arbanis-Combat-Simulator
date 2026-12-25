@@ -1613,6 +1613,24 @@ export const ModifierSchema = z.object({
       modifier: z.int().optional(),
     })
     .optional(),
+  // For the higher spells of the Wizard and Sorcerer (P24).
+  /** Whoever hits it with a melee attack roll from within 5 feet takes this (Fire Shield). */
+  strikes_back: z.strictObject({ dice: Dice, type: z.enum(DAMAGE_TYPES) }).optional(),
+  /**
+   * It is a cloud of mist: a Fly Speed of 10 feet is all it moves with, it shares others' spaces,
+   * and it can't attack, cast or use anything (Gaseous Form).
+   */
+  vapor: z.boolean().optional(),
+  /** At the end of each of its turns it can be gone until its next one starts (Blink). */
+  blinks: z.boolean().optional(),
+  no_bonus_actions: z.boolean().optional(),
+  /** A d10 at the start of each of its turns says what it does (Confusion). */
+  confused: z.boolean().optional(),
+  /**
+   * It runs from whoever put this on it, and repeats the save only at the end of a turn out of the
+   * caster's line of sight (Fear).
+   */
+  flees: z.boolean().optional(),
   /** What it can do again with a Magic action, as it was cast (Flame Blade, Dragon's Breath). */
   wields: z
     .strictObject({
@@ -1634,6 +1652,8 @@ const SpellModifierSchema = ModifierSchema.extend({
     .default(null),
   /** It repeats the spell's save at the end of each of its turns to end it (Slow). */
   repeat_save: z.boolean().optional(),
+  /** Each of those saves that fails deals the spell's damage again (Phantasmal Killer; P24). */
+  repeat_hurts: z.boolean().optional(),
   // P22: its `abilities`, or the type it `resists` or `reduces`, is the one picked when casting; it
   // is only for one of `choices`, or for one side; it ends with the spell's condition on the same
   // creature (Contagion).
@@ -1687,6 +1707,11 @@ export const SpellMechanicsSchema = z
         unwilling_only: z.boolean().optional(),
         /** Creatures the caster's side is fighting have Advantage (Charm Person). */
         advantage_in_fight: z.boolean().optional(),
+        // For the higher spells of the Wizard and Sorcerer (P24).
+        /** Creatures of these types fail it without a roll (Blight: Plants). */
+        fail_types: z.array(z.string()).optional(),
+        /** Only creatures that can see it are in its area (Hypnotic Pattern). */
+        sighted: z.boolean().optional(),
       })
       .nullable()
       .default(null),
@@ -1759,6 +1784,8 @@ export const SpellMechanicsSchema = z
           worsens_to: z.string().optional(),
           /** It repeats the save, with Advantage, each time it takes damage (Hideous Laughter). */
           repeat_on_damage: z.boolean().optional(),
+          /** It repeats the save then, without Advantage and at no other time (Dominate Person; P24). */
+          plain_on_damage: z.boolean().optional(),
           /** It can't end the condition on itself (Hideous Laughter's Prone). */
           held: z.boolean().optional(),
           /** An action by someone within 5 feet ends it (Sleep). */
@@ -1776,6 +1803,10 @@ export const SpellMechanicsSchema = z
            * saves (Contagion). Whatever else would end it needs a save first (P22).
            */
           tally: z.int().min(1).optional(),
+          /** It only comes with this other condition of the spell (Hypnotic Pattern; P24). */
+          needs: z.string().optional(),
+          /** Another spell that targets the creature ends it (Modify Memory; P24). */
+          ends_on_spell: z.boolean().optional(),
         }),
       )
       .default([]),
@@ -1814,7 +1845,10 @@ export const SpellMechanicsSchema = z
     leaps: z.int().min(5).optional(),
     /** A miss still does half of its damage (Acid Arrow). */
     half_on_miss: z.boolean().optional(),
-    /** On a hit, damage at the end of the target's next turn, `upcast` more for each level. */
+    /**
+     * On a hit or a failed save, damage at the end of the target's next turn, `upcast` more for
+     * each level.
+     */
     later_damage: z
       .strictObject({ dice: Dice, type: z.enum(DAMAGE_TYPES), upcast: Dice.optional() })
       .optional(),
@@ -1852,6 +1886,11 @@ export const SpellMechanicsSchema = z
         wards: z.boolean().optional(),
       })
       .optional(),
+    // For the higher spells of the Wizard and Sorcerer (P24).
+    /** Its caster regains half of the damage it deals (Vampiric Touch). */
+    drains: z.boolean().optional(),
+    /** Whoever fails its save drops what it holds (Fear). */
+    disarms: z.boolean().optional(),
     // For the Cleric's and the Paladin's spells (P22).
     /** The abilities its caster picks one of, with `ability` (Enhance Ability). */
     choose_ability: z.array(z.enum(ABILITIES)).optional(),
@@ -2124,6 +2163,10 @@ export const SpellMechanicsSchema = z
           .optional(),
         /** Other creatures' Speed is halved in it (Spirit Guardians). */
         speed_halved: z.boolean().default(false),
+        /** Feet it moves away from its caster at the start of each of its caster's turns (Cloudkill). */
+        drifts: z.int().min(5).optional(),
+        /** When it ends, if the spell's duration doesn't say so (Ice Storm). */
+        until: z.enum(["end_of_your_next_turn"]).optional(),
         /** Its caster can take a Magic action to move it this many feet (Moonbeam; our addition). */
         moves: z.int().min(5).optional(),
         // For the Cleric's and the Paladin's spells (P22).

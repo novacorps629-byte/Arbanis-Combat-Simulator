@@ -307,7 +307,7 @@ export const EncounterEffectSchema = z.object({
   /** The only skill the `escape` check can use (Black Tentacles: Athletics); `null`: either. */
   escape_skill: z.enum(["athletics", "acrobatics"]).nullable().default(null),
   /** It also ends when the target takes damage, or when its source is Incapacitated. */
-  ends_on: z.array(z.enum(["damage", "source_incapacitated", "acting"])).default([]),
+  ends_on: z.array(z.enum(["damage", "source_incapacitated", "acting", "spell"])).default([]),
   /** The target repeats this save at the end of each of its turns, ending it on a success. */
   repeat_save: z
     .object({
@@ -315,12 +315,15 @@ export const EncounterEffectSchema = z.object({
       dc: z.int(),
       /** The end of this turn comes too soon for the save to end it (a curse; our addition). */
       too_soon: z.boolean().optional(),
+      /** Heightened Spell: Disadvantage on it (P24). */
+      heightened: z.boolean().optional(),
     })
     .nullable()
     .default(null),
   // Our additions, from the spell's condition of the same name (`SpellMechanicsSchema`).
   worsens_to: z.string().optional(),
   repeat_on_damage: z.boolean().optional(),
+  plain_on_damage: z.boolean().optional(),
   held: z.boolean().optional(),
   wakes: z.boolean().optional(),
   escape_by_others: z.boolean().optional(),
@@ -466,6 +469,8 @@ export const SpellMarkSchema = z.object({
     "modifier",
     // Our addition: on its next turn `on` follows `word` (Command); the caller carries it out.
     "commanded",
+    // P24: what Confusion makes of the turn that `on` is taking, as `word`; the caller carries it out.
+    "confused",
     // Our additions, for the witch: `on` resisted the curse `label`, for as long as the encounter
     // lasts (no rest comes in it), and `by`'s Marked Fate is on `on`.
     "curse_resisted",
@@ -492,6 +497,8 @@ export const SpellMarkSchema = z.object({
     })
     .optional(),
   word: z.string().optional(),
+  /** Whom a confused creature attacks (P24). */
+  target: z.string().optional(),
   /** The spell's name: `Guiding Bolt`. */
   label: z.string(),
   by: z.string(),
@@ -505,7 +512,9 @@ export const SpellMarkSchema = z.object({
   // Our additions: the level of its spell, while that can be dispelled, and the save `on` repeats
   // at the end of each of its turns to end it (Slow).
   level: z.int().optional(),
-  repeat_save: z.object({ ability: z.enum(ABILITIES), dc: z.int() }).optional(),
+  repeat_save: z
+    .object({ ability: z.enum(ABILITIES), dc: z.int(), heightened: z.boolean().optional() })
+    .optional(),
   // P22. `aura`: it is there because `on` stands in an area or an Aura of Protection, and is worked
   // out again whenever someone moves. `spent`: used this turn (Resistance). `tied`: it ends with
   // the condition from the same source.
@@ -620,6 +629,8 @@ export const ZoneSchema = z.object({
   image: z.object({ dc: z.int() }).optional(),
   /** Where a Line from its caster points, as squares from the caster's space (Gust of Wind). */
   toward: z.object({ x: z.int(), y: z.int() }).optional(),
+  /** Feet it moves away from its caster as each of its caster's turns starts (Cloudkill; P24). */
+  drifts: z.int().optional(),
   /** Feet it pushes whoever fails its save away from its caster. */
   pushes: z.int().optional(),
   wind: z.boolean().optional(),
@@ -1332,7 +1343,11 @@ export const EncounterActionSchema = z
       id: z.string(),
       spell: z.string(),
       area: z.object({ point: z.object({ x: half, y: half }).optional() }).optional(),
+      /** Whom it attacks this time (Vampiric Touch; P24). */
+      target: z.string().optional(),
     }),
+    /** A Magic action that ends Gaseous Form on itself (our addition for P24). */
+    z.object({ type: z.literal("take_shape"), force, id: z.string() }),
     /** Our addition: into this `tree`, and out beside another; the caller knows the trees. */
     z.object({
       type: z.literal("stride"),

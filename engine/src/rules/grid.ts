@@ -54,7 +54,7 @@ export interface Way {
   readonly climbs?: boolean;
   readonly flies?: boolean;
   readonly swims?: boolean;
-  /** Difficult Terrain costs it nothing more (Ring of Free Action; our addition). */
+  /** Difficult Terrain costs it no extra movement (Freedom of Movement, Ring of Free Action; our addition). */
   readonly sure?: boolean;
 }
 

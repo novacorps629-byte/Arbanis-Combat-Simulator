@@ -4828,7 +4828,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "sear_undead"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -5046,7 +5048,46 @@
                                         "gp": 0,
                                         "traits": [],
                                         "choices": [],
-                                        "at_class_level": [],
+                                        "at_class_level": [
+                                            {
+                                                "level": 14,
+                                                "grants": {
+                                                    "size": null,
+                                                    "skills": [],
+                                                    "tools": [],
+                                                    "languages": [],
+                                                    "saving_throws": [],
+                                                    "armor_training": [],
+                                                    "weapon_proficiencies": [],
+                                                    "feats": [],
+                                                    "resistances": [],
+                                                    "cantrips": [],
+                                                    "spells": [],
+                                                    "expanded_spells": [],
+                                                    "spellcasting": null,
+                                                    "ac_calculations": [],
+                                                    "ability_bonuses": [],
+                                                    "resources": [],
+                                                    "on_long_rest": [],
+                                                    "effects": [],
+                                                    "damage_riders": [],
+                                                    "condition_immunities": [],
+                                                    "advantages": [],
+                                                    "rules": [
+                                                        "sustaining_cantrips"
+                                                    ],
+                                                    "spell_damage": [],
+                                                    "actions": [],
+                                                    "toggles": [],
+                                                    "items": [],
+                                                    "gp": 0,
+                                                    "traits": [],
+                                                    "choices": [],
+                                                    "at_class_level": [],
+                                                    "at_level": []
+                                                }
+                                            }
+                                        ],
                                         "at_level": []
                                     }
                                 }
@@ -5167,6 +5208,11 @@
                             },
                             "recharge": "long",
                             "short_rest_regain": null,
+                            "casts": {
+                                "list": "cleric",
+                                "max_level": 5,
+                                "magic_action": true
+                            },
                             "long_rest_regain": null
                         }
                     ],
@@ -5468,7 +5514,32 @@
                     "spellcasting": null,
                     "ac_calculations": [],
                     "ability_bonuses": [],
-                    "resources": [],
+                    "resources": [
+                        {
+                            "id": "divine-intervention",
+                            "name": "Divine Intervention",
+                            "max": {
+                                "value": 1,
+                                "progression": null,
+                                "ability": null,
+                                "proficiency": false,
+                                "per_class_level": null,
+                                "min": 0
+                            },
+                            "recharge": "long",
+                            "short_rest_regain": null,
+                            "casts": {
+                                "list": "cleric",
+                                "max_level": 5,
+                                "magic_action": true,
+                                "wish": {
+                                    "max_level": 8,
+                                    "long_rests": "2d4"
+                                }
+                            },
+                            "long_rest_regain": null
+                        }
+                    ],
                     "on_long_rest": [],
                     "effects": [],
                     "damage_riders": [],
@@ -11370,6 +11441,12 @@
                             },
                             "recharge": "long",
                             "short_rest_regain": null,
+                            "casts": {
+                                "spells": [
+                                    "divine-smite"
+                                ],
+                                "max_level": 9
+                            },
                             "long_rest_regain": null
                         }
                     ],
@@ -11733,7 +11810,29 @@
                     "spellcasting": null,
                     "ac_calculations": [],
                     "ability_bonuses": [],
-                    "resources": [],
+                    "resources": [
+                        {
+                            "id": "faithful-steed",
+                            "name": "Faithful Steed (free Find Steed)",
+                            "max": {
+                                "value": 1,
+                                "progression": null,
+                                "ability": null,
+                                "proficiency": false,
+                                "per_class_level": null,
+                                "min": 0
+                            },
+                            "recharge": "long",
+                            "short_rest_regain": null,
+                            "casts": {
+                                "spells": [
+                                    "find-steed"
+                                ],
+                                "max_level": 9
+                            },
+                            "long_rest_regain": null
+                        }
+                    ],
                     "on_long_rest": [],
                     "effects": [
                         {
@@ -11797,7 +11896,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "aura_of_protection"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -11898,7 +11999,51 @@
                     "advantages": [],
                     "rules": [],
                     "spell_damage": [],
-                    "actions": [],
+                    "actions": [
+                        {
+                            "id": "abjure-foes",
+                            "name": "Abjure Foes",
+                            "economy": "action",
+                            "uses": "channel-divinity",
+                            "cost": 1,
+                            "pool": false,
+                            "target": "other",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": {
+                                "ability": "wis",
+                                "dc_ability": "spell",
+                                "conditions": [
+                                    "frightened"
+                                ],
+                                "rounds": 10,
+                                "ends_on": [
+                                    "damage"
+                                ],
+                                "damage": null,
+                                "on_success": [],
+                                "dazes": true
+                            },
+                            "range": 60,
+                            "many": true,
+                            "most": "cha",
+                            "sees": true,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        }
+                    ],
                     "toggles": [],
                     "items": [],
                     "gp": 0,
@@ -11934,7 +12079,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "aura_of_courage"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -11972,7 +12119,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "radiant_strikes"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -12071,7 +12220,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "restoring_touch"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -12170,7 +12321,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "aura_expansion"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -26564,7 +26717,9 @@
                 "damage_riders": [],
                 "condition_immunities": [],
                 "advantages": [],
-                "rules": [],
+                "rules": [
+                    "free_casting"
+                ],
                 "spell_damage": [],
                 "actions": [],
                 "toggles": [],
@@ -42978,61 +43133,38 @@
                     "advantages": [],
                     "rules": [],
                     "spell_damage": [],
-                    "actions": [],
-                    "toggles": [
+                    "actions": [
                         {
                             "id": "sacred-weapon",
                             "name": "Sacred Weapon",
+                            "economy": "free",
                             "uses": "channel-divinity",
-                            "grants": {
-                                "size": null,
-                                "skills": [],
-                                "tools": [],
-                                "languages": [],
-                                "saving_throws": [],
-                                "armor_training": [],
-                                "weapon_proficiencies": [],
-                                "feats": [],
-                                "resistances": [],
-                                "cantrips": [],
-                                "spells": [],
-                                "expanded_spells": [],
-                                "spellcasting": null,
-                                "ac_calculations": [],
-                                "ability_bonuses": [],
-                                "resources": [],
-                                "on_long_rest": [],
-                                "effects": [
-                                    {
-                                        "target": "attack.weapon",
-                                        "op": "add",
-                                        "value": "cha",
-                                        "min": 1,
-                                        "when": null
-                                    }
-                                ],
-                                "damage_riders": [],
-                                "condition_immunities": [],
-                                "advantages": [],
-                                "rules": [],
-                                "spell_damage": [],
-                                "actions": [],
-                                "toggles": [],
-                                "items": [],
-                                "gp": 0,
-                                "traits": [],
-                                "choices": [],
-                                "at_class_level": [],
-                                "at_level": []
-                            },
-                            "blocked_when": [],
-                            "ends_on": [],
-                            "no_spells": false,
-                            "extends_each_turn": false,
-                            "ends_at_turn_start": false,
-                            "rounds": 100
+                            "cost": 1,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "hallows": true,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
                         }
                     ],
+                    "toggles": [],
                     "items": [],
                     "gp": 0,
                     "traits": [
@@ -43228,7 +43360,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "aura_of_devotion"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -43266,7 +43400,9 @@
                     "damage_riders": [],
                     "condition_immunities": [],
                     "advantages": [],
-                    "rules": [],
+                    "rules": [
+                        "smite_of_protection"
+                    ],
                     "spell_damage": [],
                     "actions": [],
                     "toggles": [],
@@ -43298,7 +43434,23 @@
                     "spellcasting": null,
                     "ac_calculations": [],
                     "ability_bonuses": [],
-                    "resources": [],
+                    "resources": [
+                        {
+                            "id": "holy-nimbus",
+                            "name": "Holy Nimbus",
+                            "max": {
+                                "value": 1,
+                                "progression": null,
+                                "ability": null,
+                                "proficiency": false,
+                                "per_class_level": null,
+                                "min": 0
+                            },
+                            "recharge": "long",
+                            "short_rest_regain": null,
+                            "long_rest_regain": null
+                        }
+                    ],
                     "on_long_rest": [],
                     "effects": [],
                     "damage_riders": [],
@@ -43306,8 +43458,112 @@
                     "advantages": [],
                     "rules": [],
                     "spell_damage": [],
-                    "actions": [],
-                    "toggles": [],
+                    "actions": [
+                        {
+                            "id": "holy-nimbus",
+                            "name": "Holy Nimbus",
+                            "economy": "bonus_action",
+                            "activates": "holy-nimbus",
+                            "uses": null,
+                            "cost": 1,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        },
+                        {
+                            "id": "holy-nimbus-restore",
+                            "name": "Holy Nimbus (restore with a spell slot)",
+                            "economy": "free",
+                            "uses": "holy-nimbus",
+                            "cost": 1,
+                            "pool": false,
+                            "target": "self",
+                            "heal": null,
+                            "extra_action": false,
+                            "also": [],
+                            "attacks": null,
+                            "after_hit": false,
+                            "after_damage_reduced": false,
+                            "once_per_turn": false,
+                            "save": null,
+                            "range": null,
+                            "many": false,
+                            "slot_restores": 5,
+                            "creature_types": [],
+                            "removes": [],
+                            "reduces_attack_damage": null,
+                            "inspiration": null,
+                            "modifies_roll": null,
+                            "halves_attack_damage": false,
+                            "slot_exchange": null,
+                            "cast": null,
+                            "summon": null
+                        }
+                    ],
+                    "toggles": [
+                        {
+                            "id": "holy-nimbus",
+                            "name": "Holy Nimbus",
+                            "uses": "holy-nimbus",
+                            "grants": {
+                                "size": null,
+                                "skills": [],
+                                "tools": [],
+                                "languages": [],
+                                "saving_throws": [],
+                                "armor_training": [],
+                                "weapon_proficiencies": [],
+                                "feats": [],
+                                "resistances": [],
+                                "cantrips": [],
+                                "spells": [],
+                                "expanded_spells": [],
+                                "spellcasting": null,
+                                "ac_calculations": [],
+                                "ability_bonuses": [],
+                                "resources": [],
+                                "on_long_rest": [],
+                                "effects": [],
+                                "damage_riders": [],
+                                "condition_immunities": [],
+                                "advantages": [],
+                                "rules": [],
+                                "spell_damage": [],
+                                "actions": [],
+                                "toggles": [],
+                                "items": [],
+                                "gp": 0,
+                                "traits": [],
+                                "choices": [],
+                                "at_class_level": [],
+                                "at_level": []
+                            },
+                            "blocked_when": [],
+                            "ends_on": [],
+                            "no_spells": false,
+                            "extends_each_turn": false,
+                            "ends_at_turn_start": false,
+                            "rounds": 100
+                        }
+                    ],
                     "items": [],
                     "gp": 0,
                     "traits": [

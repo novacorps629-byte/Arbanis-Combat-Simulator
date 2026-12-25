@@ -206,6 +206,7 @@ features:
       text: Whenever you use Turn Undead, you can roll a number of d8s equal to your Wisdom modifier (minimum
         of 1d8) and add the rolls together. Each Undead that fails its saving throw against that use of
         Turn Undead takes Radiant damage equal to the roll's total. This damage doesn't end the turn effect.
+    rules: [sear_undead]
   '7':
     traits:
     - name: Blessed Strikes
@@ -249,6 +250,10 @@ features:
         grants:
           spell_damage:
           - {name: Potent Spellcasting, ability: wis, cantrip: true, list: cleric}
+          at_class_level:
+          - level: 14
+            grants:
+              rules: [sustaining_cantrips]
   '8':
     choices:
     - id: feat
@@ -276,6 +281,7 @@ features:
       name: Divine Intervention
       max: {value: 1}
       recharge: long
+      casts: {list: cleric, max_level: 5, magic_action: true}
   '12':
     choices:
     - id: feat
@@ -314,3 +320,13 @@ features:
       text: You can call on even more powerful divine intervention. When you use your Divine Intervention
         feature, you can choose _Wish_ when you select a spell. If you do so, you can't use Divine Intervention
         again until you finish 2d4 Long Rests.
+    resources:
+    - id: divine-intervention
+      name: Divine Intervention
+      max: {value: 1}
+      recharge: long
+      casts:
+        list: cleric
+        max_level: 5
+        magic_action: true
+        wish: {max_level: 8, long_rests: 2d4}

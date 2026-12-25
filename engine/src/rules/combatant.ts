@@ -135,6 +135,10 @@ export interface Combatant {
   readonly roll_dice?: readonly RollDie[];
   /** Advantage or Disadvantage on its rolls, or on attacks against it, for a while. */
   readonly roll_modes?: readonly RollModeEffect[];
+  /** Advantage on saves against these conditions for a while (Protection from Poison; P22). */
+  readonly save_against?: readonly string[];
+  /** Dice that heal it count as their highest number (Beacon of Hope; P22). */
+  readonly heals_most?: boolean;
   /** It has Heroic Inspiration to spend (a character's; the caller takes it away). */
   readonly heroic_inspiration?: boolean;
   /** AC it has only against ranged attack rolls (Arrow-Catching Shield; our addition). */
@@ -190,6 +194,8 @@ export interface Decision {
     | "parry"
     | "redirect"
     | "heroic_inspiration"
+    /** Whom to aim at instead (Sanctuary); no loses the attack or the spell (P22). */
+    | "new_target"
     | "feather_fall"
     | "leap"
     // Our additions, for the martial classes (P21).
@@ -970,6 +976,8 @@ export interface AttackResult {
   readonly instances: readonly DamageInstance[];
   /** The damage applied to the target as it is now (a preview; nothing is changed). */
   readonly outcome: DamageResult | null;
+  /** It was never made: a Sanctuary held it back, with nobody else to aim at (P22). */
+  readonly lost?: true;
 }
 
 export interface AttackOptions {
@@ -1603,6 +1611,9 @@ export function rollSavingThrow(
   ) {
     reasons.push(modeReason("advantage", message("reason.features", { name: combatant.name })));
   }
+  if (combatant.save_against?.some((x) => against.includes(x))) {
+    reasons.push(modeReason("advantage", message("reason.features", { name: combatant.name })));
+  }
   const resolved = resolveMode(mode, reasons);
   let roll = d20Or(before.d20, resolved.mode, rng);
   const dice = [...roll.rolls];
@@ -1707,10 +1718,14 @@ export function deathSaveModifiers(
 export function rollDeathSave(
   c: Combatant,
   modifiers: { trained: number; tired: number },
-  { rng = mathRng, decide = recommend }: { rng?: Rng; decide?: Decide } = {},
+  {
+    rng = mathRng,
+    decide = recommend,
+    advantage = false,
+  }: { rng?: Rng; decide?: Decide; advantage?: boolean } = {},
 ): { d20: number; dice: number[]; bonus: number } {
   const defy = c.rules.includes("defy_death");
-  const mode = defy ? "advantage" : "normal";
+  const mode = defy || advantage ? "advantage" : "normal";
   const dc = 10;
   let bonus = lastingDice(c, "save", null, [], rng);
   let roll = rollD20({ mode, rng });

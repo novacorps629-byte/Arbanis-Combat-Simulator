@@ -358,6 +358,21 @@ As in P20, each of these is a field in a spell's mechanics, so that a later spel
 - `boundsOf` is a new public name: our layer uses it to find where a jump can go.
 
 The code is in `src/services/encounter.ts`, `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/damage.ts`, `src/rules/grid.ts`, `src/rules/rng.ts`, `src/models` and `src/messages/en.ts`. The schemas are regenerated, and the saved list of public names has `boundsOf`. The tests are in `test/rules/arcane-spells.rules.js`, `test/rules/arcane-level-2.rules.js` and `test/ai/arcane-spells.rules.js`, outside the engine.
+### The Cleric and the Paladin (P22, 2026-12-24)
+
+The features of both classes and their SRD subclasses that were only text have data now, in `classes/cleric.yaml`, `classes/paladin.yaml`, `subclasses.yaml` and `feats.yaml`. The 33 spells of level 0 to 5 that were still missing from their lists have their mechanics in `content/srd/patches.json`, outside the engine. The pages are in the comments.
+
+- **Features.** Sear Undead, Divine Intervention and the Greater one (a spell cast with `free`), Potent Spellcasting's Temporary Hit Points (`vitality`), Abjure Foes (`dazes`, `most`), Radiant Strikes, Restoring Touch, Holy Nimbus and its level 5 slot, and Smite of Protection. Sacred Weapon is on one weapon, can deal Radiant damage, sheds light, and starts the Attack action if that hasn't begun (p. 56).
+- **The Aura of Protection** belongs to the Paladin and is worked out from where everyone stands: saves, Aura of Courage, Aura of Devotion, Half Cover and burning. A caller lends the auras with `lendAuras()`.
+- **What a spell can change** has more to it: Resistance to a chosen type, less damage once a turn, shared damage (Warding Bond), Temporary Hit Points each turn (Heroism), a save before someone is aimed at and a new target (Sanctuary), curses, the most from healing, and no Difficult Terrain or bonds.
+- **Areas** can be silent, bright, halve Speed for enemies, spare those the caster picks, keep kinds of creatures out, do a fixed amount of damage up to a limit, and explode once.
+- **Banishment** takes its target off the map: its position is `null` until the spell ends, and it comes back to the nearest free space (p. 112).
+- **Steeds and the dead.** Find Steed and Animate Dead bring their creatures, and a rider and its steed share a turn and a place.
+- **Concentration.** Casting a spell again while concentrating on it ends the first casting before the new one begins (p. 179). Before, the first target of Hold Person stayed held.
+- **The Boon of Spell Recall** rolls a 1d4 whenever a slot of level 1 to 4 is spent (p. 88), also for a readied spell.
+- A modifier of a spell without Concentration that has no end in the fight is kept (Contagion).
+
+The code is in `src/services` (`encounter.ts`, `lifetimes.ts`, `options.ts`, `play.ts`), `src/models`, `src/rules` (`casting.ts`, `combatant.ts`, `damage.ts`, `grid.ts`, `rng.ts`, `sheet.ts`) and `src/messages/en.ts`. `schemas/` and the bundled content are regenerated. The tests are in `test/rules/holy-spells.rules.js` and `test/rules/holy-classes.rules.js`, outside the engine.
 
 ### Corrections after the review of the tactics (2026-12-24)
 
@@ -369,17 +384,17 @@ This is `startAnew` in `src/services/encounter.ts`. The tests are in `test/rules
 
 - **Entering a wall.** `zoneEntrance` gives the squares where entering a zone counts. For a wall those are its own squares: the hot side of a Wall of Fire only burns whoever ends its turn there (p. 172).
 - **Falling.** Whoever a spell held up falls in the same action that ends the spell (Telekinesis, pp. 167 and 179), and so does whoever loses a Fly Speed. Before, it hung there until the next action.
-- **Willing creatures.** A spell with `willing` in its mechanics is refused on an enemy (Haste, p. 139). Nine spells have it. A new spell that says "a willing creature" needs it too.
+- **Willing creatures.** A spell with `willing` in its mechanics is refused on an enemy (Haste, p. 139). Fourteen spells have it, five of them from P22 (Resistance, Heroism, Protection from Energy, Warding Bond and Freedom of Movement). A new spell that says "a willing creature" needs it too.
 - **Levitate on oneself** costs a foot of movement for each foot up or down, and can't be done at Speed 0 (p. 144).
 - **Brought back from the dead.** `revive` takes away 1 Exhaustion level and ends Attunement (p. 180).
 - **Brutal Strike** is refused when anything gives the roll Disadvantage, also when Advantage would cancel it out (`hindered` from `attackMode`, pp. 8 and 29).
 - **Merge with Shadows** only outlasts the Bonus Action that began it (p. 88).
 - **Total Cover.** A feature with `emanates` (Intimidating Presence, pp. 30 and 177) and the redirect of a ranged attack (Deflect Attacks, p. 51) don't reach a creature behind Total Cover.
-- **Death Saving Throws.** `rollDeathSave` offers Disciplined Survivor's reroll, others' reactions such as Improve Fate, and Stroke of Luck. `deathSaveModifiers` adds the Proficiency Bonus of Disciplined Survivor (pp. 52, 63, 88 and 180). The action `death_save` can say which `dice` its `roll` came from.
+- **Death Saving Throws.** `rollDeathSave` counts Beacon of Hope's Advantage (P22), and offers Disciplined Survivor's reroll, others' reactions such as Improve Fate, and Stroke of Luck. `deathSaveModifiers` adds the Proficiency Bonus of Disciplined Survivor (pp. 52, 63, 88 and 180). The action `death_save` can say which `dice` its `roll` came from.
 - **Spell attacks.** Stroke of Luck, Peerless Aim, Overwhelming Strike and Studied Attacks are for any attack roll, so for a spell's too (pp. 48, 63, 88 and 177). `missed` in `castSpell` tells of each miss.
 - **Overcome Defenses** gets past Resistance with all the Bludgeoning, Piercing and Slashing damage its owner deals, not only a weapon's (p. 88). A fall is nobody's damage.
 - **Martial Arts.** `other_weapons` in the context names who holds a weapon that isn't a Monk weapon. Its Unarmed Strikes and Monk weapons go without the Martial Arts die and Dexterity (p. 50). Our `src/rules/hands.js` keeps track of it.
-- **Blink Steps** follows every Magic action, also a feature's or an item's (`magicBy`, pp. 88 and 185).
+- **Blink Steps** follows every Magic action, also a feature's, an item's or an ongoing spell's such as Dispel Evil and Good (`magicBy`, pp. 88 and 185).
 - **Fast Hands.** `use_item`, and `cast` from an item, can have `bonus_action` for whatever takes the Utilize action or the Magic action of a magic item (p. 64).
 
 The code is in `src/services/encounter.ts`, `src/services/play.ts`, `src/services/previews.ts`, `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/sheet.ts`, `src/models` and `content/srd-5.2.1/subclasses.yaml`. `schemas/` and the bundled content are regenerated, and the saved list of public names has `coverBetween`, `deathSaveModifiers` and `zoneEntrance`. The tests are in `test/rules/p20-p21-corrections.rules.js`, outside the engine.

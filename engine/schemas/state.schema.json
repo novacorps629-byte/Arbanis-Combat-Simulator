@@ -185,6 +185,20 @@
         "maximum": 9007199254740991
       }
     },
+    "uses_owed": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+      }
+    },
+    "prayed_for": {
+      "type": "boolean"
+    },
     "choices": {
       "default": {},
       "type": "object",

@@ -3,6 +3,7 @@
 import { distance } from '../core/grid.js';
 import { goalOf, likedRange, placesOf, placeWorth, usesOf, wayHarm } from './options.js';
 import { playFrom } from './ahead.js';
+import { holyAnswer } from './holy.js';
 import { martialAnswer } from './martial.js';
 import { wildAnswer } from './wild.js';
 import { dangerAt, failChance, hitChance, price, shareLost, wanted, worth, worthOn } from './score.js';
@@ -16,8 +17,10 @@ export function answerFor(scene, options, ahead = false) {
   if (!ways.length) return no;
   const { asked } = scene.view;
   if (ways.every(({ to }) => to)) return stepAside(scene, ways) ?? no;
-  const own = wildAnswer(scene, ways) ?? martialAnswer(scene, ways);
-  if (own !== undefined) return own ?? no;
+  for (const answer of [holyAnswer, wildAnswer, martialAnswer]) {
+    const own = answer(scene, ways);
+    if (own !== undefined) return own ?? no;
+  }
   const chosen = asked ? afterRoll(scene, asked, ways, no, ahead) : strikeBack(scene, ways);
   return chosen ?? no;
 }

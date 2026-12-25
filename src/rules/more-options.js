@@ -10,6 +10,7 @@ import { key, spaceSquares } from '../core/grid.js';
 import { effectOf, itemCasting } from './effects.js';
 import { around, context, engineCheck, isDead, memberOf, viewOf } from './fight.js';
 import { otherWeapons } from './hands.js';
+import { canShine, holyWays, offerLayOnHands, offerSacredWeapon } from './holy.js';
 import { inventoryOf, quickly } from './item-options.js';
 import { feetBetween, spaceOf } from './movement.js';
 import { offerCompanion } from './nature.js';
@@ -59,14 +60,17 @@ function forceDoes(state, me, spell, zone) {
 export const isHelpful = (mechanics) =>
   Boolean(mechanics) && !mechanics.save && !mechanics.attack &&
   Boolean(mechanics.heal || mechanics.lasts || mechanics.modifiers?.length || mechanics.removes || mechanics.weapon_bonus || mechanics.stabilizes || mechanics.grants || mechanics.revives || mechanics.forms
-    || mechanics.temp_hp || mechanics.cures || mechanics.rests || mechanics.restores_slot);
+    || mechanics.temp_hp || mechanics.lifts_curses || mechanics.cures || mechanics.rests || mechanics.restores_slot);
 
 /**
  * The ways to cast a spell on one target: the word of a Command, the weapon of Magic Weapon, the
- * condition Lesser Restoration ends. Most spells have just one, with nothing to choose.
- * @returns {{ name?: string, change: object }[]}
+ * condition Lesser Restoration ends. Most spells have just one, with nothing to choose. `choose` is
+ * what else there is.
+ * @returns {{ name?: string, change: object, choose?: object }[]}
  */
 export function castWays(state, mechanics, target) {
+  const holy = holyWays(state, mechanics, target);
+  if (holy) return holy;
   if (mechanics?.commands) return mechanics.commands.map((word) => ({ name: word, change: { word } }));
   if (mechanics?.forms) return Object.keys(mechanics.forms).map((word) => ({ name: word, change: { word } }));
   if (mechanics?.removes) {
@@ -139,6 +143,15 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
     }
     return;
   }
+  if (feature.hallows) {
+    offerSacredWeapon(state, me, entry, offer);
+    return;
+  }
+  if (feature.slot_restores) {
+    offer({ slot_restores: undefined }, { label: `${feature.name}` });
+    return;
+  }
+  if (offerLayOnHands(state, me, feature, entry, { offer, canAimAt })) return;
   if (feature.shares) {
     shareOut(state, me, feature, offer);
     return;
@@ -162,8 +175,11 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
       !covered(x) &&
       feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) <= (feature.range ?? Infinity) &&
       (!wanted.length || wanted.includes(engine.creatureTypeOf(context(state), x).toLowerCase())));
-    const targets = reached.map(({ id }) => id);
-    if (targets.length) offer({ targets }, targets.length > 1 ? { choose: { targets, count: targets.length } } : {});
+    // Abjure Foes is for so many of them, and only those in sight: the nearest first.
+    const gap = (x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id));
+    const all = (feature.sees ? reached.filter((x) => engine.canSee(state.encounter, context(state), me, x)).sort((a, b) => gap(a) - gap(b)) : reached).map(({ id }) => id);
+    const targets = all.slice(0, feature.most ?? all.length);
+    if (targets.length) offer({ targets }, all.length > 1 ? { choose: { targets: all, count: Math.min(all.length, feature.most ?? all.length) } } : {});
     return;
   }
   if (feature.target === 'self') {
@@ -216,6 +232,7 @@ export function attackChoices(state, me, { attack, granted }) {
     ...(granted && knows('open_hand_technique') && me.granted_attacks?.feature?.endsWith(':flurry-of-blows') ? { technique: ['addle', 'push', 'topple'] } : {}),
     ...(knows('tactical_master') && line.mastery ? { mastery: ['push', 'sap', 'slow'] } : {}),
     ...(knows('empowered_strikes') && attack === 'Unarmed Strike' ? { force_damage: [true, false] } : {}),
+    ...(canShine(state, me.id, attack) ? { radiant: [true, false] } : {}),
   };
   const usual = {
     ...(line.riders.some(({ id }) => id === 'frenzy') && unused('frenzy') ? { riders: [{ rider: 'frenzy' }] } : {}),

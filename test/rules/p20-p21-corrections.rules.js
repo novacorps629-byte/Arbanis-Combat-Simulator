@@ -86,7 +86,7 @@ test('Haste and other spells for a willing creature are refused on an enemy (p. 
   const haste = (target) => ({ action: { type: 'cast', id: 'mage9', spell: 'haste', slot_level: 3, targets: [target] } });
   assert.throws(() => applyOption(state, haste('zombie')), /willing/i);
   assert.equal(applyOption(state, haste('fighter')).state.encounter.marks.some(({ on, label }) => on === 'fighter' && label === 'Haste'), true);
-  for (const id of ['barkskin', 'darkvision', 'dragons-breath', 'guidance', 'haste', 'jump', 'mage-armor', 'protection-from-evil-and-good', 'spider-climb']) {
+  for (const id of ['barkskin', 'darkvision', 'dragons-breath', 'freedom-of-movement', 'guidance', 'haste', 'heroism', 'jump', 'mage-armor', 'protection-from-energy', 'protection-from-evil-and-good', 'resistance', 'spider-climb', 'warding-bond']) {
     assert.equal(content.catalog.spells[id].mechanics.willing, true, id);
   }
 });
@@ -358,6 +358,15 @@ test('Blink Steps follows a Magic action that is a feature, not a Bonus Action o
   const hurt = scene([`${fighter} C3`], ['ogre H3'], fighter, (copy) => { copy.characters[fighter].state.hp.current = 50; });
   const wind = listed(hurt).find(({ action }) => action.feature?.endsWith(':second-wind'));
   assert.notEqual(asks(applyOption(hurt, wind).state), 'blink');
+});
+
+test("Blink Steps follows a Magic action that uses an ongoing spell: Dispel Evil and Good's (pp. 88, 124)", () => {
+  const cleric = hero('cleric', 19, { wanted: ['boon-of-dimensional-travel', 'dispel-evil-and-good'], name: 'sending-cleric' });
+  const state = scene([`${cleric} C3`], ['zombie C4', 'ogre H3'], cleric);
+  const warded = take(state, 'spell:dispel-evil-and-good').state;
+  const sent = find(later(warded, cleric), 'spell:dispel-evil-and-good:dismissal:zombie');
+  const done = applyOption(later(warded, cleric), sent);
+  assert.equal(asks(done.state), 'blink');
 });
 
 test('Fast Hands: a magic item or a brew that takes an action, as a Bonus Action (p. 64)', () => {

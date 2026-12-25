@@ -9,6 +9,8 @@
 //     waited for: it regains 1 Hit Point after 1d4 hours (page 18)
 //   - a Wizard uses Arcane Recovery and a Druid Natural Recovery (page 46) in the first rest where
 //     all of it helps, for the highest slots
+//   - a healer who has Prayer of Healing casts it when it helps at least two (page 154): 2d8 Hit
+//     Points and a Short Rest of their own for up to five, once each until a Long Rest
 //   - during the rest everyone spends a Hit Die for as long as it wouldn't be partly wasted on average
 //   - after it, the healers cast Cure Wounds on anyone still below half their Hit Points. Not during
 //     it: casting a spell stops a rest (page 187)
@@ -19,6 +21,7 @@ import { createRng, rollDie } from '../core/rng.js';
 import { frozen } from './fight.js';
 
 const HEALING = 'cure-wounds';
+const PRAYER = 'prayer-of-healing';
 
 /**
  * How the characters of one side come out of a finished fight, by id. What lasted from the fight
@@ -164,7 +167,8 @@ export function shortRest(party, catalog, seed, { healers = [] } = {}) {
     return [...play.uses.map(({ key, spent }) => [`uses:${key}`, spent]), ...play.spell_slots.map(({ level, spent }) => [`spell_slot:${level}`, spent])];
   };
 
-  for (const id of alive()) {
+  /** What a Short Rest gives someone back. */
+  const restOf = (id) => {
     const { play, modifiers, rules } = sheet(id);
     // Periapt of Wound Closure: Hit Dice restore twice as much.
     const twice = rules.includes('wound_closure') ? 2 : 1;
@@ -192,7 +196,32 @@ export function shortRest(party, catalog, seed, { healers = [] } = {}) {
     for (const [resource, spent] of before) {
       if (after.get(resource) < spent) tell('resource', id, { resource, from: spent, to: after.get(resource) });
     }
+  };
+
+  const praying = () => healers.filter((id) => awake().includes(id)).map((id) => ({ id, known: sheet(id).spells.find((spell) => spell.id === PRAYER) })).find(({ known }) => known?.slot_levels.length);
+  // Those who aren't helped by it yet and wouldn't waste any of it on average, the worst off first.
+  const inNeed = () => awake().filter((id) => !all[id].state.prayed_for && hp(id).max - hp(id).current >= 9)
+    .sort((a, b) => hp(a).current / hp(a).max - hp(b).current / hp(b).max).slice(0, 5);
+  for (let by; inNeed().length > 1 && (by = praying()); ) {
+    const { mechanics: { heal, upcast }, name, level: lowest } = catalog.spells[PRAYER];
+    const level = Math.min(...by.known.slot_levels);
+    const targets = inNeed();
+    act(by.id, { type: 'spend_slot', level });
+    tell('action', by.id, { does: name, targets, level });
+    for (const who of targets) {
+      const from = hp(who).current;
+      const rolls = [heal.dice, ...Array(level - lowest).fill(upcast.heal)].map((dice) => rollDice(rng, dice));
+      const extra = sheet(by.id).rules.includes('disciple_of_life') ? 2 + level : 0;
+      const total = rolls.reduce((sum, roll) => sum + roll.total, extra);
+      tell('roll', by.id, { cause: name, dice: rolls.flatMap(({ groups }) => groups.flatMap((g) => g.rolls)), mods: extra ? [{ source: 'Disciple of Life', value: extra }] : [], total });
+      act(who, { type: 'heal', amount: total });
+      act(who, { type: 'prayed_for' });
+      healed(who, by.id, name, from);
+      // "gain the benefits of a Short Rest" in ten minutes, before the hour that everyone takes.
+      restOf(who);
+    }
   }
+  for (const id of alive()) restOf(id);
 
   for (const id of alive().sort((a, b) => hp(a).current / hp(a).max - hp(b).current / hp(b).max)) {
     for (let caster; hp(id).current < hp(id).max / 2 && (caster = healer()); ) cure(id, caster);

@@ -212,6 +212,7 @@ import {
   swallowedApart,
 } from "./monster-effects";
 import { highestSpells } from "./highest-spells";
+import { brewDose, type SaveSource, witchcraft } from "./witchcraft";
 import {
   applyAction,
   carriedItems,
@@ -395,6 +396,17 @@ export function encounterCombatant(
       ...(c.size ? { size: sizeOf(ctx, c) ?? null, space: spaceForSize(c.size) } : {}),
       ...(c.heads ? { attacks_per_action: Math.max(1, c.heads.alive) } : {}),
       ...(c.hastened ? { attacks_per_action: base.attacks_per_action + c.hastened } : {}),
+      // Hag-Ridden (P35): "it makes one fewer attack, to a minimum of one".
+      ...(hagRidden(ctx, c)
+        ? {
+            attacks_per_action: Math.max(
+              1,
+              (c.heads ? Math.max(1, c.heads.alive) : base.attacks_per_action) +
+                (c.hastened ?? 0) -
+                1,
+            ),
+          }
+        : {}),
       id: c.id,
       name: c.name,
       inspiration_die: c.inspiration?.die ?? null,
@@ -423,6 +435,9 @@ export function encounterCombatant(
   return withDodge(ctx, encounter, c, {
     ...base,
     ...ready,
+    ...(hagRidden(ctx, c)
+      ? { attacks_per_action: Math.max(1, base.attacks_per_action - 1) }
+      : {}),
     id: c.id,
     name: c.name,
     inspiration_die: c.inspiration?.die ?? null,
@@ -438,6 +453,12 @@ export function encounterCombatant(
       : {}),
   });
 }
+
+/** Under a curse that takes one of its attacks away (Hag-Ridden; P35). */
+const hagRidden = (ctx: EncounterContext, c: EncounterCombatant): boolean =>
+  (c.monster !== null ? c.conditions : characterRef(ctx, c).state.conditions).some(
+    (id) => lookup(ctx.catalog.conditions, id)?.fewer_attacks === true,
+  );
 
 /** A monster's Hit Point maximum: its stat block's, or its own, less what is drained of it. */
 export const maxOf = (ctx: EncounterContext, c: EncounterCombatant): number =>
@@ -717,6 +738,7 @@ const lastingSays = (
     | "action_or_bonus"
     | "no_bonus"
     | "move_or_action"
+    | "no_legendary"
     | "one_attack"
     | "spell_fails"
     | "aloft"
@@ -1287,16 +1309,18 @@ function run(
     },
     spellDc: (c, spell) => spellDc(c, spell),
     hasReaction: (c) => hasReaction(c),
-    strike: (by, t, { ability, dc, half, damage = [], against = [] }, label) => {
+    strike: (by, t, { ability, dc, half, damage = [], against: conditions = [] }, label) => {
       rng.note?.({ kind: "because", by: t.id, dice: [], why: label });
-      const rules = { ability, dc, on_success: half ? "half" : "none", conditions: [...against] };
+      const rules = { ability, dc, on_success: half ? "half" : "none", conditions: [...conditions] };
       const view = guardedFromSpell(by, t, encounterCombatant(e, t.id, ctx));
-      const hit = saveAgainst(rules as Parameters<typeof saveAgainst>[0], damage, [view], {
-        rng,
-        decide,
-        magic: true,
-        ...(by ? { dealer: encounterCombatant(e, by.id, ctx) } : {}),
-      }).targets[0];
+      const hit = against(by ? { by, what: "spell" } : null, () =>
+        saveAgainst(rules as Parameters<typeof saveAgainst>[0], damage, [view], {
+          rng,
+          decide,
+          magic: true,
+          ...(by ? { dealer: encounterCombatant(e, by.id, ctx) } : {}),
+        }),
+      ).targets[0];
       if (!hit) return undefined;
       spendLegendaryResistance(t, hit.save);
       notes.push(targetNote(`${label}: ${t.name}`, { ...hit, conditions: [] }));
@@ -1372,6 +1396,91 @@ function run(
     canLeave: (t, label) => leavesCage(t, null, label),
     copy: (c, t, label) => copyOf(c, t, label),
     offMap: (at) => at.x < 0 || at.y < 0 || (ctx.grid?.offMap?.(at, 1) ?? false),
+  });
+  /** What the saving throw being made is against, when it isn't what the action says (P35). */
+  let saving: SaveSource | null | undefined;
+  const against = <T>(source: SaveSource | null, run: () => T): T => {
+    const was = saving;
+    saving = source;
+    try {
+      return run();
+    } finally {
+      saving = was;
+    }
+  };
+  /** Something of `by`'s with a spell's name: the spell, or a witch's brew. */
+  const spellSource = (by: string | null, label: string): SaveSource | null => {
+    const c = e.combatants.find((x) => x.id === by);
+    return c ? { by: c, what: spellNamed(label)?.brew ? "brew" : "spell" } : null;
+  };
+  /** By default a save is against what the creature whose action it is does. */
+  const savingFrom = (): SaveSource | null => {
+    if (saving !== undefined) return saving;
+    const by = "id" in action ? e.combatants.find((x) => x.id === action.id) : undefined;
+    if (!by) return null;
+    switch (action.type) {
+      case "cast":
+      case "again":
+      case "lift":
+        return { by, what: "spell" };
+      case "use_item": {
+        const held = carrierOf(ctx, by).inventory.find((i) => i.id === action.item);
+        const item = lookup(ctx.catalog.magic_items, held?.item ?? action.item);
+        return { by, what: item?.throws || item?.brew ? "brew" : "effect" };
+      }
+      case "feature":
+      case "attack":
+      case "unarmed":
+      case "wield":
+      case "save_action":
+      case "strike":
+      case "legendary":
+      case "deed":
+        return { by, what: "effect" };
+      default:
+        return null;
+    }
+  };
+  /** What the witch's charms, curses and brews do (P35, our addition). */
+  const witch = witchcraft({
+    ...tools,
+    sheetOf: (c) => characterRestSheet(c),
+    allied: (a, b) => alliesOf(e, a, b),
+    hasReaction: (c) => hasReaction(c),
+    fatedBy: (c, t) => fatedBy(c, t),
+    inTurnOrder: () => inTurnOrder(),
+    pick: (d) => pick(d),
+    saving: () => savingFrom(),
+    against: (source, run) => against(source, run),
+    hurt: (by, t, instances, label) => {
+      const told = { label, name: t.name, dealt: dealtMsg(instances) };
+      notes.push(message("effect.turn_damage", told));
+      const was = damager;
+      damager = by;
+      applyTo(t, [{ type: "damage", instances: [...instances] }]);
+      damager = was;
+    },
+    places: (c, feet) => {
+      const from = c.position;
+      if (!from) return [];
+      const size = spaceOf(ctx, c);
+      const blocked = new Set(e.map.blocked.map(squareKey));
+      const reach = Math.floor(feet / 5);
+      const found: { at: GridPoint; far: number }[] = [];
+      for (let dy = -reach; dy <= reach; dy++) {
+        for (let dx = -reach; dx <= reach; dx++) {
+          const at = { x: from.x + dx, y: from.y + dy };
+          const to = { ...at, altitude: c.altitude };
+          if (at.x < 0 || at.y < 0 || blocked.has(squareKey(at))) continue;
+          if (ctx.grid?.offMap?.(at, size) || ctx.grid?.standBlocked(to, size)) continue;
+          if (spaceTaken(c, to) || !seesSpace(e, ctx, c, spaceAt(c, to))) continue;
+          found.push({ at, far: Math.max(Math.abs(dx), Math.abs(dy)) + Math.hypot(dx, dy) / 100 });
+        }
+      }
+      return found.sort((a, b) => a.far - b.far).map(({ at }) => at);
+    },
+    cursesOf: (t, by) => cursesOf(e, ctx, t.id, by.id),
+    settings,
   });
   /**
    * Forcecage (p. 134): "If the creature tries to use teleportation or interplanar travel to leave,
@@ -1779,6 +1888,7 @@ function run(
       used: () =>
         reacted.push({ by: x.id, key: f.key, name: f.name, amount: 0, sign: 1, before: true }),
     })),
+    ...witch.before(roll),
     ...foretellings(roll),
   ];
   /**
@@ -1797,14 +1907,23 @@ function run(
       const ref = characterRef(ctx, x);
       const left = ref.state.foretold;
       if (!left?.length || ref.state.dead) return [];
+      // A Seer's omens (P35): "As a reaction, she can replace an attack roll or saving throw made by
+      // a creature she can see". With Threads in Hand it takes no Reaction, and any D20 Test does.
+      const { rules } = computePlaySheet(ref.build, ref.state, ctx.catalog);
+      const omen = rules.includes("omens");
+      const free = !omen || rules.includes("threads_in_hand");
+      const asked = roll.kind === "attack" || roll.kind === "save";
+      if (!free && (!asked || e.round === 0 || !hasReaction(x))) return [];
       if (x.id !== roller.id) {
         if (outOfFight(ctx, x) || conditionsOf(ctx, x).has("unconscious")) return [];
         if (!canSee(e, ctx, x, roller)) return [];
       }
       const by = encounterCombatant(e, x.id, ctx);
+      const name = omen ? "Omen" : "Prescience";
       return [...new Set(left)].map((d20) => ({
         by,
-        name: `Prescience (${d20})`,
+        name: `${name} (${d20})`,
+        ...(free ? {} : { gone: () => !hasReaction(x) }),
         mode: null,
         sign: 0 as const,
         die: null,
@@ -1813,7 +1932,8 @@ function run(
         // Without anyone to ask: a high number for its own side, and a low one for the others.
         wise: x.id === roller.id || alliesOf(e, x.id, roller) ? d20 > 14 : d20 < 7,
         used: () => {
-          x.foretold_on = now;
+          if (free) x.foretold_on = now;
+          else x.used.reaction = true;
           play(x, { type: "use_foretold", d20 });
           notes.push(message("feature.foretold", { name: x.name, roller: roller.name, d20 }));
         },
@@ -2304,6 +2424,12 @@ function run(
   const decide: Decide = Object.assign(answer, {
     reactions: rollReactions,
     before: beforeReactions,
+    thwarts: witch.thwarts,
+    dooms: witch.dooms,
+    attacked: witch.attacked,
+    undoes: witch.undoes,
+    rescues: witch.rescues,
+    saved: witch.saved,
   });
   const play = (c: EncounterCombatant, a: PlayAction): void => {
     const ref = characterRef(ctx, c);
@@ -2396,11 +2522,62 @@ function run(
   const inWater = (c: EncounterCombatant): boolean =>
     !!c.position && !c.altitude && (ctx.grid?.water?.(c.position, spaceOf(ctx, c)) ?? false);
   /** Why it can't regain Hit Points: Chill Touch, a mummy's curse, or a Mucus Cloud's on dry land. */
-  const noHealingOf = (c: EncounterCombatant) =>
-    e.marks.find((m) => m.kind === "no_healing" && m.on === c.id && !(m.dries && inWater(c)));
+  const noHealingOf = (c: EncounterCombatant): { label: string } | undefined =>
+    e.marks.find((m) => m.kind === "no_healing" && m.on === c.id && !(m.dries && inWater(c))) ??
+    wasting(c);
+  /** The damage that would get through its defenses, for a witch's charms (P35). */
+  const toTake = (c: EncounterCombatant, a: Extract<PlayAction, { type: "damage" }>): number => {
+    const { defenses } = encounterCombatant(e, c.id, ctx);
+    const all = {
+      ...defenses,
+      resistances: [...(defenses.resistances ?? []), ...(a.resistances ?? [])],
+      immunities: [...(defenses.immunities ?? []), ...(a.immunities ?? [])],
+    };
+    const parts = a.instances ?? [{ amount: a.amount ?? 0, type: a.damage_type ?? null }];
+    return parts.reduce((sum, d) => sum + adjustDamage(d, all).amount, 0);
+  };
+  /** Wasting (P35): the creature "loses any Resistance to Necrotic damage". */
+  const unresisted = (
+    c: EncounterCombatant,
+    a: Extract<PlayAction, { type: "damage" }>,
+  ): Extract<PlayAction, { type: "damage" }> => {
+    if (!wasting(c)) return a;
+    if (!a.instances)
+      return a.damage_type === "necrotic"
+        ? {
+            type: "damage",
+            critical: a.critical,
+            instances: [{ amount: a.amount ?? 0, type: "necrotic", ignores_resistance: true }],
+          }
+        : a;
+    const instances = a.instances.map((d) =>
+      d.type === "necrotic" ? { ...d, ignores_resistance: true } : d,
+    );
+    return { ...a, instances };
+  };
+  const wasting = (c: EncounterCombatant) =>
+    e.effects.find(
+      (x) => x.target === c.id && lookup(ctx.catalog.conditions, x.condition)?.wastes,
+    );
   const applyTo = (c: EncounterCombatant, actions: readonly PlayAction[]): void => {
     if (actions.length) touches(c);
-    for (const given of actions) {
+    for (const original of actions) {
+      const source = zoneOwner ?? damager;
+      let given = original;
+      let consumed: (() => void) | null = null;
+      if (given.type === "damage" && e.round > 0 && !outOfFight(ctx, c)) {
+        // A witch's charms and curses (P35): Straw Double, Witch's Brand, Corn Dolly.
+        if (witch.strawDouble(c, toTake(c, given), source)) continue;
+        given = unresisted(c, given);
+        const more = toTake(c, given) > 0 ? witch.brand(c) : null;
+        if (more) {
+          const { amount = 0, damage_type: type } = given;
+          const parts = given.instances ?? [{ amount, type: type ?? null }];
+          const { amount: _, damage_type: __, ...rest } = given;
+          given = unresisted(c, { ...rest, instances: [...parts, more] });
+        }
+        consumed = witch.cornDolly(c, toTake(c, given), source);
+      }
       let a: PlayAction =
         given.type === "damage"
           ? sharedWithGuardian(c, withDefenses(c, softened(c, given)))
@@ -2534,6 +2711,7 @@ function run(
         notes.push(message("death_ward.saves", { name: c.name, label: warded.label }));
         warded.end();
       }
+      consumed?.();
       if (a.type === "heal" && encounterCombatant(e, c.id, ctx).hp !== before.hp) {
         const to = encounterCombatant(e, c.id, ctx).hp;
         rng.note?.({ kind: "healed", target: c.id, dice: [], from: before.hp, to });
@@ -2541,6 +2719,7 @@ function run(
       if (dealt > 0) {
         shareDamage(c, dealt);
         stirred(c);
+        witch.rekindling(c, before.hp, source);
       }
       // "This effect ends early on the creature if it takes any damage" (Turn Undead).
       if (dealt > 0) {
@@ -2588,12 +2767,14 @@ function run(
           c.extended_spell === spell || before.rules.includes("eldritch_mind")
             ? "advantage"
             : "normal";
-        const save = rollSavingThrow(encounterCombatant(e, c.id, ctx), "con", dc, {
-          rng,
-          decide,
-          mode,
-          why: "Concentration",
-        });
+        const save = against(null, () =>
+          rollSavingThrow(encounterCombatant(e, c.id, ctx), "con", dc, {
+            rng,
+            decide,
+            mode,
+            why: "Concentration",
+          }),
+        );
         spendLegendaryResistance(c, save);
         const outcome = saveText(save);
         if (save.success) {
@@ -2859,7 +3040,9 @@ function run(
       (d) => rule.stopped_by.includes(d.type as never) && adjustDamage(d, view.defenses).amount > 0,
     );
     if (stopped) return false;
-    const save = rollSavingThrow(view, "con", rule.dc + dealt, { rng, decide, why: trait.name });
+    const save = against(null, () =>
+      rollSavingThrow(view, "con", rule.dc + dealt, { rng, decide, why: trait.name }),
+    );
     spendLegendaryResistance(c, save);
     notes.push(
       message("trait.fortitude", {
@@ -2898,7 +3081,7 @@ function run(
     const question = message("decision.relentless_rage", { name: c.name, dc });
     if (!decide(decision("relentless_rage", view, question, true))) return null;
     if (use) play(c, { type: "use", key: use.key });
-    const save = rollSavingThrow(view, "con", dc, { rng, decide });
+    const save = against(null, () => rollSavingThrow(view, "con", dc, { rng, decide }));
     notes.push(
       message("relentless_rage.save", {
         name: c.name,
@@ -2939,17 +3122,21 @@ function run(
         modes.push(modeReason("advantage", why));
       }
       const { ability, dc } = effect.repeat_save;
-      const save = rollSavingThrow(
-        warded(effect.source, c, encounterCombatant(e, c.id, ctx)),
-        ability,
-        dc,
-        {
+      const curse = lookup(ctx.catalog.conditions, effect.condition)?.curse;
+      const source: SaveSource | null =
+        by && curse
+          ? { by, what: "curse" }
+          : by && !spellNamed(effect.label)
+            ? { by, what: "effect" }
+            : spellSource(effect.source, effect.label);
+      const save = against(source, () =>
+        rollSavingThrow(warded(effect.source, c, encounterCombatant(e, c.id, ctx)), ability, dc, {
           rng,
           decide,
           modes,
           why: effect.label,
           against: same.map((x) => x.condition),
-        },
+        }),
       );
       spendLegendaryResistance(c, save);
       const told = { name: c.name, label: effect.label, save: saveText(save) };
@@ -3003,18 +3190,14 @@ function run(
       if (mark.modifier?.flees && !outOfLine(c, mark.by)) continue;
       done.add(from);
       const { ability, dc } = mark.repeat_save;
-      const save = rollSavingThrow(
-        warded(mark.by, c, encounterCombatant(e, c.id, ctx)),
-        ability,
-        dc,
-        {
+      const { heightened } = mark.repeat_save;
+      const save = against(spellSource(mark.by, mark.label), () =>
+        rollSavingThrow(warded(mark.by, c, encounterCombatant(e, c.id, ctx)), ability, dc, {
           rng,
           decide,
           why: mark.label,
-          modes: mark.repeat_save.heightened
-            ? [modeReason("disadvantage", message("reason.heightened"))]
-            : [],
-        },
+          modes: heightened ? [modeReason("disadvantage", message("reason.heightened"))] : [],
+        }),
       );
       spendLegendaryResistance(c, save);
       const told = { name: c.name, label: mark.label, save: saveText(save) };
@@ -4234,12 +4417,14 @@ function run(
     });
     if (!who.length) return;
     const views = who.map((t) => guardedFromSpell(caster, t, encounterCombatant(e, t.id, ctx)));
-    const r = saveAgainst({ ...save, conditions: z.conditions }, z.damage, views, {
-      rng,
-      decide,
-      magic: true,
-      ...(caster ? { dealer: encounterCombatant(e, caster.id, ctx) } : {}),
-    });
+    const r = against(spellSource(z.by, z.label), () =>
+      saveAgainst({ ...save, conditions: z.conditions }, z.damage, views, {
+        rng,
+        decide,
+        magic: true,
+        ...(caster ? { dealer: encounterCombatant(e, caster.id, ctx) } : {}),
+      }),
+    );
     notes.push(
       message("zone.save", {
         label: z.label,
@@ -4737,11 +4922,13 @@ function run(
       applyTo(c, [{ type: "damage", instances }]);
       if (outOfFight(ctx, c)) continue;
       const { ability, dc } = m.repeat_save;
-      const save = rollSavingThrow(warded(m.by, c, encounterCombatant(e, c.id, ctx)), ability, dc, {
-        rng,
-        decide,
-        why: m.label,
-      });
+      const save = against(spellSource(m.by, m.label), () =>
+        rollSavingThrow(warded(m.by, c, encounterCombatant(e, c.id, ctx)), ability, dc, {
+          rng,
+          decide,
+          why: m.label,
+        }),
+      );
       spendLegendaryResistance(c, save);
       const saved = { name: c.name, label: m.label, save: saveText(save) };
       notes.push(message("effect.repeat_save", saved));
@@ -4756,18 +4943,16 @@ function run(
       }
       // Bestow Curse (p. 112): a Wisdom save "at the start of each of its turns or be forced to
       // take the Dodge action on that turn".
-      if (typeof m.forced_dodge !== "number" || conditionsOf(ctx, c).has("incapacitated")) continue;
+      const { forced_dodge: dodges } = m;
+      if (typeof dodges !== "number" || conditionsOf(ctx, c).has("incapacitated")) continue;
       const source = e.combatants.find((x) => x.id === by);
       const view = encounterCombatant(e, c.id, ctx);
-      const save = rollSavingThrow(
-        source ? guarded(source, c, view) : view,
-        "wis",
-        m.forced_dodge,
-        {
+      const save = against(spellSource(by, label), () =>
+        rollSavingThrow(source ? guarded(source, c, view) : view, "wis", dodges, {
           rng,
           decide,
           why: label,
-        },
+        }),
       );
       spendLegendaryResistance(c, save);
       notes.push(message("effect.repeat_save", { name: c.name, label, save: saveText(save) }));
@@ -7845,6 +8030,16 @@ function run(
     ];
     const zone = options.force?.zone ? null : (spell.mechanics?.zone ?? null);
     const force = options.force ?? null;
+    if (!options.again && !options.force?.zone) {
+      // War God's Blessing (P35): it lasts "until you cast that spell again".
+      for (const z of e.zones.filter((x) => x.blessed && x.by === c.id && x.label === spell.name))
+        endZone(z, message("why.cast_again"));
+      const old = e.marks.filter((x) => x.blessed && x.by === c.id && x.label === spell.name);
+      if (old.length) {
+        e.marks = e.marks.filter((x) => !old.includes(x));
+        modifiersEnd(old);
+      }
+    }
     const chooses = spell.mechanics?.save?.spares || spell.mechanics?.picks;
     if (options.unaffected?.length && !zone?.designate && !chooses) {
       fail(message("refusal.doesnt_let_caster_designate", { spell: spell.name }));
@@ -7861,8 +8056,12 @@ function run(
     const aimed = targetIds.map(find).filter((t) => !options.area || !kept(t));
     const hands = options.through ? deliverer(c, spell, options.through) : c;
     if (!options.area && !force) checkSpellRange(c, spell, aimed, hands);
-    const targets = options.area || force ? aimed : reflected(c, spell, aimed);
+    let targets = options.area || force ? aimed : reflected(c, spell, aimed);
     checkSpellNeeds(c, spell, targets, options);
+    // Broken Mirror (P35): "It affects the caster instead".
+    if (magic && !options.area && !force && !options.again && e.round > 0) {
+      if (witch.mirrored(c, spell, targets, reach)) targets = targets.map(() => c);
+    }
     // Positions: an enemy within 5 feet hinders ranged spell attacks; Prone targets within 5 ft.
     const near = enemiesNear(c)[0];
     const modes: ModeReason[] = near
@@ -8207,7 +8406,10 @@ function run(
     e.masteries = e.masteries.filter((x) => !used.masteries.includes(x));
     e.marks = e.marks.filter((x) => !used.marks.includes(x));
     c.extended = true;
-    if (brew === undefined || brew.spell) acted.add(c.id);
+    if (brew === undefined || brew.spell) {
+      acted.add(c.id);
+      if (!again) witch.cast(c);
+    }
     if (spell.mechanics?.attack && current()?.id === c.id) c.attacked = true;
     if (r.targets.some((hit) => hit.attack?.peerless_aim)) c.aimed = true;
     for (const hit of r.targets) {
@@ -9388,6 +9590,8 @@ function run(
     rests: number;
     uses: number;
     heard: boolean;
+    blessed: boolean;
+    withers: number;
   } => {
     const ref = c.character === null ? null : characterRef(ctx, c);
     const sheet = ref ? computePlaySheet(ref.build, ref.state, ctx.catalog) : null;
@@ -9404,6 +9608,9 @@ function run(
       const why = `${use.name}: Long Rests until it can be used again`;
       rng.note?.({ kind: "item", by: c.id, dice: rolled.rolls, total: rests, why });
     }
+    // Withering (P35): "until she has finished three long rests", or one (The Old Magic Remembers).
+    if (casts.withers) rests = sheet?.rules.includes("old_magic_remembers") ? 1 : 3;
+    const levels = sheet?.classes.find((x) => key.startsWith(`${x.class_id}:`))?.level ?? 0;
     const cost = usesFor(casts, spell, level ?? spell.level, settings.raised);
     if (casts.costs && cost !== null) {
       const left = use.max - (sheet?.play.uses.find((x) => x.key === key)?.spent ?? 0);
@@ -9424,6 +9631,8 @@ function run(
       rests,
       uses: cost ?? 1,
       heard: !!casts.heard && (settings.raised !== "first" || !costOf(casts, spell)?.later),
+      blessed: !!casts.blessed,
+      withers: casts.withers ? 2 * levels : 0,
     };
   };
   const characterRestSheet = (t: EncounterCombatant) => {
@@ -9472,7 +9681,9 @@ function run(
       .every(({ tally, label, source }) => {
         if (!tally) return true;
         const view = warded(source, t, encounterCombatant(e, t.id, ctx));
-        const save = rollSavingThrow(view, tally.ability, tally.dc, { rng, decide, why: label });
+        const save = against(spellSource(source, label), () =>
+          rollSavingThrow(view, tally.ability, tally.dc, { rng, decide, why: label }),
+        );
         spendLegendaryResistance(t, save);
         notes.push(message("effect.repeat_save", { name: t.name, label, save: saveText(save) }));
         return save.success;
@@ -11350,6 +11561,18 @@ function run(
       const zone = e.zones.find((x) => x.id === z.id);
       if (zone) endZone(zone, sweepWhy(z.reason));
     }
+    // War God's Blessing (P35): until its caster is Incapacitated or dies.
+    const unblessed = (by: string) => {
+      const c = e.combatants.find((x) => x.id === by);
+      return !c || outOfFight(ctx, c) || conditionsOf(ctx, c).has("incapacitated");
+    };
+    for (const z of e.zones.filter((x) => x.blessed && unblessed(x.by)))
+      endZone(z, message("why.ended"));
+    const lapsed = e.marks.filter((m) => m.blessed && unblessed(m.by));
+    if (lapsed.length) {
+      e.marks = e.marks.filter((m) => !lapsed.includes(m));
+      modifiersEnd(lapsed);
+    }
     // Warding Bond (p. 173): it ends "if you and the target become separated by more than 60 feet",
     // or if its caster drops to 0 Hit Points.
     const parted = e.marks.filter((m) => {
@@ -12949,11 +13172,14 @@ function run(
           : play(c, { type: "use_item", id: item.id, spend_only: true });
       const potion = lookup(ctx.catalog.magic_items, item.item);
       const gear = lookup(ctx.catalog.gear, item.item);
-      if (potion?.throws) {
+      // A witch's brew is as strong as the witch who made it (P35).
+      const brewed = potion?.brew ? brewDose(e, ctx, c, potion.brew) : null;
+      const throws = brewed?.throws ?? potion?.throws;
+      if (throws) {
         // A brew that is thrown: "as an action, range 30 ft".
         const spell =
-          lookup(ctx.catalog.spells, potion.throws.spell) ??
-          fail(message("refusal.unknown_spell", { spell: potion.throws.spell }));
+          lookup(ctx.catalog.spells, throws.spell) ??
+          fail(message("refusal.unknown_spell", { spell: throws.spell }));
         const point = action.area?.point;
         if (!point) fail(message("refusal.no_point_force", { spell: item.name }));
         needsFastHands(c, action.bonus_action);
@@ -12963,7 +13189,7 @@ function run(
         const targets = placed ? [] : spellArea(c, spell, { point });
         notes.push(message("item.used", { name: c.name, item: item.name, on: "none" }));
         spend();
-        const brew = potion.throws.dc;
+        const brew = throws.dc;
         result = castBy(c, spell, targets, {
           no_slot: true,
           area: true,
@@ -12974,7 +13200,20 @@ function run(
       }
       const d = checkedFeet(c, t);
       if (d !== null && d > 5) refuse(message("refusal.feet_away_touch", { target: t.name, d }));
-      const drinks = potion?.category === "potion" && potion.heal ? potion.heal : null;
+      const heal = brewed?.heal ?? potion?.heal;
+      const drinks = potion?.category === "potion" && heal ? heal : null;
+      const temporary =
+        brewed?.temp_hp !== undefined ? brewed.temp_hp + brewed.witch : potion?.temp_hp;
+      const rids = brewed?.removes.filter((x) => conditionsOf(ctx, t).has(x)) ?? [];
+      if (brewed?.removes.length && !brewed.all) {
+        // Restoring Draught: one of them, which has to be there.
+        const one = action.condition ?? rids[0];
+        if (!one || !rids.includes(one)) {
+          const name = lookup(ctx.catalog.conditions, one ?? "")?.name ?? brewed.removes.join(", ");
+          fail(message("refusal.isnt", { other: t.name, name }));
+        }
+        rids.splice(0, rids.length, one as string);
+      }
       if (gear?.stabilizes) {
         if (!dying(t)) fail(message("refusal.not_at_zero", { name: t.name }));
         // Fast Hands: "Take the Utilize action" as a Bonus Action (Thief, SRD p. 64; ours).
@@ -12988,7 +13227,7 @@ function run(
         // "As a Bonus Action, you can drink it or administer it to another creature within 5 feet
         // of yourself" (Potion of Healing, SRD p. 99).
         takeAction(c, item.name, true);
-      } else if (potion?.temp_hp) {
+      } else if (temporary || brewed) {
         // A support brew: "drunk, or given to an adjacent creature, as a bonus action".
         takeAction(c, item.name, true);
       } else fail(message("refusal.not_a_usable_item", { item: item.name }));
@@ -12998,8 +13237,16 @@ function run(
       if (gear?.stabilizes) {
         applyTo(t, [{ type: "stabilize" }]);
         notes.push(message("spell.stabilizes", { name: t.name }));
-      } else if (potion?.temp_hp) {
-        applyTo(t, [{ type: "set_temp_hp", amount: potion.temp_hp, replace: false }]);
+      } else if (temporary) {
+        applyTo(t, [{ type: "set_temp_hp", amount: temporary, replace: false }]);
+      } else if (brewed && !drinks) {
+        for (const condition of rids) cure(t, condition, message("why.restored", { spell: item.name }));
+        const kind = (held as { variant?: string }).variant ?? "";
+        const list = brewed.modifiers.map((m) => ({
+          modifier: m.resists?.includes("$variant") ? { ...m, resists: [kind] } : m,
+          ends: { at: "start" as const, of: t.id, count: brewed.rounds, skip_current: false },
+        }));
+        addModifiers(t, c.id, item.name, list, false);
       } else {
         const rolled = drinks ? roll(drinks, rng) : null;
         const amount = rolled?.total ?? gear?.restores ?? 0;
@@ -14211,6 +14458,8 @@ function run(
         refuse(message("refusal.takes_legendary_actions_after", { name: c.name }));
       }
       canAct(c);
+      if (lastingSays(e, c.id, "no_legendary"))
+        refuse(message("refusal.no_legendary_actions_now", { name: c.name }));
       const def = monsterDef(ctx, c);
       const perRound = def.legendary_uses
         ? c.in_lair && def.legendary_uses.in_lair !== null
@@ -14242,6 +14491,8 @@ function run(
           left: perRound - c.legendary_used,
         }),
       );
+      // Coffin Nail (P35): "that action has no effect".
+      if (witch.coffinNail(c)) break;
       const needTarget = () =>
         find(action.target ?? fail(message("refusal.needs_target", { attack: line.name })));
       const attackable = (name: string) => user.attacks.some((a) => a.name === name);
@@ -14449,7 +14700,10 @@ function run(
         // A redirect: "within 5 feet of yourself if the attack was a melee attack or … within 60
         // feet of yourself … if the attack was a ranged attack".
         const range = deflected ? (deflected.melee ? 5 : 60) : f.area ? null : f.range;
-        const d = range === null ? null : checkedFeet(c, x);
+        const own = range === null ? null : checkedFeet(c, x);
+        // One Shadow (P35): "she can measure a curse's range from the familiar".
+        const shadow = f.save?.curse && own !== null ? witch.shadowOf(c) : null;
+        const d = shadow && own !== null ? Math.min(own, feetApart(ctx, shadow, x) ?? own) : own;
         if (range !== null && d !== null && d > range) {
           refuse(
             message("refusal.feet_away_out_range_3", {
@@ -14476,7 +14730,9 @@ function run(
       if (f.marks_fate || f.save?.curse || f.needs_sight) {
         if (!f.needs_sight && alliesOf(e, c.id, t))
           fail(message("refusal.not_an_enemy", { feature: f.name }));
-        if (!canSee(e, ctx, c, t)) {
+        // One Shadow (P35): "either of them can be the one who sees the target".
+        const shadow = f.save?.curse ? witch.shadowOf(c) : null;
+        if (!canSee(e, ctx, c, t) && !(shadow && canSee(e, ctx, shadow, t))) {
           const told = { name: c.name, target: t.name, what: f.name };
           refuse(message("refusal.cant_see_target", told));
         }
@@ -14541,6 +14797,12 @@ function run(
       if (f.once_per_turn && c.features_used.includes(f.key)) {
         refuse(message("refusal.already_used_turn_2", { name: c.name, feature: f.name }));
       }
+      if (f.per_turn) {
+        // Twice-Marked Fate (P35): "twice each round, on two different enemies".
+        const times = c.features_used.filter((x) => x.startsWith(`${f.key} `));
+        if (times.length >= f.per_turn || times.includes(`${f.key} ${t.id}`))
+          refuse(message("refusal.already_used_turn_2", { name: c.name, feature: f.name }));
+      }
       if (f.after_hit && !c.hits.includes(t.id))
         fail(message("refusal.hasnt_hit_turn", { name: c.name, target: t.name }));
       const pactHit = (c.pact_hits ?? []).findLast((x) => x.on === t.id);
@@ -14598,6 +14860,12 @@ function run(
         addModifiers(c, c.id, f.name, [{ modifier, ends }], false);
       }
       if (f.once_per_turn) c.features_used.push(f.key);
+      if (f.per_turn) c.features_used.push(`${f.key} ${t.id}`);
+      if (f.charm === "iron_nail") witch.ironNail(c, t, f.name);
+      if (f.recalls) {
+        const why = witch.recall(c);
+        if (why) fail(why);
+      }
       martialFeature(c, t, f, action.area?.point, action.level);
       if (f.binds_blade) {
         // Pact of the Blade (Warlock invocation, SRD p. 74; P26): conjure a Simple or Martial
@@ -14872,6 +15140,8 @@ function run(
             : null;
         const ends: EffectEnd = fs.until_its_turn
           ? { at: "start", of: t.id, count: 1, skip_current: false }
+          : fs.until_its_turn_ends
+            ? { at: "end", of: t.id, count: 1, skip_current: current()?.id === t.id }
           : fs.rounds
             ? { at: "start", of: c.id, count: fs.rounds, skip_current: false }
             : { at: "start", of: c.id, count: 1, skip_current: false };
@@ -14892,11 +15162,9 @@ function run(
             ? coverFor(c, x, undefined, { area: true, relevant: fs.ability === "dex" })
             : undefined;
           const view = guarded(c, x, withCover(encounterCombatant(e, x.id, ctx), cover));
-          const save = rollSavingThrow(view, fs.ability, fs.dc, {
-            rng,
-            decide,
-            against: fs.conditions,
-          });
+          const save = against({ by: c, what: fs.curse ? "curse" : "effect" }, () =>
+            rollSavingThrow(view, fs.ability, fs.dc, { rng, decide, against: fs.conditions }),
+          );
           result = save;
           extendRage(c, x); // "Force an enemy to make a saving throw"
           const conditions = fs.conditions.filter((y) => !view.condition_immunities.includes(y));
@@ -14939,7 +15207,7 @@ function run(
               ends: { ...ends },
               ends_on: [...fs.ends_on],
               ...(fs.dazes ? { dazes: true } : {}),
-              ...(fs.curse
+              ...(fs.curse && fs.rounds
                 ? { repeat_save: { ability: fs.ability, dc: fs.dc, too_soon: true } }
                 : fs.repeats
                   ? { repeat_save: { ability: fs.ability, dc: fs.dc } }
@@ -14947,10 +15215,13 @@ function run(
             });
           }
           if (save.success && fs.curse) {
-            if (f.uses) play(c, { type: "restore_use", key: f.uses, amount: f.cost });
+            // "If the creature succeeds by using Legendary Resistance, the Curse Point is spent" (P35).
+            const spent = save.legendary_resistance;
+            if (f.uses && !spent) play(c, { type: "restore_use", key: f.uses, amount: f.cost });
             const what = { kind: "curse_resisted" as const, label: f.name, by: c.id, on: x.id };
             e.marks.push({ ...what, ends: null, damage: null });
-            notes.push(message("curse.resisted", { name: x.name, label: f.name }));
+            const told = { name: x.name, label: f.name };
+            notes.push(message(spent ? "curse.resisted_legendary" : "curse.resisted", told));
           }
           if (save.success) {
             const until = { at: "start" as const, of: c.id, count: 1, skip_current: false };
@@ -15135,7 +15406,8 @@ function run(
           fail(message("refusal.needs_concentration", { name: c.name, spell: spell.name }));
       }
       const lasts =
-        longer ?? (action.unbound ? { duration: "1 minute", concentration: false } : null);
+        longer ??
+        (action.unbound || free?.blessed ? { duration: "1 minute", concentration: false } : null);
       const cast: SpellDef = lasts
         ? { ...plainCast, duration: lasts.duration, concentration: lasts.concentration }
         : plainCast;
@@ -15334,6 +15606,10 @@ function run(
         const { key, rests } = free;
         if (!free.at_will)
           play(c, { type: "use", key, amount: free.uses, ...(rests ? { long_rests: rests } : {}) });
+        if (free.withers) {
+          play(c, { type: "wither", amount: free.withers });
+          notes.push(message("feature.withers", { name: c.name, amount: free.withers }));
+        }
       }
       let aimed = struckAt;
       if (!(released && releasing?.held) && !through) {
@@ -15383,6 +15659,7 @@ function run(
         stopHolding(c, spell.id);
         sweep();
       }
+      const had = new Set<unknown>([...e.marks, ...e.zones]);
       result = castBy(c, given, aimed, {
         toward: action.area?.toward,
         through: action.through,
@@ -15431,6 +15708,9 @@ function run(
             }
           : {}),
       });
+      if (free?.blessed)
+        for (const x of [...e.marks, ...e.zones])
+          if (!had.has(x) && x.by === c.id && x.label === spell.name) x.blessed = true;
       if (wish && slotted) play(c, { type: "spend_slot", level: 9 });
       if (through) {
         payPower(c, through.instance.id, through.power.id, charges);
@@ -15608,6 +15888,8 @@ function run(
             : message("reaction.roll", { name: x.name, feature: r.name, amount: r.sign * r.amount }),
     );
   }
+  // The witch's charms that answer what happened (P35).
+  witch.settle();
   // Invisibility: "The spell ends early immediately after the target makes an attack roll, deals
   // damage, or casts a spell."
   for (const x of [...e.effects]) {

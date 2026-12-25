@@ -591,6 +591,8 @@ export const CUNNING_STRIKE_DICE: Readonly<Record<CunningStrike, number>> = {
 const half = z.number().multipleOf(0.5);
 
 export const SpellMarkSchema = z.object({
+  /** Kept going by War God's Blessing, until its caster is Incapacitated or casts it again (P35). */
+  blessed: z.boolean().optional(),
   // `quarry`: `by`'s attack hits on `on` deal `damage` more, while `by` concentrates on `label`
   // (Hunter's Mark, Hex).
   /**
@@ -703,6 +705,8 @@ export type SpellMark = z.infer<typeof SpellMarkSchema>;
  * positions, `zone_save` makes the creatures the caller names save.
  */
 export const ZoneSchema = z.object({
+  /** As for a mark (War God's Blessing; P35). */
+  blessed: z.boolean().optional(),
   id: z.string(),
   /** The spell's id and name. */
   spell: z.string(),
@@ -1145,6 +1149,13 @@ export const EncounterSettingsSchema = z
      * out, or only the `first` feature's.
      */
     raised: z.enum(["all", "first"]).optional(),
+    /**
+     * P35: whether a charm for someone hurt "while below" a number of Hit Points looks at those it
+     * had `before` the damage, as when left out, or `after` it.
+     */
+    charms_hurt: z.enum(["before", "after"]).optional(),
+    /** P35: a Corn Dolly works until the start of its witch's next turn, or for one damage only. */
+    corn_dolly: z.enum(["turn", "damage"]).optional(),
   })
   .meta({ id: "EncounterSettings" });
 export type EncounterSettings = z.infer<typeof EncounterSettingsSchema>;
@@ -1876,6 +1887,8 @@ export const EncounterActionSchema = z
       /** As a Bonus Action, with Fast Hands (our addition). */
       bonus_action: z.boolean().optional(),
       target: z.string().optional(),
+      /** The condition it ends, when it can end one of several (Restoring Draught; P35). */
+      condition: z.string().optional(),
       /** Where a thrown item bursts. */
       area: z.object({ point: z.object({ x: half, y: half }).optional() }).optional(),
     }),

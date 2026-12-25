@@ -46,6 +46,7 @@ import {
   type DerivedSheet,
   type FeatureActionLine,
   type PlayContext,
+  poolOf,
   type SpellLine,
 } from "../rules/sheet";
 import { BuildError, setChoice } from "./builder";
@@ -451,7 +452,7 @@ function makePlaySheet(
       key: u.key,
       name: u.name,
       max: u.max,
-      spent: state.uses_spent[u.key] ?? 0,
+      spent: state.uses_spent[poolOf(u) ?? u.key] ?? 0,
       recharge: u.recharge,
     })),
     inventory,
@@ -1322,7 +1323,8 @@ export function applyAction(
       const amount = action.amount ?? 1;
       if (use.spent + amount > use.max)
         fail(message("refusal.uses_left_count", { name: use.name, left: use.max - use.spent }));
-      s.uses_spent[use.key] = use.spent + amount;
+      const line = sheet.limited_uses.find((u) => u.key === use.key);
+      s.uses_spent[(line && poolOf(line)) ?? use.key] = use.spent + amount;
       if (action.long_rests) s.uses_owed = { ...s.uses_owed, [use.key]: action.long_rests };
       break;
     }

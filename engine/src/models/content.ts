@@ -927,15 +927,7 @@ export const FeatureActionSchema = z.strictObject({
    * (Magic Initiate; our addition).
    */
   cast: z
-    .strictObject({
-      spell: z.string(),
-      summon: SummonOverridesSchema.optional(),
-      /**
-       * Without Concentration, for 1 minute, until its caster casts it again, is Incapacitated or
-       * dies (War God's Blessing; P35, our addition).
-       */
-      blessed: z.boolean().optional(),
-    })
+    .strictObject({ spell: z.string(), summon: SummonOverridesSchema.optional() })
     .nullable()
     .default(null),
   /**
@@ -1073,6 +1065,13 @@ export const ResourceSchema = z.strictObject({
        * Rests (one with `old_magic_remembers`), and only then its use comes back (Withering).
        */
       withers: z.boolean().optional(),
+      /**
+       * P35: without Concentration, for 1 minute, until its caster casts that spell again, is
+       * Incapacitated or dies (War God's Blessing).
+       */
+      blessed: z.boolean().optional(),
+      /** P35: it spends a use of this other resource of the class (Channel Divinity), not its own. */
+      spends: z.string().optional(),
     })
     .optional(),
   /** For `long` resources that regain only this many uses on a Long Rest (our addition). */

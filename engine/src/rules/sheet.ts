@@ -280,7 +280,6 @@ export interface FeatureActionLine {
   readonly cast: {
     readonly spell: string;
     readonly summon: SummonOverrides | null;
-    readonly blessed?: true;
   } | null;
   /** Creatures it brings itself, and the values their stat blocks are made with. */
   readonly summon: { readonly spec: SummonSpec; readonly vars: SummonVars } | null;
@@ -1304,7 +1303,6 @@ export function computeSheet(
                 ? {
                     spell: casts,
                     summon: a.cast.summon ?? null,
-                    ...(a.cast.blessed ? { blessed: true as const } : {}),
                   }
                 : null,
             modifies_roll: a.modifies_roll && {
@@ -1728,7 +1726,16 @@ function limitedUses(
       }
     }
   }
-  return [...byKey.values()].map((v) => v.line);
+  return [...byKey.values()].map(({ line }) => {
+    // War God's Blessing has no uses of its own, but those of Channel Divinity (P35).
+    const pool = poolOf(line);
+    return pool ? { ...line, max: byKey.get(pool)?.line.max ?? 0 } : line;
+  });
+}
+
+/** The key of the resource whose uses this one spends instead of its own (P35). */
+export function poolOf({ key, casts }: Pick<UsesLine, "key" | "casts">): string | null {
+  return casts?.spends ? `${key.split(":")[0]}:${casts.spends}` : null;
 }
 
 function spellcastingSummary(

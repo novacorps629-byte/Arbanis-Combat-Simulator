@@ -56,6 +56,9 @@
         "item_power": {
           "type": "boolean"
         },
+        "brew": {
+          "type": "boolean"
+        },
         "mechanics": {
           "default": null,
           "anyOf": [
@@ -136,6 +139,9 @@
             "type": "boolean"
           },
           "item_power": {
+            "type": "boolean"
+          },
+          "brew": {
             "type": "boolean"
           },
           "mechanics": {
@@ -839,6 +845,9 @@
                 "type": "boolean"
               },
               "one_attack": {
+                "type": "boolean"
+              },
+              "no_legendary": {
                 "type": "boolean"
               },
               "spell_fails": {
@@ -1679,6 +1688,9 @@
                   "type": "boolean"
                 },
                 "one_attack": {
+                  "type": "boolean"
+                },
+                "no_legendary": {
                   "type": "boolean"
                 },
                 "spell_fails": {
@@ -3844,6 +3856,9 @@
                           "type": "boolean"
                         },
                         "one_attack": {
+                          "type": "boolean"
+                        },
+                        "no_legendary": {
                           "type": "boolean"
                         },
                         "spell_fails": {

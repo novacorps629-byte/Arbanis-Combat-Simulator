@@ -1277,6 +1277,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -2049,6 +2052,9 @@
                                     "type": "boolean"
                                   },
                                   "one_attack": {
+                                    "type": "boolean"
+                                  },
+                                  "no_legendary": {
                                     "type": "boolean"
                                   },
                                   "spell_fails": {
@@ -3685,6 +3691,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -4457,6 +4466,9 @@
                                     "type": "boolean"
                                   },
                                   "one_attack": {
+                                    "type": "boolean"
+                                  },
+                                  "no_legendary": {
                                     "type": "boolean"
                                   },
                                   "spell_fails": {
@@ -5849,6 +5861,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -6621,6 +6636,9 @@
                                     "type": "boolean"
                                   },
                                   "one_attack": {
+                                    "type": "boolean"
+                                  },
+                                  "no_legendary": {
                                     "type": "boolean"
                                   },
                                   "spell_fails": {
@@ -7870,6 +7888,9 @@
                               "type": "boolean"
                             },
                             "one_attack": {
+                              "type": "boolean"
+                            },
+                            "no_legendary": {
                               "type": "boolean"
                             },
                             "spell_fails": {
@@ -9137,6 +9158,9 @@
                                 "one_attack": {
                                   "type": "boolean"
                                 },
+                                "no_legendary": {
+                                  "type": "boolean"
+                                },
                                 "spell_fails": {
                                   "type": "integer",
                                   "minimum": 1,
@@ -9909,6 +9933,9 @@
                                   "type": "boolean"
                                 },
                                 "one_attack": {
+                                  "type": "boolean"
+                                },
+                                "no_legendary": {
                                   "type": "boolean"
                                 },
                                 "spell_fails": {
@@ -11762,6 +11789,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -12534,6 +12564,9 @@
                                     "type": "boolean"
                                   },
                                   "one_attack": {
+                                    "type": "boolean"
+                                  },
+                                  "no_legendary": {
                                     "type": "boolean"
                                   },
                                   "spell_fails": {
@@ -14814,6 +14847,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -15586,6 +15622,9 @@
                                     "type": "boolean"
                                   },
                                   "one_attack": {
+                                    "type": "boolean"
+                                  },
+                                  "no_legendary": {
                                     "type": "boolean"
                                   },
                                   "spell_fails": {
@@ -17222,6 +17261,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -17994,6 +18036,9 @@
                                     "type": "boolean"
                                   },
                                   "one_attack": {
+                                    "type": "boolean"
+                                  },
+                                  "no_legendary": {
                                     "type": "boolean"
                                   },
                                   "spell_fails": {
@@ -19386,6 +19431,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -20158,6 +20206,9 @@
                                     "type": "boolean"
                                   },
                                   "one_attack": {
+                                    "type": "boolean"
+                                  },
+                                  "no_legendary": {
                                     "type": "boolean"
                                   },
                                   "spell_fails": {
@@ -21407,6 +21458,9 @@
                               "type": "boolean"
                             },
                             "one_attack": {
+                              "type": "boolean"
+                            },
+                            "no_legendary": {
                               "type": "boolean"
                             },
                             "spell_fails": {
@@ -22674,6 +22728,9 @@
                                 "one_attack": {
                                   "type": "boolean"
                                 },
+                                "no_legendary": {
+                                  "type": "boolean"
+                                },
                                 "spell_fails": {
                                   "type": "integer",
                                   "minimum": 1,
@@ -23446,6 +23503,9 @@
                                   "type": "boolean"
                                 },
                                 "one_attack": {
+                                  "type": "boolean"
+                                },
+                                "no_legendary": {
                                   "type": "boolean"
                                 },
                                 "spell_fails": {
@@ -25299,6 +25359,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -26071,6 +26134,9 @@
                                     "type": "boolean"
                                   },
                                   "one_attack": {
+                                    "type": "boolean"
+                                  },
+                                  "no_legendary": {
                                     "type": "boolean"
                                   },
                                   "spell_fails": {
@@ -28351,6 +28417,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -29123,6 +29192,9 @@
                                     "type": "boolean"
                                   },
                                   "one_attack": {
+                                    "type": "boolean"
+                                  },
+                                  "no_legendary": {
                                     "type": "boolean"
                                   },
                                   "spell_fails": {
@@ -30759,6 +30831,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -31531,6 +31606,9 @@
                                     "type": "boolean"
                                   },
                                   "one_attack": {
+                                    "type": "boolean"
+                                  },
+                                  "no_legendary": {
                                     "type": "boolean"
                                   },
                                   "spell_fails": {
@@ -32923,6 +33001,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -33695,6 +33776,9 @@
                                     "type": "boolean"
                                   },
                                   "one_attack": {
+                                    "type": "boolean"
+                                  },
+                                  "no_legendary": {
                                     "type": "boolean"
                                   },
                                   "spell_fails": {
@@ -34944,6 +35028,9 @@
                               "type": "boolean"
                             },
                             "one_attack": {
+                              "type": "boolean"
+                            },
+                            "no_legendary": {
                               "type": "boolean"
                             },
                             "spell_fails": {
@@ -36211,6 +36298,9 @@
                                 "one_attack": {
                                   "type": "boolean"
                                 },
+                                "no_legendary": {
+                                  "type": "boolean"
+                                },
                                 "spell_fails": {
                                   "type": "integer",
                                   "minimum": 1,
@@ -36983,6 +37073,9 @@
                                   "type": "boolean"
                                 },
                                 "one_attack": {
+                                  "type": "boolean"
+                                },
+                                "no_legendary": {
                                   "type": "boolean"
                                 },
                                 "spell_fails": {
@@ -38836,6 +38929,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -39608,6 +39704,9 @@
                                     "type": "boolean"
                                   },
                                   "one_attack": {
+                                    "type": "boolean"
+                                  },
+                                  "no_legendary": {
                                     "type": "boolean"
                                   },
                                   "spell_fails": {
@@ -41888,6 +41987,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -42660,6 +42762,9 @@
                                     "type": "boolean"
                                   },
                                   "one_attack": {
+                                    "type": "boolean"
+                                  },
+                                  "no_legendary": {
                                     "type": "boolean"
                                   },
                                   "spell_fails": {
@@ -44296,6 +44401,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -45068,6 +45176,9 @@
                                     "type": "boolean"
                                   },
                                   "one_attack": {
+                                    "type": "boolean"
+                                  },
+                                  "no_legendary": {
                                     "type": "boolean"
                                   },
                                   "spell_fails": {
@@ -46460,6 +46571,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -47232,6 +47346,9 @@
                                     "type": "boolean"
                                   },
                                   "one_attack": {
+                                    "type": "boolean"
+                                  },
+                                  "no_legendary": {
                                     "type": "boolean"
                                   },
                                   "spell_fails": {
@@ -48481,6 +48598,9 @@
                               "type": "boolean"
                             },
                             "one_attack": {
+                              "type": "boolean"
+                            },
+                            "no_legendary": {
                               "type": "boolean"
                             },
                             "spell_fails": {
@@ -49748,6 +49868,9 @@
                                 "one_attack": {
                                   "type": "boolean"
                                 },
+                                "no_legendary": {
+                                  "type": "boolean"
+                                },
                                 "spell_fails": {
                                   "type": "integer",
                                   "minimum": 1,
@@ -50520,6 +50643,9 @@
                                   "type": "boolean"
                                 },
                                 "one_attack": {
+                                  "type": "boolean"
+                                },
+                                "no_legendary": {
                                   "type": "boolean"
                                 },
                                 "spell_fails": {
@@ -52373,6 +52499,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -53145,6 +53274,9 @@
                                     "type": "boolean"
                                   },
                                   "one_attack": {
+                                    "type": "boolean"
+                                  },
+                                  "no_legendary": {
                                     "type": "boolean"
                                   },
                                   "spell_fails": {
@@ -55499,6 +55631,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -56271,6 +56406,9 @@
                                     "type": "boolean"
                                   },
                                   "one_attack": {
+                                    "type": "boolean"
+                                  },
+                                  "no_legendary": {
                                     "type": "boolean"
                                   },
                                   "spell_fails": {
@@ -57907,6 +58045,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -58679,6 +58820,9 @@
                                     "type": "boolean"
                                   },
                                   "one_attack": {
+                                    "type": "boolean"
+                                  },
+                                  "no_legendary": {
                                     "type": "boolean"
                                   },
                                   "spell_fails": {
@@ -60071,6 +60215,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -60843,6 +60990,9 @@
                                     "type": "boolean"
                                   },
                                   "one_attack": {
+                                    "type": "boolean"
+                                  },
+                                  "no_legendary": {
                                     "type": "boolean"
                                   },
                                   "spell_fails": {
@@ -62092,6 +62242,9 @@
                               "type": "boolean"
                             },
                             "one_attack": {
+                              "type": "boolean"
+                            },
+                            "no_legendary": {
                               "type": "boolean"
                             },
                             "spell_fails": {
@@ -63359,6 +63512,9 @@
                                 "one_attack": {
                                   "type": "boolean"
                                 },
+                                "no_legendary": {
+                                  "type": "boolean"
+                                },
                                 "spell_fails": {
                                   "type": "integer",
                                   "minimum": 1,
@@ -64131,6 +64287,9 @@
                                   "type": "boolean"
                                 },
                                 "one_attack": {
+                                  "type": "boolean"
+                                },
+                                "no_legendary": {
                                   "type": "boolean"
                                 },
                                 "spell_fails": {
@@ -65984,6 +66143,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -66756,6 +66918,9 @@
                                     "type": "boolean"
                                   },
                                   "one_attack": {
+                                    "type": "boolean"
+                                  },
+                                  "no_legendary": {
                                     "type": "boolean"
                                   },
                                   "spell_fails": {
@@ -69353,6 +69518,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -70125,6 +70293,9 @@
                                       "type": "boolean"
                                     },
                                     "one_attack": {
+                                      "type": "boolean"
+                                    },
+                                    "no_legendary": {
                                       "type": "boolean"
                                     },
                                     "spell_fails": {
@@ -71761,6 +71932,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -72533,6 +72707,9 @@
                                       "type": "boolean"
                                     },
                                     "one_attack": {
+                                      "type": "boolean"
+                                    },
+                                    "no_legendary": {
                                       "type": "boolean"
                                     },
                                     "spell_fails": {
@@ -73925,6 +74102,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -74697,6 +74877,9 @@
                                       "type": "boolean"
                                     },
                                     "one_attack": {
+                                      "type": "boolean"
+                                    },
+                                    "no_legendary": {
                                       "type": "boolean"
                                     },
                                     "spell_fails": {
@@ -75946,6 +76129,9 @@
                                 "type": "boolean"
                               },
                               "one_attack": {
+                                "type": "boolean"
+                              },
+                              "no_legendary": {
                                 "type": "boolean"
                               },
                               "spell_fails": {
@@ -77213,6 +77399,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -77985,6 +78174,9 @@
                                     "type": "boolean"
                                   },
                                   "one_attack": {
+                                    "type": "boolean"
+                                  },
+                                  "no_legendary": {
                                     "type": "boolean"
                                   },
                                   "spell_fails": {
@@ -79838,6 +80030,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -80610,6 +80805,9 @@
                                       "type": "boolean"
                                     },
                                     "one_attack": {
+                                      "type": "boolean"
+                                    },
+                                    "no_legendary": {
                                       "type": "boolean"
                                     },
                                     "spell_fails": {
@@ -82890,6 +83088,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -83662,6 +83863,9 @@
                                       "type": "boolean"
                                     },
                                     "one_attack": {
+                                      "type": "boolean"
+                                    },
+                                    "no_legendary": {
                                       "type": "boolean"
                                     },
                                     "spell_fails": {
@@ -85298,6 +85502,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -86070,6 +86277,9 @@
                                       "type": "boolean"
                                     },
                                     "one_attack": {
+                                      "type": "boolean"
+                                    },
+                                    "no_legendary": {
                                       "type": "boolean"
                                     },
                                     "spell_fails": {
@@ -87462,6 +87672,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -88234,6 +88447,9 @@
                                       "type": "boolean"
                                     },
                                     "one_attack": {
+                                      "type": "boolean"
+                                    },
+                                    "no_legendary": {
                                       "type": "boolean"
                                     },
                                     "spell_fails": {
@@ -89483,6 +89699,9 @@
                                 "type": "boolean"
                               },
                               "one_attack": {
+                                "type": "boolean"
+                              },
+                              "no_legendary": {
                                 "type": "boolean"
                               },
                               "spell_fails": {
@@ -90750,6 +90969,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -91522,6 +91744,9 @@
                                     "type": "boolean"
                                   },
                                   "one_attack": {
+                                    "type": "boolean"
+                                  },
+                                  "no_legendary": {
                                     "type": "boolean"
                                   },
                                   "spell_fails": {
@@ -93375,6 +93600,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -94147,6 +94375,9 @@
                                       "type": "boolean"
                                     },
                                     "one_attack": {
+                                      "type": "boolean"
+                                    },
+                                    "no_legendary": {
                                       "type": "boolean"
                                     },
                                     "spell_fails": {
@@ -96427,6 +96658,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -97199,6 +97433,9 @@
                                       "type": "boolean"
                                     },
                                     "one_attack": {
+                                      "type": "boolean"
+                                    },
+                                    "no_legendary": {
                                       "type": "boolean"
                                     },
                                     "spell_fails": {
@@ -98835,6 +99072,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -99607,6 +99847,9 @@
                                       "type": "boolean"
                                     },
                                     "one_attack": {
+                                      "type": "boolean"
+                                    },
+                                    "no_legendary": {
                                       "type": "boolean"
                                     },
                                     "spell_fails": {
@@ -100999,6 +101242,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -101771,6 +102017,9 @@
                                       "type": "boolean"
                                     },
                                     "one_attack": {
+                                      "type": "boolean"
+                                    },
+                                    "no_legendary": {
                                       "type": "boolean"
                                     },
                                     "spell_fails": {
@@ -103020,6 +103269,9 @@
                                 "type": "boolean"
                               },
                               "one_attack": {
+                                "type": "boolean"
+                              },
+                              "no_legendary": {
                                 "type": "boolean"
                               },
                               "spell_fails": {
@@ -104287,6 +104539,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -105059,6 +105314,9 @@
                                     "type": "boolean"
                                   },
                                   "one_attack": {
+                                    "type": "boolean"
+                                  },
+                                  "no_legendary": {
                                     "type": "boolean"
                                   },
                                   "spell_fails": {
@@ -106912,6 +107170,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -107684,6 +107945,9 @@
                                       "type": "boolean"
                                     },
                                     "one_attack": {
+                                      "type": "boolean"
+                                    },
+                                    "no_legendary": {
                                       "type": "boolean"
                                     },
                                     "spell_fails": {
@@ -109964,6 +110228,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -110736,6 +111003,9 @@
                                       "type": "boolean"
                                     },
                                     "one_attack": {
+                                      "type": "boolean"
+                                    },
+                                    "no_legendary": {
                                       "type": "boolean"
                                     },
                                     "spell_fails": {
@@ -112372,6 +112642,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -113144,6 +113417,9 @@
                                       "type": "boolean"
                                     },
                                     "one_attack": {
+                                      "type": "boolean"
+                                    },
+                                    "no_legendary": {
                                       "type": "boolean"
                                     },
                                     "spell_fails": {
@@ -114536,6 +114812,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -115308,6 +115587,9 @@
                                       "type": "boolean"
                                     },
                                     "one_attack": {
+                                      "type": "boolean"
+                                    },
+                                    "no_legendary": {
                                       "type": "boolean"
                                     },
                                     "spell_fails": {
@@ -116557,6 +116839,9 @@
                                 "type": "boolean"
                               },
                               "one_attack": {
+                                "type": "boolean"
+                              },
+                              "no_legendary": {
                                 "type": "boolean"
                               },
                               "spell_fails": {
@@ -117824,6 +118109,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -118596,6 +118884,9 @@
                                     "type": "boolean"
                                   },
                                   "one_attack": {
+                                    "type": "boolean"
+                                  },
+                                  "no_legendary": {
                                     "type": "boolean"
                                   },
                                   "spell_fails": {
@@ -120449,6 +120740,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -121221,6 +121515,9 @@
                                       "type": "boolean"
                                     },
                                     "one_attack": {
+                                      "type": "boolean"
+                                    },
+                                    "no_legendary": {
                                       "type": "boolean"
                                     },
                                     "spell_fails": {
@@ -123575,6 +123872,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -124347,6 +124647,9 @@
                                       "type": "boolean"
                                     },
                                     "one_attack": {
+                                      "type": "boolean"
+                                    },
+                                    "no_legendary": {
                                       "type": "boolean"
                                     },
                                     "spell_fails": {
@@ -125983,6 +126286,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -126755,6 +127061,9 @@
                                       "type": "boolean"
                                     },
                                     "one_attack": {
+                                      "type": "boolean"
+                                    },
+                                    "no_legendary": {
                                       "type": "boolean"
                                     },
                                     "spell_fails": {
@@ -128147,6 +128456,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -128919,6 +129231,9 @@
                                       "type": "boolean"
                                     },
                                     "one_attack": {
+                                      "type": "boolean"
+                                    },
+                                    "no_legendary": {
                                       "type": "boolean"
                                     },
                                     "spell_fails": {
@@ -130168,6 +130483,9 @@
                                 "type": "boolean"
                               },
                               "one_attack": {
+                                "type": "boolean"
+                              },
+                              "no_legendary": {
                                 "type": "boolean"
                               },
                               "spell_fails": {
@@ -131435,6 +131753,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -132207,6 +132528,9 @@
                                     "type": "boolean"
                                   },
                                   "one_attack": {
+                                    "type": "boolean"
+                                  },
+                                  "no_legendary": {
                                     "type": "boolean"
                                   },
                                   "spell_fails": {
@@ -134060,6 +134384,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -134832,6 +135159,9 @@
                                       "type": "boolean"
                                     },
                                     "one_attack": {
+                                      "type": "boolean"
+                                    },
+                                    "no_legendary": {
                                       "type": "boolean"
                                     },
                                     "spell_fails": {

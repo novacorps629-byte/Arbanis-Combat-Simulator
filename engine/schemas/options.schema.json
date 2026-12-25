@@ -6475,6 +6475,9 @@
             "target": {
               "type": "string"
             },
+            "condition": {
+              "type": "string"
+            },
             "area": {
               "type": "object",
               "properties": {
@@ -8320,6 +8323,9 @@
                     "type": "boolean"
                   },
                   "one_attack": {
+                    "type": "boolean"
+                  },
+                  "no_legendary": {
                     "type": "boolean"
                   },
                   "spell_fails": {
@@ -10928,6 +10934,25 @@
           },
           "required": [
             "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "wither"
+            },
+            "amount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "type",
+            "amount"
           ],
           "additionalProperties": false
         },

@@ -54,6 +54,16 @@ This downloads Node.js for Windows, checks that it is the right file, and writes
 
 The map is drawn by `web/ground.js`, for this screen and the replay page. Both pages have it and `web/frames.js` copied in where they say `/* SHARED */`.
 
+## The paste screen
+
+"Paste a stat block" on the start page, and "Paste its stat block" where monsters are added to a fight, open a screen for the text of a creature. `src/run/creature-screen.js` does the work, with the same reader as `sim import-monster` below.
+
+- It shows every number that was read, what looks doubtful, and for each ability what the simulator does with it, what it leaves out and the text itself. It reads again whenever the text or the name changes, so a mistake is mended in the text.
+- When a number that a creature needs isn't found, the screen names it and has a box for it. What is typed there goes into the text.
+- An ability that takes a minute or longer to do is marked "Not for a fight" and left out on purpose.
+- Nothing is saved before "Save". Then the creature is in the list of monsters for every fight, in `content/arbanis/monsters` with `"source": "pasted"`.
+- Only a creature that was pasted before can be replaced, and only when that is ticked. It is refused when a saved fight wouldn't work with the new one.
+
 ## Playing fights and asking about them
 
 Each command first says one sentence that can be read aloud, then the details. Add `--json` for the same as data. `sim` here stands for `node bin/sim.js`.

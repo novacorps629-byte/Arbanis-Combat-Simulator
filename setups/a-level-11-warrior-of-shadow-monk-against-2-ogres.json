@@ -1,0 +1,167 @@
+{
+  "id": "a-level-11-warrior-of-shadow-monk-against-2-ogres",
+  "name": "a level 11 Monk against two Ogres",
+  "type": "setup",
+  "source": "quick fight",
+  "request": "a level 11 warrior of shadow monk against 2 ogres",
+  "map": "open-field-20x12",
+  "sides": [
+    {
+      "name": "party",
+      "members": [
+        {
+          "use": "monk",
+          "profile": "front-line",
+          "carry": {
+            "potion-of-healing": 4
+          },
+          "at": "F7"
+        }
+      ]
+    },
+    {
+      "name": "enemies",
+      "members": [
+        {
+          "use": "ogre",
+          "profile": "eager-raiders",
+          "at": "O5"
+        },
+        {
+          "use": "ogre",
+          "profile": "eager-raiders",
+          "at": "O8"
+        }
+      ]
+    }
+  ],
+  "limits": {
+    "maxRounds": 30
+  },
+  "options": {
+    "attackDowned": false
+  },
+  "characters": {
+    "monk": {
+      "class": "monk",
+      "wants": [],
+      "gear": {},
+      "subclass": "warrior-of-shadow",
+      "level": 11,
+      "species": "human",
+      "background": "soldier",
+      "build": {
+        "version": 2,
+        "name": "Monk",
+        "alignment": null,
+        "class_id": "monk",
+        "species_id": "human",
+        "background_id": "soldier",
+        "ability_method": "standard_array",
+        "rolled_pool": [],
+        "base_scores": {
+          "str": 12,
+          "dex": 15,
+          "con": 13,
+          "int": 10,
+          "wis": 14,
+          "cha": 8
+        },
+        "background_bonus": {
+          "dex": 2,
+          "con": 1
+        },
+        "choices": {
+          "creation#languages": [
+            "common-sign-language",
+            "draconic"
+          ],
+          "class:monk#skills": [
+            "acrobatics",
+            "history"
+          ],
+          "class:monk#tool": [
+            "alchemists-supplies"
+          ],
+          "class:monk#equipment": [
+            "a"
+          ],
+          "species:human#size": [
+            "medium"
+          ],
+          "species:human#skillful": [
+            "animal-handling"
+          ],
+          "species:human#versatile": [
+            "alert"
+          ],
+          "background:soldier#tool": [
+            "dice-set"
+          ],
+          "background:soldier#equipment": [
+            "a"
+          ],
+          "class:monk:3#subclass": [
+            "warrior-of-shadow"
+          ],
+          "class:monk:4#feat": [
+            "ability-score-improvement"
+          ],
+          "feat:ability-score-improvement@class:monk:4#feat#increase": [
+            "dex",
+            "dex"
+          ],
+          "class:monk:8#feat": [
+            "ability-score-improvement"
+          ],
+          "feat:ability-score-improvement@class:monk:8#feat#increase": [
+            "dex",
+            "wis"
+          ]
+        },
+        "levels": [
+          {
+            "class_id": "monk",
+            "hp": null
+          },
+          {
+            "class_id": "monk",
+            "hp": null
+          },
+          {
+            "class_id": "monk",
+            "hp": null
+          },
+          {
+            "class_id": "monk",
+            "hp": null
+          },
+          {
+            "class_id": "monk",
+            "hp": null
+          },
+          {
+            "class_id": "monk",
+            "hp": null
+          },
+          {
+            "class_id": "monk",
+            "hp": null
+          },
+          {
+            "class_id": "monk",
+            "hp": null
+          },
+          {
+            "class_id": "monk",
+            "hp": null
+          },
+          {
+            "class_id": "monk",
+            "hp": null
+          }
+        ]
+      }
+    }
+  }
+}

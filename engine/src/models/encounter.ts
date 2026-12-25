@@ -659,6 +659,10 @@ export const SpellMarkSchema = z.object({
     "feinted",
     "lunging",
     "known",
+    // P53: `on` has Temporary Hit Points, `word` of them, that go with `by`'s Rage; and `on` has just
+    // taken a Shadow Step.
+    "tree_life",
+    "stepped",
   ]),
   /** What a `kept` spell needs to do the same again. */
   kept: z
@@ -1311,7 +1315,9 @@ const AttackActionSchema = z.object({
   /** Open Hand Technique, on a hit with a Flurry of Blows attack (`granted`). */
   technique: z.enum(["addle", "push", "topple"]).optional(),
   /** Pact of the Blade / Chain Master (SRD pp. 73-74; P26): replace attack damage type. */
-  damage_type: z.enum(["necrotic", "psychic", "radiant"]).optional(),
+  damage_type: z
+    .enum(["necrotic", "psychic", "radiant", "acid", "cold", "fire", "lightning", "thunder"])
+    .optional(),
 });
 
 const UnarmedActionSchema = z.object({
@@ -2066,6 +2072,8 @@ export const EncounterActionSchema = z
       /** The creatures a feature that affects several takes (Turn Undead). */
       targets: z.array(z.string()).optional(),
       amount: n.min(1).optional(),
+      /** Where it takes someone, or the middle of a spell it moves (P53; our addition). */
+      to: z.object({ x: half, y: half, altitude: n.min(0).optional() }).optional(),
       /** The spell slot level a slot exchange expends or creates (Font of Magic). */
       level: n.min(1).max(9).optional(),
       /** The square a feature's Cone or Line is aimed toward (Breath Weapon; our addition). */

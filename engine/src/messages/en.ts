@@ -144,6 +144,9 @@ export const MESSAGES_EN = {
   "subclass.uses": "{name} uses {feature}{target, select, none {} other { ({target})}}.",
   "subclass.save": "{feature}: {name} {success, select, true {succeeds} other {fails}} ({save}).",
   "subclass.rescued": "Rage of the Gods: {name} keeps {target} up with {hp} Hit Points.",
+  "subclass.stands": "Undying Sentinel: {name} stays up with {hp} Hit Points.",
+  "refusal.no_darkness": "{name} has no Darkness to move.",
+  "refusal.after_a_smite": "{name} can only use {feature} right after casting Divine Smite.",
   "refusal.no_superiority": "{name} has no Superiority Dice left.",
   "refusal.cant_switch": "{name} can't switch places with {target}.",
   "refusal.no_reaction_left": "{name} can't take a Reaction now.",
@@ -976,6 +979,8 @@ export const MESSAGES_EN = {
   "decision.precision":
     "{name}: {what} {total} misses AC {target}. Add a Superiority Die (d{die}) with Precision Attack?",
   "decision.maneuver_check": "{name}: {what} {total} vs DC {dc}. Add a Superiority Die (d{die})?",
+  "decision.rewrite_save":
+    "{name}: {what} {total} vs DC {dc}. Take a Reaction to reroll with Living Legend?",
   "decision.refocus": "{name}: {what} {total} vs DC {dc}. Reroll with Fanatical Focus (+{bonus})?",
   "decision.leap": "{name}: {spell} leaps on. Does it go for someone else?",
   "spell.drains": "{name} regains {amount} Hit Points from it.",

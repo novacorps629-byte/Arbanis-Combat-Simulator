@@ -1,7 +1,7 @@
 /**
  * What subclasses outside the SRD do in a fight (P50 to P53, our addition), from the sheets that
  * Allen checked against the 2024 Player's Handbook: Battle Master, Gloom Stalker, Oath of
- * Vengeance, Path of the Zealot and College of Valor. Like `monsterEffects`, `subclassFeatures`
+ * Vengeance, Path of the Zealot and College of Valor, with the next eight in `subclasses-second.ts`. Like `monsterEffects`, `subclassFeatures`
  * gets the encounter's own tools from `applyEncounterAction`.
  */
 
@@ -9,6 +9,7 @@ import type { Ability, FeatureRule } from "../models/content";
 import { ModifierSchema } from "../models/content";
 import type { EffectEnd, EncounterCombatant, SpellMark } from "../models/encounter";
 import type { Message } from "../models/messages";
+import type { GridPoint } from "../rules/areas";
 import {
   type AttackResult,
   type Decision,
@@ -20,10 +21,12 @@ import {
 } from "../rules/combatant";
 import { type DamagePart, rollDamage } from "../rules/damage";
 import { parseDiceExpression } from "../rules/dice";
+import type { AirPoint } from "../rules/grid";
 import { message } from "../rules/messages";
 import type { AttackLine, FeatureActionLine } from "../rules/sheet";
 import type { HighestTools } from "./highest-spells";
 import type { computePlaySheet } from "./play";
+import { secondSubclasses } from "./subclasses-second";
 
 type C = EncounterCombatant;
 type Sheet = ReturnType<typeof computePlaySheet>;
@@ -42,6 +45,12 @@ export interface SubclassTools extends HighestTools {
   /** The squares of its Aura of Protection, while that works. */
   auraOf(c: C): ReadonlySet<string> | null;
   fail(why: Message): never;
+  /** Whether it can see a creature, and one that would stand somewhere else. */
+  sees(c: C, t: C): boolean;
+  seesAt(c: C, t: C, at: GridPoint): boolean;
+  inShadow(c: C): boolean;
+  checkTeleport(c: C, label: string, feet: number, to: AirPoint | undefined): void;
+  teleport(c: C, to: AirPoint): void;
 }
 
 /** What an attack has to do with it, for `attack`. */
@@ -49,6 +58,8 @@ export interface AttackFacts {
   readonly melee: boolean;
   readonly thrown: boolean;
   readonly opportunity: boolean;
+  /** An attack of a Flurry of Blows. */
+  readonly flurry: boolean;
   /** How far it moved straight toward its target just before. */
   readonly charged: number;
   readonly more: readonly DamagePart[];
@@ -215,6 +226,21 @@ export function subclassFeatures(tools: SubclassTools) {
       .view(c.id)
       .attacks.filter((x) => (!melee || x.kind === "melee") && tools.canStrike(c, t, x))
       .sort((a, b) => worthOf(b) - worthOf(a));
+  const later = secondSubclasses(tools, {
+    knows,
+    apart,
+    up,
+    foes,
+    friends,
+    listed,
+    ask,
+    says,
+    until,
+    thisTurn,
+    fails,
+    immune,
+    attacksAt,
+  });
   const nameOf = ({ name }: AttackLine): Option => ({ id: name, label: name });
   /** A Reaction: one melee attack against `t`, if it wants to. `die`: it takes a Superiority Die. */
   const strikesBack = (c: C, t: C, feature: string, die: boolean): void => {
@@ -243,10 +269,11 @@ export function subclassFeatures(tools: SubclassTools) {
     let maneuver: string | null = null;
     let second: C | null = null;
     let dread: string | null = null;
+    const also = later.attack(c, aim, line, facts);
 
     const boost = (total: number, ac: number): number => {
       const die = !spent && real && knows(c, "maneuver_precision_attack") ? superiority(c) : null;
-      if (!die) return 0;
+      if (!die) return also.boost(total, ac);
       const told = { name: c.name, what: line?.name ?? "", total, target: ac, die: die.die };
       const wise = ac - total <= Math.ceil(die.die / 2);
       const about = {
@@ -319,7 +346,7 @@ export function subclassFeatures(tools: SubclassTools) {
           else parts.push({ dice, bonus: 0, type: own });
         }
       }
-      parts.push(...dreadful(t));
+      parts.push(...dreadful(t), ...also.on_hit());
       // Combat Inspiration, Offense: the die goes on the damage.
       const bard = inspirer(c);
       if (bard && c.inspiration && real) {
@@ -404,6 +431,7 @@ export function subclassFeatures(tools: SubclassTools) {
           c.free_move = "avenger";
         }
       } else if (facts.melee && knows(t, "maneuver_riposte")) strikesBack(t, c, "Riposte", true);
+      also.done(hit);
       avenges(c);
     };
     return { boost, on_hit, done };
@@ -466,9 +494,11 @@ export function subclassFeatures(tools: SubclassTools) {
   };
   /** Combat Inspiration, Defense: a Reaction that adds the die to its AC against one attack. */
   const guard = (t: C): ParryReaction[] => {
-    if (e.round === 0 || !t.inspiration || !inspirer(t) || !tools.hasReaction(t)) return [];
+    const more = later.guard(t);
+    if (e.round === 0 || !t.inspiration || !inspirer(t) || !tools.hasReaction(t)) return more;
     const { die } = t.inspiration;
     return [
+      ...more,
       {
         name: "Combat Inspiration",
         bonus: die,
@@ -501,6 +531,8 @@ export function subclassFeatures(tools: SubclassTools) {
   /** Rage of the Gods: the Hit Points of someone who would drop to 0, or `null`. */
   const rescues = (t: C): number | null => {
     if (e.round === 0) return null;
+    const own = later.undying(t);
+    if (own !== null) return own;
     for (const by of friends(t)) {
       if (!knows(by, "rage_of_the_gods") || !tools.hasReaction(by) || apart(by, t) > 30) continue;
       const sheet = tools.sheetOf(by);
@@ -518,8 +550,8 @@ export function subclassFeatures(tools: SubclassTools) {
   };
 
   /** Advantage on attack rolls against someone: a feint, a vow, the fear of an Avenging Angel. */
-  const modes = (c: C, t: C): ModeReason[] => {
-    const out: ModeReason[] = [];
+  const modes = (c: C, t: C, melee: boolean): ModeReason[] => {
+    const out: ModeReason[] = later.modes(c, t, melee);
     const add = (label: string) =>
       out.push(modeReason("advantage", message("reason.lasting", { name: t.name, label })));
     for (const m of e.marks) {
@@ -550,10 +582,11 @@ export function subclassFeatures(tools: SubclassTools) {
   };
   const turnStarts = (c: C): void => {
     for (const { by, dc, inside } of angels()) if (inside.includes(c) && up(c)) awes(by, c, dc);
+    later.turnStarts(c);
   };
   /** After each action. True when something may have ended with it. */
   const settle = (): boolean => {
-    let changed = false;
+    let changed = later.settle();
     const now = angels();
     for (const c of e.combatants) {
       const angel = now.find(({ by }) => by === c);
@@ -588,7 +621,14 @@ export function subclassFeatures(tools: SubclassTools) {
   };
 
   // --- features used in a turn -----------------------------------------------------------------
-  const feature = (c: C, t: C, f: FeatureActionLine, amount: number | undefined): void => {
+  const feature = (
+    c: C,
+    t: C,
+    f: FeatureActionLine,
+    amount: number | undefined,
+    more: { to?: AirPoint; targets: readonly C[] },
+  ): void => {
+    if (later.feature(c, t, f, more)) return;
     const sheet = tools.sheetOf(c) as Sheet;
     const level = (id: string) => sheet.classes.find((x) => x.class_id === id)?.level ?? 0;
     const dodges = (x: C, ac: number) => {
@@ -713,6 +753,17 @@ export function subclassFeatures(tools: SubclassTools) {
   };
 
   return {
+    ...({
+      defied: later.defied,
+      evades: later.evades,
+      inspires: later.inspires,
+      passes: later.passes,
+      rages: later.rages,
+      roots: later.roots,
+      strides: later.strides,
+      tandem: later.tandem,
+      turnEnds: later.turnEnds,
+    } as const),
     attack,
     avenges,
     ambush,

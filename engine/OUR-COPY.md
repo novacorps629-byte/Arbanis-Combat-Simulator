@@ -631,3 +631,23 @@ The rules of five subclasses that aren't in the SRD, from the sheets Allen check
 - `schemas/`: regenerated with `npm run content`.
 
 The tests are in `test/rules` (one file for each subclass) and `test/ai/phb-martial.rules.js`, outside the engine.
+
+### The Wild Heart, World Tree, Dance, Elements, Mercy, Shadow, Glory and Ancients (P53, group 2, 2026-12-25)
+
+The rules of eight more subclasses that aren't in the SRD, from the sheets Allen checked. The subclasses are in `content/arbanis`, outside the engine. `src/services/subclasses-second.ts` is new and holds what they do. `subclasses.ts` calls it at the same moments as its own.
+
+- **New `rules`** for what a fight has to know of, such as `rage_of_the_wilds`, `battering_roots` and `glorious_defense`. Some belong to a toggle, so that they only count while it is on: `elemental_attunement`, `cloaked`, `living_legend`, `swift_spells`.
+- **New `subclass` values** on an action: `travel_along_the_tree`, `shadow_step`, `move_darkness`, `cloak_of_shadows`, `elemental_attunement`, `hand_of_healing`, `hand_of_healing_in_flurry`, `inspiring_smite`.
+- **`to` on a `feature` action:** where it takes someone, or where the Darkness goes.
+- **`damage_type` on an attack** can be one of the five elements, for a Warrior of the Elements.
+- **`bonus_action` on `cast`** works for a Paladin's spells while Elder Champion is on.
+- **New marks:** `tree_life` (Temporary Hit Points that end with a Rage) and `stepped` (Shadow Step's Advantage).
+- **Simplified:** Destructive Stride deals the element that its target resists least. Inspiring Smite is shared out evenly. A friend who stays in an Aura of Alacrity always has its 10 feet. A Warrior of Shadow sees through its own Darkness as with Devil's Sight. Hand of Ultimate Mercy, Animal Speaker, Nature Speaker and the longer jumps of Peerless Athlete do nothing in a fight.
+- **Left out:** Beast Sense (Wild Heart) and Yolande's Regal Presence (Glory, level 17), which aren't in the SRD.
+
+- `src/models/content.ts`, `src/models/encounter.ts`: the new values.
+- `src/rules/sheet.ts`, `src/rules/combatant.ts`, `src/services/encounter.ts`, `src/services/lifetimes.ts`, `src/services/subclasses.ts`: the rules.
+- `src/messages/en.ts`: the questions and the lines in the log. `src/index.ts`: `inShadow`.
+- `schemas/`: regenerated with `npm run content`.
+
+The tests are in `test/rules` (one file for each subclass) and `test/ai/phb-second.rules.js`, outside the engine.

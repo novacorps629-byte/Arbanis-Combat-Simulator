@@ -231,6 +231,7 @@ import {
   subclassFeatures,
   superiorityOf,
 } from "./subclasses";
+import { ELEMENTS, isRooted, SMITTEN } from "./subclasses-second";
 
 export class EncounterError extends Error {
   override name = "EncounterError";
@@ -358,22 +359,37 @@ export function carrierOf(ctx: EncounterContext, c: EncounterCombatant): Carrier
   return { ...state, classes: classes.map((x) => x.class_id) };
 }
 
+/** Battering Roots and Elemental Attunement take some attacks 10 feet further (P53; our addition). */
+function reaching(e: Encounter, c: EncounterCombatant, base: Combatant): Combatant["attacks"] {
+  const own = e.order[e.turn] === c.id;
+  const roots = own && base.rules.includes("battering_roots");
+  const attuned = base.rules.includes("elemental_attunement");
+  if (!roots && !attuned) return base.attacks;
+  return base.attacks.map((a) =>
+    (roots && isRooted(a)) || (attuned && a.name === "Unarmed Strike")
+      ? { ...a, reach: (a.reach ?? 5) + 10 }
+      : a,
+  );
+}
+
 /** Fanatical Focus and the maneuvers for checks, while they can be used (P50, P53; our addition). */
 function subclassRolls(
   c: EncounterCombatant,
   ref: ReturnType<typeof characterRef>,
   rules: readonly string[],
   ctx: EncounterContext,
-): Pick<Combatant, "fanatical_focus" | "maneuver_checks"> {
+): Pick<Combatant, "fanatical_focus" | "living_legend" | "maneuver_checks"> {
   const skills = maneuverSkills(rules);
   const focus = rules.includes("fanatical_focus") && !c.refocused;
-  if (!skills.length && !focus) return {};
+  const legend = rules.includes("living_legend") && !c.used.reaction;
+  if (!skills.length && !focus && !legend) return {};
   const sheet = computePlaySheet(ref.build, ref.state, ctx.catalog);
   const raging = sheet.toggles.some((t) => t.active && t.key.endsWith(":rage"));
   const damage = sheet.resources.find((x) => x.name === "Rage Damage")?.value;
   const next = skills.length ? superiorityOf(sheet, c.features_used) : null;
   return {
     ...(focus && raging ? { fanatical_focus: Number(damage ?? 2) } : {}),
+    ...(legend ? { living_legend: true } : {}),
     ...(next ? { maneuver_checks: { die: next.die, skills } } : {}),
   };
 }
@@ -454,6 +470,7 @@ export function encounterCombatant(
     name: c.name,
     inspiration_die: c.inspiration?.die ?? null,
     ...subclassRolls(c, ref, base.rules, ctx),
+    attacks: reaching(encounter, c, base),
     // Peerless Aim: not "again until the start of your next turn" (our addition).
     ...(c.aimed ? { peerless_aim: false } : {}),
     ...(shadowy.length
@@ -1447,6 +1464,12 @@ function run(
     walks: (c) => speedOf(ctx, c, e),
     auraOf: (c) => paladinAuras().find(({ by }) => by === c)?.squares ?? null,
     fail: (why) => fail(why),
+    sees: (c, t) => canSee(e, ctx, c, t),
+    seesAt: (c, t, at) => seesSpace(e, ctx, c, { ...t, position: at, altitude: c.altitude }),
+    inShadow: (c) => inShadow(ctx, c),
+    checkTeleport: (c, name, feet, to) =>
+      checkTeleport(c, { name, mechanics: { teleports: feet } } as unknown as SpellDef, to),
+    teleport: (c, to) => teleport(c, to),
   });
   /**
    * Forcecage (p. 134): "If the creature tries to use teleportation or interplanar travel to leave,
@@ -2591,7 +2614,10 @@ function run(
         }
         if (a.type === "activate") {
           c.toggled_on.push(a.key);
-          if (a.key.endsWith(":rage")) delete c.refocused; // "once per active Rage"
+          if (a.key.endsWith(":rage")) {
+            delete c.refocused; // "once per active Rage"
+            subclasses.rages(c);
+          }
           const ref = characterRef(ctx, c);
           const t = computePlaySheet(ref.build, ref.state, ctx.catalog).toggles.find(
             (x) => x.key === a.key,
@@ -3221,7 +3247,7 @@ function run(
     const plain = prevented.length
       ? { ...view, condition_immunities: [...view.condition_immunities, ...prevented] }
       : view;
-    return warded(c.id, t, plain);
+    return subclasses.defied(c, t, warded(c.id, t, plain));
   };
   /** Holy Ward: "Advantage on any saving throw you are forced to make by a Fiend or an Undead". */
   const warded = (
@@ -3253,8 +3279,12 @@ function run(
     return c ? guarded(c, t, plain) : plain;
   };
   /** Advantage or Disadvantage on `c`'s attack rolls against `t` because of what `c` is. */
-  const guardModes = (c: EncounterCombatant, t: EncounterCombatant): ModeReason[] => [
-    ...subclasses.modes(c, t),
+  const guardModes = (
+    c: EncounterCombatant,
+    t: EncounterCombatant,
+    melee = false,
+  ): ModeReason[] => [
+    ...subclasses.modes(c, t, melee),
     ...guardsAgainst(t, c).flatMap((g) =>
       g.mode
         ? [modeReason(g.mode, message("reason.protected", { label: g.label, target: t.name }))]
@@ -4071,7 +4101,11 @@ function run(
           modifier: {
             ...(immune.length ? { unaffected_by: immune } : {}),
             ...(covers ? { half_cover: true } : {}),
-          },
+            // Aura of Warding (Oath of the Ancients; our addition).
+            ...(has("aura_of_warding")
+              ? { resistances: ["necrotic", "psychic", "radiant"] as const }
+              : {}),
+          } as Partial<Modifier>,
           nimbus: active && holy ? sheet.modifiers.cha + sheet.proficiency_bonus : null,
         },
       ];
@@ -4353,7 +4387,10 @@ function run(
       return decide(decision("zone_force", view, question, !alliesOf(e, t.id, caster)));
     });
     if (!who.length) return;
-    const views = who.map((t) => guardedFromSpell(caster, t, encounterCombatant(e, t.id, ctx)));
+    const views = evading(
+      who,
+      who.map((t) => guardedFromSpell(caster, t, encounterCombatant(e, t.id, ctx))),
+    );
     const r = saveAgainst({ ...save, conditions: z.conditions }, z.damage, views, {
       rng,
       decide,
@@ -4666,6 +4703,7 @@ function run(
     traitsAtTurnEnd(c);
     zoneTurn(c, "end_turn");
     blinksOut(c);
+    subclasses.turnEnds(c);
     // "At the end of each of its turns … repeats the save, ending the effect on itself on a success."
     repeatSaves(
       c,
@@ -5087,6 +5125,12 @@ function run(
       );
       if (use) play(c, { type: "use", key: use.key });
       notes.push(message("indomitable.used", { name: c.name }));
+    }
+    if (save?.rewritten) {
+      c.used.reaction = true;
+      notes.push(
+        message("subclass.uses", { name: c.name, feature: "Living Legend", target: "none" }),
+      );
     }
     if (save?.refocused) {
       c.refocused = true;
@@ -6080,7 +6124,9 @@ function run(
       radiant?: boolean;
       element?: DamageType;
       /** Pact of the Blade / Chain Master (SRD pp. 73-74; P26): replace attack damage type. */
-      damage_type?: "necrotic" | "psychic" | "radiant";
+      damage_type?: "necrotic" | "psychic" | "radiant" | (typeof ELEMENTS)[number];
+      /** One that a feature gave (Flurry of Blows). */
+      granted?: boolean;
       /** More damage on a hit, from what the attack is part of (P50 to P53). */
       more?: readonly DamagePart[];
       /** What a spell makes of the attack (True Strike). */
@@ -6097,6 +6143,13 @@ function run(
     if (options.radiant) attacker = withRadiance(c, attacker, attackName);
     const strikes = strikeOptions(c, attacker, attackName, options);
     if (options.force_damage) attacker = withForce(attacker, attackName);
+    else if (
+      attackName === "Unarmed Strike" &&
+      options.damage_type &&
+      attacker.rules.includes("elemental_attunement") &&
+      (ELEMENTS as readonly string[]).includes(options.damage_type)
+    )
+      attacker = withType(attacker, attackName, options.damage_type);
     let line = attacker.attacks.find((a) => a.name === attackName);
     // Tactical Master (Fighter, SRD p. 48; our addition): "When you attack with a weapon whose
     // mastery property you can use, you can replace that property with the Push, Sap, or Slow
@@ -6275,7 +6328,7 @@ function run(
     for (const m of outlinesSeen(c, t)) {
       modes.push(modeReason("advantage", outlinedReason(m)));
     }
-    modes.push(...guardModes(c, t));
+    modes.push(...guardModes(c, t, melee));
     // Boots of Speed (our addition).
     if (options.opportunity && target.rules.includes("quick_heels")) {
       modes.push(modeReason("disadvantage", message("reason.quick_heels", { name: t.name })));
@@ -6351,6 +6404,7 @@ function run(
       melee,
       thrown: !!options.thrown,
       opportunity: !!options.opportunity,
+      flurry: !!options.granted && !!c.granted_attacks?.feature?.endsWith(":flurry-of-blows"),
       charged,
       more: options.more ?? [],
     });
@@ -6615,6 +6669,8 @@ function run(
     if (line?.mastery && options.mastery !== false && !hit.decoy) {
       applyMastery(c, t, attacker, line, hit, options.cleave ?? false);
     }
+    const root = hit.hit && line && !hit.decoy ? subclasses.roots(c, t, line) : null;
+    if (root && line) applyMastery(c, t, attacker, { ...line, mastery: root }, hit, true);
     if (hit.hit) applyStrikes(c, t, attacker, options);
     own.done(hit);
     return hit;
@@ -6993,6 +7049,16 @@ function run(
       notes.push(message("mastery.cleave", { name: c.name, target: t.name, attack: line.name }));
     }
   };
+  /** Leading Evasion covers whoever makes the same save beside a Bard (P53; our addition). */
+  const evading = (
+    targets: readonly EncounterCombatant[],
+    views: readonly Combatant[],
+  ): Combatant[] => {
+    const led = subclasses.evades(targets);
+    return views.map((view, i) =>
+      led.has(targets[i]?.id ?? "") ? { ...view, rules: [...view.rules, "evasion"] } : view,
+    );
+  };
   /** A saving throw effect used by `user` against targets, applied. */
   const saveEffectOn = (
     c: EncounterCombatant,
@@ -7017,7 +7083,7 @@ function run(
           ),
         ),
       );
-      r = useSaveAction(user, name, combatants, { rng, decide });
+      r = useSaveAction(user, name, evading(targets, combatants), { rng, decide });
     } catch (error) {
       if (error instanceof RangeError) fail(ruleReason(error));
       throw error;
@@ -8090,6 +8156,7 @@ function run(
       const counts = ignored && found !== "total" ? undefined : found;
       return guardedFromSpell(c, t, withCover(encounterCombatant(e, t.id, ctx), counts));
     });
+    views.splice(0, views.length, ...evading(targets, views));
     const casting = spell.mechanics?.save;
     const succeed = new Map<number, string>();
     if (casting?.sleepless_succeed) {
@@ -9494,6 +9561,7 @@ function run(
     if (c.character === null) return;
     const ref = characterRef(ctx, c);
     const sheet = computePlaySheet(ref.build, ref.state, ctx.catalog);
+    if (spell.id === "divine-smite") c.features_used.push(SMITTEN); // for Inspiring Smite
     // Smite of Protection (p. 57): "Whenever you cast Divine Smite, you and your allies have Half
     // Cover while in your Aura of Protection … until the start of your next turn."
     if (spell.id === "divine-smite" && sheet.rules.includes("smite_of_protection")) {
@@ -11733,14 +11801,17 @@ function run(
   const withForce = (attacker: Combatant, attackName: string): Combatant => {
     if (attackName !== "Unarmed Strike" || !attacker.rules.includes("empowered_strikes"))
       fail(message("refusal.no_empowered_strikes", { name: attacker.name }));
+    return withType(attacker, attackName, "force");
+  };
+  const withType = (attacker: Combatant, attackName: string, type: string): Combatant => {
     const attacks = attacker.attacks.map((a) =>
       a.name !== attackName
         ? a
         : {
             ...a,
-            damage_type: "force",
+            damage_type: type,
             damage_parts: a.damage_parts.map((p) =>
-              p.type === a.damage_type ? { ...p, type: "force" } : p,
+              p.type === a.damage_type ? { ...p, type } : p,
             ),
           },
     );
@@ -12141,9 +12212,10 @@ function run(
         e.combatants.filter((c) => c.initiative === null && !followsCaster(e, c)).map((c) => c.id);
       const surprised = new Set(action.surprised ?? []);
       const groupRolls = new Map<string, number>();
+      const tandem = subclasses.tandem(ids);
       for (const id of ids) {
         const c = find(id);
-        const bonus = initiativeBonus(ctx, c) + subclasses.ambush(c);
+        const bonus = initiativeBonus(ctx, c) + subclasses.ambush(c) + (tandem.get(id) ?? 0);
         // SRD p. 13: "a group of identical creatures". Those on another side are another group.
         const key = action.group && c.monster ? `${c.side ?? ""}/${c.monster}` : null;
         let d20 = key !== null ? groupRolls.get(key) : undefined;
@@ -12438,6 +12510,7 @@ function run(
         }
         zoneEntries(zonesBefore, c.id);
         zonesBefore = zoneOccupants();
+        subclasses.passes(c);
         // Held on the way (Web), out of the fight, or knocked Prone (Grease), so that it could only
         // crawl on or get up (p. 186): it stops there, with the movement it has left.
         const fell = !crawls && conditionsOf(ctx, c).has("prone");
@@ -14778,7 +14851,14 @@ function run(
       }
       if (f.once_per_turn) c.features_used.push(f.key);
       martialFeature(c, t, f, action.area?.point, action.level);
-      if (f.subclass) subclasses.feature(c, t, f, action.amount);
+      if (f.subclass) {
+        const { to } = action;
+        subclasses.feature(c, t, f, action.amount, {
+          ...(to ? { to } : {}),
+          targets: (action.targets ?? []).map(find),
+        });
+      }
+      subclasses.strides(c, f);
       if (f.binds_blade) {
         // Pact of the Blade (Warlock invocation, SRD p. 74; P26): conjure a Simple or Martial
         // Melee weapon or bond with a carried magic melee weapon.
@@ -15039,6 +15119,7 @@ function run(
         if (also === "dodge") c.dodging = true;
       }
       if (f.attacks) c.granted_attacks = { ...f.attacks, feature: f.key };
+      subclasses.inspires(c, f);
       if (f.marks_fate) {
         const ends = { at: "end" as const, of: t.id, count: 1, skip_current: false };
         e.marks.push({ kind: "fated", label: f.name, by: c.id, on: t.id, ends, damage: null });
@@ -15193,7 +15274,13 @@ function run(
       if (!through && spell.item_power) {
         fail(message("refusal.cant_cast", { name: c.name, spell: spell.name }));
       }
-      if (action.bonus_action && !through)
+      // Elder Champion (Oath of the Ancients; our addition): "you can cast it using a Bonus Action".
+      const swift =
+        action.bonus_action === true &&
+        !through &&
+        spell.lists.includes("paladin") &&
+        encounterCombatant(e, c.id, ctx).rules.includes("swift_spells");
+      if (action.bonus_action && !through && !swift)
         fail(message("refusal.not_an_action", { power: spell.name }));
       const charges = through ? (action.charges ?? through.power.cost) : 0;
       if (through && !through.charges.includes(charges)) {
@@ -15300,11 +15387,23 @@ function run(
         const deaf = (action.targets ?? []).map(find).find((t) => !hears(t));
         if (deaf) fail(message("refusal.cant_hear", { name: deaf.name, caster: c.name }));
       }
+      // Shadow Arts (Warrior of Shadow; our addition): Darkness for 1 Focus Point.
+      if (free?.key.endsWith(":shadow-arts")) {
+        const ref = characterRef(ctx, c);
+        const { uses } = computePlaySheet(ref.build, ref.state, ctx.catalog).play;
+        const focus = uses.find((u) => u.key.endsWith(":focus-points"));
+        if (!focus || focus.spent >= focus.max)
+          fail(message("refusal.none_left", { name: c.name, feature: free.name }));
+        else play(c, { type: "use", key: focus.key });
+      }
       const longer = spell.mechanics?.longer
         ?.filter((x) => x.level <= (slot_level ?? spell.level))
         .at(-1);
       if (quickened) {
         if (what !== "action") fail(message("refusal.quickened_action", { spell: spell.name }));
+        what = "bonus_action";
+      } else if (swift) {
+        if (what !== "action") fail(message("refusal.not_an_action", { power: spell.name }));
         what = "bonus_action";
       }
       // One spell slot per turn; Quickened Spell and level 1+ spells.
@@ -16621,9 +16720,15 @@ function gridSpace(ctx: EncounterContext, c: EncounterCombatant): GridSpace {
 function sensesOf(e: Encounter, ctx: EncounterContext, c: EncounterCombatant): Senses {
   const own = ownSenses(ctx, c);
   const lent = modifiersOn(e, c.id);
-  if (!lent.length) return own;
+  // Shadow Arts (Warrior of Shadow; our addition): it sees through the Darkness it has made.
+  const veiled =
+    c.character !== null &&
+    e.zones.some((z) => z.by === c.id && z.spell === "darkness") &&
+    rulesOf(ctx, c).includes("shadow_arts");
+  if (!lent.length) return veiled ? { ...own, devils_sight: 120 } : own;
   return {
     ...own,
+    ...(veiled ? { devils_sight: 120 } : {}),
     darkvision: Math.max(own.darkvision, ...lent.map(({ modifier: m }) => m.darkvision ?? 0)),
     // True Seeing (p. 171)
     truesight: Math.max(own.truesight, ...lent.map(({ modifier: m }) => m.truesight ?? 0)),
@@ -16988,6 +17093,8 @@ function occupantFor(
     return "pass";
   // Gaseous Form: "The target can enter and occupy the space of another creature."
   if (lastingSays(e, mover.id, "vapor")) return "pass";
+  // Cloak of Shadows (Warrior of Shadow; our addition).
+  if (mover.character !== null && rulesOf(ctx, mover).includes("cloaked")) return "difficult";
   // Incorporeal Movement, Air Form, Swarm (our addition).
   const own = defOf(ctx, mover);
   if (traitWith(own, "incorporeal") || sharesSpace(own, defOf(ctx, x), false)) return "difficult";

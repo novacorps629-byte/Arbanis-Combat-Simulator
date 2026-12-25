@@ -54,8 +54,7 @@ export function wonderOf(d100: number, more: (sides: number) => number): Wonder 
   }
   if (d100 <= 64) return { tells: "covers the ground with grass" };
   if (d100 <= 68) return { tells: "sends an object nobody holds to the Ethereal Plane" };
-  if (d100 <= 72)
-    return cast("enlarge-reduce", "Enlarge/Reduce", { on: "self", word: "reduce" });
+  if (d100 <= 72) return cast("enlarge-reduce", "Enlarge/Reduce", { on: "self", word: "reduce" });
   if (d100 <= 77) return { tells: "makes leaves grow from the nearest creature" };
   if (d100 <= 82) return { tells: "bursts with colorful light", power: "light" };
   if (d100 <= 87) return cast("invisibility", "Invisibility", { on: "self" });

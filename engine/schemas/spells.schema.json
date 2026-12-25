@@ -56,6 +56,9 @@
         "item_power": {
           "type": "boolean"
         },
+        "item_version": {
+          "type": "boolean"
+        },
         "mechanics": {
           "default": null,
           "anyOf": [
@@ -136,6 +139,9 @@
             "type": "boolean"
           },
           "item_power": {
+            "type": "boolean"
+          },
+          "item_version": {
             "type": "boolean"
           },
           "mechanics": {

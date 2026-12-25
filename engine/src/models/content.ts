@@ -1372,7 +1372,9 @@ export const GrantsSchema: z.ZodType<Grants, unknown> = z
           z.strictObject({
             spell: z.string(),
             feet: z.int().min(5),
-            max_size: z.enum(["tiny", "small", "medium", "large", "huge", "gargantuan"]).default("large"),
+            max_size: z
+              .enum(["tiny", "small", "medium", "large", "huge", "gargantuan"])
+              .default("large"),
           }),
         )
         .optional(),
@@ -2656,6 +2658,8 @@ export const SpellDefSchema = z.strictObject({
   concentration: z.boolean().default(false),
   /** Not a spell, but what a magic item does, written like one (`ItemPowerSchema`; our addition). */
   item_power: z.boolean().optional(),
+  /** A spell as one magic item changes it, such as the longer Fear of a Wand of Fear (our addition, P46). */
+  item_version: z.boolean().optional(),
   /** What the spell does, as data; `null` while it's only text. */
   mechanics: SpellMechanicsSchema.nullable().default(null),
 });

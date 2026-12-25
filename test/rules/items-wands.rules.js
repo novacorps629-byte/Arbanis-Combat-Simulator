@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyOption, legalOptions, whoDecides } from '../../src/rules/fight.js';
 import { changed, content, withDice } from './arena.js';
+import { hero } from './heroes.js';
 import { carrying, choose, creature, effectsOn, facts, nextTurn, optionsOf, rolled, seen, settle, sheet, use } from './items.js';
 
 const WIZARD = 'comparison-wizard';
@@ -223,7 +224,6 @@ test('Retributive Strike: the staff breaks, for 4 or 6 times its charges to ever
 
 test('a last charge: the staff is destroyed, loses its powers or regains charges, each in its own way', () => {
   const LAST = {
-    'staff-of-fire': { charges: 3, power: 'fireball', 1: undefined },
     'staff-of-frost': { charges: 1, power: 'fog-cloud', 1: undefined },
     'staff-of-charming': { charges: 1, power: 'charm-person', dice: [[20, 5], [20, 5]], 1: undefined },
     'staff-of-swarming-insects': { charges: 1, power: 'cloud', 1: undefined },
@@ -238,12 +238,10 @@ test('a last charge: the staff is destroyed, loses its powers or regains charges
     const state = carrying({ [id]: 1 }, { who, foe: 'ogre J3, bandit H5', change: left(id, charges, who) });
     const own = state.characters[who].state.inventory.find((x) => x.item === id).id;
     const after = (...last) => use(state, `item:${id}:${power}`, ...dice, ...last).state.characters[who].state.inventory;
-    if (id !== 'staff-of-fire') {
-      const inventory = after([20, 1]);
-      const now = inventory.find((x) => x.id === own) ?? inventory.find((x) => x.equipped && /staff|weapon/.test(x.item));
-      assert.equal(now?.item, becomes, id);
-      assert.equal(after([20, 2]).find((x) => x.item === id).charges_spent, max, id);
-    }
+    const inventory = after([20, 1]);
+    const now = inventory.find((x) => x.id === own) ?? inventory.find((x) => x.equipped && /staff|weapon/.test(x.item));
+    assert.equal(now?.item, becomes, id);
+    assert.equal(after([20, 2]).find((x) => x.item === id).charges_spent, max, id);
     if (back) assert.equal(after([20, 20], back.slice(0, 2)).find((x) => x.item === id).charges_spent, max - back[2], id);
   }
 });
@@ -274,6 +272,20 @@ test('Staff of the Magi: its spells, and it absorbs a spell cast at its holder a
   for (const [power, charges] of Object.entries(spent)) assert.deepEqual(cast(power).spent, [charges], power);
   // These two cost nothing.
   for (const power of ['enlarge-reduce', 'protection-from-evil-and-good']) assert.equal(cast(power).spent, undefined, power);
+});
+
+test('Staff of the Magi: absorbed spells become charges, and one too many for it makes it break', () => {
+  const foe = hero('wizard', 5, { wanted: ['hold-person'] });
+  const after = (charges) => {
+    const state = carrying({ 'staff-of-the-magi': 1 }, { who: WIZARD, foe: `${foe} H3`, turn: foe, change: left('staff-of-the-magi', charges) });
+    return settle(state, optionsOf(state, `spell:hold-person:${WIZARD}`)[0], /Absorb/);
+  };
+  const fits = after(40);
+  assert.equal(facts(fits.events).saves, undefined);
+  assert.equal(item(fits.state, WIZARD, 'staff-of-the-magi').charges_spent, 8);
+  const burst = after(49);
+  assert.match(tells(burst.events).join(), /breaks, with 50 charges in it/);
+  assert.equal(item(burst.state, WIZARD, 'staff-of-the-magi'), undefined);
 });
 
 test('Staff of the Python: a Giant Constrictor Snake on the holder\'s side, called back with a Bonus Action, and lost if it dies', () => {
@@ -439,7 +451,7 @@ test('Spell Scroll: a spell of too high a level takes a check of DC 10 plus its 
 
 test('Spell Scroll: every spell in the SRD can be written on one, and the numbers go by its level', () => {
   const { variants } = content.catalog.magic_items['spell-scroll'];
-  const spells = Object.values(content.catalog.spells).filter((x) => !x.item_power && !x.id.includes('--'));
+  const spells = Object.values(content.catalog.spells).filter((x) => !x.item_power && !x.item_version);
   assert.equal(variants.length, spells.length);
   // Page 245: the save DC and the attack bonus for each level from 0 to 9.
   const saves = { 'burning-hands': 13, fireball: 15, 'cone-of-cold': 17, 'disintegrate': 17, 'finger-of-death': 18, 'incendiary-cloud': 18, 'meteor-swarm': 19 };
@@ -449,4 +461,21 @@ test('Spell Scroll: every spell in the SRD can be written on one, and the number
     const asked = events.find(({ type, who }) => type === 'save' && who === 'ogre');
     assert.equal(asked?.dc, dc, spell);
   }
+});
+
+test('Use Magic Device (Thief, page 64): a 6 on a d6 keeps the charges, and any scroll can be read with Intelligence', () => {
+  const thief = hero('rogue', 13, { wanted: ['shortsword'] });
+  const mine = carrying({ 'wand-of-magic-missiles': 1 }, { who: thief, foe: 'ogre J3' });
+  const spent = (d6) => {
+    const { events, state } = use(mine, 'item:wand-of-magic-missiles', [4, 2], [6, d6]);
+    assert.ok(events.some(({ type }) => type === 'roll'));
+    return item(state, thief, 'wand-of-magic-missiles').charges_spent;
+  };
+  assert.deepEqual([spent(5), spent(6)], [1, 0]);
+  const scroll = (level) => carrying({ 'spell-scroll:fireball': 1 }, { who: hero('rogue', level, { wanted: ['shortsword'] }), foe: 'ogre J3' });
+  assert.equal(optionsOf(scroll(12), 'item:').length, 0);
+  assert.equal(optionsOf(scroll(13), 'item:').length > 0, true);
+  // A check with Intelligence (Arcana) for whatever is above level 1. This Rogue's Reliable Talent makes a 1 a 10.
+  const check = use(scroll(13), 'item:spell-scroll', [20, 1]).events.find(({ type }) => type === 'check');
+  assert.deepEqual([check.ability, check.skill, check.dc, check.success], ['int', 'arcana', 13, true]);
 });

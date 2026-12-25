@@ -1119,7 +1119,8 @@ export const MESSAGES_EN = {
     "{name}: {what} {total} vs {dc}. Turn it into a success with the Staff of Charming?",
   "decision.reflect_enchantment":
     "{name} resists {spell}. Take a Reaction and spend a charge to turn it back on {caster}?",
-  "item.absorbs": "{name}'s {item} absorbs {spell}: {count, plural, one {# charge} other {# charges}} more",
+  "item.absorbs":
+    "{name}'s {item} absorbs {spell}: {count, plural, one {# charge} other {# charges}} more",
   "item.recalled": "{name} calls back what the {item} brought",
   "item.breaks": "The {item} breaks, with {count, plural, one {# charge} other {# charges}} in it",
   "item.wonder": "{name}'s wand: {effect}",

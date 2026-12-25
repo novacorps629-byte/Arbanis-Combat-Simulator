@@ -363,7 +363,7 @@ function addItemPowers(tables: Record<TableName, Record<string, unknown>>): void
         const spells = Object.values(tables.spells) as SpellDef[];
         const none = GrantsSchema.parse({});
         item.variants = spells
-          .filter((x) => !x.item_power && !x.id.includes("--"))
+          .filter((x) => !x.item_power && !x.item_version)
           .map(({ id, name }) => ({ id, name, grants: none }));
       }
       // Wand of Fear's 60-foot Cone (P46): the spell, as the item changes it.
@@ -371,7 +371,7 @@ function addItemPowers(tables: Record<TableName, Record<string, unknown>>): void
         const spell = structuredClone(tables.spells[power.spell ?? ""]) as SpellDef;
         for (const [path, value] of Object.entries(power.changes)) change(spell, path, value);
         const id = `${item.id}--${power.id}`;
-        tables.spells[id] = { ...spell, id, lists: [] } satisfies SpellDef;
+        tables.spells[id] = { ...spell, id, lists: [], item_version: true } satisfies SpellDef;
       }
       if (!power.does) continue;
       const { level, range, duration, concentration, mechanics } = power.does;

@@ -87,7 +87,8 @@ export function carriedPowers(carrier: Carrier, catalog: Catalog): CarriedPower[
     (item.magic?.powers ?? []).map((own): CarriedPower => {
       const instance = carrier.inventory[i] as ItemInstance;
       const magic = item.magic as MagicItemDef;
-      const text = own.spell === "$variant" ? lookup(catalog.spells, item.variant ?? "") : undefined;
+      const text =
+        own.spell === "$variant" ? lookup(catalog.spells, item.variant ?? "") : undefined;
       const power = text ? written(own, text) : own;
       const key = (toggle: string) => `item:${item.id}:${toggle}`;
       const toggle = power.toggles ? key(power.toggles) : null;

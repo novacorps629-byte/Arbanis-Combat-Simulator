@@ -14,7 +14,7 @@ export async function check(root) {
   }
   const counts = {
     creatures: Object.keys(catalog.monsters).length,
-    spells: Object.values(catalog.spells).filter((x) => !x.item_power).length,
+    spells: Object.values(catalog.spells).filter((x) => !x.item_power && !x.item_version).length,
     maps: maps.size,
     characters: characters.size,
     setups: setups.size,

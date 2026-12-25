@@ -237,7 +237,8 @@ function subclassSteps(scene, { options, strikes, acted, reached }) {
   // Nobody can be got to on foot: a leap to the nearest of them.
   if (!reached && !acted) {
     for (const [name, why] of [['travel-as-rage-starts', 'to get there'], ['eagle', 'to get there'], ['shadow-step', 'to get there and strike with Advantage'], ['travel-along-the-tree', 'to get there'], ['arcane-charge', 'to get there'], ['moonlight-step', 'to get there and strike with Advantage']]) {
-      const [leap] = all(name);
+      // With a Focus Point, a strike follows a Shadow Step.
+      const leap = all(name).find(({ action }) => action.amount) ?? all(name)[0];
       if (leap) steps.push({ value: 0.03 * worth(me) + 0.1, option: leap, why });
     }
   }

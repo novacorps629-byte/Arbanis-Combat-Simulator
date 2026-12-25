@@ -54,8 +54,14 @@ test('Improved Shadow Step: in any light for a Focus Point, with an Unarmed Stri
   const paid = take(light, 'feature:monk:shadow-step').state;
   assert.equal(points(paid, me), points(light, me) - 1);
   assert.ok(ids(paid).includes('attack:Unarmed Strike:granted:ogre'));
+  // In the shade the point is a choice, and the strike comes only with it.
   const dark = night(11);
-  assert.equal(points(take(dark, 'feature:monk:shadow-step').state, me), points(dark, me));
+  const [free, bought] = legalOptions(dark).filter(({ id }) => id.includes('shadow-step'));
+  const strikes = (state) => ids(state).includes('attack:Unarmed Strike:granted:ogre');
+  const saved = take(dark, free).state;
+  assert.deepEqual([points(saved, me), strikes(saved)], [points(dark, me), false]);
+  const spent = take(dark, bought).state;
+  assert.deepEqual([points(spent, me), strikes(spent)], [points(dark, me) - 1, true]);
 });
 
 test('Cloak of Shadows: Invisible, through others, and a free Flurry of Blows, out of Bright Light', () => {

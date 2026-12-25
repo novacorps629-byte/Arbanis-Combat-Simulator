@@ -312,7 +312,7 @@ const SECOND = {
     const shaded = dark() ? all.filter(dark) : [];
     const point = viewOf(state, me.id).rules.includes('improved_shadow_step') && sheet.play.uses.some(({ key: id, max, spent }) => id === 'monk:focus-points' && max > spent);
     if (shaded.length) offer({ to: shaded[0] }, { choose: { to: { feet: 60, squares: shaded.map(squareName) } } });
-    if (point && all.length > shaded.length) offer({ to: all.find((at) => !shaded.includes(at)) }, { label: `${entry.label} (1 Focus Point, in any light)`, choose: { to: { feet: 60, squares: all.map(squareName) } } });
+    if (point && all.length) offer({ to: all[0], amount: 1 }, { label: `${entry.label} (1 Focus Point, in any light, with an Unarmed Strike)`, choose: { to: { feet: 60, squares: all.map(squareName) } } });
   },
   move_darkness({ state, me, offer }) {
     const zone = state.encounter.zones.find(({ by, spell, point }) => by === me.id && spell === 'darkness' && point);

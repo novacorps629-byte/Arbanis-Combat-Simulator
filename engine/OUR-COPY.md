@@ -643,6 +643,8 @@ The rules of eight more subclasses that aren't in the SRD, from the sheets Allen
 - **`bonus_action` on `cast`** works for a Paladin's spells while Elder Champion is on.
 - **New marks:** `tree_life` (Temporary Hit Points that end with a Rage) and `stepped` (Shadow Step's Advantage).
 - **Simplified:** Destructive Stride deals the element that its target resists least. Inspiring Smite is shared out evenly. A friend who stays in an Aura of Alacrity always has its 10 feet. A Warrior of Shadow sees through its own Darkness as with Devil's Sight. Hand of Ultimate Mercy, Animal Speaker, Nature Speaker and the longer jumps of Peerless Athlete do nothing in a fight.
+- **Improved Shadow Step** gives its Unarmed Strike only for the Focus Point, which `amount` on the action spends in the shade too (Allen, 25 December 2026).
+- **Rage of the Gods** (group 1) can save the Zealot too, as Allen decided on the same day. It isn't checked against the book.
 - **Left out:** Beast Sense (Wild Heart) and Yolande's Regal Presence (Glory, level 17), which aren't in the SRD.
 
 - `src/models/content.ts`, `src/models/encounter.ts`: the new values.

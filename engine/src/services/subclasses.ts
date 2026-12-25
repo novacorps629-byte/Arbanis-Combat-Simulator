@@ -540,7 +540,8 @@ export function subclassFeatures(tools: SubclassTools) {
     if (e.round === 0) return null;
     const own = later.undying(t);
     if (own !== null) return own;
-    for (const by of friends(t)) {
+    // The Zealot can save themselves too (Allen, 25 December 2026).
+    for (const by of [t, ...friends(t)]) {
       if (!knows(by, "rage_of_the_gods") || !tools.hasReaction(by) || apart(by, t) > 30) continue;
       const sheet = tools.sheetOf(by);
       const divine = sheet?.toggles.some((x) => x.active && x.key.endsWith(":rage-of-the-gods"));
@@ -637,7 +638,7 @@ export function subclassFeatures(tools: SubclassTools) {
     amount: number | undefined,
     more: { to?: AirPoint; targets: readonly C[] },
   ): void => {
-    if (later.feature(c, t, f, more) || third.feature(c, t, f, more)) return;
+    if (later.feature(c, t, f, amount, more) || third.feature(c, t, f, more)) return;
     const sheet = tools.sheetOf(c) as Sheet;
     const level = (id: string) => sheet.classes.find((x) => x.class_id === id)?.level ?? 0;
     const dodges = (x: C, ac: number) => {

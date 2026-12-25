@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { decide } from '../../src/ai/decide.js';
 import { applyOption, legalOptions, memberOf } from '../../src/rules/fight.js';
 import { changed, withDiceIn } from '../rules/arena.js';
-import { attackWith, from as people } from '../rules/dummies.js';
+import { attackWith, from as people, turnOf as onTurn } from '../rules/dummies.js';
 import { playOut, scene, turn } from './tactics.js';
 
 const KINDS = ['fast', 'full'];
@@ -24,7 +24,8 @@ const inForm = (id, form) => (_, get) => { get(id).form = form; };
 /** What has to be among what it does (a list: one of these), and then what may not be. */
 const POSITIONS = [
   ['a werewolf beside an enemy becomes something with a Bite', ['werewolf C3'], ['ogre D3'], {}, ['wolf', 'attack']],
-  ['a werebear beside an enemy becomes a bear', ['werebear C3'], ['ogre E3'], {}, ['bear', 'attack']],
+  // One Bite and one Handaxe or Rend: a little more in hybrid form than as a bear.
+  ['a werebear beside an enemy becomes something with a Bite', ['werebear C3'], ['ogre E3'], {}, ['hybrid', 'attack']],
   ['a wererat beside an enemy becomes something with a Bite', ['wererat C3'], ['ogre D3'], {}, ['hybrid', 'attack']],
   ['a werewolf that fights well as it is stays so', ['werewolf C3'], ['ogre D3'], { change: inForm('werewolf', 'hybrid') }, ['attack'], ['wolf', 'humanoid']],
   ['a werewolf shoots at someone too far to bite', ['werewolf A3'], ['ogre S3'], {}, ['attack'], ['wolf', 'hybrid']],
@@ -47,6 +48,8 @@ const POSITIONS = [
   ['a mage casts at a group', ['mage C3'], ['ogre I3', 'ogre I5', 'ogre K3', 'ogre K5'], {}, ['cone-of-cold']],
   ['a ghost on the Ethereal Plane comes back to fight', ['ghost C3'], ['ogre D3'], { change: (_, get) => { get('ghost').ethereal = true; } }, ['Etherealness']],
   ['a ghost beside its prey stays', ['ghost C3'], ['ogre D3'], {}, [], ['Etherealness']],
+  ['a ghost that has had enough leaves by the Ethereal Plane', ['ghost C3'], ['knight D3'], { profile: { retreat: { whenHpBelow: 0.9 } }, change: (_, get) => { get('ghost').hp = 5; } }, ['Etherealness']],
+  ['so does a nightmare', ['nightmare C3'], ['knight E3'], { profile: { retreat: { whenHpBelow: 0.9 } }, change: (_, get) => { get('nightmare').hp = 5; } }, ['Ethereal Stride']],
   ['a nightmare beside its prey stays', ['nightmare C3'], ['ogre E3'], {}, ['attack'], ['Ethereal Stride']],
 ];
 for (const [title, left, right, how, wanted, not = []] of POSITIONS) {
@@ -65,6 +68,26 @@ for (const [title, left, right, how, wanted, not = []] of POSITIONS) {
 }
 
 for (const tactics of KINDS) {
+  // Damage ends Charm Person and Charm Monster, so the attacks on the same enemy come first.
+  for (const [who, spell, change] of [['vampire', 'charm-person'], ['dryad', 'charm-monster', (_, get) => { get('dryad').daily_used = { 'Spellcasting#entangle': 1 }; }]]) {
+    test(`a ${who} attacks first and charms afterwards (${tactics})`, () => {
+      const names = doneBy(set([`${who} C3`], ['knight D3'], { change }), tactics);
+      assert.ok(names.includes('attack') && names.includes(spell), names.join(', '));
+      assert.ok(names.lastIndexOf('attack') < names.indexOf(spell), names.join(', '));
+    });
+  }
+  test(`a dryad keeps the charm on one enemy, and strikes the other (${tactics})`, () => {
+    const made = set(['dryad C3'], ['knight D3', 'knight D4'], { change: (_, get) => { get('dryad').daily_used = { 'Spellcasting#entangle': 1 }; } });
+    const start = { ...made, state: withDiceIn(people, made.state, [20, 2], [20, 3]) };
+    const { state, done: [first, ...rest] } = turn(start, tactics);
+    assert.equal(first.action.spell, 'charm-monster');
+    assert.ok(state.encounter.effects.some(({ condition }) => condition === 'charmed'));
+    const on = first.action.targets[0];
+    assert.ok(rest.filter(({ action }) => action.type === 'attack').every(({ action }) => action.target !== on));
+    // On its next turn it doesn't let go of that one for the other.
+    const next = turn({ ...start, state: onTurn(state, 'dryad') }, tactics);
+    assert.ok(!next.done.some(({ action }) => action.spell === 'charm-monster'));
+  });
   test(`a mage raises Shield against a hit that it turns into a miss (${tactics})`, () => {
     const made = set(['mage C3'], ['guard D3', 'ogre H8']);
     const guard = changed(made.state, (copy) => { copy.encounter.turn = copy.encounter.order.indexOf('guard'); }, people);

@@ -4320,7 +4320,7 @@
   {"target":"monsters/succubus","op":"set","path":"actions.2.casts","value":{"ability":"cha","save_dc":15,"attack_bonus":null,"spells":[{"spell":"dominate-person","level":8}]}},
   {"target":"monsters/unicorn","op":"set","path":"bonus_actions.0.casts","value":{"ability":"cha","save_dc":14,"attack_bonus":null,"spells":[{"spell":"cure-wounds","note":"another creature"},{"spell":"lesser-restoration","note":"another creature"}]}},
   {"target":"monsters/pit-fiend","op":"set","path":"actions.4.casts","value":{"ability":"cha","save_dc":21,"attack_bonus":null,"spells":[{"spell":"fireball","level":5},{"spell":"hold-monster","level":7},{"spell":"wall-of-fire"}],"twice":"fireball"}},
-  {"target":"monsters/ghost","op":"set","path":"actions.2.deed","value":{"do":"ethereal"}},
+  {"target":"monsters/ghost","op":"set","path":"actions.2.deed","value":{"do":"ethereal","spell":"etherealness"}},
   {"target":"monsters/nightmare","op":"set","path":"actions.1.deed","value":{"do":"ethereal","brings":{"count":3,"feet":5}}},
   {"target":"monsters/wraith","op":"set","path":"actions.1.deed","value":{"do":"raise","monster":"specter","type":"humanoid","feet":10,"rounds":10,"most":7}},
   {"target":"monsters/treant","op":"set","path":"actions.3.deed","value":{"do":"animate","count":2,"feet":60,"leash":120,"abilities":{"int":1,"cha":1}}},

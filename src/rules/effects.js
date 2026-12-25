@@ -255,6 +255,9 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
   return {
     roll: m.attack ? 'attack' : m.save ? 'save' : 'none',
     ...(m.modifiers?.length ? { lays: spell.name } : {}),
+    // "ends early if the dryad casts the spell again": whom it would let go of.
+    ...(via && me.monster !== null && castsOf(state, me.id, via)?.spells.some((x) => x.spell === id && x.note.includes('casts the spell again'))
+      ? { letsGo: state.encounter.marks.filter(({ by, label }) => by === me.id && label === spell.name).map(({ on }) => on) } : {}),
     ...(m.attack ? { bonus: casting.attack_bonus ?? 0, critical: 20, melee: m.attack === 'melee', ...(potent ? { onMiss: (damage.dice + damage.flat) / 2 } : {}) } : {}),
     ...(m.save ? { ability: m.save.ability, dc: casting.save_dc ?? 10, half: potent || m.save.on_success === 'half' } : {}),
     range: hit ? 10_000 : (feet + farther) * (metamagic?.option === 'distant' ? 2 : 1),

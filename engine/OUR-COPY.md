@@ -641,6 +641,7 @@ What monsters do with spells, forms and other creatures, as data in `content/srd
 - **Moonbeam (p. 151)** gives whoever fails its save the true form back, also from Wild Shape and Polymorph, and keeps it so until it has left the light (`beamed`).
 - **Create Specter and Animate Trees.** `bring` has become `bringOne`, which can also say what the new creature lacks, its scores, and how far from its maker it lasts (`leash`). The caller says where the trees are.
 - **Shield as a monster's Reaction.** `shieldOf` and the Counterspell of a stat block share one count of uses (`reactionSpell`).
-- **The new action `store`** puts a spell in a Shield Guardian before the fight starts, with its caster's numbers.
+- **The new action `store`** puts a spell in a Shield Guardian before the fight starts, with its caster's numbers. It keeps the caster's ability modifier (`casts.modifier`) and the spell's own casting time.
+- **After Antigravity's review of pull request 68.** The deed `ethereal` can be a spell (`spell`, the ghost's), can't be done in an Antimagic Field (p. 109) or while befuddled, and needs a save in a Forcecage (p. 134). Moonbeam holds only whoever was shape-shifted when it failed the save, and a vampire that it holds is destroyed at 0 Hit Points. A cloud of mist can't be on a water square, only above it (p. 336). The dryad's Charm Monster ends when it casts the spell again (p. 282).
 
 The code is in `src/models` (`content.ts`, `encounter.ts`), `src/rules` (`shapes.ts`, `rng.ts`), `src/services` (`encounter.ts`, `monster-effects.ts`, `options.ts`), `src/index.ts` and `src/messages/en.ts`. `schemas/` and the bundled content are regenerated. The tests are in `test/rules/casters-shapes.rules.js` and `test/ai/casters-shapes.rules.js`, outside the engine.

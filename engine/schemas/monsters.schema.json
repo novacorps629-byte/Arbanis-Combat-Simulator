@@ -387,6 +387,11 @@
                           }
                         ]
                       },
+                      "modifier": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
                       "spells": {
                         "type": "array",
                         "items": {
@@ -7633,6 +7638,9 @@
                       "do": {
                         "type": "string",
                         "const": "ethereal"
+                      },
+                      "spell": {
+                        "type": "string"
                       },
                       "brings": {
                         "type": "object",
@@ -14148,6 +14156,11 @@
                           }
                         ]
                       },
+                      "modifier": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
                       "spells": {
                         "type": "array",
                         "items": {
@@ -21394,6 +21407,9 @@
                       "do": {
                         "type": "string",
                         "const": "ethereal"
+                      },
+                      "spell": {
+                        "type": "string"
                       },
                       "brings": {
                         "type": "object",
@@ -27909,6 +27925,11 @@
                           }
                         ]
                       },
+                      "modifier": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
                       "spells": {
                         "type": "array",
                         "items": {
@@ -35155,6 +35176,9 @@
                       "do": {
                         "type": "string",
                         "const": "ethereal"
+                      },
+                      "spell": {
+                        "type": "string"
                       },
                       "brings": {
                         "type": "object",
@@ -41670,6 +41694,11 @@
                           }
                         ]
                       },
+                      "modifier": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
                       "spells": {
                         "type": "array",
                         "items": {
@@ -48916,6 +48945,9 @@
                       "do": {
                         "type": "string",
                         "const": "ethereal"
+                      },
+                      "spell": {
+                        "type": "string"
                       },
                       "brings": {
                         "type": "object",
@@ -55505,6 +55537,11 @@
                           }
                         ]
                       },
+                      "modifier": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
                       "spells": {
                         "type": "array",
                         "items": {
@@ -62751,6 +62788,9 @@
                       "do": {
                         "type": "string",
                         "const": "ethereal"
+                      },
+                      "spell": {
+                        "type": "string"
                       },
                       "brings": {
                         "type": "object",
@@ -69583,6 +69623,11 @@
                             }
                           ]
                         },
+                        "modifier": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "spells": {
                           "type": "array",
                           "items": {
@@ -76829,6 +76874,9 @@
                         "do": {
                           "type": "string",
                           "const": "ethereal"
+                        },
+                        "spell": {
+                          "type": "string"
                         },
                         "brings": {
                           "type": "object",
@@ -83344,6 +83392,11 @@
                             }
                           ]
                         },
+                        "modifier": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "spells": {
                           "type": "array",
                           "items": {
@@ -90590,6 +90643,9 @@
                         "do": {
                           "type": "string",
                           "const": "ethereal"
+                        },
+                        "spell": {
+                          "type": "string"
                         },
                         "brings": {
                           "type": "object",
@@ -97105,6 +97161,11 @@
                             }
                           ]
                         },
+                        "modifier": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "spells": {
                           "type": "array",
                           "items": {
@@ -104351,6 +104412,9 @@
                         "do": {
                           "type": "string",
                           "const": "ethereal"
+                        },
+                        "spell": {
+                          "type": "string"
                         },
                         "brings": {
                           "type": "object",
@@ -110866,6 +110930,11 @@
                             }
                           ]
                         },
+                        "modifier": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "spells": {
                           "type": "array",
                           "items": {
@@ -118112,6 +118181,9 @@
                         "do": {
                           "type": "string",
                           "const": "ethereal"
+                        },
+                        "spell": {
+                          "type": "string"
                         },
                         "brings": {
                           "type": "object",
@@ -124701,6 +124773,11 @@
                             }
                           ]
                         },
+                        "modifier": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "spells": {
                           "type": "array",
                           "items": {
@@ -131947,6 +132024,9 @@
                         "do": {
                           "type": "string",
                           "const": "ethereal"
+                        },
+                        "spell": {
+                          "type": "string"
                         },
                         "brings": {
                           "type": "object",

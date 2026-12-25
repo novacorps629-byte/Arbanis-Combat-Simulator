@@ -2045,16 +2045,10 @@ function run(
     const sheet =
       t.character === null
         ? null
-        : computePlaySheet(
-            characterRef(ctx, t).build,
-            characterRef(ctx, t).state,
-            ctx.catalog,
-          );
+        : computePlaySheet(characterRef(ctx, t).build, characterRef(ctx, t).state, ctx.catalog);
     const spell =
       own?.spell ??
-      sheet?.spells
-        .map((x) => lookup(ctx.catalog.spells, x.id))
-        .find((x) => x?.mechanics?.shields);
+      sheet?.spells.map((x) => lookup(ctx.catalog.spells, x.id)).find((x) => x?.mechanics?.shields);
     const bonus = spell?.mechanics?.shields;
     const slot = sheet?.play.spell_slots.find((x) => x.level >= 1 && x.spent < x.total);
     if (!spell || !bonus || !(slot || own)) return null;
@@ -10824,7 +10818,13 @@ function run(
     // Misty Escape: it "uses Shape-Shift to become mist", or is destroyed when it can't. Either way
     // it doesn't fight on (P32).
     const own = c.monster === null ? null : ownMonsterDef(ctx, c);
-    if (own?.traits.some((x) => x.escapes) && now.hp === 0 && before.hp > 0 && !wetOrSunlit(c)) {
+    if (
+      own?.traits.some((x) => x.escapes) &&
+      now.hp === 0 &&
+      before.hp > 0 &&
+      !wetOrSunlit(c) &&
+      !beamOn(c)
+    ) {
       notes.push(message("monster.escapes", { name: c.name }));
       rng.note?.({ kind: "changes", by: c.id, dice: [], what: "escapes" });
     }
@@ -11170,11 +11170,14 @@ function run(
     return ground?.sunlit === true || ground?.running === true;
   };
   /** Moonbeam (p. 151): it "can't shape-shift until it leaves the Cylinder". */
-  const checkBeam = (c: EncounterCombatant): void => {
+  const beamOn = (c: EncounterCombatant): Encounter["zones"][number] | null => {
     const beam = c.beamed && e.zones.find((z) => z.id === c.beamed);
     const squares = beam && zoneSquares(beam);
-    if (beam && squares && standsIn(squares, c))
-      fail(message("refusal.shape_held", { name: c.name, label: beam.label }));
+    return beam && squares && standsIn(squares, c) ? beam : null;
+  };
+  const checkBeam = (c: EncounterCombatant): void => {
+    const beam = beamOn(c);
+    if (beam) fail(message("refusal.shape_held", { name: c.name, label: beam.label }));
     delete c.beamed;
   };
   /** `c` takes another form of its own (Shape-Shift; P32). */
@@ -11208,9 +11211,10 @@ function run(
     const shape = shapeOf(c);
     const shift = !shape && c.monster !== null ? shiftOf(ownMonsterDef(ctx, c)) : null;
     const own = shift?.forms[0];
-    if (!shape && !shift) return;
+    // Only "if the creature is shape-shifted": in its true form nothing holds it.
     if (shape) leaveForm(c, shape.source, message("why.ended"));
     else if (own && shift && formNow(ctx, c, shift) !== own) shiftTo(c, own, "Moonbeam");
+    else return;
     c.beamed = zone;
   };
   /** What a monster does without an attack roll or a save (`MonsterActionSchema.deed`; P31). */
@@ -11338,6 +11342,16 @@ function run(
       no();
       return;
     }
+    if (deed.do === "ethereal") {
+      if (deed.spell && lastingSays(e, c.id, "befuddled"))
+        fail(message("refusal.befuddled", { name: c.name }));
+      // No planar travel in an Antimagic Field (p. 109), nor into a Forbiddance (p. 133).
+      const closed = e.zones.some((z) => {
+        const squares = c.ethereal && z.only_types ? zoneSquares(z) : null;
+        return !!squares && standsIn(squares, c);
+      });
+      if (closed || highest.deadened(c)) fail(message("refusal.antimagic", { name: c.name }));
+    }
     // Part of its Multiattack, it costs nothing more (the Roper's Reel).
     const part = !!own && action.multiattack === true;
     if (!(part && c.used.action)) {
@@ -11419,7 +11433,10 @@ function run(
           return;
         }
         const back = c.ethereal === true;
-        for (const x of [c, ...along]) crosses(x, back);
+        // Out of a Forcecage only with a save, or "wastes the spell or effect" (p. 134).
+        if (!back && !leavesCage(c, null, line.name)) break;
+        crosses(c, back);
+        for (const x of along) if (back || leavesCage(x, null, line.name)) crosses(x, back);
         break;
       }
       case "shift": {
@@ -11441,7 +11458,8 @@ function run(
         const mine = e.combatants.filter(
           (x) => x.summon?.by === c.id && x.summon.label === label && !outOfFight(ctx, x),
         );
-        const type = t.monster === null ? creatureTypeOf(ctx, t) : ownMonsterDef(ctx, t).creature_type;
+        const type =
+          t.monster === null ? creatureTypeOf(ctx, t) : ownMonsterDef(ctx, t).creature_type;
         const fits =
           outOfFight(ctx, t) &&
           !!t.position &&
@@ -13630,9 +13648,7 @@ function run(
     case "take_shape": {
       const c = find(action.id);
       // Not the mist of its own Shape-Shift, which that ends (P32).
-      const over = isMist(ctx, c)
-        ? []
-        : e.marks.filter((x) => x.on === c.id && x.modifier?.vapor);
+      const over = isMist(ctx, c) ? [] : e.marks.filter((x) => x.on === c.id && x.modifier?.vapor);
       if (!over.length) fail(message("refusal.no_vapor", { name: c.name }));
       canAct(c);
       takeAction(c, "Magic");
@@ -15861,6 +15877,8 @@ function run(
       // The same spell again: what the first casting did ends, as with any other spell that needs
       // Concentration (p. 179). The sweep can't tell the two apart by name afterwards.
       const again = spell.concentration && concentrationOf(c) === spell.name;
+      // "ends early if the dryad casts the spell again" (p. 282; P32).
+      if (line?.note.includes("casts the spell again")) endSpell(c.id, spell.name);
       if (again && !(released && releasing?.held)) {
         stopHolding(c, spell.id);
         sweep();
@@ -16209,7 +16227,7 @@ export function monsterDef(ctx: EncounterContext, c: EncounterCombatant): Monste
   const shift = shiftOf(own);
   const now = shift && formNow(ctx, c, shift);
   const def = now ? formedMonster(own, now) : own;
-  return c.stored ? storing(def, c.stored) : def;
+  return c.stored ? storing(def, c.stored, lookup(ctx.catalog.spells, c.stored.spell)) : def;
 }
 
 /** Which of its own forms a creature with Shape-Shift has now (`is`), or null without one (P32). */
@@ -16235,11 +16253,15 @@ function formNow(
 
 /** A guardian with a spell stored in it can cast that spell, once (Spell Storing; P32). */
 const STORING = new WeakMap<MonsterDef, Map<string, MonsterDef>>();
-function storing(def: MonsterDef, x: NonNullable<EncounterCombatant["stored"]>): MonsterDef {
+function storing(
+  def: MonsterDef,
+  x: NonNullable<EncounterCombatant["stored"]>,
+  stored: SpellDef | undefined,
+): MonsterDef {
   const key = JSON.stringify(x);
   const known = STORING.get(def)?.get(key);
   if (known) return known;
-  const { spell, level, ability, save_dc, attack_bonus } = x;
+  const { spell, level, ability, save_dc, attack_bonus, modifier } = x;
   const action = MonsterActionSchema.parse({
     name: "Spell Storing",
     text: "The guardian casts the spell stored in it, requiring no spell components.",
@@ -16247,10 +16269,18 @@ function storing(def: MonsterDef, x: NonNullable<EncounterCombatant["stored"]>):
       ability,
       save_dc,
       attack_bonus,
+      modifier,
       spells: [{ spell, level: level || null, per_day: 1 }],
     },
   });
-  const made = { ...def, actions: [...def.actions, action] };
+  // It takes the spell's own casting time.
+  const time = stored?.casting_time ?? "Action";
+  const section = /^Bonus/i.test(time)
+    ? "bonus_actions"
+    : /^Reaction/i.test(time)
+      ? "reactions"
+      : "actions";
+  const made = { ...def, [section]: [...def[section], action] };
   const all = STORING.get(def) ?? new Map<string, MonsterDef>();
   STORING.set(def, all.set(key, made));
   return made;
@@ -17732,6 +17762,8 @@ export function moverOf(
       return !!stepBlocked({ ...terrain(at.altitude ?? 0), creatures: new Map() }, at, next, size);
     });
   /** Beside a wall it can cling to, or on the ground. */
+  const shift = c.monster === null || c.shape ? null : shiftOf(ownMonsterDef(ctx, c));
+  const mist = !!shift && formNow(ctx, c, shift).mist === true;
   const holdsWall = (at: AirPoint) => !at.altitude || ctx.grid?.ground?.(at, size).wall === true;
   const apart = (at: AirPoint, x: EncounterCombatant) =>
     feetApart(ctx, { ...c, position: { x: at.x, y: at.y }, altitude: at.altitude ?? 0 }, x) ?? 0;
@@ -17752,6 +17784,9 @@ export function moverOf(
         why = stepBlocked({ ...ground, body: { flows: true } }, from, to, size);
       }
       if (why) return { why };
+      // As mist, "it can't pass through liquid" (p. 336): it has to stay above water.
+      if (mist && !to.altitude && ctx.grid?.water?.({ x: to.x, y: to.y }, size))
+        return { why: message("refusal.mist_water", { name: c.name }).text };
       if (upended) return { why: `${c.name} hangs in the air` };
       const circle = circles.find(
         (x) => x.squares.has(squareKey(to)) !== x.squares.has(squareKey(from)),

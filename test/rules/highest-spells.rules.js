@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { context, createFight, legalOptions, viewOf, whyNot } from '../../src/rules/fight.js';
 import { moverOf } from '../../engine/dist/index.js';
-import { content, onTurnOf } from './arena.js';
+import { changed, content, onTurnOf } from './arena.js';
 import { hero, mage } from './heroes.js';
 import { at, FAIL, find, formulas, has, ids, later, lost, MAKE, only, scene, slotsSpent, take, tough, until } from './spell-scenes.js';
 
@@ -25,6 +25,12 @@ const refused = (state, id, change) => {
   const option = structuredClone(find(state, id));
   Object.assign(option.action, change);
   return whyNot(state, option);
+};
+/** What Befuddlement leaves on someone. */
+const muddle = () => {
+  mage(17, 'befuddlement');
+  const { state } = take(scene(['mage D5'], ['ogre I5'], 'mage', tough('ogre')), 'spell:befuddlement:ogre', { dice: [FAIL] });
+  return structuredClone(state.encounter.marks.find(({ on, modifier }) => on === 'ogre' && modifier?.befuddled));
 };
 /** Fights whose mage casts something before they start. */
 const prepared = (level, spell, { left = [], right = ['ogre K5'], carry, others = [] } = {}) => {
@@ -664,6 +670,27 @@ test('Animal Shapes: friends become Beasts of Challenge Rating 4 or lower, witho
 });
 
 // --- Antimagic Field, p. 109 -------------------------------------------------------------------------------
+
+test('no way to the Ethereal Plane from an Antimagic Field, and out of a Forcecage only with a save', () => {
+  const muddled = muddle();
+  mage(15, 'antimagic-field', 'forcecage');
+  for (const [id, name] of [['ghost', 'Etherealness'], ['nightmare', 'Ethereal Stride']]) {
+    const crossing = (state) => legalOptions(state).filter(({ action }) => action.ability === name);
+    const open = scene(['mage D5'], [`${id} E5`], 'mage', all(tough(id), carrying('ruby-dust')));
+    assert.equal(crossing(later(open, id)).length, 1);
+    assert.equal(crossing(later(take(open, 'spell:antimagic-field').state, id)).length, 0);
+    const cage = legalOptions(open).find(({ id: option, action }) => option.startsWith('spell:forcecage') && action.word === 'box');
+    const shut = later(take(scene(['mage D5'], [`${id} K5`], 'mage', all(tough(id), carrying('ruby-dust'))), cage.id).state, id);
+    for (const [dice, gone] of [[FAIL, false], [MAKE, true]]) {
+      const { state } = take(shut, crossing(shut)[0], { dice: [dice] });
+      assert.equal(Boolean(at(state, id).ethereal), gone, name);
+      assert.ok(at(state, id).used.action, 'the action is spent either way');
+    }
+    // The ghost casts a spell for it. The nightmare doesn't.
+    const befuddled = changed(later(open, id), (copy) => { copy.encounter.marks.push({ ...muddled, on: id }); });
+    assert.equal(crossing(befuddled).length, id === 'ghost' ? 0 : 1);
+  }
+});
 
 test('Antimagic Field: no spells or Magic actions inside, and none reach in', () => {
   mage(15, 'antimagic-field', 'fire-bolt', 'bless');

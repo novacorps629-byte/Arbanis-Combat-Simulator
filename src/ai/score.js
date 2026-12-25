@@ -699,7 +699,8 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
   // Charm Person and Suggestion take someone out of the fight, as long as nobody hurts it.
   const charm = hinders.find(({ charmed }) => charmed && charmed !== 'charmer');
   // One charm for another is only a gain when it is on someone much worse.
-  const swaps = does.concentration && (me.keeps ?? []).some(({ on, modifier }) => modifier?.charmed && scene.standing.some((x) => x.id === on && x.tamed && worth(x) >= chance * worth(target)));
+  const quiet = (id) => scene.standing.some((x) => x.id === id && x.tamed && worth(x) >= chance * worth(target));
+  const swaps = does.letsGo?.some(quiet) || (does.concentration && (me.keeps ?? []).some(({ on, modifier }) => modifier?.charmed && quiet(on)));
   if (charm && !target.tamed && !swaps) sum += control * chance * CHARMED[charm.charmed] * worth(target) * (target.damage > 0 ? 0.8 : 1);
   // Dominate Person: out of the fight, and in it on the other side.
   if (does.dominates) sum += control * chance * 1.5 * worth(target);

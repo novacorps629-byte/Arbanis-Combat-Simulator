@@ -3,7 +3,7 @@
 // for. Leaps, charges and teleports are weighed as places to be in, with everyone else's (decide.js).
 
 import { distance } from '../core/grid.js';
-import { burden, dangerAt, harm, price, struck, TURNS, worth, worthOn } from './score.js';
+import { burden, dangerAt, harm, price, TURNS, worth, worthOn } from './score.js';
 
 const NOTHING = { roll: 'none', damage: { dice: 0, flat: 0, types: [] } };
 const isLimited = ({ action }) => /\/Day/.test(action.ability);
@@ -65,16 +65,11 @@ export function monsterSteps(scene, { options, here, acted, moves }) {
 
   // Shape-Shift (P32): the form that fights best, and no disguise that changes nothing in a fight. Not
   // one that has to run to where it could strike from afar as it is.
-  const powerOf = ({ strikes, attacksPerAction }) => {
-    const reach = (melee) => Math.max(0, ...strikes.filter((s) => s.melee === melee).map((s) => struck(s, attacksPerAction)));
-    return { near: reach(true), far: reach(false) };
-  };
-  const power = (form) => {
-    const { near, far } = powerOf(form);
-    const close = Math.min(...standing.map((x) => x.near)) <= form.speed + 5;
+  const power = ({ near, far, speed }) => {
+    const close = Math.min(...standing.map((x) => x.near)) <= speed + 5;
     return close ? Math.max(near, far) : Math.max(0.5 * near, far);
   };
-  const shapes = options.filter(({ becomes }) => becomes).map((option) => ({ option, more: power(option.becomes) - power(me) }))
+  const shapes = options.filter(({ becomes }) => becomes).map((option) => ({ option, more: power(option.becomes) - power(option.now) }))
     .sort((a, b) => b.more - a.more || b.option.becomes.speed - a.option.becomes.speed);
   if (shapes[0]?.more > 0.3) {
     // One that takes an action costs a turn of attacks.

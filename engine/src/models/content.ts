@@ -3263,6 +3263,8 @@ const MonsterDeedSchema = z.discriminatedUnion("do", [
   /** It goes to the Ethereal Plane, or comes back, with this many willing creatures near it (P32). */
   z.strictObject({
     do: z.literal("ethereal"),
+    /** It casts this spell for it, without components (the ghost's Etherealness). */
+    spell: z.string().optional(),
     brings: z.strictObject({ count: z.int().min(1), feet: z.int() }).optional(),
   }),
   /**
@@ -3409,6 +3411,8 @@ export const MonsterActionSchema = z.strictObject({
       ability: z.enum(ABILITIES),
       save_dc: z.int().nullable(),
       attack_bonus: z.int().nullable(),
+      /** The ability modifier, when it is someone else's (Spell Storing; P32). */
+      modifier: z.int().optional(),
       spells: z.array(
         z.strictObject({
           spell: z.string(),

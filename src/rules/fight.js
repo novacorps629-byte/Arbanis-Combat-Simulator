@@ -347,7 +347,9 @@ function strongestSpell(state, caster, most) {
   const { catalog: { spells } } = around(state);
   let best = null;
   for (const { action, slot_levels: levels = [] } of engine.combatantOptions(state.encounter, caster.id, context(state), { check: false }).spells) {
-    const { level: own, mechanics, concentration } = spells[action.spell];
+    const { level: own, mechanics, concentration, casting_time: time } = spells[action.spell];
+    // A Reaction's trigger is for its own caster.
+    if (/^Reaction/.test(time)) continue;
     if (!own || own > most || action.item !== undefined || concentration || mechanics?.after_hit) continue;
     const level = caster.character === null ? action.slot_level ?? own : Math.max(own, ...levels.filter((x) => x <= most));
     if (level > most) continue;

@@ -511,6 +511,13 @@ function sumOf({ main, bonus, free }) {
 }
 /** Sacred Weapon starts the Attack action, so it is for a turn that has one (page 56). */
 export const goesWith = (free, main) => !free?.use.entry.does.attacking || main?.use.entry.kind === 'attack';
+/** An ability can go beside the attacks of a Multiattack: together they can beat it as all of the action (P32). */
+function besideAttacks(scene, uses, space, does) {
+  const { main, free } = does;
+  if (!main?.use.entry.action?.multiattack || !free?.use.entry.does.attacking) return does;
+  const strike = bestFrom(scene, uses.filter(({ entry, slot }) => entry.kind === 'attack' && slot === 'main'), space, true).main;
+  return strike && strike.value + free.value > main.value ? { ...does, main: strike } : does;
+}
 const better = (one, two) => Object.fromEntries(['main', 'bonus', 'free'].map((slot) => [slot, (two[slot]?.value ?? -Infinity) > (one[slot]?.value ?? -Infinity) ? two[slot] : one[slot]]));
 
 /**
@@ -529,7 +536,7 @@ export function plansFor(scene, uses, places, worthOf, { disengaged = false } = 
   // An area is only worth working out from here and from the likeliest places.
   const closely = ({ place, stand }) => {
     const single = bestFrom(scene, uses, place.space, true);
-    const does = areas.length ? better(single, bestArea(scene, areas, place.space)) : single;
+    const does = besideAttacks(scene, uses, place.space, areas.length ? better(single, bestArea(scene, areas, place.space)) : single);
     return { place, stand, does, value: stand + sumOf(does) };
   };
   const looked = rough.slice(0, CLOSER);

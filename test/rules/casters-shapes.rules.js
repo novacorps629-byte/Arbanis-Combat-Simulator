@@ -160,6 +160,15 @@ test('whoever the vampire charms lets it Bite, and the Bite doesn\'t end the cha
 
 // --- Shape-Shift ----------------------------------------------------------------------------------
 
+test('the dryad\'s Charm Monster ends when it casts the spell again', () => {
+  const start = standing(fight(['dryad A1'], ['weak D1', 'beast D3']), 'dryad');
+  const charm = (state, who) => taking(dice(state, [20, 1], [20, 1]), { ...casts(state, undefined, 'charm-monster')[0], action: { ...casts(state, undefined, 'charm-monster')[0].action, targets: [who] } }).state;
+  const charmed = (state) => state.encounter.effects.filter(({ condition }) => condition === 'charmed').map(({ target }) => target);
+  const once = charm(start, 'weak');
+  assert.deepEqual(charmed(once), ['weak']);
+  assert.deepEqual(charmed(charm(rested(once, 'dryad'), 'beast')), ['beast']);
+});
+
 test('Shape-Shift gives the sizes, Speeds and abilities of the text, and nothing else changes', (t) => {
   each(t, FILE, ({ id, monster, bonus, ability: { name, text, deed } }) => {
     const [own, ...others] = deed.forms;
@@ -280,6 +289,28 @@ test('Moonbeam gives a creature its true form back, until it has left the light'
   assert.ok(!find(man, 'werewolf').shape);
 });
 
+test('Moonbeam holds only whoever was shape-shifted, and a vampire that it holds can\'t escape as mist', () => {
+  const start = (form) => standing(fight(['vampire A1'], ['druid H1']), 'druid', (_, get) => { get('vampire').form = form; get('vampire').hp = 100; });
+  const under = (form) => taking(dice(start(form), [20, 1]), casts(start(form), undefined, 'moonbeam')[0]).state;
+  const [own, bat] = [under('vampire'), under('bat')];
+  assert.deepEqual([own, bat].map((state) => Boolean(find(state, 'vampire').beamed)), [false, true]);
+  const escapes = (state) => {
+    const low = change(rested(state, 'druid'), (_, get) => { get('vampire').hp = 1; get('druid').position = { x: 1, y: 0 }; });
+    return hitting(low, 'druid', attacksOf(low, 'vampire')[0].action.attack, 'vampire').events.some(({ what }) => what === 'escapes');
+  };
+  assert.deepEqual([escapes(own), escapes(bat)], [true, false]);
+});
+
+test('a cloud of mist stays above water', () => {
+  const start = (form) => turnOf(fight(['vampire A1'], ['weak T12'], { map: 'river' }), 'vampire', (_, get) => { get('vampire').form = form; });
+  // The river ends at column O.
+  const beside = (form) => change(start(form), (_, get) => { get('vampire').position = { x: 15, y: 0 }; });
+  const into = (state) => legalOptions(state).filter(({ to }) => to === 'O1').map(({ altitude = 0 }) => altitude);
+  assert.ok(into(beside('vampire')).includes(0));
+  const heights = into(beside('mist'));
+  assert.ok(!heights.includes(0) && heights.some((feet) => feet > 0), heights.join());
+});
+
 // --- the Ethereal Plane, and those who are brought into the fight ---------------------------------
 
 test('the ghost and the nightmare go to the Ethereal Plane and come back, the nightmare with others', (t) => {
@@ -377,6 +408,12 @@ test('a Shield Guardian starts with the strongest spell of level 4 or lower that
   assert.equal(find(made(['mage A1', 'shield-guardian C1'], { 'guardian.stores': 'nothing' }), 'shield-guardian').stored, undefined);
   assert.equal(find(made(['mage A1', 'shield-guardian C1'], { 'guardian.amulet': 'nobody' }), 'shield-guardian').stored, undefined);
   assert.equal(find(made(['guard A1', 'shield-guardian C1']), 'shield-guardian').stored, undefined);
+  // "using the caster's spellcasting ability": the mage's Intelligence, not its own.
+  const line = viewOf(state, 'shield-guardian').spellcasting.find(({ source }) => source === 'Spell Storing');
+  assert.equal(line.modifier, viewOf(state, 'mage').modifiers.int);
+  // A Bonus Action stays one.
+  const quick = change(standing(state, 'shield-guardian'), (_, get) => { Object.assign(get('shield-guardian').stored, { spell: 'healing-word', level: 1 }); });
+  assert.deepEqual(casts(quick, 'Spell Storing', 'healing-word').map(({ cost }) => cost), ['bonus_action', 'bonus_action']); // for each of the two
   // A character's spell, in a slot of level 4 at most.
   const own = find(made(['comparison-wizard A1', 'shield-guardian C1']), 'shield-guardian').stored;
   assert.ok(own && own.level <= 4);

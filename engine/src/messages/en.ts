@@ -700,6 +700,7 @@ export const MESSAGES_EN = {
   "refusal.no_target_again": "{spell} needs a target",
   "refusal.no_vapor": "{name} isn't a cloud of mist",
   "refusal.shape_dry": "{name} can't shape-shift in sunlight or running water",
+  "refusal.mist_water": "{name} can't pass through water as mist",
   "refusal.shape_held": "{name} can't shape-shift until it is out of the {label}",
   "refusal.others_only": "{name} can't cast {spell} on itself this way",
   "refusal.no_corpse": "{target}'s body can't be raised with {label}",

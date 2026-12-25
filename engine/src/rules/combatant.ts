@@ -2519,7 +2519,7 @@ function monsterSpellcasting(
     monster[section].flatMap((action) => {
       const casts = action.casts;
       if (!casts) return [];
-      const modifier = modifiers[casts.ability];
+      const modifier = casts.modifier ?? modifiers[casts.ability];
       const save_dc = casts.save_dc ?? 8 + modifier + monster.proficiency_bonus;
       return [
         {

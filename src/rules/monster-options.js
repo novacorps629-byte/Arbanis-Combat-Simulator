@@ -277,7 +277,7 @@ function addDeed(state, me, deed, { cost, action }, add) {
     }
     case 'shift': {
       const now = engine.formOf(context(state), me);
-      for (const { is, name } of deed.forms) if (is !== now) offer({ label: `${label}: ${name}`, becomes: inForm(state, me, is) }, { form: is });
+      for (const { is, name } of deed.forms) if (is !== now) offer({ label: `${label}: ${name}`, becomes: inForm(state, me, is), now: inForm(state, me, now) }, { form: is });
       return;
     }
     case 'raise':
@@ -310,7 +310,15 @@ function inForm(state, me, form) {
   const combatants = state.encounter.combatants.map((x) => (x.id === me.id ? { ...x, form } : x));
   const then = follow({ ...state, encounter: { ...state.encounter, combatants } }, state);
   const { strikes, attacksPerAction, speed, flies } = ownPart(then, me.id);
-  return { form, strikes, attacksPerAction, speed, flies };
+  // What its Multiattack does in a turn: a werewolf's is one Bite and one Scratch, not two Bites.
+  const ways = multiattackOf(then, memberOf(then, me.id));
+  const does = (melee) => {
+    const each = strikes.filter((s) => s.melee === melee).map(({ name, bonus, damage }) => ({ name: plain(name), value: Math.min(0.95, Math.max(0.05, (8 + bonus) / 20)) * damage }));
+    const best = (fits) => Math.max(0, ...each.filter(fits).map(({ value }) => value));
+    if (!ways) return best(() => true) * attacksPerAction;
+    return Math.max(0, ...ways.map((way) => way.reduce((sum, names) => sum + best(({ name }) => names.includes(name)), 0)));
+  };
+  return { near: does(true), far: does(false), speed, flies };
 }
 
 /** The trees that a treant can animate: near enough, in sight, and still rooted. */

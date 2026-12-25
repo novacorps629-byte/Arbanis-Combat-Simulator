@@ -214,6 +214,8 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
   if (holy.burns) damage.dice += holy.burns;
   // Prismatic Spray: 12d6 of five of its eight rays, and the eighth is two others (page 154).
   if (m.unique === 'prismatic_spray') Object.assign(damage, { dice: 42 * (5 / 8 + (2 / 8) * (5 / 7)), types: ['fire', 'acid', 'lightning', 'poison', 'cold'] });
+  // Storm of Vengeance: thunder now, then acid, lightning and hail, if it lasts that long (page 166).
+  if (m.unique === 'storm') damage.dice = 7 + 0.7 * (14 + 25 + 7);
   // Power Word Heal gives back everything.
   const heal = (m.restores && 1000) || m.heal && average(m.heal.dice).dice + (m.heal.bonus ?? 0) + above * (average(m.upcast?.heal).dice + (m.heal.upcast ?? 0)) + (m.heal.add_modifier ? casting.modifier ?? 0 : 0) + disciple;
   const mark = m.mark && average(m.mark.dice).dice;
@@ -242,7 +244,7 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
     level,
     ...(above ? { above } : {}),
     concentration: spell.concentration,
-    ...(m.again || m.zone?.moves_along || m.quick ? { keeps: m.again?.economy === 'action' ? 'action' : 'free' } : {}),
+    ...(m.again || m.zone?.moves_along || m.quick || (m.force && m.attack && spell.concentration && !m.acts) ? { keeps: m.again?.economy === 'action' ? 'action' : 'free' } : {}),
     sight: /you can see/.test(spell.description),
     ...(heal ? { heal } : {}),
     ...(temporary ? { temporary } : {}),
@@ -290,7 +292,6 @@ function uniquePart(m) {
   return {
     ...(m.power_word ? { heeds: { word: effect, most, damage: average(dice).dice } } : {}),
     ...(m.chains ? { chains: m.chains } : {}),
-    ...(m.modifiers?.some(({ truesight }) => truesight) ? { reveals: true } : {}),
     ...(m.unique === 'maze' ? { conditions: [{ condition: 'gone' }] } : {}),
     ...(m.unique === 'earthquake' ? { conditions: [{ condition: 'prone', repeat_save: true }], breaks: true } : {}),
     ...(m.unique === 'reverse_gravity' ? { roll: 'none', conditions: [{ condition: 'aloft' }] } : {}),

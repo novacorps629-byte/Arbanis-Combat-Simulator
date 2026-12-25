@@ -94,7 +94,7 @@ export function usesOf(scene, extras = []) {
     const { does, kind } = entry;
     // Another shape is weighed against all of a turn (wild.js).
     // So is leaving, and stopping time (highest.js).
-    if (does.extraAction || does.grants || does.shape || does.leaves || does.stops || does.useless) continue;
+    if (does.extraAction || does.grants || does.shape || does.parts?.[0]?.does.shape || does.leaves || does.stops || does.useless) continue;
     if (does.parts) {
       const targets = shared(scene, entry);
       if (targets.length) uses.push({ entry, slot: slotOf(entry), targets, reach: 0 });

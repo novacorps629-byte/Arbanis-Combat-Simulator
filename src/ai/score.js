@@ -222,15 +222,17 @@ const HOLDS = {
 
 function conditionWorth(target, conditions, chance, others = 1) {
   let best = 0;
-  for (const { condition, repeat_save: repeats, until, rounds, ends_on_damage: fragile, dazes, idles, worsens_to: worse, most = Infinity } of conditions) {
+  for (const { condition, repeat_save: repeats, until, rounds, ends_on_damage: fragile, dazes, idles, worsens_to: worse, tally_ends: ends, most = Infinity } of conditions) {
     if (has(target, condition) || target.size > most) continue;
     // Only those who cast mind the Silence, and there is little gain in sending the last one away.
     if (condition === 'silenced' && !target.spells) continue;
     if (['gone', 'enclosed', 'caged'].includes(condition) && !others) continue;
-    const lasts = until || (condition === 'prone' && !repeats) ? 1 : repeats ? 1 + chance + chance * chance : Math.min(TURNS, rounds ?? TURNS);
+    // Flesh to Stone and the like: three saves of a kind, and what three failed ones bring lasts.
+    const lasts = ends ? TURNS : until || (condition === 'prone' && !repeats) ? 1 : repeats ? 1 + chance + chance * chance : Math.min(TURNS, rounds ?? TURNS);
     best = Math.max(best, ((HOLDS[condition] ?? 0.1) + (dazes ? 0.2 : idles ? 0.6 : 0)) * lasts * (fragile ? 0.6 : 1)
       // A second failed save brings something worse, for much longer.
-      + (until && worse ? chance * (HOLDS[worse] ?? 0.1) * (TURNS - 1) * (fragile ? 0.6 : 1) : 0));
+      + (until && worse ? chance * (HOLDS[worse] ?? 0.1) * (TURNS - 1) * (fragile ? 0.6 : 1) : 0)
+      + (ends ? chance * chance * (HOLDS[ends] ?? 0.1) : 0));
   }
   return Math.min(TURNS, best) * target.power * chance;
 }
@@ -281,7 +283,7 @@ function modifierWorth(target, modifiers, danger, foes = []) {
     if (m.duplicates && target.friend) sum += 0.5 * 1.6 * danger;
     const more = m.weapon_dice ? diceOf(m.weapon_dice.dice) * (m.weapon_dice.sign === 'subtract' ? -1 : 1) : m.weaker ? -diceOf(m.weaker) : 0;
     if (more) sum += (target.friend ? 1 : -1) * more * 0.65 * (target.attacksPerAction ?? (target.power >= 7 ? 2 : 1)) * TURNS;
-    if (m.sees_invisible && target.friend && foes.some((x) => has(x, 'invisible') && x.seen === false)) sum += 0.4 * worth(target);
+    if ((m.sees_invisible || m.truesight) && target.friend && foes.some((x) => has(x, 'invisible') && x.seen === false)) sum += 0.4 * worth(target);
     if (m.speed_times < 1 && !target.friend) sum += 0.1 * worth(target);
     sum += holyWorth(target, m, danger) + arcaneWorth(target, m, danger, foes);
     // Barkskin: at least this AC, which is nothing for whoever has it already.
@@ -337,7 +339,7 @@ function arcaneWorth(target, m, danger, foes) {
   if (m.blinks) sum += 0.45 * 1.6 * danger;
   if (m.double) sum += 0.3 * 1.6 * danger;
   // Globe of Invulnerability: what those seen casting would do with their lower spells.
-  if (m.shields_from) sum += 0.5 * danger * (foes.reduce((all, x) => all + (x.spells ? x.power : 0), 0) / Math.max(1, foes.reduce((all, x) => all + x.power, 0)));
+  if (m.shields_from) sum += 1.3 * danger * (foes.reduce((all, x) => all + (x.spells ? x.power : 0), 0) / Math.max(1, foes.reduce((all, x) => all + x.power, 0)));
   // Fire Shield: only whoever strikes from close by is burnt.
   if (m.strikes_back) sum += 0.3 * TURNS * diceOf(m.strikes_back.dice) * Math.min(2, foes.filter(({ space: { position: { x, y } } }) => Math.max(Math.abs(x - target.space.position.x), Math.abs(y - target.space.position.y)) <= 3).length);
   // Out of reach of those who can't fly, for whoever doesn't have to be close.
@@ -434,7 +436,9 @@ export function price(scene, { level = 0, above = 0, limited = false, concentrat
   // A higher slot than a spell needs could have been a better spell. One Focus Point of many is
   // cheap: `share` is the part of what is left.
   // A spell cast with Focus Points takes no slot, whatever its level.
-  return (points ? 0 : level + above) * each + (limited || share !== undefined ? 0.6 * each * Math.min(1, 2.5 * (share ?? 1)) : 0) + (concentration && scene.me.concentrating ? heldWorth(scene) : 0) + (backfires ? harm(scene, backfires) : 0);
+  // Above level 5 there are few slots, and few spells that need them, so each level adds less (P27).
+  const slot = Math.min(level, 5) + 0.4 * Math.max(0, level - 5);
+  return (points ? 0 : slot + above) * each + (limited || share !== undefined ? 0.6 * each * Math.min(1, 2.5 * (share ?? 1)) : 0) + (concentration && scene.me.concentrating ? heldWorth(scene) : 0) + (backfires ? harm(scene, backfires) : 0);
 }
 
 /** What anyone knows of a Construct: it doesn't sleep, breathe, feel or fear. */

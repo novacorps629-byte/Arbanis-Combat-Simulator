@@ -6957,7 +6957,9 @@ function run(
       if (spec.between) {
         const inside = disc(center, radius);
         const edges = outlineOf(inside);
-        long(edges.length * 5);
+        // Other rings are made of the wall's own sections. A Prismatic Wall is "a globe up to 30 feet in
+        // diameter" instead of its 90 feet (p. 154).
+        if (spell.mechanics?.unique !== "prismatic_wall") long(edges.length * 5);
         // Round the ring, so that two edges next to each other make a section of 10 feet.
         const turn = ({ from, to }: GridWall) =>
           Math.atan2((from.y + to.y) / 2 - center.y, (from.x + to.x) / 2 - center.x);

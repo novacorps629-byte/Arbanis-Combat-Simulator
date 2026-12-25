@@ -851,23 +851,33 @@ test('Power Word Heal: all Hit Points and no longer Charmed, Frightened, Paralyz
 // --- Tsunami, p. 171 ---------------------------------------------------------------------------------------------
 
 test('Tsunami: a wave 50 feet thick that rolls away from its caster and sinks', () => {
-  const { state, from } = prepared(15, 'tsunami', { right: ['ogre N5', 'ogre N8'] });
-  const wave = zone(state, 'Tsunami');
-  assert.ok(wave);
+  const { state, from } = prepared(15, 'tsunami', { right: ['ogre H5', 'ogre H8'] });
   assert.equal(holds(state), 'Tsunami');
+  // As it was when it appeared: 50 feet thick, with one ogre in it and one behind its caster.
+  const start = { x: 10, y: 4 };
   const strong = onTurnOf(state, 'ogre-1', (copy, get) => {
     tough('ogre-1', 'ogre-2')(copy, get);
-    get('ogre-1').position = { x: wave.point.x + 2, y: 4 };
+    const wave = zone(copy, 'Tsunami');
+    Object.assign(wave, { point: start, count: 0, saved: [], squares: [] });
+    for (let x = 5; x < 15; x++) for (let y = 0; y < 12; y++) wave.squares.push({ x, y });
+    get('ogre-1').position = { x: 7, y: 4 };
     get('ogre-2').position = { x: 0, y: 10 };
-    copy.encounter.turn = copy.encounter.order.indexOf('mage') - 1;
-    if (copy.encounter.turn < 0) copy.encounter.turn = copy.encounter.order.length - 1;
+    copy.encounter.turn = (copy.encounter.order.indexOf('mage') + copy.encounter.order.length - 1) % copy.encounter.order.length;
   }, from);
   // Its caster's turn starts: 50 feet on, with whoever is in it, for 5d10.
   const rolls = take(strong, 'end-turn', { dice: [FAIL] });
-  assert.equal(zone(rolls.state, 'Tsunami').point.x, wave.point.x + 10);
+  assert.equal(zone(rolls.state, 'Tsunami').point.x, start.x + 10);
   assert.deepEqual(formulas(rolls.events), ['5d10 bludgeoning']);
-  assert.ok(at(rolls.state, 'ogre-1').position.x > wave.point.x + 2);
+  assert.equal(at(rolls.state, 'ogre-1').position.x, 17);
   assert.equal(lost(rolls.events, 'ogre-2'), 0);
+  // And 1d10 less each time after that.
+  const back = onTurnOf(rolls.state, 'ogre-1', (copy, get) => {
+    const wave = zone(copy, 'Tsunami');
+    Object.assign(wave, { point: start, saved: [], squares: [{ x: 7, y: 4 }] });
+    get('ogre-1').position = { x: 7, y: 4 };
+    copy.encounter.turn = (copy.encounter.order.indexOf('mage') + copy.encounter.order.length - 1) % copy.encounter.order.length;
+  }, from);
+  assert.deepEqual(formulas(take(back, 'end-turn', { dice: [FAIL] }).events), ['4d10 bludgeoning']);
 });
 
 // --- Mass Heal, p. 147 -------------------------------------------------------------------------------------------

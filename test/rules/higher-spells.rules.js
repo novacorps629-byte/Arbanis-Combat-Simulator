@@ -4,7 +4,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { context, legalOptions } from '../../src/rules/fight.js';
+import { context, legalOptions, viewOf } from '../../src/rules/fight.js';
 import { moverOf } from '../../engine/dist/index.js';
 import { hero, mage } from './heroes.js';
 import { at, FAIL, formulas, has, ids, later, lost, MAKE, only, scene, slotsSpent, take, tough, until } from './spell-scenes.js';
@@ -333,4 +333,217 @@ test('Vitriolic Sphere: 10d4, and 5d4 at the end of the next turn of whoever fai
   assert.deepEqual(formulas(burns), ['5d4 acid']);
   assert.equal(lost(burns, 'ogre'), rolled(burns));
   assert.equal(lost(take(later(cast.state, 'bandit'), 'end-turn').events, 'bandit'), 0);
+});
+
+// --- Animate Objects, p. 108 -------------------------------------------------------------------------------------
+
+const brought = (state) => state.encounter.combatants.filter(({ summon }) => summon?.by === 'mage');
+const zoneOf = (state) => state.encounter.zones[0];
+
+test('Animate Objects: as many as the modifier, a Large one for two, and 1d6 more a slot level', () => {
+  mage(11, 'animate-objects');
+  const state = scene(['mage C3'], ['bandit G3'], 'mage', tough('bandit'));
+  const { modifier, attack_bonus: bonus } = viewOf(state, 'mage').spellcasting[0];
+  const many = take(state, 'spell:animate-objects:medium').state;
+  assert.equal(brought(many).length, modifier);
+  assert.ok(brought(many).every(({ id, side, position }) => side === 'left' && position && viewOf(many, id).max_hp === 10));
+  const few = take(state, 'spell:animate-objects:large', { change: { slot_level: 6 } }).state;
+  assert.equal(brought(few).length, Math.floor(modifier / 2));
+  const [{ id }] = brought(few);
+  assert.equal(few.encounter.order[few.encounter.order.indexOf('mage') + 1], id, 'right after its caster');
+  const [slam] = viewOf(few, id).attacks;
+  assert.deepEqual([slam.attack_bonus, slam.damage_parts[0].bonus], [bonus, 3 + modifier]);
+  const hit = take(later(few, id), 'attack:Slam:bandit', { dice: [[20, 19]] });
+  assert.deepEqual(formulas(hit.events), ['2d6 force + 1d6 force']);
+  const over = take(later(few, 'mage', (copy) => { copy.characters.mage.state.concentration = null; }), 'end-turn').state;
+  assert.equal(brought(over).length, 0, 'they end with the Concentration');
+});
+
+// --- Arcane Hand, p. 110 ------------------------------------------------------------------------------------------
+
+test('Arcane Hand: a fist at once and as a Bonus Action, a push, and a grip that crushes', () => {
+  mage(11, 'arcane-hand');
+  const state = scene(['mage C3'], ['bandit G3', 'ogre K8'], 'mage', tough('bandit', 'ogre'));
+  const { save_dc: dc, modifier } = viewOf(state, 'mage').spellcasting[0];
+  const fist = take(state, 'spell:arcane-hand:bandit', { dice: [[20, 19]] });
+  assert.deepEqual(formulas(fist.events), ['5d8 force']);
+  assert.deepEqual(formulas(take(state, 'spell:arcane-hand:bandit', { change: { slot_level: 6 }, dice: [[20, 19]] }).events), ['7d8 force']);
+  const next = later(fist.state, 'mage');
+  const id = `spell:strike:zone-1:ogre`;
+  const zone = zoneOf(next).id;
+  const again = take(next, id.replace('zone-1', zone), { dice: [[20, 19]] });
+  assert.deepEqual(formulas(again.events), ['5d8 force']);
+  assert.ok(at(again.state, 'mage').used.bonus_action && !at(again.state, 'mage').used.action);
+  // Forceful Hand: 5 feet and five times the modifier, and the hand goes along.
+  const pushed = take(state, 'spell:arcane-hand:forceful:bandit', { change: { area: { point: { x: 4, y: 2 } } }, dice: [FAIL] }).state;
+  assert.equal(at(pushed, 'bandit').position.x, 6 + 1 + modifier);
+  assert.equal(zoneOf(pushed).point.x, 4 + 1 + modifier);
+  // Grasping Hand: Grappled, with the caster's DC to get out, and 4d6 and the modifier each turn.
+  const held = take(state, 'spell:arcane-hand:grasping:bandit', { dice: [FAIL] }).state;
+  assert.ok(has(held, 'bandit', 'grappled'));
+  assert.equal(held.encounter.effects[0].escape_dc, dc);
+  const crushed = take(later(held, 'mage'), `spell:strike:crush:${zoneOf(held).id}:bandit`);
+  assert.deepEqual(formulas(crushed.events), ['4d6 bludgeoning']);
+  assert.ok(has(crushed.state, 'bandit', 'grappled'));
+  assert.ok(ids(later(held, 'bandit')).some((x) => x.startsWith('action:escape') || x.startsWith('attack:escape')));
+  const elsewhere = take(later(held, 'mage'), `spell:strike:${zoneOf(held).id}:ogre`).state;
+  assert.ok(!has(elsewhere, 'bandit', 'grappled'), 'it lets go to strike someone else');
+});
+
+// --- Conjure Elemental, p. 118 ---------------------------------------------------------------------------------------
+
+test('Conjure Elemental: whoever starts its turn beside it saves, one at a time, and again as its turns start', () => {
+  mage(11, 'conjure-elemental');
+  const state = scene(['mage A1'], ['bandit G3', 'ogre G5'], 'mage', tough('bandit', 'ogre'));
+  const cast = take(state, 'spell:conjure-elemental:lightning:bandit', { change: { damage_type: 'fire', area: { point: { x: 7, y: 2 } } } });
+  assert.deepEqual(formulas(cast.events), [], 'nothing as it appears');
+  const start = (from, who, how) => {
+    const before = later(from, 'mage', (copy) => { copy.encounter.order = ['mage', who, who === 'ogre' ? 'bandit' : 'ogre']; copy.encounter.turn = 0; });
+    return take(before, 'end-turn', { yes: () => true, ...how });
+  };
+  const caught = start(cast.state, 'bandit', { dice: [FAIL] });
+  assert.deepEqual(formulas(caught.events), ['8d8 fire']);
+  assert.ok(has(caught.state, 'bandit', 'restrained'));
+  assert.deepEqual(formulas(start(caught.state, 'ogre', {}).events), [], 'it holds someone already');
+  const again = start(caught.state, 'bandit', { dice: [FAIL] });
+  assert.deepEqual(formulas(again.events), ['4d8 fire']);
+  const free = start(caught.state, 'bandit', { dice: [MAKE, MAKE] }); // with Disadvantage, Restrained
+  assert.ok(!has(free.state, 'bandit', 'restrained'));
+  assert.equal(holds(free.state), 'Conjure Elemental');
+  assert.equal(only(take(later(caught.state, 'bandit'), 'end-turn', { yes: () => false }).events, 'save').length, 0, 'not as its turn ends');
+});
+
+// --- Conjure Minor Elementals, p. 118 -----------------------------------------------------------------------------------
+
+test('Conjure Minor Elementals: 2d8 more on each hit within 15 feet, and rough ground for enemies', () => {
+  mage(9, 'conjure-minor-elementals', 'fire-bolt');
+  const state = scene(['mage C3', 'fighter C4'], ['bandit E3', 'ogre L3'], 'mage', tough('bandit', 'ogre'));
+  const cast = take(state, 'spell:conjure-minor-elementals', { change: { slot_level: 5 } }).state;
+  const turn = later(cast, 'mage');
+  const near = take(turn, 'spell:fire-bolt:bandit', { change: { element: 'cold' }, dice: [[20, 19], [20, 19]] });
+  assert.match(formulas(near.events).join(), /3d8 cold/);
+  assert.doesNotMatch(formulas(take(turn, 'spell:fire-bolt:ogre', { dice: [[20, 19]] }).events).join(), /3d8/);
+  const [dagger] = ids(later(cast, 'fighter')).filter((id) => id.startsWith('attack:') && id.endsWith(':bandit'));
+  if (dagger) assert.doesNotMatch(formulas(take(later(cast, 'fighter'), dagger, { dice: [[20, 19]] }).events).join(), /3d8/);
+  const reach = (who) => legalOptions(later(cast, who)).find(({ to }) => to === 'D3')?.feet;
+  assert.equal(reach('bandit'), 10);
+  assert.equal(reach('fighter'), 5);
+});
+
+// --- Dimension Door, p. 123 ------------------------------------------------------------------------------------------------
+
+test('Dimension Door: anywhere within 500 feet, with a friend, and 4d6 each into someone unseen', () => {
+  mage(7, 'dimension-door');
+  const state = scene(['mage C3', 'fighter C4'], ['bandit E3'], 'mage', tough('mage'));
+  const gone = take(state, 'spell:dimension-door:fighter', { change: { to: { x: 18, y: 10 } } }).state;
+  assert.deepEqual(at(gone, 'mage').position, { x: 18, y: 10 });
+  const { x, y } = at(gone, 'fighter').position;
+  assert.ok(Math.max(Math.abs(x - 18), Math.abs(y - 10)) === 1);
+  assert.deepEqual(at(take(state, 'spell:dimension-door').state, 'fighter').position, { x: 2, y: 3 });
+  const into = take(state, 'spell:dimension-door:fighter', { change: { to: { x: 4, y: 2 } } });
+  assert.deepEqual(at(into.state, 'mage').position, { x: 2, y: 2 });
+  assert.deepEqual(formulas(into.events), ['4d6 force', '4d6 force']);
+  assert.equal(slotsSpent(into.state)[3], 1);
+});
+
+// --- Dominate Beast and Person, pp. 125 and 126 ------------------------------------------------------------------------------
+
+test('Dominate Person: it fights for its caster until a save that comes with each damage', () => {
+  mage(9, 'dominate-person');
+  const state = scene(['mage C3', 'fighter G4'], ['bandit G3', 'bandit H8', 'ogre M3'], 'mage', tough('bandit-1'));
+  assert.ok(!ids(state).includes('spell:dominate-person:ogre'), 'only a Humanoid');
+  assert.equal(only(take(state, 'spell:dominate-person:bandit-1', { dice: [[20, 1], [20, 20]] }).events, 'save')[0].success, true, 'with Advantage in a fight');
+  const cast = take(state, 'spell:dominate-person:bandit-1', { dice: [[20, 1], [20, 2]] }).state;
+  assert.equal(at(cast, 'bandit-1').side, 'left');
+  const turn = later(cast, 'bandit-1');
+  assert.ok(!ids(turn).some((id) => id.endsWith(':fighter') && id.startsWith('attack:')));
+  const mine = later(cast, 'fighter');
+  assert.ok(!ids(mine).some((id) => id.endsWith(':bandit-1') && id.startsWith('attack:')));
+  const other = later(cast, 'bandit-2', (_, get) => { get('bandit-2').position = { x: 7, y: 2 }; });
+  const swing = ids(other).find((id) => /^attack:Scimitar.*:bandit-1$/.test(id));
+  const free = take(other, swing, { dice: [[20, 19], [6, 3], MAKE] });
+  assert.equal(at(free.state, 'bandit-1').side, 'right');
+  assert.equal(holds(free.state), null);
+  const stays = take(other, swing, { dice: [[20, 19], [6, 3], FAIL] }).state;
+  assert.equal(at(stays, 'bandit-1').side, 'left');
+});
+
+test('Dominate Beast: a Beast, for longer with a higher slot; a side with nobody else left has lost', () => {
+  mage(13, 'dominate-beast');
+  const state = scene(['mage C3'], ['lion G3'], 'mage', tough('lion'));
+  const won = take(state, 'spell:dominate-beast:lion', { dice: [[20, 1], [20, 2]] });
+  assert.deepEqual([won.state.over?.winner, won.state.over?.reason], ['left', 'dominated']);
+  const goes = scene(['mage C3'], ['lion G3'], 'mage', tough('lion'), { changes: { 'dominated.alone': 'fights_on' } });
+  const on = take(goes, 'spell:dominate-beast:lion', { dice: [[20, 1], [20, 2]] }).state;
+  assert.equal(on.over, null);
+  const lasts = (level) => take(goes, 'spell:dominate-beast:lion', { change: { slot_level: level }, dice: [[20, 1], [20, 2]] }).state.encounter.effects[0].ends.count;
+  assert.deepEqual([4, 5, 6, 7].map(lasts), [10, 100, 600, 4800]);
+});
+
+// --- Faithful Hound, p. 129 -------------------------------------------------------------------------------------------------------
+
+test('Faithful Hound: it bites one enemy beside it as each of its caster’s turns starts, and moves 30 feet', () => {
+  mage(7, 'faithful-hound');
+  const state = scene(['mage C3'], ['bandit G3', 'ogre K3'], 'mage', tough('bandit', 'ogre'));
+  const cast = take(state, 'spell:faithful-hound:bandit').state;
+  assert.equal(holds(cast), null);
+  const before = later(cast, 'ogre', (copy) => { copy.encounter.order = ['ogre', 'mage', 'bandit']; copy.encounter.turn = 0; });
+  const bite = take(before, 'end-turn', { dice: [FAIL] });
+  assert.deepEqual(formulas(bite.events), ['4d8 force']);
+  assert.equal(lost(bite.events, 'bandit'), rolled(bite.events));
+  assert.equal(lost(take(before, 'end-turn', { dice: [MAKE] }).events, 'bandit'), 0);
+  assert.ok(!ids(later(cast, 'mage', (copy) => { copy.encounter.zones[0].fresh = true; })).some((id) => id.startsWith('spell:move_zone')));
+  const moved = take(bite.state, `spell:move_zone:${zoneOf(cast).id}:ogre`);
+  assert.ok(at(moved.state, 'mage').used.action);
+});
+
+// --- Mislead, p. 150 --------------------------------------------------------------------------------------------------------------------
+
+test('Mislead: Invisible until it acts, and the first hit of each enemy goes through the double', () => {
+  mage(9, 'mislead', 'fire-bolt');
+  const state = scene(['mage C3'], ['bandit D3'], 'mage', tough('bandit'));
+  const cast = take(state, 'spell:mislead').state;
+  assert.ok(has(cast, 'mage', 'invisible'));
+  const hit = [[20, 19], [20, 19]];
+  const first = take(later(cast, 'bandit'), 'attack:Scimitar:mage', { dice: hit });
+  assert.equal(lost(first.events, 'mage'), 0);
+  const second = take(later(first.state, 'bandit'), 'attack:Scimitar:mage', { dice: hit });
+  assert.ok(lost(second.events, 'mage') > 0);
+  const acts = take(later(cast, 'mage'), 'spell:fire-bolt:bandit').state;
+  assert.ok(!has(acts, 'mage', 'invisible'));
+  assert.ok(lost(take(later(acts, 'bandit'), 'attack:Scimitar:mage', { dice: hit }).events, 'mage') > 0);
+});
+
+// --- Resilient Sphere, p. 158 ---------------------------------------------------------------------------------------------------------------
+
+test('Resilient Sphere: nothing gets in or out, and whoever is in it stays where it is', () => {
+  mage(7, 'resilient-sphere', 'fireball');
+  const state = scene(['mage C3', 'fighter G4'], ['bandit G3', 'bandit I3', 'young-red-dragon M3'], 'mage', tough('bandit-1', 'bandit-2'));
+  assert.equal(take(state, 'spell:resilient-sphere:bandit-1', { dice: [MAKE] }).state.characters.mage.state.concentration, null);
+  const cast = take(state, 'spell:resilient-sphere:bandit-1', { dice: [FAIL] }).state;
+  const turn = later(cast, 'bandit-1');
+  assert.ok(!ids(turn).some((id) => /^(attack|move):/.test(id)));
+  assert.ok(!ids(later(cast, 'fighter')).some((id) => id.startsWith('attack:') && id.endsWith(':bandit-1')));
+  const burst = take(later(cast, 'mage'), 'spell:fireball', { change: { area: { point: { x: 7.5, y: 2.5 } } } }).events;
+  assert.equal(lost(burst, 'bandit-1'), 0);
+  assert.ok(lost(burst, 'bandit-2') > 0);
+  // A willing friend makes no save.
+  const kept = take(state, 'spell:resilient-sphere:fighter');
+  assert.equal(only(kept.events, 'save').length, 0);
+  assert.equal(marks(kept.state, 'fighter', 'Resilient Sphere').length, 1);
+});
+
+// --- Summon Dragon, p. 166 ---------------------------------------------------------------------------------------------------------------------
+
+test('Summon Dragon: AC, Hit Points and Rends by the slot, and a Resistance shared with its caster', () => {
+  mage(13, 'summon-dragon');
+  const state = scene(['mage C3'], ['bandit J3'], 'mage', tough('bandit'));
+  const cast = take(state, 'spell:summon-dragon:spirit', { change: { slot_level: 6, summon: { forms: ['spirit'], choices: { resistance: 'cold' } } } }).state;
+  const [dragon] = brought(cast);
+  const view = viewOf(cast, dragon.id);
+  assert.deepEqual([view.armor_class, view.max_hp, view.attacks_per_action, view.attacks[0].damage_parts[0].bonus], [20, 60, 3, 10]);
+  assert.ok(marks(cast, 'mage', 'Summon Dragon').some(({ modifier }) => modifier.resists.includes('cold')));
+  const turn = later(cast, dragon.id);
+  assert.match(formulas(take(turn, 'attack:Rend:bandit', { dice: [[20, 19]] }).events).join(), /1d6 piercing/);
+  assert.equal(holds(cast), 'Summon Dragon');
 });

@@ -535,7 +535,12 @@ export const SummonSpecSchema = z.strictObject({
    * It disappears when it drops to 0 Hit Points, when the spell ends (Concentration), or when
    * its caster dies (Find Steed).
    */
-  ends: z.array(z.enum(["zero_hp", "spell", "caster_dies"])).default(["zero_hp", "spell"]),
+  ends: z.array(z.enum(["zero_hp", "spell", "caster_dies", "damaged"])).default(["zero_hp", "spell"]),
+  /** Its caster rides it from the start (Phantom Steed), and its Speed is this (P24). */
+  mounts: z.boolean().optional(),
+  speed: z.int().min(5).optional(),
+  /** Its caster has Resistance to the damage type picked for it, as long as the spell lasts (P24). */
+  shares: z.string().optional(),
   /** One at a time per caster: a new cast replaces the one there (a familiar, a steed). */
   unique: z.boolean().default(false),
   /** Creature types the caster picks from instead of the stat block's (a familiar's). */
@@ -1556,6 +1561,14 @@ export const ModifierSchema = z.object({
   forced_dodge: z.union([z.int(), z.literal("spell_dc")]).optional(),
   /** A curse, which Remove Curse and Greater Restoration end. */
   curse: z.boolean().optional(),
+  /** Nothing passes in or out: Total Cover both ways, and no moving (Resilient Sphere; P24). */
+  enclosed: z.boolean().optional(),
+  /**
+   * An illusory double (Mislead; P24): while it is Invisible because of the same spell, the first
+   * hit of each creature goes through the double. `seen_by`: who knows by now.
+   */
+  double: z.boolean().optional(),
+  seen_by: z.array(z.string()).optional(),
   /** Half Cover (Smite of Protection). */
   half_cover: z.boolean().optional(),
   /** It can't cast spells with a Verbal component (Silence). */
@@ -1772,7 +1785,7 @@ export const SpellMechanicsSchema = z
             .nullable()
             .default(null),
           /** The creature can take an action to end it with a check against the spell save DC. */
-          escape: z.enum(["athletics"]).nullable().default(null),
+          escape: z.enum(["athletics", "either"]).nullable().default(null),
           /** The condition ends when the target takes damage (Mass Suggestion). */
           ends_on_damage: z.boolean().default(false),
           /**
@@ -1958,6 +1971,25 @@ export const SpellMechanicsSchema = z
     /** Only on its caster and allies: "a willing creature" (Haste; our addition). */
     willing: z.boolean().optional(),
     teleports: z.int().min(5).optional(),
+    /** It can be somewhere unseen, along with a willing creature this near (Dimension Door; P24). */
+    brings: z.int().min(5).optional(),
+    /** Whoever is Charmed by it fights for its caster's side (Dominate Person; P24). */
+    dominates: z.boolean().optional(),
+    /**
+     * What its force does instead of its attack, picked with `word` (Arcane Hand; P24): these
+     * mechanics in place of the spell's. `needs_held`: only to whoever it holds. `shoves`: feet,
+     * and as many again for each point of the spellcasting ability modifier.
+     */
+    acts: z
+      .record(
+        z.string(),
+        z.strictObject({
+          mechanics: z.record(z.string(), z.unknown()),
+          needs_held: z.boolean().optional(),
+          shoves: z.int().min(5).optional(),
+        }),
+      )
+      .optional(),
     /** Ends the ongoing spells on a creature, or an area or wall that lasts (Dispel Magic). */
     dispels: z.boolean().optional(),
     /** Cast as a Reaction to a creature casting a spell, which may come to nothing (Counterspell). */
@@ -2020,7 +2052,7 @@ export const SpellMechanicsSchema = z
      * within 5 feet of it, then again on later turns with `strike`, a Bonus Action that moves it
      * up to `moves` feet first (Spiritual Weapon; our addition).
      */
-    force: z.strictObject({ moves: z.int().min(5) }).optional(),
+    force: z.strictObject({ moves: z.int().min(5), space: z.int().min(1).optional() }).optional(),
     /**
      * On a failed save its target takes the form of a Beast, picked with `form`, of its Challenge
      * Rating or level at most, for as long as the spell lasts (Polymorph; our addition).
@@ -2212,6 +2244,24 @@ export const SpellMechanicsSchema = z
         plants: z.boolean().optional(),
         /** Feet of movement per foot moved in it (Plant Growth: 4). */
         cost: z.int().min(2).optional(),
+        // For the Wizard's and the Sorcerer's spells of levels 3 to 5 (P24).
+        /** Its area is Difficult Terrain only for its caster's enemies (Conjure Minor Elementals). */
+        hinders_foes: z.boolean().optional(),
+        /** Its caster's hits on creatures in it deal more, of one of these types (the same). */
+        boosts: z
+          .strictObject({ dice: Dice, upcast: Dice.optional(), types: z.array(z.enum(DAMAGE_TYPES)).min(1) })
+          .optional(),
+        /**
+         * It holds one creature at a time: nobody saves while it has someone Restrained, who saves
+         * again as its turns start and takes `again` on a failure (Conjure Elemental).
+         */
+        seizes: z.strictObject({ again: Dice, upcast: Dice.optional() }).optional(),
+        /** One enemy in it saves at the start of each of its caster's turns (Faithful Hound). */
+        bites: z.boolean().optional(),
+        /** It is over when it and its caster are more than this many feet apart (the same). */
+        leash: z.int().min(5).optional(),
+        /** A way through a wall, up to this many feet deep (Passwall). */
+        passage: z.int().min(5).optional(),
         /**
          * Creatures pass or reach neither in nor out, except these types (Antilife Shell). It ends
          * when its caster moves so that one would have to.

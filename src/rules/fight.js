@@ -22,11 +22,11 @@ import { isCharmedBy, isHiddenFrom, isSentAway } from './senses.js';
 import { addTask, answer, ask, carryOn, doNext, lookAfter, question, wouldAsk } from './moments.js';
 import { addFeature, addMore, recoverable, attackChoices, castWays, featureRefusal, cubesBeside, forcePoints, isHelpful } from './more-options.js';
 import { inventoryOf, itemPowers, listedPowers } from './item-options.js';
+import { addHigher, boostOn, elementsFor, typeAgainst } from './higher-options.js';
 import { addNature, arrivalRefusal, offerNature, treeRefusal } from './nature.js';
 import { addBatters, addLifts, offerSpell } from './spell-options.js';
 import { addShapes, shapeOf, shapeRefusal } from './shapes.js';
 import { addArcane } from './arcane-options.js';
-import { addHigher } from './higher-options.js';
 import { feetBetween, moveOptions, quickActions, spaceOf, specialMoves, startLift, startMove } from './movement.js';
 import { carriesShield, dropWeapons, holdsWeapon, readyHands, useWeapon } from './hands.js';
 import { changesTo, farther, quickened } from './metamagic.js';
@@ -495,7 +495,9 @@ function spreadClouds(state) {
   }));
   const { id, doors, clouds: were, ...rest } = state.map;
   const glows = glowsOf(state);
-  const now = { ...lightsOf(state), ...floodOf(state), ...(glows.length ? { glows } : {}) };
+  // Passwall's ways through the walls (page 151).
+  const openings = state.encounter.zones.filter(({ passage }) => passage).map(({ squares }) => squares);
+  const now = { ...lightsOf(state), ...floodOf(state), ...(glows.length ? { glows } : {}), ...(openings.length ? { openings } : {}) };
   if (JSON.stringify([clouds, now]) === JSON.stringify([were, rest])) return;
   state.map = { id, doors, clouds, ...now };
   const { content } = around(state);
@@ -564,9 +566,9 @@ const isConscious = (state, c) => !isDown(state, c) && !(c.away && c.defeated) &
 // The settings an option may carry, by type. The engine takes more, such as an attack's own
 // "mode", "cover" or "force", which would let a creature overrule the dice or the map.
 const ALLOWED = {
-  attack: ['target', 'attack', 'two_handed', 'riders', 'light_extra', 'cleave', 'granted', 'thrown', 'bonus', 'mastery', 'cunning', 'brutal', 'technique', 'force_damage', 'horde', 'radiant'],
+  attack: ['target', 'attack', 'two_handed', 'riders', 'light_extra', 'cleave', 'granted', 'thrown', 'bonus', 'mastery', 'cunning', 'brutal', 'technique', 'force_damage', 'horde', 'radiant', 'element'],
   unarmed: ['target', 'option', 'shove', 'granted'],
-  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'metamagic_more', 'overchannel', 'unbound', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'ability', 'choice', 'creature_types', 'free', 'vitality', 'form', 'except', 'recovery', 'through', 'two_handed', 'item', 'power', 'charges', 'bonus_action'],
+  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'metamagic_more', 'overchannel', 'unbound', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'ability', 'choice', 'creature_types', 'free', 'vitality', 'form', 'except', 'recovery', 'through', 'two_handed', 'item', 'power', 'charges', 'bonus_action', 'passage', 'element'],
   again: ['spell', 'area', 'target'],
   take_shape: [],
   stride: ['tree', 'to'],
@@ -585,7 +587,7 @@ const ALLOWED = {
   steed: ['does', 'target', 'to'],
   wake: ['target'],
   use_item: ['item', 'power', 'target', 'area', 'bonus_action'],
-  strike: ['zone', 'target', 'point'],
+  strike: ['zone', 'target', 'point', 'word', 'element'],
   move_mark: ['target', 'spell'],
   move_zone: ['zone', 'point'],
   dash: ['bonus_action', 'speed'],
@@ -825,6 +827,12 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
   const me = memberOf(state, who);
   const options = [];
   const add = ({ named, ...option }) => {
+    // Conjure Minor Elementals: the type of its extra damage (page 118).
+    const elements = elementsFor(state, me, option.action, option.target);
+    if (elements) {
+      option.action = { ...option.action, element: typeAgainst(state, me, elements, option.target) };
+      option.choose = { ...option.choose, element: elements };
+    }
     if (tried ? whyNot(state, option).length : refusal(state, option.action)) return false;
     options.push({ id: optionId({ named, ...option }), who, ...option });
     return true;
@@ -1018,7 +1026,7 @@ function listedFor(state, who) {
 const optionId = ({ kind, named, target, action }) =>
   [kind, action.type === 'wield' && 'wield', named ?? (NAMED_BY_TYPE.includes(action.type) ? action.type : action.attack ?? action.spell ?? action.feature ?? action.ability ?? action.item ?? action.shove ?? action.option ?? action.type),
     ...['thrown', 'two_handed', 'light_extra', 'cleave', 'horde', 'granted', 'bonus', 'recovery'].filter((key) => action[key]),
-    action.wall && (action.wall.center ? `around-${squareName(action.wall.center)}` : ['straight', action.wall.side].filter(Boolean).join('-')), action.word, action.weapon, action.summon?.forms[0], action.condition, action.type === 'cast' && action.choice, action.type === 'cast' && action.ability, action.type === 'cast' && action.metamagic?.option, action.unaffected && action.area ? undefined : action.damage_type, action.use, action.does, action.cures?.join('+'), action.slip && 'slip', action.free && 'free', action.zone, action.effect, action.via, action.level, action.speed, action.bonus_action && 'bonus', target].filter((part) => part !== undefined && part !== false).join(':');
+    action.wall && (action.wall.center ? `around-${squareName(action.wall.center)}` : ['straight', action.wall.side].filter(Boolean).join('-')), action.word, action.unbound && 'unbound', action.weapon, action.summon?.forms[0], action.condition, action.type === 'cast' && action.choice, action.type === 'cast' && action.ability, action.type === 'cast' && action.metamagic?.option, action.unaffected && action.area ? undefined : action.damage_type, action.use, action.does, action.cures?.join('+'), action.slip && 'slip', action.free && 'free', action.zone, action.effect, action.via, action.level, action.speed, action.bonus_action && 'bonus', target].filter((part) => part !== undefined && part !== false).join(':');
 
 // --- taking an option ---------------------------------------------------------------------------
 
@@ -1157,20 +1165,23 @@ function attackMade(state, { type, attack, id, granted, bonus, cleave, horde, li
 
 /** D17: a fight ends when only one side, or none, has anyone conscious. */
 function outcome(state) {
-  const sides = new Set([...state.encounter.combatants, ...state.fled].map(({ side }) => side));
-  const standing = [...sides].filter((side) =>
-    state.encounter.combatants.some((c) => c.side === side && isConscious(state, c)),
-  );
+  const { combatants } = state.encounter;
+  // Someone dominated is on its master's side for now, and still belongs to its own (Q52).
+  const own = ({ side, dominated }) => dominated?.side ?? side;
+  const sides = new Set([...combatants, ...state.fled].flatMap((c) => [c.side, own(c)]));
+  const fightsOn = state.settings['dominated.alone'] === 'fights_on' ? own : ({ side }) => side;
+  const standing = [...sides].filter((side) => combatants.some((c) => fightsOn(c) === side && isConscious(state, c)));
   if (standing.length > 1) return null;
   // Beaten when someone of theirs is still here, at 0 Hit Points, and fled when nobody is.
   const losers = [...sides].filter((side) => side !== standing[0]);
-  const stayed = losers.some((side) => state.encounter.combatants.some((c) => c.side === side));
-  return { winner: standing[0] ?? null, reason: stayed ? 'beaten' : 'fled', rounds: state.encounter.round };
+  const stayed = losers.some((side) => combatants.some((c) => c.side === side));
+  const obeys = losers.some((side) => combatants.some((c) => c.dominated?.side === side && isConscious(state, c)));
+  return { winner: standing[0] ?? null, reason: obeys ? 'dominated' : stayed ? 'beaten' : 'fled', rounds: state.encounter.round };
 }
 
 /**
  * @returns {{ over: boolean, winner: string|null, reason?: string, rounds?: number }} `winner`
- *   is a side's name, or null for a draw. `reason` is "beaten", "fled" or "rounds".
+ *   is a side's name, or null for a draw. `reason` is "beaten", "fled", "dominated" or "rounds".
  */
 export function isOver(state) {
   return state.over ? { over: true, ...state.over } : { over: false, winner: null };
@@ -1327,7 +1338,7 @@ export function observe(state, side) {
     can: onTurn ? abilitiesOf(state, who, listedFor(state, who), optionId) : [],
     map: state.map.id,
     // The whole map, with its doors and clouds as they are now. createGrid reads it.
-    ground: { map: around(state).content.maps.get(state.map.id), doors: state.map.doors, clouds: state.map.clouds, lights: state.map.lights, flooded: state.map.flooded, glows: state.map.glows, settings: state.settings.grid },
+    ground: { map: around(state).content.maps.get(state.map.id), doors: state.map.doors, clouds: state.map.clouds, lights: state.map.lights, flooded: state.map.flooded, glows: state.map.glows, openings: state.map.openings, settings: state.settings.grid },
     zones: encounter.zones.map((z) => ({
       id: z.id,
       label: z.label,

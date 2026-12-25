@@ -418,7 +418,7 @@ export function auraOf(state, x) {
 const lastsLong = ({ duration }) => /hour|day/i.test(duration);
 /** Whether a profile's "before-fight" rule can name this spell. What only has `lasts` is cast in fight.js. */
 export const isForBefore = ({ mechanics: m, ...spell } = {}) => Boolean(m && (m.lasts || isReadied(spell, m)));
-const isReadied = (spell, m) => Boolean(m.before_fight || m.summon || (m.modifiers && lastsLong(spell) && !m.save));
+const isReadied = (spell, m) => Boolean(m.before_fight || (m.summon && !m.summon.count_ability) || (m.modifiers && lastsLong(spell) && !m.save));
 
 /**
  * Casts a spell of these before Initiative, for a profile's "before-fight" rule: creatures it brings
@@ -452,14 +452,14 @@ export function castBefore(state, me, spell, act) {
     const { forms, count_per_level: more } = m.summon;
     const count = more ? 1 + more * (pays.slot_level - spell.level) : 1;
     const known = new Set(encounter.combatants.map(({ id }) => id));
-    const choices = spell.id === 'find-steed' ? { choices: { creature_type: 'Celestial' } } : {};
+    const choices = spell.id === 'find-steed' ? { choices: { creature_type: 'Celestial' } } : m.summon.shares ? { choices: { [m.summon.shares]: 'fire' } } : {};
     if (!tryFirst([{ ...cast, summon: { forms: Array(count).fill(forms[0].id), ...choices } }])) return;
     for (const x of state.encounter.combatants.filter(({ id }) => !known.has(id))) {
       if (!x.position) {
         const at = freePlace(state, x, me);
         if (at) act({ type: 'place', id: x.id, ...at });
       }
-      if (x.id !== memberOf(state, me.id).rides && around(state).content.profiles?.has('mindless-undead')) state.profiles[x.id] = 'mindless-undead';
+      if (x.id !== memberOf(state, me.id).rides && m.summon.count_per_level && around(state).content.profiles?.has('mindless-undead')) state.profiles[x.id] = 'mindless-undead';
     }
   } else if (m.zone?.bursts) {
     // Where the nearest enemy will come through: 30 feet ahead, or halfway when they are closer.
@@ -470,6 +470,13 @@ export function castBefore(state, me, spell, act) {
     const at = (axis) => Math.round(me.position[axis] + (x.position[axis] - me.position[axis]) * part) + 0.5;
     const { type } = likelyType(state, me.side, m.damage_types);
     tryFirst([{ ...cast, area: { point: { x: at('x'), y: at('y') } }, damage_type: type }]);
+  } else if (m.zone?.bites) {
+    // Faithful Hound: beside whoever casts it, on the side of the enemy (page 129).
+    const [x] = enemies;
+    const near = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => ({ x: me.position.x + dx, y: me.position.y + dy })));
+    const far = (at) => (x ? Math.hypot(at.x - x.position.x, at.y - x.position.y) : 0);
+    const free = (at) => !standBlocked(around(state).map, at, 1) && !present(state).some(({ position: p }) => p.x === at.x && p.y === at.y);
+    tryFirst(near.filter(free).sort((a, b) => far(a) - far(b)).map((point) => ({ ...cast, area: { point } })));
   } else if (m.zone?.keeps_out) {
     const types = new Set(enemies.map(({ id }) => engine.creatureTypeOf(context(state), memberOf(state, id)).toLowerCase()));
     const kept = m.zone.keeps_out.filter((type) => types.has(type.toLowerCase()));

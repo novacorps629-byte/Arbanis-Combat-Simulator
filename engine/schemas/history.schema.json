@@ -251,6 +251,25 @@
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
                       },
+                      "dominated": {
+                        "type": "object",
+                        "properties": {
+                          "by": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "side": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "by",
+                          "label",
+                          "side"
+                        ]
+                      },
                       "away": {
                         "type": "object",
                         "properties": {
@@ -857,6 +876,24 @@
                                       "cleave": {
                                         "type": "boolean"
                                       },
+                                      "element": {
+                                        "type": "string",
+                                        "enum": [
+                                          "acid",
+                                          "bludgeoning",
+                                          "cold",
+                                          "fire",
+                                          "force",
+                                          "lightning",
+                                          "necrotic",
+                                          "piercing",
+                                          "poison",
+                                          "psychic",
+                                          "radiant",
+                                          "slashing",
+                                          "thunder"
+                                        ]
+                                      },
                                       "radiant": {
                                         "type": "boolean"
                                       },
@@ -1201,6 +1238,71 @@
                                         "required": [
                                           "x",
                                           "y"
+                                        ]
+                                      },
+                                      "passage": {
+                                        "type": "object",
+                                        "properties": {
+                                          "from": {
+                                            "type": "object",
+                                            "properties": {
+                                              "x": {
+                                                "type": "integer",
+                                                "minimum": -9007199254740991,
+                                                "maximum": 9007199254740991
+                                              },
+                                              "y": {
+                                                "type": "integer",
+                                                "minimum": -9007199254740991,
+                                                "maximum": 9007199254740991
+                                              }
+                                            },
+                                            "required": [
+                                              "x",
+                                              "y"
+                                            ]
+                                          },
+                                          "to": {
+                                            "type": "object",
+                                            "properties": {
+                                              "x": {
+                                                "type": "integer",
+                                                "minimum": -9007199254740991,
+                                                "maximum": 9007199254740991
+                                              },
+                                              "y": {
+                                                "type": "integer",
+                                                "minimum": -9007199254740991,
+                                                "maximum": 9007199254740991
+                                              }
+                                            },
+                                            "required": [
+                                              "x",
+                                              "y"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "from",
+                                          "to"
+                                        ]
+                                      },
+                                      "element": {
+                                        "type": "string",
+                                        "enum": [
+                                          "acid",
+                                          "bludgeoning",
+                                          "cold",
+                                          "fire",
+                                          "force",
+                                          "lightning",
+                                          "necrotic",
+                                          "piercing",
+                                          "poison",
+                                          "psychic",
+                                          "radiant",
+                                          "slashing",
+                                          "thunder"
                                         ]
                                       },
                                       "through": {
@@ -1790,9 +1892,20 @@
                                   "enum": [
                                     "zero_hp",
                                     "spell",
-                                    "caster_dies"
+                                    "caster_dies",
+                                    "damaged"
                                   ]
                                 }
+                              },
+                              "rounds_left": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "speed": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
                               },
                               "concentration": {
                                 "default": false,
@@ -1950,6 +2063,21 @@
                                 "type": "integer",
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
+                              },
+                              "starts": {
+                                "type": "object",
+                                "properties": {
+                                  "dice": {
+                                    "type": "string"
+                                  },
+                                  "type": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "dice",
+                                  "type"
+                                ]
                               },
                               "too_soon": {
                                 "type": "boolean"
@@ -2770,6 +2898,18 @@
                           "curse": {
                             "type": "boolean"
                           },
+                          "enclosed": {
+                            "type": "boolean"
+                          },
+                          "double": {
+                            "type": "boolean"
+                          },
+                          "seen_by": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
                           "half_cover": {
                             "type": "boolean"
                           },
@@ -3550,6 +3690,68 @@
                           "range"
                         ]
                       },
+                      "hinders_foes": {
+                        "type": "boolean"
+                      },
+                      "boosts": {
+                        "type": "object",
+                        "properties": {
+                          "dice": {
+                            "type": "string"
+                          },
+                          "types": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "acid",
+                                "bludgeoning",
+                                "cold",
+                                "fire",
+                                "force",
+                                "lightning",
+                                "necrotic",
+                                "piercing",
+                                "poison",
+                                "psychic",
+                                "radiant",
+                                "slashing",
+                                "thunder"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "dice",
+                          "types"
+                        ]
+                      },
+                      "seizes": {
+                        "type": "object",
+                        "properties": {
+                          "dice": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "dice",
+                          "type"
+                        ]
+                      },
+                      "bites": {
+                        "type": "boolean"
+                      },
+                      "leash": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "passage": {
+                        "type": "boolean"
+                      },
                       "clears": {
                         "type": "boolean"
                       },
@@ -3596,6 +3798,11 @@
                             "maximum": 9007199254740991
                           },
                           "moves": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "space": {
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
@@ -4205,6 +4412,18 @@
                               },
                               "curse": {
                                 "type": "boolean"
+                              },
+                              "enclosed": {
+                                "type": "boolean"
+                              },
+                              "double": {
+                                "type": "boolean"
+                              },
+                              "seen_by": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
                               },
                               "half_cover": {
                                 "type": "boolean"
@@ -6845,6 +7064,27 @@
                 "x",
                 "y"
               ]
+            },
+            "word": {
+              "type": "string"
+            },
+            "element": {
+              "type": "string",
+              "enum": [
+                "acid",
+                "bludgeoning",
+                "cold",
+                "fire",
+                "force",
+                "lightning",
+                "necrotic",
+                "piercing",
+                "poison",
+                "psychic",
+                "radiant",
+                "slashing",
+                "thunder"
+              ]
             }
           },
           "required": [
@@ -7135,6 +7375,24 @@
                     },
                     "cleave": {
                       "type": "boolean"
+                    },
+                    "element": {
+                      "type": "string",
+                      "enum": [
+                        "acid",
+                        "bludgeoning",
+                        "cold",
+                        "fire",
+                        "force",
+                        "lightning",
+                        "necrotic",
+                        "piercing",
+                        "poison",
+                        "psychic",
+                        "radiant",
+                        "slashing",
+                        "thunder"
+                      ]
                     },
                     "radiant": {
                       "type": "boolean"
@@ -7480,6 +7738,71 @@
                       "required": [
                         "x",
                         "y"
+                      ]
+                    },
+                    "passage": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "object",
+                          "properties": {
+                            "x": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "y": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "x",
+                            "y"
+                          ]
+                        },
+                        "to": {
+                          "type": "object",
+                          "properties": {
+                            "x": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "y": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "x",
+                            "y"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "to"
+                      ]
+                    },
+                    "element": {
+                      "type": "string",
+                      "enum": [
+                        "acid",
+                        "bludgeoning",
+                        "cold",
+                        "fire",
+                        "force",
+                        "lightning",
+                        "necrotic",
+                        "piercing",
+                        "poison",
+                        "psychic",
+                        "radiant",
+                        "slashing",
+                        "thunder"
                       ]
                     },
                     "through": {
@@ -8575,6 +8898,18 @@
                   "curse": {
                     "type": "boolean"
                   },
+                  "enclosed": {
+                    "type": "boolean"
+                  },
+                  "double": {
+                    "type": "boolean"
+                  },
+                  "seen_by": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
                   "half_cover": {
                     "type": "boolean"
                   },
@@ -8971,6 +9306,24 @@
             },
             "cleave": {
               "type": "boolean"
+            },
+            "element": {
+              "type": "string",
+              "enum": [
+                "acid",
+                "bludgeoning",
+                "cold",
+                "fire",
+                "force",
+                "lightning",
+                "necrotic",
+                "piercing",
+                "poison",
+                "psychic",
+                "radiant",
+                "slashing",
+                "thunder"
+              ]
             },
             "radiant": {
               "type": "boolean"
@@ -9512,6 +9865,71 @@
               "required": [
                 "x",
                 "y"
+              ]
+            },
+            "passage": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "y": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y"
+                  ]
+                },
+                "to": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "y": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y"
+                  ]
+                }
+              },
+              "required": [
+                "from",
+                "to"
+              ]
+            },
+            "element": {
+              "type": "string",
+              "enum": [
+                "acid",
+                "bludgeoning",
+                "cold",
+                "fire",
+                "force",
+                "lightning",
+                "necrotic",
+                "piercing",
+                "poison",
+                "psychic",
+                "radiant",
+                "slashing",
+                "thunder"
               ]
             },
             "through": {

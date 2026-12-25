@@ -897,6 +897,18 @@ export const MESSAGES_EN = {
   "decision.seeking_spell": "{name}: use Seeking Spell on {spell} ({total} misses)?",
   "decision.leap": "{name}: {spell} leaps on. Does it go for someone else?",
   "spell.drains": "{name} regains {amount} Hit Points from it.",
+  "mislead.hit": "{by} hits only the illusory double of {name}.",
+  "dominated.starts": "{name} obeys {by}.",
+  "dominated.ends": "{name} is its own master again.",
+  "move.door_fails": "{spell} fails: {name} would have arrived in someone's space.",
+  "refusal.not_willing": "{name} isn't a willing creature",
+  "refusal.not_held": "{spell} holds nobody there",
+  "refusal.passage_where":
+    "{spell}: say which square the way through starts from and where it comes out (`passage: {from, to}`)",
+  "refusal.passage_shape":
+    "{spell} opens a straight way through one wall, up to {feet} feet deep, between two free squares",
+  "why.bitten": "is within its reach",
+  "why.let_go": "it lets go",
   "blink.roll": "{name} rolls {roll} for {label}.",
   "confusion.roll": "{name} rolls {roll} for its behavior ({label}).",
   "zone.drifts": "{label} moves {feet} feet.",

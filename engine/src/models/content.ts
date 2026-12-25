@@ -2827,6 +2827,11 @@ export const MonsterEffectSchema = z.strictObject({
   concentrates: z.boolean().optional(),
   /** On its turns the target goes to the monster by the shortest way (Luring Song). */
   lures: z.boolean().optional(),
+  /**
+   * The target is suffocating (page 189): 1 Exhaustion level at the end of each of its turns, until
+   * it can breathe again. `air`: unless it can breathe water (Whelm).
+   */
+  suffocates: z.enum(["always", "air"]).optional(),
   /** It rolls for what it does this turn: nothing, or an attack on anyone near it (Gibbering). */
   babbles: z.boolean().optional(),
   /** Attached, the monster attacks only the target, with Advantage (Darkmantle). */

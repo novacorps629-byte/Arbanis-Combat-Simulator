@@ -145,6 +145,8 @@ export interface MonsterTools {
   /** Its Hit Point maximum "can't be reduced" (Aura of Life). */
   keepsMaximum(c: C): boolean;
   concentrate(c: C, label: string): void;
+  exhaustion(c: C): number;
+  breathesWater(c: C): boolean;
   /** A melee attack that it makes at once against whoever is near it. */
   lashOut(c: C): void;
   armorOf(c: C): { id: string; name: string; base: number } | null;
@@ -412,6 +414,9 @@ export function monsterEffects(tools: MonsterTools) {
       ...(x.place ? { place: x.place } : {}),
       ...(x.spits ? { spits: x.spits } : {}),
       ...(x.lets_out ? { lets_out: true } : {}),
+      ...(x.suffocates && !(x.suffocates === "air" && tools.breathesWater(t))
+        ? { suffocates: true }
+        : {}),
       ...(x.lures ? { lures: true } : {}),
       ...(x.shares_damage ? { shares_damage: true } : {}),
       ...(x.becomes ? { becomes: x.becomes } : {}),
@@ -619,6 +624,30 @@ export function monsterEffects(tools: MonsterTools) {
     notes.push(message("monster.immune_now", { name: t.name, label }));
   };
 
+  /** "When a creature can breathe again, it removes all levels of Exhaustion it gained from suffocating." */
+  const breathe = (id: string): void => {
+    const t = e.combatants.find((x) => x.id === id);
+    if (!t?.suffocated || e.effects.some((x) => x.target === id && x.suffocates)) return;
+    const levels = t.suffocated;
+    delete t.suffocated;
+    const had = tools.exhaustion(t);
+    // Six levels have killed it already.
+    if (had < 6) tools.applyTo(t, [{ type: "set_exhaustion", level: Math.max(0, had - levels) }]);
+  };
+
+  /** The end of a creature's turn without air (page 189). */
+  const suffocate = (t: C): void => {
+    if (ctx.settings?.suffocating === "holds_breath" || tools.outOfFight(t)) return;
+    const cause = e.effects.find((x) => x.target === t.id && x.suffocates);
+    const had = tools.exhaustion(t);
+    if (!cause || had >= 6) return;
+    rng.note?.({ kind: "changes", by: t.id, dice: [], what: "suffocates", count: had + 1 });
+    notes.push(message("item.tires", { name: t.name, count: 1 }));
+    tools.applyTo(t, [{ type: "set_exhaustion", level: had + 1 }]);
+    const now = tools.exhaustion(t);
+    if (now > had) t.suffocated = (t.suffocated ?? 0) + 1;
+  };
+
   /** An effect is over: what came with it goes too. */
   const ended = (effect: EncounterEffect): void => {
     for (const x of e.effects.filter((y) => y.tied_to === effect.id))
@@ -634,6 +663,7 @@ export function monsterEffects(tools: MonsterTools) {
           ),
       );
     }
+    if (effect.suffocates) breathe(effect.target);
     if (effect.place) comeOut(effect);
     // "the target is immune to this ghost's Possession for 24 hours"
     if (effect.place === "possessing" && effect.source) {
@@ -745,6 +775,7 @@ export function monsterEffects(tools: MonsterTools) {
     ended,
     failsAgain,
     harmTurn,
+    suffocate,
     turnOver,
     nearestSpace,
     endOf,

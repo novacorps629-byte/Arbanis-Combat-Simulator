@@ -51,6 +51,9 @@ const SETTINGS = {
   // Whether the halves of a Black Pudding or Ochre Jelly that splits have 'half' of its Hit Points as
   // their maximum, or its 'whole' maximum.
   'split.maximum': { value: 'half', isRight: (value) => ['half', 'whole'].includes(value) },
+  // Whether whoever "is suffocating", inside a Gelatinous Cube for example, gains 1 Exhaustion level at
+  // the end of each of its turns 'at_once', or first 'holds_breath' for some minutes (page 189).
+  'suffocating.starts': { value: 'at_once', isRight: (value) => ['at_once', 'holds_breath'].includes(value) },
   // D100: a Swarm of Insects climbs or flies, "GM's choice" (page 361).
   'insects.speed': { value: 'climb', isRight: (value) => ['climb', 'fly'].includes(value) },
   // The Half-Dragon's Draconic Origin, "GM's choice" (page 297): what its data says, or another type.

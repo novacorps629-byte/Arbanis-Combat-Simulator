@@ -238,6 +238,38 @@ test('whoever is engulfed, whelmed or clung to is free when the monster dies', (
   });
 });
 
+test('whoever is suffocating gains an Exhaustion level at the end of each of its turns, and loses them when it can breathe', (t) => {
+  each(t, FILE, ({ id, ability }) => {
+    const caught = (changes) => {
+      const start = standing(fight([`${id} C3`, 'beast T11'], ['weak T1', 'strong B3']), id, (copy, get) => {
+        Object.assign(copy.settings, changes);
+        get('weak').position = ability.save?.range === 0 ? { ...get(id).position } : { x: 2 + width(id), y: 2 };
+        get(id).hp = 200;
+        // A darkmantle covers whoever it had Advantage against.
+        if (ability.attack) get('weak').conditions.push('prone');
+      });
+      return (ability.attack
+        ? hitting(start, id, ability.name)
+        : taking(start, uses(start, ability.name).find((option) => (option.action.path ? option.label.includes('weak') : (option.target ?? option.action.targets?.[0]) === 'weak')))).state;
+    };
+    const turns = (state, count) => {
+      for (let i = 0; i < count; i++) state = taking(turnOf(state, 'weak'), legalOptions(turnOf(state, 'weak'), { moves: false }).at(-1)).state;
+      return state;
+    };
+    const held = caught({});
+    const once = turns(held, 1);
+    assert.equal(find(once, 'weak').exhaustion, 1);
+    const twice = turns(once, 1);
+    assert.equal(find(twice, 'weak').exhaustion, 2);
+    const last = turnOf(twice, 'strong', (_, get) => {
+      get(id).hp = 1;
+      get('strong').position = { x: get(id).position.x - 1, y: get(id).position.y };
+    });
+    assert.equal(find(hitting(last, 'strong', 'force', id).state, 'weak').exhaustion, 0, 'it breathes again');
+    assert.ok(!find(turns(caught({ 'suffocating.starts': 'holds_breath' }), 1), 'weak').exhaustion);
+  });
+});
+
 // --- splitting, heads and limbs -------------------------------------------------------------------
 
 test('a pudding or jelly splits when it is cut, struck by lightning or Bloodied', (t) => {

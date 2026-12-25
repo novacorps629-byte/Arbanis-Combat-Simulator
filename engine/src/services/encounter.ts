@@ -1170,6 +1170,11 @@ function run(
       return computePlaySheet(ref.build, ref.state, ctx.catalog).scores[ability];
     },
     armorOf: (c) => armorOf(ctx, c),
+    exhaustion: (c) =>
+      c.character === null ? (c.exhaustion ?? 0) : characterRef(ctx, c).state.exhaustion,
+    breathesWater: (c) =>
+      c.monster !== null &&
+      monsterDef(ctx, c).traits.some((x) => /Water Breathing|Amphibious/.test(x.name)),
     keepsMaximum: (c) => modifiersOn(e, c.id).some(({ modifier: m }) => m.keeps_maximum),
     concentrate: (c, label) => {
       if (concentrationOf(c) === label) return;
@@ -4039,6 +4044,7 @@ function run(
     auraDamage(c);
     ownTurnAuras(c);
     special.harmTurn(c, "end");
+    special.suffocate(c);
     traitsAtTurnEnd(c);
     zoneTurn(c, "end_turn");
     blinksOut(c);

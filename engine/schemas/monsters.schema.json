@@ -997,6 +997,13 @@
                             "lures": {
                               "type": "boolean"
                             },
+                            "suffocates": {
+                              "type": "string",
+                              "enum": [
+                                "always",
+                                "air"
+                              ]
+                            },
                             "babbles": {
                               "type": "boolean"
                             },
@@ -3308,6 +3315,13 @@
                             "lures": {
                               "type": "boolean"
                             },
+                            "suffocates": {
+                              "type": "string",
+                              "enum": [
+                                "always",
+                                "air"
+                              ]
+                            },
                             "babbles": {
                               "type": "boolean"
                             },
@@ -5382,6 +5396,13 @@
                             },
                             "lures": {
                               "type": "boolean"
+                            },
+                            "suffocates": {
+                              "type": "string",
+                              "enum": [
+                                "always",
+                                "air"
+                              ]
                             },
                             "babbles": {
                               "type": "boolean"
@@ -8541,6 +8562,13 @@
                           "lures": {
                             "type": "boolean"
                           },
+                          "suffocates": {
+                            "type": "string",
+                            "enum": [
+                              "always",
+                              "air"
+                            ]
+                          },
                           "babbles": {
                             "type": "boolean"
                           },
@@ -11076,6 +11104,13 @@
                             },
                             "lures": {
                               "type": "boolean"
+                            },
+                            "suffocates": {
+                              "type": "string",
+                              "enum": [
+                                "always",
+                                "air"
+                              ]
                             },
                             "babbles": {
                               "type": "boolean"
@@ -14040,6 +14075,13 @@
                             "lures": {
                               "type": "boolean"
                             },
+                            "suffocates": {
+                              "type": "string",
+                              "enum": [
+                                "always",
+                                "air"
+                              ]
+                            },
                             "babbles": {
                               "type": "boolean"
                             },
@@ -16351,6 +16393,13 @@
                             "lures": {
                               "type": "boolean"
                             },
+                            "suffocates": {
+                              "type": "string",
+                              "enum": [
+                                "always",
+                                "air"
+                              ]
+                            },
                             "babbles": {
                               "type": "boolean"
                             },
@@ -18425,6 +18474,13 @@
                             },
                             "lures": {
                               "type": "boolean"
+                            },
+                            "suffocates": {
+                              "type": "string",
+                              "enum": [
+                                "always",
+                                "air"
+                              ]
                             },
                             "babbles": {
                               "type": "boolean"
@@ -21584,6 +21640,13 @@
                           "lures": {
                             "type": "boolean"
                           },
+                          "suffocates": {
+                            "type": "string",
+                            "enum": [
+                              "always",
+                              "air"
+                            ]
+                          },
                           "babbles": {
                             "type": "boolean"
                           },
@@ -24119,6 +24182,13 @@
                             },
                             "lures": {
                               "type": "boolean"
+                            },
+                            "suffocates": {
+                              "type": "string",
+                              "enum": [
+                                "always",
+                                "air"
+                              ]
                             },
                             "babbles": {
                               "type": "boolean"
@@ -27083,6 +27153,13 @@
                             "lures": {
                               "type": "boolean"
                             },
+                            "suffocates": {
+                              "type": "string",
+                              "enum": [
+                                "always",
+                                "air"
+                              ]
+                            },
                             "babbles": {
                               "type": "boolean"
                             },
@@ -29394,6 +29471,13 @@
                             "lures": {
                               "type": "boolean"
                             },
+                            "suffocates": {
+                              "type": "string",
+                              "enum": [
+                                "always",
+                                "air"
+                              ]
+                            },
                             "babbles": {
                               "type": "boolean"
                             },
@@ -31468,6 +31552,13 @@
                             },
                             "lures": {
                               "type": "boolean"
+                            },
+                            "suffocates": {
+                              "type": "string",
+                              "enum": [
+                                "always",
+                                "air"
+                              ]
                             },
                             "babbles": {
                               "type": "boolean"
@@ -34627,6 +34718,13 @@
                           "lures": {
                             "type": "boolean"
                           },
+                          "suffocates": {
+                            "type": "string",
+                            "enum": [
+                              "always",
+                              "air"
+                            ]
+                          },
                           "babbles": {
                             "type": "boolean"
                           },
@@ -37162,6 +37260,13 @@
                             },
                             "lures": {
                               "type": "boolean"
+                            },
+                            "suffocates": {
+                              "type": "string",
+                              "enum": [
+                                "always",
+                                "air"
+                              ]
                             },
                             "babbles": {
                               "type": "boolean"
@@ -40126,6 +40231,13 @@
                             "lures": {
                               "type": "boolean"
                             },
+                            "suffocates": {
+                              "type": "string",
+                              "enum": [
+                                "always",
+                                "air"
+                              ]
+                            },
                             "babbles": {
                               "type": "boolean"
                             },
@@ -42437,6 +42549,13 @@
                             "lures": {
                               "type": "boolean"
                             },
+                            "suffocates": {
+                              "type": "string",
+                              "enum": [
+                                "always",
+                                "air"
+                              ]
+                            },
                             "babbles": {
                               "type": "boolean"
                             },
@@ -44511,6 +44630,13 @@
                             },
                             "lures": {
                               "type": "boolean"
+                            },
+                            "suffocates": {
+                              "type": "string",
+                              "enum": [
+                                "always",
+                                "air"
+                              ]
                             },
                             "babbles": {
                               "type": "boolean"
@@ -47670,6 +47796,13 @@
                           "lures": {
                             "type": "boolean"
                           },
+                          "suffocates": {
+                            "type": "string",
+                            "enum": [
+                              "always",
+                              "air"
+                            ]
+                          },
                           "babbles": {
                             "type": "boolean"
                           },
@@ -50205,6 +50338,13 @@
                             },
                             "lures": {
                               "type": "boolean"
+                            },
+                            "suffocates": {
+                              "type": "string",
+                              "enum": [
+                                "always",
+                                "air"
+                              ]
                             },
                             "babbles": {
                               "type": "boolean"
@@ -53243,6 +53383,13 @@
                             "lures": {
                               "type": "boolean"
                             },
+                            "suffocates": {
+                              "type": "string",
+                              "enum": [
+                                "always",
+                                "air"
+                              ]
+                            },
                             "babbles": {
                               "type": "boolean"
                             },
@@ -55554,6 +55701,13 @@
                             "lures": {
                               "type": "boolean"
                             },
+                            "suffocates": {
+                              "type": "string",
+                              "enum": [
+                                "always",
+                                "air"
+                              ]
+                            },
                             "babbles": {
                               "type": "boolean"
                             },
@@ -57628,6 +57782,13 @@
                             },
                             "lures": {
                               "type": "boolean"
+                            },
+                            "suffocates": {
+                              "type": "string",
+                              "enum": [
+                                "always",
+                                "air"
+                              ]
                             },
                             "babbles": {
                               "type": "boolean"
@@ -60787,6 +60948,13 @@
                           "lures": {
                             "type": "boolean"
                           },
+                          "suffocates": {
+                            "type": "string",
+                            "enum": [
+                              "always",
+                              "air"
+                            ]
+                          },
                           "babbles": {
                             "type": "boolean"
                           },
@@ -63322,6 +63490,13 @@
                             },
                             "lures": {
                               "type": "boolean"
+                            },
+                            "suffocates": {
+                              "type": "string",
+                              "enum": [
+                                "always",
+                                "air"
+                              ]
                             },
                             "babbles": {
                               "type": "boolean"
@@ -66603,6 +66778,13 @@
                               "lures": {
                                 "type": "boolean"
                               },
+                              "suffocates": {
+                                "type": "string",
+                                "enum": [
+                                  "always",
+                                  "air"
+                                ]
+                              },
                               "babbles": {
                                 "type": "boolean"
                               },
@@ -68914,6 +69096,13 @@
                               "lures": {
                                 "type": "boolean"
                               },
+                              "suffocates": {
+                                "type": "string",
+                                "enum": [
+                                  "always",
+                                  "air"
+                                ]
+                              },
                               "babbles": {
                                 "type": "boolean"
                               },
@@ -70988,6 +71177,13 @@
                               },
                               "lures": {
                                 "type": "boolean"
+                              },
+                              "suffocates": {
+                                "type": "string",
+                                "enum": [
+                                  "always",
+                                  "air"
+                                ]
                               },
                               "babbles": {
                                 "type": "boolean"
@@ -74147,6 +74343,13 @@
                             "lures": {
                               "type": "boolean"
                             },
+                            "suffocates": {
+                              "type": "string",
+                              "enum": [
+                                "always",
+                                "air"
+                              ]
+                            },
                             "babbles": {
                               "type": "boolean"
                             },
@@ -76682,6 +76885,13 @@
                               },
                               "lures": {
                                 "type": "boolean"
+                              },
+                              "suffocates": {
+                                "type": "string",
+                                "enum": [
+                                  "always",
+                                  "air"
+                                ]
                               },
                               "babbles": {
                                 "type": "boolean"
@@ -79646,6 +79856,13 @@
                               "lures": {
                                 "type": "boolean"
                               },
+                              "suffocates": {
+                                "type": "string",
+                                "enum": [
+                                  "always",
+                                  "air"
+                                ]
+                              },
                               "babbles": {
                                 "type": "boolean"
                               },
@@ -81957,6 +82174,13 @@
                               "lures": {
                                 "type": "boolean"
                               },
+                              "suffocates": {
+                                "type": "string",
+                                "enum": [
+                                  "always",
+                                  "air"
+                                ]
+                              },
                               "babbles": {
                                 "type": "boolean"
                               },
@@ -84031,6 +84255,13 @@
                               },
                               "lures": {
                                 "type": "boolean"
+                              },
+                              "suffocates": {
+                                "type": "string",
+                                "enum": [
+                                  "always",
+                                  "air"
+                                ]
                               },
                               "babbles": {
                                 "type": "boolean"
@@ -87190,6 +87421,13 @@
                             "lures": {
                               "type": "boolean"
                             },
+                            "suffocates": {
+                              "type": "string",
+                              "enum": [
+                                "always",
+                                "air"
+                              ]
+                            },
                             "babbles": {
                               "type": "boolean"
                             },
@@ -89725,6 +89963,13 @@
                               },
                               "lures": {
                                 "type": "boolean"
+                              },
+                              "suffocates": {
+                                "type": "string",
+                                "enum": [
+                                  "always",
+                                  "air"
+                                ]
                               },
                               "babbles": {
                                 "type": "boolean"
@@ -92689,6 +92934,13 @@
                               "lures": {
                                 "type": "boolean"
                               },
+                              "suffocates": {
+                                "type": "string",
+                                "enum": [
+                                  "always",
+                                  "air"
+                                ]
+                              },
                               "babbles": {
                                 "type": "boolean"
                               },
@@ -95000,6 +95252,13 @@
                               "lures": {
                                 "type": "boolean"
                               },
+                              "suffocates": {
+                                "type": "string",
+                                "enum": [
+                                  "always",
+                                  "air"
+                                ]
+                              },
                               "babbles": {
                                 "type": "boolean"
                               },
@@ -97074,6 +97333,13 @@
                               },
                               "lures": {
                                 "type": "boolean"
+                              },
+                              "suffocates": {
+                                "type": "string",
+                                "enum": [
+                                  "always",
+                                  "air"
+                                ]
                               },
                               "babbles": {
                                 "type": "boolean"
@@ -100233,6 +100499,13 @@
                             "lures": {
                               "type": "boolean"
                             },
+                            "suffocates": {
+                              "type": "string",
+                              "enum": [
+                                "always",
+                                "air"
+                              ]
+                            },
                             "babbles": {
                               "type": "boolean"
                             },
@@ -102768,6 +103041,13 @@
                               },
                               "lures": {
                                 "type": "boolean"
+                              },
+                              "suffocates": {
+                                "type": "string",
+                                "enum": [
+                                  "always",
+                                  "air"
+                                ]
                               },
                               "babbles": {
                                 "type": "boolean"
@@ -105732,6 +106012,13 @@
                               "lures": {
                                 "type": "boolean"
                               },
+                              "suffocates": {
+                                "type": "string",
+                                "enum": [
+                                  "always",
+                                  "air"
+                                ]
+                              },
                               "babbles": {
                                 "type": "boolean"
                               },
@@ -108043,6 +108330,13 @@
                               "lures": {
                                 "type": "boolean"
                               },
+                              "suffocates": {
+                                "type": "string",
+                                "enum": [
+                                  "always",
+                                  "air"
+                                ]
+                              },
                               "babbles": {
                                 "type": "boolean"
                               },
@@ -110117,6 +110411,13 @@
                               },
                               "lures": {
                                 "type": "boolean"
+                              },
+                              "suffocates": {
+                                "type": "string",
+                                "enum": [
+                                  "always",
+                                  "air"
+                                ]
                               },
                               "babbles": {
                                 "type": "boolean"
@@ -113276,6 +113577,13 @@
                             "lures": {
                               "type": "boolean"
                             },
+                            "suffocates": {
+                              "type": "string",
+                              "enum": [
+                                "always",
+                                "air"
+                              ]
+                            },
                             "babbles": {
                               "type": "boolean"
                             },
@@ -115811,6 +116119,13 @@
                               },
                               "lures": {
                                 "type": "boolean"
+                              },
+                              "suffocates": {
+                                "type": "string",
+                                "enum": [
+                                  "always",
+                                  "air"
+                                ]
                               },
                               "babbles": {
                                 "type": "boolean"
@@ -118849,6 +119164,13 @@
                               "lures": {
                                 "type": "boolean"
                               },
+                              "suffocates": {
+                                "type": "string",
+                                "enum": [
+                                  "always",
+                                  "air"
+                                ]
+                              },
                               "babbles": {
                                 "type": "boolean"
                               },
@@ -121160,6 +121482,13 @@
                               "lures": {
                                 "type": "boolean"
                               },
+                              "suffocates": {
+                                "type": "string",
+                                "enum": [
+                                  "always",
+                                  "air"
+                                ]
+                              },
                               "babbles": {
                                 "type": "boolean"
                               },
@@ -123234,6 +123563,13 @@
                               },
                               "lures": {
                                 "type": "boolean"
+                              },
+                              "suffocates": {
+                                "type": "string",
+                                "enum": [
+                                  "always",
+                                  "air"
+                                ]
                               },
                               "babbles": {
                                 "type": "boolean"
@@ -126393,6 +126729,13 @@
                             "lures": {
                               "type": "boolean"
                             },
+                            "suffocates": {
+                              "type": "string",
+                              "enum": [
+                                "always",
+                                "air"
+                              ]
+                            },
                             "babbles": {
                               "type": "boolean"
                             },
@@ -128928,6 +129271,13 @@
                               },
                               "lures": {
                                 "type": "boolean"
+                              },
+                              "suffocates": {
+                                "type": "string",
+                                "enum": [
+                                  "always",
+                                  "air"
+                                ]
                               },
                               "babbles": {
                                 "type": "boolean"

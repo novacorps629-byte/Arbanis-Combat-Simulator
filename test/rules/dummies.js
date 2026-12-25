@@ -35,12 +35,16 @@ const people = [
   dummy('frail', -30, { hit_points: 10 }), dummy('undead', -30, { creature_type: 'Undead' }),
   dummy('beast', -30, { creature_type: 'Beast' }), dummy('vast', -30, { size: 'Gargantuan' }),
 ];
+const squaresOf = (letters) => [...letters].flatMap((x) => Array.from({ length: 12 }, (_, y) => `${x}${y + 1}`));
 export const from = {
   ...content,
   catalog: { ...content.catalog, monsters: { ...content.catalog.monsters, ...Object.fromEntries(people.map((x) => [x.id, x])) } },
   maps: new Map(content.maps)
     .set('long-field', { ...content.maps.get('open-field-20x12'), id: 'long-field', size: [135, 12] })
-    .set('dark-field', { ...content.maps.get('open-field-20x12'), id: 'dark-field', light: 'dark' }),
+    .set('dark-field', { ...content.maps.get('open-field-20x12'), id: 'dark-field', light: 'dark' })
+    // Water everywhere but in the last five columns, and two trees 50 feet apart with a third too far away.
+    .set('lake', { ...content.maps.get('open-field-20x12'), id: 'lake', squares: { water: squaresOf('ABCDEFGHIJKLMNO') } })
+    .set('grove', { ...content.maps.get('open-field-20x12'), id: 'grove', squares: { trees: ['B2', 'L2', 'S12'] } }),
 };
 export const fight = (left, right, { map, ...more } = {}) => arenaFight(left, right, { from, ...(map ? { map } : {}), ...more });
 export const turnOf = (state, id, more) => onTurnOf(state, id, more, from);

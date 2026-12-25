@@ -222,6 +222,8 @@ export const EncounterCombatantSchema = z.object({
   /** Reactions it took for Opportunity Attacks with its other heads since its last turn. */
   head_reactions: z.int().min(0).optional(),
   limbs_lost: z.int().min(0).optional(),
+  /** Exhaustion levels from suffocating, which go as soon as it can breathe. */
+  suffocated: z.int().min(1).optional(),
   /** Damage it took this turn: all of it, by type, and by who dealt it. */
   taken: z
     .object({
@@ -449,6 +451,7 @@ export const EncounterEffectSchema = z.object({
   becomes: z.string().optional(),
   /** Its hold is let go of after this many times its damage came (the frog lets out its meal). */
   lets_out: z.boolean().optional(),
+  suffocates: z.boolean().optional(),
   lures: z.boolean().optional(),
   /** Changed rolls or a mark of the same name go when it ends. */
   with_marks: z.boolean().optional(),
@@ -1038,6 +1041,11 @@ export const EncounterSettingsSchema = z
      * default), or the stat block's `whole` maximum (P31, our addition).
      */
     split_maximum: z.enum(["half", "whole"]).optional(),
+    /**
+     * Whether whoever "is suffocating" gains Exhaustion from its next turn on (`at_once`, the
+     * default), or first holds its breath, which outlasts any fight (P31, our addition).
+     */
+    suffocating: z.enum(["at_once", "holds_breath"]).optional(),
     // Our additions, for monsters' traits (P30). The first of each is used when it's left out.
     /** The Half-Dragon's Draconic Origin ("GM's choice"); left out, what its data says. */
     origin: z.enum(["acid", "cold", "fire", "lightning", "poison"]).optional(),

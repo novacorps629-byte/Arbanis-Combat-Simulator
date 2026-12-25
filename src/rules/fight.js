@@ -373,6 +373,7 @@ export const context = (state, rng) => ({
     mimic: state.settings['mimic.form'],
     stake: state.settings['vampire.stake'],
     split_maximum: state.settings['split.maximum'],
+    suffocating: state.settings['suffocating.starts'],
     images: state.settings['images.caster'] === 'knows' ? 'caster_knows' : 'caster_fooled',
     wind: state.settings['wind.turned'],
   },

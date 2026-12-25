@@ -52,6 +52,8 @@ const POSITIONS = [
   ['a marilith teleports to an enemy far away', ['marilith A1'], ['ogre S9'], {}, 'Teleport'],
   ['a rust monster rusts armor', ['rust-monster C3'], ['fighter D3'], {}, 'Antennae'],
   ['someone in a web cuts or breaks it', ['ogre C3'], ['giant-spider L3'], { change: (copy) => hold(copy, 'giant-spider', 'ogre', { label: 'Web', conditions: ['restrained'], object: { ac: 10, hp: 5, immune: ['poison', 'psychic'] } }) }, 'sever'],
+  ['a sahuagin charges through the water to an enemy too far to walk to', ['sahuagin-warrior A3'], ['ogre N3'], { map: 'lake' }, 'Aquatic Charge'],
+  ['a dryad steps through the trees to an enemy far away', ['dryad A1'], ['bandit T2'], { map: 'grove' }, 'Tree Stride'],
 ];
 for (const [title, left, right, how, ...wanted] of POSITIONS) {
   for (const tactics of KINDS) {
@@ -70,11 +72,13 @@ const ANSWERS = [
   ['a rust monster rusts whoever hits it', ['rust-monster C3'], ['fighter D3'], (state) => legalOptions(state).find(({ kind, action }) => kind === 'attack' && action.type === 'attack'), true, [20, 17]],
   ['a black pudding splits', ['black-pudding C3'], ['strong E3'], () => attackWith('strong', 'slashing', 'black-pudding'), true],
   ['a chain devil stares at whoever starts a turn near it', ['chain-devil C3'], ['ogre F3'], (state) => legalOptions(state, { moves: false }).at(-1), true, [20, 15], 'chain-devil'],
+  ['a hurt giant octopus swims away in its ink', ['giant-octopus C3'], ['strong E3'], () => attackWith('strong', 'slashing', 'giant-octopus'), true, [20, 15], null, 'lake'],
+  ['an octopus swims away in its ink from whoever ends a turn beside it', ['octopus C3'], ['ogre D3'], (state) => legalOptions(state, { moves: false }).at(-1), true, [20, 15], null, 'lake'],
 ];
-for (const [title, left, right, act, wanted, die = [20, 15], first = null] of ANSWERS) {
+for (const [title, left, right, act, wanted, die = [20, 15], first = null, map = undefined] of ANSWERS) {
   for (const tactics of KINDS) {
     test(`${title} (${tactics})`, () => {
-      const made = set(left, right);
+      const made = set(left, right, { map });
       const [me, foe] = made.state.encounter.combatants.map(({ id }) => id);
       let state = changed(made.state, (copy, get) => { copy.encounter.turn = copy.encounter.order.indexOf(first ?? foe); get(me).used.reaction = false; }, people);
       state = applyOption(withDiceIn(people, state, die), act(state)).state;

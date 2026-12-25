@@ -17,6 +17,7 @@ const BODY = {
   head_dies: (left) => `loses a head (${left} left)`,
   heads_grow: (now) => `grows new heads (${now} now)`,
   loses_limb: () => 'loses a limb',
+  suffocates: (count) => `is suffocating, and now has ${count} Exhaustion level${count === 1 ? '' : 's'}`,
   turns: () => 'turns into a monster',
 };
 const COVER = { half: 'Half Cover', three_quarters: 'Three-Quarters Cover' };

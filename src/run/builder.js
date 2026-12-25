@@ -19,7 +19,7 @@ import { unfinishedIn } from './unfinished.js';
 const FIRST_MAP = 'open-field-20x12';
 const LONGEST_NAME = 80;
 /** Names that Windows keeps for itself, whatever comes after the dot. */
-const NOT_ON_WINDOWS = /^(?:con|prn|aux|nul|com\d|lpt\d)$/;
+export const NOT_ON_WINDOWS = /^(?:con|prn|aux|nul|com\d|lpt\d)$/;
 
 const refuse = (words) => { throw new Error(words); };
 

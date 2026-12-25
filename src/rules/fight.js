@@ -323,7 +323,7 @@ function prepare(state, side) {
 }
 
 /**
- * Spell Storing (page 319): "a spellcaster who wears the guardian's amulet can cause the guardian to
+ * Spell Storing (page 323): "a spellcaster who wears the guardian's amulet can cause the guardian to
  * store one spell of level 4 or lower". It did on an earlier day, so that takes no spell slot now.
  * Which spell is a question of ours (Q60): the one that does the most damage in a fight.
  */

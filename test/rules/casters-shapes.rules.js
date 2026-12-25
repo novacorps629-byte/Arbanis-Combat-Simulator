@@ -247,7 +247,7 @@ test('the vampire can\'t shape-shift in sunlight or running water, and is destro
   const escaped = blow();
   assert.equal(roll(escaped.events, 'body', 'vampire').what, 'escapes');
   assert.ok(readable([...BEGINS, ...escaped.events]).includes('turns to mist and gets away; Vampire is out of the fight'));
-  // Either way it is out of the fight (page 334).
+  // Either way it is out of the fight (page 335).
   assert.equal(escaped.state.over.winner, 'right');
   assert.equal(shifts(), 2);
   for (const map of ['sunny-field', 'river']) {

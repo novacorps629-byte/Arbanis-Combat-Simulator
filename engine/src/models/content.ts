@@ -1775,6 +1775,18 @@ export const ModifierSchema = z.object({
   // For the Bard and the Warlock (P26).
   /** Directed to move in a horizontal direction on its next turn, then repeats the save (Compulsion, SRD p. 117). */
   compelled: z.boolean().optional(),
+  // For the spells of levels 6 to 9 (P27).
+  /** Truesight up to this many feet (True Seeing). */
+  truesight: z.int().min(5).optional(),
+  /** Hit Points it regains at the start of each of its turns (Regenerate). */
+  regenerates: z.int().min(1).optional(),
+  /**
+   * Attack rolls against it have Disadvantage, and a Fiend or an Undead that hits it with a melee
+   * attack roll saves against this DC or is Blinded (Holy Aura).
+   */
+  radiates: z.union([z.int(), z.literal("spell_dc")]).optional(),
+  /** Gravity pulls it up: it is held in the air, and only a Fly Speed moves it (Reverse Gravity). */
+  upended: z.boolean().optional(),
   /** Named in this Warlock's Book of Shadows: drops to 1 HP instead of 0 once (Gift of the Protectors, SRD p. 73). */
   protector: z.string().optional(),
 });
@@ -1791,6 +1803,10 @@ const SpellModifierSchema = ModifierSchema.extend({
   repeat_save: z.boolean().optional(),
   /** Each of those saves that fails deals the spell's damage again (Phantasmal Killer; P24). */
   repeat_hurts: z.boolean().optional(),
+  /** Those dice instead, when the later damage is less (Weird; P27). */
+  repeat_dice: Dice.optional(),
+  /** Only when the spell has just given its target this condition (Eyebite; P27). */
+  with_condition: z.string().optional(),
   // P22: its `abilities`, or the type it `resists` or `reduces`, is the one picked when casting; it
   // is only for one of `choices`, or for one side; it ends with the spell's condition on the same
   // creature (Contagion).
@@ -1811,6 +1827,26 @@ export const SPELL_MARKS = [
   "outlined",
   // Our addition (Mind Spike).
   "tracked",
+] as const;
+
+/** Spells of levels 6 to 9 with something of their own (our addition for P27). */
+export const UNIQUE_SPELLS = [
+  "contingency",
+  "delayed_blast",
+  "divine_word",
+  "earthquake",
+  "finger_of_death",
+  "forcecage",
+  "magic_jar",
+  "maze",
+  "prismatic_spray",
+  "prismatic_wall",
+  "reverse_gravity",
+  "simulacrum",
+  "storm",
+  "symbol",
+  "time_stop",
+  "tsunami",
 ] as const;
 
 /**
@@ -1868,10 +1904,13 @@ export const SpellMechanicsSchema = z
     /** Hit Points each target regains. */
     heal: z
       .strictObject({
-        dice: Dice,
+        /** `null`: only the flat bonus (Heal). */
+        dice: Dice.nullable(),
         add_modifier: z.boolean().default(false),
         /** A flat bonus (Periapt of Health: `2d4 + 2`; our addition). */
         bonus: z.int().min(0).optional(),
+        /** More of that for each slot level above the spell's (Heal: 10). */
+        upcast: z.int().min(1).optional(),
       })
       .nullable()
       .default(null),
@@ -1929,6 +1968,10 @@ export const SpellMechanicsSchema = z
           held: z.boolean().optional(),
           /** An action by someone within 5 feet ends it (Sleep). */
           wakes: z.boolean().optional(),
+          /** It can repeat the save with an action, and no other way (Irresistible Dance; P27). */
+          action_save: z.boolean().optional(),
+          /** What the last failure of its `tally` turns it into (Flesh to Stone: Petrified; P27). */
+          tally_ends: z.string().optional(),
           /** A creature within reach can make the `escape` check too (Ensnaring Strike). */
           escape_by_others: z.boolean().optional(),
           /** Damage at the start of each of its turns, plus dice per higher slot level. */
@@ -2023,6 +2066,13 @@ export const SpellMechanicsSchema = z
         upcast: z.int().min(0).optional(),
         /** The first drop to 0 Hit Points leaves it at 1 instead, and ends this (Death Ward). */
         wards: z.boolean().optional(),
+        /**
+         * Dice added to its Hit Points and their maximum, rolled as it is cast, with Resistance to
+         * and conditions it can't get (Heroes' Feast; P27).
+         */
+        rolled: Dice.optional(),
+        resists: z.array(z.string()).optional(),
+        prevents: z.array(z.string()).optional(),
       })
       .optional(),
     // For the higher spells of the Wizard and Sorcerer (P24).
@@ -2184,6 +2234,21 @@ export const SpellMechanicsSchema = z
      * Rating or level at most, for as long as the spell lasts (Polymorph; our addition).
      */
     shapes: z.boolean().optional(),
+    /**
+     * Which forms that can be, and how it ends, when it isn't as with Polymorph (P27): `any` kind
+     * except `without`, up to `most_cr` and `max_size`. `lasting`: it doesn't end with the Temporary
+     * Hit Points. `casts`: whoever has the form can cast spells in it.
+     */
+    form_rules: z
+      .strictObject({
+        any: z.boolean().optional(),
+        without: z.array(z.string()).optional(),
+        most_cr: z.int().optional(),
+        max_size: z.enum(["tiny", "small", "medium", "large", "huge", "gargantuan"]).optional(),
+        lasting: z.boolean().optional(),
+        casts: z.boolean().optional(),
+      })
+      .optional(),
     // Our additions, for the Druid's and the Ranger's spells.
     /**
      * While its caster concentrates, it does the same again on later turns with this. `around`: at
@@ -2193,6 +2258,8 @@ export const SpellMechanicsSchema = z
       .strictObject({
         economy: z.enum(["action", "bonus_action"]),
         around: z.int().min(5).optional(),
+        /** At a creature that hasn't saved against this casting yet (Eyebite; P27). */
+        another: z.boolean().optional(),
       })
       .optional(),
     /** Its target holds or wears metal, which burns it and may be dropped (Heat Metal). */
@@ -2226,6 +2293,38 @@ export const SpellMechanicsSchema = z
      * (Dissonant Whispers); the caller moves it.
      */
     bolts: z.boolean().optional(),
+    // Our additions, for the spells of levels 6 to 9 (P27).
+    /**
+     * Hit Points back without a roll: all that a target lacks, or with `pool` this many divided
+     * among the targets in their order. `stands`: it can use its Reaction to stand up.
+     */
+    restores: z
+      .strictObject({ pool: z.int().min(1).optional(), stands: z.boolean().optional() })
+      .optional(),
+    /** Whoever has `most` Hit Points or fewer dies or is Stunned; `dice`: what others take. */
+    power_word: z
+      .strictObject({
+        most: z.int().min(1),
+        effect: z.enum(["dies", "stunned"]),
+        dice: Dice.optional(),
+      })
+      .optional(),
+    /** A failed save lowers the target's Hit Point maximum by the damage it took (Harm). */
+    lowers_maximum: z.boolean().optional(),
+    /** At 0 Hit Points its target is dust, and a creation of force it is aimed at is gone. */
+    dusts: z.boolean().optional(),
+    /** Its other targets are within this many feet of the first (Chain Lightning). */
+    chains: z.int().min(5).optional(),
+    /** Its targets are within this many feet of its caster, whatever its range says (Eyebite). */
+    within: z.int().min(5).optional(),
+    /** It covers this many of its areas at once: `area.points` (Meteor Swarm, Fire Storm). */
+    areas: z.strictObject({ count: z.int().min(2), joined: z.boolean().optional() }).optional(),
+    /** It ends the magical Darkness in its area, of whatever level (Sunburst). */
+    clears_darkness: z.boolean().optional(),
+    /** Its caster takes itself and its targets out of the fight (Teleport, Plane Shift). */
+    leaves: z.boolean().optional(),
+    /** What it does is in code, because no other spell does it (`services/highest-spells.ts`). */
+    unique: z.enum(UNIQUE_SPELLS).optional(),
     /** Listed so that nobody looks for more: it does nothing in a fight (Light; our addition). */
     no_combat_effect: z.boolean().optional(),
     /** The caster picks one of `conditions` when casting (Blindness/Deafness). */
@@ -2418,6 +2517,17 @@ export const SpellMechanicsSchema = z
         wind: z.boolean().optional(),
         /** Gas or vapor, which wind disperses (Fog Cloud). */
         gas: z.boolean().optional(),
+        // For the spells of levels 6 to 9 (P27).
+        /** It stays where its caster was when it was cast (Globe of Invulnerability). */
+        stays: z.boolean().optional(),
+        /** Spells of this level or lower from outside don't affect what is in it, 1 more per level. */
+        shields_from: z.int().min(1).optional(),
+        /** No magic works in it (Antimagic Field). */
+        antimagic: z.boolean().optional(),
+        /** Only creatures of the types picked take its damage, without a save (Forbiddance). */
+        hurts_types: z.array(z.string()).optional(),
+        /** Its caster's side regains Hit Points in it instead of saving (Conjure Celestial). */
+        heals: z.strictObject({ dice: Dice, upcast: Dice.optional() }).optional(),
       })
       .nullable()
       .default(null),
@@ -2501,7 +2611,11 @@ export const SpellMechanicsSchema = z
     (m) =>
       !m.zone ||
       ((m.area || m.wall) &&
-        (m.save || m.wall?.later === "damage" || m.zone.triggers.every((t) => t === "move"))),
+        (m.save ||
+          m.unique ||
+          m.zone.hurts_types ||
+          m.wall?.later === "damage" ||
+          m.zone.triggers.every((t) => t === "move"))),
     "a zone has an area or a wall, and a saving throw unless it only deals damage",
   )
   .meta({ id: "SpellMechanics" });

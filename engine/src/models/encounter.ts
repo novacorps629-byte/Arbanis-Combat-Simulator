@@ -15,6 +15,7 @@ import {
   MonsterEffectSchema,
   SKILLS,
   SpellAreaSchema,
+  UNIQUE_SPELLS,
 } from "./content";
 import { MessageSchema } from "./messages";
 import { ItemInstanceSchema, PlayActionSchema } from "./state";
@@ -157,6 +158,20 @@ export const EncounterCombatantSchema = z.object({
   /** Monsters only: magic items it carries, and their toggles that are on (our addition). */
   items: z.array(ItemInstanceSchema).optional(),
   active: z.array(z.string()).optional(),
+  // P27. `time_stop`: the turns it still has while time stands still; `dusted`: nothing is left of
+  // its body to bring back; `departed`: it isn't here any more, and it isn't dead (Teleport);
+  // `suppressed`: what lasts on it, put aside while it is in an Antimagic Field.
+  time_stop: z.object({ left: z.int().min(0) }).optional(),
+  dusted: z.boolean().optional(),
+  departed: z.boolean().optional(),
+  /** It is a copy of `of`, made of ice or snow by `by` (Simulacrum): a Construct. */
+  simulacrum: z.object({ of: z.string(), by: z.string() }).optional(),
+  suppressed: z
+    .object({
+      effects: z.array(z.lazy(() => EncounterEffectSchema)),
+      marks: z.array(z.lazy(() => SpellMarkSchema)),
+    })
+    .optional(),
   /** Its Cloak of Displacement does nothing until the start of its next turn (our addition). */
   seen_through: z.boolean().optional(),
   /** Monsters only: the Beast whose form Polymorph gives it, by id (our addition). */
@@ -479,6 +494,10 @@ export const EncounterEffectSchema = z.object({
     })
     .optional(),
   dazes: z.boolean().optional(),
+  // P27: its save is repeated with an action only (Irresistible Dance), and the last failure of its
+  // `tally` turns it into this (Flesh to Stone).
+  action_save: z.boolean().optional(),
+  tally_ends: z.string().optional(),
 });
 export type EncounterEffect = z.infer<typeof EncounterEffectSchema>;
 
@@ -621,6 +640,11 @@ export const SpellMarkSchema = z.object({
     "immune",
     // Our addition: one of `by`'s tentacles is gone until its next turn (P31).
     "severed",
+    // P27: a spell that comes into effect by itself, `word` (Contingency); a corpse that rises as
+    // `by`'s Zombie (Finger of Death); and `on` saves when this ends, or is gone (Prismatic Spray).
+    "contingent",
+    "rising",
+    "violet",
   ]),
   /** What a `kept` spell needs to do the same again. */
   kept: z
@@ -630,6 +654,9 @@ export const SpellMarkSchema = z.object({
       point: z.object({ x: half, y: half }).optional(),
       target: z.string().optional(),
       metal: z.enum(["armor", "weapon"]).optional(),
+      /** Who has saved against this casting (Eyebite), and whose body its caster has (Magic Jar). */
+      saved: z.array(z.string()).optional(),
+      host: z.string().optional(),
     })
     .optional(),
   word: z.string().optional(),
@@ -822,6 +849,20 @@ export const ZoneSchema = z.object({
   keeps_out: z.object({ types: z.array(z.string()), inside: z.boolean() }).optional(),
   cleared: z.array(z.string()).optional(),
   water: z.enum(["flood", "whirlpool"]).optional(),
+  // P27. `unique`: what it does is in `services/highest-spells.ts`, with `choice` (Symbol,
+  // Forcecage), `count` (its turns so far) and `way` (the direction a Tsunami moves in).
+  unique: z.enum(UNIQUE_SPELLS).optional(),
+  choice: z.string().optional(),
+  count: z.int().optional(),
+  way: z.object({ x: z.int(), y: z.int() }).optional(),
+  /** Spells of this level or lower from outside don't affect who is in it. */
+  shields_from: z.int().optional(),
+  /** No magic works in it. */
+  antimagic: z.boolean().optional(),
+  /** Its caster's side regains Hit Points in it. */
+  heals: z.boolean().optional(),
+  /** Only creatures of these types take its damage (Forbiddance). */
+  only_types: z.array(z.string()).optional(),
   ends: EffectEndSchema.nullable().default(null),
   /** Creatures that saved against it this turn. */
   saved: z.array(z.string()).default([]),
@@ -1291,8 +1332,15 @@ const CastActionSchema = z.object({
     .object({
       point: z.object({ x: half, y: half }).optional(),
       toward: z.object({ x: n, y: n }).optional(),
+      /** The places of a spell with several areas at once (Meteor Swarm, Fire Storm; P27). */
+      points: z
+        .array(z.object({ x: half, y: half }))
+        .max(10)
+        .optional(),
     })
     .optional(),
+  /** This spell is what Wish duplicates (P27). */
+  wish: z.boolean().optional(),
   /** Targets' cover, by id: +2 or +5 to AC and Dexterity saves; Total Cover can't be targeted. */
   cover: z.record(z.string(), z.enum(["half", "three_quarters", "total"])).optional(),
   /** Our addition: from a magic item, as a Bonus Action with Fast Hands. */
@@ -1550,12 +1598,26 @@ export const EncounterActionSchema = z
       force,
       id: z.string(),
       spell: z.string(),
-      area: z.object({ point: z.object({ x: half, y: half }).optional() }).optional(),
+      area: z
+        .object({
+          point: z.object({ x: half, y: half }).optional(),
+          /** The square a Line is aimed toward (Sunbeam; P27). */
+          toward: z.object({ x: n, y: n }).optional(),
+        })
+        .optional(),
+      /** The effect picked this time (Eyebite), or another form (Shapechange, Animal Shapes; P27). */
+      condition: z.string().optional(),
+      form: z.string().optional(),
       /** Whom it attacks this time (Vampiric Touch; P24). */
       target: z.string().optional(),
       /** Horizontal direction for Compulsion (SRD p. 117; P26): one of the eight on the map, such as "northeast". */
       word: z.string().optional(),
     }),
+    /**
+     * An action to get out of what a spell of level 6 to 9 did (P27): the save against Irresistible
+     * Dance, or the way out of a Maze.
+     */
+    z.object({ type: z.literal("recover"), force, id: z.string() }),
     /** A Magic action that ends Gaseous Form on itself (our addition for P24). */
     z.object({ type: z.literal("take_shape"), force, id: z.string() }),
     /** Our addition: into this `tree`, and out beside another; the caller knows the trees. */

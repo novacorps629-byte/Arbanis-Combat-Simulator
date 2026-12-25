@@ -395,7 +395,11 @@ export interface PlayContext {
   /** What its ability scores lost (P31, our addition). */
   readonly ability_lost?: Partial<Record<Ability, number>>;
   /** Spells on it that last for hours (Mage Armor, Aid). */
-  readonly lasting?: readonly { readonly spell: string; readonly slot_level: number }[];
+  readonly lasting?: readonly {
+    readonly spell: string;
+    readonly slot_level: number;
+    readonly rolled?: number;
+  }[];
   /** It holds a weapon that isn't a Monk weapon (our addition). */
   readonly other_weapon?: boolean;
   /** Pact of the Blade (SRD p. 74; P26): conjured weapon or bonded carried item. */
@@ -763,15 +767,21 @@ export function computeSheet(
       const classLevel = from.class_id ? (classLevels.get(from.class_id) ?? 0) : 0;
       if (op === "add") parts.push({ source, value: value * classLevel });
     }
-    for (const { spell: id, slot_level } of play?.lasting ?? []) {
+    for (const { spell: id, slot_level, rolled } of play?.lasting ?? []) {
       const spell = lookup(catalog.spells, id);
       const lasts = spell?.mechanics?.lasts;
+      if (spell && rolled) parts.push({ source: spell.name, value: rolled });
       if (!spell || !lasts?.hit_points) continue;
       const more = (lasts.upcast ?? 0) * (slot_level - spell.level);
       parts.push({ source: spell.name, value: lasts.hit_points + more });
     }
     maxHp = stat(parts);
   }
+
+  // What spells that last for hours give besides (Heroes' Feast; P27)
+  const lastingSpells = (play?.lasting ?? []).map(
+    ({ spell }) => lookup(catalog.spells, spell)?.mechanics?.lasts,
+  );
 
   // Initiative
   const initiative = stat([
@@ -1105,6 +1115,7 @@ export function computeSheet(
         ...res.granted("resistances"),
         ...(form?.resistances ?? []),
         ...itemSources.flatMap((s) => s.grants.resistances),
+        ...lastingSpells.flatMap((x) => x?.resists ?? []),
       ]),
     ],
     immunities: itemSources.flatMap((s) => s.grants.immunities ?? []),
@@ -1118,6 +1129,7 @@ export function computeSheet(
             .map((x) => x.condition),
         ),
         ...(form?.condition_immunities ?? []),
+        ...lastingSpells.flatMap((x) => x?.prevents ?? []),
         // Petrified: "You have Immunity to the Poisoned condition" (SRD p. 186).
         ...(play?.conditions.has("petrified") ? ["poisoned"] : []),
       ]),

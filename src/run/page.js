@@ -134,19 +134,28 @@ export function makePage(chosen, maps, root = HOME) {
     return { title, about, name: `${summary.plan.name}${changesOf(summary.plan)}`, side: summary.side, reference: referenceOf(result, fight, parts), parts: shown };
   });
   const data = { id: createHash('sha256').update(JSON.stringify(fights.map(({ reference }) => reference))).digest('hex').slice(0, 12), maps: used, fights };
-  const read = (name) => readFileSync(join(HOME, 'web', name), 'utf8');
   // The data can't end the script it is in. A function, because "$&" means something in a replacement.
-  return read('replay.html')
-    .replace('/* FRAMES */', () => read('frames.js').replace(/^export /gm, ''))
+  return pageText('replay.html')
     .replace('"DATA"', () => JSON.stringify(data).replaceAll('<', '\\u003c').replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029'));
+}
+
+/** A page of the web folder with the code that several pages share copied in. */
+export function pageText(name) {
+  const read = (file) => readFileSync(join(HOME, 'web', file), 'utf8');
+  return read(name).replace('/* SHARED */', () => ['frames.js', 'ground.js'].map((file) => read(file).replace(/^import .*\n/gm, '').replace(/^export /gm, '')).join('\n'));
+}
+
+/** The picture of a map, and what kind it is. */
+export function pictureOf(map, root = HOME) {
+  const file = join(root, 'content/maps', map.picture.file);
+  if (!existsSync(file)) throw new Error(`The picture "${map.picture.file}" of the map "${map.id}" isn't in content/maps.`);
+  return { type: TYPES[extname(file).toLowerCase()], data: readFileSync(file) };
 }
 
 /** A map with its picture inside it. */
 function mapFor(map, id, root) {
   if (!map) throw new Error(`The map "${id}" isn't in content/maps any more, so its fights can't be shown.`);
   if (!map.picture) return map;
-  const file = join(root, 'content/maps', map.picture.file);
-  if (!existsSync(file)) throw new Error(`The picture "${map.picture.file}" of the map "${id}" isn't in content/maps.`);
-  const type = TYPES[extname(file).toLowerCase()];
-  return { ...map, picture: { ...map.picture, data: `data:${type};base64,${readFileSync(file).toString('base64')}` } };
+  const { type, data } = pictureOf(map, root);
+  return { ...map, picture: { ...map.picture, data: `data:${type};base64,${data.toString('base64')}` } };
 }

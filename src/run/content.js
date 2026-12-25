@@ -193,12 +193,8 @@ export async function loadContent(root = HOME) {
     },
     /\.(png|jpe?g|webp)$/i,
   );
-  const deeds = featureIds(catalog);
-  const profiles = readFolder('profiles', (data) => [...tooEarly(data, catalog), ...checkProfile(data, {
-    isTarget: (word) => word in TARGETS || Boolean(engine.lookup(catalog.monsters, word)) || characterFiles.has(word),
-    isCondition: (word) => word in CONDITIONS,
-    isDeed: (word) => word in DEEDS || Boolean(engine.lookup(catalog.spells, word) ?? engine.lookup(catalog.magic_items, word)) || deeds.has(word),
-  })]);
+  const problemsWith = profileChecker(catalog, characterFiles);
+  const profiles = readFolder('profiles', problemsWith);
 
   // A file with a mistake in it is still there, so naming it isn't a second mistake.
   const sizes = new Map(Object.values(catalog.monsters).map(({ id, size }) => [id, size]));
@@ -251,6 +247,17 @@ export async function loadContent(root = HOME) {
     coverage,
     problems,
   };
+}
+
+/** A function that says what is wrong with a tactics profile, its words too. */
+export function profileChecker(catalog, characters) {
+  const deeds = featureIds(catalog);
+  const has = (table, word) => Object.hasOwn(catalog[table], word);
+  return (data) => [...tooEarly(data, catalog), ...checkProfile(data, {
+    isTarget: (word) => word in TARGETS || has('monsters', word) || characters.has(word),
+    isCondition: (word) => word in CONDITIONS,
+    isDeed: (word) => word in DEEDS || has('spells', word) || has('magic_items', word) || deeds.has(word),
+  })];
 }
 
 /** What checkSetup needs to know about what someone carries. */

@@ -26,7 +26,7 @@ const OLD_NAMES = { thug: 'tough', 'cult fanatic': 'cultist fanatic', veteran: '
 const GEAR = ['weapons', 'armor', 'gear', 'magic_items'];
 const SKILLS = ['spells', 'feats', 'features', 'subclasses'];
 /** No map has room for more, and no fight with more ends in a sensible time. */
-const MOST = 60;
+export const MOST = 60;
 
 /**
  * Reads a request.
@@ -250,7 +250,7 @@ function readWho(words, level, content, isParty) {
 }
 
 /** The usual party: the characters of the first saved fight where a whole side has sheets. */
-function ourParty(content) {
+export function ourParty(content) {
   const sides = [...content.setups.values()].filter(({ characters }) => !characters).flatMap(({ sides: all }) => all);
   const found = sides.filter(({ members }) => members.every(({ use }) => content.characters.has(use))).sort((a, b) => b.members.length - a.members.length)[0];
   if (!found) throw new Error('No saved fight has a party to take. Name the characters instead.');
@@ -258,7 +258,7 @@ function ourParty(content) {
 }
 
 /** The tactics and extra items that someone with a sheet has in the saved fights. */
-function asSaved(use, { setups, profiles }) {
+export function asSaved(use, { setups, profiles }) {
   const member = [...setups.values()].filter(({ characters }) => !characters).flatMap(({ sides }) => sides.flatMap(({ members }) => members)).find((x) => x.use === use);
   const profile = member?.profile ?? (profiles.has(`careful-${use}`) ? `careful-${use}` : undefined);
   return { ...(profile ? { profile } : {}), ...(member?.carry ? { carry: { ...member.carry } } : {}) };

@@ -624,10 +624,12 @@ test('Simulacrum: another one of a friend, a Construct with half the Hit Points 
 // --- Symbol, p. 167 ------------------------------------------------------------------------------------------
 
 test('Symbol: before the fight, and whoever comes near it saves against its effect', () => {
-  const { state, from } = prepared(13, 'symbol', { right: ['ogre P5'], carry: { 'powdered-diamond-1000': 1 } });
+  // It fills 60 feet, so it is only put where its own side stays out of that.
+  assert.equal(zone(prepared(13, 'symbol', { right: ['ogre L5'], carry: { 'powdered-diamond-1000': 1 } }).state, 'Symbol'), undefined);
+  const { state, from } = prepared(13, 'symbol', { right: ['ogre S5'], carry: { 'powdered-diamond-1000': 1 } });
   const glyph = zone(state, 'Symbol');
   assert.ok(glyph);
-  const theirs = onTurnOf(state, 'ogre', (copy, get) => { get('ogre').position = { x: Math.floor(glyph.point.x) + 3, y: Math.floor(glyph.point.y) }; }, from);
+  const theirs = onTurnOf(state, 'ogre', (copy, get) => { get('ogre').position = { x: Math.floor(glyph.point.x) - 3, y: Math.floor(glyph.point.y) }; }, from);
   const step = legalOptions(theirs).find(({ to, crosses }) => to && crosses?.length);
   assert.ok(step);
   const caught = take(theirs, step, { dice: [FAIL] });

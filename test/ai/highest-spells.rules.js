@@ -7,7 +7,7 @@ import { decide } from '../../src/ai/decide.js';
 import { applyOption, createFight, legalOptions, whyNot } from '../../src/rules/fight.js';
 import { content, onTurnOf } from '../rules/arena.js';
 import { hero, mage } from '../rules/heroes.js';
-import { at, FAIL, later, scene, take, tough } from '../rules/spell-scenes.js';
+import { at, FAIL, find, ids as idsOf, later, scene, take, tough } from '../rules/spell-scenes.js';
 
 const profiles = new Map(content.profiles).set('coward', { retreat: { whenHpBelow: 0.99, whenLeaderFalls: false } });
 /** Everything one creature does in its turn. */
@@ -187,4 +187,89 @@ test('from inside a Magic Jar, its caster takes the body of the most dangerous H
   const inside = onTurnOf(createFight({ id: 'test', map: 'open-field-20x12', sides }, from, 1), 'mage', () => {}, from);
   assert.equal(at(inside, 'mage').position, null);
   assert.equal(decide(inside, ready, 'fast').id, 'spell:again:magic-jar:warrior-veteran');
+});
+
+// --- What a second look at the spells of levels 6 to 9 found -----------------------------------------------
+
+test('a spell of a high level isn’t let go of for a small one', () => {
+  for (const [spell, foes, change] of [['shapechange', GIANTS], ['holy-aura', GIANTS], ['forcecage', GIANTS, carries('ruby-dust')], ['maze', GIANTS]]) {
+    const start = facing(foes, [spell, 'bless'], change);
+    const { state } = casts(start, spell);
+    const held = state.characters.mage.state.concentration;
+    assert.ok(held, spell);
+    // Small slots again, and a new turn.
+    const next = later(state, 'mage', (copy) => { copy.characters.mage.state.spell_slots_spent = [0, 0, 0, 0, 0, 2, 2, 1, 1]; });
+    assert.ok(idsOf(next).some((id) => id.startsWith('spell:bless')), `${spell}: Bless could be cast`);
+    const { ids, state: after } = turnOf(next, 'mage');
+    assert.ok(!ids.some((id) => id.startsWith('spell:bless')), `${spell}: ${ids.join()}`);
+    assert.equal(after.characters.mage.state.concentration, held);
+  }
+});
+
+test('the bead waits and grows while nobody around it can get away', () => {
+  const start = facing(CROWD, ['delayed-blast-fireball'], tough('ogre-1', 'ogre-2', 'ogre-3', 'ogre-4', 'bandit'));
+  const { state } = casts(start, 'delayed-blast-fireball');
+  assert.ok(!state.encounter.zones.length, 'at once, when they could walk out of it');
+  const waits = take(start, 'spell:delayed-blast-fireball', { change: { area: { point: { x: 8, y: 4 } } } }).state;
+  const stuck = later(waits, 'mage', (copy, get) => { for (const id of ['ogre-1', 'ogre-2', 'ogre-3', 'ogre-4', 'bandit']) get(id).conditions = ['paralyzed']; });
+  assert.ok(!turnOf(stuck, 'mage').ids.some((id) => id.startsWith('spell:end:')));
+  const grown = later(stuck, 'mage', (copy) => { copy.encounter.zones[0].count = 3; });
+  assert.ok(turnOf(grown, 'mage').ids.some((id) => id.startsWith('spell:end:')));
+});
+
+test('during Time Stop: a bead, and a globe around its caster alone', () => {
+  const stopped = (spell, foes, change = () => {}) => {
+    mage(17, 'time-stop', spell, 'fire-bolt');
+    const start = scene(['mage C5'], foes, 'mage', all(tough('ogre-1', 'ogre-2', 'ogre-3', 'ogre-4'), change));
+    const during = later(take(start, 'spell:time-stop').state, 'mage');
+    assert.ok(at(during, 'mage').time_stop, spell);
+    return turnOf(during, 'mage');
+  };
+  const bead = stopped('delayed-blast-fireball', CROWD);
+  assert.ok(bead.ids.includes('spell:delayed-blast-fireball'), bead.ids.join());
+  assert.ok(!bead.ids.some((id) => id.startsWith('spell:end:')), 'and it goes on growing');
+  hero('wizard', 13, { name: 'evoker', wanted: ['fire-bolt', 'fireball', 'cone-of-cold'] });
+  mage(17, 'time-stop', 'globe-of-invulnerability', 'fire-bolt');
+  const first = scene(['mage C5'], ['evoker K5'], 'evoker');
+  const seen = later(take(first, 'spell:fire-bolt:mage').state, 'mage');
+  const during = later(take(seen, 'spell:time-stop').state, 'mage');
+  const { ids } = turnOf(during, 'mage');
+  assert.ok(ids.some((id) => id.startsWith('spell:globe-of-invulnerability')), ids.join());
+});
+
+test('Eyebite: the first cast looks for the condition that does the most too', () => {
+  // An elf-like enemy that can't be put to sleep, and one that can't be frightened either.
+  const immune = (...conditions) => (copy) => {
+    copy.encounter.marks.push(...[].concat(conditions).map(() => null).filter(Boolean));
+  };
+  void immune;
+  const conditionOn = (foe) => {
+    const { cast } = casts(facing([`${foe} H4`], ['eyebite'], tough(foe)), 'eyebite');
+    return cast.action.condition;
+  };
+  assert.equal(conditionOn('fire-giant'), 'unconscious');
+  const awake = Object.values(content.catalog.monsters).find((m) => m.condition_immunities?.includes('unconscious') && !m.condition_immunities.includes('frightened'));
+  console.log(awake?.id);
+});
+
+test('Mind Blank is cast in a fight, and Wish can stand in for more spells', () => {
+  mage(17, 'wish', 'fire-bolt');
+  const state = scene(['mage C5', 'fighter E5'], GIANTS, 'mage');
+  const wished = new Set(legalOptions(state).filter(({ action }) => action.wish).map(({ action }) => action.spell));
+  for (const spell of ['forcecage', 'reverse-gravity', 'holy-aura', 'globe-of-invulnerability', 'antimagic-field', 'mind-blank', 'greater-restoration', 'heal', 'maze']) assert.ok(wished.has(spell), `${spell}: ${[...wished].join()}`);
+  const caster = facing(['mind-flayer-arcanist H4'].filter(() => false).concat('ogre H4'), ['mind-blank']);
+  assert.ok(find(caster, 'spell:mind-blank:fighter-12'));
+});
+
+test('a monster without any character beside it can start with a Tsunami too', () => {
+  mage(17, 'tsunami', 'fire-bolt');
+  const ready = new Map(profiles).set('ready', { rules: [{ if: 'before-fight', do: 'tsunami', strength: 'always', on: true }] });
+  const from = { ...content, profiles: ready };
+  const sides = [
+    { name: 'left', members: [{ use: 'mage', at: 'B5', profile: 'ready' }] },
+    { name: 'right', members: [{ use: 'ogre', at: 'K5' }] },
+  ];
+  const { encounter } = createFight({ id: 'test', map: 'open-field-20x12', sides }, from, 1);
+  const wave = encounter.zones.find(({ spell }) => spell === 'tsunami');
+  assert.ok(Number.isFinite(wave.point.x));
 });

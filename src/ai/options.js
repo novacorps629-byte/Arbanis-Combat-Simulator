@@ -79,6 +79,13 @@ function chosenFor(scene, { does }, x) {
   return null;
 }
 
+/** The one condition of several that does the most to someone (Eyebite, Blindness/Deafness), with what comes with it. */
+function bestCondition(scene, does, x) {
+  const ways = does.conditions.map((one) => ({ ...does, conditions: [one], modifiers: does.modifiers?.filter(({ with_condition: only }) => !only || only === one.condition) }));
+  const values = new Map(ways.map((way) => [way, worthOn(scene, way, x)]));
+  return ways.reduce((best, way) => (values.get(way) > values.get(best) ? way : best));
+}
+
 /** The Help action, for a familiar: against an enemy within 5 feet of it (page 183). */
 const HELP = { id: 'action:help', kind: 'action', cost: 'action', label: 'Help', aim: 'creature', does: { roll: 'none', aids: true, range: 5, damage: { dice: 0, flat: 0, types: [] } } };
 
@@ -115,14 +122,15 @@ export function usesOf(scene, extras = []) {
       const forms = kind === 'attack' ? [-1, 0, 1].map((mode) => formsOf(scene, does, x, mode, attacks)) : null;
       // Which spells Dispel Magic could end is different for each creature.
       const other = x.friend ? null : transmuted(scene, does, x);
-      const own = does.dispels ? entry.ways.get(x.id).does : other?.does ?? does;
+      const picked = does.choosesOne && !x.friend ? bestCondition(scene, does, x) : null;
+      const own = picked ? picked : does.dispels ? entry.ways.get(x.id).does : other?.does ?? does;
       const fits = forms?.[1].does ?? own;
       const how = (mode) => worthOn(scene, forms?.[mode + 1].does ?? own, x, { mode, attacks });
       const rule = ruleWorth(scene, entry, x);
       const usual = how(0);
       if (usual <= 0 && (does.dispels || !(rule > 0 && (does.heal ? x.left < x.max : usual === 0 && !x.down)))) continue;
       const by = fits.roll === 'attack' ? [how(-1), usual, how(1)] : [usual, usual, usual];
-      const chosen = other ? { ...chosenFor(scene, entry, x), ...other.change } : chosenFor(scene, entry, x);
+      const chosen = picked ? { ...does.picks, condition: picked.conditions[0].condition } : other ? { ...chosenFor(scene, entry, x), ...other.change } : chosenFor(scene, entry, x);
       const cost = price(scene, does) + (other?.cost ?? 0);
       targets.push({
         x, by: by.map((value) => value - cost + rule), change: chosen ?? forms?.[1].change, does: fits, attacks, ...(forms ? { forms } : {}), extra: rule - cost, ahead: seenAhead(scene, does),

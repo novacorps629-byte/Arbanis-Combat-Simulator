@@ -239,6 +239,13 @@ const WISHES = [
   "power-word-stun",
   "fire-storm",
   "finger-of-death",
+  "forcecage",
+  "reverse-gravity",
+  "holy-aura",
+  "globe-of-invulnerability",
+  "antimagic-field",
+  "mind-blank",
+  "greater-restoration",
 ] as const;
 
 /** Everything combatant `id` can do now (see `CombatantOptions`). */

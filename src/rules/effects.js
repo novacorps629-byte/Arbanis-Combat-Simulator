@@ -642,6 +642,30 @@ function keepsUp(state, c) {
   ];
 }
 
+/**
+ * What the spell it concentrates on does besides (levels 6 to 9): who is in a Maze or a Forcecage,
+ * who has another form, and whom a globe covers. Null without one.
+ */
+function holdingOf(state, c) {
+  const { marks, zones, combatants } = state.encounter;
+  const held = c.monster === null ? state.characters[c.character].state.concentration : c.concentration;
+  if (!held) return null;
+  const { level = 0 } = Object.values(around(state).catalog.spells).find(({ name }) => name === held) ?? {};
+  const does = [
+    ...combatants.filter(({ away }) => away?.by === c.id && away.spell === held).map(({ id }) => ({ on: id, condition: 'gone' })),
+    ...marks.filter(({ kind, by, label }) => kind === 'shaped' && by === c.id && label === held).map(({ on }) => ({ on, condition: 'shaped' })),
+  ];
+  for (const zone of zones.filter(({ by, label }) => by === c.id && label === held)) {
+    if ((zone.unique !== 'forcecage' || zone.breached) && !zone.shields_from) continue;
+    const squares = new Set((engine.zoneSquares(state.encounter, zone.id, context(state)) ?? []).map(({ x, y }) => `${x},${y}`));
+    for (const { id, side, position } of combatants.filter((x) => x.position && squares.has(`${x.position.x},${x.position.y}`))) {
+      if (zone.shields_from && side === c.side) does.push({ on: id, modifier: { shields_from: zone.shields_from } });
+      else if (!zone.shields_from && side !== c.side && position) does.push({ on: id, condition: zone.choice === 'box' ? 'enclosed' : 'caged' });
+    }
+  }
+  return { level, does };
+}
+
 /** The parts of a creature that only its own side knows. */
 export function ownPart(state, id) {
   const view = viewOf(state, id);
@@ -663,6 +687,7 @@ export function ownPart(state, id) {
     ...martialPart(state, c),
     ...holyPart(state, c),
     keeps: keepsUp(state, c),
+    holding: holdingOf(state, c),
     // The extra damage of its hits on whoever is near enough (Conjure Minor Elementals).
     boosted: state.encounter.zones.filter(({ by, boosts }) => by === id && boosts).map(({ area, boosts }) => ({ feet: area.size, damage: average(boosts.dice).dice })),
     disengaged: c.disengaged,

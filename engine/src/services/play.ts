@@ -39,7 +39,7 @@ import { roll } from "../rules/dice";
 import { spaceForSize } from "../rules/grid";
 import { message, texts, toMessage } from "../rules/messages";
 import { mathRng, type Rng } from "../rules/rng";
-import { polymorphSheet, shapechangeSheet, wildShapeSheet } from "../rules/shapes";
+import { animalSheet, polymorphSheet, shapechangeSheet, wildShapeSheet } from "../rules/shapes";
 import {
   type CarriedItem,
   computeSheet,
@@ -326,11 +326,13 @@ function playedSheet(
   const form = shape && lookup(catalog.monsters, shape.form);
   const sheet = !form
     ? trueForm
-    : shape.source === "polymorph"
+    : shape.source === "polymorph" || shape.source === "true-polymorph"
       ? polymorphSheet(trueForm, form, context)
-      : shape.source === "shapechange"
-        ? shapechangeSheet(trueForm, form, context)
-        : wildShapeSheet(trueForm, form, played, catalog, res, context);
+      : shape.source === "animal-shapes"
+        ? animalSheet(trueForm, form, context)
+        : shape.source === "shapechange"
+          ? shapechangeSheet(trueForm, form, context)
+          : wildShapeSheet(trueForm, form, played, catalog, res, context);
   const made = { sheet, items, restKeys: restChoiceKeys(res) };
   if (!keep) return made;
   deepFreeze(sheet);
@@ -1066,7 +1068,7 @@ export function applyAction(
         more(slot_level) - (old ? more(old.slot_level) : 0) + rolled - (old?.rolled ?? 0);
       const added = { spell: spell.id, slot_level, ...(rolled ? { rolled } : {}) };
       s.lasting = [...(s.lasting ?? []).filter((x) => x !== old), added];
-      if (gained > 0) {
+      if (gained > 0 && !action.back) {
         // Aid: "Each target's Hit Point maximum and current Hit Points increase".
         s.hp.current = current >= p.hp.max ? null : current + gained;
         if (current === 0) regainConsciousness(s, notes);

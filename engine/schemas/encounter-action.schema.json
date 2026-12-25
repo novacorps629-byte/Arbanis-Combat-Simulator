@@ -3953,6 +3953,11 @@
                   "upended": {
                     "type": "boolean"
                   },
+                  "pit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
                   "protector": {
                     "type": "string"
                   }
@@ -5906,6 +5911,9 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 9007199254740991
+            },
+            "back": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -5987,7 +5995,9 @@
               "enum": [
                 "wild-shape",
                 "polymorph",
-                "shapechange"
+                "shapechange",
+                "true-polymorph",
+                "animal-shapes"
               ]
             },
             "again": {

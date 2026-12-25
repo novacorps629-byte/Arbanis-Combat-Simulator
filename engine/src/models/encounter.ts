@@ -419,6 +419,8 @@ export const EncounterEffectSchema = z.object({
       dc: z.int(),
       /** At the start of its turns instead, with this damage on a failure (Conjure Elemental; P24). */
       starts: z.object({ dice: z.string(), type: z.string() }).optional(),
+      /** Damage on each failure, whatever its target resists (Envenom Weapons; our addition). */
+      hurts: z.object({ dice: z.string(), type: z.string() }).optional(),
       /** The end of this turn comes too soon for the save to end it (a curse; our addition). */
       too_soon: z.boolean().optional(),
       /** Only when it takes damage, not at the end of its turns (our addition). */

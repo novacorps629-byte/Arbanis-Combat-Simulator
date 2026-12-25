@@ -43,7 +43,9 @@ const from = {
   catalog: { ...content.catalog, monsters: { ...content.catalog.monsters, ...Object.fromEntries(people.map((x) => [x.id, x])) } },
   maps: new Map(content.maps).set('long-field', { ...content.maps.get('open-field-20x12'), id: 'long-field', size: [135, 12] }),
 };
-const fight = (left, right, map) => arenaFight(left, right, { from, ...(map ? { map } : {}) });
+// Lycanthropes start in their hybrid form (Q59), which has every ability of the stat block, and its size.
+const fight = (left, right, map) => arenaFight(left, right, { from, changes: { 'shapes.start': 'fighting' }, ...(map ? { map } : {}) });
+const hybridOf = ({ bonus_actions: lines }) => lines.flatMap(({ deed }) => deed?.forms ?? []).find(({ starts }) => starts === 'fighting');
 const turnOf = (state, id, more) => onTurnOf(state, id, more, from);
 /** The same with no movement left, because listing every way a dragon can fly takes most of the time. */
 const standing = (state, id, more = () => {}) => turnOf(state, id, (copy, get) => {
@@ -55,7 +57,7 @@ const find = (state, id) => state.encounter.combatants.find((c) => c.id === id);
 
 /** "A", "B" and so on, then "AA": the name of a column, counted from 0. */
 const column = (n) => (n < 26 ? '' : String.fromCharCode(64 + Math.floor(n / 26))) + String.fromCharCode(65 + (n % 26));
-const width = (id) => spaceForSize(from.catalog.monsters[id].size);
+const width = (id) => spaceForSize(hybridOf(from.catalog.monsters[id])?.size ?? from.catalog.monsters[id].size);
 /** Whose column 1 square is this many feet from a monster that stands in the corner. */
 const away = (id, feet) => `${column(width(id) - 1 + feet / 5)}1`;
 

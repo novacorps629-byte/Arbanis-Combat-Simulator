@@ -606,7 +606,13 @@ function traitPart(state, c) {
     burns: has('entering') && average(has('entering').dice).dice,
   };
   const known = Object.fromEntries(Object.entries(minds).filter(([, value]) => value));
-  return Object.keys(known).length ? { minds: known } : {};
+  return { ...(Object.keys(known).length ? { minds: known } : {}), ...shieldCost(def) };
+}
+
+/** What Shield costs a stat block that casts it (Protective Magic): one of its uses, or nothing. */
+function shieldCost(def) {
+  const line = def?.reactions.find(({ casts }) => casts?.spells.some(({ spell }) => spell === 'shield'));
+  return line ? { shieldCost: { limited: line.per_day !== null && line.per_day !== undefined } } : {};
 }
 
 /**

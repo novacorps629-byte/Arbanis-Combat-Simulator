@@ -1304,7 +1304,13 @@ function workOn(from) {
     const made = encounter.pending ? [] : attackMade(state, started);
     keep(state, done);
     // Right after what called them, so that the log knows who they are.
-    if (!encounter.pending) done.events.push(...welcome(state, before));
+    if (!encounter.pending) {
+      const come = welcome(state, before);
+      done.events.push(...come);
+      // A specter, or the zombie of Finger of Death, has a turn of its own. A tree acts right after its treant.
+      const rolls = come.map(({ who }) => who).filter((id) => memberOf(state, id).summon?.turn === 'own' && !state.encounter.order.includes(id));
+      if (rolls.length) doNext(work, { kind: 'rolls', ids: rolls });
+    }
     if (!encounter.pending && !started.to) done.events.splice(1, 0, ...placeCalled(state, (step) => setUp(state, step)));
     // The size and Armor Class of a new form, for a replay.
     for (const event of done.events.filter(({ type, what }) => type === 'shape' || what === 'splits')) {
@@ -1354,6 +1360,11 @@ function welcome(state, before) {
     return { type: 'arrives', who: c.id, creature: introduce(state, c) };
   });
 }
+
+addTask('rolls', (work, { ids }) => {
+  work.act({ type: 'roll_initiative', ids });
+  doNext(work, { kind: 'ordered' });
+});
 
 addTask('gone', (work, { id }) => {
   const { state } = work;

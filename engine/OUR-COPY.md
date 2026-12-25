@@ -596,3 +596,17 @@ The 59 spells that were still missing. What each does is data in `content/srd/pa
 The code is in `src/models`, `src/rules` (`casting.ts`, `shapes.ts`, `sheet.ts`), `src/services` (`encounter.ts`, `highest-spells.ts`, `options.ts`, `play.ts`), `src/index.ts` and `src/messages/en.ts`. `schemas/`, the bundled content and the saved list of public names are regenerated. The tests are in `test/rules/highest-spells.rules.js` and `test/ai/highest-spells.rules.js`, outside the engine.
 
 `tests/json-schemas.test.ts` gives the compiling of a schema 30 seconds instead of 5: the monsters' schema needs most of 5 by itself. What it checks is the same.
+
+### Casters, shape-changers and summoners (P32, 2026-12-25)
+
+What monsters do with spells, forms and other creatures, as data in `content/srd/patches.json`. Pages are from the SRD 5.2.1.
+
+- **What a stat block can say.** `casts.twice` (Hellfire Spellcasting: two spells with one action, one of them this one), `casts.shuns_light` (Phantasms), the note "another creature" on a spell (Unicorn's Blessing), `stores` (Spell Storing), `escapes` (Misty Escape), `targets.or_charmed` (a vampire's Bite), and the deeds `shift`, `raise`, `animate` and `ethereal` with `brings`.
+- **Casting in a Multiattack.** `cast` takes `multiattack` and `replaces`, like `save_action`: the spell is one of the attacks, or goes beside them. Which spells may do that is for the caller, who reads the text.
+- **Shape-Shift.** A combatant's `form` is one of the forms of its own stat block. `formedMonster` in `src/rules/shapes.ts` gives that form's size, Speeds and abilities ("Bite (Wolf or Hybrid Form Only)"), and `formOf` says which it is. Hit Points and everything else stay. A vampire's mist takes no actions and resists everything but sunlight. The settings `mimic` and `shapes` say which form a creature starts in.
+- **Moonbeam (p. 151)** gives whoever fails its save the true form back, also from Wild Shape and Polymorph, and keeps it so until it has left the light (`beamed`).
+- **Create Specter and Animate Trees.** `bring` has become `bringOne`, which can also say what the new creature lacks, its scores, and how far from its maker it lasts (`leash`). The caller says where the trees are.
+- **Shield as a monster's Reaction.** `shieldOf` and the Counterspell of a stat block share one count of uses (`reactionSpell`).
+- **The new action `store`** puts a spell in a Shield Guardian before the fight starts, with its caster's numbers.
+
+The code is in `src/models` (`content.ts`, `encounter.ts`), `src/rules` (`shapes.ts`, `rng.ts`), `src/services` (`encounter.ts`, `monster-effects.ts`, `options.ts`), `src/index.ts` and `src/messages/en.ts`. `schemas/` and the bundled content are regenerated. The tests are in `test/rules/casters-shapes.rules.js` and `test/ai/casters-shapes.rules.js`, outside the engine.

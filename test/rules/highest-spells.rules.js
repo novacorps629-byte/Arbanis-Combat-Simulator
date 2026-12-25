@@ -522,9 +522,11 @@ test('Finger of Death: 7d8 + 30, half on a success, and a Humanoid it kills gets
   assert.equal(only(ogre, 'damage')[0].parts[0].mods[0].value, 30);
   const killed = take(state, 'spell:finger-of-death:bandit', { dice: [FAIL] }).state;
   assert.ok(!killed.encounter.combatants.some(({ monster }) => monster === 'zombie'), 'not before the next turn');
-  const risen = until(killed, 'mage').state.encounter.combatants.find(({ monster }) => monster === 'zombie');
+  const { encounter } = until(killed, 'mage').state;
+  const risen = encounter.combatants.find(({ monster }) => monster === 'zombie');
   assert.equal(risen?.side, 'left');
   assert.deepEqual(risen.position, { x: 6, y: 2 });
+  assert.ok(encounter.order.includes(risen.id), 'with a turn of its own');
 });
 
 // --- Fire Storm, p. 132 ------------------------------------------------------------------------------------

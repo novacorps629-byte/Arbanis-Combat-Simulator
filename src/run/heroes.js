@@ -10,7 +10,7 @@
 // then ones that aren't built yet, so that nobody loses a turn to a spell that does nothing.
 
 import * as engine from '../../engine/dist/index.js';
-import { withGear } from '../rules/gear.js';
+import { itemOf, withGear } from '../rules/gear.js';
 import { bestForms } from '../rules/shapes.js';
 
 const { builder } = engine;
@@ -54,11 +54,18 @@ const MARK_ORDER = ['works', 'simplified', 'no combat use'];
 /** Whether this character stays behind the others. */
 export const staysBack = (recipe, catalog) => Boolean(taste(recipe, catalog).back);
 
+/** The weapons and armor among what was asked for, and which one a magic item is where that is known. */
+const ordinary = (gear, catalog) => Object.keys(gear).filter((written) => gear[written] > 0).map((written) => {
+  const { item, base } = itemOf(written, catalog);
+  const { ids } = catalog.magic_items[item]?.base ?? {};
+  return base ?? (ids?.length === 1 ? ids[0] : item);
+});
+
 function taste({ class: id, wants = [], gear = {} }, catalog) {
   const own = CLASSES[id];
   if (!own) throw new Error(`There are no ready-made characters of the class "${id}".`);
   if (own.main !== 'str' || id !== 'fighter') return own;
-  const weapons = [...Object.keys(gear), ...wants].map((x) => catalog.weapons[x]).filter(Boolean);
+  const weapons = [...ordinary(gear, catalog), ...wants].map((x) => catalog.weapons[x]).filter(Boolean);
   const isLight = (weapon) => weapon.kind === 'ranged' || weapon.properties?.some((p) => /finesse/i.test(p));
   return weapons.length && weapons.every(isLight) ? ARCHER : own;
 }
@@ -89,7 +96,7 @@ export function makeHero(recipe, catalog, marks, name = catalog.classes[recipe.c
   build = builder.setBaseScores(build, catalog, scoresFor(classId, likes, catalog)).build;
   build = builder.setBackgroundBonus(build, catalog, bonusFor(full.background, likes, catalog)).build;
   build = builder.setName(build, catalog, name).build;
-  const order = [...Object.keys(gear), ...wants, likes.equipment ?? 'a', ...(recipe.subclass ? [recipe.subclass] : []), ...(likes.wants ?? [])];
+  const order = [...ordinary(gear, catalog), ...wants, likes.equipment ?? 'a', ...(recipe.subclass ? [recipe.subclass] : []), ...(likes.wants ?? [])];
   build = complete(build, { order, likes, catalog, marks });
   for (let i = 2; i <= level; i++) build = complete(builder.levelUp(build, catalog, classId).build, { order, likes, catalog, marks });
   // These prepare their spells anew after every Long Rest, so the best of all they have by now.
@@ -215,7 +222,7 @@ function shopping(build, gear, catalog) {
   const sheet = engine.computePlaySheet(build, start, catalog);
   const armorClass = (carry) => engine.computePlaySheet(build, withGear(build, start, catalog, carry), catalog).armor_class.total;
   const price = ({ cost }) => (/ GP$/.test(cost) ? Number(cost.replace(/[^\d]/g, '')) : 0);
-  const hasArmor = Object.keys(gear).some((id) => gear[id] > 0 && catalog.armor[id] && catalog.armor[id].category !== 'shield');
+  const hasArmor = ordinary(gear, catalog).some((id) => catalog.armor[id] && catalog.armor[id].category !== 'shield');
   if (!hasArmor) {
     let best = armorClass({});
     for (const armor of Object.values(catalog.armor)) {

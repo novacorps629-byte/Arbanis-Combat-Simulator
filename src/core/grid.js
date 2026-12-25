@@ -343,11 +343,12 @@ export const drop = (grid, from, to, size = 1) => Math.max(0, heightAt(grid, fro
  * @param {boolean} [mover.flies] it is flying. Rough ground doesn't slow it while it's above it
  * @param {boolean} [mover.swims] it uses a Swim Speed
  * @param {boolean} [mover.crawls] it is Prone
+ * @param {boolean} [mover.sure] Difficult Terrain doesn't slow it (Ring of Free Action, page 238)
  */
-export function stepCost(grid, from, to, size = 1, { difficult = false, clear, times = 1, climbs = false, flies = false, swims = false, crawls = false } = {}) {
+export function stepCost(grid, from, to, size = 1, { difficult = false, clear, times = 1, climbs = false, flies = false, swims = false, crawls = false, sure = false } = {}) {
   const old = new Set(from.altitude ? [] : spaceSquares({ position: from, size }).map(({ x, y }) => key(x, y)));
-  const rough = difficult || (!to.altitude && spaceSquares({ position: to, size })
-    .some(({ x, y }) => !old.has(key(x, y)) && grid.difficult.has(key(x, y)) && !clear?.has(key(x, y))));
+  const rough = !sure && (difficult || (!to.altitude && spaceSquares({ position: to, size })
+    .some(({ x, y }) => !old.has(key(x, y)) && grid.difficult.has(key(x, y)) && !clear?.has(key(x, y)))));
   const rise = heightAt(grid, to, size) - heightAt(grid, from, size);
   const easyDrop = rise < 0 && rise >= -5 && grid.settings['height.down'] === 'drop-5-feet';
   const climbing = rise !== 0 && !easyDrop && !climbs && !flies;

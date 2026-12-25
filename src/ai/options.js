@@ -16,7 +16,7 @@ const COVER = { none: 0, half: 2, 'three-quarters': 5 };
 const slotOf = ({ cost }) => (cost === 'bonus_action' ? 'bonus' : cost === 'free' ? 'free' : 'main');
 
 /** Whether something only does good, so that it is for one's own side. */
-const isHelp = (does) => Boolean(does.heal || does.temporary || does.removes || does.weaponBonus || does.hides || does.arms || does.veils || does.wards || does.revives || does.strike || does.shell || does.summons
+const isHelp = (does) => Boolean(does.heal || does.temporary || does.removes || does.weaponBonus || does.hides || does.arms || does.veils || does.wards || does.revives || does.cures || does.boost || does.summons || does.restores || does.flies || does.hastens || does.reveals || does.strike || does.shell
   || (does.roll === 'none' && does.modifiers?.length && !(does.damage.dice + does.damage.flat)));
 
 /**
@@ -192,7 +192,7 @@ function aimFrom(scene, use, target, space, threatened) {
   if (feet > use.reach && !(target.x === scene.me)) return null;
   if (target.does.roll !== 'attack') return 0;
   const ally = scene.friends.some((y) => y !== scene.me && !y.down && y.space && distance(scene.grid, y.space, target.x.space) <= 5);
-  return modeOf(scene, target.x, feet, { melee: target.does.melee, normal: target.does.range ?? 0, threatened, ally, tooHeavy: target.does.tooHeavy, ability: target.does.ability });
+  return modeOf(scene, target.x, feet, { melee: target.does.melee, normal: target.does.range ?? 0, threatened, ally, tooHeavy: target.does.tooHeavy, ability: target.does.ability, attack: target.does.attack });
 }
 
 /**
@@ -291,7 +291,7 @@ export function bestArea(scene, uses, space) {
       }
       if (!caught) continue;
       for (const x of friends) {
-        if (x.down || !x.space || !isIn(x === me ? space : x.space)) continue;
+        if (x.down || !x.space || !(isIn(x === me ? space : x.space) || (x === me && use.entry.does.onSelf))) continue;
         if (use.entry.does.roll !== 'none') ids.push(x.id);
         value -= (1.5 + 2 * scene.profile.teamwork) * worthOn(scene, use.entry.does, { ...x, friend: false, damage: x.max - x.left, save: 1 }) / wanted(scene, { ...x, damage: 0 });
       }

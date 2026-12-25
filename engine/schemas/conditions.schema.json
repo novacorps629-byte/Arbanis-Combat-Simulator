@@ -167,6 +167,18 @@
         },
         "curse": {
           "type": "boolean"
+        },
+        "branded": {
+          "type": "boolean"
+        },
+        "fewer_attacks": {
+          "type": "boolean"
+        },
+        "wastes": {
+          "type": "boolean"
+        },
+        "dooms": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -342,6 +354,18 @@
             "type": "boolean"
           },
           "curse": {
+            "type": "boolean"
+          },
+          "branded": {
+            "type": "boolean"
+          },
+          "fewer_attacks": {
+            "type": "boolean"
+          },
+          "wastes": {
+            "type": "boolean"
+          },
+          "dooms": {
             "type": "boolean"
           }
         },

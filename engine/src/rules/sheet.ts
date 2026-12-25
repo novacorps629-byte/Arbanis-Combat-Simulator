@@ -14,6 +14,7 @@ import {
   type Ability,
   type AdvantageTarget,
   type ArmorDef,
+  type Charm,
   type DamageRider,
   type Effect,
   type EffectCondition,
@@ -238,11 +239,15 @@ export interface FeatureActionLine {
     /** A witch's curse: `FeatureActionSchema` says what that means. */
     readonly curse: boolean;
     readonly until_its_turn: boolean;
+    readonly until_its_turn_ends?: true;
     readonly dazes?: boolean;
     readonly repeats: boolean;
   } | null;
   /** It marks its target for `fate` (Marked Fate). */
   readonly marks_fate: boolean;
+  readonly per_turn?: number;
+  readonly charm?: Charm;
+  readonly recalls?: true;
   readonly needs_sight: boolean;
   /** The limited use it can spend instead of the Reaction, against a creature so marked. */
   readonly fate: string | null;
@@ -1280,10 +1285,14 @@ export function computeSheet(
               on_success: a.save.on_success,
               curse: a.save.curse ?? false,
               until_its_turn: a.save.until_its_turn ?? false,
+              ...(a.save.until_its_turn_ends ? { until_its_turn_ends: true as const } : {}),
               repeats: a.save.repeats ?? false,
               ...(a.save.dazes ? { dazes: true } : {}),
             },
             marks_fate: a.marks_fate ?? false,
+            ...(a.per_turn ? { per_turn: a.per_turn } : {}),
+            ...(a.charm ? { charm: a.charm } : {}),
+            ...(a.recalls ? { recalls: true as const } : {}),
             needs_sight: a.needs_sight ?? false,
             fate: a.fate ? `${scope}:${a.fate}` : null,
             range: a.range,
@@ -1307,7 +1316,13 @@ export function computeSheet(
             },
             inspiration_die: die ? Number(die) : null,
             halves_attack_damage: a.halves_attack_damage,
-            cast: a.cast && casts ? { spell: casts, summon: a.cast.summon ?? null } : null,
+            cast:
+              a.cast && casts
+                ? {
+                    spell: casts,
+                    summon: a.cast.summon ?? null,
+                  }
+                : null,
             modifies_roll: a.modifies_roll && {
               rolls: a.modifies_roll.rolls,
               when: a.modifies_roll.when,
@@ -1729,7 +1744,16 @@ function limitedUses(
       }
     }
   }
-  return [...byKey.values()].map((v) => v.line);
+  return [...byKey.values()].map(({ line }) => {
+    // War God's Blessing has no uses of its own, but those of Channel Divinity (P35).
+    const pool = poolOf(line);
+    return pool ? { ...line, max: byKey.get(pool)?.line.max ?? 0 } : line;
+  });
+}
+
+/** The key of the resource whose uses this one spends instead of its own (P35). */
+export function poolOf({ key, casts }: Pick<UsesLine, "key" | "casts">): string | null {
+  return casts?.spends ? `${key.split(":")[0]}:${casts.spends}` : null;
 }
 
 function spellcastingSummary(

@@ -565,4 +565,5 @@ export {
   reachableSquares,
 } from "./services/previews";
 export { refusalCode } from "./services/refusals";
+export { brewDose } from "./services/witchcraft";
 export { superiorityOf } from "./services/subclasses";

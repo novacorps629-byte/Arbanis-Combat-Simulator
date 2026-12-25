@@ -243,6 +243,10 @@ export interface Decision {
     // Our additions, for monsters (P31): a hit's other effect, and a stat block's own reactions.
     | "instead"
     | "monster_reaction"
+    // Our addition, for the witch (P35): a charm, whose options say what it costs and does.
+    | "charm"
+    // Our addition: whom a creature under a Crown of Madness attacks (P35).
+    | "crown"
     /** A feature of a subclass outside the SRD, named in `about` (P50 to P53). */
     | "feature_choice";
   /** Who decides. */
@@ -284,6 +288,10 @@ export interface DecisionAbout {
     | "turn_starts"
     | "falls"
     | "missiles"
+    // For the witch's charms (P35).
+    | "save_succeeds"
+    | "save_fails"
+    | "legendary_action"
     | "spell_leaps"
     // Our additions, for staffs and rods (P46).
     | "item_hits"
@@ -350,6 +358,8 @@ export interface BeforeReaction {
   /** Whether `auto` says yes to it: always, unless it says otherwise (P37). */
   readonly wise?: boolean;
   readonly used?: (amount: number) => void;
+  /** Whether it can't be used any more: what was used before it took the Reaction (P35). */
+  readonly gone?: () => boolean;
 }
 
 /** A die added to or taken from a creature's rolls for a while (Bless, Bane). */
@@ -428,6 +438,23 @@ export type Decide = ((decision: Decision) => boolean) & {
   readonly reactions?: (roll: ReactableRoll) => readonly RollReaction[];
   /** Reactions to a roll about to be made, each asked as a `before_roll` decision. */
   readonly before?: (roll: RollToCome) => readonly BeforeReaction[];
+  // The witch's charms and curses (P35, our additions).
+  /** An attack roll that hits is made to miss (Puppet Thread). */
+  readonly thwarts?: (attacker: Combatant, target: Combatant, total: number) => boolean;
+  /** An attack that hits is a Critical Hit whatever its roll (Death Knock). */
+  readonly dooms?: (attacker: Combatant, target: Combatant) => boolean;
+  /** How an attack roll came out. */
+  readonly attacked?: (
+    attacker: Combatant,
+    target: Combatant,
+    how: { hit: boolean; melee: boolean },
+  ) => void;
+  /** A save that succeeds is made to fail, or is rolled again (Witch's Ladder). */
+  readonly undoes?: (roller: Combatant, total: number, dc: number) => "fail" | "reroll" | null;
+  /** A save that fails is made to succeed (Wishbone). */
+  readonly rescues?: (roller: Combatant, total: number, dc: number) => boolean;
+  /** How a save came out in the end. */
+  readonly saved?: (roller: Combatant, success: boolean) => void;
 };
 const recommend: Decide = (d) => d.recommended;
 
@@ -530,7 +557,7 @@ export function reactBefore(roll: RollToCome, what: Message, decide: Decide): Be
   const dice: RollDie[] = [];
   let d20: BeforeRoll["d20"] = null;
   for (const r of decide.before?.(roll) ?? []) {
-    if (r.d20 !== null && d20) continue;
+    if ((r.d20 !== null && d20) || r.gone?.()) continue;
     const question = message("decision.before_roll", {
       name: r.by.name,
       feature: r.name,
@@ -1109,6 +1136,8 @@ export interface AttackResult {
   readonly parry?: { readonly feature: string; readonly bonus: number };
   /** It would have hit, but a duplicate took the hit instead (Mirror Image). */
   readonly decoy?: true;
+  /** It would have hit, but a charm made it miss (Puppet Thread; P35). */
+  readonly thwarted?: true;
   /** Peerless Aim made this miss a hit (our addition). */
   readonly peerless_aim?: boolean;
   /** Peerless Skill (SRD p. 35; P26) was used; `true` if it turned a miss into a hit (spends BI). */
@@ -1529,6 +1558,8 @@ export function makeAttack(
     criticalRoll = crits();
     hit = lands();
   }
+  const thwarted = hit && decide.thwarts?.(attacker, target, total) === true;
+  if (thwarted) hit = false;
   const decoy = hit && options.decoy?.() === true;
   const canParry = hit && !decoy && !criticalRoll && !instead;
   let parry: ReturnType<typeof parryHit> = null;
@@ -1540,15 +1571,20 @@ export function makeAttack(
     hit = lands();
     tryLuck();
   }
-  const aimed_true = !hit && aimTrue(attacker, target, total, what, decide);
+  const aimed_true = !hit && !thwarted && aimTrue(attacker, target, total, what, decide);
   if (aimed_true) {
     hit = true;
     critical_miss = false;
   }
   if (decoy) hit = false;
   // Adamantine Armor (our addition): "any Critical Hit against you becomes a normal hit".
+  const doomed = hit && decide.dooms?.(attacker, target) === true;
   const critical_hit =
-    !decoy && (criticalRoll || (hit && critical_on_hit)) && !target.rules.includes("no_criticals");
+    !decoy &&
+    !thwarted &&
+    (criticalRoll || (hit && (critical_on_hit || doomed))) &&
+    !target.rules.includes("no_criticals");
+  decide.attacked?.(attacker, target, { hit, melee: line.kind === "melee" && !options.thrown });
   const base = {
     attacker: attacker.name,
     target: target.name,
@@ -1568,6 +1604,7 @@ export function makeAttack(
     ...(reroll ? { reroll } : {}),
     ...(parry ? { parry } : {}),
     ...(decoy ? { decoy } : {}),
+    ...(thwarted ? { thwarted } : {}),
     ...(aimed_true ? { peerless_aim: true } : {}),
   };
   const dice = [...first, ...(heroic ? [heroic.again] : []), ...(reroll ? [reroll.again] : [])];
@@ -1720,6 +1757,9 @@ export interface SaveResult {
   readonly legendary_resistance: boolean;
   /** A failure turned into a success with a Ring of Evasion (our addition). */
   readonly evaded?: boolean;
+  /** A witch's charm made it fail, or succeed, whatever was rolled (P35, our additions). */
+  readonly undone?: boolean;
+  readonly rescued?: boolean;
   /** A success through a Staff of Charming's Resist Enchantment (our addition, P46). */
   readonly resisted?: boolean;
   /** Why the roll had Advantage or Disadvantage, if it did. */
@@ -1772,6 +1812,7 @@ export function rollSavingThrow(
 ): SaveResult {
   const noted = (result: SaveResult, dice: readonly number[]): SaveResult => {
     rng.note?.({ kind: "save", by: combatant.id, dice, result, why });
+    decide.saved?.(combatant, result.success);
     return result;
   };
   const bonus = combatant.saving_throws[ability];
@@ -1793,14 +1834,16 @@ export function rollSavingThrow(
   const failing = combatant.condition_rolls.fail_saves[ability];
   if (failing) {
     const resisted = resist(null);
+    const rescued = !resisted && decide.rescues?.(combatant, 0, dc) === true;
     const roll = { rolls: [], d20: 0, mode: "normal" as const };
     const failed: SaveResult = {
       ...base,
       roll,
       total: 0,
-      success: resisted,
+      success: resisted || rescued,
       automatic_failure: failing,
       legendary_resistance: resisted,
+      ...(rescued ? { rescued } : {}),
       reasons: [],
       reason_messages: [],
       inspiration: null,
@@ -1937,19 +1980,33 @@ export function rollSavingThrow(
   const luck =
     total < dc ? lucky(combatant, roll, { kind: "save", total, target: dc }, what, decide) : null;
   if (luck) ({ roll, total } = luck);
-  const legendary = total < dc && resist(total);
+  // Witch's Ladder (P35, our addition): a success is a failure after all, or is rolled again. It
+  // comes before Legendary Resistance, which it can't undo.
+  const undoing = total >= dc ? (decide.undoes?.(combatant, total, dc) ?? null) : null;
+  if (undoing === "reroll") {
+    const change = total - roll.d20;
+    roll = rollD20({ mode: resolved.mode, rng });
+    dice.push(...roll.rolls);
+    total = roll.d20 + change;
+  }
+  const undone = undoing === "fail";
+  const fails = total < dc || undone;
+  const legendary = fails && resist(total);
   // Ring of Evasion (our addition): "When you fail a Dexterity saving throw while wearing the ring,
   // you can take a Reaction to expend 1 charge to succeed on that save instead."
   const evades = combatant.rules.includes("evasion_charges") && ability === "dex" && !legendary;
   const asked = message("decision.ring_of_evasion", { name: combatant.name, what, total, dc });
   const evaded =
-    evades && total < dc && decide(decision("ring_of_evasion", combatant, asked, true));
+    evades && fails && decide(decision("ring_of_evasion", combatant, asked, true));
   // Staff of Charming (P46): "you can turn your failed save into a successful one". The caller gives
   // the rule while it can, against an Enchantment spell at this creature alone.
   const resists = combatant.rules.includes("resist_enchantment") && !legendary && !evaded;
   const staff = message("decision.resist_enchantment", { name: combatant.name, what, total, dc });
   const turned =
-    resists && total < dc && decide(decision("resist_enchantment", combatant, staff, true));
+    resists && fails && decide(decision("resist_enchantment", combatant, staff, true));
+  // Wishbone (P35, our addition).
+  const rescued =
+    fails && !legendary && !evaded && !turned && decide.rescues?.(combatant, total, dc) === true;
   const saved: SaveResult = {
     ...base,
     roll,
@@ -1961,7 +2018,9 @@ export function rollSavingThrow(
     ...(evaded ? { evaded } : {}),
     ...(darkLuck !== null ? { dark_ones_own_luck: darkLuck } : {}),
     ...(countercharmed ? { countercharmed: true } : {}),
-    success: total >= dc || legendary || evaded || turned,
+    ...(undone ? { undone } : {}),
+    ...(rescued ? { rescued } : {}),
+    success: !fails || legendary || evaded || turned || rescued,
     automatic_failure: null,
     legendary_resistance: legendary,
     reasons: resolved.reasons,
@@ -2044,6 +2103,11 @@ export function rollDeathSave(
   if (fails()) {
     const about = { kind: "save", total: total(), target: dc } as const;
     roll = lucky(c, roll, about, what, decide)?.roll ?? roll;
+  }
+  // Wishbone (P35): "when she or an ally … fails a saving throw, it succeeds instead".
+  if (fails() && decide.rescues?.(c, total(), dc)) {
+    if (roll.d20 === 1) roll = { ...roll, d20: 2, replaced: "Wishbone" };
+    bonus += dc - total();
   }
   return { d20: roll.d20, dice, bonus };
 }

@@ -611,6 +611,15 @@
                   },
                   "heard": {
                     "type": "boolean"
+                  },
+                  "withers": {
+                    "type": "boolean"
+                  },
+                  "blessed": {
+                    "type": "boolean"
+                  },
+                  "spends": {
+                    "type": "string"
                   }
                 },
                 "additionalProperties": false
@@ -1174,6 +1183,10 @@
               "improve_fate",
               "prescience",
               "uncanny_observation",
+              "omens",
+              "threads_in_hand",
+              "one_shadow",
+              "old_magic_remembers",
               "overcome_defenses",
               "overwhelming_strike",
               "merge_with_shadows",
@@ -1994,6 +2007,9 @@
                       "until_its_turn": {
                         "type": "boolean"
                       },
+                      "until_its_turn_ends": {
+                        "type": "boolean"
+                      },
                       "repeats": {
                         "type": "boolean"
                       }
@@ -2010,6 +2026,33 @@
                 ]
               },
               "marks_fate": {
+                "type": "boolean"
+              },
+              "per_turn": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 9007199254740991
+              },
+              "charm": {
+                "type": "string",
+                "enum": [
+                  "blackthorn",
+                  "evil_eye_bead",
+                  "witch_bottle",
+                  "iron_nail",
+                  "corn_dolly",
+                  "poppet",
+                  "hand_of_glory",
+                  "witchs_ladder",
+                  "puppet_thread",
+                  "rekindling",
+                  "wishbone",
+                  "broken_mirror",
+                  "coffin_nail",
+                  "straw_double"
+                ]
+              },
+              "recalls": {
                 "type": "boolean"
               },
               "needs_sight": {

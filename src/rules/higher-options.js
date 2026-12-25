@@ -224,6 +224,12 @@ export function addHigher(state, me, { add, canPay }) {
     if (kind !== 'kept' || by !== me.id) continue;
     const spell = Object.values(spells).find(({ name }) => name === label);
     const { again, attack, compels } = spell.mechanics;
+    // Crown of Madness (P35): the action that keeps it up.
+    if (again && spell.mechanics.crowns && canPay[again.economy]) {
+      const held = encounter.effects.find((x) => x.source === me.id && x.label === label);
+      if (held) add({ id: `spell:again:${spell.id}`, kind: 'spell', cost: again.economy, label: `Keep up ${label}`, target: held.target, action: { type: 'again', id: me.id, spell: spell.id } });
+      continue;
+    }
     // Compulsion (SRD p. 117): Bonus Action to direct Charmed targets one of the eight ways on the map.
     if (again && compels && canPay[again.economy]) {
       const held = encounter.marks.filter((m) => m.by === me.id && m.label === label && m.modifier?.compelled && !isDown(state, memberOf(state, m.on)));

@@ -1,0 +1,61 @@
+{
+  "id": "hunger-of-hadar",
+  "name": "Hunger of Hadar",
+  "source": "arbanis",
+  "level": 3,
+  "school": "conjuration",
+  "lists": [
+    "witch"
+  ],
+  "casting_time": "Action",
+  "range": "150 feet",
+  "components": "V, S, M (a pickled tentacle)",
+  "duration": "Concentration, up to 1 minute",
+  "concentration": true,
+  "description": "Our own summary of the 2024 rules (this spell isn't in the SRD). A 20-foot-radius Sphere of blackness and bitter cold opens at a point within range. No light, magical or not, can illuminate it, and creatures fully within it have the Blinded condition. The area is Difficult Terrain. A creature that starts its turn there takes 2d6 Cold damage, and one that ends its turn there makes a Dexterity saving throw or takes 2d6 Acid damage. With a slot above level 3, the Cold damage or the Acid damage, whichever you pick, goes up by 1d6 for each level above 3.",
+  "mechanics": {
+    "save": {
+      "ability": "dex"
+    },
+    "damage": [
+      {
+        "dice": "2d6",
+        "type": "acid"
+      }
+    ],
+    "area": {
+      "shape": "sphere",
+      "size": 20
+    },
+    "zone": {
+      "triggers": [
+        "end_turn"
+      ],
+      "on_cast": false,
+      "difficult": true,
+      "obscures": "darkness",
+      "starts": {
+        "dice": "2d6",
+        "type": "cold",
+        "upcast": "1d6"
+      },
+      "aura": {
+        "who": "all",
+        "entirely": true,
+        "modifier": {
+          "gives": [
+            "blinded"
+          ]
+        }
+      }
+    },
+    "upcast": {
+      "damage": [
+        {
+          "dice": "1d6",
+          "type": "acid"
+        }
+      ]
+    }
+  }
+}

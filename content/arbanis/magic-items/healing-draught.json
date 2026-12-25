@@ -5,6 +5,20 @@
   "category": "potion",
   "rarity": "Common",
   "consumable": true,
-  "description": "A witch's brew. As a Bonus Action you drink it, or give it to a creature within 5 feet, which regains 2d4 + 1 Hit Points.",
-  "heal": "2d4+1"
+  "description": "A witch's brew. As a Bonus Action you drink it, or give it to a creature within 5 feet, which regains 2d4 + 1 Hit Points (4d4 + 4 from witch level 9, 8d4 + 8 from 15).",
+  "heal": "2d4+1",
+  "brew": [
+    {
+      "level": 1,
+      "heal": "2d4+1"
+    },
+    {
+      "level": 9,
+      "heal": "4d4+4"
+    },
+    {
+      "level": 15,
+      "heal": "8d4+8"
+    }
+  ]
 }

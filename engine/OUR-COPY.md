@@ -670,3 +670,19 @@ The rules of eight more subclasses that aren't in the SRD, from the sheets Allen
 - `schemas/`: regenerated with `npm run content`.
 
 The tests are in `test/rules` (one file for each subclass) and `test/ai/phb-second.rules.js`, outside the engine.
+
+### The witch to level 20 and the War Domain to 17 (P35, 2026-12-25)
+
+The rules are Allen's (the build kit V4, and the War Domain sheet, D177), so none has an SRD page. The data is in `content/arbanis`, outside the engine. New fields change nothing for content without them, and `src/models/content.ts` says what each one means.
+
+- **Charms.** `charm` names one of fourteen in the new `src/services/witchcraft.ts`, which `encounter.ts` calls when an attack, a save, damage, a spell or a Legendary Action happens. A charm costs a charge and the Reaction, or a use of Marked Fate, and asks with the decision `charm`. What answers a hit or damage waits until that is over.
+- **Curses.** Conditions can be `branded`, `fewer_attacks`, `wastes` and `dooms`, and a curse can last `until_its_turn_ends`.
+- **Withering, omens and One Shadow.** `withers` on a free casting, the rules `omens`, `threads_in_hand`, `one_shadow` and `old_magic_remembers`, and `recalls`. Omens use the foretelling rolls of P37. Without the feature, as in the form of a Shapechange, nobody can use the rolls.
+- **Brews.** `brew` on an item gives its doses by witch level.
+- **War God's Blessing.** `blessed` and `spends` on a free casting.
+- **Spells outside the SRD.** `drags`, `arrives`, `crowns`, `force.reach`, and `starts` on a zone. The decision `crown` asks whom someone under a Crown of Madness attacks.
+- **Choices.** Choices of one class with the same `tag` never offer the same option twice.
+- **Settings.** `charms_hurt` and `corn_dolly`.
+- **Changing shape.** Whoever had burrowed in a form that ends, and can't burrow itself, comes up out of the ground. The rules don't say what happens to it.
+
+The code is in `src/models`, `src/rules` (`build-resolution.ts`, `casting.ts`, `combatant.ts`, `sheet.ts`), `src/services` (`encounter.ts`, `play.ts`, `witchcraft.ts`), `src/index.ts` and `src/messages/en.ts`. `schemas/` and the saved list of public names are regenerated. The tests are in `test/rules/witch-levels.rules.js`, `witch-charms.rules.js`, `war-domain.rules.js` and `test/ai/arbanis.rules.js`, outside the engine.

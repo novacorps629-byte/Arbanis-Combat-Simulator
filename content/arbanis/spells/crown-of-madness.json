@@ -1,0 +1,37 @@
+{
+  "id": "crown-of-madness",
+  "name": "Crown of Madness",
+  "source": "arbanis",
+  "level": 2,
+  "school": "enchantment",
+  "lists": [
+    "witch"
+  ],
+  "casting_time": "Action",
+  "range": "120 feet",
+  "components": "V, S",
+  "duration": "Concentration, up to 1 minute",
+  "concentration": true,
+  "description": "Our own summary of the 2024 rules (this spell isn't in the SRD). One Humanoid you can see within range makes a Wisdom saving throw or has the Charmed condition for the duration. On each of its turns the target must use its action before moving to make a melee attack against a creature other than itself that you choose. It acts normally if you choose nobody or nobody is within its reach. On each of your later turns you must use your action to keep control, or the spell ends. The target repeats the save at the end of each of its turns, ending the spell on a success.",
+  "mechanics": {
+    "save": {
+      "ability": "wis"
+    },
+    "targets": 1,
+    "only_types": [
+      "Humanoid"
+    ],
+    "ends_when_free": true,
+    "conditions": [
+      {
+        "condition": "charmed",
+        "on": "failed_save",
+        "repeat_save": true
+      }
+    ],
+    "crowns": true,
+    "again": {
+      "economy": "action"
+    }
+  }
+}

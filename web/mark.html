@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mark a map — Arbanis Combat Simulator</title>
+<style>
+:root { --bg:#1a1a1a; --ink:#eee; --soft:#aaa; --line:#444; --ours:#4a9; --ground:#222; }
+body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui, sans-serif; }
+main { max-width:1400px; margin:auto; padding:16px; }
+h1 { font-size:24px; margin:0 0 8px; }
+.row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0; }
+label { display:flex; align-items:center; gap:4px; }
+input, select, button { font:inherit; color:inherit; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px 10px; min-height:36px; }
+button { cursor:pointer; }
+button.on { background:var(--ours); color:#111; border-color:var(--ours); }
+.board { overflow:auto; border:1px solid var(--line); border-radius:8px; background:var(--ground); max-height:70vh; }
+canvas { display:block; }
+.note { color:var(--soft); font-size:14px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Mark a map</h1>
+<p class="note">Works offline. Load a picture, mark walls, doors, Difficult Terrain, cover, height and the tall mark (D35), then save a map the simulator can run a fight on.</p>
+
+<div class="row">
+  <label>Picture <input type="file" id="pic" accept="image/*"></label>
+  <label>Name <input id="name" value="My Map" size="16"></label>
+  <label>Id <input id="mid" value="my-map" size="12"></label>
+  <label>Width <input id="w" type="number" value="20" min="1" max="500" size="4"></label>
+  <label>Height <input id="h" type="number" value="12" min="1" max="500" size="4"></label>
+  <label>px/sq <input id="pps" type="number" value="100" min="10" size="5"></label>
+  <label>Light <select id="light"><option>bright</option><option>dim</option><option>dark</option></select></label>
+</div>
+<div class="row">
+  <button data-tool="wall" class="on">Wall</button>
+  <button data-tool="door">Door</button>
+  <button data-tool="difficult">Difficult</button>
+  <button data-tool="cover">Cover</button>
+  <button data-tool="height">Height</button>
+  <button data-tool="erase">Erase</button>
+  <label>Tall <input type="checkbox" id="tall"></label>
+  <label>Cover <select id="coverKind"><option>half</option><option>three-quarters</option><option>total</option></select></label>
+  <label>Feet <input id="feet" type="number" value="5" min="1" size="4"></label>
+  <button id="save">Save map</button>
+  <button id="saveSetup">Save setup stub</button>
+</div>
+<p class="note" id="status">Click and drag for walls and doors. Click squares for Difficult Terrain, cover and height. Tall (D35) marks a wall nobody can fly over.</p>
+<div class="board"><canvas id="c"></canvas></div>
+</main>
+<script>
+// Offline map marker. Produces the same format as src/run/mark-map.js and the Build Plan.
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let img = null, tool = 'wall', start = null;
+const marks = { walls: [], doors: [], difficult: new Set(), cover: {}, raised: {} };
+
+function sqName(x, y) {
+  let col = '', n = x + 1;
+  while (n > 0) { const r = (n - 1) % 26; col = String.fromCharCode(65 + r) + col; n = Math.floor((n - 1) / 26); }
+  return col + (y + 1);
+}
+function grid() {
+  const w = +document.getElementById('w').value || 20;
+  const h = +document.getElementById('h').value || 12;
+  const pps = +document.getElementById('pps').value || 100;
+  return { w, h, pps };
+}
+function draw() {
+  const { w, h, pps } = grid();
+  canvas.width = w * pps; canvas.height = h * pps;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (img) ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = '#666'; ctx.lineWidth = 1;
+  for (let x = 0; x <= w; x++) { ctx.beginPath(); ctx.moveTo(x*pps, 0); ctx.lineTo(x*pps, h*pps); ctx.stroke(); }
+  for (let y = 0; y <= h; y++) { ctx.beginPath(); ctx.moveTo(0, y*pps); ctx.lineTo(w*pps, y*pps); ctx.stroke(); }
+  // squares
+  for (const s of marks.difficult) {
+    const m = /^([A-Z]+)(\d+)$/.exec(s); if (!m) continue;
+    const x = [...m[1]].reduce((a,c)=>a*26+c.charCodeAt(0)-64,0)-1, y = +m[2]-1;
+    ctx.fillStyle = 'rgba(180,140,60,.35)'; ctx.fillRect(x*pps, y*pps, pps, pps);
+  }
+  for (const [s, kind] of Object.entries(marks.cover)) {
+    const m = /^([A-Z]+)(\d+)$/.exec(s); if (!m) continue;
+    const x = [...m[1]].reduce((a,c)=>a*26+c.charCodeAt(0)-64,0)-1, y = +m[2]-1;
+    ctx.fillStyle = kind==='total'?'rgba(80,80,80,.5)':kind==='three-quarters'?'rgba(100,100,160,.4)':'rgba(120,160,120,.35)';
+    ctx.fillRect(x*pps, y*pps, pps, pps);
+  }
+  for (const [s, feet] of Object.entries(marks.raised)) {
+    const m = /^([A-Z]+)(\d+)$/.exec(s); if (!m) continue;
+    const x = [...m[1]].reduce((a,c)=>a*26+c.charCodeAt(0)-64,0)-1, y = +m[2]-1;
+    ctx.fillStyle = 'rgba(80,140,200,.3)'; ctx.fillRect(x*pps, y*pps, pps, pps);
+    ctx.fillStyle = '#fff'; ctx.font = '12px sans-serif'; ctx.fillText(feet+'ft', x*pps+4, y*pps+16);
+  }
+  // walls and doors
+  ctx.lineWidth = 3;
+  for (const wall of marks.walls) {
+    ctx.strokeStyle = wall.tall ? '#c44' : '#ddd';
+    ctx.beginPath(); ctx.moveTo(wall.from[0]*pps, wall.from[1]*pps); ctx.lineTo(wall.to[0]*pps, wall.to[1]*pps); ctx.stroke();
+  }
+  for (const door of marks.doors) {
+    ctx.strokeStyle = door.state==='open' ? '#4a4' : '#aa4';
+    ctx.beginPath(); ctx.moveTo(door.from[0]*pps, door.from[1]*pps); ctx.lineTo(door.to[0]*pps, door.to[1]*pps); ctx.stroke();
+  }
+}
+function pos(e) {
+  const r = canvas.getBoundingClientRect();
+  const { pps } = grid();
+  const x = (e.clientX - r.left) * (canvas.width / r.width) / pps;
+  const y = (e.clientY - r.top) * (canvas.height / r.height) / pps;
+  return { x, y };
+}
+canvas.addEventListener('mousedown', e => { start = pos(e); });
+canvas.addEventListener('mouseup', e => {
+  if (!start) return;
+  const end = pos(e);
+  const { w, h } = grid();
+  if (tool === 'wall' || tool === 'door') {
+    const from = [Math.round(start.x), Math.round(start.y)];
+    const to = [Math.round(end.x), Math.round(end.y)];
+    if (from[0]!==to[0] || from[1]!==to[1]) {
+      if (tool === 'wall') marks.walls.push({ from, to, blocks:['move','sight'], tall: document.getElementById('tall').checked });
+      else marks.doors.push({ from, to, state: 'closed' });
+    }
+  } else {
+    const sx = Math.floor(start.x), sy = Math.floor(start.y);
+    if (sx>=0 && sy>=0 && sx<w && sy<h) {
+      const name = sqName(sx, sy);
+      if (tool === 'difficult') marks.difficult.has(name) ? marks.difficult.delete(name) : marks.difficult.add(name);
+      else if (tool === 'cover') marks.cover[name] = document.getElementById('coverKind').value;
+      else if (tool === 'height') marks.raised[name] = +document.getElementById('feet').value || 5;
+      else if (tool === 'erase') { marks.difficult.delete(name); delete marks.cover[name]; delete marks.raised[name]; }
+    }
+  }
+  start = null; draw();
+});
+document.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('click', () => {
+  tool = b.dataset.tool;
+  document.querySelectorAll('[data-tool]').forEach(x => x.classList.toggle('on', x===b));
+}));
+document.getElementById('pic').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { img = new Image(); img.onload = draw; img.src = r.result; document.getElementById('status').textContent = 'Picture loaded: ' + f.name + '. Save the picture beside the map JSON.'; };
+  r.readAsDataURL(f);
+});
+['w','h','pps'].forEach(id => document.getElementById(id).addEventListener('change', draw));
+function build() {
+  const { w, h, pps } = grid();
+  const id = document.getElementById('mid').value.trim() || 'my-map';
+  const name = document.getElementById('name').value.trim() || id;
+  const picName = (document.getElementById('pic').files[0] || {}).name || '';
+  const map = {
+    id, name, type:'map', source:'Marked by hand', rulesVersion:'1.0',
+    size:[w,h], light: document.getElementById('light').value,
+  };
+  if (marks.difficult.size) map.squares = map.squares||{}, map.squares.difficult = [...marks.difficult];
+  if (Object.keys(marks.cover).length) map.squares = map.squares||{}, map.squares.cover = {...marks.cover};
+  if (Object.keys(marks.raised).length) map.squares = map.squares||{}, map.squares.raised = {...marks.raised};
+  if (marks.walls.length) map.walls = marks.walls.map(w => ({ from:w.from, to:w.to, blocks:w.blocks, ...(w.tall?{tall:true}:{}) }));
+  if (marks.doors.length) map.doors = marks.doors.map(d => ({ from:d.from, to:d.to, state:d.state }));
+  if (picName) map.picture = { file: picName.replace(/\.[^.]+$/, '.webp'), pixelsPerSquare: pps, offset:[0,0] };
+  return map;
+}
+function download(obj, filename) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], {type:'application/json'}));
+  a.download = filename; a.click();
+}
+document.getElementById('save').addEventListener('click', () => {
+  const map = build();
+  download(map, map.id + '.json');
+  document.getElementById('status').textContent = 'Saved ' + map.id + '.json. Put it in content/maps/ with the picture, then make a setup that uses this map id.';
+});
+document.getElementById('saveSetup').addEventListener('click', () => {
+  const map = build();
+  const setup = {
+    id: map.id + '-fight', name: 'Fight on ' + map.name, type:'setup', source:'Marked map', rulesVersion:'1.0',
+    map: map.id,
+    sides: [
+      { name:'party', profile:'careful-party', members:[{ use:'halvard', at:'C3' }] },
+      { name:'enemies', profile:'eager-raiders', members:[{ use:'bandit', at:'O3' }] }
+    ],
+    limits: { maxRounds: 30 }
+  };
+  download(setup, setup.id + '.json');
+  document.getElementById('status').textContent = 'Saved setup stub. Edit the members and positions, put it in setups/, then: sim run ' + setup.id;
+});
+draw();
+</script>
+</body>
+</html>

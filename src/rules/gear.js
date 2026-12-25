@@ -134,7 +134,8 @@ const averageOf = (parts) => parts.reduce((sum, { dice, bonus = 0 }) => {
 /**
  * The magic items of a creature with a stat block, worn, held and attuned to. Its stat block has
  * its ordinary armor and weapons worked in, so a magic weapon takes the place of an attack of its own
- * with such a weapon, or is one attack more, and magic armor only adds its bonus.
+ * with such a weapon, or is one attack more. Magic armor of no certain type is its own armor made
+ * magic, and only adds its bonus. A Shield or armor it hasn't got counts in full (page 255).
  */
 export function itemsFor(monster, catalog, carry) {
   const own = monster.actions.filter(({ attack }) => attack).map(({ name }) => name.replace(/ \(.*\)$/, ''));
@@ -146,20 +147,28 @@ export function itemsFor(monster, catalog, carry) {
     const magic = catalog.magic_items[item];
     if (problem) throw new Error(problem);
     if (!magic) throw new Error(`${monster.name} can't carry "${item}". A creature has what its stat block says, and only magic items can be given to it besides.`);
-    // Only a Wizard can attune to a Robe of the Archmagi, and nobody with a stat block is one.
-    const fits = magic.attunement && attuned < MOST_ATTUNED && !magic.attunement_classes.length
+    // "A monster with a class tag after its creature type is considered a member of that class for
+    // Attunement purposes" (pages 255 and 256): a Mage can attune to a Robe of the Archmagi.
+    const isOne = (id) => monster.creature_type.includes(`(${catalog.classes[id].name})`);
+    const fits = magic.attunement && attuned < MOST_ATTUNED && (!magic.attunement_classes.length || magic.attunement_classes.some(isOne))
       && (!magic.attunement_spellcaster || engine.monsterSpells(monster).length > 0);
     if (fits) attuned += 1;
     const kind = ['armor', 'shield'].includes(magic.base?.kind) ? magic.base.kind : null;
     const equipped = WORN.includes(magic.category) && !(kind && worn.has(kind));
     if (kind && equipped) worn.add(kind);
-    return { id: `i${i + 1}`, item, base: base ?? monsterBase(magic, wielded, catalog), variant, qty, equipped, attuned: fits, charges_spent: 0, notes: '' };
+    return { id: `i${i + 1}`, item, base: base ?? monsterBase(magic, monster, wielded, catalog), variant, qty, equipped, attuned: fits, charges_spent: 0, notes: '' };
   });
 }
 
-function monsterBase(magic, wielded, catalog) {
+function monsterBase(magic, monster, wielded, catalog) {
   if (!magic.base) return null;
   const allowed = engine.magicItemBases(catalog, magic.id);
+  if (magic.base.kind === 'armor') {
+    const own = allowed.find((id) => monster.gear.split(', ').includes(catalog.armor[id].name));
+    // "Any Light, Medium, or Heavy" is for whoever makes the setup to say.
+    if (own || allowed.length > 3) return own ?? null;
+    return allowed.reduce((a, b) => (catalog.armor[b].base_ac > catalog.armor[a].base_ac ? b : a));
+  }
   const held = magic.base.kind === 'ammunition' ? wielded.map(({ id }) => engine.FIRES[id]) : wielded.map(({ id }) => id);
   return held.find((id) => allowed.includes(id)) ?? (allowed.includes('longsword') ? 'longsword' : allowed[0] ?? null);
 }

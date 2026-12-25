@@ -31,7 +31,7 @@ test("Thirsting Blade's second attack is with the pact weapon only (page 74)", (
   assert.deepEqual(attacks(other), []);
 });
 
-test('Death Ward also stops a blow that would kill outright (page 121)', () => {
+test('Death Ward also stops a blow that would kill outright (page 122)', () => {
   mage(7, 'death-ward');
   const state = scene(['mage C5', 'bandit D5'], ['ogre E5'], 'mage');
   const warded = take(state, 'spell:death-ward:bandit').state;
@@ -113,7 +113,7 @@ test('Peerless Skill can turn more than one attack of a spell, each for a use (p
   assert.equal(spentBy(after, me), helped);
 });
 
-test("Peerless Skill on Dispel Magic's ability check costs a use when it helps (pages 35 and 123)", () => {
+test("Peerless Skill on Dispel Magic's ability check costs a use when it helps (pages 35 and 124)", () => {
   const me = bard(14, 'dispel-magic');
   mage(9, 'hold-monster');
   const state = scene([`${me} C5`, 'fighter D5'], ['mage G5'], 'mage', (copy, get) => { tough('mage')(copy, get); inspired(me)(copy); });

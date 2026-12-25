@@ -507,10 +507,10 @@ The code is in `src/models`, `src/rules` (`casting.ts`, `combatant.ts`, `grid.ts
 After an independent review. Pages are from the SRD 5.2.1.
 
 - **Thirsting Blade and Devouring Blade (pp. 72, 74).** The attacks they add are for the pact weapon only (`pact_extra`).
-- **Death Ward (p. 121)** works again on damage that would kill outright. Only Gift of the Protectors (p. 73) leaves that out, and it ends when its Warlock is dead.
+- **Death Ward (p. 122)** works again on damage that would kill outright. Only Gift of the Protectors (p. 73) leaves that out, and it ends when its Warlock is dead.
 - **"Once per turn when you hit".** `hits`, `monk_hits`, `pact_hits` and `features_used` start afresh with every turn, not only at the end of the creature's own.
 - **Hurl Through Hell (p. 76).** Its target comes back when the Warlock's next turn would have ended, also if the Warlock has died.
-- **Peerless Skill (p. 35).** Each attack of a spell can use it while uses are left (`peerless_uses`), and Dispel Magic's and Counterspell's checks spend the use too.
+- **Peerless Skill (p. 35).** Each attack of a spell can use it while uses are left (`peerless_uses`), and Dispel Magic's check (p. 124) spends the use too.
 - **Compulsion (p. 117)** takes any of the eight directions on the map. **Hex (p. 140)** keeps its ability when it moves.
 
 The tests are in `test/rules/p26-corrections.rules.js`, outside the engine.

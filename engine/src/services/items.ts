@@ -10,6 +10,7 @@ import {
   type Grants,
   type ItemPower,
   type MagicItemDef,
+  type MonsterDef,
   type SpellDef,
   type WeaponDef,
 } from "../models/content";
@@ -17,9 +18,9 @@ import type { EncounterCombatant } from "../models/encounter";
 import type { ItemInstance } from "../models/state";
 import type { Combatant } from "../rules/combatant";
 import { formatDamage } from "../rules/damage";
-import { abilityModifier } from "../rules/dice";
+import { abilityModifier, parseDiceExpression } from "../rules/dice";
 import { changedWeapon, itemGrants, withAmmunition, withBonus, withItemHits } from "../rules/items";
-import type { AttackLine, CarriedItem } from "../rules/sheet";
+import { type AttackLine, type CarriedItem, withPlainRiders } from "../rules/sheet";
 import { parseRange } from "../rules/weapons";
 import { carriedItems, usesOfPower } from "./play";
 
@@ -107,11 +108,15 @@ export function grantsOf(
   });
 }
 
-/** The sum of the plain bonuses to `target`; what depends on armor isn't known for a stat block. */
-const added = (all: readonly { grants: Grants }[], target: string): number =>
+/**
+ * The sum of the plain bonuses to `target`. Without armor and Shield, those that ask for that count
+ * too (Bracers of Defense).
+ */
+const added = (all: readonly { grants: Grants }[], target: string, unarmored = false): number =>
   all
     .flatMap(({ grants }) => grants.effects)
-    .filter((x) => x.target === target && x.op === "add" && x.when === null)
+    .filter((x) => x.target === target && x.op === "add")
+    .filter((x) => x.when === null || (unarmored && x.when === "unarmored"))
     .reduce((sum, x) => sum + (typeof x.value === "number" ? x.value : 0), 0);
 
 /** The best that its items set `target` to, or 0. */
@@ -123,6 +128,77 @@ const best = (all: readonly { grants: Grants }[], target: string): number =>
       .filter((x) => x.target === target && x.op !== "add")
       .map((x) => (typeof x.value === "number" ? x.value : 0)),
   );
+
+/** The classes a stat block names after the creature type: "Humanoid (Wizard)" (SRD p. 256). */
+export const classesOf = (def: MonsterDef | undefined, catalog: Catalog): string[] =>
+  Object.values(catalog.classes)
+    .filter(({ name }) => def?.creature_type.includes(`(${name})`))
+    .map(({ id }) => id);
+
+/**
+ * How many Hit Points more its maximum is, with a higher Constitution from its items (Amulet of
+ * Health): one for each of its Hit Dice for each point its modifier rises.
+ */
+export function extraHitPoints(def: MonsterDef, c: EncounterCombatant, catalog: Catalog): number {
+  if (!c.items?.length || !def.hit_dice) return 0;
+  const all = grantsOf(c, catalog);
+  const own = def.abilities.con;
+  const score = Math.max(own, best(all, "score.con")) + added(all, "score.con");
+  const { count } = parseDiceExpression(def.hit_dice);
+  return Math.max(0, count * (abilityModifier(score) - abilityModifier(own)));
+}
+
+/**
+ * Its Armor Class with what it wears. Its stat block has its own armor and Shield worked in, and
+ * they are in its Gear entry. "You may equip monsters with additional gear however you like", and
+ * "Monsters have proficiency with their equipment" (SRD p. 255): so a Shield adds its 2 for whoever
+ * has none yet, and other armor counts as it would for anyone, if that is better.
+ */
+function armorWith(
+  view: Combatant,
+  gear: string,
+  items: readonly CarriedItem[],
+  all: readonly { grants: Grants }[],
+  modifiers: Record<Ability, number>,
+  catalog: Catalog,
+): number {
+  const own = Object.values(catalog.armor).filter(({ name }) => gear.split(", ").includes(name));
+  const hasShield = own.some(({ category }) => category === "shield");
+  const worn = items.flatMap((i) => {
+    const armor = i.equipped ? lookup(catalog.armor, i.base) : undefined;
+    const bonus = i.active && i.magic ? i.magic.bonus.ac : 0;
+    return armor ? [{ armor, bonus }] : [];
+  });
+  const shield = worn.find(({ armor }) => armor.category === "shield");
+  const body = worn.find(({ armor }) => armor.category !== "shield");
+  const plain = items
+    .filter((i) => i.active && i.magic && !lookup(catalog.armor, i.base))
+    .reduce((sum, i) => sum + (i.magic?.bonus.ac ?? 0), 0);
+  let ac = view.armor_class;
+  if (body && own.some(({ id }) => id === body.armor.id)) ac += body.bonus;
+  else if (body) {
+    const { base_ac, dex_cap } = body.armor;
+    const total =
+      base_ac + body.bonus + (dex_cap === null ? modifiers.dex : Math.min(modifiers.dex, dex_cap));
+    ac = Math.max(ac, total + (hasShield ? 2 : 0));
+  }
+  // Magic armor without a base is its own armor, or armor all the same.
+  const clad = items.some(
+    (i) => i.equipped && ["armor", "shield"].includes(i.magic?.base?.kind ?? ""),
+  );
+  if (!clad && !own.length) {
+    // Robe of the Archmagi: "If you aren't wearing armor, your base Armor Class is 15 plus your
+    // Dexterity modifier."
+    for (const calc of all.flatMap(({ grants }) => grants.ac_calculations)) {
+      ac = Math.max(
+        ac,
+        calc.abilities.reduce((sum, a) => sum + modifiers[a], calc.base),
+      );
+    }
+  }
+  if (shield) ac += shield.bonus + (hasShield ? 0 : shield.armor.base_ac);
+  return ac + plain + added(all, "ac", !own.length && !clad);
+}
 
 /** One of its speeds with its items: Boots of Speed, Wings of Flying. */
 export function speedWithItems(
@@ -206,6 +282,18 @@ function attacksWith(
     if (own) attacks[at] = line;
     else attacks.push(line);
   }
+  // Bracers of Archery, and the flames of a Helm of Brilliance.
+  const riders = grantsOf(c, catalog).flatMap(({ grants }) => grants.damage_riders);
+  for (const [i, line] of riders.length ? attacks.entries() : []) {
+    const named = Object.values(catalog.weapons).find(({ name }) => name === line.name)?.id;
+    const base = line.base ?? named;
+    const weapon = line.weapon || base !== undefined;
+    attacks[i] = {
+      ...withPlainRiders({ ...line, weapon, ...(base && { base }) }, riders),
+      weapon: line.weapon,
+      base: line.base,
+    };
+  }
   // Magic ammunition for each weapon that fires it.
   return attacks.flatMap((line) => {
     const weapon = Object.values(catalog.weapons).find(
@@ -246,7 +334,7 @@ export function withItems(view: Combatant, c: EncounterCombatant, catalog: Catal
     ) as Record<K, number>;
   const saves = added(all, "saves");
   const checks = added(all, "checks");
-  const armor = working.reduce((sum, i) => sum + (i.magic?.bonus.ac ?? 0), 0);
+  const gear = lookup(catalog.monsters, c.monster ?? "")?.gear ?? "";
   const spells = working.reduce((sum, i) => sum + (i.magic?.bonus.spell_attack ?? 0), 0);
   const dc = added(all, "spell.save_dc");
   const strong = up.str
@@ -258,7 +346,7 @@ export function withItems(view: Combatant, c: EncounterCombatant, catalog: Catal
   const stronger = { ...view, modifiers: plus(view.modifiers, (a) => up[a]), attacks: strong };
   return {
     ...stronger,
-    armor_class: view.armor_class + armor + added(all, "ac"),
+    armor_class: armorWith(view, gear, items, all, stronger.modifiers, catalog),
     ranged_ac: added(all, "ac.ranged"),
     saving_throws: plus(view.saving_throws, (a) => saves + added(all, `save.${a}`) + up[a]),
     ability_checks: plus(view.ability_checks, (a) => checks + up[a]),

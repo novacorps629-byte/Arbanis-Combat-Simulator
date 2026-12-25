@@ -251,7 +251,8 @@ test('Staff of Striking: 1 to 3 charges on a hit for 1d6 Force damage each', () 
   assert.deepEqual(dealt(undefined), ['1d6+6 bludgeoning']);
   assert.deepEqual(dealt(/\(1 charge\)/), ['1d6+6 bludgeoning', '1d6 force']);
   assert.deepEqual(dealt(/\(3 charges\)/), ['1d6+6 bludgeoning', '3d6 force']);
-  const { state } = strikes('staff-of-striking', 'Staff of Striking', /\(3 charges\)/);
+  const { state, events } = strikes('staff-of-striking', 'Staff of Striking', /\(3 charges\)/);
+  assert.equal(events.find(({ type, kind }) => type === 'answer' && kind === 'item_hit').with, 'Striking (3 charges)');
   assert.equal(item(state, 'fighter', 'staff-of-striking').charges_spent, 3);
 });
 

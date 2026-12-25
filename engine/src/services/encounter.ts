@@ -3618,7 +3618,8 @@ function run(
     const chosen = hitPower(c, t, line);
     for (const h of line.on_hit ?? []) {
       if (h.power) {
-        if (h.power === chosen?.power) moreFor(c, t, h, chosen.charges, hit.critical_hit);
+        if (h.power === chosen?.power)
+          moreFor(c, t, h, chosen.charges, hit.critical_hit, line.name);
         continue;
       }
       const type = creatureTypeOf(ctx, t).toLowerCase();
@@ -3715,6 +3716,7 @@ function run(
     h: ItemHit,
     charges: number,
     critical: boolean,
+    weapon: string,
   ): void => {
     if (h.dice && !outOfFight(ctx, t)) {
       const [count, sides] = h.dice.split("d").map(Number) as [number, number];
@@ -3725,6 +3727,8 @@ function run(
       applyTo(t, [{ type: "damage", instances: [{ amount, type }], critical }]);
     }
     itemSave(c, t, h);
+    // Whatever the hit does next, such as Topple, is the weapon's doing again.
+    rng.note?.({ kind: "because", by: t.id, dice: [], why: weapon });
   };
   /** Charges left in something it carries. */
   const powerCharges = (c: EncounterCombatant, id: string | undefined): number => {

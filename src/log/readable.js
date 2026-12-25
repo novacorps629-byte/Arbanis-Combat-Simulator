@@ -127,7 +127,7 @@ function teller(events) {
     status: (e) => `${name(e.who)} ${STATUS[e.status]}`,
     concentration: (e) => `${name(e.who)} ${e.on ? `concentrates on ${e.on}` : `stops concentrating on ${e.ended}`}`,
     choice: (e) => `${name(e.who)} has a choice: ${e.question}`,
-    answer: (e) => `${name(e.who)} says ${typeof e.use === 'string' ? `yes, with ${name(e.use)}` : e.use ? 'yes' : 'no'}`,
+    answer: (e) => `${name(e.who)} says ${typeof e.use === 'string' ? `yes, with ${e.with ?? name(e.use)}` : e.use ? 'yes' : 'no'}`,
     reaction: (e) => (e.used === null ? `${name(e.who)} doesn't react` : `${name(e.who)} reacts: ${e.label}`),
     drops: (e) => `${name(e.who)} drops what it holds`,
     shape: (e) => (e.form ? `${name(e.who)} takes the form of a ${e.form}` : `${name(e.who)} has its own form again`),

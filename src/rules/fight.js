@@ -1201,8 +1201,10 @@ export function applyOption(state, option) {
     work.events.push({ type: 'reaction', who, moment: moment.kind, used: action.with, ...(label ? { label } : {}) });
     answer(work, action.with);
   } else if (action.type === 'decide') {
-    const { combatant: who, kind } = pendingOf(state);
-    work.events.push({ type: 'answer', who, kind, use: action.use });
+    const { combatant: who, kind, options: ways } = pendingOf(state);
+    // A power of an item goes by its name: "Striking (2 charges)".
+    const used = kind === 'item_hit' ? ways?.find(({ id }) => id === action.use)?.label : undefined;
+    work.events.push({ type: 'answer', who, kind, use: action.use, ...(used ? { with: used } : {}) });
     work.act(action);
   } else if (action.type === 'next_turn') endTurn(work);
   else if (action.type === 'leave') {

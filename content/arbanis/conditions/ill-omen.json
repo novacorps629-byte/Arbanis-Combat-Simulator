@@ -1,0 +1,15 @@
+{
+  "id": "ill-omen",
+  "name": "cursed with Ill Omen",
+  "source": "arbanis",
+  "description": "A witch's curse. The creature has Disadvantage on saving throws until the end of its next turn.",
+  "save_disadvantage": [
+    "str",
+    "dex",
+    "con",
+    "int",
+    "wis",
+    "cha"
+  ],
+  "curse": true
+}

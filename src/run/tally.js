@@ -24,13 +24,16 @@ import { slug } from './names.js';
 const STOPPED = ['Paralyzed', 'Stunned', 'Unconscious', 'Petrified', 'Incapacitated'];
 /** What a creature does when it has nothing to use its action on. */
 const IDLE = ['dodge', 'dash', 'disengage', 'hide', 'stand', 'drop-prone'];
-/** The brews of both witches. Every other kind of healing counts as someone else's. */
-export const BREWS = ['healing-draught', 'fortifying-tonic', 'vigor-broth', 'smoke-pot', 'sleep-dust'];
+/** The witch's brews, and one of the older witch's. Every other kind of healing counts as someone else's. */
+export const BREWS = [
+  'healing-draught', 'fortifying-tonic', 'vigor-broth', 'smoke-pot', 'sleep-dust', 'witchfire-flask', 'sour-milk', 'fleetfoot-tonic', 'calming-tea',
+  'spider-silk-flask', 'retching-draught', 'darkness-phial', 'glimmer-phial', 'restoring-draught', 'ironbark-tonic', 'bulls-brew', 'warding-tonic',
+];
 /** What gives back Hit Points between fights, all by itself. */
 export const RESTING = ['Hit Dice', 'Time'];
 /** What only gives another attack or move, or adds to damage: whether it changed anything can't be told. */
 const INDIRECT = ['action-surge', 'war-priest', 'marked-fate', 'critical-move', 'hunters-mark', 'move-hunters-mark'];
-const REACTIONS = { opportunity: 'Opportunity Attack', 'critical-move': 'Move after a Critical Hit', 'knotted-cord-in': 'Knotted Cord', 'knotted-cord-out': 'Knotted Cord' };
+const REACTIONS = { opportunity: 'Opportunity Attack', 'critical-move': 'Move after a Critical Hit', 'knotted-cord-in': 'Knotted Cord', 'knotted-cord-out': 'Knotted Cord', 'iron-nail': 'Iron Nail' };
 
 const plain = (name) => String(name).replace(/ \([^)]*\)$/, '');
 const title = (id) => {

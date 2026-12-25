@@ -1277,6 +1277,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -1302,6 +1305,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -1385,6 +1391,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -2059,6 +2068,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -2084,6 +2096,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -2167,6 +2182,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -3701,6 +3719,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -3726,6 +3747,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -3809,6 +3833,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -4483,6 +4510,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -4508,6 +4538,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -4591,6 +4624,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -5881,6 +5917,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -5906,6 +5945,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -5989,6 +6031,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -6663,6 +6708,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -6688,6 +6736,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -6771,6 +6822,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -7920,6 +7974,9 @@
                             "one_attack": {
                               "type": "boolean"
                             },
+                            "no_legendary": {
+                              "type": "boolean"
+                            },
                             "spell_fails": {
                               "type": "integer",
                               "minimum": 1,
@@ -7945,6 +8002,9 @@
                               "type": "boolean"
                             },
                             "wards": {
+                              "type": "boolean"
+                            },
+                            "keeps_warding": {
                               "type": "boolean"
                             },
                             "resists": {
@@ -8028,6 +8088,9 @@
                                 },
                                 "type": {
                                   "type": "string"
+                                },
+                                "unarmed": {
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -9193,6 +9256,9 @@
                                 "one_attack": {
                                   "type": "boolean"
                                 },
+                                "no_legendary": {
+                                  "type": "boolean"
+                                },
                                 "spell_fails": {
                                   "type": "integer",
                                   "minimum": 1,
@@ -9218,6 +9284,9 @@
                                   "type": "boolean"
                                 },
                                 "wards": {
+                                  "type": "boolean"
+                                },
+                                "keeps_warding": {
                                   "type": "boolean"
                                 },
                                 "resists": {
@@ -9301,6 +9370,9 @@
                                     },
                                     "type": {
                                       "type": "string"
+                                    },
+                                    "unarmed": {
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -9975,6 +10047,9 @@
                                 "one_attack": {
                                   "type": "boolean"
                                 },
+                                "no_legendary": {
+                                  "type": "boolean"
+                                },
                                 "spell_fails": {
                                   "type": "integer",
                                   "minimum": 1,
@@ -10000,6 +10075,9 @@
                                   "type": "boolean"
                                 },
                                 "wards": {
+                                  "type": "boolean"
+                                },
+                                "keeps_warding": {
                                   "type": "boolean"
                                 },
                                 "resists": {
@@ -10083,6 +10161,9 @@
                                     },
                                     "type": {
                                       "type": "string"
+                                    },
+                                    "unarmed": {
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -11834,6 +11915,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -11859,6 +11943,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -11942,6 +12029,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -12616,6 +12706,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -12641,6 +12734,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -12724,6 +12820,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -14902,6 +15001,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -14927,6 +15029,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -15010,6 +15115,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -15684,6 +15792,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -15709,6 +15820,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -15792,6 +15906,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -17326,6 +17443,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -17351,6 +17471,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -17434,6 +17557,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -18108,6 +18234,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -18133,6 +18262,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -18216,6 +18348,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -19506,6 +19641,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -19531,6 +19669,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -19614,6 +19755,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -20288,6 +20432,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -20313,6 +20460,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -20396,6 +20546,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -21545,6 +21698,9 @@
                             "one_attack": {
                               "type": "boolean"
                             },
+                            "no_legendary": {
+                              "type": "boolean"
+                            },
                             "spell_fails": {
                               "type": "integer",
                               "minimum": 1,
@@ -21570,6 +21726,9 @@
                               "type": "boolean"
                             },
                             "wards": {
+                              "type": "boolean"
+                            },
+                            "keeps_warding": {
                               "type": "boolean"
                             },
                             "resists": {
@@ -21653,6 +21812,9 @@
                                 },
                                 "type": {
                                   "type": "string"
+                                },
+                                "unarmed": {
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -22818,6 +22980,9 @@
                                 "one_attack": {
                                   "type": "boolean"
                                 },
+                                "no_legendary": {
+                                  "type": "boolean"
+                                },
                                 "spell_fails": {
                                   "type": "integer",
                                   "minimum": 1,
@@ -22843,6 +23008,9 @@
                                   "type": "boolean"
                                 },
                                 "wards": {
+                                  "type": "boolean"
+                                },
+                                "keeps_warding": {
                                   "type": "boolean"
                                 },
                                 "resists": {
@@ -22926,6 +23094,9 @@
                                     },
                                     "type": {
                                       "type": "string"
+                                    },
+                                    "unarmed": {
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -23600,6 +23771,9 @@
                                 "one_attack": {
                                   "type": "boolean"
                                 },
+                                "no_legendary": {
+                                  "type": "boolean"
+                                },
                                 "spell_fails": {
                                   "type": "integer",
                                   "minimum": 1,
@@ -23625,6 +23799,9 @@
                                   "type": "boolean"
                                 },
                                 "wards": {
+                                  "type": "boolean"
+                                },
+                                "keeps_warding": {
                                   "type": "boolean"
                                 },
                                 "resists": {
@@ -23708,6 +23885,9 @@
                                     },
                                     "type": {
                                       "type": "string"
+                                    },
+                                    "unarmed": {
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -25459,6 +25639,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -25484,6 +25667,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -25567,6 +25753,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -26241,6 +26430,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -26266,6 +26458,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -26349,6 +26544,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -28527,6 +28725,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -28552,6 +28753,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -28635,6 +28839,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -29309,6 +29516,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -29334,6 +29544,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -29417,6 +29630,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -30951,6 +31167,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -30976,6 +31195,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -31059,6 +31281,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -31733,6 +31958,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -31758,6 +31986,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -31841,6 +32072,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -33131,6 +33365,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -33156,6 +33393,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -33239,6 +33479,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -33913,6 +34156,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -33938,6 +34184,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -34021,6 +34270,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -35170,6 +35422,9 @@
                             "one_attack": {
                               "type": "boolean"
                             },
+                            "no_legendary": {
+                              "type": "boolean"
+                            },
                             "spell_fails": {
                               "type": "integer",
                               "minimum": 1,
@@ -35195,6 +35450,9 @@
                               "type": "boolean"
                             },
                             "wards": {
+                              "type": "boolean"
+                            },
+                            "keeps_warding": {
                               "type": "boolean"
                             },
                             "resists": {
@@ -35278,6 +35536,9 @@
                                 },
                                 "type": {
                                   "type": "string"
+                                },
+                                "unarmed": {
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -36443,6 +36704,9 @@
                                 "one_attack": {
                                   "type": "boolean"
                                 },
+                                "no_legendary": {
+                                  "type": "boolean"
+                                },
                                 "spell_fails": {
                                   "type": "integer",
                                   "minimum": 1,
@@ -36468,6 +36732,9 @@
                                   "type": "boolean"
                                 },
                                 "wards": {
+                                  "type": "boolean"
+                                },
+                                "keeps_warding": {
                                   "type": "boolean"
                                 },
                                 "resists": {
@@ -36551,6 +36818,9 @@
                                     },
                                     "type": {
                                       "type": "string"
+                                    },
+                                    "unarmed": {
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -37225,6 +37495,9 @@
                                 "one_attack": {
                                   "type": "boolean"
                                 },
+                                "no_legendary": {
+                                  "type": "boolean"
+                                },
                                 "spell_fails": {
                                   "type": "integer",
                                   "minimum": 1,
@@ -37250,6 +37523,9 @@
                                   "type": "boolean"
                                 },
                                 "wards": {
+                                  "type": "boolean"
+                                },
+                                "keeps_warding": {
                                   "type": "boolean"
                                 },
                                 "resists": {
@@ -37333,6 +37609,9 @@
                                     },
                                     "type": {
                                       "type": "string"
+                                    },
+                                    "unarmed": {
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -39084,6 +39363,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -39109,6 +39391,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -39192,6 +39477,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -39866,6 +40154,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -39891,6 +40182,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -39974,6 +40268,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -42152,6 +42449,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -42177,6 +42477,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -42260,6 +42563,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -42934,6 +43240,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -42959,6 +43268,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -43042,6 +43354,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -44576,6 +44891,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -44601,6 +44919,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -44684,6 +45005,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -45358,6 +45682,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -45383,6 +45710,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -45466,6 +45796,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -46756,6 +47089,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -46781,6 +47117,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -46864,6 +47203,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -47538,6 +47880,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -47563,6 +47908,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -47646,6 +47994,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -48795,6 +49146,9 @@
                             "one_attack": {
                               "type": "boolean"
                             },
+                            "no_legendary": {
+                              "type": "boolean"
+                            },
                             "spell_fails": {
                               "type": "integer",
                               "minimum": 1,
@@ -48820,6 +49174,9 @@
                               "type": "boolean"
                             },
                             "wards": {
+                              "type": "boolean"
+                            },
+                            "keeps_warding": {
                               "type": "boolean"
                             },
                             "resists": {
@@ -48903,6 +49260,9 @@
                                 },
                                 "type": {
                                   "type": "string"
+                                },
+                                "unarmed": {
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -50068,6 +50428,9 @@
                                 "one_attack": {
                                   "type": "boolean"
                                 },
+                                "no_legendary": {
+                                  "type": "boolean"
+                                },
                                 "spell_fails": {
                                   "type": "integer",
                                   "minimum": 1,
@@ -50093,6 +50456,9 @@
                                   "type": "boolean"
                                 },
                                 "wards": {
+                                  "type": "boolean"
+                                },
+                                "keeps_warding": {
                                   "type": "boolean"
                                 },
                                 "resists": {
@@ -50176,6 +50542,9 @@
                                     },
                                     "type": {
                                       "type": "string"
+                                    },
+                                    "unarmed": {
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -50850,6 +51219,9 @@
                                 "one_attack": {
                                   "type": "boolean"
                                 },
+                                "no_legendary": {
+                                  "type": "boolean"
+                                },
                                 "spell_fails": {
                                   "type": "integer",
                                   "minimum": 1,
@@ -50875,6 +51247,9 @@
                                   "type": "boolean"
                                 },
                                 "wards": {
+                                  "type": "boolean"
+                                },
+                                "keeps_warding": {
                                   "type": "boolean"
                                 },
                                 "resists": {
@@ -50958,6 +51333,9 @@
                                     },
                                     "type": {
                                       "type": "string"
+                                    },
+                                    "unarmed": {
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -52709,6 +53087,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -52734,6 +53115,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -52817,6 +53201,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -53491,6 +53878,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -53516,6 +53906,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -53599,6 +53992,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -55851,6 +56247,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -55876,6 +56275,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -55959,6 +56361,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -56633,6 +57038,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -56658,6 +57066,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -56741,6 +57152,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -58275,6 +58689,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -58300,6 +58717,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -58383,6 +58803,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -59057,6 +59480,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -59082,6 +59508,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -59165,6 +59594,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -60455,6 +60887,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -60480,6 +60915,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -60563,6 +61001,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -61237,6 +61678,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -61262,6 +61706,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -61345,6 +61792,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -62494,6 +62944,9 @@
                             "one_attack": {
                               "type": "boolean"
                             },
+                            "no_legendary": {
+                              "type": "boolean"
+                            },
                             "spell_fails": {
                               "type": "integer",
                               "minimum": 1,
@@ -62519,6 +62972,9 @@
                               "type": "boolean"
                             },
                             "wards": {
+                              "type": "boolean"
+                            },
+                            "keeps_warding": {
                               "type": "boolean"
                             },
                             "resists": {
@@ -62602,6 +63058,9 @@
                                 },
                                 "type": {
                                   "type": "string"
+                                },
+                                "unarmed": {
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -63767,6 +64226,9 @@
                                 "one_attack": {
                                   "type": "boolean"
                                 },
+                                "no_legendary": {
+                                  "type": "boolean"
+                                },
                                 "spell_fails": {
                                   "type": "integer",
                                   "minimum": 1,
@@ -63792,6 +64254,9 @@
                                   "type": "boolean"
                                 },
                                 "wards": {
+                                  "type": "boolean"
+                                },
+                                "keeps_warding": {
                                   "type": "boolean"
                                 },
                                 "resists": {
@@ -63875,6 +64340,9 @@
                                     },
                                     "type": {
                                       "type": "string"
+                                    },
+                                    "unarmed": {
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -64549,6 +65017,9 @@
                                 "one_attack": {
                                   "type": "boolean"
                                 },
+                                "no_legendary": {
+                                  "type": "boolean"
+                                },
                                 "spell_fails": {
                                   "type": "integer",
                                   "minimum": 1,
@@ -64574,6 +65045,9 @@
                                   "type": "boolean"
                                 },
                                 "wards": {
+                                  "type": "boolean"
+                                },
+                                "keeps_warding": {
                                   "type": "boolean"
                                 },
                                 "resists": {
@@ -64657,6 +65131,9 @@
                                     },
                                     "type": {
                                       "type": "string"
+                                    },
+                                    "unarmed": {
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -66408,6 +66885,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -66433,6 +66913,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -66516,6 +66999,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -67190,6 +67676,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -67215,6 +67704,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -67298,6 +67790,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -69793,6 +70288,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -69818,6 +70316,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -69901,6 +70402,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -70575,6 +71079,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -70600,6 +71107,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -70683,6 +71193,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -72217,6 +72730,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -72242,6 +72758,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -72325,6 +72844,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -72999,6 +73521,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -73024,6 +73549,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -73107,6 +73635,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -74397,6 +74928,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -74422,6 +74956,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -74505,6 +75042,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -75179,6 +75719,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -75204,6 +75747,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -75287,6 +75833,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -76436,6 +76985,9 @@
                               "one_attack": {
                                 "type": "boolean"
                               },
+                              "no_legendary": {
+                                "type": "boolean"
+                              },
                               "spell_fails": {
                                 "type": "integer",
                                 "minimum": 1,
@@ -76461,6 +77013,9 @@
                                 "type": "boolean"
                               },
                               "wards": {
+                                "type": "boolean"
+                              },
+                              "keeps_warding": {
                                 "type": "boolean"
                               },
                               "resists": {
@@ -76544,6 +77099,9 @@
                                   },
                                   "type": {
                                     "type": "string"
+                                  },
+                                  "unarmed": {
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [
@@ -77709,6 +78267,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -77734,6 +78295,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -77817,6 +78381,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -78491,6 +79058,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -78516,6 +79086,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -78599,6 +79172,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -80350,6 +80926,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -80375,6 +80954,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -80458,6 +81040,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -81132,6 +81717,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -81157,6 +81745,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -81240,6 +81831,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -83418,6 +84012,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -83443,6 +84040,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -83526,6 +84126,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -84200,6 +84803,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -84225,6 +84831,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -84308,6 +84917,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -85842,6 +86454,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -85867,6 +86482,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -85950,6 +86568,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -86624,6 +87245,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -86649,6 +87273,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -86732,6 +87359,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -88022,6 +88652,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -88047,6 +88680,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -88130,6 +88766,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -88804,6 +89443,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -88829,6 +89471,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -88912,6 +89557,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -90061,6 +90709,9 @@
                               "one_attack": {
                                 "type": "boolean"
                               },
+                              "no_legendary": {
+                                "type": "boolean"
+                              },
                               "spell_fails": {
                                 "type": "integer",
                                 "minimum": 1,
@@ -90086,6 +90737,9 @@
                                 "type": "boolean"
                               },
                               "wards": {
+                                "type": "boolean"
+                              },
+                              "keeps_warding": {
                                 "type": "boolean"
                               },
                               "resists": {
@@ -90169,6 +90823,9 @@
                                   },
                                   "type": {
                                     "type": "string"
+                                  },
+                                  "unarmed": {
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [
@@ -91334,6 +91991,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -91359,6 +92019,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -91442,6 +92105,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -92116,6 +92782,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -92141,6 +92810,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -92224,6 +92896,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -93975,6 +94650,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -94000,6 +94678,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -94083,6 +94764,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -94757,6 +95441,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -94782,6 +95469,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -94865,6 +95555,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -97043,6 +97736,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -97068,6 +97764,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -97151,6 +97850,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -97825,6 +98527,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -97850,6 +98555,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -97933,6 +98641,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -99467,6 +100178,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -99492,6 +100206,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -99575,6 +100292,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -100249,6 +100969,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -100274,6 +100997,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -100357,6 +101083,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -101647,6 +102376,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -101672,6 +102404,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -101755,6 +102490,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -102429,6 +103167,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -102454,6 +103195,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -102537,6 +103281,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -103686,6 +104433,9 @@
                               "one_attack": {
                                 "type": "boolean"
                               },
+                              "no_legendary": {
+                                "type": "boolean"
+                              },
                               "spell_fails": {
                                 "type": "integer",
                                 "minimum": 1,
@@ -103711,6 +104461,9 @@
                                 "type": "boolean"
                               },
                               "wards": {
+                                "type": "boolean"
+                              },
+                              "keeps_warding": {
                                 "type": "boolean"
                               },
                               "resists": {
@@ -103794,6 +104547,9 @@
                                   },
                                   "type": {
                                     "type": "string"
+                                  },
+                                  "unarmed": {
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [
@@ -104959,6 +105715,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -104984,6 +105743,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -105067,6 +105829,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -105741,6 +106506,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -105766,6 +106534,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -105849,6 +106620,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -107600,6 +108374,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -107625,6 +108402,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -107708,6 +108488,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -108382,6 +109165,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -108407,6 +109193,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -108490,6 +109279,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -110668,6 +111460,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -110693,6 +111488,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -110776,6 +111574,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -111450,6 +112251,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -111475,6 +112279,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -111558,6 +112365,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -113092,6 +113902,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -113117,6 +113930,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -113200,6 +114016,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -113874,6 +114693,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -113899,6 +114721,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -113982,6 +114807,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -115272,6 +116100,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -115297,6 +116128,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -115380,6 +116214,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -116054,6 +116891,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -116079,6 +116919,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -116162,6 +117005,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -117311,6 +118157,9 @@
                               "one_attack": {
                                 "type": "boolean"
                               },
+                              "no_legendary": {
+                                "type": "boolean"
+                              },
                               "spell_fails": {
                                 "type": "integer",
                                 "minimum": 1,
@@ -117336,6 +118185,9 @@
                                 "type": "boolean"
                               },
                               "wards": {
+                                "type": "boolean"
+                              },
+                              "keeps_warding": {
                                 "type": "boolean"
                               },
                               "resists": {
@@ -117419,6 +118271,9 @@
                                   },
                                   "type": {
                                     "type": "string"
+                                  },
+                                  "unarmed": {
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [
@@ -118584,6 +119439,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -118609,6 +119467,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -118692,6 +119553,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -119366,6 +120230,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -119391,6 +120258,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -119474,6 +120344,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -121225,6 +122098,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -121250,6 +122126,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -121333,6 +122212,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -122007,6 +122889,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -122032,6 +122917,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -122115,6 +123003,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -124367,6 +125258,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -124392,6 +125286,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -124475,6 +125372,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -125149,6 +126049,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -125174,6 +126077,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -125257,6 +126163,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -126791,6 +127700,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -126816,6 +127728,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -126899,6 +127814,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -127573,6 +128491,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -127598,6 +128519,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -127681,6 +128605,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -128971,6 +129898,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -128996,6 +129926,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -129079,6 +130012,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -129753,6 +130689,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -129778,6 +130717,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -129861,6 +130803,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -131010,6 +131955,9 @@
                               "one_attack": {
                                 "type": "boolean"
                               },
+                              "no_legendary": {
+                                "type": "boolean"
+                              },
                               "spell_fails": {
                                 "type": "integer",
                                 "minimum": 1,
@@ -131035,6 +131983,9 @@
                                 "type": "boolean"
                               },
                               "wards": {
+                                "type": "boolean"
+                              },
+                              "keeps_warding": {
                                 "type": "boolean"
                               },
                               "resists": {
@@ -131118,6 +132069,9 @@
                                   },
                                   "type": {
                                     "type": "string"
+                                  },
+                                  "unarmed": {
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [
@@ -132283,6 +133237,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -132308,6 +133265,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -132391,6 +133351,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -133065,6 +134028,9 @@
                                   "one_attack": {
                                     "type": "boolean"
                                   },
+                                  "no_legendary": {
+                                    "type": "boolean"
+                                  },
                                   "spell_fails": {
                                     "type": "integer",
                                     "minimum": 1,
@@ -133090,6 +134056,9 @@
                                     "type": "boolean"
                                   },
                                   "wards": {
+                                    "type": "boolean"
+                                  },
+                                  "keeps_warding": {
                                     "type": "boolean"
                                   },
                                   "resists": {
@@ -133173,6 +134142,9 @@
                                       },
                                       "type": {
                                         "type": "string"
+                                      },
+                                      "unarmed": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -134924,6 +135896,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -134949,6 +135924,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -135032,6 +136010,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -135706,6 +136687,9 @@
                                     "one_attack": {
                                       "type": "boolean"
                                     },
+                                    "no_legendary": {
+                                      "type": "boolean"
+                                    },
                                     "spell_fails": {
                                       "type": "integer",
                                       "minimum": 1,
@@ -135731,6 +136715,9 @@
                                       "type": "boolean"
                                     },
                                     "wards": {
+                                      "type": "boolean"
+                                    },
+                                    "keeps_warding": {
                                       "type": "boolean"
                                     },
                                     "resists": {
@@ -135814,6 +136801,9 @@
                                         },
                                         "type": {
                                           "type": "string"
+                                        },
+                                        "unarmed": {
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [

@@ -95,6 +95,8 @@ export const CharacterStateSchema = z.object({
   uses_spent: z.record(z.string(), z.int().min(0)).default({}),
   /** Uses that come back only after more than one Long Rest, and how many still (a Wish; P22). */
   uses_owed: z.record(z.string(), z.int().min(1)).optional(),
+  /** What Withering takes off its Hit Point maximum until that use comes back (P35). */
+  withered: z.int().min(1).optional(),
   /** A Prayer of Healing has helped it since its last Long Rest, and can't again (P22). */
   prayed_for: z.boolean().optional(),
   /** Pact of the Blade's bonded weapon (SRD p. 74; P26): a conjured weapon id, or a carried magic item id. */
@@ -257,6 +259,7 @@ export const PlayActionSchema = z
     z.object({ type: z.literal("remove_lasting"), spell: id }),
     /** Prayer of Healing: Hit Points and a Short Rest's benefits, once until a Long Rest (P22). */
     z.object({ type: z.literal("prayed_for") }),
+    z.object({ type: z.literal("wither"), amount: n.min(1) }),
     /** Foretelling rolls are rolled anew, or one of them is used up (P37). */
     z.object({ type: z.literal("foretell") }),
     z.object({ type: z.literal("use_foretold"), d20: n.min(1).max(20) }),

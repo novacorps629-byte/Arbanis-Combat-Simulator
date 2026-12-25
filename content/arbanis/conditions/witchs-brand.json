@@ -1,0 +1,8 @@
+{
+  "id": "witchs-brand",
+  "name": "cursed with Witch's Brand",
+  "source": "arbanis",
+  "description": "A witch's curse. The first time on each turn that the creature takes damage from anyone, it takes extra Necrotic damage equal to the witch's Proficiency Bonus.",
+  "branded": true,
+  "curse": true
+}

@@ -228,6 +228,11 @@
         "maximum": 9007199254740991
       }
     },
+    "withered": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
     "prayed_for": {
       "type": "boolean"
     },

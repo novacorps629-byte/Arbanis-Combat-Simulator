@@ -207,6 +207,9 @@ const HOLDS = {
   paralyzed: 1.5, stunned: 1.2, unconscious: 1.3, petrified: 1, incapacitated: 1, restrained: 0.45,
   blinded: 0.5, frightened: 0.4, poisoned: 0.35, charmed: 0.3, prone: 0.25, grappled: 0.15, deafened: 0,
   'evil-eye': 0.35, 'heavy-limbs': 0.25, aloft: 0.6,
+  // The witch's other curses (P35). A brand hurts every turn, and a creature that attacks once loses
+  // nothing to a Hag-Ridden's curse.
+  'witchs-brand': 0.3, 'stolen-voice': 0.45, 'ill-omen': 0.2, 'hag-ridden': 0.45, wasting: 0.1, 'death-knock': 0.35,
   // Banishment and Calm Emotions take its turns, and Silence some of a caster's spells.
   gone: 1, calm: 0.8, silenced: 0.6, enclosed: 0.9,
   // In a cage of force it can still shoot and cast, and be shot at.
@@ -226,7 +229,8 @@ function conditionWorth(target, conditions, chance, others = 1) {
   for (const { condition, repeat_save: repeats, until, rounds, ends_on_damage: fragile, dazes, idles, worsens_to: worse, tally_ends: ends, most = Infinity } of conditions) {
     if (has(target, condition) || target.size > most) continue;
     // Only those who cast mind the Silence, and there is little gain in sending the last one away.
-    if (condition === 'silenced' && !target.spells) continue;
+    if (['silenced', 'stolen-voice'].includes(condition) && !target.spells) continue;
+    if (condition === 'hag-ridden' && target.power < 7) continue;
     if (['gone', 'enclosed', 'caged'].includes(condition) && !others) continue;
     // Flesh to Stone and the like: three saves of a kind, and what three failed ones bring lasts.
     const lasts = ends ? TURNS : until || (condition === 'prone' && !repeats) ? 1 : repeats ? 1 + chance + chance * chance : Math.min(TURNS, rounds ?? TURNS);
@@ -369,7 +373,11 @@ const HELD_PER_LEVEL = 3;
  */
 export function heldWorth(scene) {
   const { level = 0 } = scene.me.holding ?? {};
-  scene.held ??= Math.max(level > 5 ? HELD_PER_LEVEL * level : HELD, keptWorth(scene) + highWorth(scene));
+  // One's own form, such as a Shapechange, is worth the rest of the fight in it (P35). A Wild Shape and
+  // Animal Shapes don't end with Concentration.
+  const { shape, concentrating } = scene.me;
+  const form = shape && concentrating && !['wild-shape', 'animal-shapes'].includes(shape.source) ? worth(scene.me) : 0;
+  scene.held ??= Math.max(level > 5 ? HELD_PER_LEVEL * level : HELD, form, keptWorth(scene) + highWorth(scene));
   return scene.held;
 }
 /** What a spell of level 6 to 9 does that isn't a condition or a changed roll. Looking ahead doesn't see it. */
@@ -730,6 +738,10 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
   // Dominate Person: out of the fight, and in it on the other side.
   if (does.dominates) sum += control * chance * 1.5 * worth(target);
   // Gust of Wind: whoever has to walk back loses some of its attacks.
+  // Grasping Vine: worth something when it comes to someone who can strike it there (P35).
+  if (does.drags && target.near > 5) sum += control * chance * 0.15 * target.power;
+  // Crown of Madness: its action goes to a blow against its own side.
+  if (does.crowns && scene.standing.some((x) => x !== target && distance(scene.grid, x.space, target.space) <= 10)) sum += control * chance * 1.2 * target.power;
   if (does.pushes && target.near <= 15) sum += control * chance * (does.pushes / 50) * target.power;
   if (hinders.length) sum += control * chance * modifierWorth(target, hinders, worth(target));
   if (does.marks?.includes('advantage_against')) sum += 0.1 * chance * worth(target);

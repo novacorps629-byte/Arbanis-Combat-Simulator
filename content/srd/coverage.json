@@ -711,7 +711,7 @@
     "giant-slayer": {"mark": "works", "proof": ["test/rules/items-weapons.rules.js: Giant Slayer deals 2d6 more to a Giant, which can fall"]},
     "glamoured-studded-leather": {"mark": "works", "proof": ["test/rules/items-armor-potions.rules.js: armor and shields that add to Armor Class: Demon Armor, Dwarven Plate, Elven Chain, Glamoured Studded Leather, Shield of the Cavalier"]},
     "gloves-of-missile-snaring": {"mark": "simplified", "simple": "Nobody checks that a hand is free, and nothing is caught.", "proof": ["test/rules/items-worn.rules.js: Gloves of Missile Snaring: a Reaction takes 1d10 and Dexterity off a shot"]},
-    "gloves-of-swimming-and-climbing": {"mark": "works", "proof": ["test/rules/items-worn.rules.js: items that give other ways to move"]},
+    "gloves-of-swimming-and-climbing": {"mark": "works", "note": "The +5 to Athletics checks to climb or swim does nothing, because no fight asks for those checks.", "proof": ["test/rules/items-worn.rules.js: items that give other ways to move"]},
     "gloves-of-thievery": {"mark": "no combat use", "note": "They help with locks and pockets."},
     "goggles-of-night": {"mark": "works", "proof": ["test/rules/items-worn.rules.js: items that change senses: Goggles of Night, Robe of Eyes, Eyes of the Eagle, Lantern of Revealing"]},
     "hammer-of-thunderbolts": {"mark": "simplified", "simple": "Giant's Bane, which needs a belt or gauntlets as well, is left out.", "proof": ["test/rules/items-weapons.rules.js: Hammer of Thunderbolts: a throw for a charge can stun everyone within 30 feet of the target"]},

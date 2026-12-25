@@ -563,3 +563,19 @@ After an independent review. Pages are from the SRD 5.2.1.
 - **Prescience** is asked about before each Initiative roll (`initiative_declared`), also before the first round. All of them together count as one turn.
 
 The code is in `src/models`, `src/rules` (`combatant.ts`, `grid.ts`, `rng.ts`, `sheet.ts`, `summons.ts`), `src/services/encounter.ts` and `src/messages/en.ts`. `schemas/` and the bundled content are regenerated. The tests are in `test/rules/spell-corrections.rules.js`, outside the engine.
+
+### Spells of levels 6 to 9 (P27, 2026-12-25)
+
+The 59 spells that were still missing. What each does is data in `content/srd/patches.json`, and what no other spell does is in the new `src/services/highest-spells.ts`, which `encounter.ts` calls at fixed moments: when a spell is cast, a turn starts or ends, someone is moved or hit, an effect or an area ends. Pages are from the SRD 5.2.1.
+
+- **What a spell can say.** `unique` (a rule of its own, such as `time_stop`, `maze`, `tsunami` or `prismatic_wall`), `areas` (several areas at once: Meteor Swarm, Fire Storm), `leaves` (its caster and others leave the fight: Teleport, Plane Shift, Word of Recall, Etherealness, Gate), `power_word`, `within`, `form_rules` (`casts`, `lasting`, `without`, `most_cr`, `max_size`, `any`), `restores.pool` and `slays`. A zone can say `heals`, `shields_from`, `antimagic`, `stays`, `moves_along` and `close`, and a wall `round` and `breaks`.
+- **Actions.** `recover` (out of a Maze or an Irresistible Dance), `end_zone` (the bead of Delayed Blast Fireball), and `again` with a `condition` (Eyebite), a `form` (Shapechange, Animal Shapes), a new line (Sunbeam) or a body (Magic Jar). A cast can have `wish`, which takes a level 9 slot for another spell and skips its components.
+- **Shapes.** `shapechangeSheet` keeps the mind, the proficiencies and the Spellcasting of whoever cast Shapechange (p. 161). `polymorphSheet` is unchanged.
+- **Time Stop (p. 169)** gives its caster 1d4 + 1 turns in a row, in which nobody else's effects run on. It ends as soon as someone else is affected.
+- **Antimagic Field (p. 109)** puts aside what lasts on a creature while it is inside, and refuses spells and Magic actions in and into it.
+- **Globe of Invulnerability (p. 135)** stops spells of level 5 or lower, or higher with a higher slot, that are cast from outside.
+- **Contingency (p. 118)** waits for its caster to be at half its Hit Points. `canBeContingent` says which spells it can hold.
+- **Disintegrate (p. 124)** also ends what is in `FORCE_SPELLS`. Both names are public.
+- **A ring of a Prismatic Wall (p. 154)** isn't measured against the 90 feet of a straight one.
+
+The code is in `src/models`, `src/rules` (`casting.ts`, `shapes.ts`, `sheet.ts`), `src/services` (`encounter.ts`, `highest-spells.ts`, `options.ts`, `play.ts`), `src/index.ts` and `src/messages/en.ts`. `schemas/`, the bundled content and the saved list of public names are regenerated. The tests are in `test/rules/highest-spells.rules.js` and `test/ai/highest-spells.rules.js`, outside the engine.

@@ -222,8 +222,7 @@ export function highestSpells(tools: HighestTools) {
       // "up to three willing creatures (including yourself) for each spell slot level above 7"
       const others = targets.filter((t) => t !== c).length;
       const most = Math.max(0, 3 * ((options.slot_level ?? spell.level) - spell.level) - 1);
-      if (others > most)
-        return message("refusal.targets_most", { spell: spell.name, count: most });
+      if (others > most) return message("refusal.targets_most", { spell: spell.name, count: most });
     }
     if (m.dusts) {
       const z = e.zones.find((x) => x.id === options.dispelled);

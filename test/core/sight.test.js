@@ -165,3 +165,11 @@ test('patchy fog only blurs', () => {
   assert.deepEqual(sees(grid, 'A1', 'D1'), { sees: true, obscured: 'light' });
   assert.deepEqual(sees(grid, 'A1', 'C1'), { sees: true, obscured: 'none' });
 });
+
+test('sunlight is Bright Light, except in magical Darkness', () => {
+  const map = drawnMap('...', { light: 'dark', squares: { sunlight: ['B1'] } });
+  const lit = createGrid(map);
+  assert.deepEqual(sees(lit, 'A1', 'B1'), { sees: true, obscured: 'none' });
+  const darkened = createGrid(map, { clouds: [{ squares: ['1,0'], level: 'heavy', magical: true }] });
+  assert.equal(sees(darkened, 'A1', 'B1').sees, false);
+});

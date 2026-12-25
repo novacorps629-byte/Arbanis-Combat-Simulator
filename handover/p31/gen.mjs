@@ -279,6 +279,7 @@ const left=[]
 for(const [key,e] of Object.entries(cov)) if(e.mark==='missing'&&e.piece==='P31'){const [id,sec]=key.split(':');const k=`${id}|${sec.replace('-','_')}|${e.name}`;if(!done.has(k)&&!NONE.includes(k)&&!e.name.startsWith('Multiattack'))left.push(k)}
 console.error('LEFT',left)
 const base=fs.readFileSync('handover/p31/patches0.json','utf8').trimEnd().replace(/\]$/,'').trimEnd()
+for(const x of out) if(x.target==='monsters/medusa'&&x.path==='actions.4.save') x.path='bonus_actions.0.save'
 fs.writeFileSync(R+'/content/srd/patches.json',base+',\n'+out.map(x=>'  '+JSON.stringify(x)).join(',\n')+'\n]\n')
 console.error(out.length)
 if(process.argv[2]) for(const x of out) console.log(JSON.stringify(x))

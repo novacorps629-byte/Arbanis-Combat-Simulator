@@ -11,9 +11,13 @@ import { listing } from './names.js';
 
 /** Parts of an ability's entry that fights act on. */
 const WORKING = ['attack', 'save', 'casts', 'aura', 'save_advantage', 'attack_advantage', 'no_opportunity_attacks', 'absorbs', 'no_healing',
-  'advantage_aura', 'regeneration', 'fortitude', 'parry', 'redirect', 'uses', 'pack_tactics', 'once_per_round'];
+  'advantage_aura', 'regeneration', 'fortitude', 'parry', 'redirect', 'uses', 'pack_tactics', 'once_per_round',
+  // Moving, light, water and touch.
+  'light_weakness', 'running_water', 'stake', 'shares_space', 'flows', 'incorporeal', 'burrows_rock', 'web_walker', 'ice_walk', 'clings', 'light_drag', 'leap',
+  'entering', 'harmed_by_water', 'corrodes', 'barbed', 'berserk', 'averse_to', 'slowed_by', 'rough_ground', 'blurred', 'always_has', 'reactive', 'magic_proof', 'bound',
+  'adhesive', 'origin'];
 /** Text that changes nothing in a fight on these maps, or that is handled without data. */
-const NOTHING_LOST = /^(?:Amphibious|Limited Amphibiousness|Hold Breath|Water Breathing|Illumination|Mimicry|Legendary Resistance|Evasion|Beast of Burden|Compression|Treasure Sense|Sense Magic|Iron Scent|Ethereal Sight|Telepathic Bond|Probing Telepathy|Shark Telepathy|Shielded Mind|Divine Awareness|Speak with Beasts and Plants|Siege Monster|Soul Bag|Spirit Jar|Wishes|Troll Spawn|Training|Draconic Origin|Vampiric Connection|Forbiddance|Tunneler|Web Walker|Spider Climb|Ice Walk|Standing Leap|Running Leap|Jumper|Heart Sight|Inscrutable|.* Restoration)(?: \(.*)?$/;
+const NOTHING_LOST = /^(?:Amphibious|Limited Amphibiousness|Hold Breath|Water Breathing|Illumination|Mimicry|Legendary Resistance|Evasion|Beast of Burden|Compression|Treasure Sense|Sense Magic|Iron Scent|Ethereal Sight|Telepathic Bond|Probing Telepathy|Shark Telepathy|Shielded Mind|Divine Awareness|Speak with Beasts and Plants|Siege Monster|Soul Bag|Spirit Jar|Wishes|Troll Spawn|Training|Vampiric Connection|Forbiddance|Heart Sight|Inscrutable|.* Restoration)(?: \(.*)?$/;
 /** "The goblin takes the Disengage or Hide action.", which movement.js reads. */
 const QUICK_ACTION = /^The [\w -]+ takes the [\w, ]+ action\.$/;
 /** What an attack's text says after its damage. The goblins' extra damage is in the data. */
@@ -41,11 +45,12 @@ export function unfinishedIn(setup, content) {
       same.set(kind, use);
     }
     const monster = content.catalog.monsters[use];
+    const carry = [...new Set(setup.sides.flatMap(({ members }) => members).filter((m) => m.use === use).flatMap((m) => Object.keys(m.carry ?? {})).map((written) => written.split(':')[0]))];
     if (build) {
-      const carry = setup.sides.flatMap(({ members }) => members).filter((m) => m.use === use).flatMap((m) => Object.keys(m.carry ?? {}));
       ofCharacter(build, setup.characters?.[use] ? calledIn(setup, use, content) : build.name, carry, content, found);
     } else if (monster) {
       ofCreature(monster, content, found);
+      ofItems(carry, `the ${monster.name}`, content, found);
     }
   }
   return found;
@@ -64,11 +69,7 @@ function ofCharacter(build, who, carry, { catalog, coverage }, found) {
   const level = build.levels.length + 1;
   const chosen = new Set(Object.values(build.choices).flat());
   const holds = [...carry, ...engine.createState(build, catalog).inventory.map(({ item }) => item)];
-  const judge = (entry, what, name) => {
-    if (!entry) found.unlisted.push({ who, what: name });
-    else if (entry.mark === 'missing') found.missing.push({ who, what, ...(entry.note ? { note: entry.note } : {}) });
-    else if (entry.mark === 'simplified') found.simplified.push({ who, what, ...(entry.simple ? { note: entry.simple } : {}) });
-  };
+  const judge = judgeFor(who, found);
   const own = [build.class_id, ...Object.keys(catalog.subclasses).filter((id) => chosen.has(id))];
   for (const id of own) {
     const features = Object.entries(coverage.features).filter(([key]) => key.startsWith(`${id}:`));
@@ -83,7 +84,23 @@ function ofCharacter(build, who, carry, { catalog, coverage }, found) {
   for (const { id } of sheet.spells) judge(coverage.spells[id], `the spell ${catalog.spells[id].name}`, `the spell ${catalog.spells[id].name}`);
   const species = catalog.species[build.species_id];
   if (species && species.id !== 'human') found.unlisted.push({ who, what: `the ${species.name}'s traits` });
-  for (const item of carry) if (catalog.magic_items[item] && catalog.magic_items[item].category !== 'potion') found.unlisted.push({ who, what: catalog.magic_items[item].name });
+  ofItems(carry, who, { catalog, coverage }, found);
+}
+
+/** Puts something in the right list by its mark. What the list doesn't have is `unlisted`. */
+const judgeFor = (who, found) => (entry, what, name = what) => {
+  if (!entry) found.unlisted.push({ who, what: name });
+  else if (entry.mark === 'missing') found.missing.push({ who, what, ...(entry.note ? { note: entry.note } : {}) });
+  else if (entry.mark === 'simplified') found.simplified.push({ who, what, ...(entry.simple ? { note: entry.simple } : {}) });
+};
+
+/** The magic items in someone's `carry`. A witch's brews aren't in the SRD, and work. */
+function ofItems(carry, who, { catalog, coverage }, found) {
+  for (const id of carry) {
+    const item = catalog.magic_items[id];
+    if (!item || (!coverage.items[id] && item.category === 'potion')) continue;
+    judgeFor(who, found)(coverage.items[id], item.name);
+  }
 }
 
 /** Some features are only unfinished for those who made a certain choice. Their notes on the list say which. */

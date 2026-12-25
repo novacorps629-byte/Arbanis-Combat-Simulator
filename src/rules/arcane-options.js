@@ -11,6 +11,7 @@ import { around, context, isDead, isDown, memberOf, viewOf } from './fight.js';
 import { castWays, isHelpful } from './more-options.js';
 import { spaceOf } from './movement.js';
 import { canReact, isHiddenFrom } from './senses.js';
+import { offerHigher } from './higher-options.js';
 
 const averageOf = (dice) => {
   const { groups, modifier } = parseDice(dice);
@@ -165,7 +166,8 @@ export function offerArcane(state, me, { action, targets }, offer) {
   else if (m.reforms) {
     for (const word of Object.keys(m.forms)) offer(undefined, { targets: [me.id], word }, { way: word });
   }
-  else if (m.damage_types?.length && (m.wielded || targets?.kind === 'creature')) {
+  // A type that one is protected from is chosen in holy.js.
+  else if (m.damage_types?.length && !m.modifiers?.some((x) => x.chosen_type) && (m.wielded || targets?.kind === 'creature')) {
     // Dragon's Breath is listed by the Cone it gives, and not by whom it is for.
     const ids = m.wielded ? state.encounter.combatants.filter((x) => x.position && !isDown(state, x) && feetTo(state, me.id, x.id) <= 5).map(({ id }) => id) : targets.ids;
     for (const id of ids) {
@@ -176,7 +178,7 @@ export function offerArcane(state, me, { action, targets }, offer) {
       const type = typeFor(state, me, m.damage_types, enemy);
       offer(id, { targets: [id], damage_type: type }, { way: type, choose: { damage_type: [...m.damage_types] } });
     }
-  } else return false;
+  } else return offerHigher(state, me, { action, targets, spell, slot }, offer);
   return true;
 }
 
@@ -204,10 +206,11 @@ export function wieldEffect(state, me, { spell: id }) {
   const casting = viewOf(state, me.id).spellcasting[0];
   const dice = m.damage.reduce((sum, part) => sum + averageOf(part.dice), 0)
     + (wields.slot_level - level) * (m.upcast?.damage ?? []).reduce((sum, part) => sum + averageOf(part.dice), 0);
-  const damage = { dice, flat: m.damage.some((part) => part.add_modifier) ? casting?.modifier ?? 0 : 0, types: [wields.damage_type ?? m.damage[0].type] };
+  const tier = m.cantrip_scaling ? 1 + [5, 11, 17].filter((at) => viewOf(state, me.id).level >= at).length : 1;
+  const damage = { dice: dice * tier, flat: m.damage.some((part) => part.add_modifier) ? casting?.modifier ?? 0 : 0, types: [wields.damage_type ?? m.damage[0].type] };
   return m.area
     ? { roll: 'save', ability: m.save.ability, dc: wields.dc, half: m.save.on_success === 'half', damage, area: m.area, range: m.area.size }
-    : { roll: 'attack', bonus: casting?.attack_bonus ?? 0, critical: 20, melee: true, reach: 5, range: 5, damage };
+    : { roll: 'attack', bonus: casting?.attack_bonus ?? 0, critical: 20, damage, ...(m.hurls ? { melee: false, range: m.hurls } : { melee: true, reach: 5, range: 5 }) };
 }
 
 /** Options for what spells have given, for another form, and for illusions to examine. */

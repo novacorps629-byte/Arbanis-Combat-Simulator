@@ -273,7 +273,7 @@ test("Land's Aid reaches 60 feet, and can't heal someone outside the Sphere", ()
 test('Moonbeam can be moved 60 feet with an action, and whoever it reaches saves', () => {
   const state = scene([`${DRUID} C3`], ['bandit H3', 'tough O3'], DRUID);
   const cast = take(state, 'spell:moonbeam', { area: { point: { x: 7.5, y: 2.5 } } }).state;
-  const next = ready(cast, DRUID);
+  const next = ready(take(cast, 'end-turn').state, DRUID); // on a later turn
   const { state: after, events } = take(next, 'spell:move_zone:zone-1:tough');
   assert.deepEqual(only(events, 'save').map(({ who, ability }) => [who, ability]), [['tough', 'con']]);
   assert.equal(after.encounter.combatants.find(({ id }) => id === DRUID).used.action, true);

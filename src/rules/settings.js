@@ -25,14 +25,15 @@ const SETTINGS = {
   // D58: the first weapon a character uses in a fight was in its hands already, or its hands are
   // 'empty' and it has to draw one.
   'hands.start': { value: 'first_weapon', isRight: (value) => ['first_weapon', 'empty'].includes(value) },
-  // Q42: Frightened counts while the source of fear is 'seen', or in a 'line' that nothing blocks.
-  'frightened.sight': { value: 'seen', isRight: (value) => ['seen', 'line'].includes(value) },
-  // Q41: whether Blinded still changes the attack rolls of and against someone with Blindsight.
+  // D93: Frightened counts while nothing on the map blocks the 'line' to the source of fear, also when
+  // it is Invisible, or only while the source is 'seen'.
+  'frightened.sight': { value: 'line', isRight: (value) => ['seen', 'line'].includes(value) },
+  // D92: whether Blinded still changes the attack rolls of and against someone with Blindsight.
   'blindsight.blinded': { value: 'counts', isRight: (value) => ['counts', 'ignores_blinded'].includes(value) },
   // D68: whether the extra movement of a Dash with a Fly, Climb or Swim Speed is for 'any' movement,
   // or for its 'own' speed only.
   'dash.special': { value: 'any', isRight: (value) => ['any', 'own'].includes(value) },
-  // Q44: whether someone with a weapon that reaches 10 feet can make an Opportunity Attack only when
+  // D94: whether someone with a weapon that reaches 10 feet can make an Opportunity Attack only when
   // a creature leaves its 'longest' reach, or also when it leaves the 5 feet of 'each' shorter one.
   'opportunity.reach': { value: 'longest', isRight: (value) => ['longest', 'each'].includes(value) },
   // D22: a witch's familiar acts right after her, or on its own Initiative.
@@ -41,11 +42,24 @@ const SETTINGS = {
   'counterspell.knows': { value: 'unknown', isRight: (value) => ['unknown', 'known'].includes(value) },
   // Q47: whether Dispel Magic ends a spell on its target alone, or on everyone it is on.
   'dispel.ends': { value: 'target', isRight: (value) => ['target', 'everywhere'].includes(value) },
+  // D134: whom a Shield Guardian is bound to: the first ally on its side wears the amulet, or nobody.
+  'guardian.amulet': { value: 'first_ally', isRight: (value) => ['first_ally', 'nobody'].includes(value) },
+  // D135: whether a Mimic starts as the 'object' it looks like, so that whoever touches it sticks.
+  'mimic.form': { value: 'object', isRight: (value) => ['object', 'own_form'].includes(value) },
+  // D136: whether a 'melee_hit' with a Piercing weapon goes through an Incapacitated vampire's heart.
+  'vampire.stake': { value: 'melee_hit', isRight: (value) => ['melee_hit', 'never'].includes(value) },
+  // D100: a Swarm of Insects climbs or flies, "GM's choice" (page 361).
+  'insects.speed': { value: 'climb', isRight: (value) => ['climb', 'fly'].includes(value) },
+  // The Half-Dragon's Draconic Origin, "GM's choice" (page 297): what its data says, or another type.
+  'halfDragon.origin': { value: 'as_written', isRight: (value) => ['as_written', 'acid', 'cold', 'fire', 'lightning', 'poison'].includes(value) },
   // D90: whether whoever casts an image, such as Silent Image, sees through it from the start.
   'images.caster': { value: 'knows', isRight: (value) => ['knows', 'fooled'].includes(value) },
   // D91: a Gust of Wind that is turned makes those it now blows on save at the end of their turn, or
   // 'at_once' as well.
   'wind.turned': { value: 'end_of_turn', isRight: (value) => ['end_of_turn', 'at_once'].includes(value) },
+  // D132: whether a side has 'lost' once everyone of it who still stands is dominated by the other, or
+  // the fight goes on until the spell ends.
+  'dominated.alone': { value: 'lost', isRight: (value) => ['lost', 'fights_on'].includes(value) },
   // D38: whether the tactics can tell roughly how dangerous an enemy is by looking at it.
   'tactics.looks': { value: 'rough', isRight: (value) => ['rough', 'nothing'].includes(value) },
   // D9: a run of at most this many fights looks ahead, and a larger one uses the fast tactics.

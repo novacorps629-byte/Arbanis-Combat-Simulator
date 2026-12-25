@@ -6,6 +6,8 @@
 //   content/arbanis/   Allen's material
 //     pack.json                   the pack's id, version and source
 //     patches.json                small changes to entries that are loaded earlier
+//     magic-items.json            what magic items do beyond the engine's data, by item, each with
+//                                 its page in the SRD
 //     monsters/<id>.json          one folder per kind of entry: monsters, spells, feats...
 //     characters/<id>.json        character builds
 //   content/maps/      maps, with their pictures beside them
@@ -15,8 +17,10 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CONDITIONS, DEEDS, TARGETS } from '../ai/profile.js';
+import { itemOf } from '../rules/gear.js';
 import { checkCreature } from './creatures.js';
 import { checkDay, checkMap, checkProfile, checkSetup, ID, show } from './formats.js';
+import { isForBefore } from '../rules/holy.js';
 
 const HOME = fileURLToPath(new URL('../../', import.meta.url));
 const PACKS = ['srd', 'arbanis'];
@@ -132,7 +136,18 @@ export async function loadContent(root = HOME) {
         data.forEach((patch, i) => {
           for (const message of plainIssues(engine.PatchSchema, patch)) report(file, `Change ${i + 1}: ${message}`);
         });
-        pack.patches = data;
+        pack.changes = data;
+      } else if (entry.name === 'magic-items.json') {
+        const data = read(file);
+        if (data === undefined) continue;
+        if (data === null || typeof data !== 'object' || Array.isArray(data)) {
+          report(file, `This should be a group of items in { }, but it is ${show(data)}.`);
+          continue;
+        }
+        for (const [id, { page }] of Object.entries(data)) {
+          if (!Number.isInteger(page)) report(file, `${id}: "page" is missing. It is where the SRD describes the item.`);
+        }
+        pack.itemChanges = Object.entries(data).flatMap(([id, item]) => itemPatches(id, item));
       } else if (file === COVERAGE_FILE) {
         // Not rules, but the list of what works. "sim coverage" checks it.
         coverage = { ...coverage, ...read(file) };
@@ -143,6 +158,7 @@ export async function loadContent(root = HOME) {
       }
     }
     if (Object.keys(pack).length === 1) continue;
+    if (pack.changes || pack.itemChanges) pack.patches = [...(pack.changes ?? []), ...(pack.itemChanges ?? [])];
     if (!pack.manifest) report(`${folder}/pack.json`, 'This file is missing. It gives the pack its id, version and source.');
     packs.push(pack);
   }
@@ -181,7 +197,7 @@ export async function loadContent(root = HOME) {
   const profiles = readFolder('profiles', (data) => [...tooEarly(data, catalog), ...checkProfile(data, {
     isTarget: (word) => word in TARGETS || Boolean(engine.lookup(catalog.monsters, word)) || characterFiles.has(word),
     isCondition: (word) => word in CONDITIONS,
-    isDeed: (word) => word in DEEDS || Boolean(engine.lookup(catalog.spells, word)) || deeds.has(word),
+    isDeed: (word) => word in DEEDS || Boolean(engine.lookup(catalog.spells, word) ?? engine.lookup(catalog.magic_items, word)) || deeds.has(word),
   })]);
 
   // A file with a mistake in it is still there, so naming it isn't a second mistake.
@@ -205,7 +221,7 @@ export async function loadContent(root = HOME) {
     if (data?.type === 'day') return []; // Checked below, once every fight is known.
     // The map's own mistakes come first: nothing on it can be checked until they are fixed.
     if (brokenMaps.includes(data?.map)) return [`Its map, "${data.map}", has mistakes that need fixing first.`];
-    return checkSetup(data, { maps: goodOnes(maps), profiles, sizes, items, readBuild: engine.parseBuild });
+    return checkSetup(data, { maps: goodOnes(maps), profiles, sizes, items, ...carriable(catalog), readBuild: engine.parseBuild });
   });
   const [setups, days] = [false, true].map((isDay) => new Map([...saved].filter(([, { data }]) => (data?.type === 'day') === isDay)));
   for (const found of days.values()) {
@@ -237,12 +253,24 @@ export async function loadContent(root = HOME) {
   };
 }
 
-/** Rules for before a fight that aren't about a spell that lasts for hours. */
+/** What checkSetup needs to know about what someone carries. */
+export const carriable = (catalog) => ({ readItem: (written) => itemOf(written, catalog), magic: catalog.magic_items, creatures: catalog.monsters });
+
+/** One item of magic-items.json as changes to the engine's item. What it grants is set key by key. */
+function itemPatches(id, { page, grants = {}, ...item }) {
+  const set = (path, value) => ({ target: `magic_items/${id}`, op: 'set', path, value });
+  return [
+    ...Object.entries(grants).map(([key, value]) => set(`grants.${key}`, value)),
+    ...Object.entries(item).map(([key, value]) => set(key, value)),
+  ];
+}
+
+/** Rules for before a fight that aren't about a spell that is still there when it starts. */
 function tooEarly({ rules } = {}, { spells }) {
   if (!Array.isArray(rules)) return [];
   return rules
-    .filter((rule) => rule?.if === 'before-fight' && !spells[rule.do]?.mechanics?.lasts)
-    .map((rule) => `"${rule.do}" can't be done before a fight. Only spells that last for hours can, such as "mage-armor".`);
+    .filter((rule) => rule?.if === 'before-fight' && !isForBefore(spells[rule.do]))
+    .map((rule) => `"${rule.do}" can't be done before a fight. Only spells that last for hours or that bring a creature can, such as "mage-armor" or "find-steed".`);
 }
 
 /** The ids of everything characters can do with their class, species or feats. */
@@ -334,11 +362,14 @@ function explainLink(line, packs, entryFiles) {
   const [, where, what] = /^(\S+(?: \([^)]*\))*):\s+([\s\S]*)$/.exec(line) ?? [null, '', line];
   const patched = packs.find(({ manifest }) => where.startsWith(`${manifest?.id}/patches`));
   const words = where.split(/[^a-z0-9-]+/);
+  const index = Number(/\[(\d+)\]/.exec(where)?.[1]);
+  const inItems = patched && index >= (patched.changes?.length ?? 0);
   const file = patched
-    ? `content/${patched.name}/patches.json`
+    ? `content/${patched.name}/${inItems ? 'magic-items' : 'patches'}.json`
     : [...entryFiles].find(([key]) => words.includes(key.split('/')[1]))?.[1];
 
-  const place = patched ? `Change ${Number(/\[(\d+)\]/.exec(where)?.[1]) + 1}: ` : '';
+  let place = patched ? `Change ${index + 1}: ` : '';
+  if (inItems) place = `${patched.patches[index].target.split('/')[1]}: `;
   const missing = /^unknown (.+) '(.+)'$/.exec(what);
   const nothingToPatch = /^no (\S+) '(.+)' loaded before this pack$/.exec(what);
   let message = what.replace(/✖ /g, '').replace(/\s*→ at (\S+)/g, ' ("$1")').replace(/\s*\n\s*/g, ' ').trim();

@@ -42,6 +42,7 @@ import {
 } from "../models/content";
 import type { Message } from "../models/messages";
 import { finalScores } from "./ability-scores";
+import { abilityModifier } from "./dice";
 import { message } from "./messages";
 import { isWeaponProficient } from "./weapons";
 
@@ -163,7 +164,7 @@ export function mergeGrants(a: Grants, b: Grants): Grants {
   const out = { ...a } as Record<string, unknown>;
   for (const [key, value] of Object.entries(b)) {
     const current = out[key];
-    if (Array.isArray(value)) out[key] = [...(current as unknown[]), ...value];
+    if (Array.isArray(value)) out[key] = [...((current as unknown[]) ?? []), ...value];
     else if (typeof value === "number") out[key] = ((current as number) ?? 0) + value;
     else if (value !== null) out[key] = value;
   }
@@ -181,6 +182,12 @@ export class Resolution {
     /** Replays the picks and replacements of each swap family. */
     private readonly ledger: SwapLedger = new SwapLedger([]),
   ) {}
+
+  /** The same without some of its sources (what a species gives, in Wild Shape; our addition). */
+  without(gone: (src: ActiveSource) => boolean): Resolution {
+    const sources = this.sources.filter((src) => !gone(src));
+    return new Resolution(this.build, this.catalog, sources, this.choices, this.levels, this.ledger);
+  }
 
   // --- effective picks (after replacements) -----------------------------------------------
 
@@ -232,7 +239,9 @@ export class Resolution {
   countOf(choice: ActiveChoice): number {
     const byLevel = choice.definition.scaling?.count;
     if (!byLevel) return choice.definition.count;
-    return byLevel[this.currentClassLevel(choice) - 1] ?? choice.definition.count;
+    const count = byLevel[this.currentClassLevel(choice) - 1] ?? choice.definition.count;
+    const ability = choice.definition.scaling?.count_ability;
+    return ability ? Math.max(1, count + abilityModifier(this.abilityScores()[ability])) : count;
   }
 
   /** The highest spell level a spell choice allows right now. */

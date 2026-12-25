@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  createGrid, distance, drop, gridSettings, parseSquare, pushBlocked, spaceForSize, squareName, standBlocked, stepBlocked, stepCost,
+  createGrid, distance, drop, gridSettings, groundIn, parseSquare, pushBlocked, spaceForSize, squareName, standBlocked, stepBlocked, stepCost,
 } from '../../src/core/grid.js';
 import { at, drawnMap, forestRoad } from './drawn-map.js';
 
@@ -182,4 +182,43 @@ test('D34: walls still stop flyers, and a room with a window is not furniture', 
   assert.equal(stepBlocked(grid, up('B2', 10), up('B2', 5)), null);
   assert.equal(grid.furniture.size, 0);
   assert.deepEqual([...createGrid(forestRoad()).furniture], ['5,3', '6,3']);
+});
+
+test('plants grow where the map says so, and wherever there is a tree', () => {
+  const some = createGrid(drawnMap('...', { squares: { trees: ['A1'], plants: ['B1'] } }));
+  assert.deepEqual([[...some.trees], [...some.plants].sort()], [['0,0'], ['0,0', '1,0']]);
+  assert.equal(createGrid(drawnMap('...\n...', { squares: { plants: 'all' } })).plants.size, 6);
+  assert.equal(createGrid(drawnMap('...')).plants.size, 0);
+  assert.equal(cost(some, 'B1', 'A1'), 5, 'the marks change nothing by themselves');
+});
+
+test('groundIn reports sunlight, water, running water, walls and inside, and respects depth and magical Darkness', () => {
+  const map = drawnMap('....\n.#..', {
+    squares: { sunlight: ['A1', 'C1'], water: ['C1', 'D1'], running: ['D1'] },
+  });
+  const grid = createGrid(map, { clouds: [{ squares: ['0,0'], level: 'heavy', magical: true }] });
+  assert.deepEqual(groundIn(grid, at('A1').position), { sunlit: false, water: false, running: false, inside: false, wall: false }, 'magical Darkness cancels sunlight');
+  assert.deepEqual(groundIn(grid, at('B1').position), { sunlit: false, water: false, running: false, inside: false, wall: true }, 'B1 is orthogonally adjacent to the solid pillar at B2');
+  assert.deepEqual(groundIn(grid, at('C1').position), { sunlit: true, water: true, running: false, inside: false, wall: false });
+  assert.deepEqual(groundIn(grid, at('D1').position), { sunlit: false, water: true, running: true, inside: false, wall: false });
+  assert.deepEqual(groundIn(grid, at('B2').position), { sunlit: false, water: false, running: false, inside: true, wall: false });
+  assert.deepEqual(groundIn(grid, { ...at('C1').position, altitude: -5 }), { sunlit: false, water: false, running: false, inside: false, wall: false }, 'underground is neither sunlit nor in water');
+  const sunny = createGrid(drawnMap('..', { sunlight: true }));
+  assert.equal(groundIn(sunny, at('A1').position).sunlit, true);
+});
+
+test('ice, rock, burrowing and burrow.under work in stepCost and stepBlocked', () => {
+  const icy = createGrid(drawnMap('...', { squares: { ice: ['B1'] } }));
+  assert.equal(cost(icy, 'A1', 'B1'), 10);
+  assert.equal(cost(icy, 'A1', 'B1', 1, { on_ice: true }), 5);
+
+  const rocky = createGrid(drawnMap('...', { floor: 'rock' }));
+  const under = (name) => ({ ...at(name).position, altitude: -5 });
+  assert.equal(stepCost(rocky, at('A1').position, under('A1'), 1, { burrows: 'half' }), 10);
+  assert.equal(stepCost(rocky, under('A1'), under('B1'), 1, { burrows: 'half' }), 10);
+  assert.equal(stepCost(rocky, under('A1'), under('B1'), 1, { burrows: 'full' }), 5);
+
+  const wallMap = drawnMap('...', { walls: [{ from: [1, 0], to: [1, 1], blocks: ['move', 'sight'] }] });
+  assert.equal(stepBlocked(createGrid(wallMap), under('A1'), under('B1'), 1, { burrows: 'full' }), null);
+  assert.ok(stepBlocked(createGrid(wallMap, { settings: { 'burrow.under': 'nothing' } }), under('A1'), under('B1'), 1, { burrows: 'full' }));
 });

@@ -338,7 +338,7 @@ export function monsterEffects(tools: MonsterTools) {
     );
     if (x.only_one) {
       for (const y of heldBy(e, c.id, label).filter((z) => z.target !== t.id))
-        tools.endEffect(y, message("why.let_go"));
+        tools.endEffect(y, message("why.released"));
     }
     if (first === "grappled" && old.length) return true;
     if (x.holds && !old.length) {
@@ -377,7 +377,7 @@ export function monsterEffects(tools: MonsterTools) {
       ends_on: x.ends_on,
       escape_dc: x.escape_dc ?? null,
       ...(x.escape_dc ? { range: Math.max(5, cause.reach ?? 5) } : {}),
-      ...(x.slippery ? { slippery: true } : {}),
+      ...(x.slippery ? { escape_hard: true } : {}),
       ...((x.repeats === "turn" || x.repeats === "turn_and_damage" || x.second) && save
         ? {
             repeat_save: {
@@ -550,7 +550,7 @@ export function monsterEffects(tools: MonsterTools) {
         for (const y of e.effects.filter(
           (z) => z.target === t.id && z.source === c.id && z.condition === "grappled",
         ))
-          tools.endEffect(y, message("why.let_go"));
+          tools.endEffect(y, message("why.released"));
       }
       if (x.weakens) {
         const amount = roll(x.weakens.dice, rng).total;
@@ -785,7 +785,7 @@ export function lineAdvantage(
 export function lineBusy(e: Encounter, line: AttackLine, c: C, t: C): boolean {
   const mine = e.effects.filter((x) => x.source === c.id && !x.tied_to);
   // "While attached to a target, the darkmantle can attack only the target".
-  if (line.on_hit?.some((x) => x.clings) && attachedTo(e, c.id) && attachedTo(e, c.id) !== t.id)
+  if (line.brings?.some((x) => x.clings) && attachedTo(e, c.id) && attachedTo(e, c.id) !== t.id)
     return true;
   if (line.spares_held && mine.some((x) => x.condition === "grappled" && x.target === t.id))
     return true;

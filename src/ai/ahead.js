@@ -12,14 +12,14 @@
 // the dice of the fight, and the same situation always gives the same answer.
 
 import { createRng, nextUint32 } from '../core/rng.js';
-import { countsAgainst, TURNS, wanted } from './score.js';
+import { countsAgainst, STRANGERS, TURNS, wanted } from './score.js';
 
 /** How often each turn is played forward: every face of a d20 comes up twice for its first roll. */
 export const TRIES = 40;
 /** How many times everyone gets a turn after the one that is being chosen. */
 const ROUNDS = 2;
 
-const HELPLESS = ['paralyzed', 'stunned', 'unconscious', 'petrified', 'incapacitated', 'tamed'];
+const HELPLESS = ['paralyzed', 'stunned', 'unconscious', 'petrified', 'incapacitated', 'gone', 'calm', 'tamed'];
 const OPEN = ['blinded', 'paralyzed', 'petrified', 'restrained', 'stunned', 'unconscious'];
 const HINDERED = ['blinded', 'frightened', 'poisoned', 'prone', 'restrained'];
 const STUCK = ['aloft', 'grappled', 'restrained', 'paralyzed', 'stunned', 'unconscious', 'petrified', 'knotted'];
@@ -38,7 +38,7 @@ function habitsOf(scene, x) {
   for (const s of x.strikes) {
     const worth = (8 + s.bonus) * s.damage;
     if (!s.melee) shot = Math.max(shot, worth);
-    if (worth > best.worth) best = { attacks: x.attacksPerAction, bonus: s.bonus, damage: s.damage, reach: s.melee ? Math.max(5, s.reach) : 5, range: s.melee ? 0 : s.range, afar: 1, worth };
+    if (worth > best.worth) best = { attacks: x.attacksPerAction, bonus: s.bonus, damage: s.damage, reach: s.melee ? Math.max(5, s.reach) : 5, range: s.melee ? 0 : s.range, afar: 1, worth, melee: s.melee };
   }
   if (!best.range && shot) Object.assign(best, { range: 60, afar: shot / best.worth });
   if (x === scene.me) {
@@ -55,6 +55,9 @@ function habitsOf(scene, x) {
   return best;
 }
 
+/** What a curse is taken to do, whoever laid it: Disadvantage on attack rolls. */
+const CURSED = { curse: true, by: null, rolls: ['attack'], ac: 0, against: false, once: false, shift: 0, quick: 0, mode: -1, turns: 9, halves: false, more: 0, renews: 0, dodges: 0 };
+
 /** Everyone as a small set of numbers, and what each of them is worth to the one who chooses. */
 export function boardOf(scene) {
   const { me, profile, view } = scene;
@@ -62,6 +65,8 @@ export function boardOf(scene) {
   const here = [...scene.friends, ...scene.foes, ...scene.fallen].filter((x) => x.space && (!x.dead || scene.fallen.includes(x)));
   const liked = new Map(scene.standing.map((x) => [x.id, wanted(scene, x)]));
   const usual = [...liked.values()].reduce((sum, w) => sum + w, 0) / Math.max(1, liked.size);
+  // What the side's own Concentration keeps up goes when that ends.
+  const keeps = scene.friends.flatMap((x) => (x.keeps ?? []).map((k) => [x.id, k]));
   const pieces = here.map((x) => ({
     id: x.id,
     friend: x.friend,
@@ -72,18 +77,39 @@ export function boardOf(scene) {
     left: x.down ? 0 : x.left,
     max: x.max,
     ac: x.ac,
+    under: x.under ?? [],
     save: x.own ? 2 : x.save,
     speed: x.own ? x.speed : 30,
     power: Math.max(x.power, x.friend ? 4 : 1),
     ...habitsOf(scene, x),
     dodging: x.dodging,
-    holds: x.conditions.map((condition) => ({ condition, dc: 13, repeats: true, by: null, turns: 9 })),
-    mods: [],
+    holds: [
+      ...x.conditions.map((condition) => {
+        const [by, kept] = keeps.find(([, k]) => k.on === x.id && k.condition === condition) ?? [];
+        return { condition, dc: kept?.dc ?? 13, repeats: !kept || kept.dc !== null, by: by ?? null, turns: 9 };
+      }),
+      // Charmed out of the fight, until someone hurts it.
+      ...(x.tamed ? [{ condition: 'tamed', dc: 13, repeats: false, fragile: true, by: null, turns: 9 }] : []),
+    ],
+    mods: x.friend && x.curses ? [CURSED] : [],
+    concentrates: Boolean(x.friend && x.concentrating),
+    struck: 0,
     told: 0,
     lost: 0,
     marked: me.quarry.some(({ on }) => on === x.id) ? me.quarry[0].damage : 0,
     cares: !x.friend ? 0.5 + 0.5 * Math.min(4, (liked.get(x.id) ?? 0) / usual) : x === me ? priorities.survive / 3 : ((priorities.heal + priorities.protect) / 6) * (0.5 + teamwork),
   }));
+  for (const [by, { on, modifier }] of keeps) {
+    const p = modifier && pieces.find(({ id }) => id === on);
+    if (!p) continue;
+    const mod = modOf(modifier, by);
+    p.mods.push(mod);
+    if (modifier.flees || modifier.enclosed) p.holds.push(heldBy(modifier, by));
+    const tame = p.holds.find(({ condition }) => condition === 'tamed');
+    if (modifier.charmed && modifier.charmed !== 'charmer' && tame) tame.by = by;
+    // A friend's AC has it in already.
+    if (p.friend) p.ac -= mod.ac;
+  }
   // Everybody after the one whose turn it is, round and round.
   const { order } = view;
   const now = Math.max(0, order.indexOf(view.turn));
@@ -93,7 +119,7 @@ export function boardOf(scene) {
 }
 
 const copyOf = (board) => {
-  const pieces = board.pieces.map((p) => ({ ...p, holds: p.holds.length ? p.holds.map((h) => ({ ...h })) : [], mods: [] }));
+  const pieces = board.pieces.map((p) => ({ ...p, holds: p.holds.length ? p.holds.map((h) => ({ ...h })) : [], mods: p.mods.length ? p.mods.map((m) => ({ ...m })) : [] }));
   return { ...board, pieces };
 };
 
@@ -138,8 +164,14 @@ function letGo(board, by) {
 }
 
 function hurt(board, dice, p, amount) {
-  if (p.left <= 0 || amount <= 0) return;
-  p.left -= amount;
+  if (amount <= 0) return;
+  if (p.left <= 0) {
+    // Any damage is a failed Death Saving Throw (page 18).
+    if (p.friend) p.struck++;
+    return;
+  }
+  // Resistance to all damage, or to the kind that this enemy side does.
+  p.left -= p.mods.length && p.mods.some(({ halves }) => halves) ? amount / 2 : amount;
   if (p.holds.length) p.holds = p.holds.filter((h) => !h.fragile && !(h.onDamage && dice.d20() + p.save >= h.dc));
   if (p.left <= 0) {
     p.left = 0;
@@ -196,6 +228,8 @@ function strike(board, dice, p, target, { bonus, damage, dice: rolled = damage *
     return false;
   }
   damage += p.mods.reduce((sum, m) => sum + m.adds, 0);
+  // Fire Shield.
+  if (melee) hurt(board, dice, p, target.mods.reduce((sum, m) => sum + (m.burns ?? 0), 0));
   const crit = face >= critical || (melee && isHeld(target, ['paralyzed', 'unconscious']));
   hurt(board, dice, target, dice.about(damage + (crit ? rolled : 0)) + (p.id === board.pieces[board.me].id ? target.marked : 0));
   return true;
@@ -220,27 +254,66 @@ function lay(board, me, p, does, only) {
   const by = does.concentration ? me.id : null;
   for (const c of does.conditions ?? []) {
     if (only && !only.includes(c.condition)) continue;
-    if (p.holds.some(({ condition }) => condition === c.condition)) continue;
+    const condition = c.idles ? 'incapacitated' : c.condition;
+    if (p.holds.some((h) => h.condition === condition)) continue;
     p.holds.push({
-      condition: c.condition, dc: does.dc, by, repeats: Boolean(c.repeat_save), fragile: Boolean(c.ends_on_damage), onDamage: Boolean(c.repeat_on_damage),
+      condition: condition === 'enclosed' ? 'gone' : condition, dc: does.dc, by, repeats: Boolean(c.repeat_save), fragile: Boolean(c.ends_on_damage), dazes: Boolean(c.dazes), onDamage: Boolean(c.repeat_on_damage),
       turns: c.until ? 1 : c.rounds ?? 9, first: Boolean(c.curse), worsens: c.worsens_to ?? null,
     });
   }
+  // The same spell twice doesn't add up (page 106).
+  if (does.lays && p.under.includes(does.lays)) return;
   for (const m of does.modifiers ?? []) {
     if (m.on === 'saved') continue;
     // Someone charmed leaves the fight alone until it is hurt.
-    if (m.charmed) p.holds.push({ condition: 'tamed', dc: does.dc, by, repeats: false, fragile: true, onDamage: false, turns: 9, first: false, worsens: null });
-    p.mods.push({
-      copies: m.duplicates ?? 0,
-      adds: m.weapon_dice ? averageOf(m.weapon_dice.dice) * (m.weapon_dice.sign === 'subtract' ? -1 : 1) : m.weaker ? -averageOf(m.weaker) : 0,
-      by, rolls: m.rolls ?? [], ac: m.ac ?? 0, against: Boolean(m.against), from_types: m.from_types, once: Boolean(m.once),
-      shift: ((m.dice ? averageOf(m.dice) : 0) + (m.bonus ?? 0)) * (m.sign === 'subtract' ? -1 : 1),
-      quick: Boolean(m.extra_action) ? 1 : m.one_attack ? -1 : 0,
-      mode: m.mode === 'advantage' ? 1 : m.mode === 'disadvantage' ? -1 : 0,
-      turns: m.until ? 2 : 9,
-    });
+    if (m.charmed && m.charmed !== 'charmer') p.holds.push({ condition: 'tamed', dc: does.dc, by, repeats: false, fragile: true, onDamage: false, turns: 9, first: false, worsens: null });
+    p.mods.push(modOf(m, by, does.dc));
+    if (m.flees || m.enclosed) p.holds.push(heldBy(m, by, does.dc));
+  }
+  if (does.dominates) {
+    p.holds.push({ condition: 'tamed', dc: does.dc, by, repeats: false, fragile: false, onDamage: true, turns: 9, first: false, worsens: null });
+    board.turns = [...board.turns, board.pieces.length];
+    board.pieces.push({ ...me, id: `called-${board.pieces.length}`, x: p.x, y: p.y, left: p.left, max: p.max, ac: p.ac, save: p.save, power: p.power, attacks: p.attacks, bonus: p.bonus, damage: p.damage, reach: p.reach, range: p.range, afar: p.afar, concentrates: false, under: [], holds: [], mods: [], struck: 0, told: 0, lost: 0, marked: 0, cares: 0.4 });
   }
 }
+
+/** Fear makes it run instead of fighting, and nothing reaches whoever is in a Resilient Sphere. */
+const heldBy = ({ enclosed, repeat_save: repeats }, by, dc = 13) => ({ condition: enclosed ? 'gone' : 'calm', dc, by, repeats: Boolean(repeats), fragile: false, onDamage: false, turns: 9, first: false, worsens: null });
+
+/** A changed roll or AC as the board keeps it. `by` is whose Concentration it needs, or null. */
+const modOf = (m, by, dc = 0) => ({
+  copies: m.duplicates ?? (m.double ? 1 : 0),
+  adds: m.weapon_dice ? averageOf(m.weapon_dice.dice) * (m.weapon_dice.sign === 'subtract' ? -1 : 1) : m.weaker ? -averageOf(m.weaker) : 0,
+  by, rolls: m.rolls ?? [], ac: m.ac ?? 0, against: Boolean(m.against || m.blinks), from_types: m.from_types, once: Boolean(m.once),
+  shift: ((m.dice ? averageOf(m.dice) : 0) + (m.bonus ?? 0)) * (m.sign === 'subtract' ? -1 : 1),
+  quick: Boolean(m.extra_action) ? 1 : m.one_attack ? -1 : 0,
+  mode: m.mode === 'advantage' ? 1 : m.mode === 'disadvantage' || m.blinks ? -1 : 0,
+  turns: m.until ? 2 : 9,
+  halves: Boolean(m.resists?.includes('all') || m.resists?.includes('slashing') || (m.resists?.length && m.known)),
+  burns: m.strikes_back ? averageOf(m.strikes_back.dice) : 0,
+  strays: Boolean(m.confused),
+  more: m.weapon_damage ? averageOf(m.weapon_damage.dice) : 0,
+  renews: m.temp_hp ?? 0,
+  dodges: m.forced_dodge ? dc : 0,
+});
+
+/** Someone who was called stands beside whoever called, and fights as well as one of its looks. */
+function join(board, p, looks) {
+  const { hp, ac, power, hit, save } = STRANGERS[looks];
+  const attacks = power >= 7 ? 2 : 1;
+  board.turns = [...board.turns, board.pieces.length];
+  board.pieces.push({
+    ...p, id: `called-${board.pieces.length}`, left: hp, max: hp, ac, under: [], save, speed: 30, power, attacks, bonus: hit, damage: power / 0.6 / attacks,
+    reach: 5, range: 0, afar: 0, dodging: false, concentrates: false, holds: [], mods: [], struck: 0, told: 0, lost: 0, marked: 0, cares: 0.4,
+  });
+}
+
+/** A spirit with numbers of its own, such as the Draconic Spirit. */
+function call(board, p, { bonus, damage, attacks, hp }) {
+  join(board, p, 3);
+  Object.assign(board.pieces.at(-1), { left: hp ?? 40, max: hp ?? 40, bonus, damage, attacks, power: damage * attacks * 0.6 });
+}
+const unseen = (by) => ({ by, rolls: ['attack'], ac: 0, against: false, once: false, shift: 0, quick: 0, copies: 0, adds: 0, more: 0, renews: 0, dodges: 0, halves: false, turns: 9 });
 
 /** One use of the turn that is being compared, as decide() would do it. */
 function carryOut(board, dice, me, { use, target, targets, caught }) {
@@ -254,6 +327,14 @@ function carryOut(board, dice, me, { use, target, targets, caught }) {
     if (me.concentrates) letGo(board, me.id);
     me.concentrates = true;
   }
+  if (does.keeps && !me.keeps) {
+    // What it does again on later turns: instead of its attacks, or as well (Call Lightning, Heat Metal).
+    const usual = does.roll === 'none' ? 1 : does.half ? 0.75 : 0.5;
+    const again = (usual * (does.damage.dice + does.damage.flat)) / 0.65;
+    const own = me.attacks * me.damage;
+    me.keeps = true;
+    if (does.keeps === 'free' || again > own) Object.assign(me, { attacks: 1, damage: again + (does.keeps === 'free' ? own : 0) });
+  }
   const by = does.concentration ? me.id : null;
   const ids = caught ?? (targets?.length ? targets : [target.x.id]);
   const aimed = ids.map((id) => board.pieces[board.at.get(id)]).filter(Boolean);
@@ -263,22 +344,40 @@ function carryOut(board, dice, me, { use, target, targets, caught }) {
     // An area also catches friends, but help only ever goes to them.
     if (p.friend && does.roll === 'none') {
       if (does.heal) {
-        if (p.left <= 0) p.holds = p.holds.filter(({ condition }) => condition === 'prone');
+        if (p.left <= 0) {
+          p.holds = p.holds.filter(({ condition }) => condition === 'prone');
+          p.struck = 0;
+        }
         p.left = Math.min(p.max, p.left + dice.about(does.heal));
       }
       if (does.revives) p.left = Math.max(p.left, does.revives);
       if (does.temporary) p.left += does.temporary;
       if (does.arms > p.damage * p.attacks * 0.65) Object.assign(p, { attacks: 1, damage: does.arms / 0.65 });
       if (does.veils) p.mods.push({ by, rolls: ['attack'], ac: 0, against: true, shift: 0, quick: 0, copies: 0, adds: 0, mode: -1, turns: 3 });
-      if (does.removes) p.holds = p.holds.filter(({ condition }) => !does.removes.includes(condition));
+      if (does.removes) {
+        p.holds = p.holds.filter(({ condition }) => !does.removes.includes(condition));
+        if (does.removes.includes('curse')) p.mods = p.mods.filter(({ curse }) => !curse);
+      }
       if (does.weaponBonus) {
         p.bonus += does.weaponBonus;
         p.damage += does.weaponBonus;
       }
+      if (does.boost && (p.melee || !does.boost.melee)) {
+        p.bonus += does.boost.hit;
+        p.damage += does.boost.damage;
+      }
+      if (does.cures) p.holds = p.holds.filter(({ condition }) => !does.cures.includes(condition));
+      if (Array.isArray(does.summons)) for (const looks of does.summons) join(board, p, looks);
+      else if (does.summons) call(board, p, does.summons);
+      if (does.boosts) p.damage += (does.boosts / p.attacks) * 0.8;
+      if (does.unseen) p.mods.push({ ...unseen(by), against: true, mode: -1 }, { ...unseen(by), mode: 1 });
       lay(board, me, p, does);
       continue;
     }
-    if (p.left <= 0) continue;
+    if (p.left <= 0) {
+      if (caught && full) hurt(board, dice, p, full);
+      continue;
+    }
     if (does.aids) {
       p.mods.push({ by: null, rolls: ['attack'], ac: 0, against: true, shift: 0, quick: 0, copies: 0, adds: 0, mode: 1, turns: 1 });
       continue;
@@ -323,7 +422,17 @@ function quickTurn(board, dice, p) {
   if (p.left <= 0) return;
   p.dodging = false;
   p.eyed = p.holds.length > 0 && isHeld(p, ['evil-eye']);
-  if (p.told || isHeld(p, HELPLESS)) {
+  let more = 0;
+  let cursed = false;
+  for (const m of p.mods) {
+    more += m.more;
+    // Heroism's Temporary Hit Points, and Bestow Curse's save at the start of each turn.
+    p.left += m.renews;
+    // Confusion leaves it one turn in five.
+    if (m.strays && dice.d20() > 4) cursed = true;
+    if (m.dodges && dice.d20() + p.save < m.dodges) cursed = true;
+  }
+  if (p.told || cursed || isHeld(p, HELPLESS)) {
     p.lost++;
     if (p.told) p.holds.push({ condition: 'prone', turns: 1, by: null });
     p.told = 0;
@@ -334,7 +443,8 @@ function quickTurn(board, dice, p) {
     const shoots = p.range > 0 && p.afar === 1;
     let best = null;
     for (const q of board.pieces) {
-      if (q.friend === p.friend || q.left <= 0) continue;
+      // Someone banished can't be reached.
+      if (q.friend === p.friend || q.left <= 0 || isHeld(q, ['gone'])) continue;
       const far = feet(p, q);
       const melee = !shoots && far <= speed + p.reach;
       const reached = melee ? 1 : far <= p.range + speed ? p.afar : 0;
@@ -345,15 +455,18 @@ function quickTurn(board, dice, p) {
       if (!best || value > best.value) best = { q, value, far, melee, reached };
     }
     if (!best) return;
-    const { q, far, melee, reached } = best;
+    const { q, far, melee } = best;
+    let { reached } = best;
     const nearer = far - (melee || !p.range ? p.reach : p.range);
+    // After Abjure Foes it can move or attack in a turn, and not both (page 55).
+    if (nearer > 0 && p.holds.some(({ dazes }) => dazes)) reached = 0;
     if (nearer > 0) {
       const step = Math.min(speed, nearer) / far;
       p.x += (q.x - p.x) * step;
       p.y += (q.y - p.y) * step;
     }
     if (reached) {
-      const damage = melee || shoots ? p.damage : p.damage * p.afar;
+      const damage = (melee || shoots ? p.damage : p.damage * p.afar) + more;
       const quick = p.mods.reduce((sum, m) => sum + m.quick, 0);
       const attacks = quick < 0 ? 1 : p.attacks + quick;
       for (let i = 0; i < attacks && q.left > 0; i++) strike(board, dice, p, q, { bonus: p.bonus, damage, melee });
@@ -384,7 +497,7 @@ function standing(board) {
   for (const p of board.pieces) {
     const share = p.left <= 0 ? 0 : 0.5 + 0.5 * Math.min(1.2, p.left / p.max);
     const worth = p.power * TURNS * share * p.cares;
-    if (p.friend) sum += worth;
+    if (p.friend) sum += worth - (Math.min(3, p.struck) / 3) * p.power * TURNS * p.cares;
     else sum += ((control - 1) / 3) * 0.6 * p.lost * p.power * p.cares - (0.3 + (0.7 * kill) / 3) * worth;
   }
   return sum;
@@ -438,6 +551,8 @@ function average(tries, start, begin) {
 /** What helps the rest of the turn comes first, such as Hunter's Mark, and then the action. */
 export function inOrder({ main, bonus, free }) {
   const does = bonus?.use.entry.does;
-  const early = does && (does.mark || (does.modifiers && does.roll === 'none'));
+  const early = does && (does.mark || does.boost || does.cures || (does.modifiers && does.roll === 'none'));
+  // A smite is for the hit just made, so nothing may come before it.
+  if (does?.smites) return [bonus, free, main].filter(Boolean);
   return [free, ...(early ? [bonus, main] : [main, bonus])].filter(Boolean);
 }

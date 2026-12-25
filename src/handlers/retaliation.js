@@ -39,7 +39,9 @@ addAfter((work, { events }) => {
   let dealer = null;
   for (const event of events) {
     if (event.type === 'damage') dealer = event.who ?? null;
-    if (event.type !== 'hp' || event.from <= event.to || dealer === null || dealer === event.who) continue;
+    // Damage that Temporary Hit Points take is taken all the same (page 18, D37).
+    const isHurt = event.type === 'hp' && (event.from > event.to || event.temporary > 0);
+    if (!isHurt || dealer === null || dealer === event.who) continue;
     if (memberOf(state, dealer) && memberOf(state, dealer).side !== memberOf(state, event.who)?.side) pairs.set(`${event.who} ${dealer}`, { who: event.who, by: dealer });
   }
   for (const pair of pairs.values()) {

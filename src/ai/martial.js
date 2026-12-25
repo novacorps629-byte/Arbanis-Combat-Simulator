@@ -3,6 +3,7 @@
 // and after them. The numbers come from effects.js. How much a small gain counts is judged here.
 
 import { distance } from '../core/grid.js';
+import { shinesBetter } from './holy.js';
 import { dangerAt, harm, price, TURNS, worth, worthOn } from './score.js';
 
 const D6 = 3.5;
@@ -43,6 +44,11 @@ export function formsOf(scene, does, x, mode, attacks) {
   };
   const damage = { ...does.damage, ...does.twoHanded };
   if (change.force_damage) damage.types = ['force'];
+  // Sacred Weapon: "either Radiant damage or its normal damage type" (page 56).
+  if (scene.me.shines === does.attack && does.melee && !x.friend && shinesBetter(scene, does, x)) {
+    damage.types = ['radiant'];
+    change.radiant = true;
+  }
   const extra = usable.reduce((sum, r) => sum + r.damage, 0);
   const rest = { ...does, damage };
   const usualForm = { does: extra ? { ...rest, damage: { ...damage, dice: damage.dice + extra }, rest } : rest, ...(Object.keys(change).length ? { change } : {}) };

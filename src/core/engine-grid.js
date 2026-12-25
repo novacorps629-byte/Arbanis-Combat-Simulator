@@ -2,7 +2,7 @@
 // engine measures, moves, aims and sees on our map instead of its own.
 
 import { placeArea } from './area.js';
-import { distance, drop, isRough, pushBlocked, standBlocked, stepBlocked, stepCost } from './grid.js';
+import { distance, drop, groundIn, inWater, isRough, jumpBends, pushBlocked, standBlocked, stepBlocked, stepCost } from './grid.js';
 import { coverFrom, lightAt, look } from './sight.js';
 
 /** @param {object} grid from createGrid */
@@ -10,12 +10,16 @@ export function engineGrid(grid) {
   const ours = (degree) => degree.replace('_', '-');
   return {
     distance: (a, b) => distance(grid, a, b),
-    standBlocked: (at, size) => standBlocked(grid, at, size),
-    stepBlocked: (from, to, size) => stepBlocked(grid, from, to, size),
+    standBlocked: (at, size, body) => standBlocked(grid, at, size, at.altitude ?? 0, body),
+    stepBlocked: (from, to, size, body) => stepBlocked(grid, from, to, size, body),
     stepCost: (from, to, size, mover) => stepCost(grid, from, to, size, mover),
     pushBlocked: (from, to, size, way) => pushBlocked(grid, from, to, size, way),
     drop: (from, to, size) => drop(grid, from, to, size),
+    jumpBends: (from, to, feet) => jumpBends(grid, from, to, feet),
+    water: (at, size) => inWater(grid, at, size),
     difficult: (at, size) => isRough(grid, at, size),
+    ground: (at, size) => groundIn(grid, at, size),
+    plants: grid.plants,
     cover(from, target, creatures, { walls, screens }) {
       const spells = { walls, screens: screens.map((s) => ({ position: s.position, degree: ours(s.degree) })) };
       const { degree, by } = coverFrom(grid, from, target, creatures, spells);

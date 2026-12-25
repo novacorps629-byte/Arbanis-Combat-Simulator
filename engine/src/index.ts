@@ -342,6 +342,7 @@ export {
   type D20TestResult,
   type Decide,
   type Decision,
+  deathSaveModifiers,
   type LegendaryActionLine,
   type ModeReason,
   type MonsterSpellLine,
@@ -411,6 +412,7 @@ export {
   type Terrain,
   type Wall,
 } from "./rules/grid";
+export { FIRES } from "./rules/items";
 export {
   formatMessage,
   type MessageCatalog,
@@ -449,6 +451,14 @@ export {
   type TraitLine,
   type UsesLine,
 } from "./rules/sheet";
+export {
+  challenge,
+  formProblem,
+  formsKnown,
+  isBeast,
+  knownForms,
+  type ShapeSource,
+} from "./rules/shapes";
 export { type SummonVars, summonMonster } from "./rules/summons";
 export {
   evaluateExpression,
@@ -457,6 +467,8 @@ export {
   type TemplateValue,
   type TemplateVars,
 } from "./rules/templates";
+// Monsters' traits (our addition)
+export { depthOf, groundBetween, isBuried, sharesSpace, traitWith } from "./rules/traits";
 // Workflows
 export * as builder from "./services/builder";
 export {
@@ -481,7 +493,9 @@ export {
   type Cover,
   canReact,
   canSee,
+  carrierOf,
   combatantPassivePerception,
+  coverBetween,
   createEncounter,
   creatureTypeOf,
   currentCombatant,
@@ -491,14 +505,19 @@ export {
   type EncounterResult,
   encounterCombatant,
   extraAction,
+  feetApart,
   jumpLimit,
   type MapCover,
   mapCover,
   monsterDef,
+  metalOn,
+  reachesFar,
+  statBlockOf,
   moverOf,
   seesSpace,
   spaceTakenBy,
   zoneArea,
+  zoneEntrance,
   zoneSquares,
 } from "./services/encounter";
 export { encounterEvents } from "./services/events";
@@ -508,6 +527,7 @@ export {
   replayHistory,
   undoAction,
 } from "./services/history";
+export { type CarriedPower, type Carrier, carriedPowers } from "./services/items";
 export {
   checkAction,
   combatantOptions,
@@ -515,6 +535,7 @@ export {
 } from "./services/options";
 export {
   applyAction,
+  carriedItems,
   combatantFromCharacter,
   computePlaySheet,
   createState,

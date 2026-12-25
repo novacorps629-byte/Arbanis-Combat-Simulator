@@ -1,0 +1,89 @@
+// The turns of a creature that a spell has taken over (SRD 5.2.1, spells). The engine makes the
+// saves and rolls Confusion's d10. This carries out what comes of it as the creature starts to act:
+//
+//   Fear (page 130)        "takes the Dash action and moves away from you by the safest route on
+//                          each of its turns unless there is nowhere to move"
+//   Confusion (page 117)   1: it moves in a random direction with all its movement. 2 to 6: it does
+//                          nothing. 7 or 8: one melee attack on a random creature within reach.
+//                          9 or 10: its turn is its own
+
+import * as engine from '../../engine/dist/index.js';
+import { parseDice } from '../core/dice.js';
+import { engineCheck, isDown, memberOf, viewOf } from '../rules/fight.js';
+import { holdsWeapon } from '../rules/hands.js';
+import { doNext } from '../rules/moments.js';
+import { feetBetween, moveOptions, spaceOf, startMove } from '../rules/movement.js';
+import { addTurnStep, endTurn } from '../rules/turns.js';
+import { dash, standUp } from './command.js';
+
+const averageOf = (dice) => (dice ? parseDice(dice).groups.reduce((sum, { sign, count, sides }) => sum + (sign * count * (sides + 1)) / 2, 0) : 0);
+const DIRECTIONS = { north: [0, -1], east: [1, 0], south: [0, 1], west: [-1, 0] };
+
+addTurnStep((work, who) => {
+  const { state } = work;
+  const me = memberOf(state, who);
+  if (engine.currentCombatant(state.encounter)?.id !== who || isDown(state, me) || !me.position) return;
+  if (viewOf(state, who).conditions.includes('incapacitated')) return;
+  const mark = (test) => state.encounter.marks.find((m) => m.on === who && test(m));
+  const confused = mark(({ kind }) => kind === 'confused');
+  const afraid = mark(({ modifier }) => modifier?.flees);
+  if (confused && confused.word !== 'free') confusedTurn(work, who, confused);
+  else if (afraid) flee(work, who, afraid);
+});
+
+function confusedTurn(work, who, { word, target, by, label }) {
+  const does = { nothing: 'does nothing', strike: target ? `strikes at ${memberOf(work.state, target).name}` : 'finds nobody to strike at' }[word] ?? `wanders ${word}`;
+  work.events.push({ type: 'action', who, does, cause: label, by });
+  if (word === 'nothing' || (word === 'strike' && !target)) {
+    endTurn(work);
+    return;
+  }
+  doNext(work, { kind: 'fled', who });
+  if (word === 'strike') {
+    const action = strikeAt(work.state, who, target);
+    if (action) work.act(action);
+    return;
+  }
+  standUp(work, who);
+  const [x, y] = DIRECTIONS[word];
+  const { position: from } = memberOf(work.state, who);
+  // Straight that way, until something stops it.
+  const [best] = moveOptions(work.state, memberOf(work.state, who))
+    .map((option) => ({ option, to: option.action.path.at(-1), straight: option.action.path.every((at) => (x ? at.y === from.y : at.x === from.x)) }))
+    .filter(({ option, to, straight }) => straight && !option.altitude && (to.x - from.x) * x + (to.y - from.y) * y > 0)
+    .sort((a, b) => b.option.feet - a.option.feet);
+  if (best) startMove(work, best.option.action);
+}
+
+/** Its best melee attack that reaches this creature, whichever side that is on. */
+function strikeAt(state, who, target) {
+  const feet = feetBetween(state, spaceOf(state, who), spaceOf(state, target));
+  const worth = ({ damage_parts: parts }) => parts.reduce((sum, { dice, bonus }) => sum + bonus + averageOf(dice), 0);
+  return viewOf(state, who).attacks
+    .filter((line) => line.kind === 'melee' && feet <= (line.reach ?? 5))
+    .sort((a, b) => worth(b) - worth(a))
+    .map(({ name }) => (name === 'Unarmed Strike' ? { type: 'unarmed', id: who, target, option: 'damage' } : { type: 'attack', id: who, attack: name, target }))
+    .find((action) => holdsWeapon(state, who, action) && !engineCheck(state, action).length);
+}
+
+function flee(work, who, { by, label }) {
+  if (!memberOf(work.state, by)?.position) return;
+  // Up again first, if there is anywhere to go: a creature that crawls gets half as far.
+  if (!wayOut(work.state, who, by)) return;
+  work.events.push({ type: 'action', who, does: 'runs away', cause: label, by });
+  standUp(work, who);
+  dash(work, who, { type: 'dash', id: who });
+  const way = wayOut(work.state, who, by);
+  if (way) startMove(work, way.action);
+}
+
+/** The safest way to somewhere further from `by`: no strikes on the way if it can, then the furthest. */
+function wayOut(state, who, by) {
+  const feet = (at) => feetBetween(state, spaceOf(state, who, at), spaceOf(state, by));
+  const now = feet(memberOf(state, who).position);
+  const dangers = ({ provokes = [], crosses = [] }) => provokes.length + crosses.length;
+  return moveOptions(state, memberOf(state, who))
+    .map((option) => ({ option, away: feet(option.action.path.at(-1)) }))
+    .filter(({ away }) => away > now)
+    .sort((a, b) => dangers(a.option) - dangers(b.option) || b.away - a.away || a.option.feet - b.option.feet)[0]?.option;
+}

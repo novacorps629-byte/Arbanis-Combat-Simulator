@@ -17,7 +17,7 @@ import * as engine from '../../engine/dist/index.js';
 import { findWays } from '../core/path.js';
 import { spaceForSize, squareName } from '../core/grid.js';
 import { addReaction, addTask, ask, doNext, wouldAsk } from './moments.js';
-import { around, context, engineCheck, follow, isDown, memberOf, monsterOf, RefusedOption, viewOf } from './fight.js';
+import { around, blockOf, context, engineCheck, follow, isDead, isDown, memberOf, monsterOf, RefusedOption, viewOf } from './fight.js';
 import { canReact, canSee, isCharmedBy, isHiddenFrom, mayStrikeAway } from './senses.js';
 import { holdsWeapon } from './hands.js';
 import { always } from './more-options.js';
@@ -44,16 +44,22 @@ export function withPlace(state, id, at) {
 
 // --- reach and Opportunity Attacks --------------------------------------------------------------
 
+/** Whether a reach gets to a space: not into the ground after someone who has burrowed. */
+function isWithin(state, own, space, reach) {
+  const feet = feetBetween(state, own, space);
+  return feet <= reach && !engine.groundBetween(own, space, feet);
+}
+
 /** Whether the step of a moment goes "out" of a creature's reach or "in"to it, or null. */
 export function crosses(state, who, { mover, from, to }, reach) {
   const own = spaceOf(state, who);
-  const [before, after] = [from, to].map((at) => feetBetween(state, own, spaceOf(state, mover, at)) <= reach);
+  const [before, after] = [from, to].map((at) => isWithin(state, own, spaceOf(state, mover, at), reach));
   return before === after ? null : before ? 'out' : 'in';
 }
 
-/** Feet a creature reaches: its longest melee attack, or 5 for an Unarmed Strike (page 15). */
+/** Feet a creature reaches for an Opportunity Attack: with its longest melee weapon, or 5 for an Unarmed Strike (page 15). */
 export function reachOf(state, id) {
-  const melee = viewOf(state, id).attacks.filter(({ name, kind }) => kind === 'melee' && holdsWeapon(state, id, { attack: name, opportunity: true }));
+  const melee = viewOf(state, id).attacks.filter(({ name, kind, spell_attack: spell }) => kind === 'melee' && !spell && holdsWeapon(state, id, { attack: name, opportunity: true }));
   return Math.max(5, ...melee.map(({ reach }) => reach ?? 5));
 }
 
@@ -67,7 +73,7 @@ function reachesOf(state, id) {
 function provokes(state, id, flies) {
   const c = memberOf(state, id);
   if (c.disengaged) return false;
-  const traits = c.monster === null ? [] : monsterOf(state, c).traits;
+  const traits = blockOf(state, c)?.traits ?? [];
   return !traits.some(({ no_opportunity_attacks: never }) => never === 'always' || (never === 'flying' && flies));
 }
 
@@ -102,8 +108,8 @@ function opportunities(state, who, moment) {
   if (!canSee(there, who, mover)) return [];
   const feet = feetBetween(there, spaceOf(there, who), spaceOf(there, mover));
   const name = memberOf(state, mover).name;
-  const attacks = viewOf(state, who).attacks.filter(({ name: attack, kind, reach }) =>
-    kind === 'melee' && feet <= (reach ?? 5) && holdsWeapon(state, who, { attack, opportunity: true }));
+  const attacks = viewOf(state, who).attacks.filter(({ name: attack, kind, reach, spell_attack: spell }) =>
+    kind === 'melee' && !spell && feet <= (reach ?? 5) && holdsWeapon(state, who, { attack, opportunity: true }));
   const choices = [
     ...[...new Set(attacks.map((line) => line.name))].map((attack) => ({
       id: attack, label: `Opportunity Attack: ${attack} at ${name}`,
@@ -235,14 +241,44 @@ addTask('move', (work, { kind, id, from, path, came, asked, prone, apart, drags,
   work.act({ type: 'move', id, path: path.slice(0, length), ...own, ...(apart === undefined ? {} : { feet }), ...(left.length ? { onward: true } : {}) });
 });
 
+/**
+ * Someone who levitates by their own spell goes up or down "as part of your move" (page 144). So it
+ * can provoke, like any other movement of their own.
+ */
+export function startLift(work, action) {
+  const { id, target, to } = action;
+  const c = memberOf(work.state, id);
+  const moment = { kind: 'leaves_reach', mover: id, from: placeOf(c), to: { ...placeOf(c), altitude: to?.altitude ?? 0 }, flies: false };
+  if (id !== target || !wouldAsk(work.state, moment)) {
+    work.act(action);
+    return;
+  }
+  const reasons = engineCheck(work.state, action);
+  if (reasons.length) throw new RefusedOption(reasons);
+  ask(work, moment, { kind: 'lift', action });
+}
+
+addTask('lift', (work, { action }) => {
+  const c = memberOf(work.state, action.id);
+  if (isDown(work.state, c)) return;
+  // The attack may have broken its Concentration, or its Speed may be 0 now.
+  if (!engineCheck(work.state, action).length) work.act(action);
+});
+
 // --- where it can go ----------------------------------------------------------------------------
 
 /** How high above the ground the options go. A path given by hand can go higher. */
 const HEIGHTS = [0, 5, 10];
 
+/** Where a move ends, up or down from the ground, for its id and for its label. */
+const levelId = (altitude) => (altitude < 0 ? ':under' : altitude ? `:${altitude}-up` : '');
+const levelName = (altitude) => (altitude < 0 ? `, ${-altitude} feet under the ground` : altitude ? `, ${altitude} feet up` : '');
+
 /** Someone Dazed "can do only one of the following: move or take an action or a Bonus Action" (page 63). */
 const hasChosen = ({ encounter }, { id, used }) => (used.action || used.bonus_action)
-  && encounter.marks.some(({ kind, on, ends }) => kind === 'dazed' && on === id && !ends?.skip_current);
+  && (encounter.marks.some(({ kind, on, ends }) => kind === 'dazed' && on === id && !ends?.skip_current)
+    // Abjure Foes (page 55) does the same.
+    || encounter.effects.some(({ dazes, target }) => dazes && target === id));
 
 /**
  * Every place a creature can move to, with the safest way there. When a cheaper way is more
@@ -264,8 +300,12 @@ export function moveOptions(state, me, extra = null, { apart = false, drags } = 
   if (!speeds.length) return [];
   const from = placeOf(me);
   const up = me.altitude;
-  const heights = mover.budgets.fly || up ? [...new Set([...HEIGHTS, up])].filter((h) => h <= Math.max(10, up)) : [0];
-  for (let h = 15; h < up; h += 5) heights.push(h);
+  const def = me.monster === null ? null : monsterOf(state, me);
+  const trait = (field) => engine.traitWith(def, field)?.[field];
+  const highest = mover.budgets.fly || up > 0 || trait('clings') ? Math.max(10, up) : 0;
+  const heights = [0];
+  for (let h = 5; h <= highest; h += 5) heights.push(h);
+  if (mover.budgets.burrow && !drags) heights.unshift(engine.depthOf(mover.size));
 
   const memory = (make) => {
     const known = new Map();
@@ -284,7 +324,7 @@ export function moveOptions(state, me, extra = null, { apart = false, drags } = 
       return {
         id: x.id,
         // How many of its reaches a square is in: with fewer of them, one has been left.
-        reaches: memory((at) => reaches.filter((reach) => feetBetween(state, own, spaceAt(at)) <= reach).length),
+        reaches: memory((at) => reaches.filter((reach) => isWithin(state, own, spaceAt(at), reach)).length),
         // The whole test, once for each square it could be left from.
         reacts: memory((at) => canSee(withPlace(state, me.id, at), x.id, me.id)),
       };
@@ -292,19 +332,30 @@ export function moveOptions(state, me, extra = null, { apart = false, drags } = 
   const zones = state.encounter.zones
     .filter((z) => !z.unaffected.includes(me.id) && (z.damage.length || z.save) && z.triggers.some((t) => t === 'enter' || t === 'move'))
     .map((z) => {
-      const squares = engine.zoneArea(state.encounter, ctx, z);
-      return { id: z.id, always: z.triggers.includes('move'), holds: memory((at) => squares !== null && engine.inArea(squares, spaceAt(at))) };
+      const always = z.triggers.includes('move');
+      const squares = always ? engine.zoneArea(state.encounter, ctx, z) : engine.zoneEntrance(state.encounter, ctx, z);
+      return { id: z.id, always, holds: memory((at) => squares !== null && engine.inArea(squares, spaceAt(at))) };
     });
   const [ground, air] = [false, true].map((flies) => provokes(state, me.id, flies));
+  // What its own traits make of the way: water that harms it, and friends that it burns.
+  const { grid } = around(state);
+  const inWater = trait('harmed_by_water') ? memory((at) => !at.altitude && grid.ground(at, mover.size).water) : () => false;
+  const burnt = !trait('entering') ? [] : state.encounter.combatants
+    .filter((x) => x.side === me.side && x.id !== me.id && x.position && !isDead(state, x) && !me.entered?.includes(x.id))
+    .map((x) => ({ id: `burns:${x.id}`, holds: memory((at) => isWithin(state, spaceOf(state, x.id), spaceAt(at), 0)) }));
   const dangers = (a, b, { kind }) => [
+    ...(inWater(b) ? [{ id: 'water' }] : []),
+    ...burnt.filter((x) => x.holds(b) && !x.holds(a)),
     ...((kind === 'fly' ? air : ground) ? threats.filter((x) => x.reaches(a) > x.reaches(b) && x.reacts(a)) : []),
     ...zones.filter((z) => z.holds(b) && (z.always || !z.holds(a))),
   ].map(({ id }) => id);
-  const canStop = (at) => !engine.spaceTakenBy(state.encounter, ctx, me, at);
+  // Whoever flows through a gap can't stop halfway.
+  const canStop = (at) => !engine.spaceTakenBy(state.encounter, ctx, me, at) && !(trait('flows') && grid.standBlocked(at, mover.size));
   const ways = findWays({ from, spent, heights, step: mover.step, dangers, canStop });
 
   const prone = viewOf(state, me.id).conditions.includes('prone');
-  const nameOf = (id) => state.encounter.zones.find((z) => z.id === id)?.label ?? `${memberOf(state, id).name}'s reach`;
+  const nameOf = (id) => id === 'water' ? 'the water' : id.startsWith('burns:') ? `${memberOf(state, id.slice(6)).name}'s space, burning them`
+    : state.encounter.zones.find((z) => z.id === id)?.label ?? `${memberOf(state, id).name}'s reach`;
   const taken = drags?.map((id) => memberOf(state, id).name).join(' and ');
   const option = ({ x, y, altitude = 0 }, { path, feet, dangers: found }, short, jumps) => {
     const to = squareName({ x, y });
@@ -314,13 +365,14 @@ export function moveOptions(state, me, extra = null, { apart = false, drags } = 
       ...(enemies.length ? [`leaves ${enemies.map(nameOf).join(' and ')}`] : []),
       ...(areas.length ? [`goes into ${areas.map(nameOf).join(' and ')}`] : []),
     ];
-    const verb = drags ? `Drag ${taken}` : jumps ? 'Jump' : prone ? 'Crawl' : altitude ? 'Fly' : 'Move';
+    const verb = drags ? `Drag ${taken}` : jumps ? 'Jump' : prone ? 'Crawl' : altitude < 0 ? 'Burrow'
+      : altitude ? (mover.budgets.fly ? 'Fly' : 'Climb') : up < 0 ? 'Come up and move' : 'Move';
     return {
-      id: `${drags ? 'drag' : jumps ? 'jump' : 'move'}:${to}${altitude ? `:${altitude}-up` : ''}${short ? ':short' : ''}`,
+      id: `${drags ? 'drag' : jumps ? 'jump' : 'move'}:${to}${levelId(altitude)}${short ? ':short' : ''}`,
       who: me.id,
       kind: 'move',
       cost: 'movement',
-      label: `${verb} to ${to}${altitude ? `, ${altitude} feet up` : ''} (${[`${feet} feet`, ...risk].join(', ')})`,
+      label: `${verb} to ${to}${levelName(altitude)} (${[`${feet} feet`, ...risk].join(', ')})`,
       to,
       feet,
       ...(altitude ? { altitude } : {}),
@@ -354,7 +406,7 @@ const DIRECTIONS = [[0, -1], [-1, 0], [1, 0], [0, 1], [-1, -1], [1, -1], [-1, 1]
  */
 function findLeaps(state, me, { from, spent, mover, dangers, canStop, ways }) {
   const { map } = around(state);
-  if (!(map.difficult.size || map.water.size || map.raised.size || state.encounter.zones.some((z) => z.difficult || z.cost > 1))) return [];
+  if (!(map.difficult.size || map.ice.size || map.water.size || map.raised.size || state.encounter.zones.some((z) => z.difficult || z.cost > 1))) return [];
   const walked = new Map(ways.map(({ at, cheapest }) => [`${at.x},${at.y},${at.altitude ?? 0}`, cheapest.feet]));
   const ran = me.leap?.run ?? 0;
   const best = new Map();
@@ -436,7 +488,7 @@ export function specialMoves(state, me) {
   const gets = (x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) > reach &&
     feetBetween(state, spaceOf(state, me.id, high), spaceOf(state, x.id)) <= reach;
   const action = { type: 'move', id: me.id, path: [high] };
-  if (!me.altitude && encounter.combatants.some((x) => x.side !== me.side && x.altitude && x.position && !isHiddenFrom(state, me.id, x.id) && gets(x)) && !engineCheck(state, action).length) {
+  if (!me.altitude && encounter.combatants.some((x) => x.side !== me.side && x.altitude > 0 && x.position && !isHiddenFrom(state, me.id, x.id) && gets(x)) && !engineCheck(state, action).length) {
     options.push({ id: 'jump:up', who: me.id, kind: 'move', cost: 'movement', label: 'Jump 5 feet up', feet: 5, altitude: 5, jumps: true, action });
   }
   return options;
@@ -463,9 +515,11 @@ export function quickActions(state, id) {
     : traitsOf(state.characters[character], catalog)
       .map(({ text }) => /one of the following actions as a Bonus Action: ([\w, ]+)\./.exec(text)?.[1]);
   const named = [...texts, ...plain].filter(Boolean).join(' ').toLowerCase();
+  // Conjure Woodland Beings: "you can take the Disengage action as a Bonus Action" (page 118).
+  const spells = state.encounter.zones.filter(({ by }) => by === id).flatMap(({ spell }) => catalog.spells[spell]?.mechanics?.quick ?? []);
   // Expeditious Retreat: "until the spell ends, you can take that action again as a Bonus Action".
-  const dashes = state.encounter.marks.some(({ on, modifier }) => on === id && modifier?.dashes);
-  return QUICK.filter((type) => (dashes && type === 'dash') || new RegExp(`\\b${type}\\b`).test(named));
+  if (state.encounter.marks.some(({ on, modifier }) => on === id && modifier?.dashes)) spells.push('dash');
+  return QUICK.filter((type) => spells.includes(type) || new RegExp(`\\b${type}\\b`).test(named));
 }
 
 const traitsOf = ({ build, state }, catalog) => engine.computePlaySheet(build, state, catalog).traits;

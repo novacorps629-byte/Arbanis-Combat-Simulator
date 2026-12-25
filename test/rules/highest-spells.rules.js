@@ -36,7 +36,7 @@ const prepared = (level, spell, { left = [], right = ['ogre K5'], carry, others 
   return { state: createFight({ id: 'test', map: 'open-field-20x12', sides }, from, 1), from };
 };
 
-// --- Blade Barrier, p. 111 -------------------------------------------------------------------------------
+// --- Blade Barrier, p. 113 -------------------------------------------------------------------------------
 
 test('Blade Barrier: 6d10 to whoever is in the wall, Difficult Terrain, and again at the end of a turn there', () => {
   mage(11, 'blade-barrier');
@@ -71,7 +71,7 @@ test('Chain Lightning: 10d8 for up to four, all within 30 feet of the first, one
   assert.deepEqual(refused(state, 'spell:chain-lightning:bandit-1', { slot_level: 7, targets: ['bandit-1', 'bandit-2', 'bandit-4', 'bandit-5', 'bandit-6'] }), []);
 });
 
-// --- Conjure Fey, p. 116 ---------------------------------------------------------------------------------
+// --- Conjure Fey, p. 118 ---------------------------------------------------------------------------------
 
 test('Conjure Fey: 3d12 and the modifier, Frightened until the caster’s next turn, and it leaps on as a Bonus Action', () => {
   mage(13, 'conjure-fey');
@@ -92,7 +92,7 @@ test('Conjure Fey: 3d12 and the modifier, Frightened until the caster’s next t
   assert.equal(only(take(mine, leap).events, 'attack').length, 1);
 });
 
-// --- Contingency, p. 117 ---------------------------------------------------------------------------------
+// --- Contingency, p. 119 ---------------------------------------------------------------------------------
 
 test('Contingency: a spell waits until its caster is at half its Hit Points, and both slots are spent', () => {
   const { state, from } = prepared(11, 'contingency', { others: ['greater-invisibility'] });
@@ -108,7 +108,7 @@ test('Contingency: a spell waits until its caster is at half its Hit Points, and
   assert.equal(marks(hit.state, 'mage', 'Contingency').length, 0);
 });
 
-// --- Create Undead, p. 119 -------------------------------------------------------------------------------
+// --- Create Undead, p. 121 -------------------------------------------------------------------------------
 
 test('Create Undead: three Ghouls, and more or stronger ones for a higher slot, before the fight', () => {
   for (const [level, kinds] of [[11, { ghoul: 3 }], [15, { ghoul: 5, ghast: 2, wight: 2 }], [17, { ghoul: 6, ghast: 3, wight: 3, mummy: 2 }]]) {
@@ -147,7 +147,7 @@ test('Disintegrate ends a creation of magical force', () => {
   assert.equal(take(walled, ray).state.encounter.zones.length, 0);
 });
 
-// --- Eyebite, p. 127 -------------------------------------------------------------------------------------
+// --- Eyebite, p. 129 -------------------------------------------------------------------------------------
 
 test('Eyebite: one of three conditions, and an action for another target, but never one that saved', () => {
   mage(11, 'eyebite');
@@ -168,7 +168,7 @@ test('Eyebite: one of three conditions, and an action for another target, but ne
   assert.ok(!has(shot, 'ogre-1', 'unconscious'));
 });
 
-// --- Flesh to Stone, p. 131 ------------------------------------------------------------------------------
+// --- Flesh to Stone, p. 133 ------------------------------------------------------------------------------
 
 test('Flesh to Stone: Restrained, stone after three failed saves, free after three made ones', () => {
   mage(11, 'flesh-to-stone');
@@ -193,7 +193,7 @@ test('Flesh to Stone: Restrained, stone after three failed saves, free after thr
   assert.ok(!has(take(golem, 'spell:flesh-to-stone:iron-golem', { dice: [FAIL] }).state, 'iron-golem', 'restrained'), 'Constructs succeed');
 });
 
-// --- Forbiddance, p. 131 ---------------------------------------------------------------------------------
+// --- Forbiddance, p. 133 ---------------------------------------------------------------------------------
 
 test('Forbiddance: 5d10 Radiant to the chosen kinds of enemies that come in or end their turn there', () => {
   const { state, from } = prepared(11, 'forbiddance', { right: ['zombie L5', 'ogre L8'] });
@@ -212,7 +212,7 @@ test('Forbiddance: nobody teleports into it', () => {
   assert.deepEqual(jumps(dog), []);
 });
 
-// --- Globe of Invulnerability, p. 133 ----------------------------------------------------------------------
+// --- Globe of Invulnerability, p. 136 ----------------------------------------------------------------------
 
 test('Globe of Invulnerability: spells of level 5 or lower from outside do nothing within', () => {
   mage(13, 'globe-of-invulnerability', 'fire-bolt');
@@ -232,7 +232,7 @@ test('Globe of Invulnerability: spells of level 5 or lower from outside do nothi
   assert.ok(lost(take(own, 'spell:fire-bolt:rival', { dice: [[20, 19]] }).events, 'rival') > 0);
 });
 
-// --- Harm, p. 136, and Heal, p. 136 --------------------------------------------------------------------------
+// --- Harm, p. 139, and Heal, p. 139 --------------------------------------------------------------------------
 
 test('Harm: 14d6 and the Hit Point maximum goes down by as much, but only on a failed save', () => {
   mage(11, 'harm');
@@ -256,7 +256,7 @@ test('Heal: 70 Hit Points, 10 more for each slot level, and no longer Blinded, D
   assert.equal(hpOf(take(state, `spell:heal:${level}`, { change: { slot_level: 8 } }).state, level), 91);
 });
 
-// --- Heroes' Feast, p. 137 -------------------------------------------------------------------------------
+// --- Heroes' Feast, p. 140 -------------------------------------------------------------------------------
 
 test('Heroes’ Feast: 2d10 more Hit Points for everyone, Resistance to Poison, and neither Frightened nor Poisoned', () => {
   const plain = scene(['mage E5', 'fighter F6'], ['ogre K5'], 'mage');
@@ -272,7 +272,7 @@ test('Heroes’ Feast: 2d10 more Hit Points for everyone, Resistance to Poison, 
   assert.ok(!viewOf(prepared(11, 'heroes-feast').state, 'mage').condition_immunities.includes('frightened'), 'not without a bowl');
 });
 
-// --- Irresistible Dance, p. 141 ----------------------------------------------------------------------------
+// --- Irresistible Dance, p. 143 ----------------------------------------------------------------------------
 
 test('Irresistible Dance: Charmed and dancing in place, until an action and a save end it', () => {
   mage(11, 'irresistible-dance');
@@ -296,7 +296,7 @@ test('Irresistible Dance: Charmed and dancing in place, until an action and a sa
   assert.ok(ids(later(take(once, 'end-turn').state, 'ogre-1')).some((x) => x.startsWith('move:')));
 });
 
-// --- Magic Jar, p. 144 -----------------------------------------------------------------------------------
+// --- Magic Jar, p. 146 -----------------------------------------------------------------------------------
 
 test('Magic Jar: a Humanoid’s body fights for the caster, whose own body lies somewhere safe', () => {
   const { state, from } = prepared(11, 'magic-jar', { left: ['fighter F6'], right: ['warrior-veteran K5', 'ogre K8'] });
@@ -311,7 +311,7 @@ test('Magic Jar: a Humanoid’s body fights for the caster, whose own body lies 
   assert.ok(!ids(onTurnOf(saved, 'mage', (copy, get) => { get('mage').used.action = false; }, from)).some((x) => x.includes('magic-jar:warrior-veteran')), 'not again for 24 hours');
 });
 
-// --- Sunbeam, p. 167 -------------------------------------------------------------------------------------
+// --- Sunbeam, p. 166 -------------------------------------------------------------------------------------
 
 test('Sunbeam: 6d8 and Blinded until the caster’s next turn, and a new Line with a Magic action', () => {
   mage(11, 'sunbeam');
@@ -327,7 +327,7 @@ test('Sunbeam: 6d8 and Blinded until the caster’s next turn, and a new Line wi
   assert.equal(slotsSpent(again.state)[5], 1, 'no second slot');
 });
 
-// --- True Seeing, p. 170 ---------------------------------------------------------------------------------
+// --- True Seeing, p. 171 ---------------------------------------------------------------------------------
 
 test('True Seeing: Truesight finds the Invisible, for mushroom powder that it uses up', () => {
   mage(11, 'true-seeing');
@@ -341,7 +341,7 @@ test('True Seeing: Truesight finds the Invisible, for mushroom powder that it us
   assert.ok(!ids(later(state, 'mage', (copy) => { copy.characters.mage.state.inventory = []; })).some((x) => x.startsWith('spell:true-seeing')));
 });
 
-// --- Wall of Ice, p. 171, and Wall of Thorns, p. 172 ---------------------------------------------------------
+// --- Wall of Ice, p. 172, and Wall of Thorns, p. 173 ---------------------------------------------------------
 
 test('Wall of Ice: 10d6 to whoever it cuts through, 2d6 more for each slot level, and it can be broken', () => {
   mage(13, 'wall-of-ice');
@@ -384,7 +384,7 @@ test('Wall of Thorns: 7d8 Piercing when it appears, 7d8 Slashing later, and 4 fe
   assert.ok(!ids(later(behind, 'ranger')).some((x) => x.startsWith('spell:') && x.endsWith('ogre-2')));
 });
 
-// --- Word of Recall, p. 174 --------------------------------------------------------------------------------
+// --- Word of Recall, p. 175 --------------------------------------------------------------------------------
 
 test('Word of Recall: the caster and those within 5 feet are gone, and whoever is left fights on', () => {
   mage(11, 'word-of-recall');
@@ -399,7 +399,7 @@ test('Word of Recall: the caster and those within 5 feet are gone, and whoever i
   assert.equal(end.over.winner, 'right');
 });
 
-// --- Arcane Sword, p. 109 --------------------------------------------------------------------------------
+// --- Arcane Sword, p. 110 --------------------------------------------------------------------------------
 
 test('Arcane Sword: 4d12 and the modifier, then 30 feet and another attack as a Bonus Action', () => {
   mage(13, 'arcane-sword');
@@ -414,7 +414,7 @@ test('Arcane Sword: 4d12 and the modifier, then 30 feet and another attack as a 
   assert.equal(slotsSpent(again.state)[6], 1);
 });
 
-// --- Conjure Celestial, p. 115 -----------------------------------------------------------------------------
+// --- Conjure Celestial, p. 118 -----------------------------------------------------------------------------
 
 test('Conjure Celestial: its light burns enemies and heals friends, and moves along with the caster', () => {
   mage(15, 'conjure-celestial');
@@ -435,7 +435,7 @@ test('Conjure Celestial: its light burns enemies and heals friends, and moves al
   assert.ok(lost(take(next, shift, { dice: [FAIL] }).events, 'ogre-2') > 0);
 });
 
-// --- Delayed Blast Fireball, p. 123 --------------------------------------------------------------------------
+// --- Delayed Blast Fireball, p. 122 --------------------------------------------------------------------------
 
 test('Delayed Blast Fireball: 12d6, 1d6 more after each of the caster’s turns, when the spell ends', () => {
   mage(15, 'delayed-blast-fireball');
@@ -487,7 +487,7 @@ test('Divine Word: death at 20 Hit Points or fewer, less for more, nothing over 
   assert.equal(viewOf(spoken('ogre', 20, MAKE), 'ogre').hp, 20);
 });
 
-// --- Etherealness, p. 127, Plane Shift, p. 153, Teleport, p. 168, and Gate, p. 134 -------------------------------
+// --- Etherealness, p. 128, Plane Shift, p. 153, Teleport, p. 168, and Gate, p. 135 -------------------------------
 
 test('Etherealness: the caster alone, and three for each slot level above 7', () => {
   mage(17, 'etherealness');
@@ -512,7 +512,7 @@ test('Plane Shift, Teleport and Gate: out of the fight, with whoever is near eno
   }
 });
 
-// --- Finger of Death, p. 130 -------------------------------------------------------------------------------
+// --- Finger of Death, p. 131 -------------------------------------------------------------------------------
 
 test('Finger of Death: 7d8 + 30, half on a success, and a Humanoid it kills gets up as a Zombie', () => {
   mage(13, 'finger-of-death');
@@ -527,7 +527,7 @@ test('Finger of Death: 7d8 + 30, half on a success, and a Humanoid it kills gets
   assert.deepEqual(risen.position, { x: 6, y: 2 });
 });
 
-// --- Fire Storm, p. 131 ------------------------------------------------------------------------------------
+// --- Fire Storm, p. 132 ------------------------------------------------------------------------------------
 
 test('Fire Storm: 7d10 in up to ten Cubes that hang together, around whoever is a friend', () => {
   mage(13, 'fire-storm');
@@ -540,7 +540,7 @@ test('Fire Storm: 7d10 in up to ten Cubes that hang together, around whoever is 
   assert.ok(refused(state, 'spell:fire-storm', { area: { points: Array.from({ length: 11 }, (_, i) => ({ x: (i % 6) * 2 + 4, y: i < 6 ? 4 : 6 })) } }).length, 'eleven');
 });
 
-// --- Forcecage, p. 132 -------------------------------------------------------------------------------------
+// --- Forcecage, p. 134 -------------------------------------------------------------------------------------
 
 test('Forcecage: no way out of the cage or the box, and nothing goes through the box', () => {
   mage(13, 'forcecage');
@@ -580,7 +580,7 @@ test('Prismatic Spray: a ray for each creature by a d8', () => {
   assert.equal(formulas(ray(FAIL, [8, 8], [8, 1], [8, 2]).events).length, 2, 'two rays');
 });
 
-// --- Regenerate, p. 157 ------------------------------------------------------------------------------------
+// --- Regenerate, p. 158 ------------------------------------------------------------------------------------
 
 test('Regenerate: before the fight, 1 Hit Point at the start of each turn', () => {
   const { state, from } = prepared(13, 'regenerate', { left: ['fighter F6'] });
@@ -591,7 +591,7 @@ test('Regenerate: before the fight, 1 Hit Point at the start of each turn', () =
   assert.equal(hpOf(start, mark.on), 6);
 });
 
-// --- Reverse Gravity, p. 158 ---------------------------------------------------------------------------------
+// --- Reverse Gravity, p. 159 ---------------------------------------------------------------------------------
 
 test('Reverse Gravity: up to the top of the Cylinder, and down again with a fall when it ends', () => {
   mage(13, 'reverse-gravity');
@@ -605,7 +605,7 @@ test('Reverse Gravity: up to the top of the Cylinder, and down again with a fall
   assert.deepEqual(formulas(over.events), ['10d6 bludgeoning', '10d6 bludgeoning']);
 });
 
-// --- Simulacrum, p. 160 --------------------------------------------------------------------------------------
+// --- Simulacrum, p. 162 --------------------------------------------------------------------------------------
 
 test('Simulacrum: another one of a friend, a Construct with half the Hit Points that nothing heals', () => {
   const { state, from } = prepared(13, 'simulacrum', { left: ['fighter F5', 'cleric E6'], carry: { 'powdered-ruby': 1 } });
@@ -693,7 +693,7 @@ test('Antimagic Field puts what lasts on a creature aside while it is in there',
   assert.equal(marks(out, 'cleric', 'Bless').length, 1, 'and there again');
 });
 
-// --- Befuddlement, p. 111 ------------------------------------------------------------------------------------
+// --- Befuddlement, p. 112 ------------------------------------------------------------------------------------
 
 test('Befuddlement: 10d12 and no more spells, until Heal ends it', () => {
   mage(17, 'befuddlement', 'heal');
@@ -722,7 +722,7 @@ test('Dominate Monster: any creature, with Advantage in a fight, for longer with
   assert.deepEqual([8, 9].map(lasts), [600, 4800]);
 });
 
-// --- Earthquake, p. 126 --------------------------------------------------------------------------------------
+// --- Earthquake, p. 127 --------------------------------------------------------------------------------------
 
 test('Earthquake: Prone and no more Concentration, at once and at the end of each of the caster’s turns, and fissures', () => {
   mage(15, 'earthquake');
@@ -736,7 +736,7 @@ test('Earthquake: Prone and no more Concentration, at once and at the end of eac
   assert.ok(only(ended.events, 'save').length >= 1, 'again at the end of the turn');
 });
 
-// --- Holy Aura, p. 137 ----------------------------------------------------------------------------------------
+// --- Holy Aura, p. 141 ----------------------------------------------------------------------------------------
 
 test('Holy Aura: Advantage on saves, Disadvantage on attacks against them, and a Fiend that hits is Blinded', () => {
   mage(15, 'holy-aura');
@@ -755,7 +755,7 @@ test('Holy Aura: Advantage on saves, Disadvantage on attacks against them, and a
   assert.equal(marks(up, 'fighter', 'Holy Aura').length, 1);
 });
 
-// --- Incendiary Cloud, p. 139 ----------------------------------------------------------------------------------
+// --- Incendiary Cloud, p. 142 ----------------------------------------------------------------------------------
 
 test('Incendiary Cloud: 10d8, Heavily Obscured, and 10 feet farther away at the start of each turn', () => {
   mage(15, 'incendiary-cloud');
@@ -771,7 +771,7 @@ test('Incendiary Cloud: 10d8, Heavily Obscured, and 10 feet farther away at the 
   assert.ok(only(next.events, 'save').some(({ who }) => who === 'ogre-1'), 'it ended its turn there');
 });
 
-// --- Maze, p. 147 ----------------------------------------------------------------------------------------------
+// --- Maze, p. 148 ----------------------------------------------------------------------------------------------
 
 test('Maze: gone without a save, until a DC 20 Intelligence (Investigation) check gets it out', () => {
   mage(15, 'maze');
@@ -791,7 +791,7 @@ test('Maze: gone without a save, until a DC 20 Intelligence (Investigation) chec
   assert.equal(holds(out), null, 'the spell ends');
 });
 
-// --- Mind Blank, p. 149, and Foresight, p. 133 -----------------------------------------------------------------
+// --- Mind Blank, p. 149, and Foresight, p. 134 -----------------------------------------------------------------
 
 test('Mind Blank: Immunity to Psychic damage and the Charmed condition, before the fight', () => {
   const { state } = prepared(15, 'mind-blank', { left: ['fighter F6'] });
@@ -814,7 +814,7 @@ test('Foresight: Advantage on everything and Disadvantage against it, before the
   assert.equal(only(take(own, ids(own).find((x) => x.startsWith('attack:') && x.endsWith(':ogre'))).events, 'attack')[0].mode, 'advantage');
 });
 
-// --- Power Word Stun, p. 154, Power Word Kill, p. 153, and Power Word Heal, p. 153 -------------------------------
+// --- Power Word Stun, p. 154, Power Word Kill, p. 154, and Power Word Heal, p. 154 -------------------------------
 
 test('Power Word Stun: Stunned at 150 Hit Points or fewer, else a Speed of 0', () => {
   mage(15, 'power-word-stun');
@@ -891,7 +891,7 @@ test('Mass Heal: 700 Hit Points for everyone who needs them, and three condition
   assert.ok(!has(healed, big, 'poisoned') && !has(healed, big, 'blinded'));
 });
 
-// --- Meteor Swarm, p. 148 ------------------------------------------------------------------------------------------
+// --- Meteor Swarm, p. 149 ------------------------------------------------------------------------------------------
 
 test('Meteor Swarm: 20d6 and 20d6 in four Spheres, once for whoever is in more than one', () => {
   mage(17, 'meteor-swarm');
@@ -903,7 +903,7 @@ test('Meteor Swarm: 20d6 and 20d6 in four Spheres, once for whoever is in more t
   assert.ok(refused(state, 'spell:meteor-swarm', { area: { points: [...points, { x: 5, y: 5 }] } }).length, 'four at most');
 });
 
-// --- Prismatic Wall, p. 154 ------------------------------------------------------------------------------------------
+// --- Prismatic Wall, p. 155 ------------------------------------------------------------------------------------------
 
 test('Prismatic Wall: no way through for enemies, Blinded near it, and friends pass', () => {
   mage(17, 'prismatic-wall');
@@ -926,7 +926,7 @@ test('Prismatic Wall: no way through for enemies, Blinded near it, and friends p
   assert.ok(refused(state, wall, { wall: { from: { x: 13, y: 0 }, to: { x: 13, y: 11 } } }).length, 'not through a creature');
 });
 
-// --- Shapechange, p. 159 ---------------------------------------------------------------------------------------------
+// --- Shapechange, p. 161 ---------------------------------------------------------------------------------------------
 
 test('Shapechange: a form up to the caster’s level that still casts spells, and another one with a Magic action', () => {
   mage(17, 'shapechange', 'fire-bolt');
@@ -946,7 +946,7 @@ test('Shapechange: a form up to the caster’s level that still casts spells, an
   assert.equal(holds(other), 'Shapechange');
 });
 
-// --- Storm of Vengeance, p. 166 ----------------------------------------------------------------------------------------
+// --- Storm of Vengeance, p. 165 ----------------------------------------------------------------------------------------
 
 test('Storm of Vengeance: thunder, acid, lightning, hail and wind, one after another', () => {
   mage(17, 'storm-of-vengeance');
@@ -1003,7 +1003,7 @@ test('True Polymorph: an enemy that fails becomes something weak, a friend somet
   assert.equal(holds(strong), 'True Polymorph');
 });
 
-// --- Weird, p. 173 -----------------------------------------------------------------------------------------------------------
+// --- Weird, p. 174 -----------------------------------------------------------------------------------------------------------
 
 test('Weird: 10d10 and Frightened for the caster’s enemies only, then 5d10 or an end to it', () => {
   mage(17, 'weird');

@@ -1374,7 +1374,7 @@ function run(
     offMap: (at) => at.x < 0 || at.y < 0 || (ctx.grid?.offMap?.(at, 1) ?? false),
   });
   /**
-   * Forcecage (p. 133): "If the creature tries to use teleportation or interplanar travel to leave,
+   * Forcecage (p. 134): "If the creature tries to use teleportation or interplanar travel to leave,
    * it must first make a Charisma saving throw." No magic goes in or out of an Antimagic Field, and
    * nobody can teleport into a Forbiddance. `to`: `null` for another place altogether.
    */
@@ -4089,7 +4089,7 @@ function run(
     const effects = countDown(goesOn, at, c.id);
     e.effects = [...effects.items, ...still];
     for (const effect of effects.expired) {
-      // Flesh to Stone (p. 132): "If you maintain your Concentration on this spell for the entire
+      // Flesh to Stone (p. 133): "If you maintain your Concentration on this spell for the entire
       // possible duration, the target is Petrified until the condition is ended".
       if (effect.tally_ends === effect.condition) {
         e.effects.push({ ...effect, ends: null, concentration: false });
@@ -6959,7 +6959,7 @@ function run(
         const inside = disc(center, radius);
         const edges = outlineOf(inside);
         // Other rings are made of the wall's own sections. A Prismatic Wall is "a globe up to 30 feet in
-        // diameter" instead of its 90 feet (p. 154).
+        // diameter" instead of its 90 feet (p. 155).
         if (spell.mechanics?.unique !== "prismatic_wall") long(edges.length * 5);
         // Round the ring, so that two edges next to each other make a section of 10 feet.
         const turn = ({ from, to }: GridWall) =>
@@ -7131,7 +7131,7 @@ function run(
             wall.segments.some((w) => segmentsMeet(middle(p), middle(q), w.from, w.to)),
         ),
       );
-    // Prismatic Wall (p. 153): "If you position the wall in a space occupied by a creature, the
+    // Prismatic Wall (p. 155): "If you position the wall in a space occupied by a creature, the
     // spell ends instantly without effect." It isn't cast there at all.
     const amid =
       spell.mechanics?.unique === "prismatic_wall" &&
@@ -16358,7 +16358,7 @@ function sensesOf(e: Encounter, ctx: EncounterContext, c: EncounterCombatant): S
   return {
     ...own,
     darkvision: Math.max(own.darkvision, ...lent.map(({ modifier: m }) => m.darkvision ?? 0)),
-    // True Seeing (p. 170)
+    // True Seeing (p. 171)
     truesight: Math.max(own.truesight, ...lent.map(({ modifier: m }) => m.truesight ?? 0)),
   };
 }
@@ -16811,7 +16811,7 @@ export function terrainOf(
     costs.clear();
     for (const [at, what] of creatures) if (what === "difficult") creatures.set(at, "pass");
   }
-  // Prismatic Wall (p. 154): its caster and those it names "can pass through … without harm".
+  // Prismatic Wall (p. 155): its caster and those it names "can pass through … without harm".
   const passable = e.zones
     .filter((z) => z.unique === "prismatic_wall" && z.unaffected.includes(c.id))
     .flatMap((z) => z.segments);
@@ -17004,7 +17004,7 @@ export function moverOf(
             x.target === c.id && x.condition === "frightened" && x.source
               ? e.combatants.find((y) => y.id === x.source)
               : undefined;
-          // Conjure Fey (p. 116): "with both you and the spirit as the source of the fear".
+          // Conjure Fey (p. 118): "with both you and the spirit as the source of the fear".
           const spirit = e.zones.find((z) => z.force && z.by === x.source && z.label === x.label);
           const ghost =
             source && spirit?.point ? [{ ...source, position: spirit.point, altitude: 0 }] : [];
@@ -17026,7 +17026,7 @@ export function moverOf(
       const within = (at: AirPoint) => !!area && inArea(area, { position: at, size });
       return [{ label: z.label, stops: (a: AirPoint, b: AirPoint) => within(a) !== within(b) }];
     }
-    // Forcecage (p. 133): "a creature inside the spell's area can't leave it by nonmagical means".
+    // Forcecage (p. 134): "a creature inside the spell's area can't leave it by nonmagical means".
     if (z.unique === "forcecage" && !z.segments.length) {
       const area = zoneArea(e, ctx, z);
       // No part of it can be on the other side of the bars.

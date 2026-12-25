@@ -56,7 +56,7 @@ export function usualPicks(state, me, m) {
   if (picksType(m)) return { damage_type: likelyType(state, me.side, m.damage_types).type };
   // Spirit Guardians (page 164): Radiant "if you are good or neutral", and its own side unaffected.
   if (m?.zone?.designate) return { ...(m.damage_types ? { damage_type: m.damage_types[0] } : {}), unaffected: state.encounter.combatants.filter(({ side }) => side === me.side).map(({ id }) => id) };
-  // Weird (page 173): "Each creature of your choice" in its area.
+  // Weird (page 174): "Each creature of your choice" in its area.
   if (m?.save?.spares === 'chosen') return { unaffected: state.encounter.combatants.filter(({ side }) => side === me.side).map(({ id }) => id) };
   if (m?.choose_condition) return { condition: m.conditions[0].condition };
   if (m?.choices?.includes('dodge')) return { choice: 'dodge' };

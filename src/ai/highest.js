@@ -43,7 +43,7 @@ export function highestSteps(scene, { options, uses, elsewhere }) {
   const steps = [];
   if (!standing.length) return steps;
 
-  // Irresistible Dance (page 141): an action to collect itself. It loses its movement until then, and
+  // Irresistible Dance (page 143): an action to collect itself. It loses its movement until then, and
   // every attack on it has Advantage.
   const free = options.find(({ action }) => action.type === 'recover');
   if (free) steps.push({ value: (free.chance ?? 0.4) * 0.6 * worth({ power: Math.max(me.power, 4) }), option: free, why: 'to be itself again' });

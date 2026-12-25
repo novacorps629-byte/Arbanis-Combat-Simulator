@@ -47,7 +47,7 @@ function harmOf(state, me, spell, slot) {
 
 // --- places ---------------------------------------------------------------------------------------
 
-/** Meteor Swarm (page 148) and Fire Storm (page 131): as many areas as catch another enemy, and no friends. */
+/** Meteor Swarm (page 149) and Fire Storm (page 132): as many areas as catch another enemy, and no friends. */
 function manyAreas(state, me, { spell, slot }, offer) {
   const { map } = around(state);
   const { area, areas } = spell.mechanics;
@@ -136,7 +136,7 @@ function cages(state, me, { spell, slot }, offer) {
   }
 }
 
-/** Conjure Celestial (page 116): the pillar that burns the most enemies and heals the most friends. */
+/** Conjure Celestial (page 118): the pillar that burns the most enemies and heals the most friends. */
 function lightDoes(state, me, spell, slot, squares, except = []) {
   const harm = harmOf(state, me, spell, slot);
   const { heals } = spell.mechanics.zone;
@@ -227,7 +227,7 @@ export function cuts(state, me, spell, slot, offer) {
   }
 }
 
-/** Wall of Ice (page 171) and Prismatic Wall (page 154), closed around enemies while others are outside. */
+/** Wall of Ice (page 172) and Prismatic Wall (page 155), closed around enemies while others are outside. */
 export function shutsIn(state, me, spell, slot, offer) {
   const { round } = spell.mechanics.wall;
   const range = feetOf(spell);
@@ -287,7 +287,7 @@ function restoresAll(state, me, { spell, slot }, offer) {
   });
 }
 
-/** How many come along with a spell that takes its caster away (Etherealness: page 127). */
+/** How many come along with a spell that takes its caster away (Etherealness: page 128). */
 const companions = (spell, slot) => (spell.id === 'etherealness' ? Math.max(0, 3 * (slot - spell.level) - 1) : spell.mechanics.targets ?? 20);
 
 /** Word of Recall, Etherealness, Plane Shift, Teleport and Gate: out of the fight, with those beside it. */
@@ -359,7 +359,7 @@ export function offerHighest(state, me, { spell, slot, targets }, offer) {
 
 // --- later turns ------------------------------------------------------------------------------------
 
-/** What holds a creature so that only an action of its own can end it: a dance, or a maze (pages 141 and 147). */
+/** What holds a creature so that only an action of its own can end it: a dance, or a maze (pages 143 and 148). */
 export function heldBy(state, { id }) {
   const { encounter } = state;
   const danced = encounter.effects.find((x) => x.target === id && x.action_save);
@@ -431,7 +431,7 @@ export function addHighest(state, me, { add, canPay }) {
   }
 }
 
-/** Delayed Blast Fireball (page 123): its caster can let go of it whenever that is worth it. */
+/** Delayed Blast Fireball (page 122): its caster can let go of it whenever that is worth it. */
 function blasts(state, me, zone, add) {
   const squares = new Set((engine.zoneSquares(state.encounter, zone.id, context(state)) ?? []).map(({ x, y }) => key(x, y)));
   const caught = present(state).filter(isIn(state, squares));
@@ -445,7 +445,7 @@ function blasts(state, me, zone, add) {
   });
 }
 
-/** Conjure Celestial: "when you move on your turn, you can also move the Cylinder up to 30 feet" (page 116). */
+/** Conjure Celestial: "when you move on your turn, you can also move the Cylinder up to 30 feet" (page 118). */
 function shines(state, me, zone, spell, add) {
   const { map } = around(state);
   const feet = spell.mechanics.zone.moves_along;
@@ -523,7 +523,7 @@ export function beforeWith(state, me, spell, cast, slot) {
     return kept.length ? [{ ...cast, creature_types: kept, damage_type: 'radiant', area: {}, unaffected: friendsOf(state, me).map(({ id }) => id) }, { ...cast, creature_types: kept, damage_type: 'radiant', area: {} }] : [];
   }
   if (m.summon?.forms.some(({ count_by_level: by }) => by)) {
-    // Create Undead (page 119): those who are the most together.
+    // Create Undead (page 121): those who are the most together.
     const looks = ({ monster }) => engine.challenge(catalog.monsters[monster].cr);
     return m.summon.forms.filter(({ count_by_level: by }) => by[slot]).sort((a, b) => looks(b) * b.count_by_level[slot] - looks(a) * a.count_by_level[slot])
       .map(({ id, count_by_level: by }) => ({ ...cast, summon: { forms: Array(by[slot]).fill(id) } }));

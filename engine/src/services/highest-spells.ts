@@ -814,7 +814,7 @@ export function highestSpells(tools: HighestTools) {
   };
 
   const closeTo = (z: Zone, c: C) => (tools.feetToZone(c, z) ?? Number.POSITIVE_INFINITY) <= 20;
-  /** Prismatic Wall (p. 153): Blinded for 1 minute, for whoever sees it from within 20 feet. */
+  /** Prismatic Wall (p. 155): Blinded for 1 minute, for whoever sees it from within 20 feet. */
   const dazzle = (z: Zone, c: C): void => {
     const by = byId(z.by);
     if (!by || tools.outOfFight(c) || z.unaffected.includes(c.id)) return;
@@ -826,7 +826,7 @@ export function highestSpells(tools: HighestTools) {
 
   const turnStarts = (c: C): void => {
     for (const { modifier: m } of e.marks.filter((x) => x.on === c.id)) {
-      // Regenerate (p. 157): "the target regains 1 Hit Point at the start of each of its turns".
+      // Regenerate (p. 158): "the target regains 1 Hit Point at the start of each of its turns".
       const { hp, max_hp } = tools.view(c.id);
       if (m?.regenerates && hp < max_hp && !tools.outOfFight(c))
         tools.applyTo(c, [{ type: "heal", amount: m.regenerates }]);
@@ -840,7 +840,7 @@ export function highestSpells(tools: HighestTools) {
       if (!by || tools.outOfFight(c) || z.unaffected.includes(c.id)) continue;
       if (z.unique === "tsunami" && tools.inZone(z).includes(c.id) && c.altitude <= 0) {
         // "the creature must succeed on a Strength (Athletics) check against your spell save DC to
-        // move at all" (p. 170).
+        // move at all" (p. 171).
         const { skills, ability_checks } = tools.view(c.id);
         const d20 = dice("1d20", `${z.label} (Athletics)`, c);
         if (d20 + (skills.athletics ?? ability_checks.str) < (z.save?.dc ?? 10)) {
@@ -926,7 +926,7 @@ export function highestSpells(tools: HighestTools) {
       any = true;
     }
     for (const x of [...e.effects]) {
-      // Eyebite (p. 128): "at least 60 feet away from you where it can't see you".
+      // Eyebite (p. 129): "at least 60 feet away from you where it can't see you".
       if (x.condition !== "frightened" || x.label !== "Eyebite") continue;
       const [c, t] = [byId(x.source), byId(x.target)];
       if (!c || !t || (tools.feetApart(c, t) ?? 0) < 60 || tools.canSee(t, c)) continue;

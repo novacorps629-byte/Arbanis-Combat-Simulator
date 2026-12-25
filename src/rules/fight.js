@@ -534,7 +534,7 @@ function sayWhere(events, state, encounter) {
   }
 }
 
-/** Whom a Simulacrum was made after: it is built the same way (page 160). */
+/** Whom a Simulacrum was made after: it is built the same way (page 162). */
 function likeness(state, id) {
   const { simulacrum } = state.encounter.combatants.find(({ character }) => character === id);
   const { build } = state.characters[memberOf(state, simulacrum.of).character];

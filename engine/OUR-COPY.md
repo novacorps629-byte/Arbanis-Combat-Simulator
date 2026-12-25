@@ -573,9 +573,9 @@ The 59 spells that were still missing. What each does is data in `content/srd/pa
 - **Shapes.** `shapechangeSheet` keeps the mind, the proficiencies and the Spellcasting of whoever cast Shapechange (p. 161). `polymorphSheet` is unchanged.
 - **Time Stop (p. 169)** gives its caster 1d4 + 1 turns in a row, in which nobody else's effects run on. It ends as soon as someone else is affected.
 - **Antimagic Field (p. 109)** puts aside what lasts on a creature while it is inside, and refuses spells and Magic actions in and into it.
-- **Globe of Invulnerability (p. 135)** stops spells of level 5 or lower, or higher with a higher slot, that are cast from outside.
-- **Contingency (p. 118)** waits for its caster to be at half its Hit Points. `canBeContingent` says which spells it can hold.
+- **Globe of Invulnerability (p. 136)** stops spells of level 5 or lower, or higher with a higher slot, that are cast from outside.
+- **Contingency (p. 119)** waits for its caster to be at half its Hit Points. `canBeContingent` says which spells it can hold.
 - **Disintegrate (p. 124)** also ends what is in `FORCE_SPELLS`. Both names are public.
-- **A ring of a Prismatic Wall (p. 154)** isn't measured against the 90 feet of a straight one.
+- **A ring of a Prismatic Wall (p. 155)** isn't measured against the 90 feet of a straight one.
 
 The code is in `src/models`, `src/rules` (`casting.ts`, `shapes.ts`, `sheet.ts`), `src/services` (`encounter.ts`, `highest-spells.ts`, `options.ts`, `play.ts`), `src/index.ts` and `src/messages/en.ts`. `schemas/`, the bundled content and the saved list of public names are regenerated. The tests are in `test/rules/highest-spells.rules.js` and `test/ai/highest-spells.rules.js`, outside the engine.

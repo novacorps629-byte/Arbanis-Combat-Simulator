@@ -16,7 +16,8 @@ const COVER = { none: 0, half: 2, 'three-quarters': 5 };
 const slotOf = ({ cost }) => (cost === 'bonus_action' ? 'bonus' : cost === 'free' ? 'free' : 'main');
 
 /** Whether something only does good, so that it is for one's own side. */
-const isHelp = (does) => Boolean(does.heal || does.temporary || does.removes || does.weaponBonus || does.hides || does.arms || does.veils || does.wards || does.revives || (does.roll === 'none' && does.modifiers?.length));
+const isHelp = (does) => Boolean(does.heal || does.temporary || does.removes || does.weaponBonus || does.hides || does.arms || does.veils || does.wards || does.revives || does.cures || does.boost || does.summons || does.restores || does.flies || does.hastens || does.reveals || does.strike || does.shell
+  || (does.roll === 'none' && does.modifiers?.length && !(does.damage.dice + does.damage.flat)));
 
 /**
  * What other files add to the list, as uses like any other: a potion to drink or hand over, moving
@@ -76,7 +77,8 @@ export function usesOf(scene, extras = []) {
   const help = me.helper && !me.used.action ? [{ ...HELP, action: { type: 'help', id: me.id } }] : [];
   for (const entry of [...view.can, ...extras, ...help]) {
     const { does, kind } = entry;
-    if (does.extraAction || does.grants) continue;
+    // Another shape is weighed against all of a turn (wild.js).
+    if (does.extraAction || does.grants || does.shape) continue;
     if (does.parts) {
       const targets = shared(scene, entry);
       if (targets.length) uses.push({ entry, slot: slotOf(entry), targets, reach: 0 });
@@ -96,8 +98,10 @@ export function usesOf(scene, extras = []) {
       if (does.only && !does.only.includes(x.id)) continue;
       // An attack can be made in more than one way: the best with Disadvantage, without either, and with Advantage.
       const forms = kind === 'attack' ? [-1, 0, 1].map((mode) => formsOf(scene, does, x, mode, attacks)) : null;
-      const fits = forms?.[1].does ?? does;
-      const how = (mode) => worthOn(scene, forms?.[mode + 1].does ?? does, x, { mode, attacks });
+      // Which spells Dispel Magic could end is different for each creature.
+      const own = does.dispels ? entry.ways.get(x.id).does : does;
+      const fits = forms?.[1].does ?? own;
+      const how = (mode) => worthOn(scene, forms?.[mode + 1].does ?? own, x, { mode, attacks });
       const rule = ruleWorth(scene, entry, x);
       const usual = how(0);
       if (usual <= 0 && (does.dispels || !(rule > 0 && (does.heal ? x.left < x.max : usual === 0 && !x.down)))) continue;
@@ -188,7 +192,7 @@ function aimFrom(scene, use, target, space, threatened) {
   if (feet > use.reach && !(target.x === scene.me)) return null;
   if (target.does.roll !== 'attack') return 0;
   const ally = scene.friends.some((y) => y !== scene.me && !y.down && y.space && distance(scene.grid, y.space, target.x.space) <= 5);
-  return modeOf(scene, target.x, feet, { melee: target.does.melee, normal: target.does.range ?? 0, threatened, ally, tooHeavy: target.does.tooHeavy, ability: target.does.ability });
+  return modeOf(scene, target.x, feet, { melee: target.does.melee, normal: target.does.range ?? 0, threatened, ally, tooHeavy: target.does.tooHeavy, ability: target.does.ability, attack: target.does.attack });
 }
 
 /**
@@ -287,7 +291,7 @@ export function bestArea(scene, uses, space) {
       }
       if (!caught) continue;
       for (const x of friends) {
-        if (x.down || !x.space || !isIn(x === me ? space : x.space)) continue;
+        if (x.down || !x.space || !(isIn(x === me ? space : x.space) || (x === me && use.entry.does.onSelf))) continue;
         if (use.entry.does.roll !== 'none') ids.push(x.id);
         value -= (1.5 + 2 * scene.profile.teamwork) * worthOn(scene, use.entry.does, { ...x, friend: false, damage: x.max - x.left, save: 1 }) / wanted(scene, { ...x, damage: 0 });
       }

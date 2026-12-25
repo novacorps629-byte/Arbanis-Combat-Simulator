@@ -22,6 +22,8 @@ export const ItemInstanceSchema = z.object({
   equipped: z.boolean().default(false),
   attuned: z.boolean().default(false),
   charges_spent: z.int().min(0).default(0),
+  /** Uses spent of its powers with a limit, by the power's id or its `shares` (our addition). */
+  powers_spent: z.record(z.string(), z.int().min(1)).optional(),
   /** A spell made it, and it disappears with the next Long Rest (Goodberry; our addition). */
   expires: z.boolean().optional(),
   notes: z.string().default(""),
@@ -61,6 +63,11 @@ export const CharacterStateSchema = z.object({
   heroic_inspiration: z.boolean().default(false),
   /** Spells on you that last for hours, until a Long Rest (Mage Armor, Aid; our addition). */
   lasting: z.array(z.object({ spell: z.string(), slot_level: z.int().min(1).max(9) })).default([]),
+  /** The Beast's form it has now, and what gave it (Wild Shape, Polymorph; our addition). */
+  shape: z
+    .object({ form: z.string(), source: z.enum(["wild-shape", "polymorph"]) })
+    .nullable()
+    .optional(),
   /** Spent spell slots per spell level: `[1, 0, 2]`. */
   spell_slots_spent: z.array(z.int().min(0)).default([]),
   /**
@@ -143,8 +150,9 @@ export const PlayActionSchema = z
           }),
         )
         .optional(),
-      /** Resistances it has just now, besides its own (Shadowy Form; our addition). */
+      /** Resistances and Immunities it has just now, besides its own (our addition). */
       resistances: z.array(z.string()).optional(),
+      immunities: z.array(z.string()).optional(),
       critical: z.boolean().optional(),
     }),
     z.object({ type: z.literal("heal"), amount: n.min(0) }),
@@ -194,6 +202,13 @@ export const PlayActionSchema = z
     /** A spell that lasts for hours starts or ends on you (Mage Armor, Aid; our addition). */
     z.object({ type: z.literal("add_lasting"), spell: id, slot_level: n.min(1).max(9) }),
     z.object({ type: z.literal("remove_lasting"), spell: id }),
+    /** It takes a Beast's form, with its Temporary Hit Points, or its own again (our additions). */
+    z.object({
+      type: z.literal("take_shape"),
+      form: id,
+      source: z.enum(["wild-shape", "polymorph"]),
+    }),
+    z.object({ type: z.literal("leave_shape") }),
     /** A dead character is alive again, with this many Hit Points (Revivify; our addition). */
     z.object({ type: z.literal("revive"), hp: n.min(1) }),
     /** Switch a toggle on (spending its use) or off: `barbarian:rage`. */
@@ -229,6 +244,13 @@ export const PlayActionSchema = z
       spend_only: z.boolean().optional(),
     }),
     z.object({ type: z.literal("set_charges"), id, spent: n.min(0) }),
+    /** Pays for a magic item's power: `charges` of it, a use, or the item itself (our addition). */
+    z.object({
+      type: z.literal("spend_power"),
+      id,
+      power: z.string().optional(),
+      charges: n.min(0).optional(),
+    }),
     /**
      * Buy an item at its price (`qty` times its bundle: 20 Arrows for 1 GP), paying from the coins
      * with change; `price` overrides it (`"40 GP"`: a deal, or an item without a listed price).

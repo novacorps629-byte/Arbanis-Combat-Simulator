@@ -51,6 +51,11 @@ export const CharacterBuildSchema = z.object({
   choices: z.record(z.string(), z.array(z.string())).default({}),
   levels: z.array(LevelUpSchema).default([]),
   /**
+   * The Beast forms a Druid knows for Wild Shape, by monster id (our addition). It can't take a
+   * form without them. More than its level allows, or ones it can't take, don't count.
+   */
+  forms: z.array(z.string()).optional(),
+  /**
    * Content packs the build needs besides the SRD (manifest ids). Optional; validation reports
    * a listed pack that isn't loaded, instead of a list of unknown ids.
    */

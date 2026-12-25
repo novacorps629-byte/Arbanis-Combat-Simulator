@@ -11,11 +11,14 @@
 
 import { decide } from '../ai/decide.js';
 import { applyOption, createFight } from '../rules/fight.js';
+import { itemTitle } from '../rules/gear.js';
 import { fightSettings } from '../rules/settings.js';
+import { carriable } from './content.js';
 import { checkDay, checkProfile, checkSetup } from './formats.js';
 import { idsIn } from './members.js';
 import { findNamed, listing, plainly } from './names.js';
 import { arrange, changeHero, HERO_FIELDS, isQuick, joinFight, prune, rememberItem, tacticsOf, withCharacters } from './quick.js';
+import { giveItems } from './request.js';
 import { unfinishedIn } from './unfinished.js';
 
 /** The side that the results are about: the one called "party", or else the first. */
@@ -73,7 +76,7 @@ export function preparePlan(content, said, { set = [], add = [], without = [], k
   const problems = [];
   const sizes = new Map([...Object.values(content.catalog.monsters).map(({ id, size }) => [id, size]), ...[...content.characters.keys()].map((id) => [id, 'Medium'])]);
   const items = new Set(['weapons', 'armor', 'gear', 'tools', 'magic_items'].flatMap((name) => Object.keys(content.catalog[name])));
-  for (const setup of setups) problems.push(...checkSetup(setup, { maps: content.maps, profiles, sizes, items }));
+  for (const setup of setups) problems.push(...checkSetup(setup, { maps: content.maps, profiles, sizes, items, ...carriable(content.catalog) }));
   const all = withCharacters(content, setups);
   if (isDay) problems.push(...checkDay({ ...saved, parts: saved.parts.map(({ without: _, ...part }) => part) }, all));
   if (problems.length) throw new Error([`${plan.name} can't be run like this:`, ...new Set(problems)].join('\n'));
@@ -167,6 +170,11 @@ function applySet(content, plan, setups, profiles, text) {
 
   if (HERO_FIELDS.includes(field)) {
     const heroes = chosen.filter(({ setup, member }) => setup.characters?.[member.use]);
+    if (field === 'with' && heroes.length < chosen.length) {
+      giveItems(chosen.filter((x) => !heroes.includes(x)).map(({ member }) => member), written.toLowerCase(), content);
+      for (const { setup, member } of heroes) changeHero(setup, member, field, written, content);
+      return done(`with ${whose} with ${written}`);
+    }
     if (!heroes.length) throw new Error(`${whose} can't get another ${field}. Only ready-made characters can.`);
     for (const { setup, member } of heroes) changeHero(setup, member, field, written, content);
     return done(`with ${['with', 'without'].includes(field) ? `${whose} ${field} ${written}` : `${its} ${field} set to ${written}`}`);
@@ -201,7 +209,7 @@ function applySet(content, plan, setups, profiles, text) {
       rememberItem(setup, member, item, value);
       if (value === 0) delete member.carry[item];
     }
-    return done(`with ${whose} carrying ${written} ${plainly(item)}`);
+    return done(`with ${whose} carrying ${written} ${item.includes(':') ? itemTitle(item, content.catalog) : plainly(item)}`);
   }
 
   // Anything else is a part of the tactics profile, changed in a copy of it.
@@ -268,12 +276,16 @@ export const contentFor = (content, plan) => ({
   profiles: new Map(Object.entries(plan.profiles)),
 });
 
-/** Plays one fight to its end, with the 'fast' tactics or the 'full' ones, which look ahead. */
-export function playFight(setup, content, seed, settings = {}, carried = {}, tactics = 'fast') {
+/**
+ * Plays one fight to its end, with the 'fast' tactics or the 'full' ones, which look ahead. `watch`
+ * sees the state before each choice.
+ */
+export function playFight(setup, content, seed, settings = {}, carried = {}, tactics = 'fast', watch = () => {}) {
   let state = createFight(setup, content, seed, settings, carried);
   const events = [...state.opening];
   for (let choices = 0; !state.over; choices++) {
     if (choices === TOO_MANY) throw new Error(`The fight didn't end after ${TOO_MANY} choices. It was in round ${state.encounter.round}.`);
+    watch(state);
     const done = applyOption(state, decide(state, content.profiles, tactics));
     state = done.state;
     events.push(...done.events);

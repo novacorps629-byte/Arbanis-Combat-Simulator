@@ -15,6 +15,7 @@ import { distance, parseSquare } from '../core/grid.js';
 import { coverFrom } from '../core/sight.js';
 import { fullProfile } from './profile.js';
 import { martialSteps } from './martial.js';
+import { wildSteps } from './wild.js';
 import { answerFor } from './react.js';
 import { inOrder, playForward } from './ahead.js';
 import { bestFrom, extrasOf, feetOut, goalOf, likedRange, placesOf, placeWorth, plansFor, turnsFor, usesOf, wayHarm, waysOut } from './options.js';
@@ -111,8 +112,8 @@ function takeTurn(state, scene, ahead) {
         const planned = here.does[slot]?.use === use && here.does[slot].target.x === target.x;
         const whole = planned ? here.does[slot] : one;
         // What helps the attacks after it, such as Hunter's Mark, comes first.
-        const { mark, modifiers } = use.entry.does;
-        const early = planned && slot !== 'main' && (mark || modifiers) && whole.value > LITTLE ? here.does.main?.value ?? 0 : 0;
+        const { mark, modifiers, boost, hastens, flies, cures } = use.entry.does;
+        const early = planned && slot !== 'main' && (mark || modifiers || boost || hastens || flies || (cures && target.x === scene.me)) && whole.value > LITTLE ? here.does.main?.value ?? 0 : 0;
         add(whole.value + early, optionOf(whole), 'from here');
       }
     }
@@ -142,15 +143,16 @@ function takeTurn(state, scene, ahead) {
     const option = others.find(({ action }) => action.type === 'search');
     if (option) add((scene.standing.length ? 0.06 : 0.25) * worth(me) + LITTLE, option, 'to find who is hiding');
   }
-  // Misty Step: a better place without walking there, or without being struck at on the way.
+  // Misty Step, or a Cape of the Mountebank: a better place without walking there, or without being struck at on the way.
   const step = others.find(({ action, choose }) => action.type === 'cast' && choose?.to?.squares);
   if (step && scene.standing.length && !runs) {
     const spots = [places[0], ...step.choose.to.squares.map((name) => ({ space: { position: parseSquare(name), size: me.size, altitude: 0 }, move: null, feet: 0 }))];
-    const without = uses.filter(({ slot, entry }) => slot !== 'bonus' && !(entry.kind === 'spell' && entry.does.level > 0));
+    const takes = step.cost === 'bonus_action' ? 'bonus' : 'main';
+    const without = uses.filter(({ slot, entry }) => slot !== takes && !(step.kind === 'spell' && entry.kind === 'spell' && entry.does.level > 0));
     const { plans: there } = plansFor(scene, without, spots, worthOf);
     const { plans: afoot } = plansFor(scene, without, places, worthOf);
     const [to] = there;
-    const gain = to.value - afoot[0].value - price(scene, { level: step.action.slot_level ?? 2 });
+    const gain = to.value - afoot[0].value - price(scene, step.kind === 'item' ? { limited: true } : { level: step.action.slot_level ?? 2 });
     if (to.place !== places[0]) add(gain, { ...step, action: { ...step.action, to: { ...to.place.space.position } } }, 'to be somewhere better at once');
   }
   // Shut in by a wall that can be broken, it breaks it.
@@ -213,7 +215,10 @@ function takeTurn(state, scene, ahead) {
       return bestFrom({ ...scene, me: mine, friends: scene.friends.map((y) => (y === me ? mine : y)) }, attacksOnly, me.space, true).main?.value ?? 0;
     };
     const top = Math.max(0, best.value, ...steps.map(({ value }) => value), ...compared.map(({ value }) => value));
-    for (const { first, value, option, why } of martialSteps(scene, { options: others, strikes, elsewhere: best.value, stay: here.stand, acted, reached: mainHere > LITTLE })) {
+    for (const { first, value, option, why } of [
+      ...martialSteps(scene, { options: others, strikes, elsewhere: best.value, stay: here.stand, acted, reached: mainHere > LITTLE }),
+      ...wildSteps(scene, { options: others, elsewhere: mainBest, acted }),
+    ]) {
       add(first && value > LITTLE ? top + value : value, option, why);
     }
   }
@@ -298,7 +303,7 @@ function optionOf({ use, target, targets, area }) {
   const action = { ...entry.action, ...target.change };
   const { id: aimedAt, name } = target.x;
   const aimed = !area && entry.aim !== 'self' && !entry.does.everyone;
-  if (['spell', 'ability'].includes(entry.kind)) action.targets = aimed ? targets : [];
+  if (['spell', 'ability'].includes(entry.kind) || action.type === 'cast') action.targets = aimed ? targets : [];
   else if (aimed) action.target = aimedAt;
   // Everyone in reach at once, as with Intimidating Presence.
   if (entry.does.everyone) Object.assign(action, { target: targets[0], targets });
@@ -307,11 +312,14 @@ function optionOf({ use, target, targets, area }) {
     id: aimed ? `${entry.id}:${aimedAt}` : entry.id,
     kind: entry.kind,
     cost: entry.cost,
-    label: `${titleOf(entry)}${target.change?.word ? ` (${target.change.word})` : ''}${aimed ? ` at ${name}` : ''}`,
+    label: `${titleOf(entry)}${target.change?.word ? ` (${target.change.word})` : ''}${aimed ? aimedLabel(entry, target.x) : ''}`,
     ...(aimed ? { target: aimedAt } : {}),
     action,
   };
 }
+
+/** " at Ogre". A potion is " for Cleric", and one that is drunk needs no name. */
+const aimedLabel = ({ kind, action }, { id, name, friend }) => (kind === 'item' && friend ? id === action.id ? '' : ` for ${name}` : ` at ${name}`);
 
 /** What can be left off an attack, the least important first. */
 const EXTRAS = [['cunning', 'technique', 'mastery'], ['brutal'], ['two_handed'], ['force_damage'], ['riders']];

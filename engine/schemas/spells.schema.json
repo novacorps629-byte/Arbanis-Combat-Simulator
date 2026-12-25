@@ -2921,6 +2921,9 @@
             "type": "string"
           }
         },
+        "bolts": {
+          "type": "boolean"
+        },
         "no_combat_effect": {
           "type": "boolean"
         },

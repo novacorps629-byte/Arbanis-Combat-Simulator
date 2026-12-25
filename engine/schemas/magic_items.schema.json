@@ -3189,6 +3189,9 @@
                 "default": false,
                 "type": "boolean"
               },
+              "emanates": {
+                "type": "boolean"
+              },
               "most": {
                 "type": "string",
                 "enum": [
@@ -6457,6 +6460,9 @@
             "condition"
           ],
           "additionalProperties": false
+        },
+        "willing": {
+          "type": "boolean"
         },
         "teleports": {
           "type": "integer",

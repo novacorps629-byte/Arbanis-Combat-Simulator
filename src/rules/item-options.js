@@ -7,7 +7,7 @@
 // the same potions are one option. Page numbers are from the SRD 5.2.1.
 
 import * as engine from '../../engine/dist/index.js';
-import { around, context, memberOf } from './fight.js';
+import { around, context, memberOf, viewOf } from './fight.js';
 
 /** Every power of everything it carries, with what is left of it. */
 export const itemPowers = (state, who) =>
@@ -15,6 +15,14 @@ export const itemPowers = (state, who) =>
 
 /** What it carries: `{ id, item, qty, equipped }`, for characters and for stat blocks. */
 export const inventoryOf = (state, who) => engine.carrierOf(context(state), memberOf(state, who)).inventory;
+
+/**
+ * What takes an action, and with Fast Hands the same as a Bonus Action: "Take the Utilize action, or
+ * take the Magic action to use a magic item that requires that action" (Thief, page 64).
+ */
+export const quickly = (state, who, entries) =>
+  !viewOf(state, who).rules.includes('fast_hands') ? entries : entries.flatMap((entry) =>
+    entry.cost !== 'action' ? [entry] : [entry, { ...entry, cost: 'bonus_action', label: `${entry.label} as a Bonus Action`, action: { ...entry.action, bonus_action: true } }]);
 
 /** The engine's list of powers that can be used now, each `named` for its option's id. */
 export function listedPowers(state, who, { items }) {
@@ -29,5 +37,5 @@ export function listedPowers(state, who, { items }) {
     const isSame = action.type === 'cast' && found.has(named);
     if (!isSame) found.set(name, { ...entry, named: name });
   }
-  return [...found.values()];
+  return quickly(state, who, [...found.values()]);
 }

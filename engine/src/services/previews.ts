@@ -33,6 +33,7 @@ import {
   terrainOf,
   turnsFor,
   zoneArea,
+  zoneEntrance,
 } from "./encounter";
 import { checkAction } from "./options";
 import { refusalCode } from "./refusals";
@@ -135,7 +136,9 @@ export function previewMove(
     combatants: e.combatants.map((x) => (x.id === c.id ? { ...x, position: { ...p } } : x)),
   });
   const occupants = (state: Encounter, z: Zone): Set<string> => {
-    const squares = zoneArea(state, ctx, z);
+    const squares = z.triggers.includes("move")
+      ? zoneArea(state, ctx, z)
+      : zoneEntrance(state, ctx, z);
     if (!squares) return new Set();
     return new Set(
       state.combatants

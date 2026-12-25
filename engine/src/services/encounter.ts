@@ -82,6 +82,7 @@ import {
   type D20TestResult,
   type Decide,
   type Decision,
+  deathSaveModifiers,
   decision,
   type HitReroll,
   lastingDice,
@@ -89,6 +90,7 @@ import {
   makeAttack,
   modeReason,
   monsterSpells,
+  overcomes,
   type ParryReaction,
   type ReactableRoll,
   type RollMode,
@@ -98,6 +100,7 @@ import {
   rollAbilityCheck,
   rollD20,
   rollD20Test,
+  rollDeathSave,
   rollSavingThrow,
   type SaveActionLine,
   type SaveResult,
@@ -236,6 +239,8 @@ export interface EncounterContext {
   readonly grid?: CallerGrid;
   /** Combatants that hold no weapon now, which the caller keeps track of: they can't Parry. */
   readonly empty_handed?: readonly string[];
+  /** Combatants that hold a weapon that isn't a Monk weapon, likewise: Martial Arts doesn't work. */
+  readonly other_weapons?: readonly string[];
   /** Only whether an action is allowed is asked: nobody casts Counterspell on it. */
   readonly trial?: boolean;
 }
@@ -351,7 +356,8 @@ export function encounterCombatant(
     return withDodge(ctx, encounter, c, withItems(own, c, ctx.catalog));
   }
   const ref = characterRef(ctx, c);
-  const base = combatantFromCharacter(ref.build, ref.state, ctx.catalog);
+  const other_weapon = ctx.other_weapons?.includes(c.id) ?? false;
+  const base = combatantFromCharacter(ref.build, ref.state, ctx.catalog, { other_weapon });
   // A form's ability waiting to recharge (a Giant Spider's Web).
   const ready = c.expended.length
     ? { save_actions: base.save_actions.filter((a) => !c.expended.includes(a.name)) }
@@ -1231,6 +1237,8 @@ function run(
   let damager: EncounterCombatant | null = null;
   /** Whose zone does the damage being applied now, if one does. */
   let zoneOwner: EncounterCombatant | null = null;
+  /** The damage being applied now is a fall's, which nobody deals. */
+  let tumbling = false;
   /**
    * SRD "Cutting Words" (p. 35): "When a creature that you can see within 60 feet of yourself makes
    * a damage roll … subtract the number rolled from the creature's roll, reducing the damage".
@@ -1776,6 +1784,14 @@ function run(
       });
       instances = instances.map((d) =>
         d.type === "cold" ? { ...d, amount: Math.max(0, d.amount - off.total) } : d,
+      );
+    }
+    // Overcome Defenses is for all the damage it deals: a feature's or a zone's too.
+    const by = zoneOwner ?? damager;
+    if (by && by.id !== c.id && instances?.length && !tumbling) {
+      const dealer = encounterCombatant(e, by.id, ctx);
+      instances = instances.map((d) =>
+        overcomes(dealer, d.type ?? null) ? { ...d, ignores_resistance: true } : d,
       );
     }
     return {
@@ -2414,8 +2430,24 @@ function run(
     const def = lookup(ctx.catalog.magic_items, item)?.grants.toggles.find((x) => x.id === toggle);
     if (def?.rounds) c.toggle_rounds[key] = def.rounds;
   };
+  /**
+   * Fast Hands (Thief, SRD p. 64): "As a Bonus Action, you can … Take the Utilize action, or take the
+   * Magic action to use a magic item that requires that action" (our addition).
+   */
+  const needsFastHands = (c: EncounterCombatant, bonus: boolean | undefined): void => {
+    if (bonus && !encounterCombatant(e, c.id, ctx).rules.includes("fast_hands"))
+      fail(message("refusal.no_fast_hands", { name: c.name }));
+  };
   /** What using a power takes on its turn (our addition). */
-  const payEconomy = (c: EncounterCombatant, power: ItemPower, name: string): void => {
+  const payEconomy = (
+    c: EncounterCombatant,
+    power: ItemPower,
+    name: string,
+    bonus?: boolean,
+  ): void => {
+    const slow = power.economy === "action" || power.economy === "utilize";
+    if (bonus && !slow) fail(message("refusal.not_an_action", { power: name }));
+    needsFastHands(c, bonus);
     if (power.economy === "free") {
       onTurn(c, "act");
       canAct(c);
@@ -2423,8 +2455,9 @@ function run(
     else {
       // SRD p. 205: activating a magic item takes the Magic action, unless it says Utilize.
       const magic = power.economy === "action";
-      if (magic && c.surged) fail(message("refusal.action_surge_additional_action"));
-      takeAction(c, magic ? "Magic" : "Utilize");
+      if (magic && !bonus && c.surged) fail(message("refusal.action_surge_additional_action"));
+      takeAction(c, magic ? "Magic" : "Utilize", bonus);
+      if (magic) magicBy = c.id;
     }
   };
   /** The power that is filed among the spells under this id (`feather-token--whip`). */
@@ -3279,8 +3312,7 @@ function run(
     !(z.save?.grounded && (x.altitude > 0 || (x.leap?.from && !x.leap.up))) &&
     inArea(squares, gridSpace(ctx, x));
   /** The positioned creatures in a zone. */
-  const inZone = (z: Zone): string[] => {
-    const squares = zoneSquares(z);
+  const inZone = (z: Zone, squares = zoneSquares(z)): string[] => {
     return e.combatants.filter((x) => inZoneNow(z, squares, x)).map((x) => x.id);
   };
   /** Apply what a zone does to someone, as the doing of whoever made it. */
@@ -3337,6 +3369,7 @@ function run(
       rng,
       decide,
       magic: true,
+      ...(caster ? { dealer: encounterCombatant(e, caster.id, ctx) } : {}),
     });
     notes.push(
       message("zone.save", {
@@ -3440,7 +3473,9 @@ function run(
   };
   /** Who is in each zone now, to find who enters one after a move. */
   const zoneOccupants = (): Map<string, Set<string>> =>
-    new Map(e.zones.map((z) => [z.id, new Set(inZone(z))]));
+    new Map(e.zones.map((z) => [z.id, new Set(inEntrance(z))]));
+  /** Who is where entering the zone counts: in the wall itself, for a Wall of Fire. */
+  const inEntrance = (z: Zone): string[] => inZone(z, zoneEntrance(e, ctx, z));
   /** Creatures now in a zone that weren't before (they entered it, or it moved onto them) save. */
   const zoneEntries = (before: Map<string, Set<string>>, mover?: string): void => {
     for (const z of [...e.zones]) {
@@ -3448,7 +3483,7 @@ function run(
       // barrier, the spell ends."
       if (z.by === mover && spellOf(ctx, z)?.zone?.bars_except) {
         const had = before.get(z.id) ?? new Set<string>();
-        const has = new Set(inZone(z));
+        const has = new Set(inEntrance(z));
         const passed = e.combatants.find((x) => had.has(x.id) !== has.has(x.id) && isBarred(ctx, z, x));
         if (passed) {
           const why = message("why.forced_through", { name: passed.name });
@@ -3459,7 +3494,7 @@ function run(
       }
       if (!z.triggers.includes("enter")) continue;
       const was = before.get(z.id) ?? new Set<string>();
-      const entered = inZone(z).filter((id) => !was.has(id));
+      const entered = inEntrance(z).filter((id) => !was.has(id));
       if (entered.length)
         zoneSave(z, entered, message("why.enters_zone", { count: entered.length }));
     }
@@ -3780,11 +3815,14 @@ function run(
       }
       if (play.dying && settings.auto_death_saves) {
         // A Death Saving Throw is a saving throw, so Bless and Bane count (SRD "Death Saving Throws").
-        const bonus = lastingDice(encounterCombatant(e, c.id, ctx), "save", null, [], rng);
+        const { rules, proficiency_bonus } = sheet;
+        const own = deathSaveModifiers(rules, proficiency_bonus, ref.state.exhaustion);
+        // Beacon of Hope (p. 112): Advantage on Death Saving Throws.
         const advantage = lasting.some(({ modifier: m }) => m.death_saves);
-        applyTo(c, [
-          { type: "death_save", ...(bonus ? { bonus } : {}), ...(advantage ? { advantage } : {}) },
-        ]);
+        const how = { rng, decide, advantage };
+        const { d20, dice, bonus } = rollDeathSave(encounterCombatant(e, c.id, ctx), own, how);
+        const added = bonus ? { bonus } : {};
+        applyTo(c, [{ type: "death_save", roll: d20, dice, ...added }]);
       } else if (play.dying) notes.push(message("turn.death_save", { name: c.name }));
     }
     for (const x of e.combatants) {
@@ -4058,7 +4096,9 @@ function run(
       }
     }
     const hurt = adjustDamage({ amount: total, type: "bludgeoning" }, view.defenses).amount > 0;
+    tumbling = true;
     applyTo(c, [{ type: "damage", instances: [{ amount: total, type: "bludgeoning" }] }]);
+    tumbling = false;
     if (hurt && !outOfFight(ctx, c)) applyTo(c, [{ type: "add_condition", condition: "prone" }]);
   };
   /** Who has cast Feather Fall in this action, on how many more falling creatures it works. */
@@ -4113,7 +4153,8 @@ function run(
     return false;
   };
   /** SRD "Flying": it falls when Incapacitated, Prone or without a Fly Speed, unless it hovers. */
-  const fallFromAir = (): void => {
+  const fallFromAir = (): boolean => {
+    let fell = false;
     for (const c of e.combatants) {
       // On the ground, or under it.
       if (c.altitude <= 0) continue;
@@ -4141,7 +4182,9 @@ function run(
       const feet = c.altitude;
       c.altitude = 0;
       if (!gone) fall(c, feet);
+      fell = true;
     }
+    return fell;
   };
   /**
    * The end of a leap: down from a High Jump, or off a ledge. "If you land in Difficult Terrain, you
@@ -4902,10 +4945,7 @@ function run(
     const studied = e.masteries.find(
       (m) => m.mastery === "studied" && m.by === c.id && m.on === t.id,
     );
-    if (studied) {
-      const why = { name: c.name, target: t.name };
-      modes.push(modeReason("advantage", message("reason.studied", why)));
-    }
+    if (studied) modes.push(modeReason("advantage", studiedReason(c, t)));
     // Steady Aim: "Advantage on your next attack roll on the current turn" (our addition).
     const steady = c.steady?.advantage === true && current()?.id === c.id;
     if (steady) modes.push(modeReason("advantage", message("reason.steady_aim")));
@@ -5069,14 +5109,7 @@ function run(
     useInspiration(c, hit.inspiration);
     if (help) e.helps = e.helps.filter((h) => h !== help);
     e.masteries = e.masteries.filter((m) => m !== vex && m !== sap && m !== studied);
-    // "If you make an attack roll against a creature and miss, you have Advantage on your next
-    // attack roll against that creature before the end of your next turn" (Studied Attacks, p. 48).
-    if (!hit.hit && attacker.rules.includes("studied_attacks") && !outOfFight(ctx, t)) {
-      const skip_current = current()?.id === c.id;
-      const ends = { at: "end" as const, of: c.id, count: 1, skip_current };
-      e.masteries.push({ mastery: "studied", by: c.id, on: t.id, ends });
-      notes.push(message("feature.studied", { name: c.name, target: t.name }));
-    }
+    if (!hit.hit) study(c, t);
     e.marks = e.marks.filter((m) => m !== mark && m !== sundered && !once.includes(m));
     if (hit.hit && savage) c.riders_used.push("savage-attacker");
     const rollMsg = message("attack.roll", {
@@ -6327,6 +6360,14 @@ function run(
         used.masteries.push(vex);
         out.push(modeReason("advantage", vexReason(c, t)));
       }
+      // Studied Attacks is for any attack roll too.
+      const studied = e.masteries.find(
+        (m) => m.mastery === "studied" && m.by === c.id && m.on === t.id && fresh(m),
+      );
+      if (studied) {
+        used.masteries.push(studied);
+        out.push(modeReason("advantage", studiedReason(c, t)));
+      }
       const sap = e.masteries.find((m) => m.mastery === "sap" && m.on === c.id && fresh(m));
       if (sap) {
         used.masteries.push(sap);
@@ -6442,6 +6483,7 @@ function run(
           return (spell.mechanics?.attack === "melee" ? parryOf(t) : null) ?? shieldOf(t);
         },
         redirect,
+        missed: (index) => study(c, targets[index] as EncounterCombatant),
         decoyFor: (index) => duplicateHit(c, targets[index] as EncounterCombatant),
         leapFrom,
         saveModesFor,
@@ -6480,6 +6522,7 @@ function run(
     c.extended = true;
     if (brew === undefined || brew.spell) acted.add(c.id);
     if (spell.mechanics?.attack && current()?.id === c.id) c.attacked = true;
+    if (r.targets.some((hit) => hit.attack?.peerless_aim)) c.aimed = true;
     const upcast = r.slot_level !== null && r.slot_level > spell.level ? r.slot_level : 0;
     notes.push(
       force?.zone || again
@@ -7092,6 +7135,9 @@ function run(
       fail(message("rule.choose_damage_type", { spell: spell.name, options: types }));
     }
     for (const t of targets) {
+      // "Choose a willing creature" (Haste): an enemy never is.
+      if (m.willing && !alliesOf(e, c.id, t))
+        fail(message("refusal.unwilling", { spell: spell.name, name: t.name }));
       const size = SIZES.indexOf(sizeOf(ctx, t) ?? "medium");
       if (m.max_size && size > SIZES.indexOf(m.max_size)) {
         fail(message("refusal.too_big", { spell: spell.name, name: t.name }));
@@ -8498,6 +8544,8 @@ function run(
       if (ending.why === "forget") e.effects = e.effects.filter((x) => x.id !== effect.id);
       else endEffect(effect, sweepWhy(ending));
     }
+    // Whoever a spell that just ended held up falls now (Telekinesis), and a fall can end more.
+    if (fallFromAir()) sweep();
   };
   /** Why an attack roll has Advantage from a spell's mark: `Guiding Bolt (Ilse's hit on Goblin)`. */
   const markReason = (mark: SpellMark): Message => {
@@ -8510,6 +8558,21 @@ function run(
     message("reason.outlined", { label: mark.label, target: find(mark.on).name });
   const helpReason = (by: string, t: EncounterCombatant): Message =>
     message("reason.help_against", { name: find(by).name, target: t.name });
+  /**
+   * After a miss: "If you make an attack roll against a creature and miss, you have Advantage on your
+   * next attack roll against that creature before the end of your next turn" (Studied Attacks, SRD
+   * p. 48; our addition).
+   */
+  const study = (c: EncounterCombatant, t: EncounterCombatant): void => {
+    if (!encounterCombatant(e, c.id, ctx).rules.includes("studied_attacks") || outOfFight(ctx, t))
+      return;
+    const skip_current = current()?.id === c.id;
+    const ends = { at: "end" as const, of: c.id, count: 1, skip_current };
+    e.masteries.push({ mastery: "studied", by: c.id, on: t.id, ends });
+    notes.push(message("feature.studied", { name: c.name, target: t.name }));
+  };
+  const studiedReason = (c: EncounterCombatant, t: EncounterCombatant): Message =>
+    message("reason.studied", { name: c.name, target: t.name });
   const vexReason = (c: EncounterCombatant, t: EncounterCombatant): Message =>
     message("reason.vex", { name: c.name, target: t.name });
   const sapReason = (by: string): Message => message("reason.sap", { name: find(by).name });
@@ -8619,10 +8682,13 @@ function run(
     c.attacks_left = 0;
     delete c.first_action;
   };
+  /** Who has just taken the Magic action, whichever way (SRD p. 185; our addition). */
+  let magicBy: string | null = null;
   /** An action on its turn (or a Bonus Action, when a feature allows it: Cunning Action). */
   const takeAction = (c: EncounterCombatant, name: string, bonus?: boolean): void => {
     onTurn(c, name);
     canAct(c);
+    if (name === "Magic" && !bonus) magicBy = c.id;
     if (releasing?.id === c.id) return; // the reaction, spent at the end
     const what = bonus ? "bonus_action" : "action";
     // Fleet Step (Open Hand, SRD p. 52): Step of the Wind's Dash, right after a Bonus Action.
@@ -9488,6 +9554,7 @@ function run(
       canAct(c);
       if (c.surged) fail(message("refusal.action_surge_additional_action"));
       takeAction(c, spell.name);
+      magicBy = c.id;
       const dc = spellDc(c, spell);
       endSpell(c.id, spell.name);
       if (action.use === "break_enchantment") {
@@ -9773,7 +9840,7 @@ function run(
         const found = powerFor(c, action.item, action.power);
         const { toggle, power, on, instance } = found;
         if (!toggle) return fail(message("refusal.cast_power", { power: power.name }));
-        payEconomy(c, power, power.name);
+        payEconomy(c, power, power.name, action.bonus_action);
         notes.push(message("item.switches", { name: c.name, power: power.name, on: !on }));
         switchToggle(c, toggle, !on);
         if (!on) payPower(c, instance.id, power.id, power.cost);
@@ -9798,7 +9865,8 @@ function run(
           fail(message("refusal.unknown_spell", { spell: potion.throws.spell }));
         const point = action.area?.point;
         if (!point) fail(message("refusal.no_point_force", { spell: item.name }));
-        takeAction(c, item.name);
+        needsFastHands(c, action.bonus_action);
+        takeAction(c, item.name, action.bonus_action);
         const placed = spell.mechanics?.zone && !spell.mechanics.zone.on_cast;
         if (placed) checkZonePoint(c, spell, point);
         const targets = placed ? [] : spellArea(c, spell, { point });
@@ -9818,9 +9886,8 @@ function run(
       const drinks = potion?.category === "potion" && potion.heal ? potion.heal : null;
       if (gear?.stabilizes) {
         if (!dying(t)) fail(message("refusal.not_at_zero", { name: t.name }));
-        // Fast Hands: "Take the Utilize action" as a Bonus Action (Thief, SRD p. 63; ours).
-        if (action.bonus_action && !encounterCombatant(e, c.id, ctx).rules.includes("fast_hands"))
-          fail(message("refusal.no_fast_hands", { name: c.name }));
+        // Fast Hands: "Take the Utilize action" as a Bonus Action (Thief, SRD p. 64; ours).
+        needsFastHands(c, action.bonus_action);
         takeAction(c, "Utilize", action.bonus_action);
       } else if (gear?.restores) {
         // "A creature can take a Bonus Action to eat one berry."
@@ -9894,6 +9961,16 @@ function run(
         fail(message("refusal.already_used_turn_2", { name: c.name, feature: spell.name }));
       }
       if (t !== c) takeAction(c, "Magic");
+      else {
+        // "If you are the target, you can move up or down as part of your move": each foot of it is a
+        // foot of movement, and there is none at Speed 0.
+        const cost = Math.abs(altitude - t.altitude);
+        const speed = speedOf(ctx, c, e);
+        if (speed === 0) refuse(message("refusal.lift_at_speed_zero", { name: c.name }));
+        if (c.moved + cost > speed + c.extra_movement)
+          refuse(message("refusal.needs_feet_movement_lift", { name: c.name, cost }));
+        c.moved += cost;
+      }
       c.features_used.push(key);
       const taken = spaceTaken(t, { ...(t.position as GridPoint), altitude });
       if (taken) fail(message("refusal.space", { taken: taken.name }));
@@ -10000,7 +10077,8 @@ function run(
         return fail(message("refusal.nothing_to_wield", { name: c.name, spell: spell.name }));
       }
       takeAction(c, "Magic");
-      const { wielded: _wielded, targets: _targets, ...does } = m;
+      // Whoever has it is willing; whom it is used on isn't asked.
+      const { wielded: _wielded, targets: _targets, willing: _willing, ...does } = m;
       const { area } = m;
       const used: SpellDef = {
         ...spell,
@@ -10487,6 +10565,7 @@ function run(
         if (z.by !== c.id) fail(message("refusal.cant_move_zone", { label: z.label }));
         placeArea(e, ctx, c, z.area, { point: action.point }, spellRangeFeet(source), z.label);
         takeAction(c, `move ${z.label}`);
+        magicBy = c.id;
       } else if (action.id !== undefined) {
         const c = find(action.id);
         const along = way?.moves_along;
@@ -10532,7 +10611,11 @@ function run(
               inArea(new Set([squareKey(to)]), { position: x.position, size: spaceOf(ctx, x) }),
           )?.id;
         }
-        if (!along) takeAction(c, `move ${z.label}`, way?.quick);
+        if (!along) {
+          takeAction(c, `move ${z.label}`, way?.quick);
+          // "you can take a Magic action to move" it (Moonbeam).
+          if (!way?.quick) magicBy = c.id;
+        }
       }
       const before = zoneOccupants();
       z.point = { ...action.point };
@@ -11040,6 +11123,13 @@ function run(
         }
         if (f.many && x === c)
           fail(message("refusal.doesnt_affect", { feature: f.name, name: c.name }));
+        // "in a 30-foot Emanation originating from you" (Intimidating Presence, SRD p. 30): Total
+        // Cover keeps a creature out of an area (p. 177). A ranged redirect needs a creature "that
+        // isn't behind Total Cover" (Deflect Attacks, p. 51).
+        if ((f.emanates || deflected?.melee === false) && x.position && c.position) {
+          if (coverBetween(e, ctx, c, x).degree === "total")
+            fail(message("refusal.behind_total_cover", { name: x.name, feature: f.name }));
+        }
         // A redirect: "within 5 feet of yourself if the attack was a melee attack or … within 60
         // feet of yourself … if the attack was a ranged attack".
         const range = deflected ? (deflected.melee ? 5 : 60) : f.area ? null : f.range;
@@ -11121,7 +11211,11 @@ function run(
         onTurn(c, `use ${f.name}`);
         canAct(c);
         spendAttack(c, false);
-      } else takeAction(c, f.name, f.economy === "bonus_action");
+      } else {
+        takeAction(c, f.name, f.economy === "bonus_action");
+        // "As a Magic action": every feature that takes an action (Divine Spark, Turn Undead…).
+        if (f.economy === "action") magicBy = c.id;
+      }
       if (f.once_per_turn && c.features_used.includes(f.key)) {
         refuse(message("refusal.already_used_turn_2", { name: c.name, feature: f.name }));
       }
@@ -11369,6 +11463,8 @@ function run(
       if (!through && spell.item_power) {
         fail(message("refusal.cant_cast", { name: c.name, spell: spell.name }));
       }
+      if (action.bonus_action && !through)
+        fail(message("refusal.not_an_action", { power: spell.name }));
       const charges = through ? (action.charges ?? through.power.cost) : 0;
       if (through && !through.charges.includes(charges)) {
         fail(message("refusal.no_charges_left", { item: through.item.name }));
@@ -11384,7 +11480,7 @@ function run(
         const { power } = through;
         const lowest = Math.max(spell.level, power.level ?? 0);
         slot_level = spell.level === 0 ? undefined : lowest + charges - power.cost;
-        if (!outside) payEconomy(c, power, spell.name);
+        if (!outside) payEconomy(c, power, spell.name, action.bonus_action);
       } else if (c.character !== null) {
         const ref = characterRef(ctx, c);
         const known = computePlaySheet(ref.build, ref.state, ctx.catalog).spells;
@@ -11464,6 +11560,7 @@ function run(
         if (!released && c.used[what]) {
           fail(message("refusal.economy_used", { name: c.name, what }));
         }
+        if (what === "action") magicBy = c.id;
         if (what === "action" && c.surged) {
           fail(message("refusal.action_surge_additional_action"));
         }
@@ -11794,7 +11891,11 @@ function run(
     // Merge with Shadows: "ends on you immediately after you take an action, a Bonus Action, or a
     // Reaction" (Boon of the Night Spirit, SRD p. 88).
     const merged = e.effects.find((x) => x.target === c.id && x.label === MERGED);
-    const again = action.type === "feature" && action.id === c.id && took("bonus_action");
+    // Not after the Bonus Action that merged it.
+    const again =
+      action.type === "feature" &&
+      action.id === c.id &&
+      action.feature.endsWith(":merge-with-shadows");
     if (merged && !again && (took("action") || took("bonus_action") || took("reaction")))
       endEffect(merged, message("why.took_action"));
     if (turnOf !== c.id || current()?.id !== c.id || !("id" in action) || action.id !== c.id)
@@ -11815,7 +11916,7 @@ function run(
     // teleport" (Boon of Dimensional Travel, SRD p. 87).
     if (rules.includes("blink_steps")) {
       const attacks = action.type === "attack" || action.type === "unarmed";
-      if (took("action") && (attacks || action.type === "cast")) c.blinks = true;
+      if ((attacks && took("action")) || magicBy === c.id) c.blinks = true;
       else if (!attacks) delete c.blinks;
     }
   }
@@ -13508,6 +13609,14 @@ export function placeArea(
  * or for an Emanation its caster's space, or the space at its point (`space` squares wide).
  * Squares the point of origin has no clear line to aren't in it.
  */
+/**
+ * The squares where entering a zone counts. Wall of Fire (p. 172) burns whoever ends its turn within
+ * 10 feet of its hot side, but only "when it enters the wall" on the way (our addition).
+ */
+export function zoneEntrance(e: Encounter, ctx: EncounterContext, z: Zone): Set<string> | null {
+  return z.wall_squares.length ? new Set(z.wall_squares.map(squareKey)) : zoneArea(e, ctx, z);
+}
+
 /**
  * The squares zone `zoneId` covers now (`null` when it has none on the grid: no point, or its
  * caster isn't placed): an Emanation follows its creature and that creature's space (its own

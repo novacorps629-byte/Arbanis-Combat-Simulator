@@ -218,6 +218,7 @@ features:
     - id: countercharm
       name: Countercharm
       economy: reaction
+      presents: true
       range: 30
       modifies_roll:
         rolls: [save]

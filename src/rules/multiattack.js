@@ -6,7 +6,9 @@
 // uses Constrict". Such an ability is written with a star in front: "*Constrict".
 
 const NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
-const COUNT = Object.keys(NUMBERS).join('|');
+/** In words, or in figures for a summoned creature, whose spell slot decides it. */
+const COUNT = [...Object.keys(NUMBERS), '\\d+'].join('|');
+const numberOf = (count) => NUMBERS[count] ?? Number(count);
 
 const splitNames = (text) => text.split(/,\s*(?:and|or)?\s*|\s+(?:and|or)\s+/).filter(Boolean);
 const repeat = (count, names) => Array.from({ length: count }, () => names);
@@ -39,14 +41,14 @@ export function readMultiattack(text, known, either = 'same', heads = null, abil
     let left = part.replace(
       new RegExp(`\\b(${COUNT})(?: other| melee| ranged)? attacks, using (.+?) in any combination`),
       (_, count, names) => {
-        add([repeat(NUMBERS[count], splitNames(names))]);
+        add([repeat(numberOf(count), splitNames(names))]);
         return '';
       },
     );
     for (const [, count, words] of left.matchAll(new RegExp(`\\b(${COUNT}) ([A-Z][\\w' -]*?) attacks?\\b`, 'g'))) {
       const names = splitNames(words);
-      if (either === 'mixed') add([repeat(NUMBERS[count], names)]);
-      else add(names.map((name) => repeat(NUMBERS[count], [name])));
+      if (either === 'mixed') add([repeat(numberOf(count), names)]);
+      else add(names.map((name) => repeat(numberOf(count), [name])));
     }
     // 2014 phrasing: "makes three attacks: one with its bite and two with its claws".
     if (found.length === 1 && !found[0].length) {

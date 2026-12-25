@@ -124,6 +124,7 @@ features:
     - id: divine-spark-heal
       name: Divine Spark (heal)
       economy: action
+      presents: true
       uses: channel-divinity
       target: other
       range: 30
@@ -138,6 +139,7 @@ features:
     - id: divine-spark
       name: Divine Spark (harm)
       economy: action
+      presents: true
       uses: channel-divinity
       target: other
       range: 30
@@ -157,6 +159,7 @@ features:
     - id: turn-undead
       name: Turn Undead
       economy: action
+      presents: true
       uses: channel-divinity
       many: true
       range: 30

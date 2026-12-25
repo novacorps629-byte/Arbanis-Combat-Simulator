@@ -800,6 +800,8 @@ export const FeatureActionSchema = z.strictObject({
   sees: z.boolean().optional(),
   /** It goes on one held Melee weapon as the Attack action begins (Sacred Weapon; P22). */
   hallows: z.boolean().optional(),
+  /** Its user presents or points something it holds, such as its Holy Symbol (P24). */
+  presents: z.boolean().optional(),
   /** A spell slot of this level brings back the use it spends (Holy Nimbus; P22). */
   slot_restores: z.int().min(1).max(9).optional(),
   creature_types: z.array(z.string()).default([]),
@@ -1749,6 +1751,8 @@ export const ModifierSchema = z.object({
    * and it can't attack, cast or use anything (Gaseous Form).
    */
   vapor: z.boolean().optional(),
+  /** It can hover: without a Speed, or Incapacitated or Prone, it stays in the air (Fly). */
+  hover: z.boolean().optional(),
   /** At the end of each of its turns it can be gone until its next one starts (Blink). */
   blinks: z.boolean().optional(),
   no_bonus_actions: z.boolean().optional(),
@@ -1871,6 +1875,8 @@ export const SpellMechanicsSchema = z
       })
       .nullable()
       .default(null),
+    /** Its targets must hear and understand the caster (Suggestion; P24). */
+    heard: z.boolean().optional(),
     /** How many creatures it can target (`null`: an area, or not limited). */
     targets: z.int().min(1).nullable().default(null),
     /** Per spell slot level above the spell's level. */
@@ -3547,6 +3553,8 @@ export const SummonSchema = z.strictObject({
   ...entity,
   /** Choices made when summoning, with their values (`form: [centipede, spider, wasp]`). */
   choices: z.record(z.string(), z.array(z.string()).min(1)).default({}),
+  /** A choice that isn't made is the same as another one (`{breath: resistance}`; P24). */
+  same_as: z.record(z.string(), z.string()).optional(),
   stat_block: z.record(z.string(), z.unknown()),
 });
 export type SummonDef = z.infer<typeof SummonSchema>;

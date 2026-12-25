@@ -863,6 +863,7 @@ export const PendingSchema = z.object({
     "slow_fall",
     // Our addition: cast Counterspell on the spell a creature is casting.
     "counterspell",
+    "returns",
     // Our addition: what a monster does instead of its attack's damage (Smother).
     "instead",
     "monster_reaction",

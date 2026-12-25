@@ -144,6 +144,7 @@ export const MESSAGES_EN = {
   "subclass.uses": "{name} uses {feature}{target, select, none {} other { ({target})}}.",
   "subclass.save": "{feature}: {name} {success, select, true {succeeds} other {fails}} ({save}).",
   "subclass.rescued": "Rage of the Gods: {name} keeps {target} up with {hp} Hit Points.",
+  "subclass.dispels": "{feature} ends {spell}.",
   "subclass.steals": "{name} steals {spell} from {from}.",
   "refusal.stolen": "{spell} was stolen from {name}.",
   "refusal.as_action_surges": "{name} can only use {feature} on a turn with Action Surge.",

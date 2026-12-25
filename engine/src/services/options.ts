@@ -679,7 +679,7 @@ export function combatantOptions(
               free: use.key,
             },
             message("label.spell_via", { spell: spellLabel(spell), via: use.name }),
-            casts.magic_action ? "action" : spellCost(spell),
+            casts.magic_action ? "action" : casts.bonus_action ? "bonus_action" : spellCost(spell),
             targets,
             {
               uses: { left, max: use.max },

@@ -1648,6 +1648,8 @@ function run(
     reroll?: HitReroll;
     reroll_advantage?: boolean;
     before?: boolean;
+    /** Whom the attack it changes is at (Improved Warding Flare). */
+    at?: string | undefined;
     /** It took no Reaction (Guided Strike on its user's own roll). */
     free?: boolean;
     /** The use it spends instead of the Reaction (Marked Fate). */
@@ -1879,7 +1881,15 @@ function run(
       bonus: m.bonus,
       d20: m.replaces ? m.bonus : null,
       used: () =>
-        reacted.push({ by: x.id, key: f.key, name: f.name, amount: 0, sign: 1, before: true }),
+        reacted.push({
+          by: x.id,
+          key: f.key,
+          name: f.name,
+          amount: 0,
+          sign: 1,
+          before: true,
+          at: roll.at?.id,
+        }),
     })),
     ...foretellings(roll),
   ];
@@ -3661,6 +3671,7 @@ function run(
   const duplicateHit = (c: EncounterCombatant, t: EncounterCombatant): boolean => {
     // Mislead (p. 150): "an illusory double of you appears where you are standing". Our reading: the
     // first hit of each creature goes through it, while nobody sees the caster.
+    if (subclasses.majestic(c, t)) return true;
     const twin = e.marks.find((m) => m.on === t.id && m.modifier?.double);
     if (twin?.modifier && !canSee(e, ctx, c, t)) {
       const seen_by = twin.modifier.seen_by ?? [];
@@ -8170,10 +8181,14 @@ function run(
     }
     for (const [i, t] of targets.entries()) {
       const type = creatureTypeOf(ctx, t);
+      const view = views[i] as Combatant;
+      if (casting && options.no_slot && subclasses.obeys(c, t, spell)) {
+        const fail_saves = { ...view.condition_rolls.fail_saves, [casting.ability]: "Charmed" };
+        views[i] = { ...view, condition_rolls: { ...view.condition_rolls, fail_saves } };
+      }
       if (casting?.succeed_types?.includes(type.toLowerCase())) succeed.set(i, type);
       // Blight: "A Plant creature automatically fails the save."
       if (casting?.fail_types?.includes(type.toLowerCase())) {
-        const view = views[i] as Combatant;
         const fail_saves = { ...view.condition_rolls.fail_saves, [casting.ability]: type };
         views[i] = { ...view, condition_rolls: { ...view.condition_rolls, fail_saves } };
       }
@@ -8192,7 +8207,7 @@ function run(
         ...(casting?.disadvantage_types?.some((x) => x.toLowerCase() === type.toLowerCase())
           ? [modeReason("disadvantage", message("reason.type", { name: t.name, type }))]
           : []),
-        ...(magic ? subclasses.saveModes(c, t) : []),
+        ...(magic ? subclasses.saveModes(c, t, spell) : []),
       ];
     };
     const nearbyViews = nearby.map((t) =>
@@ -9631,6 +9646,7 @@ function run(
     self_only: boolean;
     max_dice: boolean;
     in_shadow: boolean;
+    bonus_action: boolean;
     rests: number;
     uses: number;
     heard: boolean;
@@ -9667,6 +9683,7 @@ function run(
       self_only: !!casts.self_only,
       max_dice: !!casts.max_dice,
       in_shadow: !!casts.in_shadow,
+      bonus_action: !!casts.bonus_action,
       rests,
       uses: cost ?? 1,
       heard: !!casts.heard && (settings.raised !== "first" || !costOf(casts, spell)?.later),
@@ -15162,6 +15179,7 @@ function run(
             rng,
             decide,
             against: fs.conditions,
+            modes: subclasses.dazzles(c, x, f),
           });
           result = save;
           extendRage(c, x); // "Force an enemy to make a saving throw"
@@ -15384,6 +15402,8 @@ function run(
       // Divine Intervention and the like cast it with a use of their own, not with a slot (P22).
       const free = action.free ? freeCast(c, spell, action.free, slot_level) : null;
       if (free?.magic_action) what = "action";
+      if (free?.bonus_action) what = "bonus_action";
+      if (free?.key.endsWith(":mantle-command")) subclasses.majesty(c);
       if (free?.in_shadow && !inShadow(ctx, c)) {
         refuse(message("refusal.not_in_shadow", { name: c.name, feature: free.name }));
       }
@@ -15779,6 +15799,7 @@ function run(
       if (channel) overchannelHurts(c, channel, slot_level ?? spell.level);
       if (!outside && !through) c.cast_this_turn = afterCast(c.cast_this_turn, thisCast);
       afterCasting(c, spell, result as SpellCastResult, action.vitality);
+      if (slotted) subclasses.enchants(c, spell);
       if (spell.mechanics?.summon) {
         summonCreatures(c, cast, result as SpellCastResult, action.summon);
         const steed = e.combatants.find(
@@ -15928,6 +15949,7 @@ function run(
                 amount: r.sign * r.amount,
               }),
     );
+    if (r.before) subclasses.flares(x, r.key, r.at);
     // Shadowy Dodge (Gloom Stalker; our addition): "Whether the attack hits or misses, you can then
     // teleport up to 30 feet". The space it is in comes first, so it can stay.
     if (

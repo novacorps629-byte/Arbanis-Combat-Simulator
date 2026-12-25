@@ -1273,7 +1273,9 @@ export function computeSheet(
                 bonus:
                   typeof a.save.damage.bonus === "number"
                     ? a.save.damage.bonus
-                    : mod[a.save.damage.bonus],
+                    : a.save.damage.bonus === "class_level"
+                      ? classLevel
+                      : mod[a.save.damage.bonus],
                 types: a.save.damage.types,
                 half: a.save.damage.half,
               },

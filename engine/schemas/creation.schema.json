@@ -573,6 +573,9 @@
                   "max_dice": {
                     "type": "boolean"
                   },
+                  "bonus_action": {
+                    "type": "boolean"
+                  },
                   "in_shadow": {
                     "type": "boolean"
                   },
@@ -1270,7 +1273,9 @@
               "eldritch_strike",
               "magical_ambush",
               "versatile_trickster",
-              "spell_thief"
+              "spell_thief",
+              "improved_warding_flare",
+              "beguiling_magic"
             ]
           }
         },
@@ -1485,7 +1490,9 @@
                   "cloak_of_shadows",
                   "inspiring_smite",
                   "arcane_charge",
-                  "mage_hand_legerdemain"
+                  "mage_hand_legerdemain",
+                  "radiance_of_the_dawn",
+                  "mantle_of_inspiration"
                 ]
               },
               "activates": {
@@ -1959,6 +1966,10 @@
                                       "wis",
                                       "cha"
                                     ]
+                                  },
+                                  {
+                                    "type": "string",
+                                    "const": "class_level"
                                   }
                                 ]
                               },

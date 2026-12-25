@@ -35,7 +35,7 @@ test('Versatile Trickster: a Trip also goes for the creature beside the Mage Han
   const trip = (start, hand) => {
     const state = hand ? take(start, 'feature:rogue:mage-hand-legerdemain:bandit').state : start;
     const option = legalOptions(state).find(({ id }) => id.startsWith('attack:') && !id.includes('Unarmed') && id.endsWith(':ogre'));
-    return take(state, option, { dice: [[20, 18], [20, 18], [20, 1], [20, 1]], change: { cunning: ['trip'] }, answers: { 'Versatile Trickster': 'yes' } }).state;
+    return take(state, option, { dice: [[20, 18], [20, 18], [20, 1], [20, 1]], change: { riders: [{ rider: 'sneak-attack' }], cunning: ['trip'] }, answers: { 'Versatile Trickster': 'yes' } }).state;
   };
   const both = trip(field(13, foes), true);
   assert.deepEqual([has(both, 'ogre', 'prone'), has(both, 'bandit', 'prone')], [true, true]);

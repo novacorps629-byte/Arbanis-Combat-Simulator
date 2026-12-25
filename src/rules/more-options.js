@@ -124,7 +124,7 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
 
   // Offered at its own moment, as an attack's follow-up or after a roll.
   if (feature.teleports || feature.modifies_roll || feature.after_damage_reduced || feature.spreads_mark || feature.protects) return;
-  if (feature.subclass) {
+  if (feature.subclass && !feature.many) {
     offerSubclass(state, me, feature, entry, { offer, canAimAt });
     return;
   }
@@ -338,6 +338,14 @@ const SECOND = {
   },
   elemental_attunement({ sheet, offer }) {
     if (!sheet.toggles.some(({ key: id, active }) => active && id.endsWith(':elemental-attunement'))) offer();
+  },
+  mantle_of_inspiration({ state, me, entry, offer }) {
+    // Those with the fewest Hit Points left first, as far as the Charisma modifier goes.
+    const near = others(state, me, { ally: true }).filter((x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) <= 60);
+    const part = ({ id }) => { const { hp, max_hp: most } = viewOf(state, id); return hp / most; };
+    const all = near.sort((a, b) => part(a) - part(b)).map(({ id }) => id);
+    const targets = all.slice(0, Math.max(1, viewOf(state, me.id).modifiers.cha));
+    if (targets.length) offer({ targets }, { label: `${entry.label} on ${targets.map((id) => byName(state, id)).join(', ')}`, ...(all.length > 1 ? { choose: { targets: all, count: targets.length } } : {}) });
   },
   arcane_charge({ state, me, entry, offer }) {
     if (!me.surged) return;

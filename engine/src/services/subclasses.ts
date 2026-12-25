@@ -591,6 +591,7 @@ export function subclassFeatures(tools: SubclassTools) {
   /** After each action. True when something may have ended with it. */
   const settle = (): boolean => {
     let changed = later.settle();
+    third.settle();
     const now = angels();
     for (const c of e.combatants) {
       const angel = now.find(({ by }) => by === c);
@@ -767,6 +768,12 @@ export function subclassFeatures(tools: SubclassTools) {
       strides: later.strides,
       tandem: later.tandem,
       turnEnds: later.turnEnds,
+      dazzles: third.dazzles,
+      enchants: third.enchants,
+      flares: third.flares,
+      majestic: third.majestic,
+      majesty: third.majesty,
+      obeys: third.obeys,
       saveModes: third.saveModes,
       stolenBy: third.stolenBy,
       stolenFrom: third.stolenFrom,

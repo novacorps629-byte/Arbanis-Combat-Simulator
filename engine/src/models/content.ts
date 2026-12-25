@@ -529,6 +529,8 @@ export const FEATURE_RULES = [
   "magical_ambush",
   "versatile_trickster",
   "spell_thief",
+  "improved_warding_flare",
+  "beguiling_magic",
 ] as const;
 export type FeatureRule = (typeof FEATURE_RULES)[number];
 
@@ -680,6 +682,8 @@ export const SUBCLASS_FEATURES = [
   "inspiring_smite",
   "arcane_charge",
   "mage_hand_legerdemain",
+  "radiance_of_the_dawn",
+  "mantle_of_inspiration",
 ] as const;
 
 /**
@@ -846,7 +850,7 @@ export const FeatureActionSchema = z.strictObject({
           dice: Dice,
           /** More dice at higher class levels: `[{level: 7, dice: 2d8}]`. */
           scaling: z.array(z.strictObject({ level: z.int(), dice: Dice })).default([]),
-          bonus: z.union([z.int(), z.enum(ABILITIES)]).default(0),
+          bonus: z.union([z.int(), z.enum(ABILITIES), z.literal("class_level")]).default(0),
           /** The damage type, or the user's choice among several. */
           types: z.array(z.enum(DAMAGE_TYPES)).min(1),
           half: z.boolean().default(true),
@@ -1102,6 +1106,8 @@ export const ResourceSchema = z.strictObject({
       self_only: z.boolean().optional(),
       /** Every die of its healing or Temporary Hit Points shows its highest number (Fiendish Vigor, SRD p. 73; P26). */
       max_dice: z.boolean().optional(),
+      /** Its spells take a Bonus Action (Mantle of Majesty; our addition). */
+      bonus_action: z.boolean().optional(),
       /** Only while its caster is in Dim Light or Darkness (One with Shadows, SRD p. 74; P26). */
       in_shadow: z.boolean().optional(),
       /**

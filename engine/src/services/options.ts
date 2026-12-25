@@ -26,7 +26,7 @@ import type {
   StrikeOption,
   TargetSpec,
 } from "../models/options";
-import { monsterSpells } from "../rules/combatant";
+import { isDisguise, monsterSpells } from "../rules/combatant";
 import { type DamagePart, formatDamage } from "../rules/damage";
 import { message } from "../rules/messages";
 import { attackOdds, averageDamage, failOdds } from "../rules/odds";
@@ -688,11 +688,13 @@ export function combatantOptions(
   } else {
     const def = monsterDef(ctx, c);
     for (const line of monsterSpells(def)) {
-      if (line.section === "legendary_actions") continue;
+      if (line.section === "legendary_actions" || isDisguise(line)) continue;
       const spell = lookup(ctx.catalog.spells, line.spell);
       if (!spell) continue;
       const fixed = spell.level === 0 ? null : (line.level ?? spell.level);
-      const targets = spellTargets(spell);
+      const targets: TargetSpec = line.note.startsWith("self only")
+        ? { kind: "self", count: null, range: null, ids: [c.id], area: null }
+        : spellTargets(spell);
       const limits = [
         line.per_day === null
           ? null

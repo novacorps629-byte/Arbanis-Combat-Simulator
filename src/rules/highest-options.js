@@ -291,8 +291,9 @@ function restoresAll(state, me, { spell, slot }, offer) {
 const companions = (spell, slot) => (spell.id === 'etherealness' ? Math.max(0, 3 * (slot - spell.level) - 1) : spell.mechanics.targets ?? 20);
 
 /** Word of Recall, Etherealness, Plane Shift, Teleport and Gate: out of the fight, with those beside it. */
-function leaves(state, me, { spell, slot }, offer) {
-  const near = friendsOf(state, me).filter((x) => x.id !== me.id && feetTo(state, me.id, x.id) <= spell.mechanics.within && engine.canSee(state.encounter, context(state), me, x));
+function leaves(state, me, { spell, slot, targets }, offer) {
+  // "Plane Shift (self only)", in a stat block.
+  const near = targets.kind === 'self' && spell.range !== 'Self' ? [] : friendsOf(state, me).filter((x) => x.id !== me.id && feetTo(state, me.id, x.id) <= spell.mechanics.within && engine.canSee(state.encounter, context(state), me, x));
   const along = near.slice(0, companions(spell, slot));
   for (const list of along.length ? [along, []] : [[]]) {
     offer(undefined, { targets: list.map(({ id }) => id) }, {
@@ -336,11 +337,11 @@ export const isHighest = (m) => Boolean(m?.areas || m?.leaves || m?.zone?.heals 
   || ['forcecage', 'divine_word', 'time_stop'].includes(m?.unique));
 
 /** The options of a spell that this file knows, like offerSpell. Returns false for any other spell. */
-export function offerHighest(state, me, { spell, slot }, offer) {
+export function offerHighest(state, me, { spell, slot, targets }, offer) {
   const m = spell.mechanics;
   // By itself Wish does nothing: what it duplicates is offered as options of their own.
   if (spell.id === 'wish') return true;
-  const about = { spell, slot };
+  const about = { spell, slot, targets };
   if (m.dusts) dusts(state, me, about, offer);
   if (m.wall && m.damage.length && !m.wall.side && !m.wall.between) cuts(state, me, spell, slot, offer);
   if (m.wall && (m.unique === 'prismatic_wall' || (m.wall.between && m.wall.breaks && m.damage.length))) shutsIn(state, me, spell, slot, offer);

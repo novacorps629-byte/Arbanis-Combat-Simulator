@@ -384,7 +384,9 @@ export function highestSpells(tools: HighestTools) {
     for (const t of all) {
       if (tools.outOfFight(t) || !tools.canLeave(t, spell.name)) continue;
       tools.goneForGood(t, spell.name);
+      // Alive and well, somewhere else.
       t.departed = true;
+      t.defeated = false;
     }
   };
 

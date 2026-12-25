@@ -94,6 +94,7 @@ import {
   type ModeReason,
   makeAttack,
   modeReason,
+  isDisguise,
   monsterSpells,
   overcomes,
   type ParryReaction,
@@ -15009,6 +15010,9 @@ function run(
         // A monster casts it through an action that lists it (legendary ones: `legendary`).
         try {
           line = monsterCastLine(monsterDef(ctx, c), c.name, wish ?? spell, action.via);
+          // "Beast or Humanoid form only, no Temporary Hit Points gained" in a stat block: a
+          // disguise, which does nothing in a fight (P27).
+          if (isDisguise(line)) fail(message("refusal.disguise", { spell: spell.name, name: c.name }));
         } catch (error) {
           if (error instanceof RangeError) fail(ruleReason(error));
           throw error;
@@ -15276,6 +15280,10 @@ function run(
       const struckAt = caught ?? named ?? (onSelf || selfOnly ? [c.id] : []);
       if (selfOnly && (struckAt.length !== 1 || struckAt[0] !== c.id)) {
         fail(message("refusal.self_only", { feature: free.name, name: c.name }));
+      }
+      // "Plane Shift (self only)", in a stat block (P27).
+      if (line?.note.startsWith("self only") && named?.some((id) => id !== c.id)) {
+        fail(message("refusal.self_only", { feature: spell.name, name: c.name }));
       }
       // Words of Creation (Bard L20, SRD p. 33; P26): second target must be within 10 feet of the first.
       if (

@@ -158,7 +158,7 @@ export function offerSpell(state, me, { action, targets }, offer) {
     const plain = offer;
     offer = (target, change, more = {}) => plain(target, change, { ...more, ...(more.does ? { does: { ...more.does, level: 9, above: 0 } } : {}), choose: { ...more.choose, spell: around(state).wishes ??= wishesOf(around(state).catalog) } });
   }
-  if (offerHighest(state, me, { spell, slot }, offer)) return true;
+  if (offerHighest(state, me, { spell, slot, targets }, offer)) return true;
   if (m.teleports) {
     const squares = squaresToAppear(state, me, m.teleports, Boolean(m.brings));
     const enemies = enemiesOf(state, me);

@@ -931,6 +931,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
 
   const me = memberOf(state, who);
   const options = [];
+  const times = new Map();
   const add = ({ named, ...option }) => {
     // Conjure Minor Elementals: the type of its extra damage (page 118).
     const elements = elementsFor(state, me, option.action, option.target);
@@ -939,7 +940,10 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
       option.choose = { ...option.choose, element: elements };
     }
     if (tried ? whyNot(state, option).length : refusal(state, option.action)) return false;
-    options.push({ id: optionId({ named, ...option }), who, ...option });
+    // Two places for one wall, or a Teleport with and without friends: `spell:teleport:2`.
+    const id = option.id ?? optionId({ named, ...option });
+    times.set(id, (times.get(id) ?? 0) + 1);
+    options.push({ ...option, id: times.get(id) > 1 ? `${id}:${times.get(id)}` : id, who });
     return true;
   };
   // On the demiplane that Banishment sends it to, there is nothing to do but wait (page 112).
@@ -1206,7 +1210,13 @@ export function applyOption(state, option) {
   carryOn(work);
   // Teleport, Plane Shift and the like: gone from this fight, as if they had left the map.
   const departed = work.state.encounter.combatants.filter((x) => x.departed && !work.state.fled.some(({ id }) => id === x.id));
-  if (departed.length && !work.state.over) {
+  if (work.state.over) {
+    // Nobody of theirs is left, so the fight ended there and then.
+    for (const { id, side } of departed) {
+      work.events.push({ type: 'left', who: id });
+      work.state.fled = [...work.state.fled, { id, side }];
+    }
+  } else if (departed.length) {
     const now = engine.currentCombatant(work.state.encounter)?.id;
     for (const { id } of departed) {
       work.events.push({ type: 'left', who: id });

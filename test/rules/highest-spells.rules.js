@@ -1035,3 +1035,33 @@ test('Wish: any other spell of level 8 or lower, for its level 9 slot and withou
   assert.deepEqual(refused(state, wishes.find(({ action }) => action.spell === 'fire-storm').id, { spell: 'forcecage', word: 'box', area: { point: { x: 6, y: 2 } } }), []);
   assert.ok(refused(state, heal.id, { spell: 'meteor-swarm' }).length, 'no spell of level 9');
 });
+
+// --- in stat blocks ----------------------------------------------------------------------------------------------
+
+test('Stat blocks: a dragon’s Shapechange is only a disguise, and "self only" takes nobody along', () => {
+  const dragon = scene(['adult-brass-dragon C5'], ['ogre L8'], 'adult-brass-dragon');
+  assert.ok(!ids(dragon).some((id) => id.includes('shapechange')));
+  const scorching = legalOptions(dragon).find(({ action }) => action.spell === 'scorching-ray');
+  const forged = { ...scorching, action: { type: 'cast', id: 'adult-brass-dragon', spell: 'shapechange', via: 'Spellcasting', targets: ['adult-brass-dragon'], form: 'ape' } };
+  assert.ok(whyNot(dragon, forged).length);
+  const fiends = scene(['rakshasa C5', 'ogre E5'], ['fighter L8'], 'rakshasa');
+  const shifts = legalOptions(fiends).filter(({ action }) => action.spell === 'plane-shift');
+  assert.equal(shifts.length, 1);
+  assert.deepEqual(shifts[0].action.targets, []);
+  assert.ok(whyNot(fiends, { ...shifts[0], action: { ...shifts[0].action, targets: ['ogre'] } }).length);
+  const { state } = take(fiends, shifts[0]);
+  assert.deepEqual(state.fled.map(({ id }) => id), ['rakshasa']);
+});
+
+test('Everyone can leave at once, and each of the ways to do it has a name of its own', () => {
+  mage(15, 'teleport');
+  const state = scene(['mage C5', 'fighter D5'], ['ogre H5'], 'mage');
+  assert.deepEqual(ids(state).filter((id) => id.startsWith('spell:teleport')), ['spell:teleport', 'spell:teleport:2']);
+  const { state: after, events } = take(state, 'spell:teleport');
+  assert.deepEqual(after.over, { winner: 'right', reason: 'fled', rounds: 1 });
+  assert.deepEqual(after.fled.map(({ id }) => id).sort(), ['fighter', 'mage']);
+  assert.ok(!events.some(({ type, status }) => type === 'status' && status === 'dead'));
+  const dragon = scene(['ancient-silver-dragon A1', 'ogre F6'], ['bandit H1'], 'ancient-silver-dragon');
+  const gone = take(dragon, legalOptions(dragon).find(({ action }) => action.spell === 'teleport'));
+  assert.ok(!gone.events.some(({ type, status }) => type === 'status' && status === 'dead'), 'nobody dies of it');
+});

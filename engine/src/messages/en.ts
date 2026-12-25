@@ -348,6 +348,7 @@ export const MESSAGES_EN = {
   "spell.repelling_blast": "Repelling Blast pushes {target} {feet} feet away.",
   "refusal.not_in_shadow": "{name} must be in Dim Light or Darkness to use {feature}",
   "refusal.self_only": "{feature} can only target {name}",
+  "refusal.disguise": "{spell} only disguises {name}, and isn't cast in a fight",
   "refusal.words_of_creation_apart":
     "Words of Creation's second target must be within 10 feet of the first",
   "refusal.no_pact_weapon": "{name} has no Pact Weapon bonded",

@@ -139,6 +139,8 @@ export interface MonsterTools {
   saveText(save: SaveResult): Message;
   dealt(parts: readonly { amount: number; type: string | null }[]): Message[];
   abilityScore(c: C, ability: (typeof ABILITIES)[number]): number;
+  /** Its Hit Point maximum "can't be reduced" (Aura of Life). */
+  keepsMaximum(c: C): boolean;
   concentrate(c: C, label: string): void;
   /** A melee attack that it makes at once against whoever is near it. */
   lashOut(c: C): void;
@@ -224,7 +226,7 @@ export function monsterEffects(tools: MonsterTools) {
 
   /** Part of a maximum goes, until a Long Rest. */
   const drain = (c: C, t: C, amount: number, label: string) => {
-    if (amount <= 0 || tools.outOfFight(t)) return;
+    if (amount <= 0 || tools.outOfFight(t) || tools.keepsMaximum(t)) return;
     if (t.monster === null) tools.play(t, { type: "drain", amount });
     else {
       const max = tools.view(t.id).max_hp;
@@ -408,7 +410,7 @@ export function monsterEffects(tools: MonsterTools) {
       ...(x.lures ? { lures: true } : {}),
       ...(x.shares_damage ? { shares_damage: true } : {}),
       ...(x.becomes ? { becomes: x.becomes } : {}),
-      ...(x.controls && t.side !== c.side ? { was_side: t.side } : {}),
+      ...(x.controls ? { controls: true } : {}),
       ...(lasting ? { with_marks: true } : {}),
     });
     if (!e.effects.some((y) => y.id === id)) return false;
@@ -423,10 +425,6 @@ export function monsterEffects(tools: MonsterTools) {
         label,
       }),
     );
-    if (x.controls && t.side !== c.side) {
-      t.side = c.side;
-      notes.push(message("monster.controls", { name: t.name, by: c.name }));
-    }
     if (x.place) {
       if (x.place === "inside") {
         // "which is no longer Grappled"
@@ -630,10 +628,6 @@ export function monsterEffects(tools: MonsterTools) {
             (m.kind === "no_healing" || m.kind === "modifier")
           ),
       );
-    }
-    if (effect.was_side !== undefined) {
-      const t = e.combatants.find((x) => x.id === effect.target);
-      if (t) t.side = effect.was_side ?? t.side;
     }
     if (effect.place) comeOut(effect);
     // "the target is immune to this ghost's Possession for 24 hours"

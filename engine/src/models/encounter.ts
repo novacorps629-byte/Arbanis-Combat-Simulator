@@ -230,8 +230,10 @@ export const EncounterCombatantSchema = z.object({
       by: z.record(z.string(), z.int()),
     })
     .optional(),
-  /** It took the actions of Hasten this turn: a third Slam. */
-  hastened: z.string().optional(),
+  /** Attacks more with its Multiattack this turn (Hasten: a third Slam). */
+  hastened: z.int().optional(),
+  /** Feet it can leap once this turn for 10 feet of movement (Leap). */
+  leaps: z.int().optional(),
   /** The squares it moved over since it last did something else (a charge). */
   run: z.array(z.object({ x: z.int(), y: z.int() })).optional(),
   /** It just damaged a creature that was Bloodied already (Rampage). */
@@ -443,8 +445,8 @@ export const EncounterEffectSchema = z.object({
   place: MonsterEffectSchema.shape.place,
   spits: MonsterEffectSchema.shape.spits,
   shares_damage: z.boolean().optional(),
-  /** The side the target was on before it was made to fight for the source's (Dominate Mind). */
-  was_side: z.string().nullable().optional(),
+  /** Its target fights for the source's side meanwhile, as with `dominates` (Dominate Mind). */
+  controls: z.boolean().optional(),
   /** At 0 Hit Points the target becomes this monster (a werewolf's curse). */
   becomes: z.string().optional(),
   /** Its hold is let go of after this many times its damage came (the frog lets out its meal). */

@@ -551,7 +551,8 @@
             "resists": [
               "necrotic"
             ],
-            "revives": 1
+            "revives": 1,
+            "keeps_maximum": true
           }
         }
       }
@@ -766,7 +767,9 @@
         "charmed",
         "petrified",
         "curse",
-        "exhaustion"
+        "exhaustion",
+        "ability_score",
+        "max_hp"
       ],
       "consumes": "diamond-dust"
     }
@@ -4194,7 +4197,7 @@
   {"target":"monsters/hezrou","op":"set","path":"bonus_actions.0.deed","value":{"do":"move","feet":30,"costs":10}},
   {"target":"monsters/lamia","op":"set","path":"bonus_actions.0.deed","value":{"do":"move","feet":30,"costs":10}},
   {"target":"monsters/giant-ape","op":"set","path":"bonus_actions.0.deed","value":{"do":"move","feet":30,"costs":10}},
-  {"target":"monsters/clay-golem","op":"set","path":"bonus_actions.0.deed","value":{"do":"actions","actions":["dash","disengage"]}},
+  {"target":"monsters/clay-golem","op":"set","path":"bonus_actions.0.deed","value":{"do":"actions","actions":["dash","disengage"],"attacks":1}},
   {"target":"monsters/darkmantle","op":"set","path":"actions.1.deed","value":{"do":"darkness","size":15}},
   {"target":"monsters/giant-hyena","op":"set","path":"bonus_actions.0.deed","value":{"do":"move","share":0.5,"after_bloodied":true,"followed_by":"Bite"}},
   {"target":"monsters/gnoll-warrior","op":"set","path":"bonus_actions.0.deed","value":{"do":"move","share":0.5,"after_bloodied":true,"followed_by":"Rend"}},

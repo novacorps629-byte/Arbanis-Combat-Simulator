@@ -223,6 +223,7 @@ export const PlayActionSchema = z
     z.object({ type: z.literal("set_exhaustion"), level: n.min(0).max(6) }),
     // Our additions (P31): the Hit Point maximum, or an ability score, goes down until a Long Rest.
     z.object({ type: z.literal("drain"), amount: n.min(0) }),
+    z.object({ type: z.literal("make_whole"), what: z.enum(["max_hp", "ability_score"]) }),
     z.object({ type: z.literal("weaken"), ability: z.enum(ABILITIES), amount: n.min(0) }),
     z.object({ type: z.literal("set_concentration"), spell: z.string().nullable() }),
     z.object({ type: z.literal("set_inspiration"), value: z.boolean() }),

@@ -1585,6 +1585,8 @@ export const ModifierSchema = z.object({
   no_verbal: z.boolean().optional(),
   /** At 0 Hit Points it regains this many at the start of its turn (Aura of Life). */
   revives: z.int().min(1).optional(),
+  /** Its Hit Point maximum can't be reduced (Aura of Life; P31). */
+  keeps_maximum: z.boolean().optional(),
   /** The Aura of Protection of whoever has this gives Half Cover (Smite of Protection). */
   aura_cover: z.boolean().optional(),
   /**
@@ -2921,6 +2923,8 @@ const MonsterDeedSchema = z.discriminatedUnion("do", [
   z.strictObject({
     do: z.literal("actions"),
     actions: z.array(z.enum(["dash", "disengage", "hide"])).min(1),
+    /** Its Multiattack has so many attacks more this turn. */
+    attacks: z.int().min(1).optional(),
     dark: z.boolean().optional(),
   }),
   /** It pulls whom it holds with this ability toward itself (Reel). */

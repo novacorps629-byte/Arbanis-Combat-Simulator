@@ -215,6 +215,7 @@ import {
   PlayError,
   playedSize,
   spendPower,
+  withoutWorst,
 } from "./play";
 import { refusalCode } from "./refusals";
 import { afterCast, castTurnRefusals, dazeRefusal, planMetamagic, turnUses } from "./spell-turn";
@@ -375,6 +376,7 @@ export function encounterCombatant(
       ...base,
       ...(c.size ? { size: sizeOf(ctx, c) ?? null, space: spaceForSize(c.size) } : {}),
       ...(c.heads ? { attacks_per_action: Math.max(1, c.heads.alive) } : {}),
+      ...(c.hastened ? { attacks_per_action: base.attacks_per_action + c.hastened } : {}),
       id: c.id,
       name: c.name,
       inspiration_die: c.inspiration?.die ?? null,
@@ -445,7 +447,7 @@ function armorOf(
   const suits = Object.values(ctx.catalog.armor).filter((a) => a.category !== "shield");
   if (c.monster !== null) {
     const { gear } = monsterDef(ctx, c);
-    const worn = suits.find((a) => gear.toLowerCase().includes(a.name.toLowerCase()));
+    const worn = suits.find((a) => (gear ?? "").toLowerCase().includes(a.name.toLowerCase()));
     if (!worn || (c.corroded?.armor ?? 0) >= worn.base_ac - 10) return null;
     return { id: worn.id, name: worn.name, base: worn.base_ac };
   }
@@ -545,7 +547,7 @@ export function metalOn(ctx: EncounterContext, c: EncounterCombatant): "armor" |
     return items.some((i) => isMetal(i.is)) ? "weapon" : null;
   }
   const def = monsterDef(ctx, c);
-  const gear = def.gear.split(/,\s*/).map(slugify);
+  const gear = (def.gear ?? "").split(/,\s*/).map(slugify);
   if (gear.some((id) => heavy(id) || heavy(`${id}-armor`))) return "armor";
   const attacks = def.actions.filter((a) => a.attack).map((a) => slugify(a.name));
   return [...gear, ...attacks].some((id) => isMetal(id.replace(/s$/, "")) || isMetal(id))
@@ -1168,6 +1170,7 @@ function run(
       return computePlaySheet(ref.build, ref.state, ctx.catalog).scores[ability];
     },
     armorOf: (c) => armorOf(ctx, c),
+    keepsMaximum: (c) => modifiersOn(e, c.id).some(({ modifier: m }) => m.keeps_maximum),
     concentrate: (c, label) => {
       if (concentrationOf(c) === label) return;
       if (c.monster !== null) applyTo(c, [{ type: "set_concentration", spell: label }]);
@@ -8377,12 +8380,30 @@ function run(
         }
         if (condition === "curse") {
           if (!curseLabels(t).length) fail(message("refusal.not_cursed", { name: t.name }));
+        } else if (condition === "max_hp" || condition === "ability_score") {
+          if (!lessThanWhole(t, condition))
+            fail(message("refusal.nothing_reduced", { name: t.name }));
         } else if (!conditionsOf(ctx, t).has(condition as string) && !exhausted(t, condition)) {
           const name = lookup(ctx.catalog.conditions, condition as string)?.name ?? "";
           fail(message("refusal.isnt", { other: t.name, name }));
         }
       }
     }
+  };
+  /**
+   * What a monster has taken of its Hit Point maximum or of an ability score, which Greater
+   * Restoration gives back: "any reduction to one of the target's ability scores" is the worst one.
+   */
+  const lessThanWhole = (t: EncounterCombatant, what: "max_hp" | "ability_score"): boolean => {
+    const { max_hp_lost, ability_lost } = t.monster !== null ? t : characterRef(ctx, t).state;
+    return what === "max_hp"
+      ? (max_hp_lost ?? 0) > 0
+      : Object.values(ability_lost ?? {}).some((lost) => lost > 0);
+  };
+  const makeWhole = (t: EncounterCombatant, what: "max_hp" | "ability_score"): void => {
+    if (t.monster === null) return play(t, { type: "make_whole", what });
+    if (what === "max_hp") delete t.max_hp_lost;
+    else t.ability_lost = withoutWorst(t.ability_lost);
   };
   /** Banishment (p. 112): the target is "transported to a harmless demiplane for the duration". */
   const sendAway = (c: EncounterCombatant, t: EncounterCombatant, spell: string): void => {
@@ -9088,7 +9109,10 @@ function run(
         const why = message("why.restored", { spell: spell.name });
         const [curse] = condition === "curse" ? curseLabels(t) : [];
         if (curse) endCurse(t, curse);
-        else if (exhausted(t, condition)) {
+        else if (condition === "max_hp" || condition === "ability_score") {
+          makeWhole(t, condition);
+          notes.push(message("spell.makes_whole", { name: t.name, spell: spell.name }));
+        } else if (exhausted(t, condition)) {
           const { exhaustion } = characterRef(ctx, t).state;
           applyTo(t, [{ type: "set_exhaustion", level: exhaustion - 1 }]);
           notes.push(message("spell.less_exhaustion", { name: t.name, level: exhaustion - 1 }));
@@ -9965,15 +9989,20 @@ function run(
       }
       case "move":
         // The caller makes the move itself, right after this.
-        if (deed.costs) c.moved += deed.costs;
+        // A leap is one move, like the Jump spell's, and the 10 feet are paid with it.
+        if (deed.feet) {
+          c.leaps = deed.feet;
+          delete c.bounded;
+        }
         if (deed.followed_by === "Hide") c.owed = "Hide";
-        else if (deed.followed_by) c.granted_attacks = { attack: deed.followed_by, count: 1 };
+        else if (deed.followed_by && !deed.carrying) c.granted_attacks = { attack: deed.followed_by, count: 1 };
         delete c.bloodlust;
         break;
       case "actions":
         if (deed.actions.includes("dash")) c.extra_movement += speedOf(ctx, c, e);
         if (deed.actions.includes("disengage")) c.disengaged = true;
-        c.hastened = line.name;
+        if (deed.actions.includes("hide")) c.owed = "Hide";
+        if (deed.attacks) c.hastened = deed.attacks;
         break;
       case "reel": {
         const held = mine.filter((x) => x.label === deed.label);
@@ -10020,10 +10049,12 @@ function run(
           no();
           return;
         }
-        const amount = roll(
+        const rolled = roll(
           `${deed.temp_hp.dice}${deed.temp_hp.bonus ? `+${deed.temp_hp.bonus}` : ""}`,
           rng,
-        ).total;
+        );
+        const amount = rolled.total;
+        rng.note?.({ kind: "item", by: c.id, dice: rolled.rolls, total: amount, why: line.name });
         applyTo(t, [{ type: "set_temp_hp", amount, replace: false }]);
         const ends = { at: "start" as const, of: c.id, count: 1, skip_current: false };
         addModifiers(
@@ -10189,9 +10220,11 @@ function run(
         (x) =>
           x.target === c.id &&
           x.condition === "charmed" &&
-          Object.values(ctx.catalog.spells).some(
-            (y) => y.name === x.label && y.mechanics?.dominates,
-          ),
+          // An aboleth's Dominate Mind does the same (P31).
+          (x.controls ||
+            Object.values(ctx.catalog.spells).some(
+              (y) => y.name === x.label && y.mechanics?.dominates,
+            )),
       );
       const by = hold && e.combatants.find((x) => x.id === hold.source);
       if (c.dominated && (!by || by.id !== c.dominated.by)) {
@@ -14360,6 +14393,7 @@ function resetTurn(c: EncounterCombatant): void {
   delete c.bounded;
   delete c.first_action;
   delete c.hastened;
+  delete c.leaps;
   delete c.run;
   delete c.owed;
 }
@@ -15218,7 +15252,7 @@ export const boundsOf = (e: Encounter, c: EncounterCombatant): number =>
 
 const boundsOn = (e: Encounter, c: EncounterCombatant): number =>
   currentCombatant(e)?.id === c.id
-    ? Math.max(0, ...modifiersOn(e, c.id).map(({ modifier: m }) => m.bounds ?? 0))
+    ? Math.max(c.leaps ?? 0, ...modifiersOn(e, c.id).map(({ modifier: m }) => m.bounds ?? 0))
     : 0;
 
 /** Its jump after a step, or why it can't make that step: too far, or too high to land on. */

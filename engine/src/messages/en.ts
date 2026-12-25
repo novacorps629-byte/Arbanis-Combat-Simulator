@@ -198,6 +198,7 @@ export const MESSAGES_EN = {
   "mark.burning": "{label}: {target} is burning.",
   "zone.bursts": "{name} sets off {label}.",
   "zone.cleared": "{spell} clears fog out of {label}.",
+  "spell.makes_whole": "{spell} gives {name} back what was reduced.",
   "spell.less_exhaustion":
     "{name} has {level, plural, =0 {no Exhaustion} other {Exhaustion #}} now.",
   "away.gone": "{name} is gone ({spell}).",
@@ -581,6 +582,7 @@ export const MESSAGES_EN = {
   "refusal.choose_effect": "Choose an effect for {spell}: {choices, list, or}",
   "refusal.choose_types": "Choose creature types for {spell}: {types, list, or}",
   "refusal.not_cursed": "{name} isn't cursed",
+  "refusal.nothing_reduced": "Nothing is reduced for {name}",
   "refusal.silenced": "{name} can't cast a spell with a Verbal component in {label}",
   "refusal.not_cast_with": "{name} can't cast {spell} with {use}",
   "refusal.not_hallowed": "{name} has no Sacred Weapon on {attack}",
@@ -1260,7 +1262,6 @@ export const MESSAGES_EN = {
   "monster.weakens": "{name}'s {ability} score drops by {amount}.",
   "monster.corrodes": "{label} corrodes {name}'s {item} (−1).",
   "monster.destroys": "{name}'s {item} is destroyed.",
-  "monster.controls": "{name} acts as an ally of {by} now.",
   "monster.lets_out": "{name} is out of {by}.",
   "monster.wound": "{label}: {name} loses {amount} Hit Points.",
   "monster.not_undone": "{name} tries to end {label}, and fails ({check}).",

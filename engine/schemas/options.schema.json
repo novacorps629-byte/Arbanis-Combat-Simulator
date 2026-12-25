@@ -8438,6 +8438,9 @@
                     "minimum": 1,
                     "maximum": 9007199254740991
                   },
+                  "keeps_maximum": {
+                    "type": "boolean"
+                  },
                   "aura_cover": {
                     "type": "boolean"
                   },
@@ -10555,6 +10558,27 @@
           "required": [
             "type",
             "amount"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "make_whole"
+            },
+            "what": {
+              "type": "string",
+              "enum": [
+                "max_hp",
+                "ability_score"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "what"
           ],
           "additionalProperties": false
         },

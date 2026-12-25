@@ -48,6 +48,9 @@ const SETTINGS = {
   'mimic.form': { value: 'object', isRight: (value) => ['object', 'own_form'].includes(value) },
   // D136: whether a 'melee_hit' with a Piercing weapon goes through an Incapacitated vampire's heart.
   'vampire.stake': { value: 'melee_hit', isRight: (value) => ['melee_hit', 'never'].includes(value) },
+  // Whether the halves of a Black Pudding or Ochre Jelly that splits have 'half' of its Hit Points as
+  // their maximum, or its 'whole' maximum.
+  'split.maximum': { value: 'half', isRight: (value) => ['half', 'whole'].includes(value) },
   // D100: a Swarm of Insects climbs or flies, "GM's choice" (page 361).
   'insects.speed': { value: 'climb', isRight: (value) => ['climb', 'fly'].includes(value) },
   // The Half-Dragon's Draconic Origin, "GM's choice" (page 297): what its data says, or another type.

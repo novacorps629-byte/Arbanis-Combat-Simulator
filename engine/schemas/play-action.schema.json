@@ -451,6 +451,26 @@
           "properties": {
             "type": {
               "type": "string",
+              "const": "make_whole"
+            },
+            "what": {
+              "type": "string",
+              "enum": [
+                "max_hp",
+                "ability_score"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "what"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
               "const": "weaken"
             },
             "ability": {

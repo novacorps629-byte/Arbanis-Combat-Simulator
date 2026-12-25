@@ -1,0 +1,305 @@
+// What monsters can do besides attacks, saves and spells (P31): leaps, charges, teleports and the
+// like (`deed` in the data), sweeping through others, and the ways to get free of what monsters
+// leave on a creature. Page numbers are from the SRD 5.2.1.
+
+import { squareName } from '../core/grid.js';
+import { effectOf, NOTHING } from './effects.js';
+import { around, blockOf, engineCheck, follow, isDead, isDown, memberOf, multiattackOf, plain, viewOf } from './fight.js';
+import { attacksOpen } from './multiattack.js';
+import { feetBetween, moveOptions, speedsOf, spaceOf } from './movement.js';
+import { isHiddenFrom } from './senses.js';
+import { averageOf, squaresToAppear } from './spell-options.js';
+
+/** The action or Bonus Action of a creature's stat block with this name. */
+export const abilityOf = (state, me, name) => {
+  const def = blockOf(state, me);
+  return def && [...def.actions, ...def.bonus_actions, ...def.reactions].find((line) => line.name === name);
+};
+
+// --- abilities inside a Multiattack ---------------------------------------------------------------
+
+/**
+ * The names a Multiattack's text can use for a creature's other abilities, each with the ones it can
+ * be. A sphinx's "Roar" is whichever of its three comes next.
+ */
+export function namedAbilities(def) {
+  const names = new Map();
+  for (const { name, save, deed, attack, sequence } of def.actions) {
+    if (attack || (!save && !deed)) continue;
+    const said = plain(sequence?.of ?? name);
+    names.set(said, [...(names.get(said) ?? []), plain(name)]);
+  }
+  return names;
+}
+
+/**
+ * How many of its Multiattack's attacks an ability takes the place of now, or null when it isn't
+ * part of the Multiattack, or doesn't go with what the creature has done of it already.
+ */
+export function multiattackUse(state, me, ability) {
+  const def = blockOf(state, me);
+  if (!def?.actions.some(({ name }) => name === ability)) return null;
+  const ways = multiattackOf(state, me);
+  if (!ways || (me.used.action && !state.attacks.length)) return null;
+  const before = me.used.action ? me.attacks_left : viewOf(state, me.id).attacks_per_action;
+  const open = attacksOpen(ways, [...(me.used.action ? state.attacks : []), `*${plain(ability)}`]);
+  return open === null ? null : Math.max(0, before - Math.min(before, open));
+}
+
+/** What an ability costs now: nothing more when it goes on with a Multiattack. */
+export function withMultiattack(state, me, entry) {
+  if (entry.cost !== 'action') return entry;
+  const replaces = multiattackUse(state, me, entry.action.ability);
+  if (replaces === null) return entry;
+  // A stat block's other actions, such as Reel, never take an attack's place.
+  if (entry.action.type === 'deed' && replaces) return entry;
+  const part = { multiattack: true, ...(replaces ? { replaces } : {}) };
+  return { ...entry, cost: me.used.action ? 'free' : 'action', action: { ...entry.action, ...part } };
+}
+
+/** Why an ability can't be used as part of the Multiattack as the option says, or null. */
+export function abilityRefusal(state, me, action) {
+  if (action.type === 'deed' && action.to && !placesFor(state, me, action).some(({ to }) => to === squareName(action.to))) {
+    return `${me.name} can't get to ${squareName(action.to)} with ${plain(action.ability)}.`;
+  }
+  if (!action.multiattack && !action.replaces) return null;
+  const replaces = multiattackUse(state, me, action.ability);
+  return action.multiattack && replaces === (action.replaces ?? 0) ? null : `${plain(action.ability)} isn't part of ${me.name}'s Multiattack like that now.`;
+}
+
+// --- moves and teleports --------------------------------------------------------------------------
+
+/** Whether a place lies on the straight way from one creature to another, no further than it. */
+export function onTheWay(state, who, target, at) {
+  const [me, them] = [spaceOf(state, who), spaceOf(state, target)];
+  const middle = ({ position, size }) => ({ x: position.x + size / 2, y: position.y + size / 2 });
+  const [a, b, c] = [middle(me), middle(them), middle({ ...me, position: at })];
+  const long = Math.hypot(b.x - a.x, b.y - a.y);
+  if (!long) return false;
+  const along = ((c.x - a.x) * (b.x - a.x) + (c.y - a.y) * (b.y - a.y)) / long;
+  const aside = Math.abs((c.x - a.x) * (b.y - a.y) - (c.y - a.y) * (b.x - a.x)) / long;
+  return along > 0 && along <= long && aside <= 0.71;
+}
+
+/** Whom a creature could aim at: on their feet or not, but not in hiding. */
+const enemiesOf = (state, me) => state.encounter.combatants
+  .filter((x) => x.side !== me.side && x.position && !isDead(state, x) && !isHiddenFrom(state, me.id, x.id));
+
+/** What a creature holds with the ability of this name, one effect for each. */
+export const holdsNow = (state, id, label) => state.encounter.effects.filter((x) => x.source === id && x.label === label && !x.tied_to);
+
+/** Those it holds with a grapple and takes along when it moves. Those inside it come along anyway. */
+export const carriedBy = (state, me) => [...new Set(state.encounter.effects
+  .filter(({ condition, source, place }) => condition === 'grappled' && source === me.id && !place).map(({ target }) => target))];
+
+/**
+ * Where a deed can take a creature.
+ * @returns {{ to: string, at: object, feet: number, path?: object[], drags?: string[], provokes?: string[], crosses?: string[] }[]}
+ */
+export function placesFor(state, me, { ability, target }) {
+  const line = abilityOf(state, me, ability);
+  const { deed } = line ?? {};
+  if (deed?.do === 'teleport') {
+    const who = target ? memberOf(state, target) : me;
+    if (!who?.position) return [];
+    // An ally that is taken along instead goes where the one who sends it can see.
+    return squaresToAppear(state, who, deed.feet, false, me).map((at) => ({ to: squareName(at), at, feet: feetBetween(state, spaceOf(state, who.id), spaceOf(state, who.id, at)) }));
+  }
+  if (deed?.do !== 'move') return [];
+  if (deed.feet) {
+    // "jumps up to 30 feet by spending 10 feet of movement"
+    const ready = { ...me, leaps: deed.feet, bounded: undefined };
+    const combatants = state.encounter.combatants.map((x) => (x.id === me.id ? ready : x));
+    const then = follow({ ...state, encounter: { ...state.encounter, combatants } }, state);
+    return moveOptions(then, ready, null, { bounds: true }).map(asPlace);
+  }
+  const speeds = speedsOf(state, me);
+  const most = Math.floor((deed.share * (deed.flies ? speeds.fly : Math.max(...Object.values(speeds)))) / 5) * 5;
+  const drags = deed.carrying ? carriedBy(state, me) : [];
+  if (deed.carrying && !drags.length) return [];
+  const moves = moveOptions(state, me, null, { apart: true, ...(drags.length ? { drags } : {}) })
+    .filter(({ feet, id }) => feet <= most && !(deed.safe && id.endsWith(':short')));
+  const found = deed.toward
+    ? moves.filter(({ action: { path } }) => enemiesOf(state, me).some((x) => path.every((at) => onTheWay(state, me.id, x.id, at))))
+    : moves;
+  return found.map(asPlace).map(({ provokes, ...place }) => ({ ...place, ...(provokes && !deed.safe ? { provokes } : {}) }));
+}
+
+const asPlace = ({ to, feet, altitude = 0, provokes, crosses, action: { path, drags } }) => ({
+  to, at: { ...path.at(-1), altitude }, feet, path,
+  ...(altitude ? { altitude } : {}), ...(drags ? { drags } : {}), ...(provokes ? { provokes } : {}), ...(crosses ? { crosses } : {}),
+});
+
+/** The way of a deed to the place it names: on the ground when there are more. */
+export const wayTo = (state, me, action) => placesFor(state, me, action)
+  .find(({ to, at }) => to === squareName(action.to) && (at.altitude ?? 0) === (action.to.altitude ?? 0));
+
+// --- the options ----------------------------------------------------------------------------------
+
+/**
+ * @param {object} tools
+ * @param {(option: object) => boolean} tools.add
+ * @param {object} tools.canPay what the creature can still pay for
+ */
+export function addMonster(state, me, { add, canPay }) {
+  const def = blockOf(state, me);
+  if (def) {
+    for (const [cost, lines] of [['action', def.actions], ['bonus_action', def.bonus_actions]]) {
+      for (const { name, deed, save } of lines) {
+        const entry = withMultiattack(state, me, { cost, action: { type: 'deed', id: me.id, ability: name } });
+        if (deed && canPay[entry.cost]) addDeed(state, me, deed, entry, add);
+        if (save?.sweeps && canPay[cost]) addSweeps(state, me, { cost, name, sweeps: save.sweeps }, add);
+      }
+    }
+    // Prowl: "At the end of this movement, the weretiger can take the Hide action."
+    if (me.owed === 'Hide') add({ kind: 'action', named: 'hide-after', cost: 'free', label: 'Hide', action: { type: 'hide', id: me.id } });
+  }
+  addEndings(state, me, { add, canPay });
+}
+
+function addDeed(state, me, deed, { cost, action }, add) {
+  const label = plain(action.ability);
+  const offer = (more = {}, change = {}) => add({ kind: 'ability', cost, label, ...more, action: { ...action, ...change } });
+  const enemies = enemiesOf(state, me);
+  const feetTo = (x, at) => feetBetween(state, spaceOf(state, me.id, at), spaceOf(state, x.id));
+  switch (deed.do) {
+    case 'teleport':
+    case 'move': {
+      if (deed.after_bloodied && !me.bloodlust) return;
+      // Rampage without a step is still an attack more, and Prowl a chance to hide.
+      if (deed.followed_by && !deed.carrying) offer({ label: `${label} without moving` });
+      const goes = (target, extra = {}) => {
+        const places = placesFor(state, me, { ...action, target });
+        if (!places.length) return;
+        // Shown to where most enemies are in reach, or furthest from them when it runs.
+        const near = ({ at }) => Math.min(Infinity, ...enemies.map((x) => feetTo(x, at)));
+        const first = [...places].sort((a, b) => (deed.do === 'teleport' ? near(b) - near(a) : near(a) - near(b)))[0];
+        const ways = places.map(({ path, at, drags, ...place }) => ({ ...place, at }));
+        offer({ ...extra, choose: { to: { feet: deed.feet ?? null, squares: places.map(({ to }) => to), ways } } }, { ...(target ? { target } : {}), to: { ...plainAt(first.at) } });
+      };
+      goes(undefined);
+      if (deed.or_ally) {
+        for (const x of state.encounter.combatants) {
+          if (x.id === me.id || x.side !== me.side || !x.position || isDead(state, x) || feetTo(x) > 10) continue;
+          goes(x.id, { label: `${label} for ${x.name}`, target: x.id });
+        }
+      }
+      return;
+    }
+    case 'actions':
+      if (deed.actions.includes('hide') && !canHide(state, me)) return;
+      offer();
+      return;
+    case 'reel': {
+      const held = holdsNow(state, me.id, deed.label);
+      if (deed.all) {
+        if (held.length) offer({ label: `${label} those held` });
+      } else for (const { target } of held) offer({ label: `${label} ${memberOf(state, target).name}`, target }, { target });
+      return;
+    }
+    case 'bolster':
+      for (const x of state.encounter.combatants) {
+        if (x.side !== me.side || !x.position || isDown(state, x)) continue;
+        const { dice, bonus } = deed.temp_hp;
+        const does = { roll: 'none', damage: { ...NOTHING }, temporary: averageOf(dice) + bonus, modifiers: deed.modifiers, lays: label, range: 1000, limited: true };
+        offer({ label: `${label} for ${x.name}`, target: x.id, does }, { target: x.id });
+      }
+      return;
+    case 'swallow':
+      for (const x of enemies) offer({ label: `${label} ${x.name}`, target: x.id, does: swallowing(deed.effect) }, { target: x.id });
+      return;
+    case 'ethereal':
+      offer({ label: me.ethereal ? `${label}: come back` : label });
+      return;
+    default:
+      offer();
+  }
+}
+const plainAt = ({ x, y, altitude }) => ({ x, y, ...(altitude ? { altitude } : {}) });
+
+/** What being swallowed without a save does, for the tactics. */
+const swallowing = (effect) => ({
+  roll: 'none', range: 5, damage: { ...NOTHING },
+  conditions: effect.conditions.map((condition) => ({ condition, until: true })),
+  later: (effect.turn_damage?.damage ?? []).reduce((sum, { average }) => sum + average, 0),
+});
+
+/** Hiding needs Heavily Obscured ground or enough cover (page 183), whatever pays for it. */
+const canHide = (state, me) => {
+  const free = { ...me, used: { ...me.used, action: false }, owed: 'Hide' };
+  const combatants = state.encounter.combatants.map((x) => (x.id === me.id ? free : x));
+  const then = follow({ ...state, encounter: { ...state.encounter, combatants } }, state);
+  return !engineCheck(then, { type: 'hide', id: me.id }).length;
+};
+
+/** How many ways through others are tried on the engine for each group they catch. */
+const TRIES = 6;
+
+/** Engulf, Trampling Charge and Deadly Leap: one option for each group of enemies on a way. */
+function addSweeps(state, me, { cost, name, sweeps }, add) {
+  const speeds = speedsOf(state, me);
+  const { map } = around(state);
+  const own = spaceOf(state, me.id);
+  const feet = sweeps.leap ?? speeds.walk;
+  const far = Math.floor(feet / 5);
+  const others = state.encounter.combatants.filter((x) => x.id !== me.id && x.position && !isDead(state, x) && !isHiddenFrom(state, me.id, x.id));
+  const isIn = (x, at) => feetBetween(state, spaceOf(state, me.id, at), spaceOf(state, x.id)) === 0;
+  const groups = new Map();
+  for (let dx = -far; dx <= far; dx++) {
+    for (let dy = -far; dy <= far; dy++) {
+      const squares = Math.max(Math.abs(dx), Math.abs(dy));
+      const to = { x: own.position.x + dx, y: own.position.y + dy };
+      if (!squares || to.x < 0 || to.y < 0 || to.x + own.size > map.width || to.y + own.size > map.height) continue;
+      const path = Array.from({ length: squares }, (_, i) => ({ x: own.position.x + Math.round((dx * (i + 1)) / squares), y: own.position.y + Math.round((dy * (i + 1)) / squares) }));
+      const met = others.filter((x) => (sweeps.leap ? [to] : path).some((at) => isIn(x, at)));
+      if (!met.length || met.some((x) => x.side === me.side)) continue;
+      if (sweeps.stops && others.some((x) => isIn(x, to))) continue;
+      const group = met.map(({ id }) => id).join('+');
+      groups.set(group, [...(groups.get(group) ?? []), sweeps.leap ? [to] : path]);
+    }
+  }
+  const does = effectOf(state, { type: 'save_action', id: me.id, ability: name });
+  if (!does) return;
+  for (const [group, paths] of groups) {
+    const ids = group.split('+');
+    const names = ids.map((id) => memberOf(state, id).name).join(' and ');
+    // The straightest and shortest first.
+    paths.sort((a, b) => a.length - b.length);
+    paths.slice(0, TRIES).some((path) => add({
+      kind: 'ability', named: `${name}:${group}`, cost, label: `${name} through ${names} to ${squareName(path.at(-1))}`,
+      does: { roll: 'save', damage: { ...NOTHING }, range: 0, limited: does.limited, lands: { ...path.at(-1) }, parts: ids.map((target) => ({ target, does: { ...does, range: 10_000 } })) },
+      action: { type: 'save_action', id: me.id, ability: name, path },
+    }));
+  }
+}
+
+/** What a creature can do about what monsters' abilities left on it, or on someone beside it. */
+function addEndings(state, me, { add, canPay }) {
+  const { effects } = state.encounter;
+  for (const x of effects) {
+    const t = memberOf(state, x.target);
+    if (!t || x.tied_to) continue;
+    const mine = x.target === me.id;
+    if (x.undo && canPay.action && t.side === me.side && !(mine && x.undo.by === 'others') && !(!mine && x.undo.by === 'target')) {
+      const label = `${mine ? 'Get free of' : `Free ${t.name} from`} ${x.label}`;
+      const { skill, dc } = x.undo;
+      const view = viewOf(state, me.id);
+      const bonus = skill ? view.skills[skill] ?? view.ability_checks[skill === 'medicine' ? 'wis' : 'str'] : 0;
+      add({ kind: 'action', cost: 'action', label, target: x.target, frees: { of: x.id, chance: skill ? Math.min(1, Math.max(0, (21 + bonus - dc) / 20)) : 1 }, action: { type: 'undo', id: me.id, target: x.target, effect: x.id } });
+    }
+    if (x.object && canPay.attack && t.side === me.side) {
+      for (const line of new Set(viewOf(state, me.id).attacks.map(({ name }) => name))) {
+        const { attack_bonus: bonus, damage_parts: parts } = viewOf(state, me.id).attacks.find(({ name }) => name === line);
+        const { ac, hp, immune } = x.object;
+        const damage = parts.filter(({ type }) => !immune.includes(type)).reduce((sum, { dice, bonus: flat = 0 }) => sum + (dice ? averageOf(dice) : 0) + flat, 0);
+        const chance = Math.min(0.95, Math.max(0.05, (21 + bonus - ac) / 20)) * Math.min(1, damage / hp);
+        add({ kind: 'attack', cost: 'attack', label: `${line} at the ${x.label} that holds ${mine ? 'it' : t.name}`, target: x.target, frees: { of: x.id, chance }, action: { type: 'sever', id: me.id, effect: x.id, attack: line } });
+      }
+    }
+    if (me.monster !== null && x.source === me.id && (x.condition === 'grappled' || x.object || ['attached', 'possessing'].includes(x.place))) {
+      const bonus = x.object || x.place === 'possessing';
+      if (bonus && !canPay.bonus_action) continue;
+      add({ kind: 'action', cost: bonus ? 'bonus_action' : x.place ? 'movement' : 'free', label: `Let go of ${t.name}${x.place || x.object ? ` (${x.label})` : ''}`, target: x.target, action: { type: 'let_go', id: me.id, effect: x.id } });
+    }
+  }
+}

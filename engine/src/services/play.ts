@@ -143,6 +143,17 @@ export interface PlaySheet extends DerivedSheet {
   };
 }
 
+/** The ability scores that are still reduced once the worst of them is whole again. */
+export function withoutWorst<K extends string>(
+  lost: Partial<Record<K, number>> | undefined,
+): Partial<Record<K, number>> | undefined {
+  const [worst, ...rest] = (Object.entries(lost ?? {}) as [K, number][]).sort(
+    ([, a], [, b]) => b - a,
+  );
+  if (!worst || !rest.length) return undefined;
+  return Object.fromEntries(rest) as Partial<Record<K, number>>;
+}
+
 /**
  * The build as played today: rest-changeable choices use the state's picks. Evaluate it (or
  * `resolve` it) for those choices' options as `set_choice` will judge them.
@@ -1313,6 +1324,11 @@ export function applyAction(
     case "drain": {
       s.max_hp_lost = (s.max_hp_lost ?? 0) + Math.min(action.amount, Math.max(0, p.hp.max - 1));
       s.hp.current = Math.min(current, (sheet.max_hp?.total ?? 0) - s.max_hp_lost);
+      break;
+    }
+    case "make_whole": {
+      if (action.what === "max_hp") delete s.max_hp_lost;
+      else s.ability_lost = withoutWorst(s.ability_lost);
       break;
     }
     case "weaken": {

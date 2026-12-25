@@ -32,6 +32,8 @@ import { carriesShield, dropWeapons, holdsWeapon, readyHands, useWeapon } from '
 import { changesTo, farther, quickened } from './metamagic.js';
 import { fitsMultiattack, readMultiattack } from './multiattack.js';
 import { bringFamiliars, placeCalled } from './familiars.js';
+import { abilityRefusal, addMonster, namedAbilities, withMultiattack } from './monster-options.js';
+import { startDeed } from '../handlers/monster-deeds.js';
 import { addHoly, castBefore, cursesOn, floodOf, lightsOf, offerHoly, usualPicks } from './holy.js';
 import { itemsFor, withGear } from './gear.js';
 import { fightSettings } from './settings.js';
@@ -370,6 +372,7 @@ export const context = (state, rng) => ({
     amulet: state.settings['guardian.amulet'],
     mimic: state.settings['mimic.form'],
     stake: state.settings['vampire.stake'],
+    split_maximum: state.settings['split.maximum'],
     images: state.settings['images.caster'] === 'knows' ? 'caster_knows' : 'caster_fooled',
     wind: state.settings['wind.turned'],
   },
@@ -583,7 +586,11 @@ const ALLOWED = {
   lift: ['spell', 'target', 'to'],
   batter: ['zone', 'section', 'attack'],
   feature: null,
-  save_action: ['ability', 'targets', 'area'],
+  save_action: ['ability', 'targets', 'area', 'multiattack', 'replaces', 'path'],
+  deed: ['ability', 'to', 'target', 'multiattack'],
+  undo: ['target', 'effect'],
+  sever: ['effect', 'attack'],
+  let_go: ['effect'],
   move: ['path', 'drags'],
   land: [],
   help: ['target', 'stabilize'],
@@ -659,12 +666,16 @@ function refusal(state, action) {
   if (action.type === 'ready') return readyRefusal(state, who, action);
   const wrong = targetRefusal(state, who, action);
   if (wrong) return wrong;
+  if (['save_action', 'deed'].includes(action.type)) {
+    const why = abilityRefusal(state, me, action);
+    if (why) return why;
+  }
   const { mechanics } = (action.type === 'cast' && around(state).catalog.spells[action.spell]) || {};
   const { shape } = mechanics?.area ?? {};
   const { point } = action.area ?? {};
   if (shape === 'cube' && point && !(Number.isInteger(point.x) && Number.isInteger(point.y))) return 'A Cube is placed by a square, not by a point inside one.';
   if (action.to && ![action.to.x, action.to.y, action.to.altitude ?? 0].every((n) => Number.isInteger(n))) return 'A place to go to needs whole numbers: "x", "y" and, in the air, "altitude".';
-  return ['attack', 'unarmed', 'batter'].includes(action.type) ? multiattackRefusal(state, me, action) : null;
+  return ['attack', 'unarmed', 'batter', 'sever'].includes(action.type) ? multiattackRefusal(state, me, action) : null;
 }
 
 /** Why a creature can't aim this at whom it is aimed at, or with what it holds, or null. */
@@ -740,7 +751,7 @@ function multiattackRefusal(state, me, action) {
   if (!me.attacks_left) return null;
   const next = action.type !== 'unarmed' ? plain(action.attack) : null;
   if (goesWith(state, me, state.attacks, next)) return null;
-  return `${me.name}'s Multiattack doesn't allow ${next ?? 'that'} after ${state.attacks.map((x) => x ?? 'an Unarmed Strike').join(' and ')}.`;
+  return `${me.name}'s Multiattack doesn't allow ${next ?? 'that'} after ${state.attacks.map((x) => x?.replace('*', '') ?? 'an Unarmed Strike').join(' and ')}.`;
 }
 
 /** Whether a creature's Multiattack lets this attack follow those it has made. Null is an Unarmed Strike. */
@@ -753,13 +764,13 @@ export function goesWith(state, me, made, next) {
 /** "Bite (Wolf or Hybrid Form Only)" is called "Bite" in a Multiattack. */
 export const plain = (name) => name.replace(/ \(.*\)$/, '');
 
-function multiattackOf(state, me) {
+export function multiattackOf(state, me) {
   const def = blockOf(state, me);
   if (!def) return null;
   const text = def.actions.find(({ name }) => name.startsWith('Multiattack'))?.text;
   if (!text) return null;
   const attacks = def.actions.filter(({ attack }) => attack).map(({ name }) => plain(name));
-  return readMultiattack(text, attacks, state.settings['multiattack.either'], def.multiattack);
+  return readMultiattack(text, attacks, state.settings['multiattack.either'], def.multiattack, namedAbilities(def));
 }
 
 /** Why the option can't be taken now: an empty list when it can. */
@@ -917,6 +928,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     addHoly(state, me, { add, canPay });
     addShapes(state, me, { add, canPay });
     addNature(state, me, { add, canPay });
+    addMonster(state, me, { add, canPay });
     const spells = payable([...listed.spells, ...recoverable(state, me, listed.spells)]);
     addArcane(state, me, payable(listed.spells), { add, canPay });
     addHigher(state, me, { add, canPay });
@@ -1020,7 +1032,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
 }
 
 /** Their other details, such as the spell a mark came from, would read like another option. */
-const NAMED_BY_TYPE = ['move_mark', 'move_zone', 'strike', 'wake', 'escape'];
+const NAMED_BY_TYPE = ['move_mark', 'move_zone', 'strike', 'wake', 'escape', 'undo', 'let_go'];
 
 /** What the engine lists for a creature. Kept, because the tactics ask twice about each state. */
 const lists = new WeakMap();
@@ -1038,6 +1050,10 @@ function listedFor(state, who) {
   listed.spells = listed.spells.filter(({ action, slot_levels: levels, uses, pact_slot: pact }) =>
     !action.slot_level || uses || ((levels?.length || pact) && !slotted));
   listed.spells.push(...quickened(state, memberOf(state, who), listed.spells));
+  // Moving through others is an option of its own for each way (monster-options.js).
+  const sweeps = new Set(viewOf(state, who).save_actions.filter((line) => line.sweeps).map(({ name }) => name));
+  listed.save_actions = listed.save_actions.filter(({ action }) => !sweeps.has(action.ability))
+    .map((entry) => withMultiattack(state, memberOf(state, who), entry));
   lists.set(state.encounter, { who, characters: state.characters, listed });
   return listed;
 }
@@ -1082,6 +1098,7 @@ export function applyOption(state, option) {
     work.act(inEngine(state, action));
     work.state.readied = { ...state.readied, [action.id]: action.trigger };
   } else if (action.type === 'move') startMove(work, action);
+  else if (action.type === 'deed') startDeed(work, action);
   else if (action.type === 'lift') startLift(work, action);
   else if (action.type === 'lie') {
     work.events.push({ type: 'action', who: action.id, does: 'Drop Prone' });
@@ -1174,10 +1191,11 @@ function emptyHands(state) {
 }
 
 /** The attack an action counts as for Multiattack: its name, or null for an Unarmed Strike. */
-function attackMade(state, { type, attack, id, granted, bonus, cleave, horde, light_extra: light, opportunity, reaction }) {
+function attackMade(state, { type, attack, ability, multiattack, id, granted, bonus, cleave, horde, light_extra: light, opportunity, reaction }) {
   const me = memberOf(state, id);
   if (!me || !blockOf(state, me) || opportunity || reaction || granted || bonus || cleave || horde || light) return [];
-  return type === 'attack' || type === 'batter' ? [plain(attack)] : type === 'unarmed' ? [null] : [];
+  if (multiattack) return [`*${plain(ability)}`];
+  return ['attack', 'batter', 'sever'].includes(type) ? [plain(attack)] : type === 'unarmed' ? [null] : [];
 }
 
 // --- the end ------------------------------------------------------------------------------------

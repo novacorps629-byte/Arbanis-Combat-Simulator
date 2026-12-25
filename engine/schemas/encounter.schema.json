@@ -717,7 +717,14 @@
             ]
           },
           "hastened": {
-            "type": "string"
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "leaps": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
           },
           "run": {
             "type": "array",
@@ -2601,11 +2608,8 @@
           "shares_damage": {
             "type": "boolean"
           },
-          "was_side": {
-            "type": [
-              "string",
-              "null"
-            ]
+          "controls": {
+            "type": "boolean"
           },
           "becomes": {
             "type": "string"
@@ -3388,6 +3392,9 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 9007199254740991
+              },
+              "keeps_maximum": {
+                "type": "boolean"
               },
               "aura_cover": {
                 "type": "boolean"
@@ -4910,6 +4917,9 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 9007199254740991
+                  },
+                  "keeps_maximum": {
+                    "type": "boolean"
                   },
                   "aura_cover": {
                     "type": "boolean"
@@ -9196,6 +9206,9 @@
                     "minimum": 1,
                     "maximum": 9007199254740991
                   },
+                  "keeps_maximum": {
+                    "type": "boolean"
+                  },
                   "aura_cover": {
                     "type": "boolean"
                   },
@@ -11237,6 +11250,26 @@
           "required": [
             "type",
             "amount"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "make_whole"
+            },
+            "what": {
+              "type": "string",
+              "enum": [
+                "max_hp",
+                "ability_score"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "what"
           ]
         },
         {

@@ -26,7 +26,7 @@ function average(text) {
  */
 export const describesItself = (m) => Boolean(m?.force || m?.imbues || m?.heats_metal || m?.tends_plants || m?.zone?.moves_along || m?.zone?.plants || m?.zone?.bars_except || m?.summon
   || m?.zone?.seizes || m?.zone?.bites || m?.zone?.boosts || m?.zone?.passage || m?.modifiers?.some(({ enclosed }) => enclosed));
-const NOTHING = { dice: 0, flat: 0, types: [] };
+export const NOTHING = { dice: 0, flat: 0, types: [] };
 
 /** One hit in this many shows a 20 on the d20, when two in three attacks hit. */
 const HITS_FOR_A_20 = 13;

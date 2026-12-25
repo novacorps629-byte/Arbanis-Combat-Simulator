@@ -5151,6 +5151,9 @@
                 "minimum": 1,
                 "maximum": 9007199254740991
               },
+              "keeps_maximum": {
+                "type": "boolean"
+              },
               "aura_cover": {
                 "type": "boolean"
               },
@@ -5937,6 +5940,9 @@
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 9007199254740991
+                },
+                "keeps_maximum": {
+                  "type": "boolean"
                 },
                 "aura_cover": {
                   "type": "boolean"
@@ -7887,6 +7893,9 @@
                           "type": "integer",
                           "minimum": 1,
                           "maximum": 9007199254740991
+                        },
+                        "keeps_maximum": {
+                          "type": "boolean"
                         },
                         "aura_cover": {
                           "type": "boolean"

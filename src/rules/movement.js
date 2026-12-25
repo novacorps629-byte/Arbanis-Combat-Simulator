@@ -328,7 +328,7 @@ export function moveOptions(state, me, extra = null, { apart = false, drags } = 
     ...zones.filter((z) => z.holds(b) && (z.always || !z.holds(a))),
   ].map(({ id }) => id);
   const canStop = (at) => !engine.spaceTakenBy(state.encounter, ctx, me, at);
-  const ways = findWays({ from, spent, heights, step: mover.step, dangers, canStop });
+  const ways = findWays({ from, spent, heights, step: mover.step, least: 5, dangers, canStop });
 
   const prone = viewOf(state, me.id).conditions.includes('prone');
   const nameOf = (id) => state.encounter.zones.find((z) => z.id === id)?.label ?? `${memberOf(state, id).name}'s reach`;

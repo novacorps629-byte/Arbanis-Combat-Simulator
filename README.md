@@ -205,6 +205,10 @@ A profile can leave settings out. The words that `target` and `rules` may use ar
 
 `npm run tactics:speed` times 100 fights with each kind of tactics on both sides.
 
+## The official comparison
+
+`npm run official` plays every run of the stage 1 comparison: the five playtest fights and the long day, 1,000 times each, with every way to play Ailsa and the three comparison characters in her seat, and with the healing rule on and off. It takes most of a day on 4 cores. It skips what is finished, so it can be stopped and started again. `npm run official -- --only core` plays only the runs whose names start with "core", and `npm run official -- --report` judges the finished ones by the limits in D49. The runs are in `results/official`, so `sim ask core-careful-on-the-crowd --results results/official` works on them.
+
 ## The engine trial
 
 The `engine` folder is our own copy of a public rules engine. [engine/OUR-COPY.md](engine/OUR-COPY.md) says where it came from and what we changed. To run the trial:

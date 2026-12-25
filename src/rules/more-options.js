@@ -339,6 +339,17 @@ const SECOND = {
   elemental_attunement({ sheet, offer }) {
     if (!sheet.toggles.some(({ key: id, active }) => active && id.endsWith(':elemental-attunement'))) offer();
   },
+  arcane_charge({ state, me, entry, offer }) {
+    if (!me.surged) return;
+    const squares = toEnemies(state, me, squaresToAppear(state, me, 30));
+    if (squares.length) offer({ to: squares[0] }, { label: `${entry.label}, up to 30 feet`, choose: { to: { feet: 30, squares: squares.map(squareName) } } });
+  },
+  mage_hand_legerdemain({ state, me, on }) {
+    // Only for Versatile Trickster does it matter whom the hand is beside.
+    if (!viewOf(state, me.id).rules.includes('versatile_trickster')) return;
+    const beside = state.encounter.marks.find(({ kind, by }) => kind === 'handed' && by === me.id)?.on;
+    on(others(state, me, { ally: false }).filter(({ id }) => id !== beside));
+  },
   cloak_of_shadows({ state, me, offer }) {
     if (engine.inShadow(context(state), me)) offer();
   },
@@ -354,13 +365,19 @@ const toEnemies = (state, me, squares) => {
 };
 const MANEUVERS = ['evasive_footwork', 'feinting_attack', 'lunging_attack', 'rally', 'bait_and_switch', 'commanders_strike'];
 
-/** The College of Valor's cantrips in place of an attack, one in each Attack action (college-of-valor.json). */
+/**
+ * The cantrips of a College of Valor or an Eldritch Knight in place of an attack, one in each Attack
+ * action, and from level 18 the knight's level 1 and 2 Wizard spells in place of two
+ * (college-of-valor.json, eldritch-knight.json).
+ */
 export function inAttacks(state, me, spells) {
-  if (me.character === null || !viewOf(state, me.id).rules.includes('cantrip_attack') || me.features_used.includes('cantrip-attack')) return [];
+  const { rules } = viewOf(state, me.id);
+  if (me.character === null || !rules.includes('cantrip_attack') || me.features_used.includes('cantrip-attack')) return [];
   const { catalog } = around(state);
+  const fits = ({ level, lists, mechanics }) => !mechanics?.no_combat_effect && (level === 0 || (level < 3 && lists.includes('wizard') && rules.includes('spell_in_attacks')));
   return spells
-    .filter(({ cost, action }) => cost === 'action' && catalog.spells[action.spell].level === 0 && !catalog.spells[action.spell].mechanics?.no_combat_effect)
-    .map((entry) => ({ ...entry, cost: 'attack', label: `${entry.label} (in place of an attack)`, action: { ...entry.action, in_attack: true } }));
+    .filter(({ cost, action }) => cost === 'action' && !action.metamagic && fits(catalog.spells[action.spell]))
+    .map((entry) => ({ ...entry, cost: 'attack', label: `${entry.label} (in place of ${catalog.spells[entry.action.spell].level ? 'two attacks' : 'an attack'})`, action: { ...entry.action, in_attack: true } }));
 }
 
 /** Elder Champion: the Paladin's spells that take an action, as a Bonus Action too (oath-of-the-ancients.json). */

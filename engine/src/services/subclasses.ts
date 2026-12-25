@@ -27,6 +27,7 @@ import type { AttackLine, FeatureActionLine } from "../rules/sheet";
 import type { HighestTools } from "./highest-spells";
 import type { computePlaySheet } from "./play";
 import { secondSubclasses } from "./subclasses-second";
+import { thirdSubclasses } from "./subclasses-third";
 
 type C = EncounterCombatant;
 type Sheet = ReturnType<typeof computePlaySheet>;
@@ -226,7 +227,7 @@ export function subclassFeatures(tools: SubclassTools) {
       .view(c.id)
       .attacks.filter((x) => (!melee || x.kind === "melee") && tools.canStrike(c, t, x))
       .sort((a, b) => worthOf(b) - worthOf(a));
-  const later = secondSubclasses(tools, {
+  const kit = {
     knows,
     apart,
     up,
@@ -240,7 +241,9 @@ export function subclassFeatures(tools: SubclassTools) {
     fails,
     immune,
     attacksAt,
-  });
+  };
+  const later = secondSubclasses(tools, kit);
+  const third = thirdSubclasses(tools, kit);
   const nameOf = ({ name }: AttackLine): Option => ({ id: name, label: name });
   /** A Reaction: one melee attack against `t`, if it wants to. `die`: it takes a Superiority Die. */
   const strikesBack = (c: C, t: C, feature: string, die: boolean): void => {
@@ -432,6 +435,7 @@ export function subclassFeatures(tools: SubclassTools) {
         }
       } else if (facts.melee && knows(t, "maneuver_riposte")) strikesBack(t, c, "Riposte", true);
       also.done(hit);
+      third.landed(c, aim(), line, hit);
       avenges(c);
     };
     return { boost, on_hit, done };
@@ -628,7 +632,7 @@ export function subclassFeatures(tools: SubclassTools) {
     amount: number | undefined,
     more: { to?: AirPoint; targets: readonly C[] },
   ): void => {
-    if (later.feature(c, t, f, more)) return;
+    if (later.feature(c, t, f, more) || third.feature(c, t, f, more)) return;
     const sheet = tools.sheetOf(c) as Sheet;
     const level = (id: string) => sheet.classes.find((x) => x.class_id === id)?.level ?? 0;
     const dodges = (x: C, ac: number) => {
@@ -763,6 +767,11 @@ export function subclassFeatures(tools: SubclassTools) {
       strides: later.strides,
       tandem: later.tandem,
       turnEnds: later.turnEnds,
+      saveModes: third.saveModes,
+      stolenBy: third.stolenBy,
+      stolenFrom: third.stolenFrom,
+      steals: third.steals,
+      tripsToo: third.tripsToo,
     } as const),
     attack,
     avenges,

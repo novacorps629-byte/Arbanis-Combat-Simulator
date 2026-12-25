@@ -6842,6 +6842,7 @@ function run(
         notes.push(message("cunning.too_large", { name: t.name }));
         continue;
       }
+      if (effect === "trip") subclasses.tripsToo(c, t, dc);
       // Poison, Daze and Knock Out: a Constitution save; Trip and Obscure: Dexterity.
       const ability = ["poison", "daze", "knock_out"].includes(effect) ? "con" : "dex";
       const save = rollSavingThrow(warded(c.id, t, encounterCombatant(e, t.id, ctx)), ability, dc, {
@@ -8191,6 +8192,7 @@ function run(
         ...(casting?.disadvantage_types?.some((x) => x.toLowerCase() === type.toLowerCase())
           ? [modeReason("disadvantage", message("reason.type", { name: t.name, type }))]
           : []),
+        ...(magic ? subclasses.saveModes(c, t) : []),
       ];
     };
     const nearbyViews = nearby.map((t) =>
@@ -15259,6 +15261,8 @@ function run(
         fail(message("refusal.unknown_spell", { spell: action.spell }));
       if (lastingSays(e, c.id, "befuddled")) fail(message("refusal.befuddled", { name: c.name }));
       if (highest.deadened(c)) fail(message("refusal.antimagic", { name: c.name }));
+      if (subclasses.stolenFrom(c, action.spell))
+        fail(message("refusal.stolen", { name: c.name, spell: spell.name }));
       // Wish (p. 175): "duplicate any other spell of level 8 or lower. If you use it this way, you
       // don't need to meet any requirements to cast that spell, including costly components."
       const wish = action.wish ? (lookup(ctx.catalog.spells, "wish") as SpellDef) : null;
@@ -15302,7 +15306,8 @@ function run(
         const ref = characterRef(ctx, c);
         const known = computePlaySheet(ref.build, ref.state, ctx.catalog).spells;
         const own = wish ?? spell;
-        if (!action.free && !known.some((x) => x.id === own.id))
+        const lent = subclasses.stolenBy(c, own.id);
+        if (!action.free && !lent && !known.some((x) => x.id === own.id))
           fail(message("refusal.cant_cast", { name: c.name, spell: own.name }));
         // Divine Intervention casts any of them with a Magic action (P22).
         what = outside || freeCastAs(c, action.free) ? "action" : castingEconomy(own);
@@ -15425,8 +15430,15 @@ function run(
       const inAttack = action.in_attack === true;
       if (inAttack) {
         const { rules } = encounterCombatant(e, c.id, ctx);
-        const fits = spell.level === 0 && what === "action" && !quickened && !outside && !through;
-        if (!fits || !rules.includes("cantrip_attack") || releasing?.id === c.id)
+        // War Magic and Improved War Magic of the Eldritch Knight: a level 1 or 2 Wizard spell takes
+        // the place of two attacks.
+        const plain = what === "action" && !quickened && !outside && !through;
+        const larger = spell.level > 0 && spell.level < 3 && spell.lists.includes("wizard");
+        const may =
+          spell.level === 0
+            ? rules.includes("cantrip_attack")
+            : larger && rules.includes("spell_in_attacks");
+        if (!plain || !may || releasing?.id === c.id)
           fail(message("refusal.cant_cast", { name: c.name, spell: spell.name }));
         if (c.features_used.includes(CANTRIP_ATTACK))
           refuse(message("refusal.already_used_turn", { name: c.name, again: "Extra Attack" }));
@@ -15461,6 +15473,11 @@ function run(
         if (what === "reaction" && !released) checkReaction(ctx, e, c, refuse);
         if (inAttack) {
           spendAttack(c, false);
+          if (spell.level > 0) {
+            if (!c.attacks_left)
+              refuse(message("refusal.no_attacks_left_turn", { name: c.name }));
+            else spendAttack(c, false);
+          }
           c.features_used.push(CANTRIP_ATTACK);
         } else if (what === "action") freeAction(c);
         if (!released && !inAttack && c.used[what]) {
@@ -15671,6 +15688,7 @@ function run(
           break;
         }
       }
+      if (!through) aimed = subclasses.steals(c, cast, aimed);
       // The same spell again: what the first casting did ends, as with any other spell that needs
       // Concentration (p. 179). The sweep can't tell the two apart by name afterwards.
       const again = spell.concentration && concentrationOf(c) === spell.name;

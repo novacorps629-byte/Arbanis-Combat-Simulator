@@ -1,0 +1,177 @@
+{
+  "id": "arcane-trickster",
+  "name": "Arcane Trickster",
+  "source": "arbanis",
+  "class": "rogue",
+  "description": "A Rogue who adds Wizard spells to stealth and tricks. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "spellcasting": {
+        "list": "wizard",
+        "ability": "int",
+        "progression": "third"
+      },
+      "choices": [
+        {
+          "id": "cantrips",
+          "label": "Wizard cantrips",
+          "kind": "spell",
+          "count": 2,
+          "spell_level": 0,
+          "spell_list": [
+            "wizard"
+          ],
+          "scaling": {
+            "count": [
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3
+            ]
+          },
+          "tag": "arcane-trickster-cantrips",
+          "swap": "class_level"
+        },
+        {
+          "id": "prepared",
+          "label": "Wizard prepared spells",
+          "kind": "spell",
+          "count": 3,
+          "spell_list": [
+            "wizard"
+          ],
+          "scaling": {
+            "count": [
+              3,
+              3,
+              3,
+              4,
+              4,
+              4,
+              5,
+              6,
+              6,
+              7,
+              8,
+              8,
+              9,
+              10,
+              10,
+              11,
+              11,
+              11,
+              12,
+              13
+            ],
+            "max_spell_level": [
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              4,
+              4
+            ]
+          },
+          "tag": "arcane-trickster-prepared",
+          "swap": "class_level"
+        }
+      ],
+      "cantrips": [
+        "mage-hand"
+      ],
+      "actions": [
+        {
+          "id": "mage-hand-legerdemain",
+          "name": "Mage Hand Legerdemain",
+          "economy": "bonus_action",
+          "target": "other",
+          "range": 30,
+          "subclass": "mage_hand_legerdemain"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Spellcasting",
+          "text": "You cast Wizard spells with Intelligence, with your own few spell slots."
+        },
+        {
+          "name": "Mage Hand Legerdemain",
+          "text": "As a Bonus Action you cast Mage Hand or move it, and it can be Invisible and pick locks and pockets. In a fight it only marks the creature it hovers beside, for Versatile Trickster."
+        }
+      ]
+    },
+    "9": {
+      "rules": [
+        "magical_ambush"
+      ],
+      "traits": [
+        {
+          "name": "Magical Ambush",
+          "text": "A creature you cast a spell on while you are Invisible has Disadvantage on its saves against that spell this turn."
+        }
+      ]
+    },
+    "13": {
+      "rules": [
+        "versatile_trickster"
+      ],
+      "traits": [
+        {
+          "name": "Versatile Trickster",
+          "text": "When you use Cunning Strike to trip someone, the creature your Mage Hand hovers beside has to save too."
+        }
+      ]
+    },
+    "17": {
+      "resources": [
+        {
+          "id": "spell-thief",
+          "name": "Spell Thief",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "rules": [
+        "spell_thief"
+      ],
+      "traits": [
+        {
+          "name": "Spell Thief",
+          "text": "When a creature casts a spell that targets you or has you in its area, you can use your Reaction: it saves with its spellcasting ability against your spell save DC. On a failure the spell does nothing to you, and if it is level 1 or higher and you have slots for it, you can cast it for the next 8 hours and the caster can't."
+        }
+      ]
+    }
+  }
+}

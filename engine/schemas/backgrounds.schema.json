@@ -1267,7 +1267,12 @@
               "living_legend",
               "aura_of_warding",
               "undying_sentinel",
-              "swift_spells"
+              "swift_spells",
+              "spell_in_attacks",
+              "eldritch_strike",
+              "magical_ambush",
+              "versatile_trickster",
+              "spell_thief"
             ]
           }
         },
@@ -1480,7 +1485,9 @@
                   "shadow_step",
                   "move_darkness",
                   "cloak_of_shadows",
-                  "inspiring_smite"
+                  "inspiring_smite",
+                  "arcane_charge",
+                  "mage_hand_legerdemain"
                 ]
               },
               "activates": {

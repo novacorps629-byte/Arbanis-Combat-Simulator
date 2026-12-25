@@ -524,6 +524,11 @@ export const FEATURE_RULES = [
   "aura_of_warding",
   "undying_sentinel",
   "swift_spells",
+  "spell_in_attacks",
+  "eldritch_strike",
+  "magical_ambush",
+  "versatile_trickster",
+  "spell_thief",
 ] as const;
 export type FeatureRule = (typeof FEATURE_RULES)[number];
 
@@ -673,6 +678,8 @@ export const SUBCLASS_FEATURES = [
   "move_darkness",
   "cloak_of_shadows",
   "inspiring_smite",
+  "arcane_charge",
+  "mage_hand_legerdemain",
 ] as const;
 
 /**

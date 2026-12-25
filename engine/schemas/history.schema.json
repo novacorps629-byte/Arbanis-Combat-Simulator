@@ -1080,7 +1080,10 @@
                                     "lunging",
                                     "known",
                                     "tree_life",
-                                    "stepped"
+                                    "stepped",
+                                    "opened",
+                                    "handed",
+                                    "stolen"
                                   ]
                                 },
                                 "kept": {
@@ -4604,7 +4607,10 @@
                           "lunging",
                           "known",
                           "tree_life",
-                          "stepped"
+                          "stepped",
+                          "opened",
+                          "handed",
+                          "stolen"
                         ]
                       },
                       "kept": {

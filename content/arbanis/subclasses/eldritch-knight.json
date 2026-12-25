@@ -1,0 +1,171 @@
+{
+  "id": "eldritch-knight",
+  "name": "Eldritch Knight",
+  "source": "arbanis",
+  "class": "fighter",
+  "description": "A Fighter who mixes weapon attacks with Wizard spells. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "spellcasting": {
+        "list": "wizard",
+        "ability": "int",
+        "progression": "third"
+      },
+      "choices": [
+        {
+          "id": "cantrips",
+          "label": "Wizard cantrips",
+          "kind": "spell",
+          "count": 2,
+          "spell_level": 0,
+          "spell_list": [
+            "wizard"
+          ],
+          "scaling": {
+            "count": [
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3
+            ]
+          },
+          "tag": "eldritch-knight-cantrips",
+          "swap": "class_level"
+        },
+        {
+          "id": "prepared",
+          "label": "Wizard prepared spells",
+          "kind": "spell",
+          "count": 3,
+          "spell_list": [
+            "wizard"
+          ],
+          "scaling": {
+            "count": [
+              3,
+              3,
+              3,
+              4,
+              4,
+              4,
+              5,
+              6,
+              6,
+              7,
+              8,
+              8,
+              9,
+              10,
+              10,
+              11,
+              11,
+              11,
+              12,
+              13
+            ],
+            "max_spell_level": [
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              2,
+              2,
+              2,
+              2,
+              2,
+              2,
+              3,
+              3,
+              3,
+              3,
+              3,
+              3,
+              4,
+              4
+            ]
+          },
+          "tag": "eldritch-knight-prepared",
+          "swap": "class_level"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Spellcasting",
+          "text": "You cast Wizard spells with Intelligence, with your own few spell slots."
+        },
+        {
+          "name": "War Bond",
+          "text": "You can bond with up to two weapons. You can't be disarmed of them unless you are Incapacitated, and a Bonus Action brings one to your hand. This does nothing by itself in the simulator."
+        }
+      ]
+    },
+    "7": {
+      "rules": [
+        "cantrip_attack"
+      ],
+      "traits": [
+        {
+          "name": "War Magic",
+          "text": "When you take the Attack action, you can cast one of your Wizard cantrips that takes an action in place of one of the attacks."
+        }
+      ]
+    },
+    "10": {
+      "rules": [
+        "eldritch_strike"
+      ],
+      "traits": [
+        {
+          "name": "Eldritch Strike",
+          "text": "When you hit a creature with a weapon, it has Disadvantage on its next save against a spell you cast before the end of your next turn."
+        }
+      ]
+    },
+    "15": {
+      "actions": [
+        {
+          "id": "arcane-charge",
+          "name": "Arcane Charge",
+          "economy": "free",
+          "once_per_turn": true,
+          "subclass": "arcane_charge"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Arcane Charge",
+          "text": "When you use Action Surge, you can teleport up to 30 feet to a free space you can see, before or after the extra action."
+        }
+      ]
+    },
+    "18": {
+      "rules": [
+        "spell_in_attacks"
+      ],
+      "traits": [
+        {
+          "name": "Improved War Magic",
+          "text": "When you take the Attack action, you can cast one of your level 1 or 2 Wizard spells that takes an action in place of two of the attacks."
+        }
+      ]
+    }
+  }
+}

@@ -36,11 +36,9 @@ test('every class and subclass feature of the SRD is on the list', () => {
   assert.deepEqual(found.features.map(({ id }) => id).sort(), srd.sort());
 });
 
-test('all 275 magic items of the SRD are on the list, and only wands, staffs, rods and scrolls are missing', () => {
+test('all 275 magic items of the SRD are on the list, and none is missing', () => {
   assert.equal(found.items.length, 275);
-  const missing = found.items.filter(({ mark }) => mark === 'missing');
-  assert.deepEqual([...new Set(missing.map(({ category }) => category))].sort(), ['rod', 'scroll', 'staff', 'wand']);
-  assert.equal(missing.length, 35);
+  assert.deepEqual(found.items.filter(({ mark }) => mark === 'missing'), []);
   // Whatever is of no use in a fight says why.
   assert.deepEqual(found.items.filter(({ mark, note }) => mark === 'no combat use' && !note), []);
 });

@@ -81,9 +81,9 @@ export function withBonus(line: AttackLine, attack: number, damage: number): Att
   };
 }
 
-/** Whether a hit does more than damage. */
+/** Whether a hit does more than damage. What takes a use of a power is asked about then (P46). */
 const doesMore = (h: ItemHit): boolean =>
-  !!(h.save || h.kills || h.beheads || h.exhaustion || h.drains || h.ends_toggle);
+  !!(h.power || h.save || h.kills || h.beheads || h.exhaustion || h.drains || h.ends_toggle);
 
 /**
  * An attack line with what the item's magic adds: its damage becomes parts of the line, and the
@@ -113,7 +113,7 @@ export function withItemHits(
   const hits = all.filter((h) => !plain(h));
   const change = magic.weapon;
   const parts = hits
-    .filter((h) => h.dice !== null || h.bonus !== 0)
+    .filter((h) => !h.power && (h.dice !== null || h.bonus !== 0))
     .map(
       (h): DamagePart => ({
         dice: h.dice,

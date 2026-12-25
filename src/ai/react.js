@@ -204,6 +204,9 @@ function afterRoll(scene, asked, ways, no, ahead) {
     const saved = shareLost(10.5, Math.max(1, me.left), me.max) * worth({ power: Math.max(me.power, 4) });
     return (profile.priorities.survive / 3) * saved > price(scene, { level: 1 }) ? yes : null;
   }
+  if (kind === 'item_hit') return hitWith(scene, ways, find(target));
+  // The Staff of the Magi explodes when it takes in more than it holds (page 246).
+  if (kind === 'absorb_spell') return moment === 'absorb_too_much' ? null : yes;
   if (kind === 'counterspell') return worthCountering(scene, find(by), level) ? yes : null;
   if (kind === 'before_roll' && asked.d20 !== undefined) return foresees(scene, asked) ? yes : null;
   if (kind === 'before_roll') return profile.spending >= 0.5 ? yes : null;
@@ -218,6 +221,18 @@ function afterRoll(scene, asked, ways, no, ahead) {
   }
   // Legendary Resistance and the like cost little and are always good.
   return yes;
+}
+
+/** The power of a weapon that is worth the most for this hit, and more than it costs (Staff of Striking). */
+function hitWith(scene, ways, target) {
+  if (!target) return null;
+  const { powers } = scene.view.asked;
+  const valued = ways.map((option) => {
+    const { effects, cost } = powers[option.id.slice('use:'.length)];
+    return { option, value: effects.reduce((sum, does) => sum + worthOn(scene, does, target), 0) - price(scene, cost) };
+  });
+  const best = valued.reduce((a, b) => (b.value > a.value ? b : a));
+  return best.value > 0 ? best.option : null;
 }
 
 /**

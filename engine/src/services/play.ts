@@ -176,12 +176,16 @@ function restChoiceKeys(res: Resolution): Set<string> {
 
 /** Resolve inventory entries against the catalog: names, bases, whether their magic works. */
 export function carriedItems(
-  state: { readonly inventory: readonly ItemInstance[] },
+  state: { readonly inventory: readonly ItemInstance[]; readonly active?: readonly string[] },
   catalog: Catalog,
 ): CarriedItem[] {
   return state.inventory.map((i) => {
     const magic = lookup(catalog.magic_items, i.item) ?? null;
-    const base = magic ? (i.base ?? onlyBase(magic)) : i.item;
+    // Rod of Lordly Might (P46): the weapon that its button has turned it into.
+    const shifted = Object.entries(magic?.shifts ?? {}).find(([toggle]) =>
+      state.active?.includes(`item:${i.id}:${toggle}`),
+    )?.[1];
+    const base = shifted ?? (magic ? (i.base ?? onlyBase(magic)) : i.item);
     const active = magic
       ? (magic.active_when === "carried" || i.equipped) && (!magic.attunement || i.attuned)
       : false;
@@ -970,7 +974,8 @@ export function applyAction(
   state: CharacterState,
   catalog: Catalog,
   action: PlayAction,
-  { rng = mathRng }: { rng?: Rng } = {},
+  /** `by`: whose dice these are, for `Rng.note` (our addition, P46). */
+  { rng = mathRng, by }: { rng?: Rng; by?: string } = {},
 ): PlayResult {
   const sheet = computePlaySheet(build, state, catalog);
   const p = sheet.play;
@@ -1590,7 +1595,7 @@ export function applyAction(
           qty,
           equipped: false,
           attuned: false,
-          charges_spent: 0,
+          charges_spent: spentAtFirst(magic),
           notes: "",
           ...(action.expires ? { expires: true } : {}),
         });
@@ -1700,7 +1705,7 @@ export function applyAction(
       const magic =
         lookup(catalog.magic_items, item.item) ??
         fail(message("refusal.not_magic", { item: item.item }));
-      spendPower(s, item, magic, action.power, action.charges ?? 0, fail);
+      spendPower(s, item, magic, action.power, action.charges ?? 0, { fail, rng, by });
       break;
     }
     case "buy": {
@@ -1905,6 +1910,42 @@ function endToggles(s: CharacterState, sheet: PlaySheet, notes: Message[], why: 
 /** How often one of an item's powers was used since it came back, by what counts its uses. */
 export const usesOfPower = (power: ItemPower): string => power.shares ?? power.id;
 
+/** The charges that a new magic item lacks (Rod of Absorption; P46). */
+export const spentAtFirst = (magic: MagicItemDef | null | undefined): number =>
+  magic?.starts === undefined ? 0 : (magic.charges ?? 0) - magic.starts;
+
+/** Another item takes this one's place in the bag, with the same weapon (P46). */
+function becomes(item: ItemInstance, id: string, magic: MagicItemDef): void {
+  const base = item.base ?? onlyBase(magic);
+  item.item = id;
+  item.base = id === base ? null : base;
+  item.variant = null;
+  item.attuned = false;
+  item.charges_spent = 0;
+  delete item.powers_spent;
+}
+
+/**
+ * "If you expend the last charge, roll 1d20. On a 1, the wand crumbles into ashes and is destroyed"
+ * (SRD p. 250; P46), and what other items do then. Says whether it is destroyed.
+ */
+function lastCharge(item: ItemInstance, magic: MagicItemDef, rng: Rng, by: string): boolean {
+  const { on_1: one, on_20: twenty } = magic.last_charge ?? {};
+  const d20 = rng.int(1, 20);
+  const why = `${magic.name}, its last charge`;
+  rng.note?.({ kind: "chance", by, dice: [d20], total: d20, why });
+  if (d20 === 20 && twenty) {
+    const { rolls: dice, total } = roll(twenty, rng);
+    rng.note?.({ kind: "item", by, dice, total, why: `${magic.name}, charges regained` });
+    item.charges_spent = Math.max(0, item.charges_spent - total);
+  }
+  if (d20 !== 1 || !one) return false;
+  const does = one === "destroyed" ? "is destroyed" : "loses its powers";
+  rng.note?.({ kind: "item_does", by, dice: [], item: magic.name, does });
+  if (one !== "destroyed") becomes(item, one, magic);
+  return one === "destroyed";
+}
+
 /** Takes what a magic item's power costs from it: charges, a use, or the item (our addition). */
 export function spendPower(
   s: { inventory: ItemInstance[] },
@@ -1912,7 +1953,7 @@ export function spendPower(
   magic: MagicItemDef,
   powerId: string | undefined,
   charges: number,
-  fail: (why: Message) => never,
+  { fail, rng, by = "" }: { fail: (why: Message) => never; rng: Rng; by?: string },
 ): void {
   const power = magic.powers?.find((x) => x.id === powerId);
   if (powerId !== undefined && !power) {
@@ -1928,7 +1969,9 @@ export function spendPower(
     if (spent >= power.uses) fail(message("refusal.no_uses_left", { toggle: power.name }));
     item.powers_spent = { ...item.powers_spent, [key]: spent + 1 };
   }
-  if (!power?.uses_up) return;
+  const isLast = charges > 0 && magic.charges != null && item.charges_spent >= magic.charges;
+  const gone = isLast && magic.last_charge ? lastCharge(item, magic, rng, by) : false;
+  if (!power?.uses_up && !gone) return;
   if (item.qty > 1) item.qty -= 1;
   else s.inventory = s.inventory.filter((i) => i.id !== item.id);
 }
@@ -1953,7 +1996,12 @@ function rechargeItem(item: ItemInstance, catalog: Catalog, rng: Rng): void {
   restoreUses(item, catalog, "long");
   const regains = lookup(catalog.magic_items, item.item)?.regains;
   if (!regains || !item.charges_spent) return;
-  const back = regains === "all" ? item.charges_spent : roll(regains, rng).total;
+  const back =
+    regains === "all"
+      ? item.charges_spent
+      : typeof regains === "number"
+        ? regains
+        : roll(regains, rng).total;
   item.charges_spent = Math.max(0, item.charges_spent - back);
 }
 

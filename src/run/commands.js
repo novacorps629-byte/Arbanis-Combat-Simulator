@@ -86,7 +86,7 @@ async function list([what = 'setups'], _, { root, contentRoot }) {
       ...[...characters].map(([id, { name }]) => ({ id, name, about: 'character' })),
       ...Object.values(catalog.monsters).map((c) => ({ ...named(c), about: `CR ${{ 0.125: '1/8', 0.25: '1/4', 0.5: '1/2' }[c.cr] ?? c.cr}` })),
     ], 'creature'),
-    spells: () => table(Object.values(catalog.spells).filter((s) => !s.item_power).map((s) => ({ ...named(s), about: s.level ? `level ${s.level}` : 'cantrip' })), 'spell'),
+    spells: () => table(Object.values(catalog.spells).filter((s) => !s.item_power && !s.item_version).map((s) => ({ ...named(s), about: s.level ? `level ${s.level}` : 'cantrip' })), 'spell'),
     profiles: () => table([...profiles.values()].map(named), 'tactics profile'),
     maps: () => table([...maps.values()].map(named), 'map'),
   };

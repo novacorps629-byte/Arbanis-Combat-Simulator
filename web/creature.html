@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Paste a stat block</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1217);--ink:light-dark(#10131a,#e9ecf1);--soft:light-dark(#565d69,#a4acb8);--line:light-dark(#d4d8df,#2e3541);--panel:light-dark(#f3f5f8,#181d25);--ours:light-dark(#0b4f8a,#5aa9ea);--theirs:light-dark(#b3121d,#f2727a);--good:light-dark(#17703c,#63c98b);--mark:light-dark(#ffd84a,#e8bd2a)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+main{max-width:1280px;margin:auto;padding:16px max(16px,2vw) 24px}
+h1{font-size:28px;line-height:1.1;margin:0}h2{font-size:22px;line-height:1.2;margin:0}h3{font-size:18px;margin:20px 0 0;border-bottom:3px solid var(--theirs);padding-bottom:4px}p{margin:0}
+.soft{color:var(--soft);font-size:15px}
+a{color:var(--ours)}
+button,input,textarea{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:6px 12px}
+button,input{min-height:44px}
+input[type=checkbox]{min-height:0;width:20px;height:20px;margin:0;accent-color:var(--ours);flex:none}
+button{cursor:pointer}button:hover{border-color:var(--ink)}button:disabled{opacity:.4;cursor:default}
+button.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--ours);outline-offset:2px}
+label{display:grid;gap:4px;font-size:15px}
+.top{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+.both{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:28px;align-items:start}
+.paste{position:sticky;top:16px}
+textarea{width:100%;height:calc(100vh - 270px);min-height:300px;padding:12px;resize:vertical;font-size:15px}
+.numbers{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:2px 16px;margin:12px 0}
+.numbers dt{font-weight:700}.numbers dd{margin:0;overflow-wrap:anywhere}
+.scores{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;text-align:center;background:var(--panel);border-radius:8px;padding:10px 6px}
+.scores b{display:block;font-size:20px;line-height:1.3}
+.scores span{font-size:14px;color:var(--soft)}
+.able{padding:12px 0;border-bottom:1px solid var(--line);display:grid;gap:4px}
+.able .name{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;justify-content:space-between}
+.state{font-size:15px;font-weight:600}
+.state.outside{color:var(--soft)}.state.all{color:var(--good)}.state.part,.state.none{color:var(--theirs)}
+.left{border-left:4px solid var(--mark);padding-left:10px}
+summary{cursor:pointer;color:var(--soft);font-size:15px}
+.words{white-space:pre-line;font-size:15px;padding:4px 0}
+.warn{border-left:6px solid var(--mark);background:var(--panel);border-radius:8px;padding:12px 14px;margin-top:12px;display:grid;gap:4px}
+.fill{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin:8px 0}.fill .wide{grid-column:1/-1}.fill input{width:100%}
+.warn ul{margin:0;padding-left:20px}
+.save{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px max(16px,2vw)}
+.save>div{max-width:calc(1280px - max(32px,4vw));margin:auto;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end}
+.save label:first-child{flex:1 1 320px}
+.tick{display:flex;gap:10px;align-items:center;min-height:44px}
+#problem{color:var(--theirs);font-weight:600;white-space:pre-line;flex:1 1 100%}
+#told{flex:1 1 100%}
+@media(max-width:860px){.both{grid-template-columns:minmax(0,1fr)}.paste,.save{position:static}textarea{height:320px}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><h1>Paste a stat block</h1><a href="/">Back to the start page</a></div>
+  <div class="both">
+    <section class="paste">
+      <label>The text of one creature
+        <textarea id="text" spellcheck="false" placeholder="Copy a creature's whole stat block, from its name to its last ability, and paste it here."></textarea></label>
+      <p class="soft" style="margin-top:6px">The 2024 and 2014 layouts can both be read. If something was read wrong, change the text here.</p>
+    </section>
+    <section id="found" aria-live="off"><p class="soft">What the simulator reads appears here, so that you can check it before you save.</p></section>
+  </div>
+</main>
+<div class="save"><div>
+  <label>Name <input id="name" maxlength="80" autocomplete="off"></label>
+  <label class="tick" id="again" hidden><input type="checkbox" id="replace"> <span id="again-words"></span></label>
+  <button id="save" class="main" disabled>Save</button>
+  <button id="fight" hidden>Make a fight with it</button>
+  <p id="problem" role="alert" hidden></p>
+  <p id="told" class="soft" role="status"></p>
+</div></div>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const GONE = 'The simulator isn\'t running any more. Double-click "Start Arbanis" again. This page keeps your text while it is open, so you can save it then.';
+
+async function ask(path, body) {
+  let response;
+  try {
+    response = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  } catch {
+    throw new Error(GONE);
+  }
+  const answer = await response.json();
+  if (!response.ok) throw new Error(answer.problem);
+  return answer;
+}
+function complain(error) {
+  $('problem').textContent = error.message;
+  $('problem').hidden = false;
+}
+
+let found = null; // what the server read last
+let saved = null; // the creature that was saved, until the text or the name changes
+let isChanged = false;
+let turn = 0;
+let timer;
+const sent = () => ({ text: $('text').value, name: $('name').value });
+
+const STATES = { all: 'Works', part: 'Works in part', none: "Doesn't work", outside: 'Not for a fight' };
+const box = (title, items) => (items.length ? `<div class="warn"><b>${title}</b><ul>${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '');
+
+function abilityOf({ name, often, works, does, left, text }) {
+  return `<div class="able"><p class="name"><b>${esc(name)}${often ? ` (${esc(often)})` : ''}</b>${works ? `<span class="state ${works}">${STATES[works]}</span>` : '<span class="soft">Makes no difference in these fights</span>'}</p>
+    ${does.map((x) => `<p>${esc(x)}</p>`).join('')}
+    ${left.length ? `<div class="left"><p class="soft">Left out:</p>${left.map((x) => `<p>${esc(x)}</p>`).join('')}</div>` : ''}
+    <details${works === 'none' ? ' open' : ''}><summary>Its text</summary><p class="words">${esc(text.replace(/[*_]/g, ''))}</p></details></div>`;
+}
+
+function draw() {
+  const { isRead, notes, name, kind, numbers, abilities, sections, apart, spells, doubtful, faults, clash, replaces } = found;
+  if (!isRead) {
+    const gone = found.missing ?? [];
+    const what = gone.map((x) => x.name);
+    $('found').innerHTML = `<h2>${name ? esc(name) : 'Almost there'}</h2>${gone.length ? `<form class="warn" id="fill">
+      <b>${what.length > 1 ? `${esc(what.slice(0, -1).join(', '))} and ${esc(what.at(-1))} weren't` : `${esc(what[0])} wasn't`} found in the text</b>
+      <p>Type ${what.length > 1 ? 'them' : 'it'} here. The rest was read, and appears when nothing is missing.</p>
+      <div class="fill">${gone.map((x) => `<label${x.id === 'type' ? ' class="wide"' : ''}>${esc(x.name)} <input name="${esc(x.id)}" placeholder="Such as ${esc(x.example)}" autocomplete="off"></label>`).join('')}</div>
+      <div><button class="main">Put ${what.length > 1 ? 'them' : 'it'} in</button></div></form>` : ''}${box(faults.length ? "It can't be saved until this is right" : 'Check these', [...new Set([...faults, ...(gone.length ? doubtful.filter((x) => !/^(?:Could not find|Missing ability scores)/.test(x)) : doubtful)])])}`;
+  } else {
+    const all = sections.flatMap(({ entries }) => entries);
+    const lost = [...all.filter(({ works }) => works === 'none').map((x) => x.name), ...spells, ...apart];
+    const partly = all.filter(({ works }) => works === 'part').map((x) => x.name);
+    $('found').innerHTML = `<h2>${esc(name)}</h2><p class="soft">${esc(kind)}</p>
+      ${box('Check these', doubtful)}
+      ${box("These won't work in a fight", lost)}
+      ${box('These work in part', partly)}
+      <dl class="numbers">${numbers.map((x) => `<dt>${esc(x.name)}</dt><dd>${esc(x.value)}</dd>`).join('')}</dl>
+      <div class="scores">${abilities.map((x) => `<div><span>${esc(x.name.slice(0, 3))}</span><b>${esc(x.score ?? '?')}</b><span>save ${esc(x.save)}</span></div>`).join('')}</div>
+      ${sections.map(({ title, entries }) => `<h3>${esc(title)}</h3>${entries.map(abilityOf).join('')}`).join('')}
+      ${notes.length ? `<h3>Not part of the creature</h3><p class="able">${esc(notes.join(' '))}</p>` : ''}`;
+  }
+  $('name').placeholder = name ?? '';
+  $('again').hidden = !replaces;
+  if (replaces) $('again-words').textContent = `Replace the one you saved before${replaces.usedBy.length ? `, also in ${replaces.usedBy.join(', ')}` : ''}`;
+  $('problem').hidden = !clash;
+  $('problem').textContent = clash ?? '';
+  ready();
+}
+const ready = () => { $('save').disabled = !found?.canSave || Boolean(saved) || (Boolean(found.replaces) && !$('replace').checked); };
+
+/** Reads the text again. An answer that a newer one has overtaken is left alone. */
+async function read() {
+  const mine = ++turn;
+  try {
+    const answer = await ask('/api/creature', sent());
+    if (mine !== turn) return;
+    found = answer;
+    draw();
+  } catch (error) {
+    if (mine === turn) complain(error);
+  }
+}
+function changed() {
+  isChanged = Boolean($('text').value.trim());
+  saved = null;
+  found = null;
+  turn += 1;
+  $('save').disabled = true;
+  $('fight').hidden = $('problem').hidden = true;
+  $('again').hidden = true;
+  $('replace').checked = false;
+  $('told').textContent = '';
+  clearTimeout(timer);
+  if (isChanged) timer = setTimeout(read, 300);
+  else $('found').innerHTML = '<p class="soft">What the simulator reads appears here, so that you can check it before you save.</p>';
+}
+// What was missing goes into the text itself, which is then read again.
+$('found').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  try {
+    const { text } = await ask('/api/creature/fill', { text: $('text').value, fill: Object.fromEntries(new FormData(event.target)) });
+    $('text').value = text;
+    $('text').scrollTop = 0;
+    changed();
+  } catch (error) {
+    complain(error);
+  }
+});
+$('text').addEventListener('input', changed);
+$('name').addEventListener('input', changed);
+$('replace').addEventListener('change', ready);
+$('save').addEventListener('click', async () => {
+  const mine = turn;
+  $('save').disabled = true;
+  $('problem').hidden = true;
+  try {
+    const answer = await ask('/api/creature/save', { ...sent(), replace: $('replace').checked });
+    if (mine !== turn) return;
+    saved = answer;
+    isChanged = false;
+    $('again').hidden = true;
+    $('told').textContent = `${saved.name} is saved, and is in the list of monsters for every fight.`;
+    $('fight').hidden = false;
+  } catch (error) {
+    if (mine !== turn) return;
+    complain(error);
+    ready();
+  }
+});
+$('fight').addEventListener('click', () => { location.href = `/fight#add=${saved.id}`; });
+addEventListener('beforeunload', (e) => { if (isChanged) e.preventDefault(); });
+// A browser can bring the text back by itself after going back to this page.
+if ($('text').value) changed();
+}
+</script>
+</body>
+</html>

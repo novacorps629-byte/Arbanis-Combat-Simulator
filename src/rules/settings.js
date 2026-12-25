@@ -72,10 +72,10 @@ const SETTINGS = {
   // D143: whether Empowered Words raises 'all' the spells of a Warrior of the Weird Sisterhood, who has
   // to be heard for them, or only the 'first' three, from Weird Words itself.
   'weirdWords.covers': { value: 'all', isRight: (value) => ['all', 'first'].includes(value) },
-  // Whether a charm that answers damage to someone "at or below half" or "below one-quarter" of its Hit
+  // D196: whether a charm that answers damage to someone "at or below half" or "below one-quarter" of its Hit
   // Points (Corn Dolly, Rekindling) goes by what it had 'before_damage', or has 'after_damage'.
   'charms.hurt': { value: 'before_damage', isRight: (value) => ['before_damage', 'after_damage'].includes(value) },
-  // Whether a Corn Dolly keeps someone up 'until_her_turn' starts again, or only for 'that_damage'.
+  // D195: whether a Corn Dolly keeps someone up 'until_her_turn' starts again, or only for 'that_damage'.
   'cornDolly.lasts': { value: 'until_her_turn', isRight: (value) => ['until_her_turn', 'that_damage'].includes(value) },
   // D38: whether the tactics can tell roughly how dangerous an enemy is by looking at it.
   'tactics.looks': { value: 'rough', isRight: (value) => ['rough', 'nothing'].includes(value) },

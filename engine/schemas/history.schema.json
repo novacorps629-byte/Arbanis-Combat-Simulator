@@ -2413,6 +2413,9 @@
                       "repeat_plain": {
                         "type": "boolean"
                       },
+                      "repeat_spares": {
+                        "type": "boolean"
+                      },
                       "second": {
                         "type": "object",
                         "properties": {
@@ -3998,6 +4001,9 @@
                         "type": "integer",
                         "minimum": 1,
                         "maximum": 9007199254740991
+                      },
+                      "ability": {
+                        "type": "string"
                       },
                       "obscures": {
                         "type": "string",

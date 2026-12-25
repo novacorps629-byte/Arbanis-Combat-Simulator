@@ -2793,6 +2793,8 @@ export const MonsterEffectSchema = z.strictObject({
   ends_on: MonsterEndsOn.default([]),
   /** The save is repeated at the end of each of the target's turns, or when it takes damage. */
   repeats: z.enum(["turn", "damage", "turn_and_damage"]).optional(),
+  /** Damage by the monster itself doesn't count for that (Luring Song). */
+  others_hurt: z.boolean().optional(),
   /** "a creature within 5 feet of it takes an action to wake it". */
   wakes: z.boolean().optional(),
   /** What a second failure gives instead of the first one's conditions. */
@@ -2808,6 +2810,8 @@ export const MonsterEffectSchema = z.strictObject({
   /** The Grappled condition's escape DC; how many creatures it can hold so; escaping is harder. */
   escape_dc: z.int().optional(),
   holds: z.int().min(1).optional(),
+  /** A Large one takes all of that room ("one Large creature or up to two Medium or smaller"). */
+  large_fills: z.boolean().optional(),
   /** It lets go of whoever it held with this before (Entangling Rope). */
   only_one: z.boolean().optional(),
   slippery: z.boolean().optional(),
@@ -2927,6 +2931,10 @@ export const MonsterTargetsSchema = z.strictObject({
   each: z.boolean().optional(),
   /** Not someone who is under this effect already (Weakening Breath). */
   unaffected: z.boolean().optional(),
+  /** The monster has room for so many at a time (Swallow). */
+  holds: z.int().min(1).optional(),
+  /** It wears or holds something nonmagical of metal (Antennae). */
+  metal: z.boolean().optional(),
 });
 
 export type MonsterTargets = z.infer<typeof MonsterTargetsSchema>;
@@ -3146,6 +3154,8 @@ export const MonsterActionSchema = z.strictObject({
       always: z.array(MonsterEffectSchema).min(1).optional(),
       /** On a success it is put in a free space beside the monster, or fails for want of one (Engulf). */
       aside: z.boolean().optional(),
+      /** Its area stays while the monster concentrates, and whoever enters it saves (Create Whirlwind). */
+      stays: z.boolean().optional(),
       /** On a success it is pushed this many feet (Deadly Leap). */
       pushes: z.int().optional(),
       /**

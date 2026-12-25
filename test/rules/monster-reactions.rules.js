@@ -349,14 +349,18 @@ test('Possession: the ghost is gone, and the body fights for it until it drops o
   const start = standing(fight(['ghost A1'], ['weak B1', 'strong D2']), 'ghost');
   const { state } = taking(start, uses(start, 'Possession')[0]);
   assert.ok(conditionsOf(state, 'weak').includes('possessed'));
-  // Nobody can aim at the ghost, and its victim is on its side.
+  // Nobody can aim at the ghost, and its victim is on its side: the others can only strike the body.
+  assert.equal(find(state, 'weak').side, find(state, 'ghost').side);
   const others = turnOf(state, 'strong', (_, get) => { get('strong').position = { x: 2, y: 0 }; });
   assert.ok(legalOptions(others, { moves: false }).every(({ kind, target }) => kind !== 'attack' || target !== 'ghost'));
+  assert.ok(legalOptions(others, { moves: false }).some(({ kind, target }) => kind === 'attack' && target === 'weak'));
   const ghost = turnOf(state, 'ghost');
+  assert.ok(legalOptions(ghost, { moves: false }).every(({ kind, target }) => kind !== 'attack' || target !== 'weak'), 'it does not strike the body it is in');
   const leave = legalOptions(ghost, { moves: false }).find(({ action }) => action.type === 'let_go');
   assert.equal(leave.cost, 'bonus_action');
   const { state: out } = taking(ghost, leave);
   assert.ok(!conditionsOf(out, 'weak').includes('possessed'));
+  assert.notEqual(find(out, 'weak').side, find(out, 'ghost').side);
   assert.ok(feetApart(out, 'ghost', 'weak') <= 5);
   const again = rested(out, 'ghost');
   assert.ok(uses(again, 'Possession').every(({ action, target }) => (target ?? action.targets[0]) !== 'weak'), 'immune for 24 hours');

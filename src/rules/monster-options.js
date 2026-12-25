@@ -231,7 +231,7 @@ function addDeed(state, me, deed, { cost, action }, add) {
       const held = holdsNow(state, me.id, deed.label);
       if (deed.all) {
         if (held.length) offer({ label: `${label} those held` });
-      } else for (const { target } of held) offer({ label: `${label} ${memberOf(state, target).name}`, target }, { target });
+      } else for (const { target } of held.filter((x) => !deed.range || feetTo(memberOf(state, x.target)) <= deed.range)) offer({ label: `${label} ${memberOf(state, target).name}`, target }, { target });
       return;
     }
     case 'bolster':

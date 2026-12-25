@@ -1332,8 +1332,10 @@ function loreOf(state, side, c, learnt = UNKNOWN) {
   return { shrugs: [...new Set([...learnt.shrugs, ...resistances, ...immunities])], weakTo: [...vulnerabilities], immuneTo: [...immune] };
 }
 
-/** The monster that a creature is inside of, or whose ghost is in it, if there is one. */
-const insideOf = (state, id) => state.encounter.effects.find(({ target, place }) => target === id && ['inside', 'possessing'].includes(place))?.source;
+/** The monster that a creature is inside of, if there is one. */
+const insideOf = (state, id) => state.encounter.effects.find(({ target, place }) => target === id && place === 'inside')?.source;
+/** Whether it is a ghost in someone's body, where nobody can aim at it. */
+const isInBody = (state, id) => state.encounter.effects.some(({ source, place }) => source === id && place === 'possessing');
 
 /**
  * What a side is asked in the middle of a roll. It knows the DC of a save that an enemy makes, which
@@ -1387,7 +1389,8 @@ export function observe(state, side) {
       ...(encounter.marks.some(({ on, modifier }) => on === c.id && modifier?.indifferent) ? { calm: true } : {}),
       // Inside a Resilient Sphere, where nothing gets at it (page 158).
       ...(encounter.marks.some(({ on, modifier }) => on === c.id && modifier?.enclosed) ? { enclosed: true } : {}),
-      // Swallowed or possessed: nothing from outside gets at it. And away on the Ethereal Plane (P31).
+      ...(c.side !== side && isInBody(state, c.id) ? { enclosed: true } : {}),
+      // Swallowed: nothing from outside gets at it. And away on the Ethereal Plane (P31).
       ...(insideOf(state, c.id) ? { inside: insideOf(state, c.id) } : {}),
       ...(c.ethereal ? { ethereal: true, ...(c.side === side ? {} : { enclosed: true }) } : {}),
       down: isDown(state, c),

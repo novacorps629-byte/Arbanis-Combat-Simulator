@@ -443,8 +443,11 @@ function lessened(def: MonsterDef, c: EncounterCombatant): MonsterDef {
 function armorOf(
   ctx: EncounterContext,
   c: EncounterCombatant,
+  metal = false,
 ): { id: string; name: string; base: number } | null {
-  const suits = Object.values(ctx.catalog.armor).filter((a) => a.category !== "shield");
+  const suits = Object.values(ctx.catalog.armor).filter(
+    (a) => a.category !== "shield" && (!metal || metalArmor(ctx, a.id)),
+  );
   if (c.monster !== null) {
     const { gear } = monsterDef(ctx, c);
     const worn = suits.find((a) => (gear ?? "").toLowerCase().includes(a.name.toLowerCase()));
@@ -520,6 +523,37 @@ function goesThrough(a: GridSpace, b: GridSpace, squares: ReadonlySet<string>): 
   return false;
 }
 
+/** Weapons without a metal head or blade. */
+const WOODEN = new Set([
+  "club",
+  "greatclub",
+  "quarterstaff",
+  "sling",
+  "shortbow",
+  "longbow",
+  "blowgun",
+  "whip",
+]);
+/** Medium or Heavy armor that isn't hide. */
+const metalArmor = (ctx: EncounterContext, id: string): boolean =>
+  ["medium", "heavy"].includes(lookup(ctx.catalog.armor, id)?.category ?? "") &&
+  id !== "hide-armor";
+const metalWeapon = (ctx: EncounterContext, id: string): boolean =>
+  !!lookup(ctx.catalog.weapons, id) && !WOODEN.has(id);
+
+/** A nonmagical metal weapon it attacks with, by the name of the attack (Antennae). */
+function rustable(ctx: EncounterContext, e: Encounter, c: EncounterCombatant): string | null {
+  const weapons = Object.values(ctx.catalog.weapons);
+  const line = encounterCombatant(e, c.id, ctx).attacks.find((a) => {
+    if (a.magical || a.name === "Unarmed Strike" || /\+\d/.test(a.name)) return false;
+    const kinds = weapons.filter((w) => usesWeapon(a, [w.name]));
+    // The longest name is the weapon's own: a Greatclub isn't a Club.
+    kinds.sort((x, y) => y.name.length - x.name.length);
+    return !!kinds[0] && metalWeapon(ctx, kinds[0].id);
+  });
+  return line?.name ?? null;
+}
+
 /**
  * The metal something wears or holds, for Heat Metal: Medium or Heavy armor that isn't hide, else a
  * weapon with a metal head or blade. A stat block says so under Gear or by the name of its attack.
@@ -527,20 +561,8 @@ function goesThrough(a: GridSpace, b: GridSpace, squares: ReadonlySet<string>): 
 export function metalOn(ctx: EncounterContext, c: EncounterCombatant): "armor" | "weapon" | null {
   if (statBlockOf(ctx, c) && c.monster === null) return null; // merged into its form
   if (c.monster !== null && c.shape) return null;
-  const wooden = new Set([
-    "club",
-    "greatclub",
-    "quarterstaff",
-    "sling",
-    "shortbow",
-    "longbow",
-    "blowgun",
-    "whip",
-  ]);
-  const armors = ctx.catalog.armor;
-  const heavy = (id: string) =>
-    ["medium", "heavy"].includes(lookup(armors, id)?.category ?? "") && id !== "hide-armor";
-  const isMetal = (id: string) => !!lookup(ctx.catalog.weapons, id) && !wooden.has(id);
+  const heavy = (id: string) => metalArmor(ctx, id);
+  const isMetal = (id: string) => metalWeapon(ctx, id);
   if (c.character !== null) {
     const items = characterRef(ctx, c).state.inventory.map((i) => ({ ...i, is: i.base ?? i.item }));
     if (items.some((i) => i.equipped && heavy(i.is))) return "armor";
@@ -1169,7 +1191,11 @@ function run(
       const ref = characterRef(ctx, c);
       return computePlaySheet(ref.build, ref.state, ctx.catalog).scores[ability];
     },
-    armorOf: (c) => armorOf(ctx, c),
+    mends: (c, amount) => mends(c, amount),
+    armorOf: (c, metal) => armorOf(ctx, c, metal),
+    rustable: (c) => rustable(ctx, e, c),
+    guarded: (c, t) => guarded(c, t, encounterCombatant(e, t.id, ctx)),
+    prevented: (c, t) => guardsAgainst(t, c).flatMap((g) => g.prevents),
     exhaustion: (c) =>
       c.character === null ? (c.exhaustion ?? 0) : characterRef(ctx, c).state.exhaustion,
     breathesWater: (c) =>
@@ -1434,6 +1460,8 @@ function run(
   let damager: EncounterCombatant | null = null;
   /** Whose zone does the damage being applied now, if one does. */
   let zoneOwner: EncounterCombatant | null = null;
+  /** Hit Points come back now, and not by a spell. */
+  let unspelled = false;
   /** The damage being applied now is a fall's, which nobody deals. */
   let tumbling = false;
   /**
@@ -1579,6 +1607,7 @@ function run(
     if (e.round === 0 || !hasReaction(x)) return false;
     const max = dailyUses(ctx, x, name);
     if (max !== null && (x.daily_used[name] ?? 0) >= max) return false;
+    if (x.expended.includes(name)) return false;
     const question = message("decision.monster_reaction", { name: x.name, reaction: name });
     const about = {
       moment: "attack_hits",
@@ -1590,6 +1619,8 @@ function run(
     if (!decide(decision("monster_reaction", view, question, true, { about }))) return false;
     x.used.reaction = true;
     if (max !== null) x.daily_used[name] = (x.daily_used[name] ?? 0) + 1;
+    if (x.monster !== null && monsterDef(ctx, x).reactions.find((a) => a.name === name)?.recharge)
+      x.expended.push(name);
     notes.push(message("reaction.uses", { name: x.name, reaction: name }));
     return true;
   };
@@ -2235,7 +2266,12 @@ function run(
       // of your next turn."
       if (dealt > 0 && before.rules.includes("displaced")) c.seen_through = true;
       // "after a spell restores Hit Points to the target" (an infernal wound; P31).
-      if (a.type === "heal" && a.amount > 0 && encounterCombatant(e, c.id, ctx).hp > before.hp) {
+      if (
+        a.type === "heal" &&
+        !unspelled &&
+        a.amount > 0 &&
+        encounterCombatant(e, c.id, ctx).hp > before.hp
+      ) {
         for (const x of e.effects.filter((y) => y.target === c.id && y.ends_on.includes("healing")))
           endEffect(x, message("why.healed"));
       }
@@ -2274,7 +2310,13 @@ function run(
         if (!outOfFight(ctx, c)) {
           repeatSaves(
             c,
-            e.effects.filter((x) => x.target === c.id && x.repeat_on_damage),
+            e.effects.filter(
+              (x) =>
+                x.target === c.id &&
+                x.repeat_on_damage &&
+                // "from a source other than the harpy" (Luring Song).
+                !(x.repeat_spares && x.source === (zoneOwner ?? damager)?.id),
+            ),
             true,
           );
         }
@@ -2697,6 +2739,12 @@ function run(
       play(c, { type: "remove_condition", condition: effect.condition });
     }
   };
+  /** Hit Points back by something that isn't a spell (a potion, Lay On Hands). */
+  const mends = (t: EncounterCombatant, amount: number): void => {
+    unspelled = true;
+    applyTo(t, [{ type: "heal", amount }]);
+    unspelled = false;
+  };
   /** The effects on `t` that protect it from `c`'s creature type (Protection from Evil and Good). */
   const guardsAgainst = (
     t: EncounterCombatant,
@@ -2716,7 +2764,7 @@ function run(
       const { inside } = z.keeps_out;
       if (standsIn(squares, t) === inside) continue;
       if (inside && !standsIn(squares, c)) continue;
-      const prevents = ["charmed", "frightened"];
+      const prevents = ["charmed", "frightened", "possessed"];
       guards.push({ label: z.label, mode: "disadvantage" as const, prevents });
     }
     return guards;
@@ -3744,6 +3792,24 @@ function run(
    */
   const zoneSave = (z: Zone, ids: readonly string[], why: Message): void => {
     const save = z.save;
+    // A djinni's whirlwind: its own save and effects, once per turn, and never for the djinni (P31).
+    if (z.ability) {
+      const by = e.combatants.find((x) => x.id === z.by);
+      const own = by?.monster
+        ? monsterDef(ctx, by).actions.find((a) => a.name === z.ability)
+        : null;
+      for (const t of ids.map(find)) {
+        if (!by || !own?.save || t.id === z.by || z.saved.includes(t.id) || outOfFight(ctx, t))
+          continue;
+        z.saved.push(t.id);
+        // Whoever is caught in it already is Restrained and saves at the end of its turns.
+        if (e.effects.some((x) => x.target === t.id && x.source === z.by && x.label === z.label))
+          continue;
+        notes.push(message("monster.uses", { name: by.name, label: z.label }));
+        monsterSave(by, z.label, own.save, t);
+      }
+      return;
+    }
     if (!save) {
       if (z.no_save && z.damage.length) zoneDamage(z, ids, why);
       return;
@@ -7536,7 +7602,8 @@ function run(
         nearby: nearbyViews,
         parryFor: (index) => {
           const t = targets[index] as EncounterCombatant;
-          return (spell.mechanics?.attack === "melee" ? parryOf(t) : null) ?? shieldOf(t);
+          const melee = spell.mechanics?.attack === "melee";
+          return (melee ? parryOf(t) : null) ?? guardOf(t) ?? shieldOf(t);
         },
         redirect,
         missed: (index) => study(c, targets[index] as EncounterCombatant),
@@ -8628,7 +8695,14 @@ function run(
     spell: SpellDef,
     key: string,
     level?: number,
-  ): { key: string; magic_action: boolean; at_will: boolean; rests: number; uses: number; heard: boolean } => {
+  ): {
+    key: string;
+    magic_action: boolean;
+    at_will: boolean;
+    rests: number;
+    uses: number;
+    heard: boolean;
+  } => {
     const ref = c.character === null ? null : characterRef(ctx, c);
     const sheet = ref ? computePlaySheet(ref.build, ref.state, ctx.catalog) : null;
     const use = sheet?.limited_uses.find((x) => x.key === key);
@@ -9877,7 +9951,7 @@ function run(
     if (!grown) return;
     notes.push(message("monster.heads_grow", { name: c.name, grown, count: c.heads.alive }));
     rng.note?.({ kind: "changes", by: c.id, dice: [], what: "heads_grow", count: c.heads.alive });
-    applyTo(c, [{ type: "heal", amount: heads.heals }]);
+    mends(c, heads.heals);
   };
   /** Auras that make whoever starts a turn in them save (Stench, Fear Aura; P31). */
   const turnAuras = (t: EncounterCombatant): void => {
@@ -10169,7 +10243,9 @@ function run(
             return;
           }
         }
-        jump(other, deed.feet, line.name, deed.trees);
+        // From beside one tree to beside another within so many feet of it: up to 5 feet more on
+        // either side, and the first tree's own space. The caller knows where the trees are.
+        jump(other, deed.feet + (deed.trees ? 15 : 0), line.name, deed.trees);
         break;
       }
       case "move":
@@ -10192,7 +10268,9 @@ function run(
         break;
       case "reel": {
         const held = mine.filter((x) => x.label === deed.label);
-        const who = deed.all ? held : held.filter((x) => x.target === action.target);
+        const near = (x: EncounterEffect) =>
+          deed.range === undefined || (feetApart(ctx, c, find(x.target)) ?? 0) <= deed.range;
+        const who = deed.all ? held : held.filter((x) => x.target === action.target && near(x));
         if (!who.length) {
           no();
           return;
@@ -10231,7 +10309,10 @@ function run(
       }
       case "bolster": {
         const t = action.target ? find(action.target) : c;
-        if (outOfFight(ctx, t) || (t !== c && !canSee(e, ctx, t, c))) {
+        if (
+          outOfFight(ctx, t) ||
+          (t !== c && !canSee(e, ctx, t, c) && conditionsOf(ctx, t).has("deafened"))
+        ) {
           no();
           return;
         }
@@ -10405,8 +10486,8 @@ function run(
       const hold = e.effects.find(
         (x) =>
           x.target === c.id &&
-          x.condition === "charmed" &&
-          // An aboleth's Dominate Mind does the same (P31).
+          (x.condition === "charmed" || x.condition === "possessed") &&
+          // An aboleth's Dominate Mind and a ghost's Possession do the same (P31).
           (x.controls ||
             Object.values(ctx.catalog.spells).some(
               (y) => y.name === x.label && y.mechanics?.dominates,
@@ -11512,7 +11593,7 @@ function run(
         spend("bonus_action", "celestial");
         const bonus = Number(vars.spell_level ?? 2);
         const amount = healing(t, [{ dice: "2d8", bonus, type: "healing" }]);
-        applyTo(t, [{ type: "heal", amount }]);
+        mends(t, amount);
         notes.push(message("feature.heals", { name: t.name, amount }));
       } else if (action.does === "fey_step") {
         // "The steed teleports, along with its rider, to an unoccupied space … up to 60 feet away".
@@ -12078,7 +12159,7 @@ function run(
           const { rolls: dice } = rolled;
           rng.note?.({ kind: "item", by: c.id, dice, total: amount, why: item.name });
         }
-        applyTo(t, [{ type: "heal", amount }]);
+        mends(t, amount);
         notes.push(message("feature.heals", { name: t.name, amount }));
       }
       break;
@@ -13054,6 +13135,26 @@ function run(
         const targets = line
           ? saveTargets(c, line, action.area, action.targets)
           : (action.targets ?? []);
+        // The whirlwind is there first, whoever it catches: the djinni concentrates on it.
+        if (line?.stays && line.area && action.area?.point) {
+          tools.concentrate(c, line.name);
+          e.zones.push(
+            ZoneSchema.parse({
+              id: `zone-${e.next_effect++}`,
+              spell: line.name,
+              label: line.name,
+              ability: line.name,
+              by: c.id,
+              area: line.area,
+              point: action.area.point,
+              save: { ability: line.ability, on_success: line.on_success, dc: line.dc },
+              triggers: ["enter"],
+              unaffected: [c.id],
+              saved: [...targets],
+              concentration: true,
+            }),
+          );
+        }
         result = saveEffectOn(c, user, action.ability, targets, action.cover, !!action.area);
       }
       if (!readied) c.used[cost] = true;
@@ -13350,7 +13451,16 @@ function run(
         // "in a 30-foot Emanation originating from you" (Intimidating Presence, SRD p. 30): Total
         // Cover keeps a creature out of an area (p. 177). A ranged redirect needs a creature "that
         // isn't behind Total Cover" (Deflect Attacks, p. 51).
-        if ((f.emanates || deflected?.melee === false) && x.position && c.position) {
+        // A ghost in a body is only out of reach of what isn't meant for Undead (Turn Undead).
+        const forUndead =
+          f.creature_types.length === 1 && /undead/i.test(f.creature_types[0] ?? "");
+        const hidden = e.effects.some((y) => y.source === x.id && y.place === "possessing");
+        if (
+          (f.emanates || deflected?.melee === false) &&
+          !(forUndead && hidden) &&
+          x.position &&
+          c.position
+        ) {
           if (coverBetween(e, ctx, c, x).degree === "total")
             fail(message("refusal.behind_total_cover", { name: x.name, feature: f.name }));
         }
@@ -13514,7 +13624,7 @@ function run(
       }
 
       for (const [x, amount] of shares ?? []) {
-        applyTo(x, [{ type: "heal", amount }]);
+        mends(x, amount);
         notes.push(message("feature.heals", { name: x.name, amount }));
       }
       const heals = !(touched.length && action.amount === undefined);
@@ -13522,7 +13632,7 @@ function run(
         const amount = f.heal.pooled
           ? (action.amount as number)
           : healing(t, [{ dice: f.heal.dice, bonus: f.heal.bonus, type: "healing" }]);
-        applyTo(t, [{ type: "heal", amount }]);
+        mends(t, amount);
         notes.push(message("feature.heals", { name: t.name, amount }));
       }
       for (const condition of f.removes) {
@@ -13784,7 +13894,9 @@ function run(
       if (free?.magic_action) what = "action";
       // "provided that you can speak, and the target can hear you" (P37)
       if (free?.heard) {
-        const deaf = (action.targets ?? []).map(find).find((t) => conditionsOf(ctx, t).has("deafened"));
+        const deaf = (action.targets ?? [])
+          .map(find)
+          .find((t) => conditionsOf(ctx, t).has("deafened"));
         if (deaf) fail(message("refusal.cant_hear", { name: deaf.name, caster: c.name }));
       }
       const longer = spell.mechanics?.longer
@@ -14483,6 +14595,10 @@ export function speedOf(
   // Find Steed: "It moves on your turn as you direct it" (p. 15), at its own Speed.
   const steed = c.rides ? e.combatants.find((x) => x.id === c.rides) : undefined;
   if (steed) return speedOf(ctx, steed, e, kind);
+  // Possession: "it uses the possessed target's Speed" (P31).
+  const held = e.effects.find((x) => x.source === c.id && x.place === "possessing");
+  const body = held && e.combatants.find((x) => x.id === held.target);
+  if (body) return speedOf(ctx, body, e, kind);
   let own: (kind: SpeedKind) => number;
   if (c.monster === null) {
     const ref = characterRef(ctx, c);

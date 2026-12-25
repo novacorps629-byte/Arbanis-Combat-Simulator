@@ -429,6 +429,8 @@ export const EncounterEffectSchema = z.object({
   tied_to: z.string().optional(),
   /** Hurt, the target repeats the save without Advantage (Dominate Mind). */
   repeat_plain: z.boolean().optional(),
+  /** Damage by its source gives no such save (Luring Song). */
+  repeat_spares: z.boolean().optional(),
   /** What a second failure gives instead. */
   second: MonsterEffectSchema.shape.second,
   /** Damage at the start or end of `of`'s turns; `loses`: Hit Points are lost instead. */
@@ -695,6 +697,8 @@ export const ZoneSchema = z.object({
   optional: z.boolean().default(false),
   /** An Emanation from `point` (not its caster): its space, in squares. */
   space: z.int().min(1).default(1),
+  /** The save and effects are those of this ability of the monster `by` (Create Whirlwind; P31). */
+  ability: z.string().optional(),
   /** Its squares are obscured: the caller's `grid` must know (Fog Cloud). */
   obscures: z.enum(["light", "heavy", "darkness"]).optional(),
   /**

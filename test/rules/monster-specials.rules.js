@@ -70,6 +70,7 @@ test('a Multiattack that uses another ability gives it beside the attacks, or fo
       const start = beside(id, 'weak', (copy, get) => {
         // Whatever these need: a hold, or a charm.
         hold(copy, id, 'weak', { conditions: ['grappled', 'charmed'], label: 'Tentacle' });
+        if (name === 'Antennae') get('weak').monster = 'guard'; // who wears metal
         if (name === 'Vortex') get('weak').position = { ...get(id).position };
       });
       const found = (state) => legalOptions(state, { moves: false }).filter(({ action }) => (action.ability?.startsWith(name) || (name === 'Roar' && / Roar$/.test(action.ability))) && action.multiattack);

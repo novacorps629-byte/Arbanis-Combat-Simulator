@@ -938,6 +938,7 @@ export interface SaveActionLine {
   readonly aside?: boolean;
   readonly pushes?: number;
   /** The monster moves through its targets first. */
+  readonly stays?: boolean;
   readonly sweeps?: NonNullable<MonsterDef["actions"][number]["save"]>["sweeps"];
   readonly cost?: "action" | "bonus_action" | "reaction";
 }
@@ -2395,6 +2396,7 @@ export function combatantFromMonster(
           ...(action.save.effects?.length ? { effects: action.save.effects } : {}),
           ...(action.save.aside ? { aside: true } : {}),
           ...(action.save.pushes ? { pushes: action.save.pushes } : {}),
+          ...(action.save.stays ? { stays: true } : {}),
           ...(action.save.sweeps ? { sweeps: action.save.sweeps } : {}),
           ...(action.save.always?.length ? { always: action.save.always } : {}),
           ...(cost ? { cost } : {}),

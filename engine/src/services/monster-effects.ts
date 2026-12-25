@@ -49,7 +49,16 @@ export function swallowedApart(e: Encounter, a: string, b: string): boolean {
   const away = (id: string) => e.combatants.find((x) => x.id === id)?.ethereal === true;
   if (away(a) !== away(b)) return true;
   // "The ghost can't be targeted by any attack, spell, or other effect" while in a body.
-  if (e.effects.some((z) => z.source === b && z.place === "possessing")) return true;
+  // And it makes its attacks with that body, so not against it.
+  if (
+    e.effects.some(
+      (z) =>
+        z.place === "possessing" &&
+        [a, b].includes(z.source ?? "") &&
+        (z.source === b || z.target === b),
+    )
+  )
+    return true;
   // Its own jaws are outside its stomach too.
   if (e.effects.some((z) => z.target === b && z.source === a && z.condition === "swallowed"))
     return true;
@@ -120,6 +129,8 @@ export interface MonsterTools {
   feetApart(a: C, b: C): number | null;
   applyTo(c: C, actions: readonly PlayAction[]): void;
   play(c: C, action: PlayAction): void;
+  /** Hit Points back, not by a spell. */
+  mends(c: C, amount: number): void;
   addEffects(
     t: C,
     conditions: readonly string[],
@@ -149,7 +160,14 @@ export interface MonsterTools {
   breathesWater(c: C): boolean;
   /** A melee attack that it makes at once against whoever is near it. */
   lashOut(c: C): void;
-  armorOf(c: C): { id: string; name: string; base: number } | null;
+  /** The nonmagical armor it wears; with `metal`, only when it's of metal. */
+  armorOf(c: C, metal?: boolean): { id: string; name: string; base: number } | null;
+  /** The attack of a nonmagical metal weapon it has, if there is one. */
+  rustable(c: C): string | null;
+  /** `t`'s view for a save that `c` forces: Holy Ward and its like count. */
+  guarded(c: C, t: C): Combatant;
+  /** Conditions that `t` can't get from `c` (Protection from Evil and Good). */
+  prevented(c: C, t: C): readonly string[];
 }
 
 /** What it all comes from: a hit or a save against `label`. */
@@ -204,6 +222,9 @@ export function monsterEffects(tools: MonsterTools) {
     if (rule.sees && !tools.canSee(t, c)) return no("refusal.must_see_it");
     if (rule.seen && !tools.canSee(c, t)) return no("refusal.unseen_target");
     if (rule.down && tools.view(t.id).hp > 0) return no("refusal.must_be_down");
+    if (rule.holds && heldBy(e, c.id, label).length >= rule.holds) return no("refusal.no_room_for");
+    if (rule.metal && !tools.armorOf(t, true) && !tools.rustable(t))
+      return no("refusal.lacks_metal_for");
     if (rule.unaffected && e.effects.some((x) => x.target === t.id && x.label === label))
       return no("refusal.already_affected");
     return null;
@@ -254,7 +275,10 @@ export function monsterEffects(tools: MonsterTools) {
     if (amount) tools.applyTo(t, [{ type: "damage", amount }]);
   };
   const corrode = (t: C, which: "armor" | "any", label: string) => {
-    const armor = tools.armorOf(t);
+    // "one nonmagical metal object—armor or a weapon" (Antennae); acid eats any armor.
+    const armor = tools.armorOf(t, which === "any");
+    const weapon = tools.rustable(t);
+    if (!armor && !(which === "any" && weapon)) return;
     t.corroded ??= { armor: 0, weapons: {} };
     if (armor) {
       t.corroded.armor += 1;
@@ -268,15 +292,11 @@ export function monsterEffects(tools: MonsterTools) {
       }
       return;
     }
-    if (which !== "any") return;
-    const weapon = tools
-      .view(t.id)
-      .attacks.find((a) => a.weapon && a.name !== "Unarmed Strike" && !/\+\d/.test(a.name));
     if (!weapon) return;
-    const worn = (t.corroded.weapons[weapon.name] ?? 0) + 1;
-    t.corroded.weapons[weapon.name] = worn;
-    notes.push(message("monster.corrodes", { name: t.name, item: weapon.name, label }));
-    if (worn >= 5) notes.push(message("monster.destroys", { name: t.name, item: weapon.name }));
+    const worn = (t.corroded.weapons[weapon] ?? 0) + 1;
+    t.corroded.weapons[weapon] = worn;
+    notes.push(message("monster.corrodes", { name: t.name, item: weapon, label }));
+    if (worn >= 5) notes.push(message("monster.destroys", { name: t.name, item: weapon }));
   };
 
   /** The nearest space to `around` that `t` fits in, within `feet` of it. */
@@ -332,11 +352,15 @@ export function monsterEffects(tools: MonsterTools) {
       : {}),
   });
 
+  /** How much of what it can hold a creature takes: "one Large creature or up to two Medium or smaller" (Whelm). */
+  const room = (t: C | undefined, x: MonsterEffect): number =>
+    x.large_fills && t && !smallEnough(t, "medium") ? (x.holds ?? 1) : 1;
   /** Gives one effect's conditions, with what they carry. Returns whether the first one took. */
   const give = (c: C, t: C, x: MonsterEffect, cause: EffectCause): boolean => {
     const [first, ...rest] = x.conditions;
     const { label } = cause;
     if (!first) return true;
+    if (tools.prevented(c, t).includes(first)) return false;
     const ends = endOf(c, t, x.until);
     const loses = x.turn_damage?.loses;
     // An infernal wound is there once, and so is a fire: a creature burns or it doesn't.
@@ -351,12 +375,22 @@ export function monsterEffects(tools: MonsterTools) {
     }
     if (first === "grappled" && old.length) return true;
     if (x.holds && !old.length) {
-      const held = heldBy(e, c.id, label).filter((y) => y.condition === first).length;
+      const held = heldBy(e, c.id, label)
+        .filter((y) => y.condition === first)
+        .reduce(
+          (sum, y) =>
+            sum +
+            room(
+              e.combatants.find((z) => z.id === y.target),
+              x,
+            ),
+          0,
+        );
       // A Roper's destroyed tentacles are back on its next turn.
       const gone = e.marks.filter(
         (m) => m.kind === "severed" && m.by === c.id && m.label === label,
       );
-      if (held + gone.length >= x.holds) return false;
+      if (held + gone.length + room(t, x) > x.holds) return false;
     }
     tools.applyTo(t, [{ type: "add_condition", condition: first }]);
     if (!tools.conditionsOf(t).has(first)) return false;
@@ -421,6 +455,7 @@ export function monsterEffects(tools: MonsterTools) {
       ...(x.shares_damage ? { shares_damage: true } : {}),
       ...(x.becomes ? { becomes: x.becomes } : {}),
       ...(x.controls ? { controls: true } : {}),
+      ...(x.others_hurt ? { repeat_spares: true } : {}),
       ...(lasting ? { with_marks: true } : {}),
     });
     if (!e.effects.some((y) => y.id === id)) return false;
@@ -493,7 +528,7 @@ export function monsterEffects(tools: MonsterTools) {
         const key = `${x.save.ability} ${x.save.dc}`;
         let save = saves.get(key);
         if (!save) {
-          save = rollSavingThrow(tools.view(t.id), x.save.ability, x.save.dc, {
+          save = rollSavingThrow(tools.guarded(c, t), x.save.ability, x.save.dc, {
             rng,
             decide: tools.decide,
             why: label,
@@ -534,7 +569,7 @@ export function monsterEffects(tools: MonsterTools) {
       const stays = x.kills === "stable" && t.monster === null;
       if (x.regains) {
         const amount = roll(x.regains, rng).total;
-        tools.applyTo(c, [{ type: "heal", amount }]);
+        tools.mends(c, amount);
         notes.push(message("monster.feeds", { name: c.name, amount }));
       }
       if (x.kills) {
@@ -549,7 +584,7 @@ export function monsterEffects(tools: MonsterTools) {
             : (taken[x.drains] ?? 0);
         drain(c, t, amount, label);
         if (x.heals && amount > 0 && !tools.outOfFight(c)) {
-          tools.applyTo(c, [{ type: "heal", amount }]);
+          tools.mends(c, amount);
           notes.push(message("monster.feeds", { name: c.name, amount }));
         }
       }

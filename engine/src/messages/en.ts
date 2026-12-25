@@ -1309,6 +1309,8 @@ export const MESSAGES_EN = {
   "refusal.immune_to_ability": "{name} is immune to {by}'s {label} for 24 hours",
   "refusal.too_large_for": "{name} is too large for {label}",
   "refusal.wrong_type_for": "{label} doesn't work on {name}",
+  "refusal.lacks_metal_for": "{name} has nothing nonmagical of metal for {label}",
+  "refusal.no_room_for": "{by} has no room for {name} with {label}",
   "refusal.lacks_condition_for": "{name} doesn't have a condition that {label} needs",
   "refusal.enemies_only": "{label} is for enemies: not {name}",
   "refusal.must_see_it": "{name} can't see {by}",

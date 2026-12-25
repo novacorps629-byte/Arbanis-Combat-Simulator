@@ -436,9 +436,10 @@ A stat block's own text now works from structured fields, on `attack`, `save`, t
 - **Bodies.** The Hydra's `heads`, the Troll's `limbs`, and creatures that join the fight in the middle of it (`joins`), which act right after the one they come from.
 - **Auras at a turn's start or end** (`trigger`), and `underwater` for what only works in the water.
 - **Changed for this.** Domination and Dominate Mind share one way to change sides, a saving throw can cost a Bonus Action, and effects with a `place` end when their source is down (`lifetimes.ts`).
+- **After Antigravity's review.** The save of an attack's hit goes through `guarded()`, so that Holy Ward counts, and `give` leaves out what Protection from Evil and Good prevents, now possession too. `guardOf` answers spell attacks. A reaction with a Recharge has to recharge. `mends` gives Hit Points back without a spell, which leaves an infernal wound open. `stays` leaves a zone with the ability's own save (Create Whirlwind). `large_fills`, `others_hurt` and the targets' `holds` and `metal` are new in the data. A possessed creature is on the ghost's side.
 - **Two settings.** `split_maximum` and `suffocating`.
 
-`src/messages/en.ts`, `schemas/`, `src/rules` (`combatant.ts`, `damage.ts`, `rng.ts`, `sheet.ts`) and `src/services` (`encounter.ts`, `options.ts`, `play.ts`) changed with it. The tests are `test/rules/monster-hits`, `monster-specials`, `monster-marks`, `monster-bodies`, `monster-reactions` and `monster-water.rules.js`, and `test/ai/monster-specials.rules.js`, outside the engine.
+`src/messages/en.ts`, `schemas/`, `src/rules` (`combatant.ts`, `damage.ts`, `rng.ts`, `sheet.ts`) and `src/services` (`encounter.ts`, `options.ts`, `play.ts`) changed with it. The tests are `test/rules/monster-hits`, `monster-specials`, `monster-marks`, `monster-bodies`, `monster-reactions`, `monster-corrections` and `monster-water.rules.js`, and `test/ai/monster-specials.rules.js`, outside the engine.
 
 ## Problems found in the engine, not fixed
 

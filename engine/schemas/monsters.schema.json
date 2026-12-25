@@ -710,6 +710,9 @@
                                 "turn_and_damage"
                               ]
                             },
+                            "others_hurt": {
+                              "type": "boolean"
+                            },
                             "wakes": {
                               "type": "boolean"
                             },
@@ -773,6 +776,9 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 9007199254740991
+                            },
+                            "large_fills": {
+                              "type": "boolean"
                             },
                             "only_one": {
                               "type": "boolean"
@@ -2906,6 +2912,14 @@
                           },
                           "unaffected": {
                             "type": "boolean"
+                          },
+                          "holds": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
+                          "metal": {
+                            "type": "boolean"
                           }
                         },
                         "additionalProperties": false
@@ -3028,6 +3042,9 @@
                                 "turn_and_damage"
                               ]
                             },
+                            "others_hurt": {
+                              "type": "boolean"
+                            },
                             "wakes": {
                               "type": "boolean"
                             },
@@ -3091,6 +3108,9 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 9007199254740991
+                            },
+                            "large_fills": {
+                              "type": "boolean"
                             },
                             "only_one": {
                               "type": "boolean"
@@ -5110,6 +5130,9 @@
                                 "turn_and_damage"
                               ]
                             },
+                            "others_hurt": {
+                              "type": "boolean"
+                            },
                             "wakes": {
                               "type": "boolean"
                             },
@@ -5173,6 +5196,9 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 9007199254740991
+                            },
+                            "large_fills": {
+                              "type": "boolean"
                             },
                             "only_one": {
                               "type": "boolean"
@@ -7077,6 +7103,9 @@
                       "aside": {
                         "type": "boolean"
                       },
+                      "stays": {
+                        "type": "boolean"
+                      },
                       "pushes": {
                         "type": "integer",
                         "minimum": -9007199254740991,
@@ -8275,6 +8304,9 @@
                               "turn_and_damage"
                             ]
                           },
+                          "others_hurt": {
+                            "type": "boolean"
+                          },
                           "wakes": {
                             "type": "boolean"
                           },
@@ -8338,6 +8370,9 @@
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 9007199254740991
+                          },
+                          "large_fills": {
+                            "type": "boolean"
                           },
                           "only_one": {
                             "type": "boolean"
@@ -10818,6 +10853,9 @@
                                 "turn_and_damage"
                               ]
                             },
+                            "others_hurt": {
+                              "type": "boolean"
+                            },
                             "wakes": {
                               "type": "boolean"
                             },
@@ -10881,6 +10919,9 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 9007199254740991
+                            },
+                            "large_fills": {
+                              "type": "boolean"
                             },
                             "only_one": {
                               "type": "boolean"
@@ -13788,6 +13829,9 @@
                                 "turn_and_damage"
                               ]
                             },
+                            "others_hurt": {
+                              "type": "boolean"
+                            },
                             "wakes": {
                               "type": "boolean"
                             },
@@ -13851,6 +13895,9 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 9007199254740991
+                            },
+                            "large_fills": {
+                              "type": "boolean"
                             },
                             "only_one": {
                               "type": "boolean"
@@ -15984,6 +16031,14 @@
                           },
                           "unaffected": {
                             "type": "boolean"
+                          },
+                          "holds": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
+                          "metal": {
+                            "type": "boolean"
                           }
                         },
                         "additionalProperties": false
@@ -16106,6 +16161,9 @@
                                 "turn_and_damage"
                               ]
                             },
+                            "others_hurt": {
+                              "type": "boolean"
+                            },
                             "wakes": {
                               "type": "boolean"
                             },
@@ -16169,6 +16227,9 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 9007199254740991
+                            },
+                            "large_fills": {
+                              "type": "boolean"
                             },
                             "only_one": {
                               "type": "boolean"
@@ -18188,6 +18249,9 @@
                                 "turn_and_damage"
                               ]
                             },
+                            "others_hurt": {
+                              "type": "boolean"
+                            },
                             "wakes": {
                               "type": "boolean"
                             },
@@ -18251,6 +18315,9 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 9007199254740991
+                            },
+                            "large_fills": {
+                              "type": "boolean"
                             },
                             "only_one": {
                               "type": "boolean"
@@ -20155,6 +20222,9 @@
                       "aside": {
                         "type": "boolean"
                       },
+                      "stays": {
+                        "type": "boolean"
+                      },
                       "pushes": {
                         "type": "integer",
                         "minimum": -9007199254740991,
@@ -21353,6 +21423,9 @@
                               "turn_and_damage"
                             ]
                           },
+                          "others_hurt": {
+                            "type": "boolean"
+                          },
                           "wakes": {
                             "type": "boolean"
                           },
@@ -21416,6 +21489,9 @@
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 9007199254740991
+                          },
+                          "large_fills": {
+                            "type": "boolean"
                           },
                           "only_one": {
                             "type": "boolean"
@@ -23896,6 +23972,9 @@
                                 "turn_and_damage"
                               ]
                             },
+                            "others_hurt": {
+                              "type": "boolean"
+                            },
                             "wakes": {
                               "type": "boolean"
                             },
@@ -23959,6 +24038,9 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 9007199254740991
+                            },
+                            "large_fills": {
+                              "type": "boolean"
                             },
                             "only_one": {
                               "type": "boolean"
@@ -26866,6 +26948,9 @@
                                 "turn_and_damage"
                               ]
                             },
+                            "others_hurt": {
+                              "type": "boolean"
+                            },
                             "wakes": {
                               "type": "boolean"
                             },
@@ -26929,6 +27014,9 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 9007199254740991
+                            },
+                            "large_fills": {
+                              "type": "boolean"
                             },
                             "only_one": {
                               "type": "boolean"
@@ -29062,6 +29150,14 @@
                           },
                           "unaffected": {
                             "type": "boolean"
+                          },
+                          "holds": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
+                          "metal": {
+                            "type": "boolean"
                           }
                         },
                         "additionalProperties": false
@@ -29184,6 +29280,9 @@
                                 "turn_and_damage"
                               ]
                             },
+                            "others_hurt": {
+                              "type": "boolean"
+                            },
                             "wakes": {
                               "type": "boolean"
                             },
@@ -29247,6 +29346,9 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 9007199254740991
+                            },
+                            "large_fills": {
+                              "type": "boolean"
                             },
                             "only_one": {
                               "type": "boolean"
@@ -31266,6 +31368,9 @@
                                 "turn_and_damage"
                               ]
                             },
+                            "others_hurt": {
+                              "type": "boolean"
+                            },
                             "wakes": {
                               "type": "boolean"
                             },
@@ -31329,6 +31434,9 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 9007199254740991
+                            },
+                            "large_fills": {
+                              "type": "boolean"
                             },
                             "only_one": {
                               "type": "boolean"
@@ -33233,6 +33341,9 @@
                       "aside": {
                         "type": "boolean"
                       },
+                      "stays": {
+                        "type": "boolean"
+                      },
                       "pushes": {
                         "type": "integer",
                         "minimum": -9007199254740991,
@@ -34431,6 +34542,9 @@
                               "turn_and_damage"
                             ]
                           },
+                          "others_hurt": {
+                            "type": "boolean"
+                          },
                           "wakes": {
                             "type": "boolean"
                           },
@@ -34494,6 +34608,9 @@
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 9007199254740991
+                          },
+                          "large_fills": {
+                            "type": "boolean"
                           },
                           "only_one": {
                             "type": "boolean"
@@ -36974,6 +37091,9 @@
                                 "turn_and_damage"
                               ]
                             },
+                            "others_hurt": {
+                              "type": "boolean"
+                            },
                             "wakes": {
                               "type": "boolean"
                             },
@@ -37037,6 +37157,9 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 9007199254740991
+                            },
+                            "large_fills": {
+                              "type": "boolean"
                             },
                             "only_one": {
                               "type": "boolean"
@@ -39944,6 +40067,9 @@
                                 "turn_and_damage"
                               ]
                             },
+                            "others_hurt": {
+                              "type": "boolean"
+                            },
                             "wakes": {
                               "type": "boolean"
                             },
@@ -40007,6 +40133,9 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 9007199254740991
+                            },
+                            "large_fills": {
+                              "type": "boolean"
                             },
                             "only_one": {
                               "type": "boolean"
@@ -42140,6 +42269,14 @@
                           },
                           "unaffected": {
                             "type": "boolean"
+                          },
+                          "holds": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
+                          "metal": {
+                            "type": "boolean"
                           }
                         },
                         "additionalProperties": false
@@ -42262,6 +42399,9 @@
                                 "turn_and_damage"
                               ]
                             },
+                            "others_hurt": {
+                              "type": "boolean"
+                            },
                             "wakes": {
                               "type": "boolean"
                             },
@@ -42325,6 +42465,9 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 9007199254740991
+                            },
+                            "large_fills": {
+                              "type": "boolean"
                             },
                             "only_one": {
                               "type": "boolean"
@@ -44344,6 +44487,9 @@
                                 "turn_and_damage"
                               ]
                             },
+                            "others_hurt": {
+                              "type": "boolean"
+                            },
                             "wakes": {
                               "type": "boolean"
                             },
@@ -44407,6 +44553,9 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 9007199254740991
+                            },
+                            "large_fills": {
+                              "type": "boolean"
                             },
                             "only_one": {
                               "type": "boolean"
@@ -46311,6 +46460,9 @@
                       "aside": {
                         "type": "boolean"
                       },
+                      "stays": {
+                        "type": "boolean"
+                      },
                       "pushes": {
                         "type": "integer",
                         "minimum": -9007199254740991,
@@ -47509,6 +47661,9 @@
                               "turn_and_damage"
                             ]
                           },
+                          "others_hurt": {
+                            "type": "boolean"
+                          },
                           "wakes": {
                             "type": "boolean"
                           },
@@ -47572,6 +47727,9 @@
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 9007199254740991
+                          },
+                          "large_fills": {
+                            "type": "boolean"
                           },
                           "only_one": {
                             "type": "boolean"
@@ -50052,6 +50210,9 @@
                                 "turn_and_damage"
                               ]
                             },
+                            "others_hurt": {
+                              "type": "boolean"
+                            },
                             "wakes": {
                               "type": "boolean"
                             },
@@ -50115,6 +50276,9 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 9007199254740991
+                            },
+                            "large_fills": {
+                              "type": "boolean"
                             },
                             "only_one": {
                               "type": "boolean"
@@ -53096,6 +53260,9 @@
                                 "turn_and_damage"
                               ]
                             },
+                            "others_hurt": {
+                              "type": "boolean"
+                            },
                             "wakes": {
                               "type": "boolean"
                             },
@@ -53159,6 +53326,9 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 9007199254740991
+                            },
+                            "large_fills": {
+                              "type": "boolean"
                             },
                             "only_one": {
                               "type": "boolean"
@@ -55292,6 +55462,14 @@
                           },
                           "unaffected": {
                             "type": "boolean"
+                          },
+                          "holds": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
+                          "metal": {
+                            "type": "boolean"
                           }
                         },
                         "additionalProperties": false
@@ -55414,6 +55592,9 @@
                                 "turn_and_damage"
                               ]
                             },
+                            "others_hurt": {
+                              "type": "boolean"
+                            },
                             "wakes": {
                               "type": "boolean"
                             },
@@ -55477,6 +55658,9 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 9007199254740991
+                            },
+                            "large_fills": {
+                              "type": "boolean"
                             },
                             "only_one": {
                               "type": "boolean"
@@ -57496,6 +57680,9 @@
                                 "turn_and_damage"
                               ]
                             },
+                            "others_hurt": {
+                              "type": "boolean"
+                            },
                             "wakes": {
                               "type": "boolean"
                             },
@@ -57559,6 +57746,9 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 9007199254740991
+                            },
+                            "large_fills": {
+                              "type": "boolean"
                             },
                             "only_one": {
                               "type": "boolean"
@@ -59463,6 +59653,9 @@
                       "aside": {
                         "type": "boolean"
                       },
+                      "stays": {
+                        "type": "boolean"
+                      },
                       "pushes": {
                         "type": "integer",
                         "minimum": -9007199254740991,
@@ -60661,6 +60854,9 @@
                               "turn_and_damage"
                             ]
                           },
+                          "others_hurt": {
+                            "type": "boolean"
+                          },
                           "wakes": {
                             "type": "boolean"
                           },
@@ -60724,6 +60920,9 @@
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 9007199254740991
+                          },
+                          "large_fills": {
+                            "type": "boolean"
                           },
                           "only_one": {
                             "type": "boolean"
@@ -63204,6 +63403,9 @@
                                 "turn_and_damage"
                               ]
                             },
+                            "others_hurt": {
+                              "type": "boolean"
+                            },
                             "wakes": {
                               "type": "boolean"
                             },
@@ -63267,6 +63469,9 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 9007199254740991
+                            },
+                            "large_fills": {
+                              "type": "boolean"
                             },
                             "only_one": {
                               "type": "boolean"
@@ -66491,6 +66696,9 @@
                                   "turn_and_damage"
                                 ]
                               },
+                              "others_hurt": {
+                                "type": "boolean"
+                              },
                               "wakes": {
                                 "type": "boolean"
                               },
@@ -66554,6 +66762,9 @@
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 9007199254740991
+                              },
+                              "large_fills": {
+                                "type": "boolean"
                               },
                               "only_one": {
                                 "type": "boolean"
@@ -68687,6 +68898,14 @@
                             },
                             "unaffected": {
                               "type": "boolean"
+                            },
+                            "holds": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            },
+                            "metal": {
+                              "type": "boolean"
                             }
                           },
                           "additionalProperties": false
@@ -68809,6 +69028,9 @@
                                   "turn_and_damage"
                                 ]
                               },
+                              "others_hurt": {
+                                "type": "boolean"
+                              },
                               "wakes": {
                                 "type": "boolean"
                               },
@@ -68872,6 +69094,9 @@
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 9007199254740991
+                              },
+                              "large_fills": {
+                                "type": "boolean"
                               },
                               "only_one": {
                                 "type": "boolean"
@@ -70891,6 +71116,9 @@
                                   "turn_and_damage"
                                 ]
                               },
+                              "others_hurt": {
+                                "type": "boolean"
+                              },
                               "wakes": {
                                 "type": "boolean"
                               },
@@ -70954,6 +71182,9 @@
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 9007199254740991
+                              },
+                              "large_fills": {
+                                "type": "boolean"
                               },
                               "only_one": {
                                 "type": "boolean"
@@ -72858,6 +73089,9 @@
                         "aside": {
                           "type": "boolean"
                         },
+                        "stays": {
+                          "type": "boolean"
+                        },
                         "pushes": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -74056,6 +74290,9 @@
                                 "turn_and_damage"
                               ]
                             },
+                            "others_hurt": {
+                              "type": "boolean"
+                            },
                             "wakes": {
                               "type": "boolean"
                             },
@@ -74119,6 +74356,9 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 9007199254740991
+                            },
+                            "large_fills": {
+                              "type": "boolean"
                             },
                             "only_one": {
                               "type": "boolean"
@@ -76599,6 +76839,9 @@
                                   "turn_and_damage"
                                 ]
                               },
+                              "others_hurt": {
+                                "type": "boolean"
+                              },
                               "wakes": {
                                 "type": "boolean"
                               },
@@ -76662,6 +76905,9 @@
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 9007199254740991
+                              },
+                              "large_fills": {
+                                "type": "boolean"
                               },
                               "only_one": {
                                 "type": "boolean"
@@ -79569,6 +79815,9 @@
                                   "turn_and_damage"
                                 ]
                               },
+                              "others_hurt": {
+                                "type": "boolean"
+                              },
                               "wakes": {
                                 "type": "boolean"
                               },
@@ -79632,6 +79881,9 @@
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 9007199254740991
+                              },
+                              "large_fills": {
+                                "type": "boolean"
                               },
                               "only_one": {
                                 "type": "boolean"
@@ -81765,6 +82017,14 @@
                             },
                             "unaffected": {
                               "type": "boolean"
+                            },
+                            "holds": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            },
+                            "metal": {
+                              "type": "boolean"
                             }
                           },
                           "additionalProperties": false
@@ -81887,6 +82147,9 @@
                                   "turn_and_damage"
                                 ]
                               },
+                              "others_hurt": {
+                                "type": "boolean"
+                              },
                               "wakes": {
                                 "type": "boolean"
                               },
@@ -81950,6 +82213,9 @@
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 9007199254740991
+                              },
+                              "large_fills": {
+                                "type": "boolean"
                               },
                               "only_one": {
                                 "type": "boolean"
@@ -83969,6 +84235,9 @@
                                   "turn_and_damage"
                                 ]
                               },
+                              "others_hurt": {
+                                "type": "boolean"
+                              },
                               "wakes": {
                                 "type": "boolean"
                               },
@@ -84032,6 +84301,9 @@
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 9007199254740991
+                              },
+                              "large_fills": {
+                                "type": "boolean"
                               },
                               "only_one": {
                                 "type": "boolean"
@@ -85936,6 +86208,9 @@
                         "aside": {
                           "type": "boolean"
                         },
+                        "stays": {
+                          "type": "boolean"
+                        },
                         "pushes": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -87134,6 +87409,9 @@
                                 "turn_and_damage"
                               ]
                             },
+                            "others_hurt": {
+                              "type": "boolean"
+                            },
                             "wakes": {
                               "type": "boolean"
                             },
@@ -87197,6 +87475,9 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 9007199254740991
+                            },
+                            "large_fills": {
+                              "type": "boolean"
                             },
                             "only_one": {
                               "type": "boolean"
@@ -89677,6 +89958,9 @@
                                   "turn_and_damage"
                                 ]
                               },
+                              "others_hurt": {
+                                "type": "boolean"
+                              },
                               "wakes": {
                                 "type": "boolean"
                               },
@@ -89740,6 +90024,9 @@
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 9007199254740991
+                              },
+                              "large_fills": {
+                                "type": "boolean"
                               },
                               "only_one": {
                                 "type": "boolean"
@@ -92647,6 +92934,9 @@
                                   "turn_and_damage"
                                 ]
                               },
+                              "others_hurt": {
+                                "type": "boolean"
+                              },
                               "wakes": {
                                 "type": "boolean"
                               },
@@ -92710,6 +93000,9 @@
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 9007199254740991
+                              },
+                              "large_fills": {
+                                "type": "boolean"
                               },
                               "only_one": {
                                 "type": "boolean"
@@ -94843,6 +95136,14 @@
                             },
                             "unaffected": {
                               "type": "boolean"
+                            },
+                            "holds": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            },
+                            "metal": {
+                              "type": "boolean"
                             }
                           },
                           "additionalProperties": false
@@ -94965,6 +95266,9 @@
                                   "turn_and_damage"
                                 ]
                               },
+                              "others_hurt": {
+                                "type": "boolean"
+                              },
                               "wakes": {
                                 "type": "boolean"
                               },
@@ -95028,6 +95332,9 @@
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 9007199254740991
+                              },
+                              "large_fills": {
+                                "type": "boolean"
                               },
                               "only_one": {
                                 "type": "boolean"
@@ -97047,6 +97354,9 @@
                                   "turn_and_damage"
                                 ]
                               },
+                              "others_hurt": {
+                                "type": "boolean"
+                              },
                               "wakes": {
                                 "type": "boolean"
                               },
@@ -97110,6 +97420,9 @@
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 9007199254740991
+                              },
+                              "large_fills": {
+                                "type": "boolean"
                               },
                               "only_one": {
                                 "type": "boolean"
@@ -99014,6 +99327,9 @@
                         "aside": {
                           "type": "boolean"
                         },
+                        "stays": {
+                          "type": "boolean"
+                        },
                         "pushes": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -100212,6 +100528,9 @@
                                 "turn_and_damage"
                               ]
                             },
+                            "others_hurt": {
+                              "type": "boolean"
+                            },
                             "wakes": {
                               "type": "boolean"
                             },
@@ -100275,6 +100594,9 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 9007199254740991
+                            },
+                            "large_fills": {
+                              "type": "boolean"
                             },
                             "only_one": {
                               "type": "boolean"
@@ -102755,6 +103077,9 @@
                                   "turn_and_damage"
                                 ]
                               },
+                              "others_hurt": {
+                                "type": "boolean"
+                              },
                               "wakes": {
                                 "type": "boolean"
                               },
@@ -102818,6 +103143,9 @@
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 9007199254740991
+                              },
+                              "large_fills": {
+                                "type": "boolean"
                               },
                               "only_one": {
                                 "type": "boolean"
@@ -105725,6 +106053,9 @@
                                   "turn_and_damage"
                                 ]
                               },
+                              "others_hurt": {
+                                "type": "boolean"
+                              },
                               "wakes": {
                                 "type": "boolean"
                               },
@@ -105788,6 +106119,9 @@
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 9007199254740991
+                              },
+                              "large_fills": {
+                                "type": "boolean"
                               },
                               "only_one": {
                                 "type": "boolean"
@@ -107921,6 +108255,14 @@
                             },
                             "unaffected": {
                               "type": "boolean"
+                            },
+                            "holds": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            },
+                            "metal": {
+                              "type": "boolean"
                             }
                           },
                           "additionalProperties": false
@@ -108043,6 +108385,9 @@
                                   "turn_and_damage"
                                 ]
                               },
+                              "others_hurt": {
+                                "type": "boolean"
+                              },
                               "wakes": {
                                 "type": "boolean"
                               },
@@ -108106,6 +108451,9 @@
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 9007199254740991
+                              },
+                              "large_fills": {
+                                "type": "boolean"
                               },
                               "only_one": {
                                 "type": "boolean"
@@ -110125,6 +110473,9 @@
                                   "turn_and_damage"
                                 ]
                               },
+                              "others_hurt": {
+                                "type": "boolean"
+                              },
                               "wakes": {
                                 "type": "boolean"
                               },
@@ -110188,6 +110539,9 @@
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 9007199254740991
+                              },
+                              "large_fills": {
+                                "type": "boolean"
                               },
                               "only_one": {
                                 "type": "boolean"
@@ -112092,6 +112446,9 @@
                         "aside": {
                           "type": "boolean"
                         },
+                        "stays": {
+                          "type": "boolean"
+                        },
                         "pushes": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -113290,6 +113647,9 @@
                                 "turn_and_damage"
                               ]
                             },
+                            "others_hurt": {
+                              "type": "boolean"
+                            },
                             "wakes": {
                               "type": "boolean"
                             },
@@ -113353,6 +113713,9 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 9007199254740991
+                            },
+                            "large_fills": {
+                              "type": "boolean"
                             },
                             "only_one": {
                               "type": "boolean"
@@ -115833,6 +116196,9 @@
                                   "turn_and_damage"
                                 ]
                               },
+                              "others_hurt": {
+                                "type": "boolean"
+                              },
                               "wakes": {
                                 "type": "boolean"
                               },
@@ -115896,6 +116262,9 @@
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 9007199254740991
+                              },
+                              "large_fills": {
+                                "type": "boolean"
                               },
                               "only_one": {
                                 "type": "boolean"
@@ -118877,6 +119246,9 @@
                                   "turn_and_damage"
                                 ]
                               },
+                              "others_hurt": {
+                                "type": "boolean"
+                              },
                               "wakes": {
                                 "type": "boolean"
                               },
@@ -118940,6 +119312,9 @@
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 9007199254740991
+                              },
+                              "large_fills": {
+                                "type": "boolean"
                               },
                               "only_one": {
                                 "type": "boolean"
@@ -121073,6 +121448,14 @@
                             },
                             "unaffected": {
                               "type": "boolean"
+                            },
+                            "holds": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            },
+                            "metal": {
+                              "type": "boolean"
                             }
                           },
                           "additionalProperties": false
@@ -121195,6 +121578,9 @@
                                   "turn_and_damage"
                                 ]
                               },
+                              "others_hurt": {
+                                "type": "boolean"
+                              },
                               "wakes": {
                                 "type": "boolean"
                               },
@@ -121258,6 +121644,9 @@
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 9007199254740991
+                              },
+                              "large_fills": {
+                                "type": "boolean"
                               },
                               "only_one": {
                                 "type": "boolean"
@@ -123277,6 +123666,9 @@
                                   "turn_and_damage"
                                 ]
                               },
+                              "others_hurt": {
+                                "type": "boolean"
+                              },
                               "wakes": {
                                 "type": "boolean"
                               },
@@ -123340,6 +123732,9 @@
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 9007199254740991
+                              },
+                              "large_fills": {
+                                "type": "boolean"
                               },
                               "only_one": {
                                 "type": "boolean"
@@ -125244,6 +125639,9 @@
                         "aside": {
                           "type": "boolean"
                         },
+                        "stays": {
+                          "type": "boolean"
+                        },
                         "pushes": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -126442,6 +126840,9 @@
                                 "turn_and_damage"
                               ]
                             },
+                            "others_hurt": {
+                              "type": "boolean"
+                            },
                             "wakes": {
                               "type": "boolean"
                             },
@@ -126505,6 +126906,9 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 9007199254740991
+                            },
+                            "large_fills": {
+                              "type": "boolean"
                             },
                             "only_one": {
                               "type": "boolean"
@@ -128985,6 +129389,9 @@
                                   "turn_and_damage"
                                 ]
                               },
+                              "others_hurt": {
+                                "type": "boolean"
+                              },
                               "wakes": {
                                 "type": "boolean"
                               },
@@ -129048,6 +129455,9 @@
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 9007199254740991
+                              },
+                              "large_fills": {
+                                "type": "boolean"
                               },
                               "only_one": {
                                 "type": "boolean"

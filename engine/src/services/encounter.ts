@@ -612,6 +612,8 @@ export function metalOn(ctx: EncounterContext, c: EncounterCombatant): "armor" |
 
 /** The label of the Invisible condition from Merge with Shadows. */
 const MERGED = "Merge with Shadows";
+/** What the Assassin's Envenom Weapons adds to a failed save against Cunning Strike's Poison. */
+const ENVENOM = { dice: "2d6", type: "poison" };
 
 /** Whether all of `c`'s space is in Dim Light or Darkness, by the caller's map (our addition). */
 export function inShadow(ctx: EncounterContext, c: EncounterCombatant): boolean {
@@ -2933,6 +2935,30 @@ function run(
     if (!save.success) return null;
     return 2 * (sheet.classes.find((x) => x.class_id === "barbarian")?.level ?? 0);
   };
+  /** Envenom Weapons (the Assassin; our addition): Poison damage that ignores Resistance. */
+  const envenom = (
+    t: EncounterCombatant,
+    by: EncounterCombatant | undefined,
+    { dice, type }: { dice: string; type: string },
+  ): void => {
+    const rolled = rollDamage([{ dice, bonus: 0, type }], { rng });
+    const instances = rolled.parts.map((p) => ({
+      amount: p.total,
+      type: p.type,
+      ignores_resistance: true,
+    }));
+    notes.push(message("cunning.envenomed", { name: t.name, dealt: dealtMsg(instances) }));
+    const before = damager;
+    damager = by ?? null;
+    applyTo(t, [{ type: "damage", instances }]);
+    damager = before;
+  };
+  /** Its levels in Rogue. */
+  const rogueLevel = (c: EncounterCombatant): number => {
+    if (c.character === null) return 0;
+    const { build } = characterRef(ctx, c);
+    return [build, ...build.levels].filter((l) => l.class_id === "rogue").length;
+  };
   /**
    * `c` repeats the save against each spell that holds it (one save for all of a spell's
    * conditions): a success ends them, a failure can make them worse (Sleep: Unconscious).
@@ -3004,6 +3030,7 @@ function run(
         applyTo(c, [{ type: "damage", instances }]);
         damager = before;
       }
+      if (!save.success && effect.repeat_save?.hurts) envenom(c, by, effect.repeat_save.hurts);
       if (save.success) for (const x of same) endEffect(x, message("why.saved"));
       else if (!hurt && effect.second) special.failsAgain(c, effect);
       else if (!hurt) for (const x of same) if (x.worsens_to) worsen(c, x, x.worsens_to);
@@ -6146,6 +6173,10 @@ function run(
     // Steady Aim: "Advantage on your next attack roll on the current turn" (our addition).
     const steady = c.steady?.advantage === true && current()?.id === c.id;
     if (steady) modes.push(modeReason("advantage", message("reason.steady_aim")));
+    // The Assassin (our addition): Advantage on whoever hasn't started a turn yet in the first round.
+    const ambushes = e.round === 1 && attacker.rules.includes("surprising_strikes");
+    if (ambushes && e.order.indexOf(t.id) > e.turn)
+      modes.push(modeReason("advantage", message("reason.surprising_strikes", { name: t.name })));
     if (sap) modes.push(modeReason("disadvantage", sapReason(sap.by)));
     // Guiding Bolt: Advantage on the next attack roll against t, whoever makes it.
     const mark = e.marks.find((m) => m.on === t.id && m.kind === "advantage_against");
@@ -6288,6 +6319,7 @@ function run(
         cleave: options.cleave,
         thrown: options.thrown,
         forgo: strikes.forgo,
+        ...(ambushes ? { rider_bonus: { rider: "sneak-attack", bonus: rogueLevel(c) } } : {}),
         extra_damage: [
           ...strikes.extra_damage,
           ...quarry.map((m) => m.damage as { dice: string; type: string }),
@@ -6396,6 +6428,22 @@ function run(
           ),
         );
       if (smothers) instances = [];
+      // Death Strike (our addition): a Sneak Attack that hits in the first round.
+      if (
+        e.round === 1 &&
+        attacker.rules.includes("death_strike") &&
+        hit.riders.includes("Sneak Attack")
+      ) {
+        const dc = 8 + attacker.modifiers.dex + attacker.proficiency_bonus;
+        const save = rollSavingThrow(warded(c.id, t, encounterCombatant(e, t.id, ctx)), "con", dc, {
+          rng,
+          decide,
+        });
+        const told = { name: t.name, success: save.success, save: saveText(save) };
+        notes.push(message("assassin.death_strike", told));
+        spendLegendaryResistance(t, save);
+        if (!save.success) instances = instances.map((d) => ({ ...d, amount: 2 * d.amount }));
+      }
       // Uncanny Dodge: the target's reaction once it knows it's hit.
       const dodge = reactionThatHalves(t, c);
       const hits = { name: c.name, target: t.name, attack: hit.attack, roll: rollMsg };
@@ -6690,6 +6738,10 @@ function run(
       );
       spendLegendaryResistance(t, save);
       if (save.success) continue;
+      if (effect === "poison" && attacker.rules.includes("envenom_weapons")) {
+        envenom(t, c, ENVENOM);
+        if (outOfFight(ctx, t) || t.defeated) return;
+      }
       // "until the end of its next turn": during its own turn, that turn doesn't count.
       const itsNext = {
         at: "end" as const,
@@ -6735,12 +6787,13 @@ function run(
       } else {
         applyTo(t, [{ type: "add_condition", condition: "poisoned" }]);
         // "for 1 minute. At the end of each of its turns, the Poisoned target repeats the save"
+        const hurts = attacker.rules.includes("envenom_weapons") ? { hurts: ENVENOM } : {};
         addEffects(t, ["poisoned"], {
           source: c.id,
           label: "Cunning Strike",
           concentration: false,
           ends: { at: "start", of: c.id, count: 10, skip_current: false },
-          repeat_save: { ability: "con", dc },
+          repeat_save: { ability: "con", dc, ...hurts },
         });
       }
     }
@@ -16284,7 +16337,8 @@ export function speedOf(
   // A monster's Exhaustion (a character's Speed counts it already; our addition).
   const slower = Math.max(0, after - (hamstrung ? 15 : 0) - slowedByExhaustion(c));
   // Steady Aim: "your Speed is 0 until the end of the current turn" (SRD p. 63; our addition).
-  if (c.steady) return 0;
+  // Not with Roving Aim (the Assassin).
+  if (c.steady && !rules.includes("roving_aim")) return 0;
   const halved =
     e.marks.some((m) => m.kind === "speed_halved" && m.on === c.id) ||
     (!(proof || free) && lasting.some(({ modifier: m }) => (m.speed_times ?? 1) < 1)) ||

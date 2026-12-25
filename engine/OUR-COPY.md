@@ -597,6 +597,22 @@ The code is in `src/models`, `src/rules` (`casting.ts`, `shapes.ts`, `sheet.ts`)
 
 `tests/json-schemas.test.ts` gives the compiling of a schema 30 seconds instead of 5: the monsters' schema needs most of 5 by itself. What it checks is the same.
 
+### The Assassin (P51, 2026-12-25)
+
+The rules of a Rogue subclass that isn't in the SRD, from the sheet Allen checked. The subclass itself is in `content/arbanis/subclasses/assassin.json`, outside the engine. Four new `rules`:
+
+- **`surprising_strikes`.** In round 1, Advantage on attacks against anyone whose turn hasn't started, and a Sneak Attack adds the Rogue level to its damage. The level is a flat bonus (`rider_bonus` in `prepareAttack`), so a Critical Hit doesn't double it.
+- **`roving_aim`.** Steady Aim leaves the Speed as it is.
+- **`envenom_weapons`.** 2d6 Poison with each failed save against Cunning Strike's Poison, past Resistance. The repeated saves keep it in `repeat_save.hurts`.
+- **`death_strike`.** A Sneak Attack that hits in round 1 asks for a Constitution save, and on a failure all of the attack's damage is doubled.
+
+- `src/models/content.ts`, `src/models/encounter.ts`: the new values.
+- `src/rules/combatant.ts`, `src/services/encounter.ts`: the rules.
+- `src/messages/en.ts`: the lines in the log.
+- `schemas/`: regenerated with `npm run content`.
+
+The tests are in `test/rules/assassin.rules.js`, outside the engine.
+
 ### Casters, shape-changers and summoners (P32, 2026-12-25)
 
 What monsters do with spells, forms and other creatures, as data in `content/srd/patches.json`. Pages are from the SRD 5.2.1.

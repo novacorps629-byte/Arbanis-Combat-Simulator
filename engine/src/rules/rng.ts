@@ -245,7 +245,16 @@ export type RollNote =
       readonly kind: "changes";
       readonly by: string;
       readonly dice: readonly [];
-      readonly what: "splits" | "head_dies" | "heads_grow" | "loses_limb" | "turns" | "suffocates" | "escapes" | "roots" | "stores";
+      readonly what:
+        | "splits"
+        | "head_dies"
+        | "heads_grow"
+        | "loses_limb"
+        | "turns"
+        | "suffocates"
+        | "escapes"
+        | "roots"
+        | "stores";
       readonly count?: number;
       /** The spell that was stored (Spell Storing; P32). */
       readonly label?: string;

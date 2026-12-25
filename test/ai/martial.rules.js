@@ -160,6 +160,41 @@ test('nobody wakes someone who was knocked out while there is another to fight',
   assert.notEqual(first.target, 'stone-giant', first.label);
 });
 
+const assassin = (level) => hero('rogue', level, { wanted: ['assassin', 'dagger', 'shortbow', 'shortsword'], name: `ai-assassin-${level}` });
+/** Everyone in this order in a round, with the Hit Points to live through any hit. */
+const ordered = (round, ...order) => (copy, mine, get) => {
+  Object.assign(copy.encounter, { round, order, turn: order.findIndex((id) => id.startsWith('ai-')) });
+  order.forEach((id, i) => { get(id).initiative = 30 - i; });
+};
+
+test('an Assassin goes for whoever has not had a turn yet in the first round, and after that for either', () => {
+  const me = assassin(3);
+  for (const [had, fresh] of [['ogre-1', 'ogre-2'], ['ogre-2', 'ogre-1']]) {
+    const made = position(me, ['E5'], ['ogre F5', 'ogre C5'], ordered(1, had, me, fresh));
+    both(made, (done, tactics) => assert.equal(attacks(done)[0].target, fresh, `${tactics}: ${done.ids}`));
+  }
+});
+
+test('an Assassin of level 9 aims, moves and then shoots, where one of level 8 can not', () => {
+  for (const [level, wants] of [[9, true], [8, false]]) {
+    const me = assassin(level);
+    both(position(me, ['A5'], ['ogre S5'], ordered(2, me, 'ogre')), (done, tactics) => {
+      const aim = done.ids.findIndex((id) => id.includes('steady-aim'));
+      const move = done.done.findIndex(({ kind }) => kind === 'move');
+      const shot = done.done.findIndex(({ kind }) => kind === 'attack');
+      assert.equal(aim >= 0 && move > aim && shot > move, wants, `${level}, ${tactics}: ${done.ids}`);
+    });
+  }
+});
+
+test('an Assassin of level 13 poisons someone it can poison, and nobody who is immune', () => {
+  const me = assassin(13);
+  for (const [foe, wants] of [['stone-giant', true], ['iron-golem', false]]) {
+    both(position(me, ['C5', 'guard D4'], [`${foe} D5`], ordered(2, me, 'guard', foe)), (done, tactics) =>
+      assert.equal(Boolean(attacks(done)[0].action.cunning?.includes('poison')), wants, `${tactics}: ${done.ids}`));
+  }
+});
+
 /** Every die told in the log, and a fight that ends. */
 const fights = (classId, make, foes) => {
   for (const level of [5, 11, 17, 20]) {
@@ -180,6 +215,7 @@ const foes = {
   20: ['stone-giant I5', 'stone-giant I9', 'mage L2'],
 };
 for (const [classId, make] of Object.entries({ barbarian, fighter, monk, rogue })) fights(classId, make, foes);
+fights('assassin', assassin, foes);
 
 test('the four classes fight side by side, with both kinds of tactics', () => {
   for (const tactics of ['fast', 'full']) {

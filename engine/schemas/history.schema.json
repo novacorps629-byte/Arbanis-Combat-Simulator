@@ -631,6 +631,21 @@
                                             "type"
                                           ]
                                         },
+                                        "hurts": {
+                                          "type": "object",
+                                          "properties": {
+                                            "dice": {
+                                              "type": "string"
+                                            },
+                                            "type": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "dice",
+                                            "type"
+                                          ]
+                                        },
                                         "too_soon": {
                                           "type": "boolean"
                                         },
@@ -4087,6 +4102,21 @@
                                 "maximum": 9007199254740991
                               },
                               "starts": {
+                                "type": "object",
+                                "properties": {
+                                  "dice": {
+                                    "type": "string"
+                                  },
+                                  "type": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "dice",
+                                  "type"
+                                ]
+                              },
+                              "hurts": {
                                 "type": "object",
                                 "properties": {
                                   "dice": {

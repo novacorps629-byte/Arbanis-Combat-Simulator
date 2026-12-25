@@ -224,8 +224,7 @@ export function monsterEffects(tools: MonsterTools) {
             x.condition === "charmed" &&
             x.label === rule.or_charmed,
         );
-      const fits =
-        charmed || rule.conditions.some((id) => (rule.mine ? own(id) : has.has(id)));
+      const fits = charmed || rule.conditions.some((id) => (rule.mine ? own(id) : has.has(id)));
       if (!fits) return no("refusal.lacks_condition_for");
     }
     if (rule.enemies && (t.id === c.id || t.side === c.side)) return no("refusal.enemies_only");

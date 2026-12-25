@@ -499,7 +499,7 @@ export function witchcraft(tools: WitchTools) {
       if (x !== t && (!tools.allied(x.id, t) || !within(x, t, 60) || !tools.canSee(x, t))) continue;
       const about = { moment: "damage", by: by?.id ?? null, target: t.id, total: amount } as const;
       if (ask(h, about, amount >= hp + temp_hp) === null) continue;
-      const modifier = ModifierSchema.parse({ wards: true });
+      const modifier = ModifierSchema.parse({ wards: true, keeps_warding: true });
       tools.addModifiers(t, x.id, f.name, [{ modifier, ends: next("start", x) }], false);
       if (tools.settings.corn_dolly !== "damage") return null;
       return () => {

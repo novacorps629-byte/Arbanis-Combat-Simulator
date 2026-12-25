@@ -3452,6 +3452,9 @@
                   "wards": {
                     "type": "boolean"
                   },
+                  "keeps_warding": {
+                    "type": "boolean"
+                  },
                   "resists": {
                     "type": "array",
                     "items": {

@@ -2949,6 +2949,7 @@ function run(
       return {
         label: mark.label,
         end: () => {
+          if (mark.modifier?.keeps_warding) return;
           e.marks = e.marks.filter((m) => m !== mark);
           modifiersEnd([mark]);
         },

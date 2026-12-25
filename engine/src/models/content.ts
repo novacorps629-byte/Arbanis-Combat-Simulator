@@ -1675,6 +1675,8 @@ export const ModifierSchema = z.object({
   aloft: z.boolean().optional(),
   /** Dropping to 0 Hit Points leaves it at 1 instead, once (Death Ward). */
   wards: z.boolean().optional(),
+  /** Such a ward stays for as long as it lasts, however often it helps (Corn Dolly, P35). */
+  keeps_warding: z.boolean().optional(),
   // What the Cleric's and the Paladin's spells and auras do (P22).
   /** Resistance to these types, or to `all` (Protection from Energy, Warding Bond). */
   resists: z.array(z.string()).optional(),

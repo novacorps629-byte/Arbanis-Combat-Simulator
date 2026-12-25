@@ -877,6 +877,9 @@
               "wards": {
                 "type": "boolean"
               },
+              "keeps_warding": {
+                "type": "boolean"
+              },
               "resists": {
                 "type": "array",
                 "items": {
@@ -1718,6 +1721,9 @@
                   "type": "boolean"
                 },
                 "wards": {
+                  "type": "boolean"
+                },
+                "keeps_warding": {
                   "type": "boolean"
                 },
                 "resists": {
@@ -3904,6 +3910,9 @@
                           "type": "boolean"
                         },
                         "wards": {
+                          "type": "boolean"
+                        },
+                        "keeps_warding": {
                           "type": "boolean"
                         },
                         "resists": {

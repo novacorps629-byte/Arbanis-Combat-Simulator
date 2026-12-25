@@ -1,5 +1,803 @@
 [
   {
+    "target": "spells/resistance",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "willing": true,
+      "damage_types": [
+        "acid",
+        "bludgeoning",
+        "cold",
+        "fire",
+        "lightning",
+        "necrotic",
+        "piercing",
+        "poison",
+        "radiant",
+        "slashing",
+        "thunder"
+      ],
+      "modifiers": [
+        {
+          "reduces": {
+            "dice": "1d4",
+            "type": "acid"
+          },
+          "chosen_type": true
+        }
+      ]
+    }
+  },
+  {
+    "target": "spells/create-or-destroy-water",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "area": {
+        "shape": "cube",
+        "size": 30
+      },
+      "upcast": {
+        "area": 5
+      },
+      "clears_fog": true
+    }
+  },
+  {
+    "target": "spells/divine-favor",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "modifiers": [
+        {
+          "weapon_damage": {
+            "dice": "1d4",
+            "type": "radiant"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "target": "spells/heroism",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "willing": true,
+      "upcast": {
+        "targets": 1
+      },
+      "modifiers": [
+        {
+          "unaffected_by": [
+            "frightened"
+          ],
+          "temp_hp": "spellcasting"
+        }
+      ]
+    }
+  },
+  {
+    "target": "spells/sanctuary",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "modifiers": [
+        {
+          "sanctuary": "spell_dc"
+        }
+      ]
+    }
+  },
+  {
+    "target": "spells/searing-smite",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "damage": [
+        {
+          "dice": "1d6",
+          "type": "fire"
+        }
+      ],
+      "targets": 1,
+      "after_hit": true,
+      "upcast": {
+        "damage": [
+          {
+            "dice": "1d6",
+            "type": "fire"
+          }
+        ]
+      },
+      "burns": {
+        "dice": "1d6",
+        "type": "fire",
+        "upcast": "1d6",
+        "ability": "con"
+      }
+    }
+  },
+  {
+    "target": "spells/calm-emotions",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "save": {
+        "ability": "cha",
+        "unwilling_only": true
+      },
+      "only_types": [
+        "Humanoid"
+      ],
+      "area": {
+        "shape": "sphere",
+        "size": 20
+      },
+      "modifiers": [
+        {
+          "on": "failed_save",
+          "side": "ally",
+          "unaffected_by": [
+            "charmed",
+            "frightened"
+          ]
+        },
+        {
+          "on": "failed_save",
+          "side": "enemy",
+          "indifferent": true
+        }
+      ]
+    }
+  },
+  {
+    "target": "spells/enhance-ability",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "upcast": {
+        "targets": 1
+      },
+      "choose_ability": [
+        "str",
+        "dex",
+        "int",
+        "wis",
+        "cha"
+      ],
+      "modifiers": [
+        {
+          "rolls": [
+            "check"
+          ],
+          "mode": "advantage",
+          "chosen_ability": true
+        }
+      ]
+    }
+  },
+  {
+    "target": "spells/prayer-of-healing",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "heal": {
+        "dice": "2d8"
+      },
+      "targets": 5,
+      "upcast": {
+        "heal": "1d8"
+      },
+      "short_rest": true
+    }
+  },
+  {
+    "target": "spells/protection-from-poison",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "cures": [
+        "poisoned"
+      ],
+      "modifiers": [
+        {
+          "save_against": [
+            "poisoned"
+          ],
+          "resists": [
+            "poison"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "target": "spells/shining-smite",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "damage": [
+        {
+          "dice": "2d6",
+          "type": "radiant"
+        }
+      ],
+      "targets": 1,
+      "after_hit": true,
+      "upcast": {
+        "damage": [
+          {
+            "dice": "1d6",
+            "type": "radiant"
+          }
+        ]
+      },
+      "on_hit": [
+        "outlined",
+        "revealed"
+      ],
+      "glows": {
+        "bright": 5,
+        "dim": 0
+      }
+    }
+  },
+  {
+    "target": "spells/silence",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "area": {
+        "shape": "sphere",
+        "size": 20
+      },
+      "zone": {
+        "triggers": [],
+        "on_cast": false,
+        "aura": {
+          "who": "all",
+          "entirely": true,
+          "modifier": {
+            "immune": [
+              "thunder"
+            ],
+            "gives": [
+              "deafened"
+            ],
+            "no_verbal": true
+          }
+        }
+      }
+    }
+  },
+  {
+    "target": "spells/warding-bond",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "willing": true,
+      "modifiers": [
+        {
+          "ac": 1,
+          "rolls": [
+            "save"
+          ],
+          "bonus": 1,
+          "resists": [
+            "all"
+          ],
+          "shares_damage": true,
+          "leash": 60
+        }
+      ]
+    }
+  },
+  {
+    "target": "spells/beacon-of-hope",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "modifiers": [
+        {
+          "rolls": [
+            "save"
+          ],
+          "abilities": [
+            "wis"
+          ],
+          "mode": "advantage"
+        },
+        {
+          "death_saves": true,
+          "heals_most": true
+        }
+      ]
+    }
+  },
+  {
+    "target": "spells/bestow-curse",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "save": {
+        "ability": "wis"
+      },
+      "targets": 1,
+      "curse": true,
+      "choices": [
+        "ability",
+        "attacks",
+        "dodge",
+        "harm"
+      ],
+      "choose_ability": [
+        "str",
+        "dex",
+        "con",
+        "int",
+        "wis",
+        "cha"
+      ],
+      "modifiers": [
+        {
+          "on": "failed_save",
+          "choice": "ability",
+          "rolls": [
+            "save",
+            "check"
+          ],
+          "mode": "disadvantage",
+          "chosen_ability": true,
+          "curse": true
+        },
+        {
+          "on": "failed_save",
+          "choice": "attacks",
+          "rolls": [
+            "attack"
+          ],
+          "mode": "disadvantage",
+          "only_against_source": true,
+          "curse": true
+        },
+        {
+          "on": "failed_save",
+          "choice": "dodge",
+          "forced_dodge": "spell_dc",
+          "curse": true
+        },
+        {
+          "on": "failed_save",
+          "choice": "harm",
+          "suffers": {
+            "dice": "1d8",
+            "type": "necrotic"
+          },
+          "curse": true
+        }
+      ],
+      "longer": [
+        {
+          "level": 4,
+          "duration": "Concentration, up to 10 minutes",
+          "concentration": true
+        },
+        {
+          "level": 5,
+          "duration": "8 hours",
+          "concentration": false
+        },
+        {
+          "level": 7,
+          "duration": "24 hours",
+          "concentration": false
+        }
+      ]
+    }
+  },
+  {
+    "target": "spells/daylight",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "area": {
+        "shape": "sphere",
+        "size": 60
+      },
+      "zone": {
+        "triggers": [],
+        "on_cast": false,
+        "light": {
+          "bright": 60,
+          "dim": 60,
+          "sunlight": true
+        },
+        "ends_darkness": 3
+      }
+    }
+  },
+  {
+    "target": "spells/glyph-of-warding",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "save": {
+        "ability": "dex",
+        "on_success": "half"
+      },
+      "damage": [
+        {
+          "dice": "5d8",
+          "type": "fire"
+        }
+      ],
+      "damage_types": [
+        "acid",
+        "cold",
+        "fire",
+        "lightning",
+        "thunder"
+      ],
+      "upcast": {
+        "damage": [
+          {
+            "dice": "1d8",
+            "type": "fire"
+          }
+        ]
+      },
+      "area": {
+        "shape": "sphere",
+        "size": 5
+      },
+      "zone": {
+        "triggers": [
+          "enter"
+        ],
+        "on_cast": false,
+        "enemies_only": true,
+        "bursts": 20
+      },
+      "consumes": "powdered-diamond",
+      "before_fight": true
+    }
+  },
+  {
+    "target": "spells/magic-circle",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "save": {
+        "ability": "cha"
+      },
+      "area": {
+        "shape": "cylinder",
+        "size": 10
+      },
+      "choices": [
+        "outside",
+        "inside"
+      ],
+      "zone": {
+        "triggers": [],
+        "on_cast": false,
+        "keeps_out": [
+          "Celestial",
+          "Elemental",
+          "Fey",
+          "Fiend",
+          "Undead"
+        ]
+      },
+      "consumes": "salt-and-silver",
+      "before_fight": true
+    }
+  },
+  {
+    "target": "spells/protection-from-energy",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "willing": true,
+      "damage_types": [
+        "acid",
+        "cold",
+        "fire",
+        "lightning",
+        "thunder"
+      ],
+      "modifiers": [
+        {
+          "resists": [],
+          "chosen_type": true
+        }
+      ]
+    }
+  },
+  {
+    "target": "spells/remove-curse",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "lifts_curses": true
+    }
+  },
+  {
+    "target": "spells/aura-of-life",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "area": {
+        "shape": "emanation",
+        "size": 30
+      },
+      "zone": {
+        "triggers": [],
+        "on_cast": false,
+        "aura": {
+          "who": "allies",
+          "modifier": {
+            "resists": [
+              "necrotic"
+            ],
+            "revives": 1
+          }
+        }
+      }
+    }
+  },
+  {
+    "target": "spells/banishment",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "save": {
+        "ability": "cha"
+      },
+      "targets": 1,
+      "upcast": {
+        "targets": 1
+      },
+      "conditions": [
+        {
+          "condition": "incapacitated",
+          "on": "failed_save"
+        }
+      ],
+      "banishes": {
+        "forever_types": [
+          "Aberration",
+          "Celestial",
+          "Elemental",
+          "Fey",
+          "Fiend"
+        ]
+      }
+    }
+  },
+  {
+    "target": "spells/control-water",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "save": {
+        "ability": "str",
+        "on_success": "half"
+      },
+      "damage": [
+        {
+          "dice": "2d8",
+          "type": "bludgeoning"
+        }
+      ],
+      "area": {
+        "shape": "cube",
+        "size": 100
+      },
+      "choices": [
+        "flood",
+        "whirlpool"
+      ],
+      "zone": {
+        "triggers": [
+          "enter",
+          "end_turn"
+        ],
+        "on_cast": false,
+        "water": true
+      }
+    }
+  },
+  {
+    "target": "spells/freedom-of-movement",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "willing": true,
+      "upcast": {
+        "targets": 1
+      },
+      "modifiers": [
+        {
+          "sure_footed": true,
+          "magic_proof": [
+            "paralyzed",
+            "restrained"
+          ],
+          "speeds": {
+            "swim": "speed"
+          },
+          "slips_free": true
+        }
+      ]
+    }
+  },
+  {
+    "target": "spells/guardian-of-faith",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "save": {
+        "ability": "dex",
+        "on_success": "half"
+      },
+      "area": {
+        "shape": "emanation",
+        "size": 10
+      },
+      "zone": {
+        "triggers": [
+          "enter",
+          "start_turn"
+        ],
+        "on_cast": false,
+        "anchor": "point",
+        "space": 2,
+        "enemies_only": true,
+        "solid": true,
+        "flat_damage": {
+          "amount": 20,
+          "type": "radiant",
+          "pool": 60
+        }
+      }
+    }
+  },
+  {
+    "target": "spells/contagion",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "save": {
+        "ability": "con"
+      },
+      "targets": 1,
+      "damage": [
+        {
+          "dice": "11d8",
+          "type": "necrotic"
+        }
+      ],
+      "choose_ability": [
+        "str",
+        "dex",
+        "con",
+        "int",
+        "wis",
+        "cha"
+      ],
+      "conditions": [
+        {
+          "condition": "poisoned",
+          "on": "failed_save",
+          "repeat_save": true,
+          "tally": 3
+        }
+      ],
+      "modifiers": [
+        {
+          "on": "failed_save",
+          "rolls": [
+            "save"
+          ],
+          "mode": "disadvantage",
+          "chosen_ability": true,
+          "tied": true
+        }
+      ]
+    }
+  },
+  {
+    "target": "spells/dispel-evil-and-good",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "modifiers": [
+        {
+          "rolls": [
+            "attack"
+          ],
+          "against": true,
+          "mode": "disadvantage",
+          "from_types": [
+            "Celestial",
+            "Elemental",
+            "Fey",
+            "Fiend",
+            "Undead"
+          ]
+        }
+      ],
+      "invokes": {
+        "uses": [
+          "break_enchantment",
+          "dismissal"
+        ],
+        "types": [
+          "Celestial",
+          "Elemental",
+          "Fey",
+          "Fiend",
+          "Undead"
+        ]
+      }
+    }
+  },
+  {
+    "target": "spells/greater-restoration",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "targets": 1,
+      "removes": [
+        "charmed",
+        "petrified",
+        "curse",
+        "exhaustion"
+      ],
+      "consumes": "diamond-dust"
+    }
+  },
+  {
+    "target": "spells/mass-cure-wounds",
+    "op": "set",
+    "path": "mechanics",
+    "value": {
+      "heal": {
+        "dice": "5d8",
+        "add_modifier": true
+      },
+      "targets": 6,
+      "upcast": {
+        "heal": "1d8"
+      },
+      "area": {
+        "shape": "sphere",
+        "size": 30
+      },
+      "picks": true
+    }
+  },
+  {
+    "target": "spells/animate-dead",
+    "op": "set",
+    "path": "mechanics.before_fight",
+    "value": true
+  },
+  {
     "target": "monsters/warrior-veteran",
     "op": "set",
     "path": "multiattack",
@@ -420,6 +1218,7 @@
     "op": "set",
     "path": "mechanics",
     "value": {
+      "willing": true,
       "no_combat_effect": true
     }
   },
@@ -681,6 +1480,7 @@
     "op": "set",
     "path": "mechanics",
     "value": {
+      "willing": true,
       "targets": 1,
       "modifiers": [
         {
@@ -829,6 +1629,7 @@
     "op": "set",
     "path": "mechanics",
     "value": {
+      "willing": true,
       "targets": 1,
       "lasts": {
         "unarmored_ac": 13
@@ -1981,6 +2782,7 @@
     "op": "set",
     "path": "mechanics",
     "value": {
+      "willing": true,
       "targets": 1,
       "modifiers": [
         {
@@ -2207,6 +3009,7 @@
     "op": "set",
     "path": "mechanics",
     "value": {
+      "willing": true,
       "targets": 1,
       "modifiers": [
         {
@@ -2400,17 +3203,17 @@
   {"target": "spells/expeditious-retreat", "op": "set", "path": "mechanics", "value": {"targets": 1, "dashes": true, "modifiers": [{"dashes": true}]}},
   {"target": "spells/false-life", "op": "set", "path": "mechanics", "value": {"targets": 1, "temp_hp": {"dice": "2d4", "bonus": 4, "upcast": 5}}},
   {"target": "spells/feather-fall", "op": "set", "path": "mechanics", "value": {"catches": 5}},
-  {"target": "spells/jump", "op": "set", "path": "mechanics", "value": {"targets": 1, "upcast": {"targets": 1}, "modifiers": [{"bounds": 30}]}},
+  {"target": "spells/jump", "op": "set", "path": "mechanics", "value": {"willing": true, "targets": 1, "upcast": {"targets": 1}, "modifiers": [{"bounds": 30}]}},
   {"target": "spells/minor-illusion", "op": "set", "path": "mechanics", "value": {"area": {"shape": "cube", "size": 5}, "zone": {"triggers": [], "on_cast": false, "image": true}}},
   {"target": "spells/silent-image", "op": "set", "path": "mechanics", "value": {"area": {"shape": "cube", "size": 15}, "zone": {"triggers": [], "on_cast": false, "image": true, "anywhere": true}}},
   {"target": "spells/acid-arrow", "op": "set", "path": "mechanics", "value": {"attack": "ranged", "targets": 1, "damage": [{"dice": "4d4", "type": "acid"}], "upcast": {"damage": [{"dice": "1d4", "type": "acid"}]}, "half_on_miss": true, "later_damage": {"dice": "2d4", "type": "acid", "upcast": "1d4"}}},
   {"target": "spells/alter-self", "op": "set", "path": "mechanics", "value": {"targets": 1, "reforms": true, "forms": {"claws": [{"unarmed": {"dice": "1d6", "type": "slashing"}}], "swimming": [{"speeds": {"swim": "speed"}}]}}},
   {"target": "spells/blur", "op": "set", "path": "mechanics", "value": {"targets": 1, "modifiers": [{"mode": "disadvantage", "against": true, "rolls": ["attack"], "unless_senses": ["blindsight", "truesight"]}]}},
   {"target": "spells/darkness", "op": "set", "path": "mechanics", "value": {"area": {"shape": "sphere", "size": 15}, "zone": {"triggers": [], "on_cast": false, "obscures": "darkness"}}},
-  {"target": "spells/darkvision", "op": "set", "path": "mechanics", "value": {"targets": 1, "modifiers": [{"darkvision": 150}]}},
+  {"target": "spells/darkvision", "op": "set", "path": "mechanics", "value": {"willing": true, "targets": 1, "modifiers": [{"darkvision": 150}]}},
   {"target": "spells/see-invisibility", "op": "set", "path": "mechanics", "value": {"targets": 1, "modifiers": [{"sees_invisible": true}]}},
-  {"target": "spells/spider-climb", "op": "set", "path": "mechanics", "value": {"targets": 1, "upcast": {"targets": 1}, "modifiers": [{"speeds": {"climb": "speed"}}]}},
-  {"target": "spells/dragons-breath", "op": "set", "path": "mechanics", "value": {"targets": 1, "wielded": true, "save": {"ability": "dex", "on_success": "half"}, "damage": [{"dice": "3d6", "type": "fire"}], "damage_types": ["acid", "cold", "fire", "lightning", "poison"], "upcast": {"damage": [{"dice": "1d6", "type": "fire"}]}, "area": {"shape": "cone", "size": 15}}},
+  {"target": "spells/spider-climb", "op": "set", "path": "mechanics", "value": {"willing": true, "targets": 1, "upcast": {"targets": 1}, "modifiers": [{"speeds": {"climb": "speed"}}]}},
+  {"target": "spells/dragons-breath", "op": "set", "path": "mechanics", "value": {"willing": true, "targets": 1, "wielded": true, "save": {"ability": "dex", "on_success": "half"}, "damage": [{"dice": "3d6", "type": "fire"}], "damage_types": ["acid", "cold", "fire", "lightning", "poison"], "upcast": {"damage": [{"dice": "1d6", "type": "fire"}]}, "area": {"shape": "cone", "size": 15}}},
   {"target": "spells/flame-blade", "op": "set", "path": "mechanics", "value": {"targets": 1, "wielded": true, "attack": "melee", "damage": [{"dice": "3d6", "type": "fire", "add_modifier": true}], "upcast": {"damage": [{"dice": "1d6", "type": "fire"}]}, "sheds": 20}},
   {"target": "spells/enlarge-reduce", "op": "set", "path": "mechanics", "value": {"targets": 1, "save": {"ability": "con", "unwilling_only": true}, "forms": {"enlarge": [{"on": "failed_save", "size": 1, "weapon_dice": {"dice": "1d4", "sign": "add"}, "mode": "advantage", "rolls": ["check", "save"], "abilities": ["str"]}], "reduce": [{"on": "failed_save", "size": -1, "weapon_dice": {"dice": "1d4", "sign": "subtract"}, "mode": "disadvantage", "rolls": ["check", "save"], "abilities": ["str"]}]}}},
   {"target": "spells/flaming-sphere", "op": "set", "path": "mechanics.zone.moves", "value": 30},

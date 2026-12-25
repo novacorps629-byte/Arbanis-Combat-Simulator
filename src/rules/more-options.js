@@ -9,7 +9,9 @@ import { parseDice } from '../core/dice.js';
 import { key, spaceSquares } from '../core/grid.js';
 import { effectOf, itemCasting } from './effects.js';
 import { around, context, engineCheck, isDead, memberOf, viewOf } from './fight.js';
-import { inventoryOf } from './item-options.js';
+import { otherWeapons } from './hands.js';
+import { canShine, holyWays, offerLayOnHands, offerSacredWeapon } from './holy.js';
+import { inventoryOf, quickly } from './item-options.js';
 import { feetBetween, spaceOf } from './movement.js';
 import { offerCompanion } from './nature.js';
 import { isHiddenFrom } from './senses.js';
@@ -58,14 +60,17 @@ function forceDoes(state, me, spell, zone) {
 export const isHelpful = (mechanics) =>
   Boolean(mechanics) && !mechanics.save && !mechanics.attack &&
   Boolean(mechanics.heal || mechanics.lasts || mechanics.modifiers?.length || mechanics.removes || mechanics.weapon_bonus || mechanics.stabilizes || mechanics.grants || mechanics.revives || mechanics.forms
-    || mechanics.temp_hp || mechanics.cures || mechanics.rests || mechanics.restores_slot);
+    || mechanics.temp_hp || mechanics.lifts_curses || mechanics.cures || mechanics.rests || mechanics.restores_slot);
 
 /**
  * The ways to cast a spell on one target: the word of a Command, the weapon of Magic Weapon, the
- * condition Lesser Restoration ends. Most spells have just one, with nothing to choose.
- * @returns {{ name?: string, change: object }[]}
+ * condition Lesser Restoration ends. Most spells have just one, with nothing to choose. `choose` is
+ * what else there is.
+ * @returns {{ name?: string, change: object, choose?: object }[]}
  */
 export function castWays(state, mechanics, target) {
+  const holy = holyWays(state, mechanics, target);
+  if (holy) return holy;
   if (mechanics?.commands) return mechanics.commands.map((word) => ({ name: word, change: { word } }));
   if (mechanics?.forms) return Object.keys(mechanics.forms).map((word) => ({ name: word, change: { word } }));
   if (mechanics?.removes) {
@@ -138,6 +143,15 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
     }
     return;
   }
+  if (feature.hallows) {
+    offerSacredWeapon(state, me, entry, offer);
+    return;
+  }
+  if (feature.slot_restores) {
+    offer({ slot_restores: undefined }, { label: `${feature.name}` });
+    return;
+  }
+  if (offerLayOnHands(state, me, feature, entry, { offer, canAimAt })) return;
   if (feature.shares) {
     shareOut(state, me, feature, offer);
     return;
@@ -155,11 +169,17 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
   }
   if (feature.many) {
     const wanted = feature.creature_types.map((type) => type.toLowerCase());
+    // An Emanation doesn't reach anyone behind Total Cover (page 177).
+    const covered = (x) => feature.emanates && engine.coverBetween(state.encounter, context(state), me, x).degree === 'total';
     const reached = enemies().filter((x) =>
+      !covered(x) &&
       feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) <= (feature.range ?? Infinity) &&
       (!wanted.length || wanted.includes(engine.creatureTypeOf(context(state), x).toLowerCase())));
-    const targets = reached.map(({ id }) => id);
-    if (targets.length) offer({ targets }, targets.length > 1 ? { choose: { targets, count: targets.length } } : {});
+    // Abjure Foes is for so many of them, and only those in sight: the nearest first.
+    const gap = (x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id));
+    const all = (feature.sees ? reached.filter((x) => engine.canSee(state.encounter, context(state), me, x)).sort((a, b) => gap(a) - gap(b)) : reached).map(({ id }) => id);
+    const targets = all.slice(0, feature.most ?? all.length);
+    if (targets.length) offer({ targets }, all.length > 1 ? { choose: { targets: all, count: Math.min(all.length, feature.most ?? all.length) } } : {});
     return;
   }
   if (feature.target === 'self') {
@@ -183,8 +203,7 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
  */
 export function featureRefusal(state, me, { feature }) {
   if (!feature?.endsWith?.(':martial-arts')) return null;
-  const { attacks } = viewOf(state, me.id);
-  const other = state.hands?.[me.id]?.held?.find((name) => attacks.some((line) => line.name === name && line.weapon && !line.monk_weapon));
+  const [other] = otherWeapons(state, me.id);
   return other ? `${me.name} holds a ${other}, which isn't a Monk weapon.` : null;
 }
 
@@ -213,6 +232,7 @@ export function attackChoices(state, me, { attack, granted }) {
     ...(granted && knows('open_hand_technique') && me.granted_attacks?.feature?.endsWith(':flurry-of-blows') ? { technique: ['addle', 'push', 'topple'] } : {}),
     ...(knows('tactical_master') && line.mastery ? { mastery: ['push', 'sap', 'slow'] } : {}),
     ...(knows('empowered_strikes') && attack === 'Unarmed Strike' ? { force_damage: [true, false] } : {}),
+    ...(canShine(state, me.id, attack) ? { radiant: [true, false] } : {}),
   };
   const usual = {
     ...(line.riders.some(({ id }) => id === 'frenzy') && unused('frenzy') ? { riders: [{ rider: 'frenzy' }] } : {}),
@@ -420,8 +440,8 @@ function turnAreas(state, me, { add, canPay }) {
 export function brewsToThrow(state, me) {
   const { magic_items: brews } = around(state).catalog;
   const carried = inventoryOf(state, me.id).map(({ item }) => item);
-  return [...new Set(carried)].filter((item) => brews[item]?.throws)
-    .map((item) => ({ cost: 'action', label: `Throw a ${brews[item].name}`, action: { type: 'use_item', id: me.id, item } }));
+  return quickly(state, me.id, [...new Set(carried)].filter((item) => brews[item]?.throws)
+    .map((item) => ({ cost: 'action', label: `Throw a ${brews[item].name}`, action: { type: 'use_item', id: me.id, item } })));
 }
 
 /** Items to drink, eat or use, sleepers to wake, holds to break, and lasting spells to use again. */
@@ -435,7 +455,7 @@ export function addMore(state, me, { add, canPay }) {
   // action (page 97).
   const items = inventoryOf(state, me.id);
   const usable = (kind) => [...new Set(items.filter(({ item }) => kind(item)).map(({ item }) => item))];
-  for (const { action, cost, label } of canPay.action ? brewsToThrow(state, me) : []) {
+  for (const { action, cost, label } of brewsToThrow(state, me).filter((brew) => canPay[brew.cost])) {
     const { mechanics, range } = catalog.spells[catalog.magic_items[action.item].throws.spell];
     const does = effectOf(state, action);
     const choose = { area: { ...mechanics.area, range: parseInt(range, 10) } };
@@ -455,7 +475,8 @@ export function addMore(state, me, { add, canPay }) {
     }
     for (const item of usable((id) => catalog.gear[id]?.restores)) use(item, 'bonus_action', `Eat a ${nameOf(item)}`, me.id, { heal: catalog.gear[item].restores, range: 0, limited: true });
   }
-  // Fast Hands: the Utilize action as a Bonus Action (Thief, page 63).
+  // Fast Hands: the Utilize action as a Bonus Action (Thief, page 64). Magic items and brews are
+  // offered so where they are listed.
   if (canPay.bonus_action && viewOf(state, me.id).rules.includes('fast_hands')) {
     for (const item of usable((id) => catalog.gear[id]?.stabilizes)) {
       for (const x of allies) {

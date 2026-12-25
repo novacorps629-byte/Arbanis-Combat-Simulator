@@ -124,6 +124,8 @@ function teller(events) {
     drops: (e) => `${name(e.who)} drops what it holds`,
     shape: (e) => (e.form ? `${name(e.who)} takes the form of a ${e.form}` : `${name(e.who)} has its own form again`),
     'spell-stopped': (e) => `${name(e.who)}'s spell fails because of ${e.cause}`,
+    'aims-at': (e) => `${e.cause} makes ${name(e.who)} aim at ${name(e.target)} instead`,
+    away: (e) => (e.gone ? `${name(e.who)} is gone${e.forever ? ' for good' : ''} (${e.cause})` : `${name(e.who)} is back at ${e.at} (${e.cause})`),
     'attack-wall': (e) => `${e.with} at the ${e.label}, ${test(e, ['other effects'])} against AC ${e.ac}, ${e.critical ? 'Critical Hit' : e.hit ? 'hits' : 'misses'}`,
     'wall-damage': (e) => (e.left ? `(that section of the ${e.label} has ${e.left} HP left)` : `(that section of the ${e.label} breaks)`),
     'zone-added': (e) => `${e.label} appears`,

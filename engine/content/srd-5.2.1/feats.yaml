@@ -255,6 +255,7 @@
         _Ability Score Increase._ Increase your Intelligence, Wisdom, or Charisma score by 1, to a maximum of 30.
 
         _Free Casting._ Whenever you cast a spell with a level 1–4 spell slot, roll 1d4. If the number you roll is the same as the slot's level, the slot isn't expended.
+    rules: [free_casting]
 - id: boon-of-the-night-spirit
   name: Boon of the Night Spirit
   category: epic_boon

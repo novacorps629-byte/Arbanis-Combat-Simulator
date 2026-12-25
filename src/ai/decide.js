@@ -14,11 +14,12 @@ import { legalOptions, observe, whoDecides, whyNot } from '../rules/fight.js';
 import { distance, parseSquare } from '../core/grid.js';
 import { coverFrom } from '../core/sight.js';
 import { fullProfile } from './profile.js';
+import { holySteps } from './holy.js';
 import { martialSteps } from './martial.js';
 import { wildSteps } from './wild.js';
 import { answerFor } from './react.js';
 import { inOrder, playForward } from './ahead.js';
-import { bestFrom, extrasOf, feetOut, goalOf, likedRange, placesOf, placeWorth, plansFor, turnsFor, usesOf, wayHarm, waysOut } from './options.js';
+import { bestFrom, extrasOf, feetOut, goalOf, goesWith, likedRange, placesOf, placeWorth, plansFor, turnsFor, usesOf, wayHarm, waysOut } from './options.js';
 import { dangerAt, harm, lookAt, price, ruleWorth, shareLost, worth, worthOn } from './score.js';
 
 /** Below this, something isn't worth doing. */
@@ -55,6 +56,8 @@ export function decide(state, profiles, tactics = 'fast') {
 function takeTurn(state, scene, ahead) {
   const { me, profile } = scene;
   const end = { id: 'end-turn', who: me.id, kind: 'end-turn', cost: 'none', label: 'End the turn', action: { type: 'next_turn' } };
+  // Banished, it has nowhere to go and nobody to reach.
+  if (!me.space) return end;
   if (!scene.view.can.length && !me.speed && !me.raging) return end;
   // Every step it could take now, with what it is worth.
   const steps = [];
@@ -107,14 +110,16 @@ function takeTurn(state, scene, ahead) {
     for (const use of uses.filter((u) => u.slot === slot)) {
       const { everyone } = use.entry.does;
       for (const target of everyone ? use.targets.slice(0, 1) : use.targets) {
-        const one = plansFor(scene, [everyone ? use : { ...use, targets: [target] }], [places[0]], () => 0).here.does[slot];
-        if (!one) continue;
+        // An area can be worth its price for everyone it catches, and not for this one alone.
         const planned = here.does[slot]?.use === use && here.does[slot].target.x === target.x;
-        const whole = planned ? here.does[slot] : one;
+        const whole = planned ? here.does[slot] : plansFor(scene, [everyone ? use : { ...use, targets: [target] }], [places[0]], () => 0).here.does[slot];
+        if (!whole || !goesWith(whole, here.does.main)) continue;
         // What helps the attacks after it, such as Hunter's Mark, comes first.
         const { mark, modifiers, boost, hastens, flies, cures } = use.entry.does;
         const early = planned && slot !== 'main' && (mark || modifiers || boost || hastens || flies || (cures && target.x === scene.me)) && whole.value > LITTLE ? here.does.main?.value ?? 0 : 0;
-        add(whole.value + early, optionOf(whole), 'from here');
+        // A smite is for the hit it has just made, and what is free can still come after it.
+        const now = planned && use.entry.does.smites && others.some(({ id }) => id === optionOf(whole).id || id === use.entry.id) ? here.does.free?.value ?? 0 : 0;
+        add(whole.value + early + now, optionOf(whole), 'from here');
       }
     }
   }
@@ -143,8 +148,8 @@ function takeTurn(state, scene, ahead) {
     const option = others.find(({ action }) => action.type === 'search');
     if (option) add((scene.standing.length ? 0.06 : 0.25) * worth(me) + LITTLE, option, 'to find who is hiding');
   }
-  // Misty Step, or a Cape of the Mountebank: a better place without walking there, or without being struck at on the way.
-  const step = others.find(({ action, choose }) => action.type === 'cast' && choose?.to?.squares);
+  // Misty Step, a steed's Fey Step, or a Cape of the Mountebank: a better place without walking there, or without being struck at on the way.
+  const step = others.find(({ action, choose }) => ['cast', 'steed'].includes(action.type) && choose?.to?.squares);
   if (step && scene.standing.length && !runs) {
     const spots = [places[0], ...step.choose.to.squares.map((name) => ({ space: { position: parseSquare(name), size: me.size, altitude: 0 }, move: null, feet: 0 }))];
     const takes = step.cost === 'bonus_action' ? 'bonus' : 'main';
@@ -152,7 +157,7 @@ function takeTurn(state, scene, ahead) {
     const { plans: there } = plansFor(scene, without, spots, worthOf);
     const { plans: afoot } = plansFor(scene, without, places, worthOf);
     const [to] = there;
-    const gain = to.value - afoot[0].value - price(scene, step.kind === 'item' ? { limited: true } : { level: step.action.slot_level ?? 2 });
+    const gain = to.value - afoot[0].value - price(scene, step.action.type === 'steed' || step.kind === 'item' ? { limited: true } : { level: step.action.slot_level ?? 2 });
     if (to.place !== places[0]) add(gain, { ...step, action: { ...step.action, to: { ...to.place.space.position } } }, 'to be somewhere better at once');
   }
   // Shut in by a wall that can be broken, it breaks it.
@@ -215,8 +220,13 @@ function takeTurn(state, scene, ahead) {
       return bestFrom({ ...scene, me: mine, friends: scene.friends.map((y) => (y === me ? mine : y)) }, attacksOnly, me.space, true).main?.value ?? 0;
     };
     const top = Math.max(0, best.value, ...steps.map(({ value }) => value), ...compared.map(({ value }) => value));
+    const known = { options: others, strikes, elsewhere: best.value, stay: here.stand, acted, reached: mainHere > LITTLE };
+    // For a steed's Dash and Disengage: nobody it can get to, or no way there without being struck at.
+    const wants = goal !== null && mayAct && mainBest <= LITTLE && feetWanted(scene, goal, range) > 0;
+    const unsafe = !me.disengaged && best !== here && Boolean(best.place.move?.provokes?.length);
     for (const { first, value, option, why } of [
-      ...martialSteps(scene, { options: others, strikes, elsewhere: best.value, stay: here.stand, acted, reached: mainHere > LITTLE }),
+      ...martialSteps(scene, known),
+      ...holySteps(scene, { options: others, wants, unsafe }),
       ...wildSteps(scene, { options: others, elsewhere: mainBest, acted }),
     ]) {
       add(first && value > LITTLE ? top + value : value, option, why);
@@ -306,7 +316,8 @@ function optionOf({ use, target, targets, area }) {
   if (['spell', 'ability'].includes(entry.kind) || action.type === 'cast') action.targets = aimed ? targets : [];
   else if (aimed) action.target = aimedAt;
   // Everyone in reach at once, as with Intimidating Presence.
-  if (entry.does.everyone) Object.assign(action, { target: targets[0], targets });
+  // Turn Undead is used on oneself, though, and the engine asks for no first target there.
+  if (entry.does.everyone) Object.assign(action, { targets }, entry.aim === 'self' ? {} : { target: targets[0] });
   if (area) action.area = area;
   return {
     id: aimed ? `${entry.id}:${aimedAt}` : entry.id,

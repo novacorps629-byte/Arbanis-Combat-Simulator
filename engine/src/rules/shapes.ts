@@ -31,8 +31,12 @@ const BEAST_SHAPES = [
   { level: 2, known: 4, cr: 1 / 4, fly: false },
 ] as const;
 
-/** A Challenge Rating as a number: `1/4` is 0.25. */
+/**
+ * A Challenge Rating as a number: `1/4` is 0.25. "None", which only creatures called by a spell or a
+ * feature have, counts as 0.
+ */
 export function challenge(cr: string): number {
+  if (cr === "None") return 0;
   const [over, under = "1"] = cr.split("/");
   return Number(over) / Number(under);
 }
@@ -158,15 +162,20 @@ export function polymorphSheet(
     proficiency_bonus: form.proficiency_bonus,
     armor_class: line(form.armor_class, 0),
     armor_worn: null,
+    untrained_armor: null,
+    ranged_ac: 0,
     initiative: line(form.initiative),
     speed: stat([{ source: form.name, value: walk }]),
     special_speeds: {
       climb: feet(form.speed.climb),
       fly: feet(form.speed.fly),
       swim: feet(form.speed.swim),
+      ...(form.speed.burrow ? { burrow: feet(form.speed.burrow) } : {}),
     },
     size: formSize(form),
     darkvision: senseFeet(form.senses, "Darkvision"),
+    blindsight: senseFeet(form.senses, "Blindsight"),
+    truesight: senseFeet(form.senses, "Truesight"),
     saving_throws: each((a) => ({
       modifier: form.saving_throws[a] + tired,
       proficient: form.saving_throws[a] !== abilityModifier(form.abilities[a]),
@@ -184,6 +193,8 @@ export function polymorphSheet(
     critical_hit_on: 20,
     attacks: formAttacks(form).map((a) => ({ ...a, attack_bonus: a.attack_bonus + tired })),
     resistances: [...form.resistances],
+    immunities: [...form.immunities],
+    vulnerabilities: [...form.vulnerabilities],
     condition_immunities: [
       ...form.condition_immunities,
       ...(play.conditions.has("petrified") ? ["poisoned"] : []),
@@ -192,6 +203,10 @@ export function polymorphSheet(
     actions: [],
     rules: [],
     spell_damage: [],
+    spell_range: [],
+    spell_push: [],
+    overwhelming_strike: null,
+    recovery_spells: [],
     // One that was switched on before still ends when it would.
     toggles: own.toggles.filter((t) => t.active),
     cantrips: [],

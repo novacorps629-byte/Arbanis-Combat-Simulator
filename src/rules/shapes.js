@@ -3,7 +3,8 @@
 
 import * as engine from '../../engine/dist/index.js';
 import { parseDice } from '../core/dice.js';
-import { around, context, isDead, memberOf, viewOf } from './fight.js';
+import { effectOf } from './effects.js';
+import { around, context, follow, isDead, isDown, memberOf, viewOf } from './fight.js';
 
 const averageOf = (dice) => {
   const { groups, modifier } = parseDice(dice);
@@ -62,6 +63,27 @@ export const bestForms = (catalog, level) => Object.values(catalog.monsters)
   .slice(0, engine.formsKnown(level))
   .map(({ id }) => id);
 
+/**
+ * The best healing spell that a Druid could cast with its action in its own form, while someone of
+ * its side is dying: `{ heal, range, level }`, or null. With Beast Spells it needn't change back.
+ */
+function healingOf(state, me) {
+  if (viewOf(state, me.id).rules.includes('beast_spells')) return null;
+  const dying = state.encounter.combatants.some((x) => x.side === me.side && x.id !== me.id && x.position && isDown(state, x) && !isDead(state, x));
+  if (!dying) return null;
+  const { [me.character]: mine } = state.characters;
+  const own = follow({ ...state, characters: { ...state.characters, [me.character]: { ...mine, state: { ...mine.state, shape: null } } } }, state);
+  const { catalog } = around(state);
+  let best = null;
+  for (const { action, cost, slot_levels: levels = [], uses } of engine.combatantOptions(state.encounter, me.id, context(own), { check: false }).spells) {
+    const spell = catalog.spells[action.spell];
+    if (cost !== 'action' || !spell.mechanics?.heal || (uses ? uses.left < 1 : action.slot_level && !levels.length)) continue;
+    const { heal = 0, range, reach } = effectOf(own, action) ?? {};
+    if (heal > (best?.heal ?? 0)) best = { heal, range: range || reach || 5, level: action.slot_level ?? 0 };
+  }
+  return best;
+}
+
 /** Wild Shape: each form it knows, and its own again. */
 export function addShapes(state, me, { add, canPay }) {
   if (!canPay.bonus_action || me.character === null) return;
@@ -71,9 +93,12 @@ export function addShapes(state, me, { add, canPay }) {
   const option = (form, label, does) => add({
     id: `shape:${form ?? 'own'}`, kind: 'feature', cost: 'bonus_action', label, ...(does ? { does } : {}), action: { type: 'shift', id: me.id, form },
   });
-  if (now.shape) option(null, 'Leave the form it has');
+  if (now.shape) {
+    const mends = healingOf(state, me);
+    option(null, 'Leave the form it has', mends && { roll: 'none', damage: nothing, range: 0, mends });
+  }
+  // The form it has can be taken again: "until you use Wild Shape again" (page 42).
   for (const id of wild?.forms ?? []) {
-    if (now.shape?.form === id) continue;
     const form = catalog.monsters[id];
     const shape = { ...numbersOf(form), temporary: wild.temp_hp, casts: rules.includes('beast_spells') };
     option(id, `Wild Shape: ${form.name}`, { roll: 'none', damage: nothing, range: 0, limited: true, shape });
@@ -84,7 +109,8 @@ export function addShapes(state, me, { add, canPay }) {
 export function formsFor(state, id) {
   const { catalog } = around(state);
   const c = memberOf(state, id);
-  const most = c.monster === null ? viewOf(state, id).level : engine.challenge(engine.monsterDef(context(state), c).cr);
+  if (engine.keepsShape(context(state), c)) return [];
+  const most = engine.formLimit(context(state), c);
   return Object.values(catalog.monsters).filter((form) => engine.isBeast(form) && engine.challenge(form.cr) <= most);
 }
 

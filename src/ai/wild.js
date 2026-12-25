@@ -3,7 +3,7 @@
 // Hunter's Prey hurts. The numbers of a form come with its option (shapes.js).
 
 import { distance } from '../core/grid.js';
-import { price, struck, TURNS, worthOn } from './score.js';
+import { dangerAt, price, struck, TURNS, worthOn } from './score.js';
 
 /** The best attack a form could make this turn, and how much that is worth. */
 function bestStrikeOf(scene, { attacks, strikes, speed }) {
@@ -18,7 +18,10 @@ function bestStrikeOf(scene, { attacks, strikes, speed }) {
   return best;
 }
 const powerOf = ({ attacks, strikes }) => Math.max(0, ...strikes.map((strike) => struck(strike, attacks)));
-const cushion = (scene, amount, x) => worthOn(scene, { roll: 'none', damage: { dice: 0, flat: 0, types: [] }, temporary: amount }, x);
+const nothing = { dice: 0, flat: 0, types: [] };
+const cushion = (scene, amount, x) => worthOn(scene, { roll: 'none', damage: nothing, temporary: amount }, x);
+/** How far a Druid gets in its own form, of most species. */
+const OWN_SPEED = 30;
 
 /**
  * What to do about shapes and spell slots before the rest of a turn.
@@ -41,7 +44,32 @@ export function wildSteps(scene, { options, elsewhere, acted }) {
       const value = (shape.casts ? Math.max(0, more) : more) * TURNS * 0.6 + cushion(scene, shape.temporary, me) + armor - cost;
       if (value > 0 && !(best?.value >= value)) best = { option, value };
     }
-    if (best) steps.push({ first: true, value: best.value, option: best.option, why: 'to fight in another shape' });
+    if (best) {
+      steps.push({ first: true, value: best.value, option: best.option, why: 'to fight in another shape' });
+      // Without a use left, the lowest spell slot gives one back first (Wild Resurgence, page 43). The
+      // step above is refused then, and this one comes next.
+      const [again] = options.filter(({ action }) => action.feature === 'druid:wild-resurgence').sort((a, b) => a.action.level - b.action.level);
+      const value = again && best.value - price(scene, { level: again.action.level });
+      if (value > 0) steps.push({ first: true, value, option: again, why: 'to take another shape' });
+    }
+  }
+  if (me.shape?.source === 'wild-shape') {
+    // Back to its own form with its Bonus Action, when a spell can then wake a friend with its action.
+    const own = options.find(({ id }) => id === 'shape:own');
+    if (own?.does?.mends && !acted) {
+      const { heal, range, level } = own.does.mends;
+      const reach = range + Math.max(0, Math.min(me.speed, OWN_SPEED) - me.moved);
+      const wakes = friends.filter((x) => x !== me && x.down && !x.dead && x.space && distance(scene.grid, me.space, x.space) <= reach);
+      const most = Math.max(0, ...wakes.map((x) => worthOn(scene, { roll: 'none', damage: nothing, heal }, x)));
+      const value = most - price(scene, { level }) - elsewhere;
+      if (value > 0) steps.push({ first: true, value, option: own, why: 'to heal a dying friend' });
+    }
+    // The same form again, for new Temporary Hit Points (page 42), while someone can hurt it.
+    const same = options.find(({ id }) => id === `shape:${me.shape.form}`);
+    if (same?.does?.shape && dangerAt(scene, me, me.space) > 0) {
+      const value = cushion(scene, same.does.shape.temporary, me) - price(scene, { limited: true });
+      if (value > 0) steps.push({ value, option: same, why: 'for new Temporary Hit Points' });
+    }
   }
 
   // Polymorph on a friend: a strong Beast with Hit Points of its own, for someone who does less.

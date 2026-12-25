@@ -117,6 +117,7 @@ export function createStartServer({ results = RESULTS, contentRoot } = {}) {
     'POST /api/strategy/save': (sent) => build((builder, content) => builder.saveStrategy(sent, content, contentRoot)),
     'GET /creature': () => ({ html: readFileSync(join(HOME, 'web/creature.html')) }),
     'POST /api/creature': (sent) => creature((screen, content) => screen.readCreature(sent, content, contentRoot)),
+    'POST /api/creature/fill': (sent) => creature((screen) => screen.fillIn(sent)),
     'POST /api/creature/save': (sent) => creature((screen, content) => screen.saveCreature(sent, content, contentRoot)),
     'GET /api/run': () => job ?? { state: 'none' },
     'POST /api/run': startRun,

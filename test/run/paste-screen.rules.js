@@ -139,6 +139,35 @@ test('text that is no stat block, or only half of one, says what is missing', as
   assert.match((await post('api/creature/save', { text: 'Lantern Eel\nAC 14' }, 400)).problem, /can't be saved yet/);
 });
 
+test('missing numbers can be filled in, and go into the text', async () => {
+  const text = lantern().replace('Speed 30 ft., Swim 40 ft.\n', '').replace('CR 2 (XP 450; PB +2)\n', '');
+  const half = await post('api/creature', { text });
+  assert.deepEqual(half.missing.map((x) => x.name), ['Speed', 'Challenge Rating']);
+  assert.match((await post('api/creature/save', { text }, 400)).problem, /Speed is missing/);
+  assert.match((await post('api/creature/fill', { text, fill: { speed: ' ' } }, 400)).problem, /at least one/);
+  const filled = await post('api/creature/fill', { text, fill: { speed: '30', cr: '2' } });
+  assert.match(filled.text, /^Speed 30 ft\.$/m);
+  const whole = await post('api/creature', { text: filled.text });
+  assert.equal(whole.canSave, true, whole.faults.join());
+  assert.equal(whole.numbers.find((x) => x.name === 'Speed').value, '30 feet');
+  // Every one of them, starting from nothing but the abilities.
+  const bare = `Marsh Thing\n${lantern().slice(lantern().indexOf('Traits'))}`;
+  const { missing } = await post('api/creature', { text: bare });
+  const given = await post('api/creature/fill', { text: bare, fill: Object.fromEntries(missing.map((x) => [x.id, x.example])) });
+  const made = await post('api/creature', { text: given.text });
+  assert.equal(made.isRead, true, JSON.stringify(made.missing));
+  assert.equal(made.name, 'Marsh Thing');
+});
+
+test('an ability that takes too long for a fight is said to be left out on purpose', async () => {
+  const more = '\nLong Grip. Wisdom Saving Throw: DC 12, one Incapacitated creature the eel has touched for 1 minute. Failure: The target follows it home.\nOne eel is a Moderate fight for four 3rd-level characters.';
+  const read = await post('api/creature', { text: lantern('Medium', more) });
+  const grip = abilities(read)['Long Grip'];
+  assert.equal(grip.works, 'outside');
+  assert.match(grip.does.join(), /takes 1 minute.*on purpose/);
+  assert.deepEqual(read.notes, ['One eel is a Moderate fight for four 3rd-level characters.']);
+});
+
 test('every SRD monster can be shown, and pasted under another name it has the same numbers', async () => {
   const { catalog } = await loadContent();
   const blocks = readFileSync(join(home, 'test/content/srd-monsters.txt'), 'utf8').split(/^== /m).slice(1);

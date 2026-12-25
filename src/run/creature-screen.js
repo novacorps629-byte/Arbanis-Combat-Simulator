@@ -4,7 +4,7 @@
 // sends the text along each time, so nothing is remembered in between.
 
 import * as engine from '../../engine/dist/index.js';
-import { isChoice } from '../rules/stat-block.js';
+import { isChoice, tooSlow } from '../rules/stat-block.js';
 import { NOT_ON_WINDOWS } from './builder.js';
 import { problemsIn } from './fight.js';
 import { importMonsterText } from './import-monster.js';
@@ -87,7 +87,7 @@ function doesOf({ attack, save, casts, aura, attacks, parry, redirect, regenerat
 const QUICK_ACTION = /^The [\w -]+ takes the [\w, ]+ action\.$/i;
 const PART = ' (in part)';
 
-/** Each ability with what works of it: 'all', 'part', 'none', or null when it matters little in a fight. */
+/** Each ability with what works of it: 'all', 'part', 'none', 'outside' of fights only, or null when it matters little in a fight. */
 function abilitiesOf(monster, unfinished, spells) {
   return Object.entries(SECTIONS).flatMap(([section, title]) => {
     const entries = monster[section] ?? [];
@@ -105,10 +105,12 @@ function abilitiesOf(monster, unfinished, spells) {
         const { name, text, recharge, per_day: perDay } = entry;
         const hasData = does.length || Object.keys(entry).some((key) => !['name', 'text', 'recharge', 'per_day'].includes(key));
         const isLost = own.some((x) => x.name === entry.name);
+        const slow = !own.length && !entry.save && tooSlow(entry);
+        if (slow) does.push(`It takes ${slow}, which is longer than a fight leaves time for, so it is left out on purpose.`);
         return {
           name, text, does: isLost ? [] : does,
           often: [recharge && `Recharge ${recharge}`, perDay && !/\/Day/.test(name) && `${perDay} a day`].filter(Boolean).join(', '),
-          works: isLost ? 'none' : own.length ? 'part' : hasData ? 'all' : null,
+          works: slow ? 'outside' : isLost ? 'none' : own.length ? 'part' : hasData ? 'all' : null,
           left: own.filter((x) => !isLost && x.reason).map(({ name: said, reason }) => (said.startsWith(`${entry.name}: `) ? `${said.slice(entry.name.length + 2)}. ${reason}` : reason.replace(/^This part doesn't work: /, ''))),
         };
       }),
@@ -140,6 +142,48 @@ function numbersOf(m) {
 
 const tidy = (words) => String(words ?? '').trim().replace(/\s+/g, ' ');
 
+/** What a creature can't do without, with an example, and how a line of a stat block says it. */
+const MISSING = {
+  name: { name: 'Name', example: 'Marsh Hound', line: (x) => x },
+  type: { name: 'Size, type and alignment', example: 'Large Beast, Unaligned', line: (x) => x },
+  armor_class: { name: 'Armor Class', example: '14', line: (x) => `AC ${x}` },
+  hit_points: { name: 'Hit Points', example: '65 (10d8 + 20)', line: (x) => `HP ${x}` },
+  speed: { name: 'Speed', example: '30 ft., Fly 60 ft.', line: (x) => `Speed ${/^\d+$/.test(x) ? `${x} ft.` : x}` },
+  ...Object.fromEntries(Object.entries(ABILITIES).map(([id, name]) => [id, { name, example: '10', line: (x) => `${capital(id)} ${x}` }])),
+  cr: { name: 'Challenge Rating', example: '3', line: (x) => `CR ${x}` },
+};
+const SIZE_LINE = /^[\s>#*_-]*(?:Tiny|Small|Medium|Large|Huge|Gargantuan)\b/i;
+
+/**
+ * Puts what is missing into the text, as lines of its own under the creature's name and type, so that
+ * the text still says everything.
+ * @param {{ text: string, fill: Record<string, string> }} sent by the ids that `missing` has
+ * @returns {{ text: string }}
+ */
+export function fillIn({ text, fill }) {
+  const given = Object.keys(MISSING).map((id) => [id, tidy(Object(fill)[id])]).filter(([, value]) => value);
+  if (typeof text !== 'string' || !given.length) refuse('Fill in at least one of them.');
+  const line = (id) => given.filter(([key]) => key === id).map(([, value]) => MISSING[id].line(value));
+  const lines = text.split(/\r?\n/);
+  const isThere = (x) => x.trim() !== '';
+  let at = lines.slice(0, 12).findIndex((x) => SIZE_LINE.test(x));
+  if (at >= 0) lines.splice(at, 0, ...line('name'));
+  else {
+    // Without a type, the first line is the name.
+    lines.splice(0, 0, ...line('name'));
+    lines.splice(lines.findIndex(isThere) + 1, 0, ...line('type'));
+  }
+  at = Math.max(lines.slice(0, 13).findIndex((x) => SIZE_LINE.test(x)), lines.findIndex(isThere));
+  lines.splice(at + 1, 0, ...given.filter(([id]) => id !== 'name' && id !== 'type').flatMap(([id]) => line(id)));
+  return { text: lines.join('\n') };
+}
+
+/** A problem that sim check finds, without the names that the files use. */
+const inWords = (problem) => problem
+  .replace(/"(?:saving_throws|abilities), (\w+)"/, (said, id) => `The ${ABILITIES[id]} ${said.includes('saving') ? 'save' : 'score'}`)
+  .replace(/^"([a-z_]+)"/, (_, id) => ({ cr: 'The Challenge Rating' })[id] ?? `The ${plain(id).replace(/\b[a-z]/g, (x) => x.toUpperCase())}`)
+  .replace(/"hit_dice" /, '');
+
 /** What stands in the way of saving under this name, in words for the screen. */
 function clashOf({ conflict, monster }) {
   const { name, id } = monster;
@@ -168,7 +212,12 @@ async function read({ text, name }, content, root) {
 export async function readCreature(sent, content, root) {
   const found = await read(sent, content, root);
   const { monster, doubtful, unfinished } = found;
-  if (!monster) return { isRead: false, canSave: false, doubtful, faults: [] };
+  if (!monster) {
+    const gone = found.missing.map((id) => ({ id, ...MISSING[id] }));
+    return {
+      isRead: false, canSave: false, missing: gone, faults: [], doubtful,
+    };
+  }
   // An empty list of numbers is better than an error, when half of the text is still missing.
   const isWhole = found.faults.length === 0;
   const spells = isWhole ? spellsMissing(monster, content) : [];
@@ -184,8 +233,9 @@ export async function readCreature(sent, content, root) {
     sections: isWhole ? abilitiesOf(monster, unfinished, content.catalog.spells) : [],
     // Such as Lair Actions, which aren't kept with the creature's other abilities.
     apart: unfinished.filter(({ section }) => !known.has(section)).map(({ name }) => name),
+    notes: found.notes,
     spells, doubtful, clash,
-    faults: found.faults,
+    faults: found.faults.map(inWords),
     replaces: isWhole && !clash && found.conflict === 'pasted' ? { usedBy: setupsWith(monster.id, content).map(({ id, name }) => name ?? id) } : null,
   };
 }
@@ -207,7 +257,7 @@ function spellsMissing(monster, content) {
 export async function saveCreature(sent, content, root) {
   const found = await read(sent, content, root);
   const { monster, faults, conflict } = found;
-  if (!monster || faults.length) refuse(['This creature can\'t be saved yet.', ...faults].join('\n'));
+  if (!monster || faults.length) refuse(['This creature can\'t be saved yet.', ...found.missing.map((id) => `${MISSING[id].name} is missing.`), ...faults.map(inWords)].join('\n'));
   const clash = clashOf(found);
   if (clash) refuse(clash);
   const { id, name } = monster;

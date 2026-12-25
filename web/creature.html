@@ -33,11 +33,12 @@ textarea{width:100%;height:calc(100vh - 270px);min-height:300px;padding:12px;res
 .able{padding:12px 0;border-bottom:1px solid var(--line);display:grid;gap:4px}
 .able .name{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;justify-content:space-between}
 .state{font-size:15px;font-weight:600}
-.state.all{color:var(--good)}.state.part,.state.none{color:var(--theirs)}
+.state.outside{color:var(--soft)}.state.all{color:var(--good)}.state.part,.state.none{color:var(--theirs)}
 .left{border-left:4px solid var(--mark);padding-left:10px}
 summary{cursor:pointer;color:var(--soft);font-size:15px}
 .words{white-space:pre-line;font-size:15px;padding:4px 0}
 .warn{border-left:6px solid var(--mark);background:var(--panel);border-radius:8px;padding:12px 14px;margin-top:12px;display:grid;gap:4px}
+.fill{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin:8px 0}.fill .wide{grid-column:1/-1}.fill input{width:100%}
 .warn ul{margin:0;padding-left:20px}
 .save{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px max(16px,2vw)}
 .save>div{max-width:calc(1280px - max(32px,4vw));margin:auto;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end}
@@ -97,7 +98,7 @@ let turn = 0;
 let timer;
 const sent = () => ({ text: $('text').value, name: $('name').value });
 
-const STATES = { all: 'Works', part: 'Works in part', none: "Doesn't work" };
+const STATES = { all: 'Works', part: 'Works in part', none: "Doesn't work", outside: 'Not for a fight' };
 const box = (title, items) => (items.length ? `<div class="warn"><b>${title}</b><ul>${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '');
 
 function abilityOf({ name, often, works, does, left, text }) {
@@ -108,9 +109,15 @@ function abilityOf({ name, often, works, does, left, text }) {
 }
 
 function draw() {
-  const { isRead, name, kind, numbers, abilities, sections, apart, spells, doubtful, faults, clash, replaces } = found;
+  const { isRead, notes, name, kind, numbers, abilities, sections, apart, spells, doubtful, faults, clash, replaces } = found;
   if (!isRead) {
-    $('found').innerHTML = `<h2>${name ? esc(name) : 'Not a whole stat block yet'}</h2>${box("It can't be saved until this is right", [...new Set([...faults, ...doubtful])])}`;
+    const gone = found.missing ?? [];
+    const what = gone.map((x) => x.name);
+    $('found').innerHTML = `<h2>${name ? esc(name) : 'Almost there'}</h2>${gone.length ? `<form class="warn" id="fill">
+      <b>${what.length > 1 ? `${esc(what.slice(0, -1).join(', '))} and ${esc(what.at(-1))} weren't` : `${esc(what[0])} wasn't`} found in the text</b>
+      <p>Type ${what.length > 1 ? 'them' : 'it'} here. The rest was read, and appears when nothing is missing.</p>
+      <div class="fill">${gone.map((x) => `<label${x.id === 'type' ? ' class="wide"' : ''}>${esc(x.name)} <input name="${esc(x.id)}" placeholder="Such as ${esc(x.example)}" autocomplete="off"></label>`).join('')}</div>
+      <div><button class="main">Put ${what.length > 1 ? 'them' : 'it'} in</button></div></form>` : ''}${box(faults.length ? "It can't be saved until this is right" : 'Check these', [...new Set([...faults, ...(gone.length ? doubtful.filter((x) => !/^(?:Could not find|Missing ability scores)/.test(x)) : doubtful)])])}`;
   } else {
     const all = sections.flatMap(({ entries }) => entries);
     const lost = [...all.filter(({ works }) => works === 'none').map((x) => x.name), ...spells, ...apart];
@@ -121,7 +128,8 @@ function draw() {
       ${box('These work in part', partly)}
       <dl class="numbers">${numbers.map((x) => `<dt>${esc(x.name)}</dt><dd>${esc(x.value)}</dd>`).join('')}</dl>
       <div class="scores">${abilities.map((x) => `<div><span>${esc(x.name.slice(0, 3))}</span><b>${esc(x.score ?? '?')}</b><span>save ${esc(x.save)}</span></div>`).join('')}</div>
-      ${sections.map(({ title, entries }) => `<h3>${esc(title)}</h3>${entries.map(abilityOf).join('')}`).join('')}`;
+      ${sections.map(({ title, entries }) => `<h3>${esc(title)}</h3>${entries.map(abilityOf).join('')}`).join('')}
+      ${notes.length ? `<h3>Not part of the creature</h3><p class="able">${esc(notes.join(' '))}</p>` : ''}`;
   }
   $('name').placeholder = name ?? '';
   $('again').hidden = !replaces;
@@ -158,6 +166,18 @@ function changed() {
   if (isChanged) timer = setTimeout(read, 300);
   else $('found').innerHTML = '<p class="soft">What the simulator reads appears here, so that you can check it before you save.</p>';
 }
+// What was missing goes into the text itself, which is then read again.
+$('found').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  try {
+    const { text } = await ask('/api/creature/fill', { text: $('text').value, fill: Object.fromEntries(new FormData(event.target)) });
+    $('text').value = text;
+    $('text').scrollTop = 0;
+    changed();
+  } catch (error) {
+    complain(error);
+  }
+});
 $('text').addEventListener('input', changed);
 $('name').addEventListener('input', changed);
 $('replace').addEventListener('change', ready);

@@ -367,7 +367,9 @@ const HELD = 8;
  */
 export function heldWorth(scene) {
   const { me, foes, friends, profile, standing } = scene;
-  scene.held ??= Math.max(HELD, (me.keeps ?? []).reduce((sum, { on, condition, dc, modifier }) => {
+  // One's own form, such as a Shapechange, is worth the rest of the fight in it (P35).
+  const form = me.shape && me.shape.source !== 'wild-shape' && me.concentrating ? worth(me) : 0;
+  scene.held ??= Math.max(HELD, form, (me.keeps ?? []).reduce((sum, { on, condition, dc, modifier }) => {
     const x = [...foes, ...friends].find(({ id }) => id === on);
     if (!x || x.down) return sum;
     if (modifier?.charmed && modifier.charmed !== 'charmer' && !x.friend) return sum + (profile.priorities.control / 3) * CHARMED[modifier.charmed] * worth(x);

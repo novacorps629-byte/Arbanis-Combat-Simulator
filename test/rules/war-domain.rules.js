@@ -167,6 +167,9 @@ test('Feign Death: a willing creature is Blinded and Incapacitated, can\'t move,
   for (const condition of ['blinded', 'incapacitated']) assert.ok(has(state, 'fighter', condition));
   const view = viewOf(state, 'fighter');
   assert.deepEqual([...view.defenses.resistances].sort(), ['acid', 'bludgeoning', 'cold', 'fire', 'force', 'lightning', 'necrotic', 'piercing', 'poison', 'radiant', 'slashing', 'thunder']);
+  const left = later(state, 'tough', (_, get) => { get('tough').position = { x: 4, y: 2 }; });
+  const away = legalOptions(left).find(({ kind, id }) => kind === 'move' && id === 'move:J3');
+  assert.deepEqual(only(take(left, away, { yes: ({ id }) => /^opportunity/.test(id) }).events, 'attack'), [], 'no Reactions either');
   assert.ok(!ids(later(state, 'fighter')).some((id) => id.startsWith('move:') && !/lie|stand/.test(id)));
   assert.equal(state.characters.mage.state.concentration, null);
 });
@@ -209,4 +212,15 @@ test('Grasping Vine: a creature within 30 feet of the vine is pulled 20 feet tow
   const pulled = take(turn, again, { dice: [FAIL] });
   assert.equal(slotsSpent(pulled.state).join(), spent, 'no slot, for the vine stands');
   assert.equal(at(pulled.state, 'tough').position.x, 6);
+});
+
+test('whoever had burrowed in a form that ends comes up out of the ground (our addition)', () => {
+  mage(17, 'shapechange', 'bless');
+  const start = scene(['mage C5'], ['ogre J5'], 'mage');
+  const option = casts(start, 'shapechange')[0];
+  const worm = take(start, option, { change: { form: 'purple-worm' } }).state;
+  const under = later(worm, 'mage', (_, get) => { get('mage').altitude = -20; });
+  const { state } = take(under, casts(under, 'bless')[0]);
+  assert.equal(state.characters.mage.state.shape, undefined);
+  assert.equal(at(state, 'mage').altitude, 0);
 });

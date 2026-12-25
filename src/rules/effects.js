@@ -266,6 +266,8 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
     ...uniquePart(m),
     ...(m.levitates ? { conditions: [{ condition: 'aloft' }] } : {}),
     ...(m.carries ? { conditions: [{ condition: 'restrained', until: true }] } : {}),
+    // Feign Death: nobody who still has a turn to take wants to be Incapacitated (P35).
+    ...(m.grants?.condition === 'feigned-death' ? { useless: true } : {}),
     ...(m.grants?.condition === 'invisible' ? { hides: true, ...(m.grants.ends_on_acting ? {} : { unseen: true }) } : {}),
     ...(m.lasts?.wards ? { wards: true } : {}),
     ...(m.modifiers?.length ? { modifiers: m.modifiers } : {}),

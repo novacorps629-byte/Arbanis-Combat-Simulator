@@ -1911,6 +1911,8 @@ function run(
       // a creature she can see". With Threads in Hand it takes no Reaction, and any D20 Test does.
       const { rules } = computePlaySheet(ref.build, ref.state, ctx.catalog);
       const omen = rules.includes("omens");
+      // The form of a Shapechange has no class features (p. 161), and nor has a Polymorph's.
+      if (!omen && !rules.includes("prescience")) return [];
       const free = !omen || rules.includes("threads_in_hand");
       const asked = roll.kind === "attack" || roll.kind === "save";
       if (!free && (!asked || e.round === 0 || !hasReaction(x))) return [];
@@ -9816,10 +9818,14 @@ function run(
   const resized = (c: EncounterCombatant, change: () => void): boolean => {
     const before = spaceOf(ctx, c);
     change();
-    const size = spaceOf(ctx, c);
     c.leap = undefined;
+    return spaceOf(ctx, c) === before || makeRoom(c, before, c.altitude);
+  };
+  /** Puts `c`, whose space was `before` squares wide, in the nearest free place at this height. */
+  const makeRoom = (c: EncounterCombatant, before: number, altitude: number): boolean => {
+    const size = spaceOf(ctx, c);
     const at = c.position;
-    if (!at || size === before) return true;
+    if (!at) return true;
     const blocked = new Set(e.map.blocked.map(squareKey));
     const free = (to: AirPoint) => {
       for (let i = 0; i < size * size; i++) {
@@ -9835,7 +9841,7 @@ function run(
     const reach = Math.max(size, before) + 6;
     for (let dx = -reach; dx <= reach; dx++) {
       for (let dy = -reach; dy <= reach; dy++) {
-        const to = { x: at.x + dx, y: at.y + dy, altitude: c.altitude };
+        const to = { x: at.x + dx, y: at.y + dy, altitude };
         places.push({ to, away: Math.max(off(dx), off(dy)), moved: Math.abs(dx) + Math.abs(dy) });
       }
     }
@@ -9875,6 +9881,10 @@ function run(
         c.temp_hp = 0;
       }
     });
+    // Whoever had burrowed in that form and can't do so itself comes up out of the ground (our
+    // addition, P35: the rules don't say what happens to it).
+    const digs = c.monster !== null && ownMonsterDef(ctx, c).speed.burrow;
+    if (c.altitude < 0 && !digs) makeRoom(c, spaceOf(ctx, c), 0);
     const over = e.marks.filter((m) => m.kind === "shaped" && m.on === c.id);
     e.marks = e.marks.filter((m) => !over.includes(m));
     const what = over[0]?.label ?? (source === "wild-shape" ? "Wild Shape" : "Polymorph");

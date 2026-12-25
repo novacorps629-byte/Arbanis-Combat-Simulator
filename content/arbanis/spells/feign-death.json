@@ -16,12 +16,11 @@
   "mechanics": {
     "willing": true,
     "targets": 1,
+    "grants": {
+      "condition": "feigned-death"
+    },
     "modifiers": [
       {
-        "gives": [
-          "blinded",
-          "incapacitated"
-        ],
         "speed_zero": true,
         "resists": [
           "acid",

@@ -569,3 +569,12 @@ test('only one omen a turn, also when it costs no Reaction', () => {
   assert.match(only(next.events, 'save')[0].replaced, /Omen/);
 });
 
+
+test('in the form of a Shapechange she has no class features, so no omens either (SRD page 161)', () => {
+  const who = hero('witch', 17);
+  const start = scene([`${who} C3`], ['tough H3'], who, alone());
+  const worm = take(start, find(start, `spell:shapechange:free:${who}`), { change: { form: 'purple-worm' } }).state;
+  const asked = [];
+  take(later(worm, 'tough', foretold(who, [1, 2])), `attack:Heavy Crossbow:${who}`, { yes: ({ label }) => { asked.push(label); return false; } });
+  assert.deepEqual(asked.filter((label) => /omen|prescience/i.test(label)), []);
+});

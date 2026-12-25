@@ -1429,6 +1429,135 @@
           "properties": {
             "type": {
               "type": "string",
+              "const": "undo"
+            },
+            "force": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            },
+            "effect": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "effect"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "sever"
+            },
+            "force": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string"
+            },
+            "effect": {
+              "type": "string"
+            },
+            "attack": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "effect",
+            "attack"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "let_go"
+            },
+            "force": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string"
+            },
+            "effect": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "effect"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "deed"
+            },
+            "force": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string"
+            },
+            "ability": {
+              "type": "string"
+            },
+            "to": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "y": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "altitude": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "x",
+                "y"
+              ]
+            },
+            "target": {
+              "type": "string"
+            },
+            "multiattack": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "ability"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
               "const": "use_item"
             },
             "force": {
@@ -2527,10 +2656,45 @@
                     "ability": {
                       "type": "string"
                     },
+                    "multiattack": {
+                      "type": "boolean"
+                    },
+                    "replaces": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
                     "targets": {
                       "type": "array",
                       "items": {
                         "type": "string"
+                      }
+                    },
+                    "path": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "y": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "altitude": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y"
+                        ]
                       }
                     },
                     "area": {
@@ -3178,6 +3342,12 @@
                   "action_or_bonus": {
                     "type": "boolean"
                   },
+                  "no_bonus": {
+                    "type": "boolean"
+                  },
+                  "move_or_action": {
+                    "type": "boolean"
+                  },
                   "one_attack": {
                     "type": "boolean"
                   },
@@ -3396,6 +3566,9 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 9007199254740991
+                  },
+                  "keeps_maximum": {
+                    "type": "boolean"
                   },
                   "aura_cover": {
                     "type": "boolean"
@@ -4095,10 +4268,45 @@
             "ability": {
               "type": "string"
             },
+            "multiattack": {
+              "type": "boolean"
+            },
+            "replaces": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
             "targets": {
               "type": "array",
               "items": {
                 "type": "string"
+              }
+            },
+            "path": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "y": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "altitude": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "x",
+                  "y"
+                ]
               }
             },
             "area": {
@@ -5457,6 +5665,74 @@
           "properties": {
             "type": {
               "type": "string",
+              "const": "drain"
+            },
+            "amount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "type",
+            "amount"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "make_whole"
+            },
+            "what": {
+              "type": "string",
+              "enum": [
+                "max_hp",
+                "ability_score"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "what"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "weaken"
+            },
+            "ability": {
+              "type": "string",
+              "enum": [
+                "str",
+                "dex",
+                "con",
+                "int",
+                "wis",
+                "cha"
+              ]
+            },
+            "amount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "type",
+            "ability",
+            "amount"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
               "const": "set_concentration"
             },
             "spell": {
@@ -5535,6 +5811,36 @@
           },
           "required": [
             "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "foretell"
+            }
+          },
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "use_foretold"
+            },
+            "d20": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            }
+          },
+          "required": [
+            "type",
+            "d20"
           ]
         },
         {

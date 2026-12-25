@@ -1969,6 +1969,66 @@
                   },
                   "in_shadow": {
                     "type": "boolean"
+                  },
+                  "costs": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "spells": {
+                          "minItems": 1,
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "uses": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "level": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 20
+                        },
+                        "later": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "spells",
+                        "uses",
+                        "level"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "raises": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "level": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 20
+                        },
+                        "most": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "level",
+                        "most"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "heard": {
+                    "type": "boolean"
                   }
                 },
                 "additionalProperties": false
@@ -2516,6 +2576,8 @@
               "peerless_aim",
               "blink_steps",
               "improve_fate",
+              "prescience",
+              "uncanny_observation",
               "overcome_defenses",
               "overwhelming_strike",
               "merge_with_shadows",
@@ -5059,6 +5121,12 @@
               "action_or_bonus": {
                 "type": "boolean"
               },
+              "no_bonus": {
+                "type": "boolean"
+              },
+              "move_or_action": {
+                "type": "boolean"
+              },
               "one_attack": {
                 "type": "boolean"
               },
@@ -5277,6 +5345,9 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 9007199254740991
+              },
+              "keeps_maximum": {
+                "type": "boolean"
               },
               "aura_cover": {
                 "type": "boolean"
@@ -5851,6 +5922,12 @@
                 "action_or_bonus": {
                   "type": "boolean"
                 },
+                "no_bonus": {
+                  "type": "boolean"
+                },
+                "move_or_action": {
+                  "type": "boolean"
+                },
                 "one_attack": {
                   "type": "boolean"
                 },
@@ -6069,6 +6146,9 @@
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 9007199254740991
+                },
+                "keeps_maximum": {
+                  "type": "boolean"
                 },
                 "aura_cover": {
                   "type": "boolean"
@@ -7181,10 +7261,10 @@
             "type": "string"
           }
         },
-        "flees_reaction": {
+        "compels": {
           "type": "boolean"
         },
-        "compels": {
+        "bolts": {
           "type": "boolean"
         },
         "no_combat_effect": {
@@ -7812,6 +7892,12 @@
                         "action_or_bonus": {
                           "type": "boolean"
                         },
+                        "no_bonus": {
+                          "type": "boolean"
+                        },
+                        "move_or_action": {
+                          "type": "boolean"
+                        },
                         "one_attack": {
                           "type": "boolean"
                         },
@@ -8030,6 +8116,9 @@
                           "type": "integer",
                           "minimum": 1,
                           "maximum": 9007199254740991
+                        },
+                        "keeps_maximum": {
+                          "type": "boolean"
                         },
                         "aura_cover": {
                           "type": "boolean"

@@ -23,6 +23,7 @@ import {
   type ItemHit,
   type MagicItemDef,
   type MonsterDef,
+  type MonsterEffect,
   type ResourceDef,
   type Size,
   SKILL_ABILITY,
@@ -85,6 +86,12 @@ export interface AttackRider {
 
 export interface AttackLine {
   readonly name: string;
+  // P31, our additions, from a monster's stat block (`MonsterActionSchema.attack`).
+  readonly charge?: number;
+  readonly advantage?: "grappled" | "damaged" | "first_round";
+  readonly spares_held?: boolean;
+  readonly busy?: { readonly label: string; readonly others: boolean };
+  readonly brings?: readonly MonsterEffect[];
   readonly kind: "melee" | "ranged";
   /** The ability the attack uses (`null` for a monster's attack, which doesn't say). */
   readonly ability: Ability | null;
@@ -384,6 +391,8 @@ export interface PlayContext {
   /** Active condition ids, including implied ones (Unconscious → Prone, Incapacitated). */
   readonly conditions: ReadonlySet<string>;
   readonly exhaustion: number;
+  /** What its ability scores lost (P31, our addition). */
+  readonly ability_lost?: Partial<Record<Ability, number>>;
   /** Spells on it that last for hours (Mage Armor, Aid). */
   readonly lasting?: readonly { readonly spell: string; readonly slot_level: number }[];
   /** It holds a weapon that isn't a Monk weapon (our addition). */
@@ -632,6 +641,8 @@ export function computeSheet(
   }
   const { form = null, attacks: formAttacks = [], own = res } = play?.shape ?? {};
   if (form) for (const a of ["str", "dex", "con"] as const) scores[a] = form.abilities[a];
+  // A Shadow's Draining Swipe takes some away (P31, our addition).
+  for (const a of ABILITIES) scores[a] = Math.max(0, scores[a] - (play?.ability_lost?.[a] ?? 0));
   const mod = mapAbilities((a) => abilityModifier(scores[a]));
   const classLevels = res.classLevels();
   const warnings: string[] = [];
@@ -922,7 +933,12 @@ export function computeSheet(
       const isPact = pactWeapon !== null && pactWeapon.item === item.id;
       if (isPact) bondedFound = true;
       const line = attackLine(weapon, attackContext, { name: item.name, attack, damage, pact: isPact });
-      const held = { ...line, item: item.id, base: plain.id, ...(item.magic ? { magical: true } : {}) };
+      const held = {
+        ...line,
+        item: item.id,
+        base: plain.id,
+        ...(item.magic ? { magical: true } : {}),
+      };
       attacks.push(held, ...withAmmunition(held, plain, magic, play.items));
     }
     // Pact of the Blade (SRD p. 74; P26): conjured Simple or Martial Melee weapon.
@@ -1069,7 +1085,10 @@ export function computeSheet(
     saving_throws: savingThrows,
     ability_checks: mapAbilities((a) => mod[a] + checks + d20Penalty),
     skills,
-    passive_perception: 10 + perception.modifier,
+    passive_perception:
+      10 +
+      perception.modifier +
+      (res.sources.some((s) => s.grants.rules.includes("uncanny_observation")) ? pb : 0),
     attacks_per_action: attacksPerAction,
     ...(allRules.includes("devouring_blade")
       ? { pact_attacks: 3 }
@@ -1652,8 +1671,13 @@ function limitedUses(
       const { chosen } = r.casts ?? {};
       const pick = chosen ? res.choice(`${src.key}#${chosen.choice}`) : undefined;
       const spell = pick && res.selected(pick)[chosen?.second ? 1 : 0];
-      const casts =
-        r.casts && chosen ? { ...r.casts, spells: spell ? [spell] : [] } : r.casts;
+      let casts = r.casts && chosen ? { ...r.casts, spells: spell ? [spell] : [] } : r.casts;
+      // Only what the class level has reached (P37).
+      if (casts?.costs) {
+        const costs = casts.costs.filter((x) => x.level <= classLevel);
+        const raises = casts.raises?.filter((x) => x.level <= classLevel).slice(-1);
+        casts = { ...casts, costs, raises, spells: costs.flatMap((x) => x.spells) };
+      }
       if (!previous || src.level >= previous.level) {
         byKey.set(key, {
           line: {

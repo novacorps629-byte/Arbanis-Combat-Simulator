@@ -37,6 +37,7 @@ import {
   applyEncounterAction,
   carrierOf,
   castableWith,
+  usesFor,
   castingEconomy,
   characterRef,
   conditionsOf,
@@ -50,13 +51,13 @@ import {
   feetApart,
   hasOwnAction,
   monsterDef,
-  statBlockOf,
   outOfFight,
+  reachesFar,
   speedOf,
   spellRangeFeet,
-  reachesFar,
   spellRangeBonus,
   spellTargetRange,
+  statBlockOf,
 } from "./encounter";
 import { carriedPowers } from "./items";
 import { computePlaySheet, spellSlots } from "./play";
@@ -614,6 +615,14 @@ export function combatantOptions(
         if (!m || m.no_combat_effect || m.counters) continue;
         if ((m.before_fight || m.short_rest) && !casts.magic_action) continue;
         if (!castableWith(casts, spell)) continue;
+        // The levels its uses left can pay for (P37).
+        const levels = casts.costs
+          ? [...Array(10).keys()].filter((level) => {
+              const uses = usesFor(casts, spell, level, ctx.settings?.raised);
+              return uses !== null && uses <= left;
+            })
+          : null;
+        if (levels && !levels.length) continue;
         const targets: TargetSpec = casts.self_only
           ? { kind: "self", count: null, range: null, ids: [c.id], area: null }
           : spellTargets(spell);
@@ -630,7 +639,11 @@ export function combatantOptions(
             message("label.spell_via", { spell: spellLabel(spell), via: use.name }),
             casts.magic_action ? "action" : spellCost(spell),
             targets,
-            { uses: { left, max: use.max }, ...noted(spellNote(spell)) },
+            {
+              uses: { left, max: use.max },
+              ...(levels ? { slot_levels: levels } : {}),
+              ...noted(spellNote(spell)),
+            },
           ),
         );
       }
@@ -784,7 +797,7 @@ export function combatantOptions(
             dc: line.dc,
             ability: line.ability.toUpperCase(),
           }),
-          "action",
+          line.cost === "bonus_action" ? "bonus_action" : "action",
           targets,
           { uses: daily(line.name) },
         ),

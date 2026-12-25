@@ -32,6 +32,8 @@ import { carriesShield, dropWeapons, holdsWeapon, readyHands, useWeapon } from '
 import { changesTo, farther, quickened } from './metamagic.js';
 import { fitsMultiattack, readMultiattack } from './multiattack.js';
 import { bringFamiliars, placeCalled } from './familiars.js';
+import { abilityRefusal, addMonster, namedAbilities, withMultiattack } from './monster-options.js';
+import { startDeed } from '../handlers/monster-deeds.js';
 import { addHoly, castBefore, cursesOn, floodOf, lightsOf, offerHoly, usualPicks, vitalityFrom } from './holy.js';
 import { itemsFor, withGear } from './gear.js';
 import { fightSettings } from './settings.js';
@@ -48,6 +50,7 @@ import '../handlers/monk.js';
 import '../handlers/retaliation.js';
 import '../handlers/hellish-rebuke.js';
 import '../handlers/on-hit.js';
+import '../handlers/dissonant-whispers.js';
 import { atInitiative } from '../handlers/initiative.js';
 
 /** Thrown when an option can't be taken. `reasons` says why, in plain words. */
@@ -167,6 +170,12 @@ export function createFight(setup, content, seed, changes = {}, carried = {}) {
   };
   for (const id in state.profiles) if (content.profiles?.get(state.profiles[id])?.ruthless) state.ruthless.push(id);
 
+  // The foretelling rolls of someone who starts after a Long Rest (Prescience). Nobody else rolls any.
+  const foreseen = keepers.filter(({ id }) => !carried[id] && viewOf(state, id).rules.includes('prescience')).flatMap(({ id }) => {
+    const rolled = run(state, { type: 'effects', id, actions: [{ type: 'foretell' }] });
+    keep(state, rolled);
+    return rolled.events;
+  });
   const prepared = setup.sides.flatMap(({ name }) => prepare(state, name));
   const events = [
     {
@@ -177,6 +186,7 @@ export function createFight(setup, content, seed, changes = {}, carried = {}) {
       rules: state.rules,
       creatures: state.encounter.combatants.map((c) => introduce(state, c)),
     },
+    ...foreseen,
     ...prepared,
   ];
   // D16: every creature rolls its own Initiative, where the SRD (page 13) has identical
@@ -410,8 +420,11 @@ export const context = (state, rng) => ({
     amulet: state.settings['guardian.amulet'],
     mimic: state.settings['mimic.form'],
     stake: state.settings['vampire.stake'],
+    split_maximum: state.settings['split.maximum'],
+    suffocating: state.settings['suffocating.starts'],
     images: state.settings['images.caster'] === 'knows' ? 'caster_knows' : 'caster_fooled',
     wind: state.settings['wind.turned'],
+    raised: state.settings['weirdWords.covers'] === 'all' ? 'all' : 'first',
   },
   empty_handed: state.dropped ?? [],
   other_weapons: Object.keys(state.hands ?? {}).filter((id) => state.hands[id].hinders),
@@ -624,7 +637,11 @@ const ALLOWED = {
   lift: ['spell', 'target', 'to'],
   batter: ['zone', 'section', 'attack'],
   feature: null,
-  save_action: ['ability', 'targets', 'area'],
+  save_action: ['ability', 'targets', 'area', 'multiattack', 'replaces', 'path'],
+  deed: ['ability', 'to', 'target', 'multiattack'],
+  undo: ['target', 'effect'],
+  sever: ['effect', 'attack'],
+  let_go: ['effect'],
   move: ['path', 'drags'],
   land: [],
   help: ['target', 'stabilize'],
@@ -700,12 +717,16 @@ function refusal(state, action) {
   if (action.type === 'ready') return readyRefusal(state, who, action);
   const wrong = targetRefusal(state, who, action);
   if (wrong) return wrong;
+  if (['save_action', 'deed'].includes(action.type)) {
+    const why = abilityRefusal(state, me, action);
+    if (why) return why;
+  }
   const { mechanics } = (action.type === 'cast' && around(state).catalog.spells[action.spell]) || {};
   const { shape } = mechanics?.area ?? {};
   const { point } = action.area ?? {};
   if (shape === 'cube' && point && !(Number.isInteger(point.x) && Number.isInteger(point.y))) return 'A Cube is placed by a square, not by a point inside one.';
   if (action.to && ![action.to.x, action.to.y, action.to.altitude ?? 0].every((n) => Number.isInteger(n))) return 'A place to go to needs whole numbers: "x", "y" and, in the air, "altitude".';
-  return ['attack', 'unarmed', 'batter'].includes(action.type) ? multiattackRefusal(state, me, action) : null;
+  return ['attack', 'unarmed', 'batter', 'sever'].includes(action.type) ? multiattackRefusal(state, me, action) : null;
 }
 
 /** Why a creature can't aim this at whom it is aimed at, or with what it holds, or null. */
@@ -781,7 +802,7 @@ function multiattackRefusal(state, me, action) {
   if (!me.attacks_left) return null;
   const next = action.type !== 'unarmed' ? plain(action.attack) : null;
   if (goesWith(state, me, state.attacks, next)) return null;
-  return `${me.name}'s Multiattack doesn't allow ${next ?? 'that'} after ${state.attacks.map((x) => x ?? 'an Unarmed Strike').join(' and ')}.`;
+  return `${me.name}'s Multiattack doesn't allow ${next ?? 'that'} after ${state.attacks.map((x) => x?.replace('*', '') ?? 'an Unarmed Strike').join(' and ')}.`;
 }
 
 /** Whether a creature's Multiattack lets this attack follow those it has made. Null is an Unarmed Strike. */
@@ -794,13 +815,13 @@ export function goesWith(state, me, made, next) {
 /** "Bite (Wolf or Hybrid Form Only)" is called "Bite" in a Multiattack. */
 export const plain = (name) => name.replace(/ \(.*\)$/, '');
 
-function multiattackOf(state, me) {
+export function multiattackOf(state, me) {
   const def = blockOf(state, me);
   if (!def) return null;
   const text = def.actions.find(({ name }) => name.startsWith('Multiattack'))?.text;
   if (!text) return null;
   const attacks = def.actions.filter(({ attack }) => attack).map(({ name }) => plain(name));
-  return readMultiattack(text, attacks, state.settings['multiattack.either'], def.multiattack);
+  return readMultiattack(text, attacks, state.settings['multiattack.either'], def.multiattack, namedAbilities(def));
 }
 
 /** Why the option can't be taken now: an empty list when it can. */
@@ -958,6 +979,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     addHoly(state, me, { add, canPay });
     addShapes(state, me, { add, canPay });
     addNature(state, me, { add, canPay });
+    addMonster(state, me, { add, canPay });
     const spells = payable([...listed.spells, ...recoverable(state, me, listed.spells)]);
     addArcane(state, me, payable(listed.spells), { add, canPay });
     addHigher(state, me, { add, canPay });
@@ -1061,7 +1083,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
 }
 
 /** Their other details, such as the spell a mark came from, would read like another option. */
-const NAMED_BY_TYPE = ['move_mark', 'move_zone', 'strike', 'wake', 'escape'];
+const NAMED_BY_TYPE = ['move_mark', 'move_zone', 'strike', 'wake', 'escape', 'undo', 'let_go'];
 
 /** What the engine lists for a creature. Kept, because the tactics ask twice about each state. */
 const lists = new WeakMap();
@@ -1079,6 +1101,10 @@ function listedFor(state, who) {
   listed.spells = listed.spells.filter(({ action, slot_levels: levels, uses, pact_slot: pact }) =>
     !action.slot_level || uses || ((levels?.length || pact) && !slotted));
   listed.spells.push(...quickened(state, memberOf(state, who), listed.spells));
+  // Moving through others is an option of its own for each way (monster-options.js).
+  const sweeps = new Set(viewOf(state, who).save_actions.filter((line) => line.sweeps).map(({ name }) => name));
+  listed.save_actions = listed.save_actions.filter(({ action }) => !sweeps.has(action.ability))
+    .map((entry) => withMultiattack(state, memberOf(state, who), entry));
   lists.set(state.encounter, { who, characters: state.characters, listed });
   return listed;
 }
@@ -1123,6 +1149,7 @@ export function applyOption(state, option) {
     work.act(inEngine(state, action));
     work.state.readied = { ...state.readied, [action.id]: action.trigger };
   } else if (action.type === 'move') startMove(work, action);
+  else if (action.type === 'deed') startDeed(work, action);
   else if (action.type === 'lift') startLift(work, action);
   else if (action.type === 'lie') {
     work.events.push({ type: 'action', who: action.id, does: 'Drop Prone' });
@@ -1163,11 +1190,12 @@ function workOn(from) {
     const made = encounter.pending ? [] : attackMade(state, started);
     keep(state, done);
     // Right after what called them, so that the log knows who they are.
+    if (!encounter.pending) done.events.push(...welcome(state, before));
     if (!encounter.pending && !started.to) done.events.splice(1, 0, ...placeCalled(state, (step) => setUp(state, step)));
     // The size and Armor Class of a new form, for a replay.
-    for (const event of done.events.filter(({ type }) => type === 'shape')) {
+    for (const event of done.events.filter(({ type, what }) => type === 'shape' || what === 'splits')) {
       const view = viewOf(state, event.who);
-      Object.assign(event, { size: spaceForSize(view.size ?? 'medium'), ac: view.armor_class });
+      Object.assign(event, { size: spaceForSize(view.size ?? 'medium'), ac: view.armor_class }, event.type === 'body' ? { hp: view.hp, max: view.max_hp } : {});
     }
     const { weapon_attack: strikes } = around(state).catalog.spells[started.spell]?.mechanics ?? {};
     if (!encounter.pending) useWeapon(state, started.type === 'cast' && strikes ? strikeOf(started) : started, before);
@@ -1197,6 +1225,22 @@ function workOn(from) {
   return work;
 }
 
+/**
+ * Creatures that came from another one, right after it in the order (P31): half a pudding, a troll's
+ * limb, a werewolf that was someone else. They fight as the one they come from does, or as those
+ * they now belong to.
+ */
+function welcome(state, before) {
+  const known = new Set(before.encounter.combatants.map(({ id }) => id));
+  return state.encounter.combatants.filter(({ id, summon, position }) => !known.has(id) && !summon && position).map((c) => {
+    const { order } = state.encounter;
+    const from = memberOf(state, order[order.indexOf(c.id) - 1]);
+    const kin = [from, ...state.encounter.combatants].find((x) => x && x.id !== c.id && x.side === c.side && state.profiles[x.id]);
+    if (kin && !state.profiles[c.id]) state.profiles = { ...state.profiles, [c.id]: state.profiles[kin.id] };
+    return { type: 'arrives', who: c.id, creature: introduce(state, c) };
+  });
+}
+
 addTask('gone', (work, { id }) => {
   const { state } = work;
   state.fled = [...state.fled, { id, side: memberOf(state, id).side }];
@@ -1215,10 +1259,11 @@ function emptyHands(state) {
 }
 
 /** The attack an action counts as for Multiattack: its name, or null for an Unarmed Strike. */
-function attackMade(state, { type, attack, id, granted, bonus, cleave, horde, light_extra: light, opportunity, reaction }) {
+function attackMade(state, { type, attack, ability, multiattack, id, granted, bonus, cleave, horde, light_extra: light, opportunity, reaction }) {
   const me = memberOf(state, id);
   if (!me || !blockOf(state, me) || opportunity || reaction || granted || bonus || cleave || horde || light) return [];
-  return type === 'attack' || type === 'batter' ? [plain(attack)] : type === 'unarmed' ? [null] : [];
+  if (multiattack) return [`*${plain(ability)}`];
+  return ['attack', 'batter', 'sever'].includes(type) ? [plain(attack)] : type === 'unarmed' ? [null] : [];
 }
 
 // --- the end ------------------------------------------------------------------------------------
@@ -1328,6 +1373,22 @@ function loreOf(state, side, c, learnt = UNKNOWN) {
   return { shrugs: [...new Set([...learnt.shrugs, ...resistances, ...immunities])], weakTo: [...vulnerabilities], immuneTo: [...immune] };
 }
 
+/** The monster that a creature is inside of, if there is one. */
+const insideOf = (state, id) => state.encounter.effects.find(({ target, place }) => target === id && place === 'inside')?.source;
+/** Whether it is a ghost in someone's body, where nobody can aim at it. */
+const isInBody = (state, id) => state.encounter.effects.some(({ source, place }) => source === id && place === 'possessing');
+
+/**
+ * What a side is asked in the middle of a roll. It knows the DC of a save that an enemy makes, which
+ * is its own side's, and what its own spell would do. It doesn't know an enemy's DC.
+ */
+function askedOf(state, side, { kind, recommended, about, action }) {
+  const { dc, ...known } = about ?? {};
+  const isOwn = (id) => memberOf(state, id)?.side === side;
+  const does = about?.d20 !== undefined && action.type === 'cast' && isOwn(action.id) ? effectOf(state, action) : null;
+  return { kind, recommended, ...known, ...(dc !== undefined && !isOwn(about.by) ? { dc } : {}), ...(does ? { does } : {}) };
+}
+
 export function observe(state, side) {
   const { encounter } = state;
   if (!encounter.combatants.some((c) => c.side === side)) throw new Error(`There is no side called "${side}".`);
@@ -1369,6 +1430,10 @@ export function observe(state, side) {
       ...(encounter.marks.some(({ on, modifier }) => on === c.id && modifier?.indifferent) ? { calm: true } : {}),
       // Inside a Resilient Sphere, where nothing gets at it (page 158).
       ...(encounter.marks.some(({ on, modifier }) => on === c.id && modifier?.enclosed) ? { enclosed: true } : {}),
+      ...(c.side !== side && isInBody(state, c.id) ? { enclosed: true } : {}),
+      // Swallowed: nothing from outside gets at it. And away on the Ethereal Plane (P31).
+      ...(insideOf(state, c.id) ? { inside: insideOf(state, c.id) } : {}),
+      ...(c.ethereal ? { ethereal: true, ...(c.side === side ? {} : { enclosed: true }) } : {}),
       down: isDown(state, c),
       dead: isDead(state, c),
       bloodied: view.bloodied,
@@ -1401,7 +1466,7 @@ export function observe(state, side) {
     order: [...encounter.order],
     decides: who,
     choice: mine ? (pending?.question ?? question(state)?.moment.kind ?? null) : null,
-    ...(pending ? { asked: { kind: pending.kind, recommended: pending.recommended, ...pending.about } } : {}),
+    ...(pending ? { asked: askedOf(state, side, pending) } : {}),
     can: onTurn ? abilitiesOf(state, who, listedFor(state, who), optionId) : [],
     map: state.map.id,
     // The whole map, with its doors and clouds as they are now. createGrid reads it.

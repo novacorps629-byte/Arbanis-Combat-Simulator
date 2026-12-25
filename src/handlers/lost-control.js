@@ -8,14 +8,12 @@
 //                                9 or 10: its turn is its own
 //   Compulsion (page 117)        moves as far as it can in the designated horizontal direction by the
 //                                safest route, then repeats the Wisdom saving throw
-//   Dissonant Whispers (p. 124)  immediately uses its Reaction to move as far away from the caster as
-//                                it can by the safest route
 
 import * as engine from '../../engine/dist/index.js';
 import { parseDice } from '../core/dice.js';
 import { engineCheck, isDown, memberOf, viewOf } from '../rules/fight.js';
 import { holdsWeapon } from '../rules/hands.js';
-import { addAfter, addTask, doNext } from '../rules/moments.js';
+import { addTask, doNext } from '../rules/moments.js';
 import { feetBetween, moveOptions, spaceOf, startMove } from '../rules/movement.js';
 import { addTurnStep, endTurn } from '../rules/turns.js';
 import { dash, standUp } from './command.js';
@@ -43,24 +41,6 @@ addTurnStep((work, who) => {
   if (confused && confused.word !== 'free') confusedTurn(work, who, confused);
   else if (afraid) flee(work, who, afraid);
   else if (compelled) compelMove(work, who, compelled);
-});
-
-addAfter((work, { before }) => {
-  const { state } = work;
-  const had = new Set(
-    (before?.encounter.marks ?? [])
-      .filter((m) => m.kind === 'flee_reaction')
-      .map((m) => `${m.on}:${m.by}`),
-  );
-  for (const m of state.encounter.marks) {
-    if (m.kind !== 'flee_reaction' || had.has(`${m.on}:${m.by}`)) continue;
-    const target = memberOf(state, m.on);
-    if (!target?.position || isDown(state, target) || !memberOf(state, m.by)?.position) continue;
-    const way = wayOut(state, m.on, m.by, { apart: true, furthestFirst: true });
-    if (!way) continue;
-    work.events.push({ type: 'action', who: m.on, does: 'runs away', cause: m.label, by: m.by });
-    startMove(work, way.action, 0);
-  }
 });
 
 /**
@@ -135,19 +115,13 @@ function flee(work, who, { by, label }) {
   if (way) startMove(work, way.action);
 }
 
-/**
- * A way to somewhere further from `by`. Fear avoids dangers first; Dissonant Whispers (SRD p. 124,
- * Rulings D141) goes as far away as Speed allows first and uses the safest route to break ties.
- */
-function wayOut(state, who, by, opts = {}) {
-  const { furthestFirst = false, ...moveOpts } = opts;
+/** The way to somewhere further from `by` that provokes and crosses the least. Of those, the furthest. */
+function wayOut(state, who, by) {
   const feet = (at) => feetBetween(state, spaceOf(state, who, at), spaceOf(state, by));
   const now = feet(memberOf(state, who).position);
   const dangers = ({ provokes = [], crosses = [] }) => provokes.length + crosses.length;
-  return moveOptions(state, memberOf(state, who), null, moveOpts)
+  return moveOptions(state, memberOf(state, who))
     .map((option) => ({ option, away: feet(option.action.path.at(-1)) }))
     .filter(({ away }) => away > now)
-    .sort((a, b) => (furthestFirst
-      ? b.away - a.away || dangers(a.option) - dangers(b.option) || a.option.feet - b.option.feet
-      : dangers(a.option) - dangers(b.option) || b.away - a.away || a.option.feet - b.option.feet))[0]?.option;
+    .sort((a, b) => dangers(a.option) - dangers(b.option) || b.away - a.away || a.option.feet - b.option.feet)[0]?.option;
 }

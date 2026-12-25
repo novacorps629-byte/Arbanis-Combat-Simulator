@@ -139,3 +139,17 @@ test('Hex keeps the ability that was chosen when it was cast (page 140)', () => 
   const kept = encounter.marks.filter((m) => m.on === 'ogre' && m.modifier).map((m) => m.modifier.abilities);
   assert.deepEqual(kept, [['str']]);
 });
+
+test("Lifedrinker spends no Hit Point Die while Chill Touch keeps the Warlock from regaining Hit Points (pages 73 and 115)", () => {
+  const me = lock(9, 'pact-of-the-blade', 'lifedrinker');
+  const state = scene([`${me} E5`], ['ogre F5'], me, (copy, get) => {
+    get('ogre').hp = 500;
+    copy.characters[me].state.hp.current = 20;
+    copy.encounter.marks.push({ kind: 'no_healing', label: 'Chill Touch', by: 'ogre', on: me, ends: { at: 'end', of: 'ogre', count: 1, skip_current: false }, damage: null });
+  });
+  const hit = take(state, `attack:${bladeOf(state, me)}:ogre`, { dice: [MAKE, [8, 4]] });
+  const drink = legalOptions(hit.state).find((o) => o.action.feature?.endsWith(':lifedrinker'));
+  const { state: after } = take(hit.state, drink, { change: { heal: true }, dice: [[6, 5]] });
+  assert.equal(viewOf(after, me).hp, 20);
+  assert.equal(after.characters[me].state.hit_dice_spent['8'] ?? 0, 0);
+});

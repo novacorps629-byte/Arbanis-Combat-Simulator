@@ -6,6 +6,7 @@
  */
 
 import { z } from "zod";
+import { ABILITIES } from "./content";
 import { DocumentVersionSchema } from "./version";
 
 export const ItemInstanceSchema = z.object({
@@ -54,6 +55,9 @@ export const CharacterStateSchema = z.object({
   stable: z.boolean().default(false),
   dead: z.boolean().default(false),
   exhaustion: z.int().min(0).max(6).default(0),
+  /** What is drained of the Hit Point maximum and of ability scores (P31, our addition). */
+  max_hp_lost: z.int().min(0).optional(),
+  ability_lost: z.partialRecord(z.enum(ABILITIES), z.int().min(0)).optional(),
   /** Condition ids (Exhaustion is `exhaustion`, above). */
   conditions: z.array(z.string()).default([]),
   /** The spell or effect you're concentrating on. */
@@ -87,6 +91,8 @@ export const CharacterStateSchema = z.object({
     .object({ weapon: z.string(), item: z.string().nullable().default(null) })
     .nullable()
     .optional(),
+  /** The foretelling rolls it has left from its last Long Rest (P37). */
+  foretold: z.array(z.int().min(1).max(20)).optional(),
   /**
    * Today's picks for choices you can change after a rest (Cleric prepared spells, Weapon
    * Mastery…), by choice key. They replace the build's starting picks while playing.
@@ -222,6 +228,10 @@ export const PlayActionSchema = z
     z.object({ type: z.literal("add_condition"), condition: id }),
     z.object({ type: z.literal("remove_condition"), condition: id }),
     z.object({ type: z.literal("set_exhaustion"), level: n.min(0).max(6) }),
+    // Our additions (P31): the Hit Point maximum, or an ability score, goes down until a Long Rest.
+    z.object({ type: z.literal("drain"), amount: n.min(0) }),
+    z.object({ type: z.literal("make_whole"), what: z.enum(["max_hp", "ability_score"]) }),
+    z.object({ type: z.literal("weaken"), ability: z.enum(ABILITIES), amount: n.min(0) }),
     z.object({ type: z.literal("set_concentration"), spell: z.string().nullable() }),
     z.object({ type: z.literal("set_inspiration"), value: z.boolean() }),
     /** A spell that lasts for hours starts or ends on you (Mage Armor, Aid; our addition). */
@@ -229,6 +239,9 @@ export const PlayActionSchema = z
     z.object({ type: z.literal("remove_lasting"), spell: id }),
     /** Prayer of Healing: Hit Points and a Short Rest's benefits, once until a Long Rest (P22). */
     z.object({ type: z.literal("prayed_for") }),
+    /** Foretelling rolls are rolled anew, or one of them is used up (P37). */
+    z.object({ type: z.literal("foretell") }),
+    z.object({ type: z.literal("use_foretold"), d20: n.min(1).max(20) }),
     /** It takes a Beast's form, with its Temporary Hit Points, or its own again (our additions). */
     z.object({
       type: z.literal("take_shape"),

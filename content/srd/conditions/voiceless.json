@@ -1,0 +1,7 @@
+{
+  "id": "voiceless",
+  "name": "caught in a vortex",
+  "source": "srd-5.2.1",
+  "description": "It can't cast spells with a Verbal component.",
+  "no_verbal": true
+}

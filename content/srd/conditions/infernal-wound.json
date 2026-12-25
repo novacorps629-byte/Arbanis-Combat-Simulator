@@ -1,0 +1,6 @@
+{
+  "id": "infernal-wound",
+  "name": "wounded by an infernal wound",
+  "source": "srd-5.2.1",
+  "description": "It loses Hit Points at the start of each of its turns until the wound closes."
+}

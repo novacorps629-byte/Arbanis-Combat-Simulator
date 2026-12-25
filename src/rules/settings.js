@@ -48,6 +48,12 @@ const SETTINGS = {
   'mimic.form': { value: 'object', isRight: (value) => ['object', 'own_form'].includes(value) },
   // D136: whether a 'melee_hit' with a Piercing weapon goes through an Incapacitated vampire's heart.
   'vampire.stake': { value: 'melee_hit', isRight: (value) => ['melee_hit', 'never'].includes(value) },
+  // D149: whether the halves of a Black Pudding or Ochre Jelly that splits have 'half' of its Hit Points as
+  // their maximum, or its 'whole' maximum.
+  'split.maximum': { value: 'half', isRight: (value) => ['half', 'whole'].includes(value) },
+  // D150: whether whoever "is suffocating", inside a Gelatinous Cube for example, gains 1 Exhaustion level at
+  // the end of each of its turns 'at_once', or first 'holds_breath' for some minutes (page 189).
+  'suffocating.starts': { value: 'at_once', isRight: (value) => ['at_once', 'holds_breath'].includes(value) },
   // D100: a Swarm of Insects climbs or flies, "GM's choice" (page 361).
   'insects.speed': { value: 'climb', isRight: (value) => ['climb', 'fly'].includes(value) },
   // The Half-Dragon's Draconic Origin, "GM's choice" (page 297): what its data says, or another type.
@@ -60,6 +66,9 @@ const SETTINGS = {
   // D132: whether a side has 'lost' once everyone of it who still stands is dominated by the other, or
   // the fight goes on until the spell ends.
   'dominated.alone': { value: 'lost', isRight: (value) => ['lost', 'fights_on'].includes(value) },
+  // D143: whether Empowered Words raises 'all' the spells of a Warrior of the Weird Sisterhood, who has
+  // to be heard for them, or only the 'first' three, from Weird Words itself.
+  'weirdWords.covers': { value: 'all', isRight: (value) => ['all', 'first'].includes(value) },
   // D38: whether the tactics can tell roughly how dangerous an enemy is by looking at it.
   'tactics.looks': { value: 'rough', isRight: (value) => ['rough', 'nothing'].includes(value) },
   // D9: a run of at most this many fights looks ahead, and a larger one uses the fast tactics.

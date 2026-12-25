@@ -31,6 +31,8 @@ export const spaceOf = (state, id, at = placeOf(memberOf(state, id))) => ({
   size: spaceForSize(viewOf(state, id).size ?? 'medium'),
   altitude: at.altitude ?? 0,
 });
+/** The feet of each of its Speeds, whatever it has moved. */
+export const speedsOf = (state, me) => engine.moverOf(state.encounter, context(state), me, { extra: 0 }).budgets;
 export const feetBetween = (state, one, two) => around(state).grid.distance(one, two);
 
 /** The state with one creature somewhere else, to ask what would be true there. */
@@ -201,6 +203,8 @@ addTask('move', (work, { kind, id, from, path, came, asked, prone, apart, drags,
     if (c?.position && !isDown(state, c) && !samePlace(placeOf(c), from) && !c.leap?.from) {
       work.events.push({ type: 'stopped', who: id, at: squareName(c.position), short: squareName(from) });
     }
+    const ended = { kind: 'move_ended', who: id };
+    if (c?.position && !isDown(state, c) && wouldAsk(state, ended)) ask(work, ended, { kind: 'after-acting' });
     return;
   }
   if (isDown(state, c) || !c.position) {
@@ -277,6 +281,8 @@ const levelName = (altitude) => (altitude < 0 ? `, ${-altitude} feet under the g
 /** Someone Dazed "can do only one of the following: move or take an action or a Bonus Action" (page 63). */
 const hasChosen = ({ encounter }, { id, used }) => (used.action || used.bonus_action)
   && (encounter.marks.some(({ kind, on, ends }) => kind === 'dazed' && on === id && !ends?.skip_current)
+    // The Ice Devil's spear (page 300) as well.
+    || encounter.marks.some(({ on, modifier }) => modifier?.move_or_action && on === id)
     // Abjure Foes (page 55) does the same.
     || encounter.effects.some(({ dazes, target }) => dazes && target === id));
 
@@ -286,11 +292,12 @@ const hasChosen = ({ encounter }, { id, used }) => (used.action || used.bonus_ac
  * Opportunity Attack, or getting into an area that harms. An enemy in hiding isn't warned about.
  * @param {number} [extra] for a move that a feature gives: up to this many feet, whatever it has
  *   moved already, and without provoking anyone
- * @param {{ apart?: boolean, drags?: string[] }} [how] `apart` for a readied move: its whole Speed,
+ * @param {{ apart?: boolean, drags?: string[], bounds?: boolean }} [how] `bounds` for the leaps of a stat block
+ *   alone, `apart` for a readied move: its whole Speed,
  *   whatever it has moved already. It provokes like any other. `drags` are creatures it has
  *   Grappled and takes along
  */
-export function moveOptions(state, me, extra = null, { apart = false, drags } = {}) {
+export function moveOptions(state, me, extra = null, { apart = false, drags, bounds = false } = {}) {
   const ctx = context(state);
   if (me.leap?.up) return [];
   if (extra === null && !apart && hasChosen(state, me)) return [];
@@ -383,6 +390,7 @@ export function moveOptions(state, me, extra = null, { apart = false, drags } = 
       action: { type: 'move', id: me.id, path, ...(extra === null ? {} : { extra }), ...(drags ? { drags } : {}) },
     };
   };
+  if (bounds) return prone || up ? [] : findBounds(state, me, { from, spent, mover, dangers, canStop, ways }).map((way) => option(way.path.at(-1), way, false, true));
   const leaps = extra === null && !apart && !drags && !prone && !up
     ? [...findLeaps(state, me, { from, spent, mover, dangers, canStop, ways }), ...findBounds(state, me, { from, spent, mover, dangers, canStop, ways })] : [];
   return [
@@ -479,7 +487,7 @@ export function specialMoves(state, me) {
     return [{ id: 'move:land', who: me.id, kind: 'move', cost: 'none', label: 'Come down from the jump', action: { type: 'land', id: me.id } }];
   }
   const options = [];
-  const held = encounter.effects.filter(({ condition, source }) => condition === 'grappled' && source === me.id).map(({ target }) => target);
+  const held = encounter.effects.filter(({ condition, source, place }) => condition === 'grappled' && source === me.id && !place).map(({ target }) => target);
   if (held.length) options.push(...moveOptions(state, me, null, { drags: [...new Set(held)] }).filter(({ action }) => !engineCheck(state, action).length));
 
   // "each foot of the jump costs a foot of movement" (page 183). The map counts height by fives.

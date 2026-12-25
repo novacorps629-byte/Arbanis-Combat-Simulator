@@ -517,6 +517,7 @@ export {
   moverOf,
   seesSpace,
   spaceTakenBy,
+  usesFor,
   zoneArea,
   zoneEntrance,
   zoneSquares,

@@ -5,6 +5,7 @@
 // stat block is read instead: an ability that is only text does nothing in a fight.
 
 import * as engine from '../../engine/dist/index.js';
+import { namedAbilities } from '../rules/monster-options.js';
 import { readMultiattack } from '../rules/multiattack.js';
 import { abilityId } from './coverage.js';
 import { listing } from './names.js';
@@ -15,7 +16,9 @@ const WORKING = ['attack', 'save', 'casts', 'aura', 'save_advantage', 'attack_ad
   // Moving, light, water and touch.
   'light_weakness', 'running_water', 'stake', 'shares_space', 'flows', 'incorporeal', 'burrows_rock', 'web_walker', 'ice_walk', 'clings', 'light_drag', 'leap',
   'entering', 'harmed_by_water', 'corrodes', 'barbed', 'berserk', 'averse_to', 'slowed_by', 'rough_ground', 'blurred', 'always_has', 'reactive', 'magic_proof', 'bound',
-  'adhesive', 'origin'];
+  'adhesive', 'origin',
+  // What monsters do besides, and their Reactions and bodies.
+  'deed', 'reacts', 'heads', 'head_reactions', 'limbs', 'reflects_spells'];
 /** Text that changes nothing in a fight on these maps, or that is handled without data. */
 const NOTHING_LOST = /^(?:Amphibious|Limited Amphibiousness|Hold Breath|Water Breathing|Illumination|Mimicry|Legendary Resistance|Evasion|Beast of Burden|Compression|Treasure Sense|Sense Magic|Iron Scent|Ethereal Sight|Telepathic Bond|Probing Telepathy|Shark Telepathy|Shielded Mind|Divine Awareness|Speak with Beasts and Plants|Siege Monster|Soul Bag|Spirit Jar|Wishes|Troll Spawn|Training|Vampiric Connection|Forbiddance|Heart Sight|Inscrutable|.* Restoration)(?: \(.*)?$/;
 /** "The goblin takes the Disengage or Hide action.", which movement.js reads. */
@@ -132,13 +135,15 @@ function ofCreature(monster, { coverage, catalog }, found) {
       }
       if (entry.attack) {
         const rest = entry.text.replace(DAMAGE, '').replace(DEALT, '').replace(/^[\s.,]+/, '');
-        if (rest) add(`what ${name} does besides damage`, rest);
+        // What a hit does besides damage is in the data then, or when more damage comes.
+        const isRead = entry.attack.on_hit?.length || entry.attack.damage.some(({ when }) => when);
+        if (rest && !isRead) add(`what ${name} does besides damage`, rest);
         continue;
       }
       if (WORKING.some((key) => (Array.isArray(entry[key]) ? entry[key].length : entry[key])) || entry.attacks?.length) continue;
       if (NOTHING_LOST.test(entry.name) || QUICK_ACTION.test(entry.text)) continue;
       if (name === 'Multiattack') {
-        if (!readMultiattack(entry.text, attacks, 'same', monster.multiattack)) add('Multiattack', entry.text);
+        if (!readMultiattack(entry.text, attacks, 'same', monster.multiattack, namedAbilities(monster))) add('Multiattack', entry.text);
         continue;
       }
       add(name);

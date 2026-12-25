@@ -39,6 +39,7 @@ import { roll } from "../rules/dice";
 import { spaceForSize } from "../rules/grid";
 import { message, texts, toMessage } from "../rules/messages";
 import { mathRng, type Rng } from "../rules/rng";
+import { polymorphSheet, wildShapeSheet } from "../rules/shapes";
 import {
   type CarriedItem,
   computeSheet,
@@ -47,7 +48,6 @@ import {
   type PlayContext,
   type SpellLine,
 } from "../rules/sheet";
-import { polymorphSheet, wildShapeSheet } from "../rules/shapes";
 import { BuildError, setChoice } from "./builder";
 import { optionReason } from "./refusals";
 
@@ -141,6 +141,17 @@ export interface PlaySheet extends DerivedSheet {
      */
     readonly starting_equipment_taken: boolean;
   };
+}
+
+/** The ability scores that are still reduced once the worst of them is whole again. */
+export function withoutWorst<K extends string>(
+  lost: Partial<Record<K, number>> | undefined,
+): Partial<Record<K, number>> | undefined {
+  const [worst, ...rest] = (Object.entries(lost ?? {}) as [K, number][]).sort(
+    ([, a], [, b]) => b - a,
+  );
+  if (!worst || !rest.length) return undefined;
+  return Object.fromEntries(rest) as Partial<Record<K, number>>;
 }
 
 /**
@@ -278,6 +289,7 @@ function playedSheet(
     lasting = [],
     shape = null,
     pact_weapon = null,
+    ability_lost,
   } = state;
   const key = keep
     ? JSON.stringify([
@@ -289,6 +301,7 @@ function playedSheet(
         lasting,
         shape,
         pact_weapon,
+        ability_lost,
         other_weapon,
       ])
     : "";
@@ -306,6 +319,7 @@ function playedSheet(
     active: new Set(active),
     lasting: lasting.map((x) => ({ ...x })),
     pact_weapon: pact_weapon ? { ...pact_weapon } : null,
+    ...(ability_lost ? { ability_lost: { ...ability_lost } } : {}),
     other_weapon,
   };
   const trueForm = computeSheet(played, catalog, res, context);
@@ -372,7 +386,9 @@ function makePlaySheet(
 ): PlaySheet {
   const conditions = activeConditions(state, catalog);
   const { sheet, items, restKeys } = playedSheet(build, state, catalog, other_weapon);
-  const max = sheet.max_hp?.total ?? 0;
+  // What is drained of it comes back with a Long Rest (P31, our addition).
+  const whole = sheet.max_hp?.total ?? 0;
+  const max = Math.max(Math.min(whole, 1), whole - (state.max_hp_lost ?? 0));
   const current = Math.min(state.hp.current ?? max, max);
   const weightOf = (id: string | null) => {
     if (!id) return null;
@@ -970,6 +986,13 @@ export function applyAction(
     s.concentration = null;
   };
   const current = p.hp.current;
+  /** Prescience: "you roll two d20s and record the numbers rolled", and lose the old ones (P37). */
+  const foretell = () => {
+    delete s.foretold;
+    if (!sheet.rules.includes("prescience")) return;
+    s.foretold = [rng.int(1, 20), rng.int(1, 20)];
+    rng.note?.({ kind: "foretold", by: undefined, dice: [...s.foretold], why: "Prescience" });
+  };
 
   switch (action.type) {
     case "damage": {
@@ -1218,6 +1241,10 @@ export function applyAction(
       leaveShape(s);
       s.lasting = [];
       s.inventory = s.inventory.filter((i) => !i.expires);
+      // "If your Hit Point maximum or any of your ability scores were reduced, they return to normal"
+      // (Long Rest; our addition).
+      delete s.max_hp_lost;
+      delete s.ability_lost;
       s.hp = { current: null, temp: 0 };
       s.hit_dice_spent = {};
       s.death_saves = { successes: 0, failures: 0 };
@@ -1236,6 +1263,7 @@ export function applyAction(
       delete s.uses_owed;
       if (owed.length) s.uses_owed = Object.fromEntries(owed.map(([key, n]) => [key, n - 1]));
       delete s.prayed_for;
+      foretell();
       if (s.exhaustion > 0) {
         s.exhaustion -= 1;
         notes.push(message("rest.exhaustion", { level: s.exhaustion }));
@@ -1288,6 +1316,15 @@ export function applyAction(
     case "prayed_for":
       s.prayed_for = true;
       break;
+    case "foretell":
+      foretell();
+      break;
+    case "use_foretold": {
+      const at = s.foretold?.indexOf(action.d20) ?? -1;
+      if (at < 0) fail(message("refusal.not_foretold", { d20: action.d20 }));
+      s.foretold = s.foretold?.filter((_, i) => i !== at);
+      break;
+    }
     case "use_feature": {
       const feature =
         sheet.actions.find((a) => a.key === action.key) ??
@@ -1377,6 +1414,21 @@ export function applyAction(
       if (!s.conditions.includes(action.condition))
         fail(message("refusal.not", { condition: action.condition }));
       s.conditions = s.conditions.filter((c) => c !== action.condition);
+      break;
+    }
+    case "drain": {
+      s.max_hp_lost = (s.max_hp_lost ?? 0) + Math.min(action.amount, Math.max(0, p.hp.max - 1));
+      s.hp.current = Math.min(current, (sheet.max_hp?.total ?? 0) - s.max_hp_lost);
+      break;
+    }
+    case "make_whole": {
+      if (action.what === "max_hp") delete s.max_hp_lost;
+      else s.ability_lost = withoutWorst(s.ability_lost);
+      break;
+    }
+    case "weaken": {
+      const { ability, amount } = action;
+      s.ability_lost = { ...s.ability_lost, [ability]: (s.ability_lost?.[ability] ?? 0) + amount };
       break;
     }
     case "set_exhaustion": {

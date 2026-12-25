@@ -17,9 +17,12 @@ import {
   type ConditionDef,
   DAMAGE_TYPES,
   type DamageType,
+  type DamageWhen,
   type FeatureRule,
   type MonsterDamage,
   type MonsterDef,
+  type MonsterEffect,
+  type MonsterTargets,
   SKILL_ABILITY,
   type Skill,
   type SpellArea,
@@ -222,7 +225,10 @@ export interface Decision {
     // Our additions, for the Bard and the Warlock (P26).
     | "peerless_skill"
     | "dark_ones_own_luck"
-    | "chain_resistance";
+    | "chain_resistance"
+    // Our additions, for monsters (P31): a hit's other effect, and a stat block's own reactions.
+    | "instead"
+    | "monster_reaction";
   /** Who decides. */
   readonly combatant: Combatant;
   /** The question for the table, with the roll: "Brakka: Dexterity saving throw 7 vs 15…". */
@@ -258,6 +264,7 @@ export interface DecisionAbout {
     | "damage_rolled"
     | "damage"
     | "spell_cast"
+    | "turn_starts"
     | "falls"
     | "missiles"
     | "spell_leaps";
@@ -300,7 +307,10 @@ export interface ReactableRoll {
 }
 
 /** A d20 roll about to be made. */
-export type RollToCome = Pick<ReactableRoll, "kind" | "roller" | "at">;
+export type RollToCome = Pick<ReactableRoll, "kind" | "roller" | "at"> & {
+  /** What it has to reach, for a save (P37). */
+  readonly dc?: number;
+};
 
 /** What a reaction before a roll does to it: Advantage or Disadvantage, a die, or a d20 set. */
 export interface BeforeReaction {
@@ -313,6 +323,8 @@ export interface BeforeReaction {
   readonly bonus: number;
   /** The d20 is this number instead of being rolled. */
   readonly d20: number | null;
+  /** Whether `auto` says yes to it: always, unless it says otherwise (P37). */
+  readonly wise?: boolean;
   readonly used?: (amount: number) => void;
 }
 
@@ -502,8 +514,10 @@ export function reactBefore(roll: RollToCome, what: Message, decide: Decide): Be
       by: roll.roller.id ?? null,
       target: roll.at?.id ?? null,
       feature: r.name,
+      ...(roll.dc === undefined ? {} : { dc: roll.dc }),
+      ...(r.d20 === null ? {} : { d20: r.d20 }),
     } as const;
-    if (!decide(decision("before_roll", r.by, question, true, { about }))) continue;
+    if (!decide(decision("before_roll", r.by, question, r.wise ?? true, { about }))) continue;
     if (r.mode) {
       modes.push(
         modeReason(r.mode, message("reason.reaction", { name: r.by.name, feature: r.name })),
@@ -998,6 +1012,18 @@ export interface SaveActionLine {
   readonly area?: SpellArea | null;
   /** How far its target or its area's point can be, in feet. */
   readonly range?: number | null;
+  // P31, our additions: whom it works on, what a failure does (instead of `conditions`), what it
+  // does either way, and what it costs.
+  readonly targets?: MonsterTargets;
+  readonly effects?: readonly MonsterEffect[];
+  readonly always?: readonly MonsterEffect[];
+  /** On a success: it goes beside the monster, or is pushed so many feet. */
+  readonly aside?: boolean;
+  readonly pushes?: number;
+  /** The monster moves through its targets first. */
+  readonly stays?: boolean;
+  readonly sweeps?: NonNullable<MonsterDef["actions"][number]["save"]>["sweeps"];
+  readonly cost?: "action" | "bonus_action" | "reaction";
 }
 
 export interface D20Roll {
@@ -1124,6 +1150,8 @@ export interface AttackOptions {
   savage?: boolean;
   /** The target is under a curse the attack hunts, so parts with `when: cursed` count. */
   cursed?: boolean;
+  /** What else is so, for parts with another `when` (P31, our addition). */
+  holds?: ReadonlySet<DamageWhen>;
   /** The weapon is thrown, so not held in two hands (our addition). */
   thrown?: boolean;
   /** The target's creature type, for what a weapon does to some (Dragon Slayer; our addition). */
@@ -1518,11 +1546,19 @@ export function makeAttack(
   }
   const whens = {
     advantage: roll.mode === "advantage",
+    unless_advantage: roll.mode !== "advantage",
     cursed: options.cursed,
     twenty: roll.d20 === 20,
   };
+  const isSo = ({ when }: DamagePart): boolean | undefined =>
+    !when ||
+    (when in whens
+      ? whens[when as keyof typeof whens]
+      : options.holds
+        ? options.holds.has(when)
+        : when.startsWith("unless_"));
   const counts = (p: DamagePart) =>
-    (!p.when || whens[p.when]) && countsAgainst(p, options.foe ?? "", options.thrown ?? false);
+    isSo(p) && countsAgainst(p, options.foe ?? "", options.thrown ?? false);
   const parts = [...base_parts, ...extra].filter(counts);
   const own = base_parts.filter((p) => !p.extra && counts(p)).length;
   // Overwhelming Strike (p. 88; our addition): "When you roll a 20 on the d20 for an attack roll".
@@ -1559,6 +1595,10 @@ export function makeAttack(
   return { ...base, damage, riders: riderNames, instances, outcome };
 }
 
+/** Whether a part of the damage counts when nothing special is so (P31, our addition). */
+export const usually = (part: DamagePart): boolean => !part.when || part.when.startsWith("unless_");
+
+/** The damage that always gets past Resistance with Overcome Defenses (p. 88; our addition). */
 const PHYSICAL: readonly string[] = ["bludgeoning", "piercing", "slashing"];
 
 /**
@@ -1719,7 +1759,7 @@ export function rollSavingThrow(
     return noted(failed, []);
   }
   const what = message("roll.save", { ability: message(`ability.${ability}`) });
-  const before = reactBefore({ kind: "save", roller: combatant }, what, decide);
+  const before = reactBefore({ kind: "save", roller: combatant, dc }, what, decide);
   const reasons = [...saveModes(combatant, ability), ...modes, ...before.modes];
   if (
     (["charmed", "poisoned"] as const).some(
@@ -1889,8 +1929,12 @@ export function rollDeathSave(
   const defy = c.rules.includes("defy_death");
   const mode = defy || advantage ? "advantage" : "normal";
   const dc = 10;
-  let bonus = lent + lastingDice(c, "save", null, [], rng);
-  let roll = rollD20({ mode, rng });
+  const what = message("roll.death_save");
+  // A foretelling roll can be put in its place (P37), and so can whatever else comes before a save.
+  const before = reactBefore({ kind: "save", roller: c, dc }, what, decide);
+  const resolved = resolveMode(mode, [...before.modes]).mode;
+  let bonus = lent + lastingDice(c, "save", null, before.dice, rng);
+  let roll = d20Or(before.d20, resolved, rng);
   const dice = [...roll.rolls];
   const total = () => roll.d20 + bonus + modifiers.trained + modifiers.tired;
   // A 1 fails and a 20 succeeds whatever the total; Defy Death's 18 or 19 counts as a 20, and a
@@ -1899,7 +1943,6 @@ export function rollDeathSave(
     !c.rules.includes("wound_closure") &&
     roll.d20 < (defy ? 18 : 20) &&
     (roll.d20 === 1 || total() < dc);
-  const what = message("roll.death_save");
   if (fails() && c.disciplined_survivor) {
     const told = { name: c.name, what, total: total(), dc };
     const question = message("decision.disciplined_survivor", told);
@@ -2439,6 +2482,9 @@ export interface MonsterState {
   readonly legendary_resistance_used?: number;
   /** `false`: never spend Legendary Resistance automatically (the GM decides). Default true. */
   readonly auto_legendary_resistance?: boolean;
+  /** Its own Hit Point maximum, and how much of it is drained (P31, our addition). */
+  readonly max_hp?: number;
+  readonly max_hp_lost?: number;
 }
 
 /**
@@ -2465,9 +2511,9 @@ export function combatantFromMonster(
   const all = [...monster.actions, ...monster.bonus_actions, ...monster.reactions];
   const attacks: AttackLine[] = all.flatMap((action) => {
     const a = action.attack;
-    if (!a?.damage.length) return [];
+    if (!a || (!a.damage.length && !a.on_hit)) return [];
     const damage = parts(a.damage);
-    const always = damage.filter((d) => !d.when);
+    const always = damage.filter(usually);
     const notes = [
       ...(a.reach !== null ? [`reach ${a.reach} ft.`] : []),
       ...(a.range !== null ? [`range ${a.range} ft.`] : []),
@@ -2494,6 +2540,11 @@ export function combatantFromMonster(
         reach: a.kind === "ranged" ? null : (a.reach ?? 5),
         range: parseRange(a.range),
         ...(a.hunts_cursed ? { hunts_cursed: true } : {}),
+        ...(a.charge ? { charge: a.charge } : {}),
+        ...(a.advantage ? { advantage: a.advantage } : {}),
+        ...(a.spares_held ? { spares_held: true } : {}),
+        ...(a.busy ? { busy: a.busy } : {}),
+        ...(a.on_hit ? { brings: a.on_hit } : {}),
         ...(a.spell_attack ? { spell_attack: true } : {}),
       },
     ];
@@ -2503,7 +2554,10 @@ export function combatantFromMonster(
   if (!attacks.some(({ name }) => name === "Unarmed Strike")) {
     attacks.push(monsterUnarmedStrike(modifiers.str, monster.proficiency_bonus));
   }
-  const saveLine = (action: MonsterDef["actions"][number]): SaveActionLine | null =>
+  const saveLine = (
+    action: MonsterDef["actions"][number],
+    cost?: SaveActionLine["cost"],
+  ): SaveActionLine | null =>
     action.save
       ? {
           name: action.name,
@@ -2515,10 +2569,25 @@ export function combatantFromMonster(
           recharge: action.recharge,
           area: action.save.area,
           range: action.save.range,
+          ...(action.save.targets ? { targets: action.save.targets } : {}),
+          ...(action.save.effects?.length ? { effects: action.save.effects } : {}),
+          ...(action.save.aside ? { aside: true } : {}),
+          ...(action.save.pushes ? { pushes: action.save.pushes } : {}),
+          ...(action.save.stays ? { stays: true } : {}),
+          ...(action.save.sweeps ? { sweeps: action.save.sweeps } : {}),
+          ...(action.save.always?.length ? { always: action.save.always } : {}),
+          ...(cost ? { cost } : {}),
         }
       : null;
   // Legendary actions' own saving throw effects are only usable as legendary actions.
-  const saveActions = all.flatMap((action) => saveLine(action) ?? []);
+  // A reaction's save is made when its trigger comes (P31): it isn't an action.
+  const saveActions = [
+    ...monster.actions.flatMap((action) => saveLine(action, "action") ?? []),
+    ...monster.bonus_actions.flatMap((action) => saveLine(action, "bonus_action") ?? []),
+    ...monster.reactions.flatMap((action) =>
+      action.reacts ? [] : (saveLine(action, "reaction") ?? []),
+    ),
+  ];
   const legendaryActions: LegendaryActionLine[] = monster.legendary_actions.map((action) => ({
     name: action.name,
     once_per_round: action.once_per_round,
@@ -2537,7 +2606,8 @@ export function combatantFromMonster(
     state.auto_legendary_resistance === false
       ? 0
       : Math.max(0, resistanceUses - (state.legendary_resistance_used ?? 0));
-  const hp = Math.min(state.hp ?? monster.hit_points, monster.hit_points);
+  const max = Math.max(0, (state.max_hp ?? monster.hit_points) - (state.max_hp_lost ?? 0));
+  const hp = Math.min(state.hp ?? max, max);
   const petrified = !!state.conditions?.includes("petrified");
   return {
     name: monster.name,
@@ -2546,8 +2616,8 @@ export function combatantFromMonster(
     armor_class: monster.armor_class,
     hp,
     temp_hp: state.temp_hp ?? 0,
-    max_hp: monster.hit_points,
-    bloodied: isBloodied(hp, monster.hit_points),
+    max_hp: max,
+    bloodied: isBloodied(hp, max),
     proficiency_bonus: monster.proficiency_bonus,
     modifiers,
     saving_throws: monster.saving_throws,
@@ -2567,8 +2637,7 @@ export function combatantFromMonster(
     spellcasting: monsterSpellcasting(monster, modifiers),
     // Bloodied Frenzy: "While Bloodied, the berserker has Advantage on … saving throws."
     advantages:
-      isBloodied(hp, monster.hit_points) &&
-      monster.traits.some((t) => t.save_advantage === "bloodied")
+      isBloodied(hp, max) && monster.traits.some((t) => t.save_advantage === "bloodied")
         ? ABILITIES.map((a) => `save.${a}` as const)
         : [],
     no_spells: false,

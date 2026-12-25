@@ -424,6 +424,23 @@ The 93 monster traits and movement rules of P30 now work from structured fields 
 
 `src/rules/traits.ts` is new; `depthOf` and `traitWith` are exported in `src/index.ts` (and `tests/__snapshots__/api.test.ts.snap`). The rest is in `src/services/encounter.ts`, `src/rules` (`grid.ts`, `areas.ts`, `casting.ts`, `combatant.ts`, `sheet.ts`), `src/models`, `src/messages/en.ts`, with `schemas/` regenerated. The tests are in `test/rules/monster-traits.rules.js` and `test/ai/monster-traits.rules.js`, outside the engine.
 
+### Monsters' special attacks and Reactions (P31, 2026-12-25)
+
+A stat block's own text now works from structured fields, on `attack`, `save`, traits and reactions in `src/models/content.ts`. The data is in `content/srd/patches.json`, outside the engine.
+
+- **What a hit or a failed save leaves.** `on_hit`, `effects` and `always` are lists of effects: conditions with an end (`until`, `ends_on`, `repeats`, `second`), an escape DC, damage each turn, an action that ends it (`undo`), something that can be destroyed (`object`), marks, modifiers, curses (`becomes`), drained maximums (`drains`), weakened scores and corrosion. `targets` says whom a save can be used on. `src/services/monster-effects.ts` is new and carries them out.
+- **Being inside or on another creature.** `place` is `inside`, `engulfed`, `attached` or `possessing`. Whoever is there moves along, has the right cover, and comes out when the monster dies. A creature inside gives its swallower no cover, and can't be attacked by it. `suffocates` gives Exhaustion each turn (p. 189).
+- **Deeds without a roll.** The action `deed` does a `deed` of the data: teleport, move, Hasten, Reel, Vanish, Ethereal Jaunt, War Cry, Darkness Aura, Swallow. The caller makes the moves itself. `sweeps` moves through others and makes them save (Engulf, Trampling Charge, Deadly Leap).
+- **More new actions.** `undo`, `sever` and `let_go` end what holds a creature. `save_action` takes `multiattack` and `replaces`, for an ability that is part of a Multiattack.
+- **Reactions.** `reacts` in the data: Split, Whirlwind of Sand, Riposte, Protection, Deflect Missile, Burst of Ingenuity, Unnerving Gaze, Pursuit, Reflexive Antennae and Ink Cloud.
+- **Bodies.** The Hydra's `heads`, the Troll's `limbs`, and creatures that join the fight in the middle of it (`joins`), which act right after the one they come from.
+- **Auras at a turn's start or end** (`trigger`), and `underwater` for what only works in the water.
+- **Changed for this.** Domination and Dominate Mind share one way to change sides, a saving throw can cost a Bonus Action, and effects with a `place` end when their source is down (`lifetimes.ts`).
+- **After Antigravity's review.** The save of an attack's hit goes through `guarded()`, so that Holy Ward counts, and `give` leaves out what Protection from Evil and Good prevents, now possession too. `guardOf` answers spell attacks. A reaction with a Recharge has to recharge. `mends` gives Hit Points back without a spell, which leaves an infernal wound open. `stays` leaves a zone with the ability's own save (Create Whirlwind). `large_fills`, `others_hurt` and the targets' `holds` and `metal` are new in the data. A possessed creature is on the ghost's side.
+- **Two settings.** `split_maximum` and `suffocating`.
+
+`src/messages/en.ts`, `schemas/`, `src/rules` (`combatant.ts`, `damage.ts`, `rng.ts`, `sheet.ts`) and `src/services` (`encounter.ts`, `options.ts`, `play.ts`) changed with it. The tests are `test/rules/monster-hits`, `monster-specials`, `monster-marks`, `monster-bodies`, `monster-reactions`, `monster-corrections` and `monster-water.rules.js`, and `test/ai/monster-specials.rules.js`, outside the engine.
+
 ## Problems found in the engine, not fixed
 
 - Darkness can't be cast on an object that is then carried around, only on a place.
@@ -437,9 +454,9 @@ The 93 monster traits and movement rules of P30 now work from structured fields 
 - With the action of Action Surge, a spell that is already going on can still be used again with a Magic action (Levitate on another creature, Telekinesis, Call Lightning).
 - Arrows and other ammunition aren't counted down. The engine doesn't enforce the Loading rule or changing weapons between attacks. Our `src/rules/hands.js` does, for characters.
 - A few spells in stat blocks are only text, because the importer doesn't read "casts the _..._ spell" and some other wordings. The Cultist Fanatic's Spiritual Weapon is corrected in `content/srd/patches.json`. Still to do, none of them in stage 1: Cloaker, Cloud Giant (Misty Step), Dust Mephit, Ghost, Pit Fiend, Stone Golem, Succubus, Unicorn and the hags' Coven Magic.
-- The number of attacks in a Multiattack is wrong for a few creatures, none of them in stage 1. It adds up alternatives for the Barbed Devil, Clay Golem and Medusa, which is corrected in `content/srd/patches.json`. The Clay Golem has 2, because its Hasten is only text: when Hasten works, it needs 3 in the turns it uses it. It is missing for five more. The Oni and Vampire have theirs, 2, in the same file. The Dryad, Hydra and Mummy Lord are left to P29. For the Dryad and Mummy Lord that makes no difference, but the Hydra makes one attack instead of one for each head.
-- The Storm Giant's Lightning Storm had no area, and the Giant Ape's Boulder Toss no range. Both are corrected in `content/srd/patches.json`. Two saves still have no area, because they last and an area alone wouldn't make them work: the Djinni's Create Whirlwind and the Pit Fiend's Fear Aura.
-- What a Multiattack does besides attacks is only text: "uses Constrict", or "can replace one attack with a use of Spellcasting". The creature can do it as its whole action instead. That is so for 57 of the 177 SRD stat blocks with a Multiattack.
+- The number of attacks in a Multiattack is wrong for a few creatures, none of them in stage 1. It adds up alternatives for the Barbed Devil, Clay Golem and Medusa, which is corrected in `content/srd/patches.json`. The Clay Golem has 2, and 3 in the turns it uses Hasten. It is missing for five more. The Oni and Vampire have theirs, 2, in the same file. The Dryad, Hydra and Mummy Lord are left to P29. For the Dryad and Mummy Lord that makes no difference, but the Hydra makes one attack instead of one for each head.
+- The Storm Giant's Lightning Storm had no area, and the Giant Ape's Boulder Toss no range. Both are corrected in `content/srd/patches.json`.
+- A Multiattack that can replace an attack with a use of Spellcasting still can't: that waits for P32. What else a Multiattack does besides attacks works since P31.
 - A dead character still makes the save at the end of its last turn against an effect such as Hold Person. It changes nothing.
 
 - A thin wall gives no cover to someone right behind it: two creatures on either side of one have no cover from each other, and further back it can count as Half. Our own grid gets this right, so it only matters without a `grid`.
@@ -491,6 +508,18 @@ After an independent review. Pages are from the SRD 5.2.1.
 
 The tests are in `test/rules/p22-corrections.rules.js`, outside the engine.
 
+### Spells paid with points, foretelling rolls and Dissonant Whispers (P37, 2026-12-25)
+
+For the Warrior of the Weird Sisterhood, in `content/arbanis`. Nobody else's sheet or dice change.
+
+- **Points for spells.** A resource's `casts` can have `costs` (what each spell takes, from which class level), `raises` (how many uses can go into one spell, a level for each beyond the first cost, only for a spell with an `upcast`), and `heard` (a Deafened target can't be chosen). The setting `raised` says whether `raises` and `heard` are for `all` of the spells or only for those of the `first` feature. `usesFor` gives the number of uses, and the options list the levels that the uses left can pay for.
+- **Foretelling rolls.** The rule `prescience` rolls two d20s with a Long Rest, or with the `foretell` action, and keeps them in the character's state as `foretold`. Before an attack roll, save or check in a fight, `before_roll` asks about each different number, once a turn. It takes no Reaction. A Death Saving Throw now asks what comes before the roll too.
+- **`uncanny_observation`** adds the Proficiency Bonus to Passive Perception.
+- **What is asked before a roll** also tells a save's `dc` and the `d20` a feature would set.
+- **Dissonant Whispers** has `bolts`: whoever fails spends its Reaction and gets a `bolting` mark. The simulator makes the move.
+
+The code is in `src/models`, `src/rules` (`combatant.ts`, `rng.ts`, `sheet.ts`), `src/services` (`encounter.ts`, `options.ts`, `play.ts`), `src/index.ts` and `src/messages/en.ts`. `schemas/` is regenerated. The tests are in `test/rules/weird-sisterhood.rules.js`, outside the engine.
+
 ### The Bard and the Warlock (P26, 2026-12-25)
 
 The class features and Eldritch Invocations are data in `content/srd-5.2.1/classes/bard.yaml`, `classes/warlock.yaml`, `subclasses.yaml` and `features.yaml`, and the spell additions are in `content/srd/patches.json`. Pages are from the SRD 5.2.1.
@@ -498,7 +527,7 @@ The class features and Eldritch Invocations are data in `content/srd-5.2.1/class
 - **Bard and College of Lore (pp. 31 to 35).** Font of Inspiration (`restores.amount` with `for_slot`), Countercharm (`reroll_advantage`, `conditions` and `self_ok` on `modifies_roll`), Superior Inspiration (`economy: initiative`), Words of Creation (`words_of_creation`, second target within 10 feet of the first for Power Word Heal and Power Word Kill), and Peerless Skill (`peerless_skill` decision on missed attacks and failed ability checks, expending Bardic Inspiration only on success).
 - **Warlock and Fiend Patron (pp. 71 to 75).** Magical Cunning and Eldritch Master (`magical_cunning`, `eldritch_master`), Mystic Arcanum level 6 to 9 free casts (`chosen: { choice: mystic_arcanum }`), Dark One's Own Luck (`dark_ones_own_luck` decision adding 1d10 to a failed ability check or saving throw), and Hurl Through Hell (`hurls_through_hell`, CHA save, 8d10 Psychic to non-Fiends, banished and Incapacitated until the end of the Warlock's next turn, restorable via `restores.for_pact_slot`).
 - **Eldritch Invocations (pp. 72 to 75).** Pact of the Blade (`binds_blade`, `set_pact_weapon`, `pact_weapon` attack line with CHA and Necrotic/Psychic/Radiant damage choice), Thirsting Blade and Devouring Blade (`pact_attacks` 2 and 3), Eldritch Smite (`eldritch_smite`, `after_hit_with: pact`), Lifedrinker (`lifedrinker`, `spend_hit_die`), Eldritch Spear (`spell_range` and `spellRangeBonus`), Repelling Blast (`spell_push`), Eldritch Mind (Advantage on Concentration saves), Devil's Sight (`devils_sight: 120` on `Senses`), Witch Sight (Truesight 30 ft), Gift of the Protectors (`protects`, `protector` modifier, 1/Long Rest ward to 1 HP), Pact of the Chain (at-will Find Familiar with 7 special forms and `commands_familiar: attack`), Investment of the Chain Master (`chain_master` 40 ft Fly/Swim speed, owner spell save DC, Necrotic/Radiant familiar damage, `commands_familiar: bonus_attack`, and `chain_resistance` Reaction decision), and at-will casts with `self_only`, `max_dice` (Fiendish Vigor) and `in_shadow` (One with Shadows).
-- **Spells (pp. 117, 124 and 140).** Dissonant Whispers (`flees_reaction`, immediately consuming the target's Reaction and marking it for safest-route flight in `src/handlers/lost-control.js`), Compulsion (`compels`, `compelled` modifier, Bonus Action direction via `again` with `word`, and repeat WIS save via `compulsion_save`), Hellish Rebuke (Reaction check in `cast`, triggered in `src/handlers/hellish-rebuke.js`), and Hex (transferring its ability-check Disadvantage modifier in `move_mark`).
+- **Spells (pp. 117 and 140).** Compulsion (`compels`, `compelled` modifier, Bonus Action direction via `again` with `word`, and repeat WIS save via `compulsion_save`), Hellish Rebuke (Reaction check in `cast`, triggered in `src/handlers/hellish-rebuke.js`), and Hex (transferring its ability-check Disadvantage modifier in `move_mark`).
 
 The code is in `src/models`, `src/rules` (`casting.ts`, `combatant.ts`, `grid.ts`, `sheet.ts`), `src/services` (`encounter.ts`, `options.ts`, `play.ts`) and `src/messages/en.ts`. `schemas/` and the bundled content are regenerated, and the saved list of public names has `spellRangeBonus`. The tests are in `test/rules/bard-warlock.rules.js`, `test/rules/warlock-invocations.rules.js` and `test/ai/bard-warlock.rules.js`, outside the engine.
 
@@ -512,5 +541,6 @@ After an independent review. Pages are from the SRD 5.2.1.
 - **Hurl Through Hell (p. 76).** Its target comes back when the Warlock's next turn would have ended, also if the Warlock has died.
 - **Peerless Skill (p. 35).** Each attack of a spell can use it while uses are left (`peerless_uses`), and Dispel Magic's check (p. 124) spends the use too.
 - **Compulsion (p. 117)** takes any of the eight directions on the map. **Hex (p. 140)** keeps its ability when it moves.
+- **Lifedrinker (p. 73)** spends no Hit Point Die while something keeps the Warlock from regaining Hit Points.
 
 The tests are in `test/rules/p26-corrections.rules.js`, outside the engine.

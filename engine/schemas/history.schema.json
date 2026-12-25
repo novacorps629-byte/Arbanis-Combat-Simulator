@@ -178,6 +178,12 @@
                             "minimum": 0,
                             "maximum": 9007199254740991
                           },
+                          "on_foot": {
+                            "default": 0,
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
                           "feet": {
                             "type": "integer",
                             "minimum": 0,
@@ -4468,6 +4474,7 @@
                             "disciplined_survivor",
                             "stroke_of_luck",
                             "peerless_aim",
+                            "fall_into_water",
                             "slow_fall",
                             "counterspell",
                             "new_target",

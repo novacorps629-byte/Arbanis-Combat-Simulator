@@ -14,6 +14,7 @@ import { legalOptions, observe, whoDecides, whyNot } from '../rules/fight.js';
 import { distance, parseSquare } from '../core/grid.js';
 import { coverFrom } from '../core/sight.js';
 import { fullProfile } from './profile.js';
+import { arcaneSteps, changesFor } from './arcane.js';
 import { holySteps } from './holy.js';
 import { martialSteps } from './martial.js';
 import { wildSteps } from './wild.js';
@@ -28,6 +29,8 @@ const LITTLE = 0.05;
 const COMPARED = 8;
 /** More than any score: what one of the profile's "always" rules asks for (score.js). */
 const ALWAYS = 500;
+/** The feet that most creatures can't cross in a turn and still strike. */
+const AWAY = 45;
 /** How much of the first impression counts beside what looking ahead says. */
 const IMPRESSION = 0.25;
 const round = (value) => Math.round(value * 100) / 100;
@@ -154,10 +157,14 @@ function takeTurn(state, scene, ahead) {
     const spots = [places[0], ...step.choose.to.squares.map((name) => ({ space: { position: parseSquare(name), size: me.size, altitude: 0 }, move: null, feet: 0 }))];
     const takes = step.cost === 'bonus_action' ? 'bonus' : 'main';
     const without = uses.filter(({ slot, entry }) => slot !== takes && !(step.kind === 'spell' && entry.kind === 'spell' && entry.does.level > 0));
-    const { plans: there } = plansFor(scene, without, spots, worthOf);
+    // A Dimension Door gets it away from whoever would drop it. That is no time to save spell slots.
+    const nearest = ({ space }) => Math.min(...scene.standing.map((x) => distance(scene.grid, space, x.space)));
+    const last = step.action.spell === 'dimension-door' && nearest(me) <= 10 && dangerAt(scene, me, me.space) >= me.left;
+    const far = last ? spots.filter((spot) => nearest(spot) >= AWAY) : [];
+    const { plans: [to] } = plansFor(scene, without, far.length ? far : spots, worthOf);
     const { plans: afoot } = plansFor(scene, without, places, worthOf);
-    const [to] = there;
-    const gain = to.value - afoot[0].value - price(scene, step.action.type === 'steed' || step.kind === 'item' ? { limited: true } : { level: step.action.slot_level ?? 2 });
+    const saved = far.length ? 0.5 * worth({ power: Math.max(me.power, 8) }) : 0;
+    const gain = to.value - afoot[0].value + saved - price(scene, step.action.type === 'steed' || step.kind === 'item' ? { limited: true } : { level: step.action.slot_level ?? 2 }) * (last ? 0.4 : 1);
     if (to.place !== places[0]) add(gain, { ...step, action: { ...step.action, to: { ...to.place.space.position } } }, 'to be somewhere better at once');
   }
   // Shut in by a wall that can be broken, it breaks it.
@@ -227,6 +234,7 @@ function takeTurn(state, scene, ahead) {
     for (const { first, value, option, why } of [
       ...martialSteps(scene, known),
       ...holySteps(scene, { options: others, wants, unsafe }),
+      ...arcaneSteps(scene, { options: others, elsewhere: mainBest, wants }),
       ...wildSteps(scene, { options: others, elsewhere: mainBest, acted }),
     ]) {
       add(first && value > LITTLE ? top + value : value, option, why);
@@ -304,13 +312,15 @@ const comparison = (option, [first, ...rest]) => ({
 });
 
 /** A use from a place, as an option for applyOption. */
-function optionOf({ use, target, targets, area }) {
+function optionOf(choice) {
+  const { use, target, targets, area, change } = choice;
   const { entry } = use;
   if (entry.ways) {
     const { who, does, ...option } = entry.ways.get(target.x.id);
     return option;
   }
-  const action = { ...entry.action, ...target.change };
+  const chosen = { ...entry.action, ...target.change, ...change };
+  const action = { ...chosen, ...(use.scene && entry.kind === 'spell' ? changesFor(use.scene, choice, chosen) : {}) };
   const { id: aimedAt, name } = target.x;
   const aimed = !area && entry.aim !== 'self' && !entry.does.everyone;
   if (['spell', 'ability'].includes(entry.kind) || action.type === 'cast') action.targets = aimed ? targets : [];
@@ -333,7 +343,7 @@ function optionOf({ use, target, targets, area }) {
 const aimedLabel = ({ kind, action }, { id, name, friend }) => (kind === 'item' && friend ? id === action.id ? '' : ` for ${name}` : ` at ${name}`);
 
 /** What can be left off an attack, the least important first. */
-const EXTRAS = [['cunning', 'technique', 'mastery'], ['brutal'], ['two_handed'], ['force_damage'], ['riders']];
+const EXTRAS = [['metamagic_more', 'overchannel', 'metamagic'], ['cunning', 'technique', 'mastery'], ['brutal'], ['two_handed'], ['force_damage'], ['riders']];
 
 /** The option if it can be taken, without the extras if those are what is refused, or null. */
 function allowed(state, option) {
@@ -342,7 +352,9 @@ function allowed(state, option) {
   let action = { ...option.action };
   for (const extras of EXTRAS) {
     if (!extras.some((name) => name in action)) continue;
-    action = Object.fromEntries(Object.entries(action).filter(([name]) => !extras.includes(name)));
+    // Quickened Spell and Distant Spell are why the option is there at all.
+    const needed = (name) => name === 'metamagic' && ['quickened', 'distant', 'careful'].includes(action.metamagic.option);
+    action = Object.fromEntries(Object.entries(action).filter(([name]) => !extras.includes(name) || needed(name)));
     if (!whyNot(state, { ...option, action }).length) return { ...option, action };
   }
   return null;

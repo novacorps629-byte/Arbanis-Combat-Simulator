@@ -5,6 +5,7 @@
 import { placeArea } from '../core/area.js';
 import { distance, key, parseSquare, spaceSquares } from '../core/grid.js';
 import { coverFrom, lineClear, look } from '../core/sight.js';
+import { sparing, transmuted, twins } from './arcane.js';
 import { auraWorth } from './holy.js';
 import { formsOf } from './martial.js';
 import { bestWeapon, caution, dangerAt, feetLeft, feetTo, getsThrough, harm, looksImmune, modeOf, price, ruleWorth, seenAhead, suffers, typeFor, wanted, worth, worthOn } from './score.js';
@@ -19,7 +20,7 @@ const COVER = { none: 0, half: 2, 'three-quarters': 5 };
 const slotOf = ({ cost }) => (cost === 'bonus_action' ? 'bonus' : cost === 'free' ? 'free' : 'main');
 
 /** Whether something only does good, so that it is for one's own side. */
-const isHelp = (does) => Boolean(does.heal || does.temporary || does.removes || does.weaponBonus || does.hides || does.arms || does.veils || does.wards || does.revives || does.cures || does.boost || does.summons || does.restores || does.flies || does.hastens || does.reveals || does.strike || does.shell
+const isHelp = (does) => Boolean(does.heal || does.temporary || does.removes || does.weaponBonus || does.hides || does.arms || does.veils || does.wards || does.revives || does.cures || does.boost || does.summons || does.restores || does.flies || does.hastens || does.reveals || does.strike || does.shell || does.boosts
   || (does.roll === 'none' && does.modifiers?.length && !(does.damage.dice + does.damage.flat)));
 
 /**
@@ -37,8 +38,10 @@ export function extrasOf({ view, me }, options) {
     // What is for several at once has its targets in its parts, and is a use of its own.
     const single = option.target && !does.parts;
     const id = single ? name.slice(0, -target.length - 1) : name;
-    if (!extras.has(id)) extras.set(id, { id, kind, cost, label, aim: 'creature', does, action, ways: new Map() });
-    extras.get(id).ways.set(single ? target : me.id, option);
+    // Resilient Sphere does one thing for a friend and another to an enemy.
+    const use = `${id} ${does.roll}`;
+    if (!extras.has(use)) extras.set(use, { id, kind, cost, label, aim: 'creature', does, action, ways: new Map() });
+    extras.get(use).ways.set(single ? target : me.id, option);
   }
   return [...extras.values()];
 }
@@ -92,7 +95,6 @@ export function usesOf(scene, extras = []) {
       continue;
     }
     const helps = isHelp(does);
-    const cost = price(scene, does);
     const attacks = kind === 'attack' && entry.cost === 'attack' ? me.attacksLeft || me.attacksPerAction : 1;
     const targets = [];
     const consider = does.revives ? scene.fallen.filter((x) => entry.ways?.has(x.id))
@@ -106,21 +108,23 @@ export function usesOf(scene, extras = []) {
       // An attack can be made in more than one way: the best with Disadvantage, without either, and with Advantage.
       const forms = kind === 'attack' ? [-1, 0, 1].map((mode) => formsOf(scene, does, x, mode, attacks)) : null;
       // Which spells Dispel Magic could end is different for each creature.
-      const own = does.dispels ? entry.ways.get(x.id).does : does;
+      const other = x.friend ? null : transmuted(scene, does, x);
+      const own = does.dispels ? entry.ways.get(x.id).does : other?.does ?? does;
       const fits = forms?.[1].does ?? own;
       const how = (mode) => worthOn(scene, forms?.[mode + 1].does ?? own, x, { mode, attacks });
       const rule = ruleWorth(scene, entry, x);
       const usual = how(0);
       if (usual <= 0 && (does.dispels || !(rule > 0 && (does.heal ? x.left < x.max : usual === 0 && !x.down)))) continue;
       const by = fits.roll === 'attack' ? [how(-1), usual, how(1)] : [usual, usual, usual];
-      const chosen = chosenFor(scene, entry, x);
+      const chosen = other ? { ...chosenFor(scene, entry, x), ...other.change } : chosenFor(scene, entry, x);
+      const cost = price(scene, does) + (other?.cost ?? 0);
       targets.push({
         x, by: by.map((value) => value - cost + rule), change: chosen ?? forms?.[1].change, does: fits, attacks, ...(forms ? { forms } : {}), extra: rule - cost, ahead: seenAhead(scene, does),
         // For looking ahead (ahead.js), which rolls instead of taking the average.
         ...(x.friend ? {} : { dulls: getsThrough(scene, fits, x), immune: looksImmune(scene, fits, x) }),
       });
     }
-    if (targets.length) uses.push({ entry, slot: slotOf(entry), targets, reach: does.melee && does.reach ? does.reach : does.long || does.range || does.reach || 0 });
+    if (targets.length) uses.push({ entry, slot: slotOf(entry), targets, scene, reach: does.melee && does.reach ? does.reach : does.long || does.range || does.reach || 0 });
   }
   return uses.filter((one) => one.entry.kind !== 'attack' || !uses.some((two) => two !== one && beats(two, one)));
 }
@@ -239,10 +243,15 @@ function choicesFrom(scene, uses, space, closely) {
     const taken = found.filter(({ value }) => value > 0);
     // Each target could come first, with the best of the others when it takes several.
     for (const first of count > 1 ? taken.slice(0, 1) : taken) {
-      const together = [first, ...taken.filter((one) => one !== first)].slice(0, count);
+      const rest = taken.filter((one) => one !== first);
+      const together = [first, ...rest].slice(0, count);
+      // Twinned Spell: one more, when that is worth it.
+      const twin = rest[count - 1];
+      const twinned = twin && twins(scene, use.entry.does, twin.value - twin.target.extra);
+      if (twinned) together.push(twin);
       // The price is paid once, however many it is aimed at.
       const value = together.reduce((sum, one, i) => sum + one.value - (i ? one.target.extra : 0), 0);
-      all[use.slot].push({ use, target: { ...first.target, cover: first.behind }, targets: together.map(({ target }) => target.x.id), value });
+      all[use.slot].push({ use, target: { ...first.target, cover: first.behind }, targets: together.map(({ target }) => target.x.id), value, ...(twinned ? { change: { metamagic: { option: 'twinned' } } } : {}) });
     }
   }
   return all;
@@ -338,8 +347,11 @@ export function bestArea(scene, uses, space) {
       const hurt = own.filter((one) => isIn(one.space) || (one.x === me && does.onSelf));
       // A Fireball bead is kept for a group, when most of it would be wasted on the only one it reaches.
       const used = use.entry.kind === 'item' && caught.length === 1 && blow ? Math.min(1, caught[0].x.left / blow) : 1;
-      const value = used * caught.reduce((sum, { by, extra }, i) => sum + by[1] - (i ? extra : 0), 0) - hurt.reduce((sum, { cost }) => sum + cost, 0);
-      return { value, ids: [...caught, ...(does.roll !== 'none' ? hurt : [])].map(({ x }) => x.id) };
+      // Sculpt Spells and Careful Spell keep some of them safe.
+      const kept = hurt.length ? sparing(scene, does, hurt) : null;
+      const value = used * caught.reduce((sum, { by, extra }, i) => sum + by[1] - (i ? extra : 0), 0) - hurt.reduce((sum, { cost }) => sum + cost, 0) + (kept ? kept.saved - kept.price : 0);
+      const ids = [...caught, ...(does.roll !== 'none' ? hurt : [])].map(({ x }) => x.id).filter((id) => !kept?.ids.includes(id));
+      return { value, ids, ...(kept ? { change: kept.change } : {}) };
     };
     let spots;
     if (['sphere', 'cylinder', 'cube'].includes(area.shape)) {
@@ -367,7 +379,7 @@ export function bestArea(scene, uses, space) {
       const found = valueOf(({ x, y }) => squares.has(key(x, y)));
       if (found?.value > 0 && !(top?.value >= found.value)) top = { ...found, spot };
     }
-    if (top && !(best[use.slot]?.value >= top.value)) best[use.slot] = { use, target: use.targets[0], targets: [], area: top.spot, caught: top.ids, value: top.value };
+    if (top && !(best[use.slot]?.value >= top.value)) best[use.slot] = { use, target: use.targets[0], targets: [], area: top.spot, caught: top.ids, value: top.value, ...(top.change ? { change: top.change } : {}) };
   }
   return best;
 }

@@ -73,6 +73,28 @@ export const outline = ({ x, y }) => [
   { from: { x, y: y + 1 }, to: { x, y }, edge: true },
 ];
 
+/** What is left of a wall where a row of squares goes through it: no, one or two pieces. */
+function openedBy(wall, row) {
+  const low = { x: Math.min(...row.map(({ x }) => x)), y: Math.min(...row.map(({ y }) => y)) };
+  const high = { x: Math.max(...row.map(({ x }) => x)) + 1, y: Math.max(...row.map(({ y }) => y)) + 1 };
+  const { from, to } = wall;
+  let [start, end] = [0, 1];
+  for (const axis of ['x', 'y']) {
+    const step = to[axis] - from[axis];
+    if (!step) {
+      // Along the edge of the row, it is beside the way through.
+      if (from[axis] <= low[axis] || from[axis] >= high[axis]) return [wall];
+      continue;
+    }
+    const [a, b] = [(low[axis] - from[axis]) / step, (high[axis] - from[axis]) / step];
+    start = Math.max(start, Math.min(a, b));
+    end = Math.min(end, Math.max(a, b));
+  }
+  if (start >= end) return [wall];
+  const at = (part) => ({ x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part });
+  return [...(start > 0 ? [{ ...wall, to: at(start) }] : []), ...(end < 1 ? [{ ...wall, from: at(end) }] : [])];
+}
+
 const everySquare = (width, height) =>
   Array.from({ length: width * height }, (_, i) => key(i % width, Math.floor(i / width)));
 
@@ -87,9 +109,11 @@ const everySquare = (width, height) =>
  *   magical Darkness, from cloud() in area.js
  * @param {{ squares?: string[], at?: { x, y }, dim?: number }[]} [now.glows] Dim Light from spells:
  *   the squares it fills, or the point it shines from and how many feet
+ * @param {{ x, y }[][]} [now.openings] ways through walls that Passwall has made, each a straight row
+ *   of squares
  * @param {object} [now.settings] changes to the grid settings
  */
-export function createGrid(map, { doors = {}, clouds = [], lights = [], flooded = [], glows = [], settings = {} } = {}) {
+export function createGrid(map, { doors = {}, clouds = [], lights = [], flooded = [], glows = [], openings = [], settings = {} } = {}) {
   const [width, height] = map.size;
   const squares = map.squares ?? {};
   const inside = (name) => {
@@ -109,13 +133,19 @@ export function createGrid(map, { doors = {}, clouds = [], lights = [], flooded 
   }
 
   const corner = ([x, y]) => ({ x, y });
-  const walls = (map.walls ?? []).map((w) => ({
+  let walls = (map.walls ?? []).map((w) => ({
     from: corner(w.from), to: corner(w.to), blocks: w.blocks ?? ['move', 'sight'], tall: w.tall ?? false,
   }));
   (map.doors ?? []).forEach((door, i) => {
     if ((doors[i] ?? door.state ?? 'closed') === 'closed') {
       walls.push({ from: corner(door.from), to: corner(door.to), blocks: ['move', 'sight'] });
     }
+  });
+  for (const row of openings) walls = walls.flatMap((wall) => openedBy(wall, row));
+  const opened = new Set(openings.flat().map(({ x, y }) => key(x, y)));
+  const wallSquares = (squares.wall ?? []).filter((name) => {
+    const { x, y } = inside(name);
+    return !opened.has(key(x, y));
   });
   const blocks = (wall, what) => wall.blocks.includes(what);
 
@@ -134,7 +164,7 @@ export function createGrid(map, { doors = {}, clouds = [], lights = [], flooded 
 
   const solidWalls = [
     ...walls.filter((w) => blocks(w, 'move') && blocks(w, 'sight')),
-    ...(squares.wall ?? []).flatMap((name) => outline(inside(name))),
+    ...wallSquares.flatMap((name) => outline(inside(name))),
   ];
   // A tree is a plant too.
   const trees = listed(squares.trees);
@@ -145,7 +175,7 @@ export function createGrid(map, { doors = {}, clouds = [], lights = [], flooded 
     settings: gridSettings(settings),
     width,
     height,
-    wallSquares: listed(squares.wall),
+    wallSquares: listed(wallSquares),
     difficult: listed(squares.difficult),
     water: new Set([...listed(squares.water), ...flooded]),
     raised,

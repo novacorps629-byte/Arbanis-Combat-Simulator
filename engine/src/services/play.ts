@@ -1136,6 +1136,7 @@ export function applyAction(
       // Exhaustion level, if any, decreases by 1."
       if (sheet.rules.includes("tireless") && s.exhaustion > 0) s.exhaustion -= 1;
       if (action.recover_slots?.length) recoverSlots(action.recover_slots, s, sheet, notes);
+      if (action.recover_points) recoverPoints(s, sheet, notes);
       notes.push(message("rest.short"));
       break;
     }
@@ -1712,6 +1713,23 @@ function recoverSlots(
   }
   s.uses_spent[use.key] = use.spent + 1;
   notes.push(message("rest.arcane_recovery", { name: use.name, levels: levels.map(String) }));
+}
+
+/**
+ * Sorcerous Restoration (Sorcerer, SRD p. 66; our addition): "When you finish a Short Rest, you can
+ * regain expended Sorcery Points, but no more than a number equal to half your Sorcerer level (round
+ * down)", once until a Long Rest.
+ */
+function recoverPoints(s: CharacterState, sheet: PlaySheet, notes: Message[]): void {
+  const find = (id: string) => sheet.play.uses.find((u) => u.key.endsWith(`:${id}`));
+  const [use, pool] = [find("sorcerous-restoration"), find("sorcery-points")];
+  if (!use || !pool || use.spent >= use.max)
+    throw new PlayError([message("refusal.no_uses", { feature: "Sorcerous Restoration" })]);
+  const level = sheet.classes.find((c) => c.class_id === "sorcerer")?.level ?? 0;
+  const points = Math.min(pool.spent, Math.floor(level / 2));
+  s.uses_spent[pool.key] = pool.spent - points;
+  s.uses_spent[use.key] = use.spent + 1;
+  notes.push(message("rest.sorcerous_restoration", { points }));
 }
 
 /** Every active toggle ends (a rest lasts longer than Rage's 10 minutes). */

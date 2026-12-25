@@ -127,6 +127,7 @@ import {
   coverDegree,
   findPath,
   type Wall as GridWall,
+  type Ground,
   gridDistance,
   lineClear,
   type Occupant,
@@ -155,6 +156,20 @@ import {
 import type { AttackLine, FeatureActionLine } from "../rules/sheet";
 import { type SummonVars, summonLimit, summonMonster } from "../rules/summons";
 import { TemplateError } from "../rules/templates";
+import {
+  bodyOf,
+  depthOf,
+  groundBetween,
+  isBuried,
+  leapOf,
+  sharesSpace,
+  slowedByExhaustion,
+  sunDamage,
+  traitWith,
+  usesWeapon,
+  withChoices,
+  withTraits,
+} from "../rules/traits";
 import {
   type ByHandRoll,
   type CheckedCost,
@@ -478,9 +493,37 @@ const MERGED = "Merge with Shadows";
 
 /** Whether all of `c`'s space is in Dim Light or Darkness, by the caller's map (our addition). */
 export function inShadow(ctx: EncounterContext, c: EncounterCombatant): boolean {
-  if (!c.position || !ctx.grid?.light) return false;
-  return ctx.grid.light(c.position, spaceOf(ctx, c)) !== "bright";
+  const light = lightOn(ctx, c);
+  return light !== null && light !== "bright";
 }
+
+/** The light in a creature's space, by the caller's map, or `null`. It's dark under the ground. */
+function lightOn(ctx: EncounterContext, c: EncounterCombatant): "bright" | "dim" | "dark" | null {
+  if (!c.position || !ctx.grid?.light) return null;
+  return isBuried(c) ? "dark" : ctx.grid.light(c.position, spaceOf(ctx, c));
+}
+
+/** What the ground is like where a creature is, by the caller's map, or `null` (our addition). */
+function groundUnder(ctx: EncounterContext, c: EncounterCombatant): Ground | null {
+  if (!c.position || !ctx.grid?.ground) return null;
+  return ctx.grid.ground({ ...c.position, altitude: c.altitude }, spaceOf(ctx, c));
+}
+
+/** A monster's stat block, or `null` for a character. */
+const defOf = (ctx: EncounterContext, c: EncounterCombatant): MonsterDef | null =>
+  c.monster === null ? null : monsterDef(ctx, c);
+
+/** Whether two spaces are over the same ground and touch the same height (our addition). */
+const overlap = (
+  ctx: EncounterContext,
+  a: EncounterCombatant,
+  b: EncounterCombatant,
+  at: AirPoint | null = a.position && { ...a.position, altitude: a.altitude },
+): boolean =>
+  !!at &&
+  !!b.position &&
+  gridDistance(at, spaceOf(ctx, a), b.position, spaceOf(ctx, b)) === 0 &&
+  sameHeight(at.altitude ?? 0, spaceOf(ctx, a), b.altitude, spaceOf(ctx, b));
 
 /**
  * Shadowy Form (Boon of the Night Spirit, SRD p. 88; our addition): "While within Dim Light or
@@ -769,7 +812,13 @@ function withDodge(
   c: EncounterCombatant,
   plain: Combatant,
 ): Combatant {
-  let modified = withModifiers(encounter, c, withReaction(ctx, encounter, c, plain));
+  let modified = withTraits(
+    withModifiers(encounter, c, withReaction(ctx, encounter, c, plain)),
+    c,
+    defOf(ctx, c),
+    () => groundUnder(ctx, c),
+    () => lightOn(ctx, c),
+  );
   // Conjure Animals: Advantage on Strength saves "while you're within 5 feet of the pack".
   const { position } = c;
   if (position) {
@@ -1785,7 +1834,10 @@ function run(
   /** Apply play actions to a combatant; a concentrating one saves against damage. */
   const applyTo = (c: EncounterCombatant, actions: readonly PlayAction[]): void => {
     for (const given of actions) {
-      const a = given.type === "damage" ? withDefenses(c, softened(c, given)) : given;
+      const a =
+        given.type === "damage"
+          ? sharedWithGuardian(c, withDefenses(c, softened(c, given)))
+          : given;
       if (a.type === "add_condition" && keptOff(c, a.condition)) continue;
       // Heroism, Aura of Courage: "immune to the Frightened condition".
       if (a.type === "add_condition" && shrugsOff(e, c.id, a.condition)) {
@@ -1868,8 +1920,10 @@ function run(
           if (t?.rounds) c.toggle_rounds[a.key] = t.rounds;
         }
       }
-      if (a.type === "damage")
+      if (a.type === "damage") {
         noteTaken(c, before, { ...a, resistances: [...(a.resistances ?? []), ...shadowy] });
+        hurtBy(c, before, a);
+      }
       // Cloak of Displacement: "If you take damage, the property ceases to function until the start
       // of your next turn."
       if (dealt > 0 && before.rules.includes("displaced")) c.seen_through = true;
@@ -2843,6 +2897,205 @@ function run(
       stopConcentrating(source, effect.label);
     }
   };
+  /**
+   * Bound (Shield Guardian, SRD p. 323; our addition): "If the guardian is within 60 feet of the
+   * amulet's wearer, half of any damage the wearer takes (round up) is transferred to the guardian".
+   * What is left for the wearer has its defenses counted already.
+   */
+  const sharedWithGuardian = (
+    c: EncounterCombatant,
+    a: Extract<PlayAction, { type: "damage" }>,
+  ): Extract<PlayAction, { type: "damage" }> => {
+    if (settings.amulet === "nobody" || outOfFight(ctx, c)) return a;
+    const bound = (x: EncounterCombatant) => traitWith(defOf(ctx, x), "bound");
+    const guardian = e.combatants.find((x) => {
+      const trait = bound(x);
+      if (!trait || x.side !== c.side || outOfFight(ctx, x)) return false;
+      const wearer = e.combatants.find((y) => y.side === x.side && !y.summon && !bound(y));
+      return wearer?.id === c.id && (feetBetween(x, c) ?? 0) <= trait.bound;
+    });
+    if (!guardian) return a;
+    const { defenses } = encounterCombatant(e, c.id, ctx);
+    const instances = a.instances ?? [{ amount: a.amount ?? 0, type: a.damage_type ?? null }];
+    const total = instances.reduce((sum, d) => sum + adjustDamage(d, defenses).amount, 0);
+    const amount = Math.ceil(total / 2);
+    if (!amount) return a;
+    const trait = bound(guardian)?.name ?? "";
+    notes.push(message("trait.bound", { trait, name: guardian.name, amount, target: c.name }));
+    applyTo(guardian, [{ type: "damage", instances: [{ amount, type: null }] }]);
+    const { amount: _, damage_type: __, ...rest } = a;
+    return { ...rest, instances: [{ amount: total - amount, type: null }] };
+  };
+  /** What damage of a type leaves on a monster (Aversion to Fire, Freeze; our additions). */
+  const hurtBy = (
+    c: EncounterCombatant,
+    before: Combatant,
+    a: Extract<PlayAction, { type: "damage" }>,
+  ): void => {
+    const def = defOf(ctx, c);
+    if (!def || outOfFight(ctx, c)) return;
+    const instances = a.instances ?? [{ amount: a.amount ?? 0, type: a.damage_type ?? null }];
+    const took = (type: string) =>
+      instances.some((d) => d.type === type && adjustDamage(d, before.defenses).amount > 0);
+    // "until the end of its next turn"
+    const ends = {
+      ...{ at: "end" as const, of: c.id, count: 1 },
+      skip_current: current()?.id === c.id,
+    };
+    const averse = traitWith(def, "averse_to");
+    if (averse && took(averse.averse_to)) {
+      const modifier = ModifierSchema.parse({ rolls: ["attack", "check"], mode: "disadvantage" });
+      addModifiers(c, c.id, averse.name, [{ modifier, ends }], false);
+    }
+    const slowed = traitWith(def, "slowed_by");
+    if (slowed && took(slowed.slowed_by.type)) {
+      const modifier = ModifierSchema.parse({ speed: -slowed.slowed_by.feet });
+      addModifiers(c, c.id, slowed.name, [{ modifier, ends }], false);
+    }
+  };
+  /** Damage from a monster's trait, rolled. */
+  const traitDamage = (
+    t: EncounterCombatant,
+    trait: string,
+    { dice, type }: { dice: string; type: DamageType },
+  ): void => {
+    if (outOfFight(ctx, t)) return;
+    rng.note?.({ kind: "because", by: t.id, dice: [], why: trait });
+    const rolled = rollDamage([{ dice, bonus: 0, type }], { rng });
+    const instances = [{ amount: rolled.total, type }];
+    notes.push(message("trait.aura_damage", { trait, name: t.name, dealt: dealtMsg(instances) }));
+    applyTo(t, [{ type: "damage", instances }]);
+  };
+  /** Damage from a monster's trait that isn't rolled. */
+  const setDamage = (t: EncounterCombatant, trait: string, amount: number, type: DamageType) => {
+    if (!amount || outOfFight(ctx, t)) return;
+    rng.note?.({ kind: "because", by: t.id, dice: [], why: trait });
+    const instances = [{ amount, type }];
+    notes.push(message("trait.aura_damage", { trait, name: t.name, dealt: dealtMsg(instances) }));
+    applyTo(t, [{ type: "damage", instances }]);
+  };
+  /** Sunlight, Barbed Hide and Berserk, at the start of a monster's turn (our addition). */
+  const traitsAtTurnStart = (c: EncounterCombatant): void => {
+    const def = defOf(ctx, c);
+    if (!def || outOfFight(ctx, c)) return;
+    const sun = sunDamage(def, groundUnder(ctx, c));
+    setDamage(c, sun.name, sun.amount, "radiant");
+    const barbed = traitWith(def, "barbed");
+    if (barbed && !outOfFight(ctx, c)) {
+      const holding = e.combatants.filter((x) =>
+        e.effects.some(
+          (h) =>
+            h.condition === "grappled" &&
+            ((h.source === c.id && h.target === x.id) || (h.source === x.id && h.target === c.id)),
+        ),
+      );
+      for (const x of holding) traitDamage(x, barbed.name, barbed.barbed);
+    }
+    const wild = traitWith(def, "berserk");
+    if (!wild || outOfFight(ctx, c)) return;
+    const { hp, max_hp } = encounterCombatant(e, c.id, ctx);
+    if (hp > Math.floor(max_hp / 2)) {
+      if (c.berserk) notes.push(message("trait.calm", { name: c.name }));
+      delete c.berserk;
+    } else if (!c.berserk) {
+      const d6 = rng.int(1, 6);
+      rng.note?.({ kind: "recharge", by: c.id, dice: [d6], total: d6, why: wild.name });
+      if (d6 === 6) c.berserk = true;
+      const told = { name: c.name, roll: d6, trait: wild.name, goes: d6 === 6 };
+      notes.push(message("trait.berserk", told));
+    }
+  };
+  /** Running Water, and Force damage inside an object, at the end of its turn (our addition). */
+  const traitsAtTurnEnd = (c: EncounterCombatant): void => {
+    const def = defOf(ctx, c);
+    if (!def || outOfFight(ctx, c)) return;
+    const ground = groundUnder(ctx, c);
+    const water = traitWith(def, "running_water");
+    if (water && ground?.running) setDamage(c, water.name, water.running_water, "acid");
+    const ghost = traitWith(def, "incorporeal");
+    if (ghost && ground?.inside)
+      traitDamage(c, ghost.name, { dice: ghost.incorporeal.dice, type: "force" });
+  };
+  /** Fire Form: whoever's space `c` has just come into, the first time this turn (our addition). */
+  const entersSpaces = (c: EncounterCombatant, from: AirPoint): void => {
+    const trait = traitWith(defOf(ctx, c), "entering");
+    if (!trait) return;
+    for (const x of [...e.combatants]) {
+      if (x.id === c.id || x.defeated || !overlap(ctx, c, x) || overlap(ctx, c, x, from)) continue;
+      if (c.entered?.includes(x.id)) continue;
+      c.entered = [...(c.entered ?? []), x.id];
+      traitDamage(x, trait.name, trait.entering);
+    }
+  };
+  /** Stuck to `t` until it escapes (Adhesive; our addition). */
+  const sticks = (c: EncounterCombatant, t: EncounterCombatant): void => {
+    const trait = traitWith(defOf(ctx, t), "adhesive");
+    if (!trait || settings.mimic === "own_form" || outOfFight(ctx, t) || outOfFight(ctx, c)) return;
+    if (sizeOf(ctx, c) === "gargantuan") return;
+    if (e.effects.some((x) => x.target === c.id && x.label === trait.name)) return;
+    applyTo(c, [{ type: "add_condition", condition: "grappled" }]);
+    addEffects(c, ["grappled"], {
+      source: t.id,
+      label: trait.name,
+      concentration: false,
+      ends: null,
+      escape_dc: trait.adhesive,
+      escape_hard: true,
+      range: 5,
+    });
+    if (conditionsOf(ctx, c).has("grappled")) {
+      const told = { name: c.name, target: t.name, trait: trait.name, dc: trait.adhesive };
+      notes.push(message("trait.sticks", told));
+    }
+  };
+  /** What touching a monster with an attack that hit does (our addition). */
+  const afterTouching = (
+    c: EncounterCombatant,
+    t: EncounterCombatant,
+    line: AttackLine,
+    melee: boolean,
+    hurt: readonly string[],
+  ): void => {
+    const def = defOf(ctx, t);
+    if (!def) return;
+    const names = Object.values(ctx.catalog.weapons).map((w) => w.name);
+    const armed = usesWeapon(line, names);
+    const acid = traitWith(def, "corrodes");
+    if (acid) {
+      // Ammunition is lost as well, but nobody picks any up during a fight.
+      const thrown = line.properties.includes("thrown");
+      const magical =
+        line.magical ||
+        e.marks.some((m) => m.on === c.id && m.modifier?.weapon?.attack === line.name);
+      if (hurt.length && armed && !magical && (melee || thrown)) {
+        const penalty = (c.corroded?.weapons[line.name] ?? 0) + 1;
+        c.corroded = {
+          armor: c.corroded?.armor ?? 0,
+          weapons: { ...c.corroded?.weapons, [line.name]: penalty },
+        };
+        const told = { name: c.name, attack: line.name };
+        if (penalty >= 5) notes.push(message("trait.destroyed", told));
+        else notes.push(message("trait.corroded", { ...told, penalty }));
+      }
+      if (melee && acid.corrodes.damage) traitDamage(c, acid.name, acid.corrodes.damage);
+    }
+    if (melee && !armed) sticks(c, t);
+    const stake = traitWith(def, "stake");
+    if (
+      stake &&
+      settings.stake !== "never" &&
+      melee &&
+      armed &&
+      hurt.includes("piercing") &&
+      conditionsOf(ctx, t).has("incapacitated") &&
+      !t.defeated
+    ) {
+      t.hp = 0;
+      t.defeated = true;
+      const told = { name: t.name, attack: line.name, trait: stake.name };
+      notes.push(message("trait.staked", told));
+    }
+  };
   /** Register timed or Concentration effects for the conditions a target now has. */
   const addEffects = (
     target: EncounterCombatant,
@@ -2864,6 +3117,7 @@ function run(
       | "held"
       | "wakes"
       | "escape_by_others"
+      | "escape_hard"
       | "turn_damage"
       | "ends_when_free"
       | "range"
@@ -2937,7 +3191,7 @@ function run(
           addModifiers(t, t.id, label, [{ modifier, ends }], false);
         }
       }
-      if (m.modifier.aloft && t.altitude && !lastingSays(e, t.id, "aloft")) {
+      if (m.modifier.aloft && t.altitude > 0 && !lastingSays(e, t.id, "aloft")) {
         if (speedOf(ctx, t, e, "fly") > 0) continue;
         t.altitude = 0;
         notes.push(message("move.floats_down", { name: t.name }));
@@ -3352,6 +3606,7 @@ function run(
         x.id !== c.id &&
         x.position &&
         !outOfFight(ctx, x) &&
+        isBuried(x) === isBuried(c) &&
         inArea(squares, { position: x.position, size: spaceOf(ctx, x) }),
     );
   };
@@ -3447,6 +3702,7 @@ function run(
     const regen = def.traits.find((t) => t.regeneration);
     if (!regen?.regeneration) return;
     const hp = c.hp ?? def.hit_points;
+    if (hp === 0 && regen.regeneration.needs_life) return;
     if (c.regeneration_blocked) {
       c.regeneration_blocked = false;
       if (hp === 0) {
@@ -3476,6 +3732,7 @@ function run(
       if (!safe) unhide(c, message("why.attack_roll"));
     }
     auraDamage(c);
+    traitsAtTurnEnd(c);
     zoneTurn(c, "end_turn");
     blinksOut(c);
     // "At the end of each of its turns … repeats the save, ending the effect on itself on a success."
@@ -3698,6 +3955,12 @@ function run(
     starting = c.id;
     // Blink: "You return to the other plane at the start of your next turn".
     if (c.away && c.away.by === c.id) comeBack(c, false);
+    // Fire Form: "The first time it enters a creature's space on a turn". Reactive: "one Reaction
+    // on every turn of combat".
+    for (const x of e.combatants) {
+      delete x.entered;
+      if (x.used.reaction && traitWith(defOf(ctx, x), "reactive")) x.used.reaction = false;
+    }
     delete c.seen_through;
     itemToggles(c);
     regenerate(c);
@@ -3803,6 +4066,7 @@ function run(
     // free with it isn't seized again at the start of the same turn.
     const seized = e.effects.filter((x) => x.target === c.id && x.repeat_save?.starts);
     zoneTurn(c, "start_turn");
+    traitsAtTurnStart(c);
     repeatSaves(c, seized);
     lateStarts(c);
     turnStarts(c);
@@ -3895,7 +4159,7 @@ function run(
           fail(message("refusal.square_blocked", { x: to.x + dx, y: to.y + dy }));
       }
     }
-    const why = ctx.grid?.standBlocked(to, size);
+    const why = ctx.grid?.standBlocked(to, size, { ...bodyOf(defOf(ctx, c)), flows: false });
     if (why) fail(message("refusal.cant_move", { name: c.name, x: to.x, y: to.y, why }));
     const taken = spaceTaken(c, to);
     if (taken) fail(message("refusal.space", { taken: taken.name }));
@@ -4081,12 +4345,18 @@ function run(
   const fallFromAir = (): boolean => {
     let fell = false;
     for (const c of e.combatants) {
-      if (!c.altitude) continue;
+      // On the ground, or under it.
+      if (c.altitude <= 0) continue;
       const gone = outOfFight(ctx, c);
       const has = conditionsOf(ctx, c);
       const stopped =
         has.has("incapacitated") || has.has("prone") || speedOf(ctx, c, e, "fly") === 0;
-      const hovers = c.monster !== null && monsterDef(ctx, c).hover;
+      const clings =
+        !has.has("incapacitated") &&
+        !has.has("prone") &&
+        !!traitWith(defOf(ctx, c), "clings") &&
+        groundUnder(ctx, c)?.wall === true;
+      const hovers = (c.monster !== null && monsterDef(ctx, c).hover) || clings;
       if (!gone && (!stopped || hovers)) continue;
       // Levitate and Telekinesis hold it up.
       const up = e.effects.some((x) => x.target === c.id && x.suspended);
@@ -4528,6 +4798,14 @@ function run(
   const checkZonePoint = (c: EncounterCombatant, spell: SpellDef, point?: GridPoint) => {
     // Before a fight its caster had the time to walk there (Glyph of Warding).
     const reach = e.round === 0 && spell.mechanics?.before_fight ? null : spellRangeFeet(spell);
+    const shape = spell.mechanics?.area?.shape;
+    if (!point && c.position && (shape === "sphere" || shape === "cylinder" || shape === "cube")) {
+      fail(
+        shape === "cube"
+          ? message("rule.cube_needs_point_top")
+          : message("rule.needs_point", { shape }),
+      );
+    }
     if (point && reach !== null) offMap(c);
     if (!point || !c.position || reach === null) return;
     const at = { x: Math.floor(point.x), y: Math.floor(point.y) };
@@ -5137,11 +5415,23 @@ function run(
           }
         }
       }
+      // Rakshasa: "Vulnerabilities Piercing damage from weapons wielded by creatures under the
+      // effect of a Bless spell" (our addition).
+      const opened = traitWith(defOf(ctx, t), "opened_by")?.opened_by;
+      const blessed = e.marks.some((m) => m.on === c.id && m.label === opened?.spell);
+      const weapons = Object.values(ctx.catalog.weapons).map((w) => w.name);
+      if (opened && blessed && line && usesWeapon(line, weapons)) t.exposed = [opened.type];
+      const { defenses } = encounterCombatant(e, t.id, ctx);
+      const hurt = instances.flatMap((d) =>
+        adjustDamage(d, defenses).amount > 0 ? [d.type ?? ""] : [],
+      );
       // Shield of Missile Attraction (our addition).
       const shot = line?.kind === "ranged" && withWeapon(line);
       const halved = shot && target.rules.includes("missile_resistance");
       const resistances = halved ? { resistances: ["all"] } : {};
       applyTo(t, [{ type: "damage", instances, critical: hit.critical_hit, ...resistances }]);
+      delete t.exposed;
+      if (line) afterTouching(c, t, line, melee, hurt);
       if (melee) strikesBack(t, c);
       if (line?.on_hit) itemHits(c, t, line, hit, target.hp, thrown);
       // Superior Hunter's Prey: "when you deal damage to a creature marked by your Hunter's Mark".
@@ -7054,7 +7344,10 @@ function run(
         ...(zone?.gas ? { gas: true } : {}),
         ...(zone?.wind ? { wind: true, since: { round: e.round, turn: e.turn } } : {}),
         ...(m.pushes && zone ? { pushes: m.pushes } : {}),
-        ...(zone && options.toward && c.position
+        ...(zone &&
+        options.toward &&
+        c.position &&
+        (m.area?.shape === "line" || m.area?.shape === "cone")
           ? {
               toward: { x: options.toward.x - c.position.x, y: options.toward.y - c.position.y },
             }
@@ -8948,7 +9241,11 @@ function run(
       const by = e.combatants.find((x) => x.id === hold.source);
       const held = e.combatants.find((x) => x.id === hold.target);
       const apart = by && held ? feetApart(ctx, by, held) : null;
-      if (by && apart !== null && apart > grappleRange(hold, by)) {
+      if (
+        by &&
+        apart !== null &&
+        (apart > grappleRange(hold, by) || (held && groundBetween(held, by, apart)))
+      ) {
         endEffect(hold, message("why.out_of_reach"));
       }
     }
@@ -9406,6 +9703,8 @@ function run(
         monster: def.id,
         side: action.side,
         hp,
+        // "The stalker has the Invisible condition" (our addition).
+        conditions: def.traits.flatMap((t) => t.always_has ?? []),
         in_lair: action.in_lair ?? false,
         ...(action.items?.length ? { items: action.items } : {}),
         auto_legendary_resistance: action.auto_legendary_resistance ?? true,
@@ -9668,11 +9967,12 @@ function run(
       );
       const inReach = (x: EncounterCombatant, reach: number | null) => {
         const d = feetBetween(c, x);
-        return reach !== null && d !== null && d <= reach;
+        return reach !== null && d !== null && d <= reach && !groundBetween(c, x, d);
       };
       const wasIn = new Map([...reachOf].map(([x, reach]) => [x, inReach(x, reach)]));
       const leftReach: EncounterCombatant[] = [];
       const crawls = conditionsOf(ctx, c).has("prone");
+      let wet = 0;
       let zonesBefore = zoneOccupants();
       const leapt = path.some((square) => square.bound);
       const zoneSteps = new Map<string, number>();
@@ -9693,6 +9993,8 @@ function run(
         if (last && !dragged.length) occupy(c, square);
         else putAt(c, square);
         c.leap = planned?.leaps[i];
+        entersSpaces(c, at);
+        if (!c.altitude && groundUnder(ctx, c)?.water) wet += 1;
         touchImages(c);
         for (const x of dragged) {
           if (!follow(x, c, at)) continue;
@@ -9736,6 +10038,13 @@ function run(
       if (leapt) c.bounded = true;
       zoneMoveDamage(c, zoneSteps);
       for (const [x, steps] of dragSteps) zoneMoveDamage(x, steps);
+      // Water Susceptibility: "for every 5 feet the elemental moves in water".
+      const susceptible = traitWith(defOf(ctx, c), "harmed_by_water");
+      if (susceptible && wet) {
+        const { dice, type } = susceptible.harmed_by_water;
+        const { count, sides } = parseDiceExpression(dice);
+        traitDamage(c, susceptible.name, { dice: `${count * wet}d${sides}`, type });
+      }
       for (const x of dragged) notes.push(message("move.drags", { name: c.name, target: x.name }));
       if (!action.onward && !c.leap?.up) touchDown(c);
       // Enemies whose reach it left can make an Opportunity Attack (not after Disengage).
@@ -10118,6 +10427,7 @@ function run(
         }),
       );
       spendLegendaryResistance(t, save);
+      sticks(c, t); // it touched it, whether or not that worked
       if (save.success) break;
       if (action.option === "grapple") {
         applyTo(t, [{ type: "add_condition", condition: "grappled" }]);
@@ -10203,10 +10513,18 @@ function run(
         hold.escape_skill ??
         action.skill ??
         (bonus("acrobatics") > bonus("athletics") ? "acrobatics" : "athletics");
+      const stuck = hold.escape_hard
+        ? [
+            modeReason(
+              "disadvantage",
+              message("reason.trait", { name: held.name, trait: hold.label }),
+            ),
+          ]
+        : [];
       const check = rollAbilityCheck(me, { skill }, hold.escape_dc, {
         rng,
         decide,
-        modes: helpOnCheck(c, skill),
+        modes: [...helpOnCheck(c, skill), ...stuck],
       });
       result = check;
       useInspiration(c, check.inspiration);
@@ -12536,8 +12854,12 @@ function ownMonsterDef(ctx: EncounterContext, c: EncounterCombatant): MonsterDef
   const s = c.summon;
   const def = s?.template
     ? summonedDef(ctx, s.template, s.vars, s.choices)
-    : (lookup(ctx.catalog.monsters, c.monster) ??
-      fail(message("refusal.unknown_monster", { monster: c.monster ?? "" })));
+    : withChoices(
+        lookup(ctx.catalog.monsters, c.monster) ??
+          fail(message("refusal.unknown_monster", { monster: c.monster ?? "" })),
+        ctx.settings?.origin,
+        ctx.settings?.insects,
+      );
   const more = extraHitPoints(def, c, ctx.catalog);
   return more || s?.creature_type
     ? {
@@ -12634,7 +12956,7 @@ function rulesOf(ctx: EncounterContext, c: EncounterCombatant): readonly string[
 }
 
 /** One of a creature's speeds. */
-export type SpeedKind = "walk" | "climb" | "fly" | "swim";
+export type SpeedKind = "walk" | "climb" | "fly" | "swim" | "burrow";
 
 /**
  * A Speed now, walking unless told otherwise (0 while a condition sets it to 0: Grappled,
@@ -12653,7 +12975,8 @@ export function speedOf(
   if (c.monster === null) {
     const ref = characterRef(ctx, c);
     const sheet = computePlaySheet(ref.build, ref.state, ctx.catalog);
-    own = (which) => (which === "walk" ? sheet.speed.total : sheet.special_speeds[which]);
+    own = (which) =>
+      which === "walk" ? sheet.speed.total : which === "burrow" ? 0 : sheet.special_speeds[which];
   } else {
     const stopped = [...conditionsOf(ctx, c)].some(
       (id) => lookup(ctx.catalog.conditions, id)?.speed_zero,
@@ -12661,7 +12984,9 @@ export function speedOf(
     const lent = (which: SpeedKind) => (which === "walk" ? c.summon?.speed : undefined);
     const plain = (which: SpeedKind) =>
       stopped ? 0 : (lent(which) ?? monsterDef(ctx, c).speed[which] ?? 0);
-    own = c.items?.length ? (which) => speedWithItems(c, ctx.catalog, which, plain) : plain;
+    own = c.items?.length
+      ? (which) => (which === "burrow" ? plain(which) : speedWithItems(c, ctx.catalog, which, plain))
+      : plain;
   }
   // Our additions, for magic items: doubled by Boots of Speed, and never slowed by magic with a Ring
   // of Free Action.
@@ -12698,7 +13023,8 @@ export function speedOf(
   // Halved (Stunning Strike's successful save), however many times.
   // Hamstring Blow: −15 feet (only the most recent counts).
   const hamstrung = e.marks.some((m) => m.kind === "hamstrung" && m.on === c.id);
-  const slower = hamstrung ? Math.max(0, after - 15) : after;
+  // A monster's Exhaustion (a character's Speed counts it already; our addition).
+  const slower = Math.max(0, after - (hamstrung ? 15 : 0) - slowedByExhaustion(c));
   // Steady Aim: "your Speed is 0 until the end of the current turn" (SRD p. 63; our addition).
   if (c.steady) return 0;
   const halved =
@@ -12894,7 +13220,7 @@ function monsterEffect(
             ...(petrified ? ["all"] : []),
             ...(a.resistances ?? []),
           ],
-          vulnerabilities: def.vulnerabilities,
+          vulnerabilities: [...def.vulnerabilities, ...((c.exposed ?? []) as DamageType[])],
           immunities: [...def.immunities, ...(a.immunities ?? [])],
         },
         { critical: a.critical },
@@ -12915,7 +13241,7 @@ function monsterEffect(
         c.regeneration_blocked = true;
       }
       if (survives) return notes;
-      if (result.hp === 0 && regen) {
+      if (result.hp === 0 && regen && !regen.needs_life) {
         // Regeneration: "dies only if it starts its turn with 0 Hit Points and doesn't regenerate".
         if (!c.conditions.includes("unconscious")) c.conditions.push("unconscious");
         notes.push(message("monster.down_regenerating", { name: c.name }));
@@ -12969,6 +13295,17 @@ function monsterEffect(
         fail(message("refusal.isnt_2", { name: c.name, condition: a.condition }));
       c.conditions = c.conditions.filter((x) => x !== a.condition);
       return [];
+    }
+    case "set_exhaustion": {
+      // SRD "Exhaustion" (p. 181): "You die if your Exhaustion level is 6" (our addition).
+      if (def.condition_immunities.includes("exhaustion")) {
+        return [message("monster.immune", { name: c.name, condition: "Exhaustion" })];
+      }
+      c.exhaustion = Math.min(6, a.level);
+      if (c.exhaustion < 6) return [];
+      c.hp = 0;
+      c.defeated = true;
+      return [message("monster.dies", { name: c.name })];
     }
     case "set_concentration": {
       const previous = c.concentration;
@@ -13171,6 +13508,7 @@ export function seesSpace(
   c: EncounterCombatant,
   t: EncounterCombatant,
 ): boolean {
+  if (groundBetween(c, t, feetApart(ctx, c, t) ?? 0)) return false;
   if (!ctx.grid || !c.position || !t.position) return true;
   const walls = sightWallsOf(e, c);
   return ctx.grid.look(gridSpace(ctx, c), sensesOf(e, ctx, c), gridSpace(ctx, t), walls).sees;
@@ -13188,6 +13526,7 @@ export function canSee(
   t: EncounterCombatant,
 ): boolean {
   if (c.id === t.id) return true;
+  if (groundBetween(c, t, feetApart(ctx, c, t) ?? 0)) return false;
   const blinded = conditionsOf(ctx, c).has("blinded");
   // Faerie Fire: "can't benefit from the Invisible condition".
   const invisible =
@@ -13429,6 +13768,9 @@ function occupantFor(
   if (size === "tiny" || alliesOf(e, x.id, mover)) return "pass";
   // Gaseous Form: "The target can enter and occupy the space of another creature."
   if (lastingSays(e, mover.id, "vapor")) return "pass";
+  // Incorporeal Movement, Air Form, Swarm (our addition).
+  const own = defOf(ctx, mover);
+  if (traitWith(own, "incorporeal") || sharesSpace(own, defOf(ctx, x), false)) return "difficult";
   const gap = Math.abs(
     SIZES.indexOf(size ?? "medium") - SIZES.indexOf(sizeOf(ctx, mover) ?? "medium"),
   );
@@ -13438,14 +13780,13 @@ function occupantFor(
 
 export { gridDistance };
 
-/** Another creature whose space overlaps `c`'s if it stood at `to`. */
+/** Another creature whose space overlaps `c`'s if it stood at `to`, and that it can't share. */
 export function spaceTakenBy(
   e: Encounter,
   ctx: EncounterContext,
   c: EncounterCombatant,
   to: AirPoint,
 ): EncounterCombatant | undefined {
-  const size = spaceOf(ctx, c);
   if (lastingSays(e, c.id, "vapor")) return undefined;
   return e.combatants.find(
     (x) =>
@@ -13455,9 +13796,8 @@ export function spaceTakenBy(
       x.rides !== c.id &&
       !x.defeated &&
       !outOfFight(ctx, x) &&
-      x.position &&
-      gridDistance(to, size, x.position, spaceOf(ctx, x)) === 0 &&
-      sameHeight(to.altitude ?? 0, size, x.altitude, spaceOf(ctx, x)),
+      overlap(ctx, c, x, to) &&
+      !sharesSpace(defOf(ctx, c), defOf(ctx, x), alliesOf(e, x.id, c)),
   );
 }
 
@@ -13477,7 +13817,9 @@ export function terrainOf(
 ): Terrain {
   const difficult = new Set(e.map.difficult.map(squareKey));
   const costs = new Map<string, number>();
+  const webs = !!traitWith(defOf(ctx, c), "web_walker");
   for (const z of e.zones) {
+    if (webs && z.spell === "web") continue; // Web Walker
     // A wall's own squares, not the side its zone reaches (Wall of Fire).
     const own = z.wall_squares.length
       ? new Set(z.wall_squares.map(squareKey))
@@ -13491,6 +13833,14 @@ export function terrainOf(
   for (const sq of clear) {
     difficult.delete(sq);
     costs.delete(sq);
+  }
+  // Aberrant Ground: Difficult Terrain around it, for itself too.
+  for (const x of e.combatants) {
+    const feet = traitWith(defOf(ctx, x), "rough_ground")?.rough_ground;
+    if (!feet || !x.position || outOfFight(ctx, x)) continue;
+    const space = { position: x.position, size: spaceOf(ctx, x) };
+    const around = areaSquares({ shape: "emanation", size: feet, width: 5 }, space, {});
+    for (const sq of around) difficult.add(sq);
   }
   const creatures = new Map<string, Occupant>();
   for (const x of e.combatants) {
@@ -13540,7 +13890,9 @@ export function terrainOf(
 
 /** Whether any of its speeds lets it move at all. */
 export const canMove = (ctx: EncounterContext, c: EncounterCombatant, e: Encounter): boolean =>
-  (["walk", "climb", "fly", "swim"] as const).some((kind) => speedOf(ctx, c, e, kind) > 0);
+  (["walk", "climb", "fly", "swim", "burrow"] as const).some(
+    (kind) => speedOf(ctx, c, e, kind) > 0,
+  );
 
 type Leap = NonNullable<EncounterCombatant["leap"]>;
 const GROUNDED: Leap = { run: 0, on_foot: 0, feet: 0, from: null, up: false };
@@ -13560,7 +13912,11 @@ export function jumpLimit(
     const ref = characterRef(ctx, c);
     const { scores, rules } = computePlaySheet(ref.build, ref.state, ctx.catalog);
     score = rules.includes("dexterity_jump") ? scores.dex : scores.str;
-  } else score = monsterDef(ctx, c).abilities.str;
+  } else {
+    const own = leapOf(monsterDef(ctx, c), { run, up });
+    if (own.feet !== null) return own.feet * (c.long_jumps ? 2 : 1);
+    ({ score } = own);
+  }
   const whole = up ? Math.max(0, 3 + Math.floor((score - 10) / 2)) : score;
   // Step of the Wind: "your jump distance is doubled for the turn" (SRD p. 50; our addition).
   return Math.floor((run >= 10 ? whole : whole / 2) * (c.long_jumps ? 2 : 1));
@@ -13628,6 +13984,7 @@ function leapAfter(
 
 /** The creatures it takes along whose weight costs it: "1 extra foot" for each foot (p. 182). */
 function dragCost(ctx: EncounterContext, c: EncounterCombatant, dragged: EncounterCombatant[]) {
+  if (traitWith(defOf(ctx, c), "light_drag")) return 0; // Abduct
   const rank = (x: EncounterCombatant) => SIZES.indexOf(sizeOf(ctx, x) ?? "medium");
   // "unless you are Tiny or two or more sizes smaller than it"
   return dragged.filter((x) => sizeOf(ctx, x) !== "tiny" && rank(c) - rank(x) < 2).length;
@@ -13670,15 +14027,29 @@ export function moverOf(
     climb: prone ? 0 : budget("climb"),
     fly: prone ? 0 : budget("fly"),
     swim: prone ? 0 : budget("swim"),
+    burrow: prone ? 0 : budget("burrow"),
   };
   const dragged = e.combatants.filter((x) => drags.includes(x.id));
   const weight = drags.length ? dragCost(ctx, c, dragged) : 0;
   // Flyby only helps while flying, so it flies when that costs the same.
   const flyby =
     statBlockOf(ctx, c)?.traits.some((x) => x.no_opportunity_attacks === "flying") ?? false;
+  const def = defOf(ctx, c);
+  const body = bodyOf(def);
+  // Nothing gets through a Wall of Force, which isn't an object.
+  const force = body.ghostly
+    ? e.zones.flatMap((z) => (z.spell === "wall-of-force" ? z.segments : []))
+    : [];
+  const clings = !!traitWith(def, "clings");
+  const onIce = traitWith(def, "ice_walk") ? { on_ice: true } : {};
   const levels = new Map<number, Terrain>();
   const terrain = (altitude: number): Terrain => {
-    const known = levels.get(altitude) ?? terrainOf(e, ctx, c, altitude);
+    const known =
+      levels.get(altitude) ??
+      (() => {
+        const made = terrainOf(e, ctx, c, altitude);
+        return { ...made, body: { rock: body.rock ?? false }, way: { ...made.way, ...onIce } };
+      })();
     levels.set(altitude, known);
     return known;
   };
@@ -13743,6 +14114,8 @@ export function moverOf(
       const next = { ...at, x: at.x + ([1, -1, 0, 0][i] ?? 0), y: at.y + ([0, 0, 1, -1][i] ?? 0) };
       return !!stepBlocked({ ...terrain(at.altitude ?? 0), creatures: new Map() }, at, next, size);
     });
+  /** Beside a wall it can cling to, or on the ground. */
+  const holdsWall = (at: AirPoint) => !at.altitude || ctx.grid?.ground?.(at, size).wall === true;
   const apart = (at: AirPoint, x: EncounterCombatant) =>
     feetApart(ctx, { ...c, position: { x: at.x, y: at.y }, altitude: at.altitude ?? 0 }, x) ?? 0;
   return {
@@ -13750,8 +14123,17 @@ export function moverOf(
     spent: c.moved,
     budgets,
     step(from, to, spent) {
-      const ground = terrain(to.altitude ?? 0);
-      const why = stepBlocked(ground, from, to, size);
+      let ground = terrain(to.altitude ?? 0);
+      let why = stepBlocked(ground, from, to, size);
+      // Incorporeal Movement goes through whatever that was, as Difficult Terrain, and Amorphous
+      // through the gap beside it.
+      if (why && body.ghostly) {
+        const open = { ...ground, body: { ghostly: true }, walls: force };
+        why = stepBlocked(open, from, to, size);
+        ground = { ...open, through: true };
+      } else if (why && body.flows) {
+        why = stepBlocked({ ...ground, body: { flows: true } }, from, to, size);
+      }
       if (why) return { why };
       const circle = circles.find(
         (x) => x.squares.has(squareKey(to)) !== x.squares.has(squareKey(from)),
@@ -13768,6 +14150,15 @@ export function moverOf(
         };
       }
       const rise = Math.abs((to.altitude ?? 0) - (from.altitude ?? 0));
+      if (isBuried(from) || isBuried(to)) {
+        if (!budgets.burrow) return { why: `${c.name} can't burrow` };
+        if (dragged.length) return { why: `${c.name} can't take anyone along under the ground` };
+        if ([from, to].some((at) => at.altitude && at.altitude !== depthOf(size)))
+          return { why: `${c.name} burrows ${-depthOf(size)} feet deep` };
+        const burrows = traitWith(def, "burrows_rock")?.burrows_rock ?? "full";
+        const cost = stepCost({ ...ground, way: { burrows } }, from, to, size);
+        return { cost, kind: "burrow", over: spent + cost > budgets.burrow };
+      }
       // Levitate: only "by pushing or pulling against a fixed object or surface within reach …
       // which allows it to move as if it were climbing".
       if (aloft) {
@@ -13792,19 +14183,26 @@ export function moverOf(
         const cost = stepCost(ground, from, to, size);
         ways.push({ cost, kind: "walk" });
         if (budgets.climb) {
-          const climbed = stepCost({ ...ground, way: { climbs: true } }, from, to, size);
+          const climbed = stepCost({ ...ground, way: { climbs: true, ...onIce } }, from, to, size);
           if (climbed < cost) ways.push({ cost: climbed, kind: "climb" });
         }
         if (budgets.swim) {
-          const swum = stepCost({ ...ground, way: { swims: true } }, from, to, size);
+          const swum = stepCost({ ...ground, way: { swims: true, ...onIce } }, from, to, size);
           if (swum < cost) ways.push({ cost: swum, kind: "swim" });
         }
       }
       if (budgets.fly) {
         ways.push({
-          cost: stepCost({ ...ground, way: { flies: true } }, from, to, size),
+          cost: stepCost({ ...ground, way: { flies: true, ...onIce } }, from, to, size),
           kind: "fly",
         });
+      }
+      // Spider Climb: up, down and along a wall.
+      if (clings && !prone && !ways.length && holdsWall(from) && holdsWall(to)) {
+        // "each foot of movement costs 1 extra foot" to climb without a Climb Speed (p. 178).
+        const climbs = budgets.climb > 0;
+        const cost = Math.max(5, rise) * (climbs ? 1 : 2);
+        ways.push({ cost, kind: climbs ? "climb" : "walk" });
       }
       if (!ways.length) return { why: `${c.name} can't fly` };
       const wind = against(from, to);
@@ -14183,7 +14581,12 @@ export function mapCover(
   if (shut && !exclude.includes(t.id)) return { degree: "total", by: shut };
   const others = e.combatants.filter(
     (x) =>
-      x.id !== t.id && !exclude.includes(x.id) && x.position && !x.defeated && !outOfFight(ctx, x),
+      x.id !== t.id &&
+      !exclude.includes(x.id) &&
+      x.position &&
+      !x.defeated &&
+      !outOfFight(ctx, x) &&
+      !isBuried(x),
   );
   // Spell walls that give cover to lines through their squares (Blade Barrier).
   const screens = e.zones.flatMap((z) =>
@@ -14192,6 +14595,18 @@ export function mapCover(
       : [],
   );
   const target = { position: t.position, size: spaceOf(ctx, t) };
+  // The ground is in the way of whoever has burrowed (our addition).
+  const {
+    position: seat,
+    size: wide = 1,
+    altitude,
+  } = (from && "position" in from ? from : { position: from ?? origins[0] }) as {
+    position: GridPoint;
+    size?: number;
+    altitude?: number;
+  };
+  const away = gridDistance(seat, wide, t.position, spaceOf(ctx, t));
+  if (groundBetween({ altitude }, t, away)) return { degree: "total", by: null };
   const creatures = others.map((x) => gridSpace(ctx, x));
   const r =
     ctx.grid && from

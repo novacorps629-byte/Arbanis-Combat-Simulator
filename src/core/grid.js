@@ -20,6 +20,7 @@ const CHOICES = {
   'barriers.flyOver': ['10-feet', 'never'], // D34: how high up a creature passes over furniture
   'push.uphill': ['blocked', 'moved'], // D33: a push stops where the ground rises, or goes up it
   'pull.uphill': ['moved', 'blocked'], // D67: a pull, such as Thorn Whip's, does bring someone up
+  'burrow.under': ['walls', 'nothing'], // what a burrower passes under: thin walls and doors, or nothing
   'jump.path': ['straight', 'any'], // Q51: a Long Jump gets further away with every square, or can turn in the air
 };
 
@@ -178,6 +179,12 @@ export function createGrid(map, { doors = {}, clouds = [], lights = [], flooded 
     wallSquares: listed(wallSquares),
     difficult: listed(squares.difficult),
     water: new Set([...listed(squares.water), ...flooded]),
+    running: listed(squares.running),
+    ice: listed(squares.ice),
+    /** Lit by the sun: everywhere, or these squares. */
+    sunlit: map.sunlight ? 'everywhere' : listed(squares.sunlight),
+    /** Solid rock under the ground: everywhere, or these squares. */
+    rock: map.floor === 'rock' ? 'everywhere' : listed(squares.rock),
     raised,
     cover: byKey(Object.entries(squares.cover ?? {})),
     trees,
@@ -308,12 +315,33 @@ function wallsBetween(grid, one, two) {
   return grid.moveWalls.filter((w) => segmentsMeet(a, b, w.from, w.to));
 }
 
-/** Why a creature can't be at a square, or null when it can. */
-export function standBlocked(grid, position, size = 1, altitude = position.altitude ?? 0) {
-  for (const square of spaceSquares({ position, size })) {
-    if (square.x < 0 || square.y < 0 || square.x >= grid.width || square.y >= grid.height) {
-      return 'that is off the map';
-    }
+const offMap = (grid, { x, y }) => x < 0 || y < 0 || x >= grid.width || y >= grid.height;
+
+const isIn = (group, { x, y }) => group === 'everywhere' || group.has(key(x, y));
+
+/** Why a burrower can't be under a square: SRD p. 178, "sand, earth, mud, or ice". */
+function underBlocked(grid, square, body) {
+  const name = squareName(square);
+  if (grid.water.has(key(square.x, square.y))) return `${name} is water`;
+  if (grid.wallSquares.has(key(square.x, square.y)) && !(body.rock && isIn(grid.rock, square))) return `${name} is a wall`;
+  if (!body.rock && isIn(grid.rock, square)) return `${name} is solid rock`;
+  return null;
+}
+
+/**
+ * Why a creature can't be at a square, or null when it can.
+ * @param {object} [body] how its body gets past things
+ * @param {boolean} [body.ghostly] through walls and objects (Incorporeal Movement)
+ * @param {boolean} [body.flows] through a gap of an inch, while it's on its way (Amorphous)
+ * @param {boolean} [body.rock] it burrows through solid rock
+ */
+export function standBlocked(grid, position, size = 1, altitude = position.altitude ?? 0, body = {}) {
+  const space = spaceSquares({ position, size });
+  if (space.some((square) => offMap(grid, square))) return 'that is off the map';
+  if (body.ghostly && altitude >= 0) return null;
+  if (altitude < 0) return space.map((square) => underBlocked(grid, square, body)).find(Boolean) ?? null;
+  if (body.flows) return isJoined(grid, space) ? null : 'there is no gap to go through';
+  for (const square of space) {
     if (grid.wallSquares.has(key(square.x, square.y))) return `${squareName(square)} is a wall`;
   }
   // A bigger creature can't stand astride a thin wall: none may come between two of its squares.
@@ -326,16 +354,54 @@ export function standBlocked(grid, position, size = 1, altitude = position.altit
   return null;
 }
 
+/** Whether the part of a space that isn't in a wall is one piece, with nothing solid through it. */
+function isJoined(grid, space) {
+  const free = space.filter(({ x, y }) => !grid.wallSquares.has(key(x, y)));
+  const found = free.slice(0, 1);
+  for (const at of found) {
+    for (const next of free) {
+      if (found.includes(next) || Math.abs(next.x - at.x) + Math.abs(next.y - at.y) !== 1) continue;
+      if (!wallsBetween(grid, at, next).length) found.push(next);
+    }
+  }
+  return free.length > 0 && found.length === free.length;
+}
+
+/** Why something that has burrowed can't go on under the ground, or up or down. */
+function underStepBlocked(grid, from, to, size, body) {
+  const [dx, dy] = [to.x - from.x, to.y - from.y];
+  if ((from.altitude ?? 0) !== (to.altitude ?? 0)) {
+    if (dx || dy) return 'it goes straight down, and straight up';
+    const landing = spaceSquares({ position: to, size }).find(({ x, y }) => grid.furniture.has(key(x, y)));
+    if (landing && !(to.altitude < 0)) return `something stands on ${squareName(landing)}`;
+    // The rock under it, on the way up as well as down.
+    return standBlocked(grid, from, size, Math.min(from.altitude ?? 0, to.altitude ?? 0), body);
+  }
+  for (const { x, y } of spaceSquares({ position: from, size })) {
+    const next = { x: x + dx, y: y + dy };
+    if (dx && dy && [{ x: next.x, y }, { x, y: next.y }].some((side) => grid.wallSquares.has(key(side.x, side.y)) && underBlocked(grid, side, body))) {
+      return `the way from ${squareName({ x, y })} to ${squareName(next)} cuts a wall's corner`;
+    }
+    if (grid.settings['burrow.under'] === 'nothing' && wallsBetween(grid, { x, y }, next).length) {
+      return `a wall is between ${squareName({ x, y })} and ${squareName(next)}`;
+    }
+  }
+  return null;
+}
+
 /**
  * Why a creature can't step from one square to the next, or null when it can. Other creatures
  * are left to the engine.
  */
-export function stepBlocked(grid, from, to, size = 1) {
+export function stepBlocked(grid, from, to, size = 1, body = {}) {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
-  const blocked = standBlocked(grid, to, size);
+  const blocked = standBlocked(grid, to, size, to.altitude ?? 0, body);
   if (blocked) return blocked;
   const up = to.altitude ?? 0;
+  if (up < 0 || from.altitude < 0) return underStepBlocked(grid, from, to, size, body);
+  if (body.ghostly) return null;
+  if (body.flows) return flowBlocked(grid, from, dx, dy, size);
   const over = passesOver(grid, Math.min(from.altitude ?? 0, up));
   const landing = spaceSquares({ position: to, size }).find(({ x, y }) => grid.furniture.has(key(x, y)));
   if (landing && up < (from.altitude ?? 0) && !passesOver(grid, up)) return `something stands on ${squareName(landing)}`;
@@ -354,18 +420,62 @@ export function stepBlocked(grid, from, to, size = 1) {
   return null;
 }
 
+/** Whether not even one square of a space has a way on: that is enough for a body that flows. */
+function flowBlocked(grid, from, dx, dy, size) {
+  const solid = ({ x, y }) => grid.wallSquares.has(key(x, y));
+  const gets = spaceSquares({ position: from, size }).some(({ x, y }) => {
+    const next = { x: x + dx, y: y + dy };
+    if (solid({ x, y }) || solid(next)) return false;
+    if (dx && dy && (solid({ x: next.x, y }) || solid({ x, y: next.y }))) return false;
+    return !wallsBetween(grid, { x, y }, next).length;
+  });
+  return gets ? null : 'there is no gap to go through';
+}
+
 const heightAt = (grid, at, size) => heightOf(grid, { position: at, size, altitude: at.altitude });
 
 /** Whether a creature is in the water: all of its space has to be. */
 export const inWater = (grid, position, size = 1) =>
   grid.water.size > 0 && spaceSquares({ position, size }).every(({ x, y }) => grid.water.has(key(x, y)));
 
+/** Whether a square is Difficult Terrain. Ice is (page 181), but not for everyone. */
+const roughAt = (grid, { x, y }, onIce = false) =>
+  grid.difficult.has(key(x, y)) || (!onIce && grid.ice.has(key(x, y)));
+
 /** Whether a Long Jump of `feet` that began at `from` has turned on its way to `to`. */
 export const jumpBends = (grid, from, to, feet) =>
   grid.settings['jump.path'] === 'straight' && 5 * Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y)) < feet;
 
 /** Whether any of a space is Difficult Terrain. */
-export const isRough = (grid, position, size = 1) => spaceSquares({ position, size }).some(({ x, y }) => grid.difficult.has(key(x, y)));
+export const isRough = (grid, position, size = 1) => spaceSquares({ position, size }).some((square) => roughAt(grid, square));
+
+/**
+ * What the ground is like in a creature's space, for monsters' traits. Sunlight reaches
+ * a creature when any of its squares is in it, unless magical Darkness fills that square.
+ */
+export function groundIn(grid, position, size = 1) {
+  const altitude = position.altitude ?? 0;
+  const squares = spaceSquares({ position, size });
+  const water = altitude === 0 && inWater(grid, position, size);
+  const under = altitude < 0;
+  return {
+    sunlit: !under && squares.some((square) => isIn(grid.sunlit, square) && !grid.magicalDark.has(key(square.x, square.y))),
+    water,
+    running: water && squares.some(({ x, y }) => grid.running.has(key(x, y))),
+    // Inside a wall, or something too high to be over.
+    inside: !under && (standBlocked(grid, position, size, altitude) !== null
+      || (!passesOver(grid, altitude) && squares.some(({ x, y }) => grid.furniture.has(key(x, y))))),
+    wall: !under && besideWall(grid, position, size),
+  };
+}
+
+/** Whether a solid wall runs along the side of a space. */
+function besideWall(grid, position, size) {
+  return spaceSquares({ position, size }).some(({ x, y }) => [[0, -1], [-1, 0], [1, 0], [0, 1]].some(([dx, dy]) => {
+    const next = { x: x + dx, y: y + dy };
+    return grid.wallSquares.has(key(next.x, next.y)) || wallsBetween(grid, { x, y }, next).some((w) => w.blocks.includes('sight'));
+  }));
+}
 
 /** Whether ground between two squares is too high for someone to be pushed over it, or pulled. */
 export const pushBlocked = (grid, from, to, size = 1, way = 'push') =>
@@ -386,12 +496,20 @@ export const drop = (grid, from, to, size = 1) => Math.max(0, heightAt(grid, fro
  * @param {boolean} [mover.flies] it is flying. Rough ground doesn't slow it while it's above it
  * @param {boolean} [mover.swims] it uses a Swim Speed
  * @param {boolean} [mover.crawls] it is Prone
+ * @param {'half' | 'full'} [mover.burrows] it is under the ground, or on its way there or back.
+ *   Solid rock costs it double when it is `half`
+ * @param {boolean} [mover.on_ice] ice isn't Difficult Terrain to it
  * @param {boolean} [mover.sure] Difficult Terrain doesn't slow it (Ring of Free Action, page 238)
  */
-export function stepCost(grid, from, to, size = 1, { difficult = false, clear, times = 1, climbs = false, flies = false, swims = false, crawls = false, sure = false } = {}) {
+export function stepCost(grid, from, to, size = 1, { difficult = false, clear, times = 1, climbs = false, flies = false, swims = false, crawls = false, burrows, on_ice: onIce = false, sure = false } = {}) {
+  if (burrows) {
+    const deep = Math.abs((to.altitude ?? 0) - (from.altitude ?? 0));
+    const hard = burrows === 'half' && spaceSquares({ position: to, size }).some((square) => isIn(grid.rock, square));
+    return Math.max(5, deep) * (hard ? 2 : 1);
+  }
   const old = new Set(from.altitude ? [] : spaceSquares({ position: from, size }).map(({ x, y }) => key(x, y)));
   const rough = !sure && (difficult || (!to.altitude && spaceSquares({ position: to, size })
-    .some(({ x, y }) => !old.has(key(x, y)) && grid.difficult.has(key(x, y)) && !clear?.has(key(x, y)))));
+    .some((square) => !old.has(key(square.x, square.y)) && roughAt(grid, square, onIce) && !clear?.has(key(square.x, square.y)))));
   const rise = heightAt(grid, to, size) - heightAt(grid, from, size);
   const easyDrop = rise < 0 && rise >= -5 && grid.settings['height.down'] === 'drop-5-feet';
   const climbing = rise !== 0 && !easyDrop && !climbs && !flies;

@@ -1166,6 +1166,649 @@
     ]
   },
   {
+    "target": "monsters/black-pudding",
+    "op": "set",
+    "path": "traits.2.clings",
+    "value": true
+  },
+  {
+    "target": "monsters/drider",
+    "op": "set",
+    "path": "traits.0.clings",
+    "value": true
+  },
+  {
+    "target": "monsters/ettercap",
+    "op": "set",
+    "path": "traits.0.clings",
+    "value": true
+  },
+  {
+    "target": "monsters/giant-lizard",
+    "op": "set",
+    "path": "traits.0.clings",
+    "value": true
+  },
+  {
+    "target": "monsters/giant-spider",
+    "op": "set",
+    "path": "traits.0.clings",
+    "value": true
+  },
+  {
+    "target": "monsters/giant-wolf-spider",
+    "op": "set",
+    "path": "traits.0.clings",
+    "value": true
+  },
+  {
+    "target": "monsters/lizard",
+    "op": "set",
+    "path": "traits.0.clings",
+    "value": true
+  },
+  {
+    "target": "monsters/ochre-jelly",
+    "op": "set",
+    "path": "traits.1.clings",
+    "value": true
+  },
+  {
+    "target": "monsters/phase-spider",
+    "op": "set",
+    "path": "traits.1.clings",
+    "value": true
+  },
+  {
+    "target": "monsters/roper",
+    "op": "set",
+    "path": "traits.0.clings",
+    "value": true
+  },
+  {
+    "target": "monsters/spider",
+    "op": "set",
+    "path": "traits.0.clings",
+    "value": true
+  },
+  {
+    "target": "monsters/swarm-of-insects",
+    "op": "set",
+    "path": "traits.0.clings",
+    "value": true
+  },
+  {
+    "target": "monsters/vampire",
+    "op": "set",
+    "path": "traits.2.clings",
+    "value": true
+  },
+  {
+    "target": "monsters/vampire-spawn",
+    "op": "set",
+    "path": "traits.0.clings",
+    "value": true
+  },
+  {
+    "target": "monsters/drider",
+    "op": "set",
+    "path": "traits.2.web_walker",
+    "value": true
+  },
+  {
+    "target": "monsters/ettercap",
+    "op": "set",
+    "path": "traits.1.web_walker",
+    "value": true
+  },
+  {
+    "target": "monsters/giant-spider",
+    "op": "set",
+    "path": "traits.1.web_walker",
+    "value": true
+  },
+  {
+    "target": "monsters/phase-spider",
+    "op": "set",
+    "path": "traits.2.web_walker",
+    "value": true
+  },
+  {
+    "target": "monsters/spider",
+    "op": "set",
+    "path": "traits.1.web_walker",
+    "value": true
+  },
+  {
+    "target": "monsters/ochre-jelly",
+    "op": "set",
+    "path": "traits.0.flows",
+    "value": true
+  },
+  {
+    "target": "monsters/black-pudding",
+    "op": "set",
+    "path": "traits.0.flows",
+    "value": true
+  },
+  {
+    "target": "monsters/air-elemental",
+    "op": "set",
+    "path": "traits.0.shares_space",
+    "value": "all"
+  },
+  {
+    "target": "monsters/air-elemental",
+    "op": "set",
+    "path": "traits.0.flows",
+    "value": true
+  },
+  {
+    "target": "monsters/invisible-stalker",
+    "op": "set",
+    "path": "traits.0.shares_space",
+    "value": "enemies"
+  },
+  {
+    "target": "monsters/invisible-stalker",
+    "op": "set",
+    "path": "traits.0.flows",
+    "value": true
+  },
+  {
+    "target": "monsters/water-elemental",
+    "op": "set",
+    "path": "traits.1.shares_space",
+    "value": "enemies"
+  },
+  {
+    "target": "monsters/water-elemental",
+    "op": "set",
+    "path": "traits.1.flows",
+    "value": true
+  },
+  {
+    "target": "monsters/fire-elemental",
+    "op": "set",
+    "path": "traits.1.shares_space",
+    "value": "all"
+  },
+  {
+    "target": "monsters/fire-elemental",
+    "op": "set",
+    "path": "traits.1.flows",
+    "value": true
+  },
+  {
+    "target": "monsters/fire-elemental",
+    "op": "set",
+    "path": "traits.1.entering",
+    "value": {
+      "dice": "1d10",
+      "type": "fire"
+    }
+  },
+  {
+    "target": "monsters/swarm-of-bats",
+    "op": "set",
+    "path": "traits.0.shares_space",
+    "value": "swarm"
+  },
+  {
+    "target": "monsters/swarm-of-crawling-claws",
+    "op": "set",
+    "path": "traits.0.shares_space",
+    "value": "swarm"
+  },
+  {
+    "target": "monsters/swarm-of-insects",
+    "op": "set",
+    "path": "traits.1.shares_space",
+    "value": "swarm"
+  },
+  {
+    "target": "monsters/swarm-of-piranhas",
+    "op": "set",
+    "path": "traits.0.shares_space",
+    "value": "swarm"
+  },
+  {
+    "target": "monsters/swarm-of-rats",
+    "op": "set",
+    "path": "traits.0.shares_space",
+    "value": "swarm"
+  },
+  {
+    "target": "monsters/swarm-of-ravens",
+    "op": "set",
+    "path": "traits.0.shares_space",
+    "value": "swarm"
+  },
+  {
+    "target": "monsters/swarm-of-venomous-snakes",
+    "op": "set",
+    "path": "traits.0.shares_space",
+    "value": "swarm"
+  },
+  {
+    "target": "monsters/swarm-of-insects",
+    "op": "set",
+    "path": "traits.1.climbs_or_flies",
+    "value": 20
+  },
+  {
+    "target": "monsters/ghost",
+    "op": "set",
+    "path": "traits.1.incorporeal",
+    "value": {
+      "dice": "1d10"
+    }
+  },
+  {
+    "target": "monsters/specter",
+    "op": "set",
+    "path": "traits.0.incorporeal",
+    "value": {
+      "dice": "1d10"
+    }
+  },
+  {
+    "target": "monsters/wraith",
+    "op": "set",
+    "path": "traits.0.incorporeal",
+    "value": {
+      "dice": "1d10"
+    }
+  },
+  {
+    "target": "monsters/will-o-wisp",
+    "op": "set",
+    "path": "traits.2.incorporeal",
+    "value": {
+      "dice": "1d10"
+    }
+  },
+  {
+    "target": "monsters/drider",
+    "op": "set",
+    "path": "traits.1.light_weakness",
+    "value": {
+      "light": "sunlight",
+      "rolls": [
+        "attack",
+        "check"
+      ]
+    }
+  },
+  {
+    "target": "monsters/kobold-warrior",
+    "op": "set",
+    "path": "traits.1.light_weakness",
+    "value": {
+      "light": "sunlight",
+      "rolls": [
+        "attack",
+        "check"
+      ]
+    }
+  },
+  {
+    "target": "monsters/specter",
+    "op": "set",
+    "path": "traits.1.light_weakness",
+    "value": {
+      "light": "sunlight",
+      "rolls": [
+        "attack",
+        "check"
+      ]
+    }
+  },
+  {
+    "target": "monsters/wight",
+    "op": "set",
+    "path": "traits.0.light_weakness",
+    "value": {
+      "light": "sunlight",
+      "rolls": [
+        "attack",
+        "check"
+      ]
+    }
+  },
+  {
+    "target": "monsters/wraith",
+    "op": "set",
+    "path": "traits.1.light_weakness",
+    "value": {
+      "light": "sunlight",
+      "rolls": [
+        "attack",
+        "check"
+      ]
+    }
+  },
+  {
+    "target": "monsters/shadow",
+    "op": "set",
+    "path": "traits.1.light_weakness",
+    "value": {
+      "light": "sunlight",
+      "rolls": [
+        "attack",
+        "save",
+        "check"
+      ]
+    }
+  },
+  {
+    "target": "monsters/cloaker",
+    "op": "set",
+    "path": "traits.0.light_weakness",
+    "value": {
+      "light": "bright",
+      "rolls": [
+        "attack"
+      ]
+    }
+  },
+  {
+    "target": "monsters/vampire",
+    "op": "set",
+    "path": "traits.7.light_weakness",
+    "value": {
+      "light": "sunlight",
+      "rolls": [
+        "attack",
+        "check"
+      ],
+      "damage": 20
+    }
+  },
+  {
+    "target": "monsters/vampire",
+    "op": "set",
+    "path": "traits.5.running_water",
+    "value": 20
+  },
+  {
+    "target": "monsters/vampire-spawn",
+    "op": "set",
+    "path": "traits.5.light_weakness",
+    "value": {
+      "light": "sunlight",
+      "rolls": [
+        "attack",
+        "check"
+      ],
+      "damage": 20
+    }
+  },
+  {
+    "target": "monsters/vampire-spawn",
+    "op": "set",
+    "path": "traits.3.running_water",
+    "value": 20
+  },
+  {
+    "target": "monsters/vampire-spawn",
+    "op": "set",
+    "path": "traits.4.stake",
+    "value": true
+  },
+  {
+    "target": "monsters/black-pudding",
+    "op": "set",
+    "path": "traits.1.corrodes",
+    "value": {
+      "damage": {
+        "dice": "1d8",
+        "type": "acid"
+      }
+    }
+  },
+  {
+    "target": "monsters/gray-ooze",
+    "op": "set",
+    "path": "traits.1.corrodes",
+    "value": {}
+  },
+  {
+    "target": "monsters/oni",
+    "op": "set",
+    "path": "traits.0.regeneration",
+    "value": {
+      "amount": 10,
+      "stopped_by": [],
+      "needs_life": true
+    }
+  },
+  {
+    "target": "monsters/shield-guardian",
+    "op": "set",
+    "path": "traits.1.regeneration",
+    "value": {
+      "amount": 10,
+      "stopped_by": [],
+      "needs_life": true
+    }
+  },
+  {
+    "target": "monsters/barbed-devil",
+    "op": "set",
+    "path": "traits.0.barbed",
+    "value": {
+      "dice": "1d10",
+      "type": "piercing"
+    }
+  },
+  {
+    "target": "monsters/clay-golem",
+    "op": "set",
+    "path": "traits.1.berserk",
+    "value": true
+  },
+  {
+    "target": "monsters/flesh-golem",
+    "op": "set",
+    "path": "traits.1.berserk",
+    "value": true
+  },
+  {
+    "target": "monsters/flesh-golem",
+    "op": "set",
+    "path": "traits.0.averse_to",
+    "value": "fire"
+  },
+  {
+    "target": "monsters/water-elemental",
+    "op": "set",
+    "path": "traits.0.slowed_by",
+    "value": {
+      "type": "cold",
+      "feet": 20
+    }
+  },
+  {
+    "target": "monsters/fire-elemental",
+    "op": "set",
+    "path": "traits.3.harmed_by_water",
+    "value": {
+      "dice": "1d6",
+      "type": "cold"
+    }
+  },
+  {
+    "target": "monsters/bugbear-stalker",
+    "op": "set",
+    "path": "traits.0.light_drag",
+    "value": true
+  },
+  {
+    "target": "monsters/bugbear-warrior",
+    "op": "set",
+    "path": "traits.0.light_drag",
+    "value": true
+  },
+  {
+    "target": "monsters/cat",
+    "op": "set",
+    "path": "traits.0.leap",
+    "value": {
+      "by_dexterity": true
+    }
+  },
+  {
+    "target": "monsters/frog",
+    "op": "set",
+    "path": "traits.1.leap",
+    "value": {
+      "long": 10,
+      "high": 5
+    }
+  },
+  {
+    "target": "monsters/giant-frog",
+    "op": "set",
+    "path": "traits.1.leap",
+    "value": {
+      "long": 20,
+      "high": 10
+    }
+  },
+  {
+    "target": "monsters/giant-toad",
+    "op": "set",
+    "path": "traits.1.leap",
+    "value": {
+      "long": 20,
+      "high": 10
+    }
+  },
+  {
+    "target": "monsters/lion",
+    "op": "set",
+    "path": "traits.1.leap",
+    "value": {
+      "long": 25,
+      "run": 10
+    }
+  },
+  {
+    "target": "monsters/saber-toothed-tiger",
+    "op": "set",
+    "path": "traits.0.leap",
+    "value": {
+      "long": 25,
+      "run": 10
+    }
+  },
+  {
+    "target": "monsters/adult-white-dragon",
+    "op": "set",
+    "path": "traits.0.ice_walk",
+    "value": true
+  },
+  {
+    "target": "monsters/ancient-white-dragon",
+    "op": "set",
+    "path": "traits.0.ice_walk",
+    "value": true
+  },
+  {
+    "target": "monsters/young-white-dragon",
+    "op": "set",
+    "path": "traits.0.ice_walk",
+    "value": true
+  },
+  {
+    "target": "monsters/white-dragon-wyrmling",
+    "op": "set",
+    "path": "traits.0.ice_walk",
+    "value": true
+  },
+  {
+    "target": "monsters/ankheg",
+    "op": "set",
+    "path": "traits.0.burrows_rock",
+    "value": "half"
+  },
+  {
+    "target": "monsters/purple-worm",
+    "op": "set",
+    "path": "traits.0.burrows_rock",
+    "value": "half"
+  },
+  {
+    "target": "monsters/earth-elemental",
+    "op": "set",
+    "path": "traits.0.burrows_rock",
+    "value": "full"
+  },
+  {
+    "target": "monsters/xorn",
+    "op": "set",
+    "path": "traits.0.burrows_rock",
+    "value": "full"
+  },
+  {
+    "target": "monsters/gibbering-mouther",
+    "op": "set",
+    "path": "traits.0.rough_ground",
+    "value": 10
+  },
+  {
+    "target": "monsters/steam-mephit",
+    "op": "set",
+    "path": "traits.0.blurred",
+    "value": true
+  },
+  {
+    "target": "monsters/invisible-stalker",
+    "op": "set",
+    "path": "traits.1.always_has",
+    "value": "invisible"
+  },
+  {
+    "target": "monsters/marilith",
+    "op": "set",
+    "path": "traits.2.reactive",
+    "value": true
+  },
+  {
+    "target": "monsters/rakshasa",
+    "op": "set",
+    "path": "traits.0.magic_proof",
+    "value": true
+  },
+  {
+    "target": "monsters/rakshasa",
+    "op": "set",
+    "path": "traits.0.opened_by",
+    "value": {
+      "type": "piercing",
+      "spell": "Bless"
+    }
+  },
+  {
+    "target": "monsters/half-dragon",
+    "op": "set",
+    "path": "traits.0.origin",
+    "value": "fire"
+  },
+  {
+    "target": "monsters/shield-guardian",
+    "op": "set",
+    "path": "traits.0.bound",
+    "value": 60
+  },
+  {
+    "target": "monsters/mimic",
+    "op": "set",
+    "path": "traits.0.adhesive",
+    "value": 13
+  },
+  {
     "target": "spells/light",
     "op": "set",
     "path": "mechanics",

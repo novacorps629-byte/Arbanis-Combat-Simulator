@@ -134,6 +134,8 @@ export interface AttackLine {
   readonly spell_attack?: boolean;
   /** A Monk weapon: Simple Melee, or Martial Melee with the Light property (p. 50). */
   readonly monk_weapon?: boolean;
+  /** Made with a magic weapon, which acid doesn't corrode. */
+  readonly magical?: boolean;
 }
 
 /** A feature used in a turn, with its numbers worked out for the character. */
@@ -879,7 +881,7 @@ export function computeSheet(
       const weapon = magic ? changedWeapon(plain, magic, item.charges_left ?? null) : plain;
       const { attack, damage } = magic?.bonus ?? { attack: 0, damage: 0 };
       const line = attackLine(weapon, attackContext, { name: item.name, attack, damage });
-      const held = { ...line, item: item.id, base: plain.id };
+      const held = { ...line, item: item.id, base: plain.id, ...(item.magic ? { magical: true } : {}) };
       attacks.push(held, ...withAmmunition(held, plain, magic, play.items));
     }
   } else {

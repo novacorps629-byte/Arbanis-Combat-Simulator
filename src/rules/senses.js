@@ -1,7 +1,7 @@
 // Who can see whom, and who can take a Reaction, in a fight.
 
 import * as engine from '../../engine/dist/index.js';
-import { context } from './fight.js';
+import { context, isDead, isDown } from './fight.js';
 
 const find = (state, id) => state.encounter.combatants.find((c) => c.id === id);
 
@@ -17,6 +17,20 @@ export const canSee = (state, viewer, target) =>
  * Blindsight and Truesight see through that, so whoever has them there still knows where it is.
  */
 export const isHiddenFrom = (state, viewer, target) => find(state, target).hidden !== null && !canSee(state, viewer, target);
+
+/**
+ * Whom a berserk golem attacks: "the nearest creature it can see" (pages 274 and 285), on whatever
+ * side. More than one when they are as near, and null when it isn't berserk or sees nobody.
+ */
+export function preyOf(state, id) {
+  const me = find(state, id);
+  if (!me.berserk || !me.position) return null;
+  const { encounter } = state;
+  const feet = (x) => engine.feetApart(context(state), me, x);
+  const seen = encounter.combatants.filter((x) => x.id !== id && x.position && !isDead(state, x) && (state.settings.attackDowned || !isDown(state, x)) && canSee(state, id, x.id));
+  const nearest = Math.min(...seen.map(feet));
+  return seen.length ? seen.filter((x) => feet(x) === nearest).map((x) => x.id) : null;
+}
 
 /** What a mark such as Shocking Grasp's stops: no Opportunity Attacks for now. */
 export const mayStrikeAway = (state, id) =>

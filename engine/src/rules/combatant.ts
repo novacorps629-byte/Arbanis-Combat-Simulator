@@ -2429,6 +2429,10 @@ const MONSTER_SECTIONS = [
   "legendary_actions",
 ] as const;
 
+/** A dragon's Shapechange is a disguise: "no Temporary Hit Points gained from the spell" (P27). */
+export const isDisguise = ({ spell, note }: MonsterSpellLine): boolean =>
+  spell === "shapechange" && note.includes("no Temporary Hit Points");
+
 /** Every spell a monster can cast, by the action that casts it (SRD "Spellcasting"). */
 export function monsterSpells(monster: MonsterDef): MonsterSpellLine[] {
   return MONSTER_SECTIONS.flatMap((section) =>

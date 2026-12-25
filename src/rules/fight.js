@@ -23,6 +23,7 @@ import { addTask, answer, ask, carryOn, doNext, lookAfter, question, wouldAsk } 
 import { addFeature, addMore, recoverable, attackChoices, castWays, featureRefusal, cubesBeside, forcePoints, isHelpful } from './more-options.js';
 import { inventoryOf, itemPowers, listedPowers } from './item-options.js';
 import { addHigher, boostOn, elementsFor, typeAgainst } from './higher-options.js';
+import { addFromAfar, addHighest } from './highest-options.js';
 import { addNature, arrivalRefusal, offerNature, treeRefusal } from './nature.js';
 import { addBatters, addLifts, offerSpell } from './spell-options.js';
 import { addShapes, shapeOf, shapeRefusal } from './shapes.js';
@@ -266,7 +267,7 @@ function prepare(state, side) {
       if (!slot) continue;
       const cast = (targets) => ({ type: 'cast', id, spell, targets, slot_level: slot.level });
       // On the caster when it is for one creature, else on those with the fewest Hit Points.
-      const wanted = range === 'Touch' || range === 'Self' ? [id] : state.encounter.combatants
+      const wanted = (range === 'Touch' || range === 'Self') && !(mechanics.targets > 1) ? [id] : state.encounter.combatants
         .filter((c) => c.side === side && c.character !== null)
         .sort((a, b) => viewOf(state, a.id).max_hp - viewOf(state, b.id).max_hp).map((c) => c.id);
       const targets = wanted
@@ -403,7 +404,7 @@ export function introduce(state, c) {
   const has = c.character !== null ? { has: resourcesOf(state, c.character) } : c.summon || c.items ? { has: { ...(c.summon ? spellsOf(state, c) : {}), ...suppliesOf(c.items ?? [], catalog) } } : {};
   const owner = c.summon ? { owner: c.summon.by } : {};
   const size = spaceForSize(view.size ?? 'medium');
-  return { id: c.id, name: c.name, side: c.side, at: squareName(c.position), ...(size > 1 ? { size } : {}), hp: view.hp, max: view.max_hp, ac: view.armor_class, ...owner, ...has };
+  return { id: c.id, name: c.name, side: c.side, at: c.position ? squareName(c.position) : null, ...(size > 1 ? { size } : {}), hp: view.hp, max: view.max_hp, ac: view.armor_class, ...owner, ...has };
 }
 
 export function frozen(value) {
@@ -534,11 +535,18 @@ function sayWhere(events, state, encounter) {
   }
 }
 
+/** Whom a Simulacrum was made after: it is built the same way (page 162). */
+function likeness(state, id) {
+  const { simulacrum } = state.encounter.combatants.find(({ character }) => character === id);
+  const { build } = state.characters[memberOf(state, simulacrum.of).character];
+  return { build };
+}
+
 function keep(state, { result, dice }) {
   state.encounter = result.encounter;
   state.rng = { ...state.rng, fight: dice };
   state.characters = { ...state.characters };
-  for (const id in result.states) state.characters[id] = { ...state.characters[id], state: frozen(result.states[id]) };
+  for (const id in result.states) state.characters[id] = { ...(state.characters[id] ?? likeness(state, id)), state: frozen(result.states[id]) };
   spreadClouds(state);
 }
 
@@ -633,7 +641,7 @@ export const isDown = (state, c) => {
 };
 export const isDead = (state, c) => (c.character === null ? c.defeated : state.characters[c.character].state.dead);
 // One whom Banishment has sent home for good is neither dead nor in the fight any more (page 112).
-const isConscious = (state, c) => !isDown(state, c) && !(c.away && c.defeated) && !viewOf(state, c.id).conditions.includes('unconscious');
+const isConscious = (state, c) => !isDown(state, c) && !(c.away && c.defeated) && !c.departed && !viewOf(state, c.id).conditions.includes('unconscious');
 
 // --- what is allowed ----------------------------------------------------------------------------
 
@@ -642,8 +650,10 @@ const isConscious = (state, c) => !isDown(state, c) && !(c.away && c.defeated) &
 const ALLOWED = {
   attack: ['target', 'attack', 'two_handed', 'riders', 'light_extra', 'cleave', 'granted', 'thrown', 'bonus', 'mastery', 'cunning', 'brutal', 'technique', 'force_damage', 'horde', 'radiant', 'element', 'damage_type'],
   unarmed: ['target', 'option', 'shove', 'granted'],
-  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'metamagic_more', 'overchannel', 'unbound', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'ability', 'choice', 'creature_types', 'free', 'vitality', 'form', 'except', 'recovery', 'through', 'two_handed', 'item', 'power', 'charges', 'bonus_action', 'passage', 'element', 'push'],
-  again: ['spell', 'area', 'target', 'word'],
+  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'metamagic_more', 'overchannel', 'unbound', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'ability', 'choice', 'creature_types', 'free', 'vitality', 'form', 'except', 'recovery', 'through', 'two_handed', 'item', 'power', 'charges', 'bonus_action', 'passage', 'element', 'push', 'wish'],
+  again: ['spell', 'area', 'target', 'word', 'condition', 'form'],
+  recover: [],
+  end_zone: ['zone'],
   compulsion_save: [],
   take_shape: [],
   stride: ['tree', 'to'],
@@ -733,6 +743,7 @@ function refusal(state, action) {
   if (action.type === 'ready') return readyRefusal(state, who, action);
   const wrong = targetRefusal(state, who, action);
   if (wrong) return wrong;
+  if (action.type === 'end_zone' && state.encounter.zones.find(({ id }) => id === action.zone)?.by !== who) return "Only its caster can end that.";
   if (['save_action', 'deed'].includes(action.type)) {
     const why = abilityRefusal(state, me, action);
     if (why) return why;
@@ -750,7 +761,7 @@ export function targetRefusal(state, who, action) {
   const me = memberOf(state, who);
   const attacks = ['attack', 'unarmed', 'batter'].includes(action.type);
   const { mechanics } = (['cast', 'lift', 'again'].includes(action.type) && around(state).catalog.spells[action.spell]) || {};
-  const harms = attacks || ['save_action', 'strike', 'again'].includes(action.type) || mechanics?.damage?.length > 0 || Boolean(mechanics?.save || mechanics?.attack || mechanics?.mark);
+  const harms = attacks || ['save_action', 'strike', 'again'].includes(action.type) || mechanics?.damage?.length > 0 || Boolean(mechanics?.save || mechanics?.attack || mechanics?.mark || mechanics?.power_word || mechanics?.unique === 'maze');
   for (const id of [action.target, ...(action.targets ?? [])]) {
     if (id === undefined) continue;
     const target = memberOf(state, id);
@@ -921,6 +932,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
 
   const me = memberOf(state, who);
   const options = [];
+  const times = new Map();
   const add = ({ named, ...option }) => {
     // Conjure Minor Elementals: the type of its extra damage (page 118).
     const elements = elementsFor(state, me, option.action, option.target);
@@ -929,7 +941,10 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
       option.choose = { ...option.choose, element: elements };
     }
     if (tried ? whyNot(state, option).length : refusal(state, option.action)) return false;
-    options.push({ id: optionId({ named, ...option }), who, ...option });
+    // Two places for one wall, or a Teleport with and without friends: `spell:teleport:2`.
+    const id = option.id ?? optionId({ named, ...option });
+    times.set(id, (times.get(id) ?? 0) + 1);
+    options.push({ ...option, id: times.get(id) > 1 ? `${id}:${times.get(id)}` : id, who });
     return true;
   };
   // On the demiplane that Banishment sends it to, there is nothing to do but wait (page 112).
@@ -1008,6 +1023,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     const spells = payable([...listed.spells, ...recoverable(state, me, listed.free)]);
     addArcane(state, me, payable(listed.spells), { add, canPay });
     addHigher(state, me, { add, canPay });
+    addHighest(state, me, { add, canPay });
     for (const entry of spells) addAimed(entry, 'spell');
     for (const entry of payable(listed.save_actions)) addAimed(entry, 'ability');
     for (const entry of payable(listedPowers(state, who, listed))) {
@@ -1030,7 +1046,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     /** A spell, a monster's ability or an item's power: one option for each first target, or one for an area. */
     function addAimed({ action, named, cost, label, targets, slot_levels: levels = [], charges = [] }, kind) {
       const { mechanics } = (kind !== 'ability' && around(state).catalog.spells[action.spell]) || {};
-      const harms = kind === 'ability' || mechanics?.attack || mechanics?.save || mechanics?.projectiles || mechanics?.mark;
+      const harms = kind === 'ability' || mechanics?.attack || mechanics?.save || mechanics?.projectiles || mechanics?.mark || mechanics?.power_word || mechanics?.unique === 'maze';
       const more = { ...(levels.length > 1 ? { slot_level: levels } : {}), ...(charges.length > 1 ? { charges } : {}), ...(kind === 'spell' ? { ...changesTo(state, me, action), ...vitalityFrom(state, me, action) } : {}) };
       const offer = (target, change, choose, way, does) =>
         add({
@@ -1106,6 +1122,8 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     if (moves) options.push(...moveOptions(state, me), ...specialMoves(state, me));
     add({ kind: 'move', cost: 'movement', label: 'Leave the map', action: { type: 'leave', id: who } });
   }
+  // In a Maze, or with its soul in a Magic Jar.
+  else if (isConscious(state, me)) addFromAfar(state, me, { add, canPay: { action: !me.used.action } });
   options.push({ id: 'end-turn', who, kind: 'end-turn', cost: 'none', label: 'End the turn', action: { type: 'next_turn' } });
   return options;
 }
@@ -1145,7 +1163,7 @@ function listedFor(state, who) {
 const optionId = ({ kind, named, target, action }) =>
   [kind, action.type === 'wield' && 'wield', named ?? (NAMED_BY_TYPE.includes(action.type) ? action.type : action.attack ?? action.spell ?? action.feature ?? action.ability ?? action.item ?? action.shove ?? action.option ?? action.type),
     ...['thrown', 'two_handed', 'light_extra', 'cleave', 'horde', 'granted', 'bonus', 'recovery'].filter((key) => action[key]),
-    action.wall && (action.wall.center ? `around-${squareName(action.wall.center)}` : ['straight', action.wall.side].filter(Boolean).join('-')), action.word, action.unbound && 'unbound', action.weapon, action.summon?.forms[0], action.condition, action.type === 'cast' && action.choice, action.type === 'cast' && action.ability, action.type === 'cast' && action.metamagic?.option, action.unaffected && action.area ? undefined : action.damage_type, action.use, action.does, action.cures?.join('+'), action.slip && 'slip', action.free && 'free', action.zone, action.effect, action.via, action.level, action.speed, action.bonus_action && 'bonus', target].filter((part) => part !== undefined && part !== false).join(':');
+    action.wall && (action.wall.center ? `around-${squareName(action.wall.center)}` : ['straight', action.wall.side].filter(Boolean).join('-')), action.word, action.unbound && 'unbound', action.weapon, action.summon?.forms[0], action.condition, action.type === 'cast' && action.choice, action.type === 'cast' && action.ability, action.type === 'cast' && action.metamagic?.option, action.unaffected && action.area ? undefined : action.damage_type, action.use, action.does, action.cures?.join('+'), action.slip && 'slip', action.free && 'free', action.wish && 'wish', action.zone, action.effect, action.via, action.level, action.speed, action.bonus_action && 'bonus', target].filter((part) => part !== undefined && part !== false).join(':');
 
 // --- taking an option ---------------------------------------------------------------------------
 
@@ -1193,6 +1211,23 @@ export function applyOption(state, option) {
     work.act(action);
   }
   carryOn(work);
+  // Teleport, Plane Shift and the like: gone from this fight, as if they had left the map.
+  const departed = work.state.encounter.combatants.filter((x) => x.departed && !work.state.fled.some(({ id }) => id === x.id));
+  if (work.state.over) {
+    // Nobody of theirs is left, so the fight ended there and then.
+    for (const { id, side } of departed) {
+      work.events.push({ type: 'left', who: id });
+      work.state.fled = [...work.state.fled, { id, side }];
+    }
+  } else if (departed.length) {
+    const now = engine.currentCombatant(work.state.encounter)?.id;
+    for (const { id } of departed) {
+      work.events.push({ type: 'left', who: id });
+      doNext(work, { kind: 'gone', id });
+    }
+    if (departed.some(({ id }) => id === now)) endTurn(work);
+    carryOn(work);
+  }
   if (work.state.over) work.events.push({ type: 'end', ...work.state.over });
   return { state: work.state, events: stamp(work.state, work.events, before) };
 }
@@ -1312,7 +1347,7 @@ function outcome(state) {
   if (standing.length > 1) return null;
   // Beaten when someone of theirs is still here, at 0 Hit Points, and fled when nobody is.
   const losers = [...sides].filter((side) => side !== standing[0]);
-  const stayed = losers.some((side) => combatants.some((c) => c.side === side));
+  const stayed = losers.some((side) => combatants.some((c) => c.side === side && !c.departed));
   const obeys = losers.some((side) => combatants.some((c) => c.dominated?.side === side && isConscious(state, c)));
   return { winner: standing[0] ?? null, reason: obeys ? 'dominated' : stayed ? 'beaten' : 'fled', rounds: state.encounter.round };
 }

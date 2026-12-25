@@ -14,7 +14,7 @@ export const find = (state, id) => {
   assert.ok(found, `${id} isn't an option. These are: ${ids(state).filter((x) => !x.startsWith('move:')).join(', ')}`);
   return found;
 };
-const FRESH = { used: { action: false, bonus_action: false, reaction: false }, moved: 0, attacks_left: 0, extra_movement: 0, cast_this_turn: { slot: false, quickened: false, leveled: false } };
+const FRESH = { used: { action: false, bonus_action: false, reaction: false }, moved: 0, riders_used: [], features_used: [], attacks_left: 0, extra_movement: 0, cast_this_turn: { slot: false, quickened: false, leveled: false } };
 /** Nobody has anything of a class that changes a roll, so that only the spell counts. */
 export const plainly = (copy) => {
   for (const { state } of Object.values(copy.characters)) {

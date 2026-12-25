@@ -297,6 +297,33 @@ test('Remove Curse: every curse on someone ends', () => {
   assert.ok(!marksOn(state, 'fighter').includes('Bestow Curse'));
 });
 
+test('Remove Curse and Greater Restoration end the Attunement to a cursed magic item, and its magic with it', () => {
+  const armored = (spell, level) => {
+    mage(level, spell);
+    const sides = [{ name: 'left', members: [{ use: 'mage', at: 'E5' }, { use: 'fighter', at: 'E6', carry: { 'armor-of-vulnerability:slashing': 1 } }] }, { name: 'right', members: [{ use: 'ogre', at: 'F6' }] }];
+    return later(createFight({ id: 'test', map: 'open-field-20x12', sides }, content, 1), 'mage', (copy) => {
+      for (const id in copy.characters) copy.characters[id].state.heroic_inspiration = false;
+      copy.characters.mage.state.uses_spent['bard:bardic-inspiration'] = 5;
+      copy.characters.mage.state.inventory.push({ id: 'dust', item: 'diamond-dust', qty: 1, equipped: false, attuned: false });
+    });
+  };
+  const worn = (state) => state.characters.fighter.state.inventory.find(({ item }) => item === 'armor-of-vulnerability');
+  // The Greatclub is Bludgeoning, to which this armor gives Vulnerability.
+  const lost = (state) => {
+    const [{ parts }] = only(hit(state, 'ogre', 'Greatclub', 'fighter', [20, 19], [8, 4], [8, 4]).events, 'hp').filter(({ who }) => who === 'fighter');
+    return parts[0].taken / parts[0].amount;
+  };
+  for (const [spell, option, level] of [['remove-curse', 'remove-curse', 5], ['greater-restoration', 'greater-restoration:curse', 9]]) {
+    const start = armored(spell, level);
+    assert.equal(worn(start).attuned, true);
+    assert.equal(lost(start), 2, spell);
+    const { state } = cast(start, option);
+    assert.deepEqual([worn(state).attuned, worn(state).equipped], [false, true], spell);
+    assert.equal(lost(state), 1, spell);
+    assert.ok(!listed(later(state, 'mage')).some(({ id }) => id.startsWith(`spell:${option}`)), spell);
+  }
+});
+
 test('Daylight: Bright Light for 60 feet, and it ends Darkness of level 3 or lower', () => {
   const start = scene([`${mage(5, 'daylight', 'fog-cloud')} E5`], ['ogre M5'], 'mage');
   const dark = changed(cast(start, 'fog-cloud').state, (copy) => {
@@ -467,6 +494,15 @@ test('Magic Circle: the chosen kinds cannot come in, and attack those inside wit
   assert.equal(inside('ogre'), true);
   const beside = onTurnOf(state, 'zombie', (copy, get) => { get('zombie').position = { x: 7, y: 4 }; get('fighter').position = { x: 6, y: 4 }; }, from);
   assert.equal(only(applyOption(beside, attack(beside, 'Slam', 'fighter')).events, 'attack')[0].mode, 'disadvantage');
+});
+
+test('Magic Circle turned around: the chosen kinds cannot leave it', () => {
+  const { state, from } = prepared(5, 'magic-circle', { left: ['fighter K10'], right: ['zombie M5', 'ogre M8'], carry: { 'salt-and-silver': 1 } });
+  state.encounter.zones[0].keeps_out.inside = true;
+  const squares = new Set(['C5', 'D4', 'D5', 'D6', 'E3', 'E4', 'E5', 'E6', 'E7', 'F4', 'F5', 'F6', 'G5']);
+  const leaves = (id) => legalOptions(onTurnOf(state, id, (copy, get) => { get(id).position = { x: 4, y: 5 }; }, from)).some(({ to }) => to && !squares.has(to));
+  assert.equal(leaves('zombie'), false);
+  assert.equal(leaves('ogre'), true);
 });
 
 test('Warding Bond before the fight goes to whoever stands in front', () => {

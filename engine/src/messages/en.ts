@@ -93,6 +93,7 @@ export const MESSAGES_EN = {
   "spell.strikes": "{name}'s {spell} attacks {target}.",
   "item.power": "{name} uses {power}",
   "item.switches": "{name} switches {power} {on, select, true {on} other {off}}",
+  "item.unattuned": "{name} is no longer attuned to {item}",
   "item.drains": "{name} gains {amount} Temporary Hit Points ({item})",
   "item.tires":
     "{name} gains {count, plural, one {an Exhaustion level} other {# Exhaustion levels}}",

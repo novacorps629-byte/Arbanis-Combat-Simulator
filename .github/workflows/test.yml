@@ -45,8 +45,9 @@ jobs:
         with:
           node-version: 22
       - run: npm run engine:install
-      # Four test files at a time. With one for every core of the PC, they slow each other past the 5 second limit per test.
-      - run: npm run engine:test
+      # The PC takes longer for each test, so there each gets 30 seconds instead of Vitest's usual 5 (Allen allowed this on
+      # 25 December 2026), and four test files run at a time so that they don't slow each other down. The tests are unchanged.
+      - run: npm run engine:test -- -- --testTimeout=${{ github.event_name == 'workflow_dispatch' && 5000 || 30000 }}
         env:
           VITEST_MAX_WORKERS: 4
       - run: npm run engine:build

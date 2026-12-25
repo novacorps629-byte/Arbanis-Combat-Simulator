@@ -237,6 +237,7 @@ const Dice = z.string().regex(/^\d+d\d+$/, "dice like 8d6");
 /**
  * What a feature can give Advantage on: `save.<ability>`, `check.<ability>`, `initiative`,
  * `check.athletics` (Remarkable Athlete), `check.stealth` (Cloak of Elvenkind),
+ * `check.perception` (Rod of Alertness),
  * `save_against.poisoned` (Periapt of Health) and `save_against.charmed` (Fey Ancestry: saves to avoid
  * or end the Charmed condition), both our additions,
  * `attack.str` (attack rolls using Strength), or `attacked` (attack rolls against you: Reckless
@@ -247,6 +248,7 @@ export type AdvantageTarget =
   | `check.${Ability}`
   | "check.athletics"
   | "check.stealth"
+  | "check.perception"
   | "save_against.charmed"
   | "save_against.poisoned"
   | "initiative"
@@ -260,6 +262,7 @@ export const ADVANTAGE_TARGETS: readonly AdvantageTarget[] = [
   "attacked",
   "check.athletics",
   "check.stealth",
+  "check.perception",
   "save_against.charmed",
   "save_against.poisoned",
   ...ABILITIES.map((a) => `save.${a}` as const),
@@ -386,6 +389,12 @@ export const FEATURE_RULES = [
   "missile_proof",
   // A failed Dexterity save can be a success, for a charge and its Reaction (Ring of Evasion).
   "evasion_charges",
+  // Half Cover doesn't help against its spell attacks (Wand of the War Mage; P46).
+  "spells_past_half_cover",
+  // A failed save can be a success; given by the engine while a Staff of Charming can do it (P46).
+  "resist_enchantment",
+  // A 6 on a d6 saves the charges it uses, and it can read any Spell Scroll (Use Magic Device; P46).
+  "use_magic_device",
   // Its Speed is doubled, and Opportunity Attacks against it have Disadvantage (Boots of Speed).
   "quick_heels",
   // Cold damage it takes is 2d8 less (Ring of Warmth).
@@ -2259,6 +2268,8 @@ export const SpellMechanicsSchema = z
     slays: z.strictObject({ dice: Dice.nullable(), type: z.enum(DAMAGE_TYPES) }).optional(),
     /** Its caster regains a spent slot of this level or lower (Pearl of Power). */
     restores_slot: z.int().min(1).max(9).optional(),
+    /** …or one of exactly the level it is cast at, no higher than its own (Rod of Absorption; P46). */
+    makes_slot: z.boolean().optional(),
     /** Brings back a creature that died in the last `rounds` rounds (Revivify). */
     revives: z.strictObject({ hp: z.int().min(1), rounds: z.int().min(1) }).optional(),
     /** An item in the caster's inventory that casting it uses up (Revivify's diamond). */
@@ -2492,6 +2503,8 @@ export const SpellMechanicsSchema = z
          * own map has no sight, so only a caller's `grid` can act on it.
          */
         obscures: z.enum(["light", "heavy", "darkness"]).optional(),
+        /** Its caster sees through it (Staff of Swarming Insects; P46). */
+        clear_to_caster: z.boolean().optional(),
         /**
          * Light it sheds: `"dim"` fills its area with Dim Light (Moonbeam), or feet of Bright and
          * Dim Light from its middle (Daylight).
@@ -2715,6 +2728,8 @@ export const SpellDefSchema = z.strictObject({
   concentration: z.boolean().default(false),
   /** Not a spell, but what a magic item does, written like one (`ItemPowerSchema`; our addition). */
   item_power: z.boolean().optional(),
+  /** A spell as one magic item changes it, such as the longer Fear of a Wand of Fear (our addition, P46). */
+  item_version: z.boolean().optional(),
   /** What the spell does, as data; `null` while it's only text. */
   mechanics: SpellMechanicsSchema.nullable().default(null),
 });
@@ -2810,6 +2825,28 @@ export const ItemPowerSchema = z
       .optional(),
     /** The toggle of the same item (its `grants.toggles`) that it switches. */
     toggles: z.string().optional(),
+    // For wands, staffs, rods and scrolls (P46).
+    /**
+     * What the item changes about that spell, by the path of what it changes: Wand of Fear's 60-foot
+     * Cone is `{"mechanics.area.size": 60}`.
+     */
+    changes: z.record(z.string(), z.unknown()).optional(),
+    /**
+     * Not something to do on a turn, but used when its moment comes: right after a hit with the item
+     * (`on_hit` says what it does), or when a spell targets only the holder (Staff of Charming).
+     */
+    reacts: z.enum(["hit", "resist_enchantment", "reflect_enchantment"]).optional(),
+    /** Whatever this other power of the item brought turns back into the item (Staff of the Python). */
+    recalls: z.string().optional(),
+    /** It happens by itself, as one of the effects of a Wand of Wonder. */
+    hidden: z.boolean().optional(),
+    /** Its effect comes from the Wand of Wonder's table (`services/wonder.ts`). */
+    wonders: z.boolean().optional(),
+    /**
+     * It breaks the item (Retributive Strike): this much Force damage for each charge left on a failed
+     * save, half of it on a success. Its user escapes it half the time, or takes 16 for each charge.
+     */
+    breaks: z.int().min(1).optional(),
     /** Only while this toggle is active. */
     while_active: z.string().optional(),
     /** The item's save DC and attack bonus; without them, the holder's own spellcasting. */
@@ -2836,14 +2873,20 @@ export const ItemPowerSchema = z
     variants: z.array(z.string()).optional(),
   })
   .refine(
-    (p) => [p.spell, p.does, p.toggles].filter((x) => x !== undefined).length === 1,
-    "a power casts a `spell`, `does` something, or `toggles` something: one of them",
+    (p) =>
+      [p.spell, p.does, p.toggles, p.reacts, p.recalls].filter((x) => x !== undefined).length === 1,
+    "a power casts a `spell`, `does`, `toggles`, `reacts` to or `recalls` something: one of them",
   );
 export type ItemPower = z.infer<typeof ItemPowerSchema>;
 
 /** What a hit with a magic weapon or a piece of magic ammunition does more (our addition, P45). */
 export const ItemHitSchema = z.strictObject({
   name: z.string(),
+  /**
+   * Only when the attacker uses this power of the item for the hit (Staff of Striking; P46). With
+   * more charges its dice are rolled as many times.
+   */
+  power: z.string().optional(),
   /** A bonus to the attack roll, and extra damage; `weapon`: of the weapon's type. */
   attack: z.int().default(0),
   dice: Dice.nullable().default(null),
@@ -2880,6 +2923,10 @@ export const ItemHitSchema = z.strictObject({
       ends_on_damage: z.boolean().default(false),
       /** What a success still does until the end of the attacker's next turn (Mace of Disruption). */
       on_success: z.array(z.string()).default([]),
+      /** What changes on it on a failed save, for as long (Staff of Withering; P46). */
+      modifiers: z.array(ModifierSchema).optional(),
+      /** The attacker regains half of the damage dealt (Rod of Lordly Might; P46). */
+      heals_half: z.boolean().optional(),
       /** The target dies. */
       kills: z.boolean().default(false),
       /** Pushed this far. */
@@ -2958,7 +3005,33 @@ export const MagicItemSchema = z.strictObject({
   powers: z.array(ItemPowerSchema).optional(),
   on_hit: z.array(ItemHitSchema).optional(),
   /** Charges it regains with a Long Rest, which stands for the next dawn; `all`: every one. */
-  regains: z.union([z.literal("all"), z.string().regex(/^\d+d\d+(\+\d+)?$/)]).optional(),
+  regains: z
+    .union([z.literal("all"), z.int().min(1), z.string().regex(/^\d+d\d+(\+\d+)?$/)])
+    .optional(),
+  /** The charges it has when it is new, if not all of them (Rod of Absorption; P46). */
+  starts: z.int().min(0).optional(),
+  /**
+   * "If you expend the last charge, roll 1d20" (P46). On a 1 it is `destroyed`, or becomes another
+   * item with the same base weapon; on a 20 it regains some charges.
+   */
+  last_charge: z
+    .strictObject({
+      on_1: z.string().optional(),
+      on_20: z
+        .string()
+        .regex(/^\d+d\d+(\+\d+)?$/)
+        .optional(),
+    })
+    .optional(),
+  /**
+   * Its holder's Reaction takes in a spell that targets only the holder, for charges equal to its
+   * level (P46). `explodes`: with too many, it does what this power of it does.
+   */
+  absorbs: z.strictObject({ explodes: z.string().optional() }).optional(),
+  /** The item breaks when a creature that one of its powers brought dies (Staff of the Python; P46). */
+  shatters: z.boolean().optional(),
+  /** While one of these toggles is on, it is this weapon (Rod of Lordly Might; P46). */
+  shifts: z.record(z.string(), z.string()).optional(),
   /** What it changes about the weapon it is made from. */
   weapon: z
     .strictObject({

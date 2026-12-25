@@ -39,7 +39,7 @@ export interface CarriedPower {
   /** Uses left; `null` when they aren't limited. */
   readonly uses: number | null;
   /** Why it can't be used, if so. */
-  readonly blocked: "inactive" | "toggle" | "class" | "charges" | "uses" | null;
+  readonly blocked: "inactive" | "toggle" | "class" | "charges" | "uses" | "slow" | null;
 }
 
 /** The id under which `createCatalog` files what a power does. */
@@ -50,15 +50,46 @@ export interface Carrier {
   readonly inventory: readonly ItemInstance[];
   readonly active: readonly string[];
   readonly classes: readonly string[];
+  /** It can read any Spell Scroll (Use Magic Device; P46). */
+  readonly reads_all?: boolean;
+}
+
+/**
+ * SRD p. 245, Spell Scroll (P46): "The level of the spell on the scroll determines the spell's saving
+ * throw DC and attack bonus".
+ */
+const SCROLL_NUMBERS = [
+  { most: 2, dc: 13, attack_bonus: 5 },
+  { most: 4, dc: 15, attack_bonus: 7 },
+  { most: 6, dc: 17, attack_bonus: 9 },
+  { most: 8, dc: 18, attack_bonus: 10 },
+  { most: 9, dc: 19, attack_bonus: 11 },
+] as const;
+
+/** Reading a scroll takes "the spell's normal casting time" (SRD p. 245). `null`: too long. */
+const readingTime = ({ casting_time: time }: SpellDef): ItemPower["economy"] | null =>
+  /^Bonus Action/.test(time) ? "bonus_action" : /^Action/.test(time) ? "action" : null;
+
+/** The power of a scroll, for the spell that is written on it. */
+function written(power: ItemPower, spell: SpellDef): ItemPower {
+  const { dc, attack_bonus } = SCROLL_NUMBERS.find(({ most }) => spell.level <= most) as {
+    dc: number;
+    attack_bonus: number;
+  };
+  const economy = readingTime(spell) ?? "action";
+  return { ...power, spell: spell.id, name: spell.name, economy, dc, attack_bonus };
 }
 
 /** Every power of everything it carries. */
 export function carriedPowers(carrier: Carrier, catalog: Catalog): CarriedPower[] {
   const items = carriedItems(carrier, catalog);
   return items.flatMap((item, i) =>
-    (item.magic?.powers ?? []).map((power): CarriedPower => {
+    (item.magic?.powers ?? []).map((own): CarriedPower => {
       const instance = carrier.inventory[i] as ItemInstance;
       const magic = item.magic as MagicItemDef;
+      const text =
+        own.spell === "$variant" ? lookup(catalog.spells, item.variant ?? "") : undefined;
+      const power = text ? written(own, text) : own;
       const key = (toggle: string) => `item:${item.id}:${toggle}`;
       const toggle = power.toggles ? key(power.toggles) : null;
       const on = toggle !== null && carrier.active.includes(toggle);
@@ -79,6 +110,10 @@ export function carriedPowers(carrier: Carrier, catalog: Catalog): CarriedPower[
       const variant = power.variants && !power.variants.includes(item.variant ?? "");
       let blocked: CarriedPower["blocked"] = null;
       if (!usable || variant) blocked = "inactive";
+      else if (text && !carrier.reads_all && !text.lists.some((x) => carrier.classes.includes(x))) {
+        // "If the spell is on your spell list, you can read the scroll". For others it is unintelligible.
+        blocked = "class";
+      } else if (text && !readingTime(text)) blocked = "slow";
       else if (power.while_active && !carrier.active.includes(key(power.while_active))) {
         blocked = "toggle";
       } else if (wrongClass) blocked = "class";
@@ -86,7 +121,10 @@ export function carriedPowers(carrier: Carrier, catalog: Catalog): CarriedPower[
       else if (!on && uses === 0) blocked = "uses";
       const spell = power.toggles
         ? null
-        : (lookup(catalog.spells, power.spell ?? powerSpell(magic.id, power.id)) ?? null);
+        : (lookup(
+            catalog.spells,
+            power.spell && !power.changes ? power.spell : powerSpell(magic.id, power.id),
+          ) ?? null);
       return { item, instance, power, spell, toggle, on, charges, uses, blocked };
     }),
   );
@@ -100,7 +138,7 @@ export function grantsOf(
   catalog: Catalog,
 ): { name: string; grants: Grants }[] {
   if (!c.items?.length) return [];
-  return carriedItems({ inventory: c.items }, catalog).flatMap((i) => {
+  return carriedItems({ inventory: c.items, active: c.active }, catalog).flatMap((i) => {
     if (!i.active || !i.magic) return [];
     const grants = itemGrants(i.magic, i.variant);
     const on = grants.toggles.filter((t) => c.active?.includes(`item:${i.id}:${t.id}`));
@@ -315,7 +353,7 @@ function attacksWith(
  */
 export function withItems(view: Combatant, c: EncounterCombatant, catalog: Catalog): Combatant {
   if (!c.items?.length) return view;
-  const items = carriedItems({ inventory: c.items }, catalog);
+  const items = carriedItems({ inventory: c.items, active: c.active }, catalog);
   const all = grantsOf(c, catalog);
   const working = items.filter((i) => i.active && i.magic);
   // Belt of Giant Strength: its melee attacks, checks and saves go by the new score.

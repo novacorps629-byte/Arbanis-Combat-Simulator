@@ -273,7 +273,7 @@ const LIGHT = ['dark', 'dim', 'bright'];
 /** The light in a square: "bright", "dim" or "dark" (page 11). */
 export function lightAt(grid, x, y) {
   if (grid.magicalDark.has(key(x, y))) return 'dark'; // ordinary light can't brighten it
-  let level = LIGHT.indexOf(grid.light);
+  let level = Math.max(LIGHT.indexOf(grid.light), grid.dimmed.has(key(x, y)) ? 1 : 0);
   const centre = { x: x + 0.5, y: y + 0.5 };
   for (const light of grid.lights) {
     const across = Math.abs(centre.x - light.at.x);

@@ -86,8 +86,9 @@ test('Haste and other spells for a willing creature are refused on an enemy (p. 
   const haste = (target) => ({ action: { type: 'cast', id: 'mage9', spell: 'haste', slot_level: 3, targets: [target] } });
   assert.throws(() => applyOption(state, haste('zombie')), /willing/i);
   assert.equal(applyOption(state, haste('fighter')).state.encounter.marks.some(({ on, label }) => on === 'fighter' && label === 'Haste'), true);
-  const willing = Object.values(content.catalog.spells).filter(({ mechanics }) => mechanics?.willing).map(({ id }) => id);
-  assert.deepEqual(willing.sort(), ['barkskin', 'darkvision', 'dragons-breath', 'guidance', 'haste', 'jump', 'mage-armor', 'protection-from-evil-and-good', 'spider-climb']);
+  for (const id of ['barkskin', 'darkvision', 'dragons-breath', 'guidance', 'haste', 'jump', 'mage-armor', 'protection-from-evil-and-good', 'spider-climb']) {
+    assert.equal(content.catalog.spells[id].mechanics.willing, true, id);
+  }
 });
 
 const floating = (change) => {

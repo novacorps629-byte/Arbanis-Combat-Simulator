@@ -137,6 +137,7 @@ export function modeOf(scene, target, feet, { melee, normal, threatened, ally, t
   // Reckless Attack, Steady Aim, and what Vex or Studied Attacks left behind.
   if (me.reckless && ability === 'str') up++;
   if (me.steady || me.sureOf?.includes(target.id)) up++;
+  if (me.ambushes?.includes(target.id)) up++;
   if (me.attackAdvantage === 'bloodied' && me.bloodied) up++;
   if (me.attackAdvantage === 'bloodied_melee' && me.bloodied && melee) up++;
   if (me.attackAdvantage === 'target_damaged' && target.damage > 0) up++;
@@ -665,6 +666,12 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
   if (does.bolts && target.space) {
     const strikers = scene.friends.filter((x) => !x.down && x.space && distance(scene.grid, x.space, target.space) <= 5);
     expected += chance * strikers.reduce((all, x) => all + 0.6 * Math.max(0, ...x.strikes.filter(({ melee }) => melee).map(({ damage }) => damage)), 0);
+  }
+  // Envenom Weapons: with each failed save against the poison, now and at the end of its turns.
+  const venom = does.also?.find(({ hurts }) => hurts);
+  if (venom) {
+    const fails = failChance(venom.dc, save);
+    expected += chance * venom.hurts * (fails + fails ** 2 + fails ** 3);
   }
   // Phantasmal Killer hurts again with every failed save.
   if (does.modifiers?.some(({ repeat_hurts: again }) => again)) expected += full(does.damage) * dulls * (chance ** 2 + chance ** 3);

@@ -1162,6 +1162,8 @@ export interface AttackOptions {
   forgo?: readonly { rider: string; dice: number }[];
   /** Extra damage on a hit, of the weapon's type when `type` is `weapon` (Brutal Strike). */
   extra_damage?: readonly { dice: string; type: "weapon" | string }[];
+  /** More damage from one rider, if it is used, in its own type (the Assassin; our addition). */
+  rider_bonus?: { rider: string; bonus: number };
   /** No Advantage on this roll (Brutal Strike); refused if it has Disadvantage. */
   forgo_advantage?: boolean;
   /** A flat bonus to the attack roll (Sundering Blow: +5). */
@@ -1286,6 +1288,7 @@ function prepareAttack(
     light_extra = false,
     cleave = false,
     forgo = [],
+    rider_bonus,
     extra_damage = [],
     forgo_advantage = false,
   }: AttackOptions,
@@ -1367,7 +1370,8 @@ function prepareAttack(
         throw new RuleError(message("rule.dice_forgo", { rider: rider.name, count }));
       dice = count - taken > 0 ? `${count - taken}d${m?.[2]}` : null;
     }
-    if (dice !== null || rider.bonus) extra.push({ dice, bonus: rider.bonus, type });
+    const bonus = rider.bonus + (rider_bonus?.rider === rider.id ? rider_bonus.bonus : 0);
+    if (dice !== null || bonus) extra.push({ dice, bonus, type });
     riderNames.push(rider.name);
   }
   for (const x of extra_damage) {

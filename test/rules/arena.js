@@ -50,13 +50,13 @@ export const onTurnOf = (state, id, change = () => {}, from = content) =>
   );
 
 const sequences = new Map();
-/** A generator whose next dice are these: [[20, 14], [6, 3]] is a d20 showing 14 and a d6 showing 3. */
+/** A generator whose next dice are these: [[20, 14], [6, 3]] is a d20 showing 14 and a d6 showing 3, and [6, null] a d6 showing anything. */
 function loaded(dice) {
   const wanted = JSON.stringify(dice);
   for (let seed = 0; !sequences.has(wanted); seed++) {
     const rng = createRng(seed, 'loaded');
     const start = { ...rng };
-    if (dice.every(([sides, face]) => rollDie(rng, sides) === face)) sequences.set(wanted, start);
+    if (dice.every(([sides, face]) => [rollDie(rng, sides), null].includes(face))) sequences.set(wanted, start);
   }
   return { ...sequences.get(wanted) };
 }

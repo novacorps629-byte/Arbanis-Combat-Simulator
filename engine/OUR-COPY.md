@@ -404,6 +404,14 @@ This is `startAnew` in `src/services/encounter.ts`. The tests are in `test/rules
 
 The code is in `src/services/encounter.ts`, `src/services/play.ts`, `src/services/previews.ts`, `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/sheet.ts`, `src/models` and `content/srd-5.2.1/subclasses.yaml`. `schemas/` and the bundled content are regenerated, and the saved list of public names has `coverBetween`, `deathSaveModifiers` and `zoneEntrance`. The tests are in `test/rules/p20-p21-corrections.rules.js`, outside the engine.
 
+### Speed: less work done twice (P14, 2026-12-25)
+
+- The sheet in play (HP and spent resources too) is kept for each frozen state, in `src/services/play.ts`.
+- A summoned creature's stat block is looked up by its template instead of by the template's whole text, in `src/services/encounter.ts`.
+- A trial of an action, which only asks whether it is allowed, no longer checks the fight that it throws away against the schema.
+
+The same seeds give the same logs, byte for byte, with and without these changes.
+
 ### Monster traits, movement, burrowing, sunlight and Exhaustion (P30, 2026-12-25)
 
 The 93 monster traits and movement rules of P30 now work from structured fields on a monster's traits (`content/srd/patches.json` outside the engine).

@@ -13,7 +13,7 @@ import { idsIn } from './members.js';
  * @returns {object[][]} the events of each part that was played, in order
  */
 export function playPlan(plan, content, seed, tactics, watch = () => {}) {
-  if (plan.kind === 'fight') return [playFight(plan.parts[0].setup, content, seed, plan.settings, {}, tactics, (state) => watch(state, 1)).events];
+  if (plan.kind === 'fight') return [playFight(plan.parts[0].setup, content, seed, plan.settings, {}, tactics, (state) => watch(state, 1), plan.opening).events];
   return playDay(plan, content, seed, tactics, watch);
 }
 

@@ -1,41 +1,58 @@
 name: Tests
 
+# Pull requests and main are checked on Allen's Windows PC (runner label "arbanis-pc"), which uses no GitHub minutes.
+# If the PC is off, checks wait in the queue. GitHub gives up on them after 24 hours.
+# The Linux run is started by hand, from Actions > Tests > Run workflow. It runs on GitHub's computers and uses minutes.
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# The PC runs one job at a time, so a new push to a pull request replaces the older run.
+concurrency:
+  group: tests-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+# The PC has no bash or PowerShell 7, and Windows PowerShell may refuse to run scripts, so its steps use cmd.
 jobs:
   test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && 'ubuntu-latest' || 'arbanis-pc' }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: ${{ github.event_name == 'workflow_dispatch' && 'bash' || 'cmd' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      # sim itself needs the engine, so four of these tests do too.
+      - run: npm run engine:install
+      - run: npm run engine:build
       - run: npm test
 
   # Our copy of srd-rules-engine: its own tests, then our content and the P02 trial on top of it.
   engine:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && 'ubuntu-latest' || 'arbanis-pc' }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: ${{ github.event_name == 'workflow_dispatch' && 'bash' || 'cmd' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: npm run engine:install
-      - run: npm run engine:test
+      # The PC takes longer for each test, so there each gets 30 seconds instead of Vitest's usual 5 (Allen allowed this on
+      # 25 December 2026), and four test files run at a time so that they don't slow each other down. The tests are unchanged.
+      - run: npm run engine:test -- -- --testTimeout=${{ github.event_name == 'workflow_dispatch' && 5000 || 30000 }}
+        env:
+          VITEST_MAX_WORKERS: 4
       - run: npm run engine:build
       - run: npm run test:content
       - run: npm run test:rules

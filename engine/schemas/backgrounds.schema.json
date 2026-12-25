@@ -860,6 +860,9 @@
                   }
                 ]
               },
+              "half_level": {
+                "type": "boolean"
+              },
               "type": {
                 "default": "weapon",
                 "anyOf": [
@@ -1213,7 +1216,39 @@
               "lifedrinker",
               "pact_of_the_chain",
               "chain_master",
-              "gift_of_the_protectors"
+              "gift_of_the_protectors",
+              "maneuver_ambush",
+              "maneuver_bait_and_switch",
+              "maneuver_commanders_strike",
+              "maneuver_commanding_presence",
+              "maneuver_disarming_attack",
+              "maneuver_distracting_strike",
+              "maneuver_evasive_footwork",
+              "maneuver_feinting_attack",
+              "maneuver_goading_attack",
+              "maneuver_lunging_attack",
+              "maneuver_maneuvering_attack",
+              "maneuver_menacing_attack",
+              "maneuver_parry",
+              "maneuver_precision_attack",
+              "maneuver_pushing_attack",
+              "maneuver_rally",
+              "maneuver_riposte",
+              "maneuver_sweeping_attack",
+              "maneuver_tactical_assessment",
+              "maneuver_trip_attack",
+              "relentless_maneuvers",
+              "dread_ambusher",
+              "dreadful_strike",
+              "stalkers_flurry",
+              "umbral_sight",
+              "shadowy_dodge",
+              "relentless_avenger",
+              "soul_of_vengeance",
+              "fanatical_focus",
+              "rage_of_the_gods",
+              "combat_inspiration",
+              "cantrip_attack"
             ]
           }
         },
@@ -1402,6 +1437,23 @@
                   "spell",
                   "before_fight",
                   "initiative"
+                ]
+              },
+              "subclass": {
+                "type": "string",
+                "enum": [
+                  "know_your_enemy",
+                  "evasive_footwork",
+                  "feinting_attack",
+                  "lunging_attack",
+                  "rally",
+                  "bait_and_switch",
+                  "commanders_strike",
+                  "vow_of_enmity",
+                  "warrior_of_the_gods",
+                  "zealous_presence",
+                  "rage_of_the_gods",
+                  "battle_magic"
                 ]
               },
               "activates": {

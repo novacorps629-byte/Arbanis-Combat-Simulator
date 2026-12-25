@@ -477,6 +477,7 @@ export function featureEffect(state, me, { feature, familiar, attack: famAttack 
     return spell && { ...spell, level: 0, limited: true };
   }
   const sheet = sheetOf(state, me.character);
+  if (f.subclass) return subclassEffect(state, me, f, sheet);
   if (f.eldritch_smite) {
     const slot = sheet.play.pact_magic?.slot_level ?? 1;
     return {
@@ -544,6 +545,25 @@ export function featureEffect(state, me, { feature, familiar, attack: famAttack 
   };
 }
 
+/** What a subclass outside the SRD does in its turn. The rest is weighed in ai/martial.js. */
+function subclassEffect(state, me, f, sheet) {
+  if (f.subclass === 'battle_magic') return { roll: 'none', damage: { ...NOTHING }, range: 0, grants: { attack: '*', count: 1 } };
+  const dice = superiority(sheet, me);
+  if (!dice.left) return null;
+  const does = { roll: 'none', damage: { ...NOTHING }, limited: true, share: 1 / dice.left };
+  const half = (dice.die + 1) / 2;
+  if (f.subclass === 'rally') return { ...does, range: 30, temporary: half + Math.floor(sheet.classes.find(({ class_id: id }) => id === 'fighter').level / 2) };
+  if (f.subclass === 'evasive_footwork') return { ...does, range: 0, modifiers: [{ ac: half, until: 'start_of_your_next_turn' }] };
+  return null;
+}
+/** The Superiority Dice someone has left, with the free one of Relentless, and how big the next is. */
+function superiority(sheet, me) {
+  const next = engine.superiorityOf(sheet, me.features_used);
+  if (!next) return { left: 0, die: 0 };
+  const { spent, max } = sheet.play.uses.find(({ key }) => key === next.key);
+  return { left: max - spent + (next.free ? 1 : 0), die: next.die };
+}
+
 const FOCUS = 'monk:focus-points';
 /** What a character has left of something with a limit, and how much there is. Null without it. */
 const poolOf = (state, me, name) => {
@@ -574,7 +594,9 @@ function martialPart(state, c) {
       ? state.encounter.order.filter((id, i, all) => i > state.encounter.turn && all.indexOf(id) === i) : [],
     aimsMoving: viewOf(state, c.id).rules.includes('roving_aim'),
     // Vex and Studied Attacks: Advantage on the next attack against these.
-    sureOf: marks('vex', 'studied'),
+    // So has a Vow of Enmity, for a minute, and a Feinting Attack.
+    sureOf: [...marks('vex', 'studied'), ...state.encounter.marks.filter(({ kind, by }) => ['vowed', 'feinted'].includes(kind) && by === c.id).map(({ on }) => on)],
+    dice: superiority(sheetOf(state, c.character), c),
     sapped: marks('sap'),
     isHidden: c.hidden !== null,
     focus: poolOf(state, c, FOCUS),

@@ -1,0 +1,26 @@
+{
+  "id": "evasive-footwork",
+  "name": "Evasive Footwork",
+  "source": "arbanis",
+  "category": "maneuver",
+  "description": "As a Bonus Action, spend a Superiority Die: you take the Disengage action, and add the die to your AC until the start of your next turn. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "grants": {
+    "rules": [
+      "maneuver_evasive_footwork"
+    ],
+    "actions": [
+      {
+        "id": "evasive-footwork",
+        "name": "Evasive Footwork",
+        "economy": "bonus_action",
+        "subclass": "evasive_footwork"
+      }
+    ],
+    "traits": [
+      {
+        "name": "Evasive Footwork",
+        "text": "As a Bonus Action, spend a Superiority Die: you take the Disengage action, and add the die to your AC until the start of your next turn."
+      }
+    ]
+  }
+}

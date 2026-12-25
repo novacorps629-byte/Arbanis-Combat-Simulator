@@ -1,0 +1,27 @@
+{
+  "id": "commanders-strike",
+  "name": "Commander's Strike",
+  "source": "arbanis",
+  "category": "maneuver",
+  "description": "In place of one attack of your Attack action, spend a Superiority Die: an ally who can see or hear you can attack at once with its Reaction, and adds the die to the damage. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "grants": {
+    "rules": [
+      "maneuver_commanders_strike"
+    ],
+    "actions": [
+      {
+        "id": "commanders-strike",
+        "name": "Commander's Strike",
+        "economy": "attack",
+        "subclass": "commanders_strike",
+        "target": "other"
+      }
+    ],
+    "traits": [
+      {
+        "name": "Commander's Strike",
+        "text": "In place of one attack of your Attack action, spend a Superiority Die: an ally who can see or hear you can attack at once with its Reaction, and adds the die to the damage."
+      }
+    ]
+  }
+}

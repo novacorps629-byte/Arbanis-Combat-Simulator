@@ -812,6 +812,8 @@ export const ZoneSchema = z.object({
   pushes: z.int().optional(),
   wind: z.boolean().optional(),
   gas: z.boolean().optional(),
+  /** Whoever made it sees through it (Staff of Swarming Insects; P46). */
+  clear_to_caster: z.boolean().optional(),
   /** The round and turn it was cast in, when it can only be moved on a later one. */
   since: z.object({ round: z.int(), turn: z.int() }).optional(),
   breaks: z
@@ -891,6 +893,11 @@ export const PendingSchema = z.object({
     "zone_force",
     "indomitable",
     "ring_of_evasion",
+    // Our additions, for staffs and rods (P46).
+    "item_hit",
+    "absorb_spell",
+    "resist_enchantment",
+    "reflect_enchantment",
     "deflect_attacks",
     "relentless_rage",
     "roll_reaction",

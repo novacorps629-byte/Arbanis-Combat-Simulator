@@ -430,7 +430,7 @@ function itemWorth(scene, does, target) {
 }
 
 /** What a use of something with a limit costs. A profile that spends freely hardly minds. */
-export function price(scene, { level = 0, above = 0, limited = false, concentration = false, share, backfires = 0, points = false }) {
+export function price(scene, { level = 0, above = 0, limited = false, concentration = false, share, backfires = 0, points = false, charge }) {
   const { spending } = scene.profile;
   const each = 5 * (1.1 - spending);
   // A higher slot than a spell needs could have been a better spell. One Focus Point of many is
@@ -438,7 +438,11 @@ export function price(scene, { level = 0, above = 0, limited = false, concentrat
   // A spell cast with Focus Points takes no slot, whatever its level.
   // Above level 5 there are few slots, and few spells that need them, so each level adds less (P27).
   const slot = Math.min(level, 5) + 0.4 * Math.max(0, level - 5);
-  return (points ? 0 : slot + above) * each + (limited || share !== undefined ? 0.6 * each * Math.min(1, 2.5 * (share ?? 1)) : 0) + (concentration && scene.me.concentrating ? heldWorth(scene) : 0) + (backfires ? harm(scene, backfires) : 0);
+  // Charges of an item come back with the dawn, so they are cheaper than a slot for the same spell.
+  // The last ones are dearer: nothing is left then, and the item may break. A scroll is gone for good,
+  // so one's own slot goes first.
+  const charges = charge ? charge.level * each * (charge.gone ? 1.1 : 0.5 * Math.min(1.5, 0.5 + charge.share)) : 0;
+  return charges + (points ? 0 : slot + above) * each + (limited || share !== undefined ? 0.6 * each * Math.min(1, 2.5 * (share ?? 1)) : 0) + (concentration && scene.me.concentrating ? heldWorth(scene) : 0) + (backfires ? harm(scene, backfires) : 0);
 }
 
 /** What anyone knows of a Construct: it doesn't sleep, breathe, feel or fear. */

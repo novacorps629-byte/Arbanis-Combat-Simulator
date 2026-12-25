@@ -2808,6 +2808,9 @@
           "minimum": 1,
           "maximum": 9
         },
+        "makes_slot": {
+          "type": "boolean"
+        },
         "revives": {
           "type": "object",
           "properties": {
@@ -3547,6 +3550,9 @@
                     "heavy",
                     "darkness"
                   ]
+                },
+                "clear_to_caster": {
+                  "type": "boolean"
                 },
                 "light": {
                   "anyOf": [

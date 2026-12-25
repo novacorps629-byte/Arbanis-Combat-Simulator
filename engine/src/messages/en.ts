@@ -46,6 +46,7 @@ export const MESSAGES_EN = {
   "why.duration_over": "its duration is over",
   "why.dropped_to_zero": "it dropped to 0 Hit Points",
   "why.caster_died": "its caster died",
+  "why.dismissed": "it was called back",
   "why.replaced": "a new one replaces it",
   "why.enters_zone": "{count, plural, one {enters it} other {are in it now}}",
   "why.starts_turn_in": "starts its turn in it",
@@ -1106,6 +1107,20 @@ export const MESSAGES_EN = {
   "reaction.roll": "{name} uses {feature}: {amount} to the roll.",
   "reaction.reroll":
     "{name} uses {feature}: the d20 is rolled again, {from} then {again}, and the lower counts.",
+  "decision.item_hit": "{name} hits {target}. Use the {item}?",
+  "decision.item_hit_option":
+    "{power}{count, plural, =0 {} one { (# charge)} other { (# charges)}}",
+  "decision.absorb_spell": "{caster} casts {spell} at {name} alone. Absorb it with the {item}?",
+  "decision.resist_enchantment":
+    "{name}: {what} {total} vs {dc}. Turn it into a success with the Staff of Charming?",
+  "decision.reflect_enchantment":
+    "{name} resists {spell}. Take a Reaction and spend a charge to turn it back on {caster}?",
+  "item.absorbs": "{name}'s {item} absorbs {spell}: {count, plural, one {# charge} other {# charges}} more",
+  "item.recalled": "{name} calls back what the {item} brought",
+  "item.breaks": "The {item} breaks, with {count, plural, one {# charge} other {# charges}} in it",
+  "item.wonder": "{name}'s wand: {effect}",
+  "item.scroll_fails": "{name} can't make out the {item}, and the writing disappears",
+  "refusal.nothing_brought": "The {item} has brought nothing that could come back",
   "decision.ring_of_evasion":
     "{name}: {what} {total} vs {dc}. Take a Reaction and spend a charge of the Ring of Evasion?",
   "decision.legendary_resistance":

@@ -183,3 +183,24 @@ test('a Sorcerer and an Evoker finish their fights at levels 5, 11, 17 and 20', 
     }
   }
 });
+
+test('Sleet Storm is cast on two enemies who concentrate, and not on two who don\'t', () => {
+  hero('cleric', 9, { name: 'priest' });
+  const against = (spell) => {
+    mage(9, 'sleet-storm', 'fire-bolt');
+    return scene(['mage C5'], ['priest N5', 'priest O6'], 'mage', (copy) => {
+      for (const id of ['priest-1', 'priest-2']) copy.characters[id].state.concentration = spell;
+    });
+  };
+  for (const tactics of ['fast', 'full']) {
+    const { done } = casts(against('Bless'), 'sleet-storm', tactics);
+    assert.ok(done.find(({ id }) => id.startsWith('spell:sleet-storm')).action.area.point);
+    assert.ok(!turnOf(against(null), 'mage', tactics).ids.some((id) => id.startsWith('spell:sleet-storm')), tactics);
+  }
+});
+
+test('Major Image hides its caster from enemies who are dangerous from afar', () => {
+  mage(9, 'major-image', 'fire-bolt');
+  const state = scene(['mage C4'], ['assassin L3', 'assassin L4', 'assassin L5'], 'mage', (copy) => { copy.characters.mage.state.hp.current = 25; });
+  casts(state, 'major-image');
+});

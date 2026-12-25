@@ -33,6 +33,15 @@
             }
           }
         },
+        "same_as": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
         "stat_block": {
           "type": "object",
           "propertyNames": {
@@ -80,6 +89,15 @@
               "items": {
                 "type": "string"
               }
+            }
+          },
+          "same_as": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "string"
             }
           },
           "stat_block": {

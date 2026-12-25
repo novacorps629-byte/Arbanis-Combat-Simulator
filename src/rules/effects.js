@@ -228,7 +228,8 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
     ...(m.save?.advantage_in_fight ? { wary: true } : {}),
     ...(mark ? { mark } : {}),
     // Stinking Cloud takes the action too, and does it again for whoever stays in it (page 165).
-    ...(m.conditions.length ? { conditions: m.zone?.on_fail.includes('no_actions') ? m.conditions.map((x) => ({ ...x, until: null, repeat_save: true, idles: true })) : m.conditions } : {}),
+    ...(m.conditions.length ? { conditions: m.zone?.on_fail.includes('no_actions') ? m.conditions.map((x) => ({ ...x, until: null, repeat_save: true, idles: true })) : m.zone?.on_fail.length ? m.conditions.map((x) => ({ ...x, repeat_save: true })) : m.conditions } : {}),
+    ...(m.zone?.on_fail.includes('lose_concentration') ? { breaks: true } : {}),
     ...(m.dominates ? { dominates: true } : {}),
     ...(m.levitates ? { conditions: [{ condition: 'aloft' }] } : {}),
     ...(m.carries ? { conditions: [{ condition: 'restrained', until: true }] } : {}),
@@ -238,7 +239,7 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
     ...(m.on_hit.length || m.on_failed_save.length ? { marks: [...m.on_hit, ...m.on_failed_save] } : {}),
     ...(m.targets ? { count: m.targets + above * (m.upcast?.targets ?? 0) } : {}),
     ...(m.projectiles ? { times: m.projectiles.count + above * m.projectiles.upcast } : m.cantrip_scaling === 'beams' ? { times: cantrip } : {}),
-    ...(m.area && !m.force ? { area: m.area } : {}),
+    ...(m.area && !m.force ? { area: { ...m.area, size: m.area.size + above * (m.upcast?.area ?? 0) } } : {}),
     ...(m.includes_self ? { onSelf: true } : {}),
     ...(m.zone ? { zone: true } : {}),
     // A smite comes right after the hit it is for.

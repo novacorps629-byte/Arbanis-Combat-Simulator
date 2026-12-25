@@ -190,6 +190,12 @@ export function createFight(setup, content, seed, changes = {}, carried = {}) {
   const rolled = run(state, { type: 'roll_initiative', group: settings['initiative.groups'] });
   events.push(...rolled.events);
   keep(state, rolled);
+  if (state.encounter.pending) {
+    // Prescience may come before one of these rolls. The fight begins once that is settled.
+    state.asking = [{ queue: [], then: { kind: 'begins' } }];
+    state.opening = stamp(state, events, null);
+    return state;
+  }
   const started = run(state, { type: 'start' });
   keep(state, started);
   const { order, turn } = state.encounter;
@@ -199,6 +205,15 @@ export function createFight(setup, content, seed, changes = {}, carried = {}) {
   if (state.over) state.opening.push(...stamp(state, [{ type: 'end', ...state.over }], null));
   return state.over ? state : initiativeRolled(state);
 }
+
+/** The first turn, after an Initiative roll that stopped for a choice. */
+addTask('begins', (work) => {
+  const from = work.events.length;
+  work.act({ type: 'start' });
+  const { order, turn } = work.state.encounter;
+  work.events.splice(from, 0, { type: 'order', order: [...order] }, { type: 'turn', who: order[turn], starts: 1 });
+  if (!work.state.over && !work.state.encounter.pending) atInitiative(work);
+});
 
 /** What someone does "when you roll Initiative", such as Uncanny Metabolism. */
 function initiativeRolled(state) {
@@ -826,6 +841,15 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
   if (pending) {
     const { question: asks, options: ways, about } = pending;
     const option = (id, label, use) => ({ id, who, kind: 'choice', cost: 'none', label, ...(about ? { about } : {}), action: { type: 'decide', use } });
+    // Someone who blinked away comes back somewhere: "no" is the nearest place, which is the first.
+    if (pending.kind === 'returns') {
+      const places = ways.map(({ id }, i) => {
+        const [x, y] = id.split(',').map(Number);
+        const label = `Come back at ${squareName({ x, y })}`;
+        return { ...(i ? option(`use:${id}`, label, id) : option('decline', label, false)), to: squareName({ x, y }) };
+      });
+      return [...places.slice(1), places[0]];
+    }
     return [
       ...(ways ? ways.map(({ id, label }) => option(`use:${id}`, `Yes, with ${label}: ${asks}`, id)) : [option('use', `Yes: ${asks}`, true)]),
       option('decline', `No: ${asks}`, false),
@@ -1002,7 +1026,10 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
         });
       } else if (targets?.kind === 'creature') {
         const helps = isHelpful(mechanics);
-        const ids = targets.ids.filter((id) => (harms ? enemies([id]).length : canAimAt(id) && (!helps || memberOf(state, id).side === me.side)));
+        // Suggestion and Weird Words need whoever they are for to hear them.
+        const told = action.type === 'cast' && (mechanics?.heard || action.free);
+        const ids = targets.ids.filter((id) => (harms ? enemies([id]).length : canAimAt(id) && (!helps || memberOf(state, id).side === me.side))
+          && !(told && viewOf(state, id).conditions.includes('deafened')) && !(mechanics?.heard && isSpeechless(state, id)));
         const several = targets.count === 1 || ids.length < 2 ? {} : { targets: ids, count: targets.count };
         for (const target of ids) {
           for (const way of castWays(state, mechanics, target)) offer(target, { targets: [target], ...way.change }, { ...more, ...several, ...way.choose }, way.name);
@@ -1027,6 +1054,9 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
   options.push({ id: 'end-turn', who, kind: 'end-turn', cost: 'none', label: 'End the turn', action: { type: 'next_turn' } });
   return options;
 }
+
+/** Whether a creature has no language at all, so that nobody can suggest anything to it. */
+const isSpeechless = (state, id) => /^(none)?$/i.test(blockOf(state, memberOf(state, id))?.languages.trim() ?? 'any');
 
 /** Their other details, such as the spell a mark came from, would read like another option. */
 const NAMED_BY_TYPE = ['move_mark', 'move_zone', 'strike', 'wake', 'escape'];
@@ -1068,7 +1098,7 @@ export function applyOption(state, option) {
   const ours = refusal(state, action);
   if (ours) throw new RefusedOption([ours]);
 
-  const before = { round: state.encounter.round, turn: engine.currentCombatant(state.encounter).id };
+  const before = { round: state.encounter.round, turn: engine.currentCombatant(state.encounter)?.id ?? null };
   const work = workOn(state);
   if (option.thinking) work.events.push({ type: 'decision', who: whoDecides(state), ...structuredClone(option.thinking) });
   if (action.type === 'react') {

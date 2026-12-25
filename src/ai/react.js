@@ -1,6 +1,6 @@
 // Choices outside a creature's own turn: Reactions, and what to do after a roll.
 
-import { distance } from '../core/grid.js';
+import { distance, parseSquare } from '../core/grid.js';
 import { goalOf, likedRange, placesOf, placeWorth, usesOf, wayHarm } from './options.js';
 import { playFrom } from './ahead.js';
 import { foresees } from './foresight.js';
@@ -14,6 +14,7 @@ const HELPLESS = ['paralyzed', 'stunned', 'unconscious', 'petrified', 'incapacit
 
 /** @param {object[]} options from legalOptions: ways to say yes, and one to say no */
 export function answerFor(scene, options, ahead = false) {
+  if (scene.view.asked?.kind === 'returns') return comeBack(scene, options);
   const no = options.find(({ id }) => id === 'decline') ?? options.at(-1);
   const ways = options.filter((option) => option !== no);
   if (!ways.length) return no;
@@ -38,6 +39,18 @@ function stepAside(scene, ways) {
   }));
   const best = places.reduce((a, b) => (b.value > a.value ? b : a));
   return best.value > here.value + 0.05 ? best.move : null;
+}
+
+/** Where to come back from the Ethereal Plane (Blink): the best place to stand, or else the nearest. */
+function comeBack(scene, ways) {
+  const spaceOf = ({ to }) => ({ position: parseSquare(to), size: scene.me.size, altitude: 0 });
+  const nearest = ways.at(-1);
+  const back = { ...scene, me: { ...scene.me, space: spaceOf(nearest) } };
+  if (!back.standing.length) return nearest;
+  const goal = goalOf(back, []);
+  const range = likedRange(back);
+  const valued = [nearest, ...ways.slice(0, -1)].map((way) => ({ way, value: placeWorth(back, spaceOf(way), goal, range) }));
+  return valued.reduce((a, b) => (b.value > a.value + 0.05 ? b : a)).way;
 }
 
 /** An Opportunity Attack or something like it: the way that does the most. */

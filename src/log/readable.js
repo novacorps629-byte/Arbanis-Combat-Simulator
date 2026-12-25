@@ -113,7 +113,7 @@ function teller(events) {
       return `Death Saving Throw, ${e.mods ? test(e) : listing(e.dice)}, ${result}`;
     },
     recharge: (e) => `${e.ability} recharge, rolls ${e.total}`,
-    roll: (e) => `${e.cause}, rolls ${listing(e.dice)}, ${e.total}`,
+    roll: (e) => `${e.cause}, rolls ${listing(e.dice)}${e.total === undefined ? '' : `, ${e.total}`}`,
     condition: (e) => `${name(e.who)} ${e.gained ? 'is now' : 'is no longer'} ${e.condition}`,
     effect: (e) => `${e.effect} ${e.gained ? 'now affects' : 'no longer affects'} ${name(e.who)}`,
     status: (e) => `${name(e.who)} ${STATUS[e.status]}`,

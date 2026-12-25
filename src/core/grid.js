@@ -317,7 +317,7 @@ function wallsBetween(grid, one, two) {
   return grid.moveWalls.filter((w) => segmentsMeet(a, b, w.from, w.to));
 }
 
-const offMap = (grid, { x, y }) => x < 0 || y < 0 || x >= grid.width || y >= grid.height;
+export const offMap = (grid, { x, y }) => x < 0 || y < 0 || x >= grid.width || y >= grid.height;
 
 const isIn = (group, { x, y }) => group === 'everywhere' || group.has(key(x, y));
 

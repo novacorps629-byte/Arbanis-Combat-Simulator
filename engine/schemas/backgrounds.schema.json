@@ -1907,6 +1907,9 @@
               "hallows": {
                 "type": "boolean"
               },
+              "presents": {
+                "type": "boolean"
+              },
               "slot_restores": {
                 "type": "integer",
                 "minimum": 1,

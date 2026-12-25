@@ -131,6 +131,8 @@ export interface CallerGrid {
   drop?(from: GridPoint, to: GridPoint, size: number): number;
   /** Whether a Long Jump of `feet` that began at `from` hasn't gone straight to `to`. */
   jumpBends?(from: GridPoint, to: GridPoint, feet: number): boolean;
+  /** Whether a space is partly off the map, so that nothing can ever be there. */
+  offMap?(at: GridPoint, size: number): boolean;
   /** Whether a space is in the water. */
   water?(at: GridPoint, size: number): boolean;
   /** Whether any of a space is Difficult Terrain, for someone who lands there. */

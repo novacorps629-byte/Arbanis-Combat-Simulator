@@ -236,6 +236,7 @@ export interface FeatureActionLine {
   readonly most?: number;
   readonly sees?: boolean;
   readonly hallows?: boolean;
+  readonly presents?: boolean;
   readonly slot_restores?: number;
   readonly creature_types: readonly string[];
   readonly removes: readonly string[];
@@ -1172,6 +1173,7 @@ export function computeSheet(
             ...(a.most ? { most: Math.max(1, mod[a.most]) } : {}),
             ...(a.sees ? { sees: true } : {}),
             ...(a.hallows ? { hallows: true } : {}),
+            ...(a.presents ? { presents: true } : {}),
             ...(a.slot_restores ? { slot_restores: a.slot_restores } : {}),
             creature_types: a.creature_types,
             removes: a.removes,

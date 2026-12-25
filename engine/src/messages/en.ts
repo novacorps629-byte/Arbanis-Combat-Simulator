@@ -591,6 +591,7 @@ export const MESSAGES_EN = {
   "refusal.nothing_to_invoke": "{name} can't do that with {spell}",
   "refusal.not_foretold": "There is no foretelling roll of {d20} left",
   "refusal.cant_hear": "{name} can't hear {caster}",
+  "refusal.cant_understand": "{name} has no language, and can't understand {caster}",
   "refusal.prayed_for": "{spell} can't help {name} again before a Long Rest",
   "refusal.magic_circle": "{name} can't cross the edge of {label}",
   "refusal.no_position_place": "{name} has no position: place it first",
@@ -880,6 +881,7 @@ export const MESSAGES_EN = {
   "roll.save": "{ability} saving throw",
   "roll.death_save": "Death Saving Throw",
   "roll.check": "{label} check",
+  "roll.initiative": "Initiative roll",
   "decision.inspiration":
     "{name}: {what} {total} vs {target}. Add the Bardic Inspiration die (d{die})?",
   "decision.heroic_inspiration":
@@ -908,6 +910,7 @@ export const MESSAGES_EN = {
   "decision.empowered_spell":
     "{name}: use Empowered Spell on {spell} ({total} damage), and roll up to {most, plural, one {# die} other {# dice}} again?",
   "decision.seeking_spell": "{name}: use Seeking Spell on {spell} ({total} misses)?",
+  "decision.returns": "{name}: where does it come back from {spell}?",
   "decision.leap": "{name}: {spell} leaps on. Does it go for someone else?",
   "spell.drains": "{name} regains {amount} Hit Points from it.",
   "mislead.hit": "{by} hits only the illusory double of {name}.",

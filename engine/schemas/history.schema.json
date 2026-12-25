@@ -3208,6 +3208,9 @@
                           "vapor": {
                             "type": "boolean"
                           },
+                          "hover": {
+                            "type": "boolean"
+                          },
                           "blinks": {
                             "type": "boolean"
                           },
@@ -4729,6 +4732,9 @@
                               "vapor": {
                                 "type": "boolean"
                               },
+                              "hover": {
+                                "type": "boolean"
+                              },
                               "blinks": {
                                 "type": "boolean"
                               },
@@ -4946,6 +4952,7 @@
                             "fall_into_water",
                             "slow_fall",
                             "counterspell",
+                            "returns",
                             "new_target",
                             "feather_fall",
                             "leap",
@@ -9237,6 +9244,9 @@
                     "additionalProperties": false
                   },
                   "vapor": {
+                    "type": "boolean"
+                  },
+                  "hover": {
                     "type": "boolean"
                   },
                   "blinks": {

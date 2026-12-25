@@ -9,6 +9,7 @@ import { itemCasting } from './effects.js';
 import { around, context, isDead, memberOf, viewOf } from './fight.js';
 import { itemPowers } from './item-options.js';
 import { spaceOf } from './movement.js';
+import { placesNear } from './nature.js';
 import { isHiddenFrom } from './senses.js';
 import { offerForms } from './shapes.js';
 import { offerArcane } from './arcane-options.js';
@@ -157,7 +158,9 @@ export function offerSpell(state, me, { action, targets }, offer) {
     squares.slice(0, 5).some((to) => offer(undefined, { targets: [me.id], to }, { choose }));
     // Dimension Door takes a willing creature within 5 feet along (page 123).
     const near = m.brings ? state.encounter.combatants.filter((x) => x.id !== me.id && x.side === me.side && x.position && !isDead(state, x) && distance(around(state).map, spaceOf(state, me.id), spaceOf(state, x.id)) <= m.brings) : [];
-    for (const x of near) squares.slice(0, 5).some((to) => offer(x.id, { targets: [me.id, x.id], to }, { way: `with ${x.name}`, choose }));
+    // It comes out beside its caster, so there has to be room for it (page 123).
+    const room = (to, x) => placesNear(state, { ...spaceOf(state, me.id), position: to, altitude: 0 }, spaceOf(state, x.id).size, 5).length > 0;
+    for (const x of near) squares.filter((to) => room(to, x)).slice(0, 5).some((to) => offer(x.id, { targets: [me.id, x.id], to }, { way: `with ${x.name}`, choose }));
   } else if (m.dispels) dispels(state, { targets, range, level: slot }, offer);
   else if (m.wall) walls(state, me, spell, slot, offer, power && itemCasting(state, me.id, power));
   else if (m.levitates) {

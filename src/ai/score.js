@@ -215,7 +215,7 @@ function conditionWorth(target, conditions, chance, others = 1) {
     // Only those who cast mind the Silence, and there is little gain in sending the last one away.
     if (condition === 'silenced' && !target.spells) continue;
     if (['gone', 'enclosed'].includes(condition) && !others) continue;
-    const lasts = until || condition === 'prone' ? 1 : repeats ? 1 + chance + chance * chance : Math.min(TURNS, rounds ?? TURNS);
+    const lasts = until || (condition === 'prone' && !repeats) ? 1 : repeats ? 1 + chance + chance * chance : Math.min(TURNS, rounds ?? TURNS);
     best = Math.max(best, ((HOLDS[condition] ?? 0.1) + (dazes ? 0.2 : idles ? 0.6 : 0)) * lasts * (fragile ? 0.6 : 1));
   }
   return Math.min(TURNS, best) * target.power * chance;
@@ -346,6 +346,15 @@ export function heldWorth(scene) {
     return sum + (profile.priorities.control / 3) * lasts * x.power * wanted(scene, x);
   }, 0));
   return scene.held;
+}
+/**
+ * Sleet Storm: whoever fails one of the saves there, now or a turn later, loses its Concentration.
+ * Looking ahead doesn't see it, because the board doesn't know what an enemy keeps up.
+ */
+export function brokenWorth({ me, profile }, does, target) {
+  if (!does.breaks || !(target.concentrating || target.id === me.id)) return 0;
+  const chance = failChance(does.dc, target.save ?? 1);
+  return (profile.priorities.control / 3) * (1 - (1 - chance) ** 2) * 1.5 * HELD;
 }
 /** The part of that which looking ahead sees for itself, so that it isn't counted twice. */
 export const seenAhead = (scene, does) => (does.concentration && scene.me.concentrating ? heldWorth(scene) - HELD : 0);
@@ -590,6 +599,7 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
   sum += 0.01 * expected;
   const control = priorities.control / 3;
   if (does.conditions) sum += control * conditionWorth(target, does.conditions, chance, scene.standing.length - 1) * (does.level ? outlasts(scene, target) : 1);
+  sum += brokenWorth(scene, does, target);
   // A scratch would only wake it.
   if (target.wakes && expected > 0 && expected < left) sum -= chance * HOLDS.unconscious * target.power;
   if (does.also) {

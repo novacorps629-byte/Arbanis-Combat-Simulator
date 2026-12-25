@@ -186,7 +186,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         cause,
       });
     },
-    initiative({ by, dice: rolled, bonus, total, mode, reasons }) {
+    initiative({ by, dice: rolled, bonus, total, mode, reasons, replaced }) {
       add({
         type: 'initiative',
         who: by,
@@ -194,6 +194,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         mode: mode === 'normal' ? undefined : mode,
         why: reasons.length ? reasons : undefined,
         d20: total - bonus,
+        replaced,
         mods: bonus ? [mod('Initiative', bonus)] : [],
         total,
       });

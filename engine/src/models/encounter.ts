@@ -757,6 +757,7 @@ export const PendingSchema = z.object({
     "slow_fall",
     // Our addition: cast Counterspell on the spell a creature is casting.
     "counterspell",
+    "returns",
     "new_target",
     // Our addition: cast Feather Fall as someone falls.
     "feather_fall",

@@ -17977,8 +17977,12 @@ function wholeZone(e: Encounter, ctx: EncounterContext, z: Zone): Set<string> | 
   };
   // An Emanation leaves out the space it comes from, but whoever a Flaming Sphere has rolled into
   // stands "within 5 feet of the sphere" all the same, as does whoever is in the Faithful Hound's.
+  // The light of a Rod of Alertness shines on the space it is planted in too (P46).
+  const planted = z.aura && z.area.shape === "emanation";
   const own =
-    (z.ram || z.seizes || z.bites || z.shields_from || z.only_types) && z.point ? spaceKeys(z.point, z.space) : [];
+    (z.ram || z.seizes || z.bites || z.shields_from || z.only_types || planted) && z.point
+      ? spaceKeys(z.point, z.space)
+      : [];
   if (ctx.grid) {
     return new Set([...ctx.grid.area(z.area, origin, placement, mapWalls(e)).squares, ...own]);
   }

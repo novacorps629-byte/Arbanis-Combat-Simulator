@@ -77,24 +77,36 @@ export function placeCalled(state, act) {
   return events;
 }
 
-/** The familiar of someone who knows Find Familiar. */
-function callFamiliar(state, id, { form, at, type = 'fey', profile }, act) {
+const CHAIN_FORMS = ['imp', 'pseudodragon', 'quasit', 'skeleton', 'sphinx-of-wonder', 'sprite', 'venomous-snake'];
+
+/** The familiar of someone who knows Find Familiar, Wild Companion, or Pact of the Chain. */
+function callFamiliar(state, id, { form, at, type = 'fey', speed, profile }, act) {
   const { catalog } = around(state);
   const { build, state: now } = state.characters[id];
   const { name } = memberOf(state, id);
-  const spell = engine.computePlaySheet(build, now, catalog).spells
-    .find((line) => catalog.spells[line.id].mechanics?.summon?.delivers);
+  const sheet = engine.computePlaySheet(build, now, catalog);
+  const spell = sheet.spells.find((line) => catalog.spells[line.id].mechanics?.summon?.delivers);
   const companion = 'druid:wild-companion';
-  const druid = !spell && engine.computePlaySheet(build, now, catalog).actions.some(({ key }) => key === companion);
-  if (!spell && !druid) throw new Error(`${name} doesn't know Find Familiar, so it can't start with a familiar.`);
-  const { forms } = catalog.spells[druid ? 'find-familiar' : spell.id].mechanics.summon;
-  if (!forms.some((x) => x.id === form)) throw new Error(`A familiar can't be a "${form}". It can be a ${forms.map((x) => x.id).join(', ')}.`);
-  if (druid) {
+  const druid = !spell && sheet.actions.some(({ key }) => key === companion);
+  const chain = sheet.rules.includes('pact_of_the_chain');
+  const chainFree = sheet.limited_uses.find((u) => u.key.endsWith(':pact-of-the-chain'))?.key ?? null;
+  if (!spell && !druid && !chain) throw new Error(`${name} doesn't know Find Familiar, so it can't start with a familiar.`);
+  const baseForms = catalog.spells['find-familiar'].mechanics.summon.forms.map((x) => x.id);
+  const allowed = chain ? [...baseForms, ...CHAIN_FORMS] : baseForms;
+  if (!allowed.includes(form)) throw new Error(`A familiar can't be a "${form}". It can be a ${allowed.join(', ')}.`);
+  const summon = {
+    forms: [form],
+    creature_type: type,
+    ...(speed ? { chain_speed: speed } : {}),
+  };
+  if (chain && chainFree) {
+    act({ type: 'cast', id, spell: 'find-familiar', targets: [], free: chainFree, summon });
+  } else if (druid) {
     // Wild Companion (page 42): always Fey. It was called before the last Short Rest, which gave the
     // use of Wild Shape back.
     act({ type: 'feature', id, feature: companion, summon: { forms: [form] } });
     state.characters[id] = { build, state: { ...state.characters[id].state, uses_spent: now.uses_spent } };
-  } else act({ type: 'cast', id, spell: spell.id, targets: [], summon: { forms: [form], creature_type: type } });
+  } else act({ type: 'cast', id, spell: spell.id, targets: [], summon });
   const { id: who } = state.encounter.combatants.at(-1);
   act({ type: 'place', id: who, ...(at ? parseSquare(at) : beside(state, id)) });
   if (profile !== undefined) state.profiles[who] = profile;

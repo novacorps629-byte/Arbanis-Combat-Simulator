@@ -26,7 +26,7 @@ function average(text) {
  * what somebody holds (spell-options.js and nature.js).
  */
 export const describesItself = (m) => Boolean(m?.force || m?.imbues || m?.heats_metal || m?.tends_plants || m?.zone?.moves_along || m?.zone?.plants || m?.zone?.bars_except || m?.summon
-  || m?.zone?.seizes || m?.zone?.bites || m?.zone?.boosts || m?.zone?.passage || m?.modifiers?.some(({ enclosed }) => enclosed));
+  || m?.zone?.seizes || m?.zone?.bites || m?.zone?.boosts || m?.zone?.passage || m?.compels || m?.modifiers?.some(({ enclosed }) => enclosed));
 export const NOTHING = { dice: 0, flat: 0, types: [] };
 
 /** One hit in this many shows a 20 on the d20, when two in three attacks hit. */
@@ -146,6 +146,7 @@ function attackEffect(view, { attack, thrown, light_extra: light, cleave, bonus,
     ...(line.too_heavy || (view.untrained_armor && ['str', 'dex'].includes(line.ability)) ? { tooHeavy: true } : {}),
     // Extra damage it may ask for, such as Colossus Slayer or Sneak Attack.
     ability: line.ability,
+    ...(line.pact_weapon ? { pact: true } : {}),
     ...chosen,
     ...(usable.length ? {
       riders: usable.map((r) => ({
@@ -207,7 +208,11 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
   if (holy.burns) damage.dice += holy.burns;
   const heal = m.heal && average(m.heal.dice).dice + (m.heal.bonus ?? 0) + above * average(m.upcast?.heal).dice + (m.heal.add_modifier ? casting.modifier ?? 0 : 0) + disciple;
   const mark = m.mark && average(m.mark.dice).dice;
-  const temporary = m.temp_hp ? average(m.temp_hp.dice).dice + (m.temp_hp.bonus ?? 0) + above * (m.temp_hp.upcast ?? 0) : 0;
+  const temporary = m.temp_hp
+    ? (free && me.character !== null && sheetOf(state, me.character)?.limited_uses.find((u) => u.key === free)?.casts?.max_dice
+      ? parseDice(m.temp_hp.dice).groups.reduce((sum, { count, sides }) => sum + count * sides, 0) + (m.temp_hp.bonus ?? 0)
+      : average(m.temp_hp.dice).dice + (m.temp_hp.bonus ?? 0) + above * (m.temp_hp.upcast ?? 0))
+    : 0;
   const works = damage.dice + damage.flat > 0 || heal || temporary || m.pushes || mark || m.conditions.length || m.modifiers?.length || m.zone || m.on_hit.length || m.on_failed_save.length || m.projectiles
     || m.commands || m.weapon_bonus || m.removes || m.grants || m.lasts?.wards || m.carries || holy.removes
     || m.cures || m.rests || m.slays || m.restores_slot || (from && m.summon);
@@ -215,8 +220,8 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
   // "Choose a Humanoid that you can see within range."
   const only = /^(?:Choose|You attempt to \w+) (?:a|one) (Humanoid|Beast|Undead|Construct)\b/.exec(spell.description)?.[1];
   const feet = m.again?.around ?? (Number(/^(\d+)/.exec(spell.range)?.[1]) || (spell.range === 'Touch' || m.attack === 'melee' ? 5 : 0));
-  // Improved Elemental Fury (page 43): "the spell's range increases by 300 feet".
-  const farther = feet >= 10 && engine.reachesFar(view, spell) ? 300 : 0;
+  // Improved Elemental Fury (page 43) and Eldritch Spear (page 73).
+  const farther = (feet >= 10 && engine.reachesFar(view, spell) ? 300 : 0) + engine.spellRangeBonus(context(state), me, spell);
   return {
     roll: m.attack ? 'attack' : m.save ? 'save' : 'none',
     ...(m.modifiers?.length ? { lays: spell.name } : {}),
@@ -367,7 +372,7 @@ function switchEffect(state, me, { item, power, toggle }) {
   return does.boost || does.modifiers || does.flies || does.reveals || does.hastens ? does : null;
 }
 
-function featureEffect(state, me, { feature }) {
+export function featureEffect(state, me, { feature, familiar, attack: famAttack }) {
   const f = sheetOf(state, me.character).actions.find(({ key }) => key === feature);
   if (!f) return null;
   // The options for these say what they do themselves, with whom they are for (more-options.js).
@@ -379,13 +384,48 @@ function featureEffect(state, me, { feature }) {
     const spell = spellEffect(state, me, { spell: f.cast.spell });
     return spell && { ...spell, level: 0, limited: true };
   }
+  const sheet = sheetOf(state, me.character);
+  if (f.eldritch_smite) {
+    const slot = sheet.play.pact_magic?.slot_level ?? 1;
+    return {
+      roll: 'none', range: 10_000, limited: true,
+      damage: { dice: (1 + slot) * 4.5, flat: 0, types: ['force'] },
+      conditions: [{ condition: 'prone' }],
+      only: (me.pact_hits ?? []).map(({ on }) => on),
+    };
+  }
+  if (f.lifedrinker) {
+    return {
+      roll: 'none', range: 10_000, limited: false,
+      damage: { dice: 3.5, flat: 0, types: ['necrotic'] },
+      only: (me.pact_hits ?? []).map(({ on }) => on),
+    };
+  }
+  if (f.hurls_through_hell) {
+    const dc = viewOf(state, me.id).spellcasting[0]?.save_dc ?? 8 + sheet.proficiency_bonus + sheet.modifiers.cha;
+    return {
+      roll: 'save', ability: 'cha', dc, half: false, range: 10_000, limited: true,
+      damage: { dice: 44, flat: 0, types: ['psychic'] },
+      conditions: [{ condition: 'incapacitated', rounds: 1 }],
+      only: [...(me.hits ?? [])],
+    };
+  }
+  if (f.commands_familiar && familiar) {
+    const fam = memberOf(state, familiar);
+    const line = fam && viewOf(state, fam.id).attacks.find((a) => !famAttack || a.name === famAttack);
+    if (!line) return null;
+    return {
+      roll: 'attack', bonus: line.attack_bonus, critical: 20, melee: line.kind === 'melee',
+      range: line.kind === 'melee' ? (line.reach ?? 5) : (line.range?.normal ?? 5),
+      damage: damageOf(line.damage_parts),
+    };
+  }
   const heal = f.heal && !f.heal.pooled ? average(f.heal.dice).dice + f.heal.bonus : 0;
   const { save } = f;
   // Tireless and Nature's Veil (page 59).
   if (f.veils || (f.temp_hp && f.economy === 'action')) {
     return { roll: 'none', damage: { ...NOTHING }, range: 0, limited: true, ...(f.veils ? { hides: true } : { temporary: average(f.temp_hp.dice).dice + f.temp_hp.bonus }) };
   }
-  const sheet = sheetOf(state, me.character);
   // Sear Undead: a d8 for each point of Wisdom on every Undead that fails (page 37).
   const sears = feature.endsWith(':turn-undead') && sheet.rules.includes('sear_undead') ? damageOf([{ dice: `${Math.max(1, sheet.modifiers.wis)}d8`, bonus: 0, type: 'radiant' }]) : null;
   if (!heal && !save && !f.extra_action && !f.attacks && !f.marks_fate && !f.removes.length) return null;
@@ -562,6 +602,9 @@ export function ownPart(state, id) {
   const traits = blockOf(state, c)?.traits ?? [];
   return {
     attacksPerAction: view.attacks_per_action,
+    // Thirsting Blade and Devouring Blade (pages 72 and 74): more, but with the pact weapon only.
+    pactAttacks: c.character === null ? 0 : sheetOf(state, c.character).pact_attacks ?? 0,
+    pactOnly: c.pact_extra ?? 0,
     speed: Math.max(...Object.values(budgets)),
     moved: spent,
     used: { action: c.used.action, bonusAction: c.used.bonus_action, reaction: c.used.reaction },
@@ -595,6 +638,7 @@ export function ownPart(state, id) {
       return {
         name: line.name, weapon: Boolean(line.weapon), melee: line.kind === 'melee', bonus: line.attack_bonus, damage: dice + flat,
         reach: line.reach ?? 0, range: line.range?.normal ?? 0, ability: line.ability ?? null,
+        ...(line.pact_weapon ? { pact: true } : {}),
       };
     }),
   };

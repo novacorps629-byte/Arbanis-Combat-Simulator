@@ -183,6 +183,11 @@ features:
       name: Bardic Inspiration
       max: {ability: cha, min: 1}
       recharge: short
+    actions:
+    - id: font-of-inspiration
+      name: Font of Inspiration
+      economy: free
+      restores: {resource: bardic-inspiration, amount: 1, for_slot: true}
   '6':
     choices:
     - id: prepared
@@ -209,6 +214,20 @@ features:
       spell_list: bard
       tag: bard-prepared
       swap: class_level
+    actions:
+    - id: countercharm
+      name: Countercharm
+      economy: reaction
+      presents: true
+      range: 30
+      modifies_roll:
+        rolls: [save]
+        when: failure
+        sign: reroll_advantage
+        who: any
+        sees: false
+        self_ok: true
+        conditions: [charmed, frightened]
   '8':
     choices:
     - id: feat
@@ -332,6 +351,11 @@ features:
       hint: 'Magical Secrets: from the Bard, Cleric, Druid, or Wizard list.'
       tag: bard-prepared
       swap: class_level
+    actions:
+    - id: superior-inspiration
+      name: Superior Inspiration
+      economy: initiative
+      restores: {resource: bardic-inspiration, up_to: 2}
   '19':
     traits:
     - name: Epic Boon
@@ -370,3 +394,4 @@ features:
       tag: bard-prepared
       swap: class_level
     spells: [power-word-heal, power-word-kill]
+    rules: [words_of_creation]

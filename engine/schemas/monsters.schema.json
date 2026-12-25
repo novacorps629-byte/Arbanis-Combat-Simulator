@@ -1778,6 +1778,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -2517,6 +2523,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -4116,6 +4128,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -4855,6 +4873,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -6210,6 +6234,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -6949,6 +6979,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -8163,6 +8199,12 @@
                                 "dc"
                               ],
                               "additionalProperties": false
+                            },
+                            "compelled": {
+                              "type": "boolean"
+                            },
+                            "protector": {
+                              "type": "string"
                             }
                           }
                         }
@@ -9393,6 +9435,12 @@
                                     "dc"
                                   ],
                                   "additionalProperties": false
+                                },
+                                "compelled": {
+                                  "type": "boolean"
+                                },
+                                "protector": {
+                                  "type": "string"
                                 }
                               }
                             }
@@ -10132,6 +10180,12 @@
                                     "dc"
                                   ],
                                   "additionalProperties": false
+                                },
+                                "compelled": {
+                                  "type": "boolean"
+                                },
+                                "protector": {
+                                  "type": "string"
                                 }
                               }
                             }
@@ -11948,6 +12002,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -12687,6 +12747,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -14930,6 +14996,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -15669,6 +15741,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -17268,6 +17346,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -18007,6 +18091,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -19362,6 +19452,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -20101,6 +20197,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -21315,6 +21417,12 @@
                                 "dc"
                               ],
                               "additionalProperties": false
+                            },
+                            "compelled": {
+                              "type": "boolean"
+                            },
+                            "protector": {
+                              "type": "string"
                             }
                           }
                         }
@@ -22545,6 +22653,12 @@
                                     "dc"
                                   ],
                                   "additionalProperties": false
+                                },
+                                "compelled": {
+                                  "type": "boolean"
+                                },
+                                "protector": {
+                                  "type": "string"
                                 }
                               }
                             }
@@ -23284,6 +23398,12 @@
                                     "dc"
                                   ],
                                   "additionalProperties": false
+                                },
+                                "compelled": {
+                                  "type": "boolean"
+                                },
+                                "protector": {
+                                  "type": "string"
                                 }
                               }
                             }
@@ -25100,6 +25220,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -25839,6 +25965,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -28082,6 +28214,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -28821,6 +28959,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -30420,6 +30564,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -31159,6 +31309,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -32514,6 +32670,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -33253,6 +33415,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -34467,6 +34635,12 @@
                                 "dc"
                               ],
                               "additionalProperties": false
+                            },
+                            "compelled": {
+                              "type": "boolean"
+                            },
+                            "protector": {
+                              "type": "string"
                             }
                           }
                         }
@@ -35697,6 +35871,12 @@
                                     "dc"
                                   ],
                                   "additionalProperties": false
+                                },
+                                "compelled": {
+                                  "type": "boolean"
+                                },
+                                "protector": {
+                                  "type": "string"
                                 }
                               }
                             }
@@ -36436,6 +36616,12 @@
                                     "dc"
                                   ],
                                   "additionalProperties": false
+                                },
+                                "compelled": {
+                                  "type": "boolean"
+                                },
+                                "protector": {
+                                  "type": "string"
                                 }
                               }
                             }
@@ -38252,6 +38438,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -38991,6 +39183,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -41234,6 +41432,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -41973,6 +42177,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -43572,6 +43782,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -44311,6 +44527,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -45666,6 +45888,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -46405,6 +46633,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -47619,6 +47853,12 @@
                                 "dc"
                               ],
                               "additionalProperties": false
+                            },
+                            "compelled": {
+                              "type": "boolean"
+                            },
+                            "protector": {
+                              "type": "string"
                             }
                           }
                         }
@@ -48849,6 +49089,12 @@
                                     "dc"
                                   ],
                                   "additionalProperties": false
+                                },
+                                "compelled": {
+                                  "type": "boolean"
+                                },
+                                "protector": {
+                                  "type": "string"
                                 }
                               }
                             }
@@ -49588,6 +49834,12 @@
                                     "dc"
                                   ],
                                   "additionalProperties": false
+                                },
+                                "compelled": {
+                                  "type": "boolean"
+                                },
+                                "protector": {
+                                  "type": "string"
                                 }
                               }
                             }
@@ -51404,6 +51656,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -52143,6 +52401,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -54460,6 +54724,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -55199,6 +55469,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -56798,6 +57074,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -57537,6 +57819,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -58892,6 +59180,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -59631,6 +59925,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -60845,6 +61145,12 @@
                                 "dc"
                               ],
                               "additionalProperties": false
+                            },
+                            "compelled": {
+                              "type": "boolean"
+                            },
+                            "protector": {
+                              "type": "string"
                             }
                           }
                         }
@@ -62075,6 +62381,12 @@
                                     "dc"
                                   ],
                                   "additionalProperties": false
+                                },
+                                "compelled": {
+                                  "type": "boolean"
+                                },
+                                "protector": {
+                                  "type": "string"
                                 }
                               }
                             }
@@ -62814,6 +63126,12 @@
                                     "dc"
                                   ],
                                   "additionalProperties": false
+                                },
+                                "compelled": {
+                                  "type": "boolean"
+                                },
+                                "protector": {
+                                  "type": "string"
                                 }
                               }
                             }
@@ -64630,6 +64948,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -65369,6 +65693,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -67929,6 +68259,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -68668,6 +69004,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -70267,6 +70609,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -71006,6 +71354,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -72361,6 +72715,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -73100,6 +73460,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -74314,6 +74680,12 @@
                                   "dc"
                                 ],
                                 "additionalProperties": false
+                              },
+                              "compelled": {
+                                "type": "boolean"
+                              },
+                              "protector": {
+                                "type": "string"
                               }
                             }
                           }
@@ -75544,6 +75916,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -76283,6 +76661,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -78099,6 +78483,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -78838,6 +79228,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -81081,6 +81477,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -81820,6 +82222,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -83419,6 +83827,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -84158,6 +84572,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -85513,6 +85933,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -86252,6 +86678,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -87466,6 +87898,12 @@
                                   "dc"
                                 ],
                                 "additionalProperties": false
+                              },
+                              "compelled": {
+                                "type": "boolean"
+                              },
+                              "protector": {
+                                "type": "string"
                               }
                             }
                           }
@@ -88696,6 +89134,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -89435,6 +89879,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -91251,6 +91701,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -91990,6 +92446,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -94233,6 +94695,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -94972,6 +95440,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -96571,6 +97045,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -97310,6 +97790,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -98665,6 +99151,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -99404,6 +99896,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -100618,6 +101116,12 @@
                                   "dc"
                                 ],
                                 "additionalProperties": false
+                              },
+                              "compelled": {
+                                "type": "boolean"
+                              },
+                              "protector": {
+                                "type": "string"
                               }
                             }
                           }
@@ -101848,6 +102352,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -102587,6 +103097,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -104403,6 +104919,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -105142,6 +105664,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -107385,6 +107913,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -108124,6 +108658,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -109723,6 +110263,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -110462,6 +111008,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -111817,6 +112369,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -112556,6 +113114,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -113770,6 +114334,12 @@
                                   "dc"
                                 ],
                                 "additionalProperties": false
+                              },
+                              "compelled": {
+                                "type": "boolean"
+                              },
+                              "protector": {
+                                "type": "string"
                               }
                             }
                           }
@@ -115000,6 +115570,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -115739,6 +116315,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -117555,6 +118137,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -118294,6 +118882,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -120611,6 +121205,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -121350,6 +121950,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -122949,6 +123555,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -123688,6 +124300,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -125043,6 +125661,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -125782,6 +126406,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -126996,6 +127626,12 @@
                                   "dc"
                                 ],
                                 "additionalProperties": false
+                              },
+                              "compelled": {
+                                "type": "boolean"
+                              },
+                              "protector": {
+                                "type": "string"
                               }
                             }
                           }
@@ -128226,6 +128862,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -128965,6 +129607,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -130781,6 +131429,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -131520,6 +132174,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }

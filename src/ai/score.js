@@ -49,7 +49,7 @@ export const struck = ({ bonus, damage }, attacks) => clamp(0.05, (8 + bonus) / 
 
 /** The best its own attacks do in a turn, or what someone of its level should do. */
 function ownPower(x) {
-  const strikes = x.strikes.map((strike) => struck(strike, x.attacksPerAction));
+  const strikes = x.strikes.map((strike) => struck(strike, Math.max(x.attacksPerAction, strike.pact ? x.pactAttacks ?? 0 : 0)));
   return Math.max(0, ...strikes, x.concentrating ? 6 : 0);
 }
 

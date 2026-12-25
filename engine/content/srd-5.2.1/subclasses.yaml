@@ -127,6 +127,7 @@
         text: When you make an ability check or attack roll and fail, you can expend one use of Bardic
           Inspiration; roll the Bardic Inspiration die, and add the number rolled to the d20, potentially
           turning a failure into a success. On a failure, the Bardic Inspiration isn't expended.
+      rules: [peerless_skill]
 - id: life-domain
   name: Life Domain
   class: cleric
@@ -1092,6 +1093,7 @@
         name: Dark One's Own Luck
         max: {ability: cha, min: 1}
         recharge: long
+      rules: [dark_ones_own_luck]
     '10':
       traits:
       - name: Fiendish Resilience
@@ -1175,6 +1177,20 @@
         name: Hurl Through Hell
         max: {value: 1}
         recharge: long
+      rules: [hurl_through_hell]
+      actions:
+      - id: hurl-through-hell
+        name: Hurl Through Hell
+        economy: free
+        uses: hurl-through-hell
+        target: other
+        after_hit: true
+        once_per_turn: true
+        hurls_through_hell: true
+      - id: hurl-through-hell-restore
+        name: Restore Hurl Through Hell
+        economy: free
+        restores: {resource: hurl-through-hell, amount: 1, for_pact_slot: true}
 - id: evoker
   name: Evoker
   class: wizard

@@ -19,8 +19,13 @@ const COVER = { none: 0, half: 2, 'three-quarters': 5 };
 /** What a use costs, and which of the two actions of a turn it takes. */
 export const slotOf = ({ cost }) => (cost === 'bonus_action' ? 'bonus' : cost === 'free' ? 'free' : 'main');
 
+/** How many attacks it has left, or gets with its action, with this weapon: a pact weapon can have more. */
+const attacksWith = (me, { pact }) => (me.attacksLeft
+  ? Math.max(1, me.attacksLeft - (pact ? 0 : me.pactOnly ?? 0))
+  : Math.max(me.attacksPerAction, pact ? me.pactAttacks ?? 0 : 0));
+
 /** Whether something only does good, so that it is for one's own side. */
-const isHelp = (does) => Boolean(does.heal || does.temporary || does.removes || does.weaponBonus || does.hides || does.arms || does.veils || does.wards || does.revives || does.cures || does.boost || does.summons || does.restores || does.flies || does.hastens || does.reveals || does.strike || does.shell || does.boosts
+const isHelp = (does) => !does.mark && Boolean(does.heal || does.temporary || does.removes || does.weaponBonus || does.hides || does.arms || does.veils || does.wards || does.revives || does.cures || does.boost || does.summons || does.restores || does.flies || does.hastens || does.reveals || does.strike || does.shell || does.boosts
   || (does.roll === 'none' && does.modifiers?.length && !(does.damage.dice + does.damage.flat)));
 
 /**
@@ -95,7 +100,7 @@ export function usesOf(scene, extras = []) {
       continue;
     }
     const helps = isHelp(does);
-    const attacks = kind === 'attack' && entry.cost === 'attack' ? me.attacksLeft || me.attacksPerAction : 1;
+    const attacks = kind === 'attack' && entry.cost === 'attack' ? attacksWith(me, does) : 1;
     const targets = [];
     const consider = does.revives ? scene.fallen.filter((x) => entry.ways?.has(x.id))
       : does.dispels ? [...friends, ...foes].filter((x) => x.space && entry.ways?.has(x.id))

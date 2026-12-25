@@ -4236,5 +4236,11 @@
   {"target":"monsters/seahorse","op":"set","path":"actions.0.deed","value":{"do":"move","share":1,"safe":true,"swims":true}},
   {"target":"monsters/sahuagin-warrior","op":"set","path":"bonus_actions.0.deed","value":{"do":"move","share":1,"toward":true,"swims":true}},
   {"target":"monsters/giant-octopus","op":"set","path":"reactions.0.reacts","value":{"to":"inks","when":"damage","size":10}},
-  {"target":"monsters/octopus","op":"set","path":"reactions.0.reacts","value":{"to":"inks","when":"turn_end","within":5,"size":5}}
+  {"target":"monsters/octopus","op":"set","path":"reactions.0.reacts","value":{"to":"inks","when":"turn_end","within":5,"size":5}},
+  {"target": "spells/hellish-rebuke", "op": "set", "path": "mechanics.targets", "value": 1},
+  {"target": "spells/hex", "op": "set", "path": "mechanics.choose_ability", "value": ["str", "dex", "con", "int", "wis", "cha"]},
+  {"target": "spells/hex", "op": "set", "path": "mechanics.modifiers", "value": [{"rolls": ["check"], "mode": "disadvantage", "chosen_ability": true}]},
+  {"target": "spells/hex", "op": "set", "path": "mechanics.longer", "value": [{"level": 2, "duration": "Concentration, up to 4 hours", "concentration": true}, {"level": 3, "duration": "Concentration, up to 8 hours", "concentration": true}, {"level": 5, "duration": "Concentration, up to 24 hours", "concentration": true}]},
+  {"target": "spells/compulsion", "op": "set", "path": "mechanics.again", "value": {"economy": "bonus_action"}},
+  {"target": "spells/compulsion", "op": "set", "path": "mechanics.compels", "value": true}
 ]

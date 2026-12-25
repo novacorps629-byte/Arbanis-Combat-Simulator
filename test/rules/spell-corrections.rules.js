@@ -71,6 +71,36 @@ test('Gaseous Form, p. 134: no readied attack or spell, no Reaction spell, and n
   assert.ok(ids(later(state, 'priest')).some((id) => /divine-spark/.test(id)));
 });
 
+test('Gaseous Form, p. 134: neither Hellish Rebuke nor Countercharm in it, for a cloud can\'t talk', () => {
+  mage(5, 'gaseous-form');
+  hero('warlock', 5, { name: 'fiend', wanted: ['hellish-rebuke'] });
+  const struck = (form) => {
+    const state = scene(['mage C3', 'fiend D3'], ['ogre E3'], 'mage', tough('fiend', 'ogre'));
+    const from = later(form ? take(state, 'spell:gaseous-form:fiend').state : state, 'ogre');
+    let asked = false;
+    const { events } = take(from, 'attack:Greatclub:fiend', { dice: [[20, 18], [20, 18]], yes: (o) => { asked ||= o.id.startsWith('hellish-rebuke:'); return false; } });
+    assert.ok(only(events, 'attack')[0].hit);
+    return asked;
+  };
+  assert.deepEqual([struck(false), struck(true)], [true, false]);
+
+  hero('bard', 7, { name: 'singer' });
+  content.characters.set('dread', content.characters.get(mage(5, 'fear')));
+  mage(5, 'gaseous-form');
+  const frightened = (form) => {
+    const state = scene(['dread C5'], ['singer E5', 'fighter E6', 'mage F5'], 'mage', tough('singer', 'fighter'));
+    const from = later(form ? take(state, 'spell:gaseous-form:singer').state : state, 'dread');
+    let asked = false;
+    take(from, 'spell:fear', {
+      change: { area: { toward: { x: 4, y: 4 } } },
+      dice: [FAIL, FAIL, FAIL],
+      yes: (o, now) => { asked ||= now.encounter.pending?.about?.feature === 'Countercharm'; return false; },
+    });
+    return asked;
+  };
+  assert.deepEqual([frightened(false), frightened(true)], [true, false]);
+});
+
 test('Gaseous Form, p. 134: Shield can\'t be cast in it, and Lay On Hands still can be used', () => {
   mage(5, 'gaseous-form', 'shield');
   const state = scene(['mage C3'], ['bandit D3'], 'mage', tough('bandit'));

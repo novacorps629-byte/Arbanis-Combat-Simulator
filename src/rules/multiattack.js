@@ -61,13 +61,13 @@ export function readMultiattack(text, known, either = 'same', heads = null, abil
       };
       for (const [, count, raw] of left.matchAll(new RegExp(`\\b(${COUNT})(?:(?: melee| ranged)? attacks?)? with (?:its|his|her|their) ([a-zA-Z][\\w' -]*?)(?=,|\\s+and\\b|\\s+or\\b|$)`, 'gi'))) {
         const matched = matchKnown(raw);
-        if (matched) add([repeat(NUMBERS[count], [matched])]);
+        if (matched) add([repeat(numberOf(count), [matched])]);
       }
       // 2014 phrasing: "makes two greatsword attacks" (lowercase weapon name).
       if (found.length === 1 && !found[0].length) {
         for (const [, count, raw] of left.matchAll(new RegExp(`\\b(${COUNT}) ([a-z][\\w' -]*?) attacks?\\b`, 'g'))) {
           const matched = matchKnown(raw);
-          if (matched) add([repeat(NUMBERS[count], [matched])]);
+          if (matched) add([repeat(numberOf(count), [matched])]);
         }
       }
     }

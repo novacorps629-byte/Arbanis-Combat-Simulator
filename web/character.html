@@ -210,8 +210,11 @@ function showNotes(list) {
   box.innerHTML = list.map((n) => `<p class="small-text">${esc(n)}</p>`).join('');
 }
 
-function sendStep(step) {
+/** Sends a step, or what a function makes of the character once every earlier step is answered, so that quick clicks add up. */
+function sendStep(given) {
   queue = queue.then(async () => {
+    const step = typeof given === 'function' ? given() : given;
+    if (!step) return false;
     quiet();
     now = await ask('/api/character', { build: now.build, carry: now.carry, step });
     bgDraft = null;
@@ -220,6 +223,7 @@ function sendStep(step) {
     draw();
     return true;
   }).catch((error) => {
+    bgDraft = null;
     complain(error, 'top-problem');
     draw();
     return false;
@@ -800,10 +804,10 @@ function renderGearTab() {
             </div>
           </div>
           <div class="stepper">
-            <button type="button" data-gear-qty="${esc(it.written)}" data-next="${it.qty - 1}" aria-label="One less ${esc(it.title)}">−</button>
+            <button type="button" data-gear-qty="${esc(it.written)}" data-by="-1" aria-label="One less ${esc(it.title)}">−</button>
             <span>${it.qty}</span>
-            <button type="button" data-gear-qty="${esc(it.written)}" data-next="${it.qty + 1}" aria-label="One more ${esc(it.title)}">+</button>
-            <button type="button" class="small" data-gear-qty="${esc(it.written)}" data-next="0" style="width:auto;padding:0 10px;margin-left:4px">Remove</button>
+            <button type="button" data-gear-qty="${esc(it.written)}" data-by="1" aria-label="One more ${esc(it.title)}">+</button>
+            <button type="button" class="small" data-gear-qty="${esc(it.written)}" style="width:auto;padding:0 10px;margin-left:4px">Remove</button>
           </div>
         </li>`).join('')}</ul>`
       : '<p class="soft">No extra weapons, armor or magic items added yet. Your character still gets its starting equipment below.</p>'}
@@ -937,6 +941,28 @@ function renderSheetHtml() {
   `;
 }
 
+/** Remembers which parts are open, how far each list is scrolled and what has the focus, to put it all back after drawing. */
+function placeIn(panel) {
+  const called = (details) => details.querySelector('summary').textContent.replace(/\d+/g, '');
+  const lists = () => [...panel.querySelectorAll('.list')];
+  const open = new Set([...panel.querySelectorAll('details[open]')].map(called));
+  const scrolled = lists().map((list) => list.scrollTop);
+  const total = scrolled.length;
+  const el = panel.contains(document.activeElement) ? document.activeElement : null;
+  const same = el && [el.id && `#${CSS.escape(el.id)}`, ...Object.entries(el.dataset).map(([key, value]) => `[data-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}="${CSS.escape(value)}"]`),
+    el.matches('[type=checkbox],[type=radio]') && `[value="${CSS.escape(el.value)}"]`].filter(Boolean).join('');
+  const tab = activeTab;
+  return () => {
+    if (panel.dataset.tab === tab) {
+      for (const details of panel.querySelectorAll('details')) if (open.has(called(details))) details.open = true;
+      // The list of what is carried comes and goes, so the lists are matched from the last one.
+      lists().forEach((list, i, all) => { list.scrollTop = scrolled[i + total - all.length] ?? 0; });
+      if (same) panel.querySelector(same)?.focus({ preventScroll: true });
+    }
+    panel.dataset.tab = tab;
+  };
+}
+
 // --- Full Draw -----------------------------------------------------------------------------------
 
 function draw() {
@@ -957,7 +983,9 @@ function draw() {
     ${idx < TABS.length - 1 ? `<button type="button" class="main" data-tab="${TABS[idx + 1].id}">${esc(TABS[idx + 1].label)} →</button>` : '<span></span>'}
   </div>`;
 
+  const keepPlace = placeIn($('step-panel'));
   $('step-panel').innerHTML = body + nav;
+  keepPlace();
 
   const sheetHtml = renderSheetHtml();
   $('sheet-desktop').innerHTML = sheetHtml;
@@ -985,7 +1013,7 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (btn.id === 'btn-new') {
-    startFresh();
+    mayReplace().then((may) => may && startFresh()).catch((error) => complain(error, 'top-problem'));
     return;
   }
   if (btn.id === 'btn-copy') {
@@ -1031,10 +1059,11 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (d.pb) {
-    const scores = { ...now.build.base_scores };
-    const cur = scores[d.pb] ?? parts.creation.pointBuy.min_score;
-    scores[d.pb] = cur + Number(d.dir);
-    sendStep({ do: 'baseScores', scores });
+    sendStep(() => {
+      const scores = { ...now.build.base_scores };
+      scores[d.pb] = (scores[d.pb] ?? parts.creation.pointBuy.min_score) + Number(d.dir);
+      return { do: 'baseScores', scores };
+    });
     return;
   }
   if (d.bgPreset) {
@@ -1054,8 +1083,9 @@ document.addEventListener('click', (e) => {
     if (next <= 0) delete bonus[d.bgBonus];
     else bonus[d.bgBonus] = next;
     const total = Object.values(bonus).reduce((sum, n) => sum + (n || 0), 0);
+    if (total > 3) return;
     if (total === 0 || total === 3) {
-      bgDraft = null;
+      bgDraft = bonus; // Until the answer is here.
       sendStep({ do: 'backgroundBonus', bonus });
     } else {
       bgDraft = bonus;
@@ -1070,15 +1100,17 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (d.asi) {
-    const ch = now.choices.find((c) => c.key === d.asi);
-    if (!ch) return;
-    const next = [...ch.selected];
-    if (Number(d.dir) > 0) next.push(d.ab);
-    else {
-      const idx = next.lastIndexOf(d.ab);
-      if (idx >= 0) next.splice(idx, 1);
-    }
-    sendStep({ do: 'choice', key: d.asi, values: next });
+    sendStep(() => {
+      const ch = now.choices.find((c) => c.key === d.asi);
+      if (!ch) return null;
+      const next = [...ch.selected];
+      if (Number(d.dir) > 0) next.push(d.ab);
+      else {
+        const idx = next.lastIndexOf(d.ab);
+        if (idx >= 0) next.splice(idx, 1);
+      }
+      return { do: 'choice', key: d.asi, values: next };
+    });
     return;
   }
   if (d.gearKind) {
@@ -1087,8 +1119,7 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (d.addItem) {
-    const cur = now.carry[d.addItem] || 0;
-    sendStep({ do: 'gear', item: d.addItem, qty: cur + 1 });
+    sendStep(() => ({ do: 'gear', item: d.addItem, qty: (now.carry[d.addItem] || 0) + 1 }));
     return;
   }
   if (d.addMagic) {
@@ -1096,12 +1127,11 @@ document.addEventListener('click', (e) => {
     const vSel = row?.querySelector('[data-magic-var]');
     const bSel = row?.querySelector('[data-magic-base]');
     const partsId = [d.addMagic, vSel?.value, bSel?.value].filter(Boolean).join(':');
-    const cur = now.carry[partsId] || 0;
-    sendStep({ do: 'gear', item: partsId, qty: cur + 1 });
+    sendStep(() => ({ do: 'gear', item: partsId, qty: (now.carry[partsId] || 0) + 1 }));
     return;
   }
   if (d.gearQty !== undefined) {
-    sendStep({ do: 'gear', item: d.gearQty, qty: Number(d.next) });
+    sendStep(() => ({ do: 'gear', item: d.gearQty, qty: d.by ? Math.max(0, (now.carry[d.gearQty] || 0) + Number(d.by)) : 0 }));
     return;
   }
 });
@@ -1117,24 +1147,24 @@ $('step-panel').addEventListener('change', (e) => {
   if (d.lvClass) return sendStep({ do: 'levelClass', level: Number(d.lvClass), classId: el.value });
   if (d.lvHp) return sendStep({ do: 'levelHp', level: Number(d.lvHp), hp: el.value === '' ? null : Number(el.value) });
   if (d.score) {
-    const scores = { ...now.build.base_scores };
-    if (el.value === '') delete scores[d.score];
-    else scores[d.score] = Number(el.value);
-    return sendStep({ do: 'baseScores', scores });
+    return sendStep(() => {
+      const scores = { ...now.build.base_scores };
+      if (el.value === '') delete scores[d.score];
+      else scores[d.score] = Number(el.value);
+      return { do: 'baseScores', scores };
+    });
   }
   if (d.pickKey) {
-    const ch = now.choices.find((c) => c.key === d.pickKey);
-    if (!ch) return;
-    let values;
-    if (ch.count === 1) {
-      values = el.checked ? [el.value] : [];
-    } else {
+    const { value, checked } = el;
+    return sendStep(() => {
+      const ch = now.choices.find((c) => c.key === d.pickKey);
+      if (!ch) return null;
+      if (ch.count === 1) return { do: 'choice', key: d.pickKey, values: checked ? [value] : [] };
       const set = new Set(ch.selected);
-      if (el.checked) set.add(el.value);
-      else set.delete(el.value);
-      values = [...set];
-    }
-    return sendStep({ do: 'choice', key: d.pickKey, values });
+      if (checked) set.add(value);
+      else set.delete(value);
+      return { do: 'choice', key: d.pickKey, values: [...set] };
+    });
   }
   if (d.repOld) {
     if (!el.value) return sendStep({ do: 'choice', key: d.repOld, values: [] });
@@ -1149,10 +1179,13 @@ $('step-panel').addEventListener('change', (e) => {
     return;
   }
   if (d.beast) {
-    const set = new Set(now.wildShape?.selected ?? []);
-    if (el.checked) set.add(d.beast);
-    else set.delete(d.beast);
-    return sendStep({ do: 'forms', forms: [...set] });
+    const { checked } = el;
+    return sendStep(() => {
+      const set = new Set(now.wildShape?.selected ?? []);
+      if (checked) set.add(d.beast);
+      else set.delete(d.beast);
+      return { do: 'forms', forms: [...set] };
+    });
   }
   if (el.id === 'in-spell-level') {
     spellLevelFilter = el.value;
@@ -1186,8 +1219,8 @@ $('step-panel').addEventListener('input', (e) => {
 
 $('saved').addEventListener('change', async () => {
   const id = $('saved').value;
-  if (!id) return startFresh();
-  await openSaved(id);
+  if (!await mayReplace()) return;
+  await (id ? openSaved(id) : startFresh());
 });
 
 const onNameInput = () => {
@@ -1196,6 +1229,14 @@ const onNameInput = () => {
 };
 $('char-name').addEventListener('input', onNameInput);
 $('char-name').addEventListener('change', onNameInput);
+
+/** Asks before unsaved work is replaced. */
+async function mayReplace() {
+  await queue;
+  if (!isChanged || confirm('This character has changes that are not saved. Leave them?')) return true;
+  $('saved').value = fromId ?? '';
+  return false;
+}
 
 async function startFresh() {
   quiet();

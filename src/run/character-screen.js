@@ -13,6 +13,7 @@ import { itemOf, itemTitle, unattuned, withGear } from '../rules/gear.js';
 import { fillHero } from './heroes.js';
 import { listing, slug } from './names.js';
 import { HOME } from './quick.js';
+import { asSaved } from './request.js';
 import { unfinishedOfCharacter } from './unfinished.js';
 
 const { builder } = engine;
@@ -208,7 +209,8 @@ export function newCharacter() {
 export function openCharacter(id, content) {
   const raw = content.characters.get(id) ?? refuse('That saved character is not there any more.');
   const build = parseDraft(raw);
-  const carry = normalizeCarry(raw.carry, content.catalog);
+  // What a built-in character carries is written in the playtest fights, not on its sheet.
+  const carry = normalizeCarry(asSaved(id, content).carry, content.catalog);
   return { ...viewCharacter(build, carry, content), id, isOwn: isOwnCharacter(raw) };
 }
 

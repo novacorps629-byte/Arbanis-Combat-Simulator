@@ -54,6 +54,13 @@ This downloads Node.js for Windows, checks that it is the right file, and writes
 
 The map is drawn by `web/ground.js`, for this screen and the replay page. Both pages have it and `web/frames.js` copied in where they say `/* SHARED */`.
 
+## The character screen
+
+"Make or change a character" on the start page opens `web/character.html`, with `src/run/character-screen.js` behind it. The engine's character builder decides what may be chosen.
+
+- Characters are saved in `content/arbanis/characters` with `"source": "the character screen"`. Those that came with the simulator are never written over, but can be copied.
+- `carry` on a saved character is the extra gear it brings to a new fight. A saved fight keeps the gear it was saved with, and uses the character's newest class, level, abilities and spells.
+
 ## Playing fights and asking about them
 
 Each command first says one sentence that can be read aloud, then the details. Add `--json` for the same as data. `sim` here stands for `node bin/sim.js`.

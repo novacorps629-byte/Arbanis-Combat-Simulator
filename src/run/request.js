@@ -268,9 +268,11 @@ const SAVED_TACTICS = {
 export function asSaved(use, { setups, profiles, characters }) {
   const member = [...setups.values()].filter(({ characters: own }) => !own).flatMap(({ sides }) => sides.flatMap(({ members }) => members)).find((x) => x.use === use);
   const sheet = characters?.get(use);
-  const byClass = sheet?.source === 'the character screen' ? SAVED_TACTICS[sheet.class_id] : undefined;
+  const isFromScreen = sheet?.source === 'the character screen';
+  const byClass = isFromScreen ? SAVED_TACTICS[sheet.class_id] : undefined;
   const profile = member?.profile ?? (profiles.has(`careful-${use}`) ? `careful-${use}` : (byClass && profiles.has(byClass) ? byClass : undefined));
-  const carry = member?.carry ?? sheet?.carry;
+  // The character screen says what its own characters carry now. A saved fight may hold what one carried before.
+  const carry = isFromScreen ? sheet.carry : member?.carry ?? sheet?.carry;
   return { ...(profile ? { profile } : {}), ...(carry && Object.keys(carry).length ? { carry: { ...carry } } : {}) };
 }
 

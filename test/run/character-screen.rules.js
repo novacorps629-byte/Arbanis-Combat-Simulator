@@ -149,6 +149,26 @@ test('martial character built step by step saves cleanly, carries gear into enco
   await runSavedFight('bram-vs-ogre');
 });
 
+test('changed gear reaches the next fight, also when the character is in a saved fight already', async () => {
+  const added = async () => (await post('api/fight', { setup: (await get('api/fight')).setup, step: { do: 'add', side: 0, who: { use: 'una-changer' } } })).setup;
+  const save = (now, from) => post('api/character/save', { build: now.build, carry: now.carry, name: 'Una Changer', from });
+  let now = await steps(await get('api/character'), { do: 'class', value: 'fighter' }, { do: 'level', value: 5 }, { do: 'gear', item: 'plate-armor', qty: 1 }, { do: 'fillRest' });
+  await save(now);
+  const { setup } = await post('api/fight', { setup: await added(), step: { do: 'add', side: 1, who: { use: 'ogre' } } });
+  assert.deepEqual(setup.sides[0].members[0].carry, { 'plate-armor': 1 });
+  await post('api/fight/save', { setup, name: 'Una vs Ogre' });
+
+  now = await steps(await get('api/character/una-changer'), { do: 'gear', item: 'plate-armor', qty: 0 }, { do: 'gear', item: 'flame-tongue:greatsword', qty: 1 });
+  await save(now, 'una-changer');
+  assert.deepEqual((await added()).sides[0].members[0].carry, { 'flame-tongue:greatsword': 1 });
+  // The saved fight stays as it was saved.
+  assert.deepEqual((await get('api/fight/una-vs-ogre')).setup.sides[0].members[0].carry, { 'plate-armor': 1 });
+
+  now = await steps(await get('api/character/una-changer'), { do: 'gear', item: 'flame-tongue:greatsword', qty: 0 });
+  await save(now, 'una-changer');
+  assert.equal((await added()).sides[0].members[0].carry, undefined);
+});
+
 test('caster with unfinished spell/item warnings, Wild Shape, going back to earlier choices, and editing/copying', async () => {
   let now = await get('api/character');
   now = await steps(
@@ -250,6 +270,9 @@ test('built-in playtest characters, ready-made class names, monsters and illegal
   await refused('api/character/save', { build: opened.build, carry: opened.carry, name: 'Con' }, /Windows/);
   await refused('api/character/save', { build: opened.build, carry: opened.carry, name: '   ' }, /Give the character a name/);
   assert.equal(readFileSync(join(contentRoot, 'content/arbanis/characters/halvard.json'), 'utf8'), halvardBefore);
+
+  // A copy of Ailsa has what she carries in the playtest fights.
+  assert.deepEqual((await get('api/character/ailsa-kit')).carry, { 'healing-draught': 2, 'smoke-pot': 1 });
 
   // Saving a copy of Halvard under a new name succeeds without touching Halvard
   const copy = await post('api/character/save', { build: opened.build, carry: opened.carry, name: 'Halvard Twin', from: 'halvard' });

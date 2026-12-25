@@ -37,7 +37,7 @@ function hasRoom(state, me, at, size) {
   const { map } = around(state);
   if (at.x < 0 || at.y < 0 || at.x + size > map.width || at.y + size > map.height || standBlocked(map, at, size)) return false;
   const own = new Set(spaceSquares({ position: at, size }).map(({ x, y }) => key(x, y)));
-  return !state.encounter.combatants.some((x) => x.position && !isDead(state, x) && !x.altitude && !isHiddenFrom(state, me.id, x.id)
+  return !state.encounter.combatants.some((x) => x.position && !isDead(state, x) && (x.altitude ?? 0) < 5 * size && !isHiddenFrom(state, me.id, x.id)
     && spaceSquares(spaceOf(state, x.id)).some(({ x: a, y: b }) => own.has(key(a, b))));
 }
 

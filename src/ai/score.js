@@ -80,7 +80,7 @@ export function lookAt(view, who, profile) {
   });
   const me = creatures.find(({ id }) => id === who);
   if (me.space) for (const x of creatures) if (x.space) x.near = distance(grid, me.space, x.space);
-  const foes = creatures.filter((x) => !x.friend && x.space);
+  const foes = creatures.filter((x) => !x.friend && x.space && !x.enclosed);
   const friends = creatures.filter((x) => x.friend);
   // Friends who died, for a spell that brings them back.
   const fallen = view.creatures.filter((x) => x.dead && x.own && x.id !== who && x.at).map((x) => {
@@ -196,7 +196,7 @@ const HOLDS = {
   blinded: 0.5, frightened: 0.4, poisoned: 0.35, charmed: 0.3, prone: 0.25, grappled: 0.15, deafened: 0,
   'evil-eye': 0.35, 'heavy-limbs': 0.25, aloft: 0.6,
   // Banishment and Calm Emotions take its turns, and Silence some of a caster's spells.
-  gone: 1, calm: 0.8, silenced: 0.6,
+  gone: 1, calm: 0.8, silenced: 0.6, enclosed: 0.9,
   // In the thick of Plant Growth, a creature hardly gets anywhere.
   mired: 0.25,
   // Polymorph makes a harmless Beast of it, until that Beast's Hit Points are gone.
@@ -205,13 +205,13 @@ const HOLDS = {
 
 function conditionWorth(target, conditions, chance, others = 1) {
   let best = 0;
-  for (const { condition, repeat_save: repeats, until, rounds, ends_on_damage: fragile, dazes } of conditions) {
+  for (const { condition, repeat_save: repeats, until, rounds, ends_on_damage: fragile, dazes, idles } of conditions) {
     if (has(target, condition)) continue;
     // Only those who cast mind the Silence, and there is little gain in sending the last one away.
     if (condition === 'silenced' && !target.spells) continue;
-    if (condition === 'gone' && !others) continue;
+    if (['gone', 'enclosed'].includes(condition) && !others) continue;
     const lasts = until || condition === 'prone' ? 1 : repeats ? 1 + chance + chance * chance : Math.min(TURNS, rounds ?? TURNS);
-    best = Math.max(best, ((HOLDS[condition] ?? 0.1) + (dazes ? 0.2 : 0)) * lasts * (fragile ? 0.6 : 1));
+    best = Math.max(best, ((HOLDS[condition] ?? 0.1) + (dazes ? 0.2 : idles ? 0.6 : 0)) * lasts * (fragile ? 0.6 : 1));
   }
   return Math.min(TURNS, best) * target.power * chance;
 }
@@ -250,7 +250,7 @@ function modifierWorth(target, modifiers, danger, foes = []) {
     if (more) sum += (target.friend ? 1 : -1) * more * 0.65 * (target.attacksPerAction ?? (target.power >= 7 ? 2 : 1)) * TURNS;
     if (m.sees_invisible && target.friend && foes.some((x) => has(x, 'invisible') && x.seen === false)) sum += 0.4 * worth(target);
     if (m.speed_times < 1 && !target.friend) sum += 0.1 * worth(target);
-    sum += holyWorth(target, m, danger);
+    sum += holyWorth(target, m, danger) + arcaneWorth(target, m, danger, foes);
     // Barkskin: at least this AC, which is nothing for whoever has it already.
     if (m.ac_min && target.friend) sum += (Math.max(0, m.ac_min - target.ac) / 20) * 1.6 * danger * lasts;
     if (m.ac) sum += ((target.friend ? m.ac : -m.ac) / 20) * 1.6 * danger * lasts;
@@ -286,6 +286,26 @@ function holyWorth(target, m, danger) {
   if (m.sure_footed) sum += has(target, 'grappled', 'restrained', 'paralyzed') ? target.power : 0.02 * danger;
   if (m.heals_most && hurt) sum += 0.12 * danger;
   if (m.save_against) sum += 0.02 * danger;
+  return sum;
+}
+
+/** The other things a higher spell of the Sorcerer or the Wizard changes (SRD 5.2.1 pages 107 to 175). */
+function arcaneWorth(target, m, danger, foes) {
+  // Fear: it can only run. Confusion: it does what it wants on two faces of a d10.
+  if (!target.friend) return (m.flees ? 0.5 : m.confused ? 0.55 : 0) * worth(target);
+  let sum = 0;
+  // Stoneskin: about two thirds of what hits is Bludgeoning, Piercing or Slashing.
+  if (m.resists?.includes('slashing')) sum += 0.3 * danger;
+  // A cloud can't attack or cast, and nothing gets at someone in a sphere, or at whom they would.
+  if (m.vapor) sum -= 0.9 * worth(target);
+  if (m.enclosed) sum += target.left <= target.max / 4 ? 1.2 * danger - 0.9 * worth(target) : 0;
+  // Blink: gone after about half of its turns.
+  if (m.blinks) sum += 0.45 * 1.6 * danger;
+  if (m.double) sum += 0.3 * 1.6 * danger;
+  // Fire Shield: only whoever strikes from close by is burnt.
+  if (m.strikes_back) sum += 0.3 * TURNS * diceOf(m.strikes_back.dice) * Math.min(2, foes.filter(({ space: { position: { x, y } } }) => Math.max(Math.abs(x - target.space.position.x), Math.abs(y - target.space.position.y)) <= 3).length);
+  // Out of reach of those who can't fly, for whoever doesn't have to be close.
+  if (m.speeds?.fly && !target.flies) sum += bestWeapon(target)?.melee ? (foes.length && foes.every((x) => x.space.altitude >= 10) ? 0.5 * worth(target) : 0) : 0.2 * danger;
   return sum;
 }
 
@@ -406,7 +426,8 @@ function strikeDamage(scene, does, target, mode, cover) {
   const marked = me.quarry.find(({ on, attack }) => on === target.id && (!attack || attack === does.attack))?.damage ?? 0;
   const chance = hitChance(does.bonus, target.ac + cover, mode);
   const more = (mode > 0 ? does.damage.withAdvantage ?? 0 : 0) + (hunts(me, target) ? does.damage.onCursed ?? 0 : 0);
-  return chance * (full(does.damage) + more + againstKind(scene, does.damage, target)) + critChance(does.critical ?? 20, mode) * (does.damage.dice + more) + chance * marked + (1 - chance) * (does.onMiss ?? 0);
+  const boosted = me.boosted?.reduce((sum, { feet, damage }) => sum + (target.near <= feet ? damage : 0), 0) ?? 0;
+  return chance * (full(does.damage) + more + boosted + againstKind(scene, does.damage, target)) + critChance(does.critical ?? 20, mode) * (does.damage.dice + more + boosted) + chance * marked + (1 - chance) * (does.onMiss ?? 0);
 }
 
 /**
@@ -478,6 +499,12 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
       if (does.wards && !target.warded) sum += guard * 0.5 * risk * worth({ power: Math.max(target.power, 4) });
       if (does.hides && !has(target, 'invisible')) sum += guard * 0.3 * risk * worth({ power: Math.max(target.power, 4) });
     }
+    // Greater Invisibility lasts, whatever it does (page 137).
+    if (does.unseen && !target.down && !has(target, 'invisible')) {
+      sum += 0.2 * 1.6 * (((target === me ? priorities.survive : priorities.protect * (0.5 + teamwork)) / 3) * 1.5 * dangerAt(scene, target, target.space) + (priorities.kill / 3) * (0.5 + teamwork) * worth(target));
+    }
+    // Conjure Minor Elementals: more damage from each hit of the turns after this one.
+    if (does.boosts && scene.standing.some(({ near }) => near <= 30) && !again(does, target)) sum += (priorities.kill / 3) * 0.6 * does.boosts * (TURNS - 1);
     if (does.dispels) sum += dispelWorth(scene, does, (side) => side !== me.side) * (0.5 + teamwork);
     // Flame Blade, Dragon's Breath: what it does with that on its turns, over what it does anyway.
     if (does.arms && !target.down && !again(does, target)) sum += 0.6 * (priorities.kill / 3) * Math.max(0, does.arms - target.power) * TURNS;
@@ -541,6 +568,8 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
     if (does.slays) expected = chance * target.left + (1 - chance) * full(does.damage);
   } else expected = full(does.damage);
   expected *= attacks * (does.times ?? 1) * dulls;
+  // Phantasmal Killer hurts again with every failed save.
+  if (does.modifiers?.some(({ repeat_hurts: again }) => again)) expected += full(does.damage) * dulls * (chance ** 2 + chance ** 3);
   // Call Lightning, Heat Metal, Conjure Animals: again on later turns, instead of an attack or with it.
   if (does.keeps) expected += 0.6 * (TURNS - 1) * (does.keeps === 'action' ? Math.max(0, expected - me.power) : expected);
 
@@ -566,6 +595,8 @@ export function worthOn(scene, does, target, { mode = 0, cover = 0, attacks = 1 
   // Charm Person and Suggestion take someone out of the fight, as long as nobody hurts it.
   const charm = hinders.find(({ charmed }) => charmed && charmed !== 'charmer');
   if (charm && !target.tamed) sum += control * chance * CHARMED[charm.charmed] * worth(target) * (target.damage > 0 ? 0.8 : 1);
+  // Dominate Person: out of the fight, and in it on the other side.
+  if (does.dominates) sum += control * chance * 1.5 * worth(target);
   // Gust of Wind: whoever has to walk back loses some of its attacks.
   if (does.pushes && target.near <= 15) sum += control * chance * (does.pushes / 50) * target.power;
   if (hinders.length) sum += control * chance * modifierWorth(target, hinders, worth(target));

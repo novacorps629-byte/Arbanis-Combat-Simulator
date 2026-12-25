@@ -27,7 +27,7 @@ function isFree(state, at, size) {
   const { map } = around(state);
   if (at.x < 0 || at.y < 0 || at.x + size > map.width || at.y + size > map.height || standBlocked(map, at, size)) return false;
   const own = new Set(spaceSquares({ position: at, size }).map(({ x, y }) => key(x, y)));
-  return !state.encounter.combatants.some((x) => isHere(state)(x) && !x.altitude && spaceSquares(spaceOf(state, x.id)).some(({ x: a, y: b }) => own.has(key(a, b))));
+  return !state.encounter.combatants.some((x) => isHere(state)(x) && (x.altitude ?? 0) < 5 * size && spaceSquares(spaceOf(state, x.id)).some(({ x: a, y: b }) => own.has(key(a, b))));
 }
 
 /** Free places for something `size` squares wide, near a creature, the nearest to it first. */

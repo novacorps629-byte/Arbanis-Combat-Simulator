@@ -24,7 +24,8 @@ function average(text) {
  * Spells whose options say themselves what they do, because it depends on where they are put or on
  * what somebody holds (spell-options.js and nature.js).
  */
-export const describesItself = (m) => Boolean(m?.force || m?.imbues || m?.heats_metal || m?.tends_plants || m?.zone?.moves_along || m?.zone?.plants || m?.zone?.bars_except || m?.summon);
+export const describesItself = (m) => Boolean(m?.force || m?.imbues || m?.heats_metal || m?.tends_plants || m?.zone?.moves_along || m?.zone?.plants || m?.zone?.bars_except || m?.summon
+  || m?.zone?.seizes || m?.zone?.bites || m?.zone?.boosts || m?.zone?.passage || m?.modifiers?.some(({ enclosed }) => enclosed));
 const NOTHING = { dice: 0, flat: 0, types: [] };
 
 /** One hit in this many shows a 20 on the d20, when two in three attacks hit. */
@@ -202,7 +203,7 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
   if (!works) return null;
   // "Choose a Humanoid that you can see within range."
   const only = /^(?:Choose|You attempt to \w+) (?:a|one) (Humanoid|Beast|Undead|Construct)\b/.exec(spell.description)?.[1];
-  const feet = m.again?.around ?? (Number(/^(\d+)/.exec(spell.range)?.[1]) || (spell.range === 'Touch' ? 5 : 0));
+  const feet = m.again?.around ?? (Number(/^(\d+)/.exec(spell.range)?.[1]) || (spell.range === 'Touch' || m.attack === 'melee' ? 5 : 0));
   // Improved Elemental Fury (page 43): "the spell's range increases by 300 feet".
   const farther = feet >= 10 && engine.reachesFar(view, spell) ? 300 : 0;
   return {
@@ -226,10 +227,12 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
     // Charm Person: "It does so with Advantage if you or your allies are fighting it."
     ...(m.save?.advantage_in_fight ? { wary: true } : {}),
     ...(mark ? { mark } : {}),
-    ...(m.conditions.length ? { conditions: m.conditions } : {}),
+    // Stinking Cloud takes the action too, and does it again for whoever stays in it (page 165).
+    ...(m.conditions.length ? { conditions: m.zone?.on_fail.includes('no_actions') ? m.conditions.map((x) => ({ ...x, until: null, repeat_save: true, idles: true })) : m.conditions } : {}),
+    ...(m.dominates ? { dominates: true } : {}),
     ...(m.levitates ? { conditions: [{ condition: 'aloft' }] } : {}),
     ...(m.carries ? { conditions: [{ condition: 'restrained', until: true }] } : {}),
-    ...(m.grants?.condition === 'invisible' ? { hides: true } : {}),
+    ...(m.grants?.condition === 'invisible' ? { hides: true, ...(m.grants.ends_on_acting ? {} : { unseen: true }) } : {}),
     ...(m.lasts?.wards ? { wards: true } : {}),
     ...(m.modifiers?.length ? { modifiers: m.modifiers } : {}),
     ...(m.on_hit.length || m.on_failed_save.length ? { marks: [...m.on_hit, ...m.on_failed_save] } : {}),
@@ -521,6 +524,8 @@ export function ownPart(state, id) {
     ...martialPart(state, c),
     ...holyPart(state, c),
     keeps: keepsUp(state, c),
+    // The extra damage of its hits on whoever is near enough (Conjure Minor Elementals).
+    boosted: state.encounter.zones.filter(({ by, boosts }) => by === id && boosts).map(({ area, boosts }) => ({ feet: area.size, damage: average(boosts.dice).dice })),
     disengaged: c.disengaged,
     flies: budgets.fly > 0,
     // A familiar can't attack, but it can take the Help action (page 130).

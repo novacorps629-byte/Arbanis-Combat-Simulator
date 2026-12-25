@@ -29,6 +29,8 @@ const LITTLE = 0.05;
 const COMPARED = 8;
 /** More than any score: what one of the profile's "always" rules asks for (score.js). */
 const ALWAYS = 500;
+/** The feet that most creatures can't cross in a turn and still strike. */
+const AWAY = 45;
 /** How much of the first impression counts beside what looking ahead says. */
 const IMPRESSION = 0.25;
 const round = (value) => Math.round(value * 100) / 100;
@@ -155,10 +157,14 @@ function takeTurn(state, scene, ahead) {
     const spots = [places[0], ...step.choose.to.squares.map((name) => ({ space: { position: parseSquare(name), size: me.size, altitude: 0 }, move: null, feet: 0 }))];
     const takes = step.cost === 'bonus_action' ? 'bonus' : 'main';
     const without = uses.filter(({ slot, entry }) => slot !== takes && !(step.kind === 'spell' && entry.kind === 'spell' && entry.does.level > 0));
-    const { plans: there } = plansFor(scene, without, spots, worthOf);
+    // A Dimension Door gets it away from whoever would drop it. That is no time to save spell slots.
+    const nearest = ({ space }) => Math.min(...scene.standing.map((x) => distance(scene.grid, space, x.space)));
+    const last = step.action.spell === 'dimension-door' && nearest(me) <= 10 && dangerAt(scene, me, me.space) >= me.left;
+    const far = last ? spots.filter((spot) => nearest(spot) >= AWAY) : [];
+    const { plans: [to] } = plansFor(scene, without, far.length ? far : spots, worthOf);
     const { plans: afoot } = plansFor(scene, without, places, worthOf);
-    const [to] = there;
-    const gain = to.value - afoot[0].value - price(scene, step.action.type === 'steed' || step.kind === 'item' ? { limited: true } : { level: step.action.slot_level ?? 2 });
+    const saved = far.length ? 0.5 * worth({ power: Math.max(me.power, 8) }) : 0;
+    const gain = to.value - afoot[0].value + saved - price(scene, step.action.type === 'steed' || step.kind === 'item' ? { limited: true } : { level: step.action.slot_level ?? 2 }) * (last ? 0.4 : 1);
     if (to.place !== places[0]) add(gain, { ...step, action: { ...step.action, to: { ...to.place.space.position } } }, 'to be somewhere better at once');
   }
   // Shut in by a wall that can be broken, it breaks it.

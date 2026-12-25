@@ -3,11 +3,11 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { context, legalOptions, viewOf, whyNot } from '../../src/rules/fight.js';
+import { applyOption, context, legalOptions, viewOf, whyNot } from '../../src/rules/fight.js';
 import { moverOf } from '../../engine/dist/index.js';
 import { shortRest } from '../../src/rules/rest.js';
 import { content } from './arena.js';
-import { hero } from './heroes.js';
+import { hero, mage } from './heroes.js';
 import { FAIL, find, later, lost, MAKE, only, scene, take, tough, until } from './spell-scenes.js';
 
 const sorcerer = (level, ...wanted) => hero('sorcerer', level, { name: `sorcerer-${level}-${wanted.join('-')}`, wanted: ['draconic-sorcery', 'fire-bolt', 'burning-hands', 'fireball', 'charm-person', 'fear', ...wanted.map((x) => `${x}-spell`)] });
@@ -200,4 +200,13 @@ test('Spell Mastery and Signature Spells: at will, and once each without a slot 
   const used = later(take(state, signed).state, me);
   assert.equal(spent(used), 0);
   assert.ok(!legalOptions(used).some(({ id }) => id === signed), 'once until a rest');
+});
+
+test('Subtle Spell: nobody can counter it (pages 67 and 116)', () => {
+  const me = sorcerer(5, 'subtle', 'heightened');
+  mage(5, 'counterspell');
+  const state = scene([`${me} C3`], ['mage G3'], me, tough('mage'));
+  const cast = (change) => applyOption(state, { ...find(state, 'spell:fireball'), action: { ...find(state, 'spell:fireball').action, area: { point: { x: 7.5, y: 2.5 } }, ...change } });
+  assert.equal(cast({}).state.encounter.pending?.kind, 'counterspell');
+  assert.notEqual(cast({ metamagic: { option: 'subtle' } }).state.encounter.pending?.kind, 'counterspell');
 });

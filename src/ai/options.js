@@ -20,7 +20,7 @@ const COVER = { none: 0, half: 2, 'three-quarters': 5 };
 const slotOf = ({ cost }) => (cost === 'bonus_action' ? 'bonus' : cost === 'free' ? 'free' : 'main');
 
 /** Whether something only does good, so that it is for one's own side. */
-const isHelp = (does) => Boolean(does.heal || does.temporary || does.removes || does.weaponBonus || does.hides || does.arms || does.veils || does.wards || does.revives || does.cures || does.boost || does.summons || does.restores || does.flies || does.hastens || does.reveals || does.strike || does.shell
+const isHelp = (does) => Boolean(does.heal || does.temporary || does.removes || does.weaponBonus || does.hides || does.arms || does.veils || does.wards || does.revives || does.cures || does.boost || does.summons || does.restores || does.flies || does.hastens || does.reveals || does.strike || does.shell || does.boosts
   || (does.roll === 'none' && does.modifiers?.length && !(does.damage.dice + does.damage.flat)));
 
 /**
@@ -38,8 +38,10 @@ export function extrasOf({ view, me }, options) {
     // What is for several at once has its targets in its parts, and is a use of its own.
     const single = option.target && !does.parts;
     const id = single ? name.slice(0, -target.length - 1) : name;
-    if (!extras.has(id)) extras.set(id, { id, kind, cost, label, aim: 'creature', does, action, ways: new Map() });
-    extras.get(id).ways.set(single ? target : me.id, option);
+    // Resilient Sphere does one thing for a friend and another to an enemy.
+    const use = `${id} ${does.roll}`;
+    if (!extras.has(use)) extras.set(use, { id, kind, cost, label, aim: 'creature', does, action, ways: new Map() });
+    extras.get(use).ways.set(single ? target : me.id, option);
   }
   return [...extras.values()];
 }

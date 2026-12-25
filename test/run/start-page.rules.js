@@ -113,6 +113,7 @@ test('the Windows folder has everything it needs, wherever it stands', async () 
   assert.match(start, /"%~dp0app\\node\.exe" "%~dp0app\\bin\\start\.js" --results "%~dp0results"/);
 
   const child = spawn(process.execPath, [join(folder, 'app/bin/start.js'), '--results', join(folder, 'results'), '--no-open'], { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] });
+  const gone = new Promise((resolve) => { child.once('exit', resolve); });
   try {
     let said = '';
     for await (const part of child.stdout.setEncoding('utf8')) {
@@ -127,5 +128,6 @@ test('the Windows folder has everything it needs, wherever it stands', async () 
     assert.ok(existsSync(join(folder, 'results', job.result, 'summary.json')));
   } finally {
     child.kill();
+    await gone; // Windows doesn't delete a folder that a program is still running in.
   }
 });

@@ -33,7 +33,7 @@ import { carriesShield, dropWeapons, holdsWeapon, readyHands, useWeapon } from '
 import { changesTo, farther, quickened } from './metamagic.js';
 import { fitsMultiattack, readMultiattack } from './multiattack.js';
 import { bringFamiliars, placeCalled } from './familiars.js';
-import { abilityRefusal, addMonster, namedAbilities, withMultiattack } from './monster-options.js';
+import { abilityRefusal, addMonster, namedAbilities, partName, withMultiattack } from './monster-options.js';
 import { startDeed } from '../handlers/monster-deeds.js';
 import { addHoly, castBefore, cursesOn, floodOf, lightsOf, offerHoly, usualPicks, vitalityFrom } from './holy.js';
 import { itemsFor, withGear } from './gear.js';
@@ -435,6 +435,7 @@ export const context = (state, rng) => ({
     insects: state.settings['insects.speed'],
     amulet: state.settings['guardian.amulet'],
     mimic: state.settings['mimic.form'],
+    shapes: state.settings['shapes.start'],
     stake: state.settings['vampire.stake'],
     split_maximum: state.settings['split.maximum'],
     unrated: state.settings['polymorph.unrated'],
@@ -650,7 +651,7 @@ const isConscious = (state, c) => !isDown(state, c) && !(c.away && c.defeated) &
 const ALLOWED = {
   attack: ['target', 'attack', 'two_handed', 'riders', 'light_extra', 'cleave', 'granted', 'thrown', 'bonus', 'mastery', 'cunning', 'brutal', 'technique', 'force_damage', 'horde', 'radiant', 'element', 'damage_type'],
   unarmed: ['target', 'option', 'shove', 'granted'],
-  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'metamagic_more', 'overchannel', 'unbound', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'ability', 'choice', 'creature_types', 'free', 'vitality', 'form', 'except', 'recovery', 'through', 'two_handed', 'item', 'power', 'charges', 'bonus_action', 'passage', 'element', 'push', 'wish'],
+  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'metamagic_more', 'overchannel', 'unbound', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'ability', 'choice', 'creature_types', 'free', 'vitality', 'form', 'except', 'recovery', 'through', 'two_handed', 'item', 'power', 'charges', 'bonus_action', 'passage', 'element', 'push', 'wish', 'multiattack', 'replaces'],
   again: ['spell', 'area', 'target', 'word', 'condition', 'form'],
   recover: [],
   end_zone: ['zone'],
@@ -664,7 +665,7 @@ const ALLOWED = {
   batter: ['zone', 'section', 'attack'],
   feature: null,
   save_action: ['ability', 'targets', 'area', 'multiattack', 'replaces', 'path'],
-  deed: ['ability', 'to', 'target', 'multiattack'],
+  deed: ['ability', 'to', 'target', 'multiattack', 'form', 'targets', 'trees'],
   undo: ['target', 'effect'],
   sever: ['effect', 'attack'],
   let_go: ['effect'],
@@ -744,7 +745,7 @@ function refusal(state, action) {
   const wrong = targetRefusal(state, who, action);
   if (wrong) return wrong;
   if (action.type === 'end_zone' && state.encounter.zones.find(({ id }) => id === action.zone)?.by !== who) return "Only its caster can end that.";
-  if (['save_action', 'deed'].includes(action.type)) {
+  if (['save_action', 'deed'].includes(action.type) || action.multiattack || action.replaces) {
     const why = abilityRefusal(state, me, action);
     if (why) return why;
   }
@@ -845,10 +846,16 @@ export const plain = (name) => name.replace(/ \(.*\)$/, '');
 export function multiattackOf(state, me) {
   const def = blockOf(state, me);
   if (!def) return null;
+  const { catalog: { spells, monsters } } = around(state);
   const text = def.actions.find(({ name }) => name.startsWith('Multiattack'))?.text;
   if (!text) return null;
-  const attacks = def.actions.filter(({ attack }) => attack).map(({ name }) => plain(name));
-  return readMultiattack(text, attacks, state.settings['multiattack.either'], def.multiattack, namedAbilities(def));
+  const attacks = ({ actions }) => actions.filter(({ attack }) => attack).map(({ name }) => plain(name));
+  // In another form it reads the same sentence, and has only some of the attacks (P32).
+  const whole = me.form && !me.shape ? monsters[me.monster] ?? def : def;
+  const ways = readMultiattack(text, attacks(whole), state.settings['multiattack.either'], def.multiattack, namedAbilities(def, spells));
+  const has = attacks(def);
+  if (!ways || has.length === attacks(whole).length) return ways;
+  return ways.map((way) => way.map((slot) => slot.filter((name) => name.startsWith('*') || has.includes(name)))).filter((way) => way.every((slot) => slot.length));
 }
 
 /** Why the option can't be taken now: an empty list when it can. */
@@ -1156,6 +1163,7 @@ function listedFor(state, who) {
   const sweeps = new Set(viewOf(state, who).save_actions.filter((line) => line.sweeps).map(({ name }) => name));
   listed.save_actions = listed.save_actions.filter(({ action }) => !sweeps.has(action.ability))
     .map((entry) => withMultiattack(state, memberOf(state, who), entry));
+  listed.spells = listed.spells.map((entry) => (entry.action.via ? withMultiattack(state, memberOf(state, who), entry) : entry));
   lists.set(state.encounter, { who, characters: state.characters, listed });
   return listed;
 }
@@ -1327,10 +1335,11 @@ function emptyHands(state) {
 }
 
 /** The attack an action counts as for Multiattack: its name, or null for an Unarmed Strike. */
-function attackMade(state, { type, attack, ability, multiattack, id, granted, bonus, cleave, horde, light_extra: light, opportunity, reaction }) {
+function attackMade(state, action) {
+  const { type, attack, multiattack, id, granted, bonus, cleave, horde, light_extra: light, opportunity, reaction } = action;
   const me = memberOf(state, id);
   if (!me || !blockOf(state, me) || opportunity || reaction || granted || bonus || cleave || horde || light) return [];
-  if (multiattack) return [`*${plain(ability)}`];
+  if (multiattack) return [`*${partName(state, action)}`];
   return ['attack', 'batter', 'sever'].includes(type) ? [plain(attack)] : type === 'unarmed' ? [null] : [];
 }
 

@@ -20,11 +20,19 @@ export const abilityOf = (state, me, name) => {
 
 /**
  * The names a Multiattack's text can use for a creature's other abilities, each with the ones it can
- * be. A sphinx's "Roar" is whichever of its three comes next.
+ * be. A sphinx's "Roar" is whichever of its three comes next, and "Spellcasting" any spell of it (P32).
+ * @param {object} spells the catalog's
  */
-export function namedAbilities(def) {
+export function namedAbilities(def, spells) {
   const names = new Map();
-  for (const { name, save, deed, attack, sequence } of def.actions) {
+  for (const { name, save, deed, attack, sequence, casts } of def.actions) {
+    if (casts && !attack) {
+      const known = casts.spells.map(({ spell }) => spells[spell]?.name).filter(Boolean);
+      names.set(plain(name), known);
+      // "a use of Spellcasting to cast Shatter" names one of them.
+      if (name === 'Spellcasting') for (const spell of known) if (!names.has(spell)) names.set(spell, [spell]);
+      continue;
+    }
     if (attack || (!save && !deed)) continue;
     const said = plain(sequence?.of ?? name);
     names.set(said, [...(names.get(said) ?? []), plain(name)]);
@@ -32,24 +40,28 @@ export function namedAbilities(def) {
   return names;
 }
 
+/** What an action counts as in a Multiattack: the ability's name, or the spell's. */
+export const partName = (state, { type, spell, ability }) => plain(type === 'cast' ? around(state).catalog.spells[spell]?.name ?? spell : ability);
+
 /**
- * How many of its Multiattack's attacks an ability takes the place of now, or null when it isn't
- * part of the Multiattack, or doesn't go with what the creature has done of it already.
+ * How many of its Multiattack's attacks an ability or a spell takes the place of now, or null when it
+ * isn't part of the Multiattack, or doesn't go with what the creature has done of it already.
  */
-export function multiattackUse(state, me, ability) {
+export function multiattackUse(state, me, action) {
   const def = blockOf(state, me);
-  if (!def?.actions.some(({ name }) => name === ability)) return null;
+  const line = action.type === 'cast' ? action.via : action.ability;
+  if (!def?.actions.some(({ name }) => name === line)) return null;
   const ways = multiattackOf(state, me);
   if (!ways || (me.used.action && !state.attacks.length)) return null;
   const before = me.used.action ? me.attacks_left : viewOf(state, me.id).attacks_per_action;
-  const open = attacksOpen(ways, [...(me.used.action ? state.attacks : []), `*${plain(ability)}`]);
+  const open = attacksOpen(ways, [...(me.used.action ? state.attacks : []), `*${partName(state, action)}`]);
   return open === null ? null : Math.max(0, before - Math.min(before, open));
 }
 
 /** What an ability costs now: nothing more when it goes on with a Multiattack. */
 export function withMultiattack(state, me, entry) {
   if (entry.cost !== 'action') return entry;
-  const replaces = multiattackUse(state, me, entry.action.ability);
+  const replaces = multiattackUse(state, me, entry.action);
   if (replaces === null) return entry;
   // A stat block's other actions, such as Reel, never take an attack's place.
   if (entry.action.type === 'deed' && replaces) return entry;
@@ -63,8 +75,8 @@ export function abilityRefusal(state, me, action) {
     return `${me.name} can't get to ${squareName(action.to)} with ${plain(action.ability)}.`;
   }
   if (!action.multiattack && !action.replaces) return null;
-  const replaces = multiattackUse(state, me, action.ability);
-  return action.multiattack && replaces === (action.replaces ?? 0) ? null : `${plain(action.ability)} isn't part of ${me.name}'s Multiattack like that now.`;
+  const replaces = multiattackUse(state, me, action);
+  return action.multiattack && replaces === (action.replaces ?? 0) ? null : `${partName(state, action)} isn't part of ${me.name}'s Multiattack like that now.`;
 }
 
 // --- moves and teleports --------------------------------------------------------------------------

@@ -245,7 +245,7 @@ export type RollNote =
       readonly kind: "changes";
       readonly by: string;
       readonly dice: readonly [];
-      readonly what: "splits" | "head_dies" | "heads_grow" | "loses_limb" | "turns" | "suffocates";
+      readonly what: "splits" | "head_dies" | "heads_grow" | "loses_limb" | "turns" | "suffocates" | "escapes" | "roots" | "stores";
       readonly count?: number;
     }
   | {

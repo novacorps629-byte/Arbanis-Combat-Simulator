@@ -167,6 +167,11 @@
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
+                          },
+                          "burrow": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
                           }
                         }
                       },
@@ -802,8 +807,51 @@
                       "altitude": {
                         "default": 0,
                         "type": "integer",
-                        "minimum": 0,
+                        "minimum": -9007199254740991,
                         "maximum": 9007199254740991
+                      },
+                      "exhaustion": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 6
+                      },
+                      "corroded": {
+                        "type": "object",
+                        "properties": {
+                          "armor": {
+                            "default": 0,
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "weapons": {
+                            "default": {},
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          }
+                        }
+                      },
+                      "berserk": {
+                        "type": "boolean"
+                      },
+                      "entered": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "exposed": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
                       },
                       "hidden": {
                         "default": null,
@@ -1266,7 +1314,7 @@
                                           },
                                           "altitude": {
                                             "type": "integer",
-                                            "minimum": 0,
+                                            "minimum": -9007199254740991,
                                             "maximum": 9007199254740991
                                           }
                                         },
@@ -1722,7 +1770,7 @@
                                             },
                                             "altitude": {
                                               "type": "integer",
-                                              "minimum": 0,
+                                              "minimum": -9007199254740991,
                                               "maximum": 9007199254740991
                                             },
                                             "jump": {
@@ -2169,6 +2217,9 @@
                         "type": "boolean"
                       },
                       "escape_by_others": {
+                        "type": "boolean"
+                      },
+                      "escape_hard": {
                         "type": "boolean"
                       },
                       "turn_damage": {
@@ -2651,7 +2702,8 @@
                               "enum": [
                                 "climb",
                                 "fly",
-                                "swim"
+                                "swim",
+                                "burrow"
                               ]
                             },
                             "additionalProperties": {
@@ -4172,7 +4224,8 @@
                                   "enum": [
                                     "climb",
                                     "fly",
-                                    "swim"
+                                    "swim",
+                                    "burrow"
                                   ]
                                 },
                                 "additionalProperties": {
@@ -5872,7 +5925,7 @@
                 },
                 "altitude": {
                   "type": "integer",
-                  "minimum": 0,
+                  "minimum": -9007199254740991,
                   "maximum": 9007199254740991
                 }
               },
@@ -6292,7 +6345,7 @@
                   },
                   "altitude": {
                     "type": "integer",
-                    "minimum": 0,
+                    "minimum": -9007199254740991,
                     "maximum": 9007199254740991
                   },
                   "jump": {
@@ -6359,7 +6412,7 @@
             },
             "altitude": {
               "type": "integer",
-              "minimum": 0,
+              "minimum": -9007199254740991,
               "maximum": 9007199254740991
             }
           },
@@ -6732,7 +6785,8 @@
                 "walk",
                 "climb",
                 "fly",
-                "swim"
+                "swim",
+                "burrow"
               ]
             },
             "bonus_action": {
@@ -7846,7 +7900,7 @@
                         },
                         "altitude": {
                           "type": "integer",
-                          "minimum": 0,
+                          "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         }
                       },
@@ -8302,7 +8356,7 @@
                           },
                           "altitude": {
                             "type": "integer",
-                            "minimum": 0,
+                            "minimum": -9007199254740991,
                             "maximum": 9007199254740991
                           },
                           "jump": {
@@ -8715,7 +8769,8 @@
                       "enum": [
                         "climb",
                         "fly",
-                        "swim"
+                        "swim",
+                        "burrow"
                       ]
                     },
                     "additionalProperties": {
@@ -10022,7 +10077,7 @@
                 },
                 "altitude": {
                   "type": "integer",
-                  "minimum": 0,
+                  "minimum": -9007199254740991,
                   "maximum": 9007199254740991
                 }
               },
@@ -12050,6 +12105,44 @@
           "enum": [
             "any",
             "own"
+          ]
+        },
+        "origin": {
+          "type": "string",
+          "enum": [
+            "acid",
+            "cold",
+            "fire",
+            "lightning",
+            "poison"
+          ]
+        },
+        "insects": {
+          "type": "string",
+          "enum": [
+            "climb",
+            "fly"
+          ]
+        },
+        "amulet": {
+          "type": "string",
+          "enum": [
+            "first_ally",
+            "nobody"
+          ]
+        },
+        "mimic": {
+          "type": "string",
+          "enum": [
+            "object",
+            "own_form"
+          ]
+        },
+        "stake": {
+          "type": "string",
+          "enum": [
+            "melee_hit",
+            "never"
           ]
         },
         "images": {

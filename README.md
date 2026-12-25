@@ -28,7 +28,19 @@ npm run test:content
 npm run test:rules
 ```
 
-`node bin/sim.js check` checks every content file and says what is wrong in plain words. `npm test` runs the tests that don't need the rules engine, `npm run test:content` runs the ones for the content and `npm run test:rules` the ones for the rules, the log, the tactics and whole batches, which do. All of them run on Windows and Linux for each pull request.
+`node bin/sim.js check` checks every content file and says what is wrong in plain words. `npm test` runs the quick tests (the few that start `sim` need the engine built, as above), `npm run test:content` runs the ones for the content and `npm run test:rules` the ones for the rules, the log, the tactics and whole batches, which do. All of them run on Allen's Windows PC for each pull request, and on Linux when someone starts that run on GitHub.
+
+## The Windows folder
+
+One folder that runs on a Windows PC without the internet and with nothing installed, not even Node.js. Double-clicking `Start Arbanis.cmd` in it opens a page in the browser, where a saved fight can be chosen, played and watched. To make it, after the steps under Install:
+
+```
+npm run windows:pack
+```
+
+This downloads Node.js for Windows, checks that it is the right file, and writes a zip file in `windows`, which isn't part of the repository. Extract all of it before starting it. `Read me.txt` in the folder says the rest.
+
+`npm start` opens the same page from the repository, on any computer. `src/run/serve.js` is the small server behind it, which only this computer can reach, and `web/start.html` is the page. Results of the folder are in its own `results`. The page always uses the same address, because the browser keeps the marks of a replay by address.
 
 ## Playing fights and asking about them
 
@@ -122,6 +134,7 @@ The saved file holds each character's full build under `characters`, so the figh
 - `content/arbanis/characters` has Karzith, Thalion, Halvard and Ailsa (`ailsa-kit`) as builds: the choices made at each level. The engine works out every number from those, and `test/rules/party.rules.js` and `test/rules/witch.rules.js` compare them with the character sheets. `comparison-cleric`, `comparison-druid` and `comparison-wizard` are the three who take the witch's seat for comparison, and `test/rules/comparison.rules.js` checks their numbers, features and spells.
 - The witch is in `classes/witch.json` and `subclasses/seer.json`, from the build kit rules V4, up to level 3. Her familiar Crann is in `summons/crann.json`, and her brews are in `magic-items`. In a setup, `carry` gives a member its bottles, and `"familiar": { "at": "D8", "profile": "crann" }` says where Crann starts and how he fights. Both parts can be left out.
 - A map's `squares` can have `water`, a list of squares deep enough to swim in. Moving through them costs 1 extra foot for each foot, except with a Swim Speed. No map has any yet.
+- A map can also mark `sunlight: true` (or `squares.sunlight` for sunlit squares), `floor: "rock"` (default `"earth"`), `squares.running` (running water, which must also be in `water`), `squares.ice` (Difficult Terrain except with Ice Walk), and `squares.rock` (solid rock, which may overlap `wall` squares for natural rock). All are optional.
 - A map's `squares` can also have `trees`, a list of the squares with living trees, and `plants`, a list of the squares where plants grow, or `"all"`. They change nothing by themselves. Tree Stride, Plant Growth and Speak with Plants go by them. The Forest Road, the Light Woodland and the Open Field have them.
 - `content/maps`, `setups` and `profiles` hold maps, saved fights and tactics profiles, in the Build Plan's formats. `src/run/formats.js` has the exact rules.
 - The version in each `pack.json` is the rules version of everything in that folder. Raise it whenever a number or a wording changes.
@@ -144,7 +157,7 @@ A state is plain JSON and never changes. After reading one from a file, give it 
 
 When someone may react, the fight stops and `legalOptions` gives that creature's choices, one of them to do nothing. `src/rules/moments.js` holds the moments between actions, such as a turn ending or a creature falling to 0 Hit Points. The ones inside a roll come from the engine. `src/rules/senses.js` says who can see whom and who can still react.
 
-The settings, with the rulings they come from, are in `src/rules/settings.js`.
+The settings, with the rulings they come from, are in `src/rules/settings.js` (including `guardian.amulet`, `mimic.form`, `vampire.stake`, `insects.speed` and `halfDragon.origin` for monster traits) and `src/core/grid.js` (including `burrow.under`, whether a burrower passes under thin walls and doors).
 
 `src/rules/movement.js` has everything about moving. A move stops whenever another creature may react, such as with an Opportunity Attack. `legalOptions` then gives that creature's choices, each with `kind: 'reaction'`, and always one to do nothing. The move goes on after the answer. A move option goes the safest way. When it isn't safe, `provokes` names the enemies whose reach it leaves, and a cheaper but more dangerous way is an option of its own, with an `id` that ends in `:short`. `src/rules/moments.js` explains how other rules can add Reactions.
 
@@ -208,6 +221,10 @@ A profile says how a creature likes to fight. Name one in a setup for a side or 
 A profile can leave settings out. The words that `target` and `rules` may use are in `src/ai/profile.js`, and `sim check` names any it doesn't know. `ruthless: true` lets a creature attack someone who is already down.
 
 `npm run tactics:speed` times 100 fights with each kind of tactics on both sides.
+
+## The official comparison
+
+`npm run official` plays every run of the stage 1 comparison: the five playtest fights and the long day, 1,000 times each, with every way to play Ailsa and the three comparison characters in her seat, and with the healing rule on and off. It takes most of a day on 4 cores. It skips what is finished, so it can be stopped and started again. `npm run official -- --only core` plays only the runs whose names start with "core", and `npm run official -- --report` judges the finished ones by the limits in D49. The runs are in `results/official`, so `sim ask core-careful-on-the-crowd --results results/official` works on them.
 
 ## The engine trial
 

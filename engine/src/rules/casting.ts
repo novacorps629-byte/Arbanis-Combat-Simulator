@@ -605,7 +605,9 @@ export function castSpell(
           rng,
         );
       }
-      const lands = () => roll.d20 === 20 || (!critical_miss && total >= target.armor_class);
+      // Greater Magic Resistance: "the attack rolls of spells automatically miss it" (our addition).
+      const lands = () =>
+        !target.magic_proof && (roll.d20 === 20 || (!critical_miss && total >= target.armor_class));
       let hit = lands();
       // Seeking Spell: "If you make an attack roll for a spell and miss, you can … reroll the d20,
       // and you must use the new roll."
@@ -672,7 +674,8 @@ export function castSpell(
       }
       if (decoy) hit = false;
       if (peerless && hit) roller = { ...roller, peerless_skill: null };
-      const critical_hit = !decoy && (roll.d20 === 20 || (hit && critical_on_hit));
+      const natural = roll.d20 === 20 && !target.magic_proof;
+      const critical_hit = !decoy && (natural || (hit && critical_on_hit));
       const { reasons, reason_messages } = effective;
       const attack = {
         ...{ roll, total, hit, critical_hit, critical_miss },
@@ -982,7 +985,9 @@ function resolveSave(
     if (metamagic.willing?.has(i)) return null;
     // Careful Spell: "A chosen creature automatically succeeds on its saving throw".
     const automatic =
-      metamagic.succeed?.get(i) ?? (metamagic.careful?.includes(i) ? "Careful Spell" : null);
+      metamagic.succeed?.get(i) ??
+      (metamagic.careful?.includes(i) ? "Careful Spell" : null) ??
+      (metamagic.magic ? (t.magic_proof ?? null) : null);
     if (automatic) {
       const result: SaveResult = {
         name: t.name,
@@ -1036,7 +1041,8 @@ function resolveSave(
       !target.conditions.includes("incapacitated");
     if (save.success) instances = effect.on_success === "half" || potent ? half() : [];
     // "it takes no damage if it would normally take half damage on a successful save"
-    if (save.automatic_success) instances = [];
+    // Greater Magic Resistance only succeeds.
+    if (save.automatic_success && save.automatic_success !== target.magic_proof) instances = [];
     if (evasion) instances = save.success ? [] : half();
     const conditions = save.success ? [] : [...effect.conditions];
     return targetResult(i, target, { save, instances, conditions });

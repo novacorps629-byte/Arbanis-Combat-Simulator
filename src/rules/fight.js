@@ -17,8 +17,8 @@ import { engineGrid } from '../core/engine-grid.js';
 import { createGrid, key, parseSquare, segmentsMeet, spaceForSize, squareName } from '../core/grid.js';
 import { createStreams, rollDie } from '../core/rng.js';
 import { credit, describeAction } from '../log/events.js';
-import { abilitiesOf, cursersOf, effectOf, isReckless, kindOf, looksOf, ownPart } from './effects.js';
-import { isCharmedBy, isHiddenFrom, isSentAway } from './senses.js';
+import { abilitiesOf, cursersOf, effectOf, healReachOf, isReckless, kindOf, looksOf, ownPart } from './effects.js';
+import { isCharmedBy, isHiddenFrom, isSentAway, preyOf } from './senses.js';
 import { addTask, answer, ask, carryOn, doNext, lookAfter, question, wouldAsk } from './moments.js';
 import { addFeature, addMore, recoverable, attackChoices, castWays, featureRefusal, cubesBeside, forcePoints, isHelpful } from './more-options.js';
 import { inventoryOf, itemPowers, listedPowers } from './item-options.js';
@@ -404,6 +404,11 @@ export const context = (state, rng) => ({
     fear: state.settings['frightened.sight'],
     blindsight: state.settings['blindsight.blinded'],
     dash: state.settings['dash.special'],
+    ...(state.settings['halfDragon.origin'] === 'as_written' ? {} : { origin: state.settings['halfDragon.origin'] }),
+    insects: state.settings['insects.speed'],
+    amulet: state.settings['guardian.amulet'],
+    mimic: state.settings['mimic.form'],
+    stake: state.settings['vampire.stake'],
     images: state.settings['images.caster'] === 'knows' ? 'caster_knows' : 'caster_fooled',
     wind: state.settings['wind.turned'],
   },
@@ -716,7 +721,10 @@ export function targetRefusal(state, who, action) {
     if ((harms || (action.type === 'feature' && target.side !== me.side)) && isCharmedBy(state, who, id)) {
       return `${target.name} has charmed ${me.name}.`;
     }
-    if (target.side === me.side) {
+    const prey = attacks ? preyOf(state, who) : null;
+    if (prey) {
+      if (!prey.includes(id)) return `${me.name} is berserk, and attacks the nearest creature it can see.`;
+    } else if (target.side === me.side) {
       if (attacks) return `${target.name} is on ${me.name}'s side.`;
     } else if (isDown(state, target) && !state.settings.attackDowned && !state.ruthless.includes(who)) {
       // D15: only ruthless enemies attack someone who is down. An area can still catch them.
@@ -899,11 +907,12 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
       return x.side === me.side || !isHiddenFrom(state, who, id);
     };
     const enemies = (ids) => ids.filter((id) => memberOf(state, id).side !== me.side && canAimAt(id));
+    const prey = preyOf(state, who);
 
     const twoHanded = new Set(viewOf(state, who).attacks.filter((line) => line.two_handed_damage_parts).map((line) => line.name));
     for (const { action, cost, targets } of payable(listed.attacks)) {
       const how = `${action.attack}${action.thrown ? ' (thrown)' : ''}${action.bonus ? ' (Bonus Action)' : ''}`;
-      for (const target of enemies(targets?.ids ?? [])) {
+      for (const target of prey ? (targets?.ids ?? []).filter((id) => prey.includes(id)) : enemies(targets?.ids ?? [])) {
         const { choose, usual } = attackChoices(state, me, action);
         add({ kind: 'attack', cost, label: `${how} at ${name(target)}`, target, ...choose, action: { ...action, ...usual, target } });
         // A Versatile weapon does more damage in two hands, which leaves none for a Shield (page 90).
@@ -961,10 +970,10 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
       }
     }
 
-    /** A Dash with a Climb, Fly or Swim Speed, when that is more than its Speed (page 179). */
+    /** A Dash with a Climb, Fly, Swim or Burrow Speed, when that is more than its Speed (page 179). */
     function addDashes(how, cost, label) {
       const { budgets } = engine.moverOf(state.encounter, context(state), me, { extra: 0 });
-      for (const speed of ['climb', 'fly', 'swim']) {
+      for (const speed of ['climb', 'fly', 'swim', 'burrow']) {
         if (budgets[speed] <= budgets.walk) continue;
         add({ kind: 'action', cost, label: `Dash with its ${capital(speed)} Speed${label}`, action: { type: 'dash', id: who, speed, ...how } });
       }
@@ -1005,15 +1014,23 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
         // Shown aimed at the first enemy it can reach.
         const aims = state.encounter.combatants.filter((x) => x.side !== me.side && x.position && !isDead(state, x) && !isHiddenFrom(state, who, x.id));
         // A Cube is placed by its corner square, a Sphere by the point in its middle.
-        const cube = targets.area?.shape === 'cube';
+        const shape = targets.area?.shape;
+        const cube = shape === 'cube';
+        const pointed = ['sphere', 'cylinder', 'cube'].includes(shape);
+        const aimed = ['cone', 'line'].includes(shape);
         const middle = cube ? [] : [{ x: 0.5, y: 0.5 }];
         // One that starts from the caster (Thunderwave) goes beside it, over the one it is aimed at.
         const beside = cube && around(state).catalog.spells[action.spell]?.range === 'Self' ? (at) => cubesBeside(state, me, targets.area.size / 5, at) : () => [];
-        aims.some(({ position: { x, y } }) =>
-          [...middle.map((by) => ({ point: { x: x + by.x, y: y + by.y } })), ...beside({ x, y }), { point: { x, y } }, { toward: { x, y } }, {}].some((area) =>
+        aims.some(({ position: { x, y } }) => {
+          const spots = pointed
+            ? [...middle.map((by) => ({ point: { x: x + by.x, y: y + by.y } })), ...beside({ x, y }), { point: { x, y } }]
+            : aimed
+              ? [{ toward: { x, y } }]
+              : [{}];
+          return spots.some((area) =>
             offer(undefined, { targets: [], area, ...spared }, { ...more, ...types, area: targets.area }),
-          ),
-        );
+          );
+        });
       } else if (targets?.kind === 'creature') {
         const helps = isHelpful(mechanics);
         const ids = targets.ids.filter((id) => (harms ? enemies([id]).length : canAimAt(id) && (!helps || memberOf(state, id).side === me.side)));
@@ -1054,6 +1071,8 @@ function listedFor(state, who) {
   // Nick's extra attack is part of an Attack action already taken (page 90), so it takes nothing
   // more, also when that action has no attacks left.
   listed.attacks = listed.attacks.map((entry) => (entry.action.light_extra && entry.cost === 'attack' ? { ...entry, cost: 'free' } : entry));
+  // Those it may cast on a later turn as well, to see how near a hurt friend it has to be by then.
+  listed.known = listed.spells;
   // A spell without a slot left for it can't be cast, and only one a turn may take a slot (page 186).
   const { slot: slotted } = memberOf(state, who).cast_this_turn;
   listed.spells = listed.spells.filter(({ action, slot_levels: levels, uses, pact_slot: pact }) =>
@@ -1356,6 +1375,7 @@ export function observe(state, side) {
       conditions: [...view.conditions],
       concentrating: c.monster === null ? state.characters[c.character].state.concentration : c.concentration,
       reactionUsed: c.used.reaction,
+      ...(c.berserk ? { berserk: preyOf(state, c.id) ?? [] } : {}),
     };
     if (c.side === side) {
       return { ...shared, own: true, hp: view.hp, max: view.max_hp, temporary: view.temp_hp, ac: view.armor_class, hurtBy: state.hurtBy[c.id] ?? null, ...ownPart(state, c.id) };
@@ -1369,6 +1389,10 @@ export function observe(state, side) {
   const mine = who !== null && memberOf(state, who).side === side;
   const pending = mine ? pendingOf(state) : null;
   const onTurn = mine && !pending && !question(state) && isConscious(state, memberOf(state, who)) && memberOf(state, who).position !== null;
+  if (onTurn) {
+    const me = creatures.find(({ id }) => id === who);
+    me.healReach = healReachOf(state, who, listedFor(state, who).known);
+  }
   return {
     side,
     round: encounter.round,

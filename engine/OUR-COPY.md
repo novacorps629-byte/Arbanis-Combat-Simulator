@@ -404,6 +404,26 @@ This is `startAnew` in `src/services/encounter.ts`. The tests are in `test/rules
 
 The code is in `src/services/encounter.ts`, `src/services/play.ts`, `src/services/previews.ts`, `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/sheet.ts`, `src/models` and `content/srd-5.2.1/subclasses.yaml`. `schemas/` and the bundled content are regenerated, and the saved list of public names has `coverBetween`, `deathSaveModifiers` and `zoneEntrance`. The tests are in `test/rules/p20-p21-corrections.rules.js`, outside the engine.
 
+### Speed: less work done twice (P14, 2026-12-25)
+
+- The sheet in play (HP and spent resources too) is kept for each frozen state, in `src/services/play.ts`.
+- A summoned creature's stat block is looked up by its template instead of by the template's whole text, in `src/services/encounter.ts`.
+- A trial of an action, which only asks whether it is allowed, no longer checks the fight that it throws away against the schema.
+
+The same seeds give the same logs, byte for byte, with and without these changes.
+
+### Monster traits, movement, burrowing, sunlight and Exhaustion (P30, 2026-12-25)
+
+The 93 monster traits and movement rules of P30 now work from structured fields on a monster's traits (`content/srd/patches.json` outside the engine).
+
+- **Movement and spaces.** Burrowing (`burrow` in `SpeedKind` and `moverOf`, one level deep at negative `altitude`, Total Cover and no sight below ground, `burrows_rock` for Tunneler and Earth Glide), Spider Climb (`clings` on a wall), Ice Walk (`ice_walk`), Amorphous (`flows`), Incorporeal Movement (`incorporeal`, passing through walls except Wall of Force), sharing spaces (`shares_space` for elementals and swarms, Prone on ending a turn in an elemental's space), Fire Form (`entering`), Standing Leap (`leap`), Abduct (`light_drag`), and Aberrant Ground (`rough_ground`).
+- **Light, water and ground.** A caller's `grid` can answer `ground(at, size)` (`sunlit`, `water`, `running`, `inside`, `wall`). Sunlight Sensitivity / Hypersensitivity (`light_weakness`), Water Susceptibility (`harmed_by_water`), Running Water (`running_water`), and Magic Resistance / Steam Mephit Blur / Invisible Stalker (`blur`, `invisible`).
+- **Touch, corrosion and special traits.** Corrosive Form (`corrodes`, tracking `corroded: { armor, weapons }` on a combatant and `magical` on weapon attack lines), Adhesive (`sticks`, with `escape_hard` giving Disadvantage on escape checks), Barbed Hide (`barbed`), Stake to the Heart (`stake`), Berserk (`berserk`), Aversion to Fire / Freeze (`hurt_by`), Reactive (`reactive`), Rakshasa's Limited Magic Immunity and Bless-opened Piercing vulnerability (`immune_spells`, `opened_by`), Shield Guardian's Bound (`bound`), Half-Dragon's Draconic Origin (`withChoices` swapping fire for the chosen type), and Swarm of Insects' climbing/flying speed (`insects.speed`).
+- **Exhaustion for monsters.** `exhaustion` is a number on `EncounterCombatant` (p. 181: −2 per level to D20 Tests, −5 feet per level to Speed, death at 6).
+- **Zone point check.** `checkZonePoint` now refuses place-only `sphere`, `cylinder` and `cube` zones without a `point` when the caster is positioned, and `toward` is stored only on `line` and `cone` zones (fixing a crash in `darken` when probing `Darkness` out of range).
+
+`src/rules/traits.ts` is new; `depthOf` and `traitWith` are exported in `src/index.ts` (and `tests/__snapshots__/api.test.ts.snap`). The rest is in `src/services/encounter.ts`, `src/rules` (`grid.ts`, `areas.ts`, `casting.ts`, `combatant.ts`, `sheet.ts`), `src/models`, `src/messages/en.ts`, with `schemas/` regenerated. The tests are in `test/rules/monster-traits.rules.js` and `test/ai/monster-traits.rules.js`, outside the engine.
+
 ## Problems found in the engine, not fixed
 
 - Darkness can't be cast on an object that is then carried around, only on a place.
@@ -416,7 +436,6 @@ The code is in `src/services/encounter.ts`, `src/services/play.ts`, `src/service
 - Steady Aim gives no Advantage on a spell attack roll, and Adamantine Armor doesn't stop a spell attack's Critical Hit.
 - With the action of Action Surge, a spell that is already going on can still be used again with a Magic action (Levitate on another creature, Telekinesis, Call Lightning).
 - Arrows and other ammunition aren't counted down. The engine doesn't enforce the Loading rule or changing weapons between attacks. Our `src/rules/hands.js` does, for characters.
-- A monster can't have Exhaustion. Only characters can. A Sword of Sharpness gives it a mark with the same numbers.
 - A few spells in stat blocks are only text, because the importer doesn't read "casts the _..._ spell" and some other wordings. The Cultist Fanatic's Spiritual Weapon is corrected in `content/srd/patches.json`. Still to do, none of them in stage 1: Cloaker, Cloud Giant (Misty Step), Dust Mephit, Ghost, Pit Fiend, Stone Golem, Succubus, Unicorn and the hags' Coven Magic.
 - The number of attacks in a Multiattack is wrong for a few creatures, none of them in stage 1. It adds up alternatives for the Barbed Devil, Clay Golem and Medusa, which is corrected in `content/srd/patches.json`. The Clay Golem has 2, because its Hasten is only text: when Hasten works, it needs 3 in the turns it uses it. It is missing for five more. The Oni and Vampire have theirs, 2, in the same file. The Dryad, Hydra and Mummy Lord are left to P29. For the Dryad and Mummy Lord that makes no difference, but the Hydra makes one attack instead of one for each head.
 - The Storm Giant's Lightning Storm had no area, and the Giant Ape's Boulder Toss no range. Both are corrected in `content/srd/patches.json`. Two saves still have no area, because they last and an area alone wouldn't make them work: the Djinni's Create Whirlwind and the Pit Fiend's Fear Aura.
@@ -466,5 +485,5 @@ The class features and Eldritch Invocations are data in `content/srd-5.2.1/class
 - **Eldritch Invocations (pp. 72 to 75).** Pact of the Blade (`binds_blade`, `set_pact_weapon`, `pact_weapon` attack line with CHA and Necrotic/Psychic/Radiant damage choice), Thirsting Blade and Devouring Blade (`pact_attacks` 2 and 3), Eldritch Smite (`eldritch_smite`, `after_hit_with: pact`), Lifedrinker (`lifedrinker`, `spend_hit_die`), Eldritch Spear (`spell_range` and `spellRangeBonus`), Repelling Blast (`spell_push`), Eldritch Mind (Advantage on Concentration saves), Devil's Sight (`devils_sight: 120` on `Senses`), Witch Sight (Truesight 30 ft), Gift of the Protectors (`protects`, `protector` modifier, 1/Long Rest ward to 1 HP), Pact of the Chain (at-will Find Familiar with 7 special forms and `commands_familiar: attack`), Investment of the Chain Master (`chain_master` 40 ft Fly/Swim speed, owner spell save DC, Necrotic/Radiant familiar damage, `commands_familiar: bonus_attack`, and `chain_resistance` Reaction decision), and at-will casts with `self_only`, `max_dice` (Fiendish Vigor) and `in_shadow` (One with Shadows).
 - **Spells (pp. 117, 124 and 140).** Dissonant Whispers (`flees_reaction`, immediately consuming the target's Reaction and marking it for safest-route flight in `src/handlers/lost-control.js`), Compulsion (`compels`, `compelled` modifier, Bonus Action direction via `again` with `word`, and repeat WIS save via `compulsion_save`), Hellish Rebuke (Reaction check in `cast`, triggered in `src/handlers/hellish-rebuke.js`), and Hex (transferring its ability-check Disadvantage modifier in `move_mark`).
 
-The code is in `src/models`, `src/rules` (`casting.ts`, `combatant.ts`, `grid.ts`, `sheet.ts`), `src/services` (`encounter.ts`, `options.ts`, `play.ts`) and `src/messages/en.ts`. `schemas/` and the bundled content are regenerated. The tests are in `test/rules/bard-warlock.rules.js`, `test/rules/warlock-invocations.rules.js` and `test/ai/bard-warlock.rules.js`, outside the engine.
+The code is in `src/models`, `src/rules` (`casting.ts`, `combatant.ts`, `grid.ts`, `sheet.ts`), `src/services` (`encounter.ts`, `options.ts`, `play.ts`) and `src/messages/en.ts`. `schemas/` and the bundled content are regenerated, and the saved list of public names has `spellRangeBonus`. The tests are in `test/rules/bard-warlock.rules.js`, `test/rules/warlock-invocations.rules.js` and `test/ai/bard-warlock.rules.js`, outside the engine.
 

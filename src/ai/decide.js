@@ -21,7 +21,7 @@ import { martialSteps } from './martial.js';
 import { wildSteps } from './wild.js';
 import { answerFor } from './react.js';
 import { inOrder, playForward } from './ahead.js';
-import { bestFrom, extrasOf, feetOut, goalOf, goesWith, likedRange, placesOf, placeWorth, plansFor, turnsFor, usesOf, wayHarm, waysOut } from './options.js';
+import { aidOf, bestFrom, extrasOf, feetOut, goalOf, goesWith, likedRange, placesOf, placeWorth, plansFor, turnsFor, usesOf, wayHarm, waysOut } from './options.js';
 import { dangerAt, harm, lookAt, price, ruleWorth, shareLost, worth, worthOn } from './score.js';
 
 /** Below this, something isn't worth doing. */
@@ -84,11 +84,12 @@ function takeTurn(state, scene, ahead) {
   const others = listed.filter(({ to }) => !to);
   const uses = usesOf(scene, extrasOf(scene, others)).filter(({ slot }) => !runs || slot !== 'main');
   const goal = scene.standing.length ? goalOf(scene, uses) : null;
+  const aid = scene.standing.length ? aidOf(scene, uses) : null;
   const range = likedRange(scene);
   const worthOf = runs
     ? (space) => -feetOut(scene, out, space) / 5 - harm(scene, dangerAt(scene, me, space))
     // A familiar is there to Help, and minds the danger less than its few Hit Points say.
-    : (space) => (me.helper ? 0.3 : 1) * placeWorth(scene, space, goal, range);
+    : (space) => (me.helper ? 0.3 : 1) * placeWorth(scene, space, goal, range, aid);
 
   const prone = me.conditions.includes('prone');
   if (runs && others.some(({ id }) => id === 'move:leave')) {

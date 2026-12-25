@@ -4944,7 +4944,8 @@
                   "enum": [
                     "climb",
                     "fly",
-                    "swim"
+                    "swim",
+                    "burrow"
                   ]
                 },
                 "additionalProperties": {
@@ -5730,7 +5731,8 @@
                     "enum": [
                       "climb",
                       "fly",
-                      "swim"
+                      "swim",
+                      "burrow"
                     ]
                   },
                   "additionalProperties": {
@@ -7685,7 +7687,8 @@
                             "enum": [
                               "climb",
                               "fly",
-                              "swim"
+                              "swim",
+                              "burrow"
                             ]
                           },
                           "additionalProperties": {

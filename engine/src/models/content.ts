@@ -1555,7 +1555,10 @@ export const ModifierSchema = z.object({
   speed: z.int().default(0),
   /** Special speeds it has meanwhile: feet, or `speed` for "equal to its Speed" (Fly). */
   speeds: z
-    .partialRecord(z.enum(["climb", "fly", "swim"]), z.union([z.int().min(0), z.literal("speed")]))
+    .partialRecord(
+      z.enum(["climb", "fly", "swim", "burrow"]),
+      z.union([z.int().min(0), z.literal("speed")]),
+    )
     .optional(),
   /** Only attack rolls by creatures of these types (Protection from Evil and Good). */
   from_types: z.array(z.string()).optional(),
@@ -2887,9 +2890,105 @@ export const MonsterActionSchema = z.strictObject({
    * and doesn't regenerate (Troll).
    */
   regeneration: z
-    .strictObject({ amount: z.int().min(1), stopped_by: z.array(z.enum(DAMAGE_TYPES)) })
+    .strictObject({
+      amount: z.int().min(1),
+      stopped_by: z.array(z.enum(DAMAGE_TYPES)),
+      /** "if it has at least 1 Hit Point": at 0 it dies like anyone else (Oni; our addition). */
+      needs_life: z.boolean().optional(),
+    })
     .nullable()
     .default(null),
+  // --- moving, light and touch (P30; our additions, used by rules/traits.ts) ---
+  /**
+   * Disadvantage on these rolls while it's in sunlight, or in Bright Light, and the Radiant damage
+   * it takes when it starts its turn there (Sunlight Sensitivity, Light Sensitivity, Sunlight).
+   */
+  light_weakness: z
+    .strictObject({
+      light: z.enum(["sunlight", "bright"]),
+      rolls: z.array(z.enum(["attack", "save", "check"])).min(1),
+      damage: z.int().min(1).optional(),
+    })
+    .optional(),
+  /** Acid damage when it ends its turn in running water (Running Water). */
+  running_water: z.int().min(1).optional(),
+  /** A Piercing weapon driven into its heart while it's Incapacitated destroys it. */
+  stake: z.boolean().optional(),
+  /**
+   * It can stop in the space of `all` creatures or of its `enemies` (Air Form, Water Form); a
+   * `swarm` can, and others can stop in its space (Swarm).
+   */
+  shares_space: z.enum(["all", "enemies", "swarm"]).optional(),
+  /** It goes through a gap of an inch, so its own size doesn't stop it (Amorphous). */
+  flows: z.boolean().optional(),
+  /** Creatures and objects are Difficult Terrain to it; Force damage inside an object. */
+  incorporeal: z.strictObject({ dice: Dice }).optional(),
+  /** It burrows through solid rock, at this share of its Burrow Speed (Tunneler, Earth Glide). */
+  burrows_rock: z.enum(["half", "full"]).optional(),
+  /** Webs don't slow or hold it (Web Walker). */
+  web_walker: z.boolean().optional(),
+  /** Ice isn't Difficult Terrain to it (Ice Walk). */
+  ice_walk: z.boolean().optional(),
+  /** It clings to walls, so that it can stop partway up one (Spider Climb). */
+  clings: z.boolean().optional(),
+  /** It climbs or flies at this Speed, by the setting `insects` ("GM's choice"). */
+  climbs_or_flies: z.int().min(5).optional(),
+  /** Moving a creature it has Grappled costs nothing extra (Abduct). */
+  light_drag: z.boolean().optional(),
+  /**
+   * How many feet it jumps, `long` and `high`, after a run of at least `run` feet; or its jumps
+   * go by its Dexterity (Standing Leap, Running Leap, Jumper).
+   */
+  leap: z
+    .strictObject({
+      long: z.int().min(5).optional(),
+      high: z.int().min(5).optional(),
+      run: z.int().min(0).default(0),
+      by_dexterity: z.boolean().optional(),
+    })
+    .optional(),
+  /** Damage to a creature the first time in a turn that it enters that creature's space. */
+  entering: z.strictObject({ dice: Dice, type: z.enum(DAMAGE_TYPES) }).optional(),
+  /** Damage to it for every 5 feet it moves in water (Water Susceptibility). */
+  harmed_by_water: z.strictObject({ dice: Dice, type: z.enum(DAMAGE_TYPES) }).optional(),
+  /**
+   * Nonmagical weapons that hurt it corrode; `damage` is for whoever hits it with a melee attack
+   * roll (Corrosive Form).
+   */
+  corrodes: z
+    .strictObject({
+      damage: z.strictObject({ dice: Dice, type: z.enum(DAMAGE_TYPES) }).optional(),
+    })
+    .optional(),
+  /** Damage at the start of its turns to whoever it grapples or is grappled by (Barbed Hide). */
+  barbed: z.strictObject({ dice: Dice, type: z.enum(DAMAGE_TYPES) }).optional(),
+  /** Bloodied at the start of its turn, it goes berserk on a 6 on 1d6 (Berserk). */
+  berserk: z.boolean().optional(),
+  /** Damage of this type gives it Disadvantage on attack rolls and checks (Aversion to Fire). */
+  averse_to: z.enum(DAMAGE_TYPES).optional(),
+  /** Damage of this type slows it by so many feet (Freeze). */
+  slowed_by: z.strictObject({ type: z.enum(DAMAGE_TYPES), feet: z.int().min(5) }).optional(),
+  /** The ground in an Emanation of so many feet is Difficult Terrain (Aberrant Ground). */
+  rough_ground: z.int().min(5).optional(),
+  /** Attack rolls against it have Disadvantage unless it's Incapacitated (Blurred Form). */
+  blurred: z.boolean().optional(),
+  /** A condition it always has (Invisibility). */
+  always_has: z.string().optional(),
+  /** It has a Reaction on every turn (Reactive). */
+  reactive: z.boolean().optional(),
+  /** Its saves against magic succeed and spell attacks miss it (Greater Magic Resistance). */
+  magic_proof: z.boolean().optional(),
+  /** Vulnerable to this type from weapons wielded by creatures under this spell (Rakshasa). */
+  opened_by: z.strictObject({ type: z.enum(DAMAGE_TYPES), spell: z.string() }).optional(),
+  /** Half the damage of whoever wears its amulet, within so many feet, goes to it (Bound). */
+  bound: z.int().min(5).optional(),
+  /** Whoever touches it while it's an object sticks to it: Grappled, with this escape DC. */
+  adhesive: z.int().optional(),
+  /**
+   * Its data is written for this type of damage, which the setting `origin` can change. It has
+   * Resistance to it.
+   */
+  origin: z.enum(DAMAGE_TYPES).optional(),
 });
 export type MonsterAction = z.infer<typeof MonsterActionSchema>;
 

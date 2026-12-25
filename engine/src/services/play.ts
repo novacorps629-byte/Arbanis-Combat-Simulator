@@ -346,6 +346,30 @@ export function computePlaySheet(
   catalog: Catalog,
   { other_weapon = false }: { other_weapon?: boolean } = {},
 ): PlaySheet {
+  // A frozen build and state can't change, so their sheet is made once (and frozen).
+  const fixed = !other_weapon && Object.isFrozen(build) && Object.isFrozen(state);
+  const seen = fixed ? fixedSheets.get(state) : undefined;
+  if (seen && seen.build === build && seen.catalog === catalog) return seen.sheet;
+  const made = makePlaySheet(build, state, catalog, other_weapon);
+  if (fixed) {
+    deepFreeze(made);
+    fixedSheets.set(state, { build, catalog, sheet: made });
+  }
+  return made;
+}
+
+/** The sheets of frozen states, by the state itself. */
+const fixedSheets = new WeakMap<
+  CharacterState,
+  { build: CharacterBuild; catalog: Catalog; sheet: PlaySheet }
+>();
+
+function makePlaySheet(
+  build: CharacterBuild,
+  state: CharacterState,
+  catalog: Catalog,
+  other_weapon: boolean,
+): PlaySheet {
   const conditions = activeConditions(state, catalog);
   const { sheet, items, restKeys } = playedSheet(build, state, catalog, other_weapon);
   const max = sheet.max_hp?.total ?? 0;

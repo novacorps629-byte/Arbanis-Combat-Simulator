@@ -136,6 +136,8 @@ export interface AttackLine {
   readonly monk_weapon?: boolean;
   /** Pact of the Blade (SRD p. 74; P26): bonded/conjured pact weapon. */
   readonly pact_weapon?: boolean;
+  /** Made with a magic weapon, which acid doesn't corrode. */
+  readonly magical?: boolean;
 }
 
 /** A feature used in a turn, with its numbers worked out for the character. */
@@ -920,7 +922,7 @@ export function computeSheet(
       const isPact = pactWeapon !== null && pactWeapon.item === item.id;
       if (isPact) bondedFound = true;
       const line = attackLine(weapon, attackContext, { name: item.name, attack, damage, pact: isPact });
-      const held = { ...line, item: item.id, base: plain.id };
+      const held = { ...line, item: item.id, base: plain.id, ...(item.magic ? { magical: true } : {}) };
       attacks.push(held, ...withAmmunition(held, plain, magic, play.items));
     }
     // Pact of the Blade (SRD p. 74; P26): conjured Simple or Martial Melee weapon.

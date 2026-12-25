@@ -72,7 +72,10 @@ export const EncounterCombatantSchema = z.object({
   moved: z.int().min(0).default(0),
   extra_movement: z.int().min(0).default(0),
   /** What a Dash with a special speed added for that speed alone (the setting `dash`). */
-  extra_special: z.object({ climb: z.int(), fly: z.int(), swim: z.int() }).partial().optional(),
+  extra_special: z
+    .object({ climb: z.int(), fly: z.int(), swim: z.int(), burrow: z.int() })
+    .partial()
+    .optional(),
   /**
    * Its jump (our addition). `run`: feet it has just moved, for a Long Jump, and `on_foot`
    * those that count for a High Jump, so without climbing or swimming. While it's in a leap, `from` is
@@ -253,8 +256,27 @@ export const EncounterCombatantSchema = z.object({
    * when positions aren't used: then the caller says what's within 5 feet or in range.
    */
   position: z.object({ x: z.int(), y: z.int() }).nullable().default(null),
-  /** Feet it is above the ground under it, when it is flying. */
-  altitude: z.int().min(0).default(0),
+  /**
+   * Feet it is above the ground under it, when it is flying or clings to a wall. Below 0 it has
+   * burrowed: it's as deep as it is tall, so that all of it is under the ground (our addition).
+   */
+  altitude: z.int().default(0),
+  // Our additions, for monsters' traits (P30).
+  /** Exhaustion levels of a monster (a character's are in its state). */
+  exhaustion: z.int().min(0).max(6).optional(),
+  /** What acid has done to its gear: the penalty to AC, and to attack rolls by attack name. */
+  corroded: z
+    .object({
+      armor: z.int().min(0).default(0),
+      weapons: z.record(z.string(), z.int().min(0)).default({}),
+    })
+    .optional(),
+  /** It has gone Berserk, until it's no longer Bloodied. */
+  berserk: z.boolean().optional(),
+  /** Whose spaces it has entered this turn (Fire Form). */
+  entered: z.array(z.string()).optional(),
+  /** Vulnerable to these types against the attack that is hitting it now. */
+  exposed: z.array(z.string()).optional(),
   /**
    * Hidden (the Hide action): its Stealth check's total, the DC to find it with Perception; it has
    * the Invisible condition while hidden. `null`: not hidden.
@@ -340,6 +362,8 @@ export const EncounterEffectSchema = z.object({
   held: z.boolean().optional(),
   wakes: z.boolean().optional(),
   escape_by_others: z.boolean().optional(),
+  /** Checks to escape it have Disadvantage (Adhesive). */
+  escape_hard: z.boolean().optional(),
   turn_damage: z.object({ dice: z.string(), type: z.enum(DAMAGE_TYPES) }).optional(),
   /** Its source stops concentrating on `label` once no creature is held by it. */
   ends_when_free: z.boolean().optional(),
@@ -925,6 +949,17 @@ export const EncounterSettingsSchema = z
      * or its `own` speed, while the others get no more than a Dash with its Speed gives.
      */
     dash: z.enum(["any", "own"]).optional(),
+    // Our additions, for monsters' traits (P30). The first of each is used when it's left out.
+    /** The Half-Dragon's Draconic Origin ("GM's choice"); left out, what its data says. */
+    origin: z.enum(["acid", "cold", "fire", "lightning", "poison"]).optional(),
+    /** The Swarm of Insects' "Climb or Fly 20 ft. (GM's choice)"; left out, it climbs. */
+    insects: z.enum(["climb", "fly"]).optional(),
+    /** Who wears a Shield Guardian's amulet: the first ally on its side, or nobody. */
+    amulet: z.enum(["first_ally", "nobody"]).optional(),
+    /** Whether a Mimic fights as the object it looks like, so that it's Adhesive. */
+    mimic: z.enum(["object", "own_form"]).optional(),
+    /** Whether a melee hit with a Piercing weapon drives a stake into an Incapacitated vampire. */
+    stake: z.enum(["melee_hit", "never"]).optional(),
     /** Whether the caster of an image sees through it, as when left out, or not (our addition). */
     images: z.enum(["caster_knows", "caster_fooled"]).optional(),
     /**
@@ -1166,7 +1201,7 @@ const CastActionSchema = z.object({
    * Where it takes its caster or its target (Misty Step, Telekinesis, Levitate), so many feet above
    * the ground there with `altitude`; our addition.
    */
-  to: z.object({ x: n, y: n, altitude: n.min(0).optional() }).optional(),
+  to: z.object({ x: n, y: n, altitude: n.optional() }).optional(),
   /** Passwall's opening: a straight row of squares, from one side of the wall to the other (P24). */
   passage: z.object({ from: z.object({ x: n, y: n }), to: z.object({ x: n, y: n }) }).optional(),
   /** The type of the extra damage of Conjure Minor Elementals (P24). */
@@ -1254,14 +1289,15 @@ const MoveActionSchema = z.object({
   to: z.object({ x: n, y: n }).optional(),
   /**
    * Each square after the one it's on. With `altitude` it flies there, so many feet above the
-   * ground; the same square again with another `altitude` is straight up or down.
+   * ground; the same square again with another `altitude` is straight up or down. Below 0 it
+   * burrows.
    */
   path: z
     .array(
       z.object({
         x: n,
         y: n,
-        altitude: n.min(0).optional(),
+        altitude: n.optional(),
         /** It's in the middle of a leap, or at its end: a Long Jump, or a High Jump straight up. */
         jump: z.literal(true).optional(),
         /** The leap is the Jump spell's, and this is so many squares into it. */
@@ -1375,7 +1411,7 @@ export const EncounterActionSchema = z
       id: z.string(),
       spell: z.string(),
       target: z.string(),
-      to: z.object({ x: n, y: n, altitude: n.min(0).optional() }).optional(),
+      to: z.object({ x: n, y: n, altitude: n.optional() }).optional(),
     }),
     /** Our addition: a spell its caster keeps up does the same again (Call Lightning, Heat Metal, Compulsion). */
     z.object({
@@ -1453,7 +1489,7 @@ export const EncounterActionSchema = z
       id: z.string(),
       x: n,
       y: n,
-      altitude: n.min(0).optional(),
+      altitude: n.optional(),
     }),
     /** Make squares Difficult Terrain, blocked (can't be entered) or clear again (the GM's). */
     z.object({
@@ -1514,7 +1550,7 @@ export const EncounterActionSchema = z
       force,
       id: z.string(),
       /** Which of its speeds it adds (default: its Speed). */
-      speed: z.enum(["walk", "climb", "fly", "swim"]).optional(),
+      speed: z.enum(["walk", "climb", "fly", "swim", "burrow"]).optional(),
       bonus_action: z.boolean().optional(),
     }),
     /** Wild Shape (our addition): a Bonus Action for one of the forms it knows, or for its own. */

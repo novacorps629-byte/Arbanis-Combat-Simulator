@@ -590,6 +590,10 @@ export function combatantFromCharacter(
       sheet.rules.includes("peerless_skill") && left("bardic-inspiration")
         ? (sheet.bardic_die ?? null)
         : null,
+    peerless_uses: sheet.play.uses.reduce(
+      (sum, u) => (u.key === "bard:bardic-inspiration" ? sum + u.max - u.spent : sum),
+      0,
+    ),
     dark_ones_own_luck:
       sheet.rules.includes("dark_ones_own_luck") && left("dark-ones-own-luck"),
     proficient_skills: sheet.skills.flatMap((line) => (line.proficient_from ? [line.skill] : [])),
@@ -1089,8 +1093,9 @@ export function applyAction(
       const available = p.hit_dice
         .filter((d) => (s.hit_dice_spent[String(d.die)] ?? 0) < d.total)
         .sort((a, b) => b.die - a.die);
-      const pool = action.die ? available.find((d) => d.die === action.die) : available[0];
-      if (!pool) fail(message("refusal.no_hit_point_dice", { die: action.die ?? 8 }));
+      const pool =
+        (action.die ? available.find((d) => d.die === action.die) : available[0]) ??
+        fail(message("refusal.no_hit_point_dice", { die: action.die ?? 8 }));
       const spent = s.hit_dice_spent[String(pool.die)] ?? 0;
       const d = rng.int(1, pool.die);
       const twice = sheet.rules.includes("wound_closure") ? 2 : 1;

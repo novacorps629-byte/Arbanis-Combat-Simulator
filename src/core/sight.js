@@ -332,7 +332,7 @@ export function look(grid, viewer, senses, target, spellWalls = []) {
   const pierces = within('truesight');
   const devils = within('devils_sight');
   if (senses.blinded || (senses.invisible && !pierces)) return unseen;
-  // Devil's Sight (SRD p. 73): see normally in Dim Light and Darkness (magical and nonmagical) within 120 ft.
+  // Devil's Sight (SRD p. 72): see normally in Dim Light and Darkness (magical and nonmagical) within 120 ft.
   const seesDark = pierces || devils;
   const isOpaque = ({ x, y }) =>
     grid.opaque.has(key(x, y)) || (!seesDark && grid.magicalDark.has(key(x, y)));

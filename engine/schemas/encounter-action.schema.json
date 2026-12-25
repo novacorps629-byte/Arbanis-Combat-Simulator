@@ -4787,17 +4787,6 @@
             },
             "spell": {
               "type": "string"
-            },
-            "ability": {
-              "type": "string",
-              "enum": [
-                "str",
-                "dex",
-                "con",
-                "int",
-                "wis",
-                "cha"
-              ]
             }
           },
           "required": [

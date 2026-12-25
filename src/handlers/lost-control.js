@@ -63,18 +63,27 @@ addAfter((work, { before }) => {
   }
 });
 
+/**
+ * Compulsion (SRD p. 117): "must use as much of its movement as possible to move in that direction on
+ * its next turn, taking the safest route". So as far that way as it gets comes first, then the
+ * dangers on the way, then how straight the way is.
+ */
 function compelMove(work, who, { word, by, label }) {
-  const [dx, dy] = DIRECTIONS[word] ?? [0, 0];
+  const dx = Number(word.endsWith('east')) - Number(word.endsWith('west'));
+  const dy = Number(word.startsWith('south')) - Number(word.startsWith('north'));
   if (!dx && !dy) return;
   work.events.push({ type: 'action', who, does: `moves ${word}`, cause: label, by });
   standUp(work, who);
   const { position: from } = memberOf(work.state, who);
   const dangers = ({ provokes = [], crosses = [] }) => provokes.length + crosses.length;
-  const progress = (to) => (to.x - from.x) * dx + (to.y - from.y) * dy;
+  // On a diagonal, both ways count, and the shorter of the two is how far it got.
+  const progress = (to) => Math.min(...[[to.x - from.x, dx], [to.y - from.y, dy]].filter(([, way]) => way).map(([gone, way]) => gone * way));
+  const astray = (path) => Math.max(...path.map((to) => Math.abs((to.x - from.x) * dy - (to.y - from.y) * dx)));
   const [best] = moveOptions(work.state, memberOf(work.state, who))
     .map((option) => ({ option, gain: progress(option.action.path.at(-1)) }))
     .filter(({ option, gain }) => !option.altitude && gain > 0)
-    .sort((a, b) => dangers(a.option) - dangers(b.option) || b.gain - a.gain || a.option.feet - b.option.feet);
+    .sort((a, b) => b.gain - a.gain || dangers(a.option) - dangers(b.option)
+      || astray(a.option.action.path) - astray(b.option.action.path) || a.option.feet - b.option.feet);
   // Queue repeat save before startMove so it runs after any Opportunity Attacks during movement.
   doNext(work, { kind: 'compulsion-save', who });
   if (best) startMove(work, best.option.action);

@@ -224,11 +224,11 @@ export function addHigher(state, me, { add, canPay }) {
     if (kind !== 'kept' || by !== me.id) continue;
     const spell = Object.values(spells).find(({ name }) => name === label);
     const { again, attack, compels } = spell.mechanics;
-    // Compulsion (SRD p. 117): Bonus Action to direct Charmed targets north, east, south, or west.
+    // Compulsion (SRD p. 117): Bonus Action to direct Charmed targets one of the eight ways on the map.
     if (again && compels && canPay[again.economy]) {
       const held = encounter.marks.filter((m) => m.by === me.id && m.label === label && m.modifier?.compelled && !isDown(state, memberOf(state, m.on)));
       if (held.length) {
-        for (const word of ['north', 'east', 'south', 'west']) {
+        for (const word of ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest']) {
           add({
             id: `spell:again:${spell.id}:${word}`, kind: 'spell', cost: again.economy,
             label: `${label}: direct ${word}`,

@@ -501,3 +501,16 @@ The class features and Eldritch Invocations are data in `content/srd-5.2.1/class
 - **Spells (pp. 117, 124 and 140).** Dissonant Whispers (`flees_reaction`, immediately consuming the target's Reaction and marking it for safest-route flight in `src/handlers/lost-control.js`), Compulsion (`compels`, `compelled` modifier, Bonus Action direction via `again` with `word`, and repeat WIS save via `compulsion_save`), Hellish Rebuke (Reaction check in `cast`, triggered in `src/handlers/hellish-rebuke.js`), and Hex (transferring its ability-check Disadvantage modifier in `move_mark`).
 
 The code is in `src/models`, `src/rules` (`casting.ts`, `combatant.ts`, `grid.ts`, `sheet.ts`), `src/services` (`encounter.ts`, `options.ts`, `play.ts`) and `src/messages/en.ts`. `schemas/` and the bundled content are regenerated, and the saved list of public names has `spellRangeBonus`. The tests are in `test/rules/bard-warlock.rules.js`, `test/rules/warlock-invocations.rules.js` and `test/ai/bard-warlock.rules.js`, outside the engine.
+
+### Corrections to the Bard and the Warlock (P26, 2026-12-25)
+
+After an independent review. Pages are from the SRD 5.2.1.
+
+- **Thirsting Blade and Devouring Blade (pp. 72, 74).** The attacks they add are for the pact weapon only (`pact_extra`).
+- **Death Ward (p. 121)** works again on damage that would kill outright. Only Gift of the Protectors (p. 73) leaves that out, and it ends when its Warlock is dead.
+- **"Once per turn when you hit".** `hits`, `monk_hits`, `pact_hits` and `features_used` start afresh with every turn, not only at the end of the creature's own.
+- **Hurl Through Hell (p. 76).** Its target comes back when the Warlock's next turn would have ended, also if the Warlock has died.
+- **Peerless Skill (p. 35).** Each attack of a spell can use it while uses are left (`peerless_uses`), and Dispel Magic's and Counterspell's checks spend the use too.
+- **Compulsion (p. 117)** takes any of the eight directions on the map. **Hex (p. 140)** keeps its ability when it moves.
+
+The tests are in `test/rules/p26-corrections.rules.js`, outside the engine.

@@ -375,6 +375,7 @@ function causeOf(action, nameOf) {
     case 'wield': return nameOf('spell', action.spell);
     case 'help': return action.stabilize ? 'First aid' : 'Help';
     case 'move': return action.drags ? 'Dragging' : 'Move';
+    case 'compulsion_save': return nameOf('spell', 'compulsion');
     case 'move_mark': return `Move ${action.spell ?? 'the mark'}`;
     case 'effects':
     case 'use':

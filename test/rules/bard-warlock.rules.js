@@ -34,7 +34,7 @@ test('Font of Inspiration: expend a spell slot (no action) to regain one Bardic 
   assert.equal(after.characters[me].state.spell_slots_spent[0], beforeSlots + 1);
 });
 
-test('Countercharm: Reaction to reroll a failed save against Charmed or Frightened with Advantage (page 32)', () => {
+test('Countercharm: Reaction to reroll a failed save against Charmed or Frightened with Advantage (page 33)', () => {
   const me = bard(7);
   mage(5, 'fear');
   const state = scene(['mage C5'], [`${me} E5`, 'fighter E6'], 'mage', both(tough(me, 'fighter'), freshBard(me, 0)));
@@ -132,7 +132,7 @@ test('Words of Creation: Power Word Heal and Power Word Kill target a second cre
 
 // --- Warlock & Fiend Patron features --------------------------------------------------------------
 
-test('Magical Cunning and Eldritch Master: regain half (round up) or all Pact Magic slots (pages 72-73)', () => {
+test('Magical Cunning and Eldritch Master: regain half (round up) or all Pact Magic slots (page 72)', () => {
   const w5 = warlock(5);
   const f5 = fight([`${w5} C5`], ['ogre G5'], {});
   const carried5 = { [w5]: { ...structuredClone(f5.characters[w5].state), pact_slots_spent: 2 } };
@@ -161,7 +161,7 @@ test('Mystic Arcanum: level 6 to 9 Warlock spells cast once per Long Rest withou
   assert.equal(after.characters[me].state.uses_spent[opt.action.free], 1);
 });
 
-test("Dark One's Own Luck: add 1d10 to a failed saving throw or ability check (page 75)", () => {
+test("Dark One's Own Luck: add 1d10 to a failed saving throw or ability check (page 76)", () => {
   const me = warlock(6);
   mage(5, 'hold-person');
   const state = scene(['mage C5'], [`${me} E5`], 'mage', tough(me));
@@ -182,7 +182,7 @@ test("Dark One's Own Luck: add 1d10 to a failed saving throw or ability check (p
   assert.equal(after.characters[me].state.uses_spent['warlock:dark-ones-own-luck'], 1);
 });
 
-test('Hurl Through Hell: 8d10 Psychic (none to Fiends), banishes until end of next turn, restorable with Pact slot (page 75)', () => {
+test('Hurl Through Hell: 8d10 Psychic (none to Fiends), banishes until end of next turn, restorable with Pact slot (page 76)', () => {
   const me = warlock(14);
   const state = scene([`${me} C5`], ['ogre G5'], me, tough('ogre', me));
   const hit = take(state, 'spell:eldritch-blast:ogre', { dice: [MAKE, [10, 5], MAKE, [10, 5], MAKE, [10, 5]] });

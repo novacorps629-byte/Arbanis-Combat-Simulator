@@ -673,7 +673,10 @@ export function castSpell(
         critical_miss = false;
       }
       if (decoy) hit = false;
-      if (peerless && hit) roller = { ...roller, peerless_skill: null };
+      if (peerless && hit) {
+        const uses = (roller.peerless_uses ?? 1) - 1;
+        roller = { ...roller, peerless_uses: uses, ...(uses > 0 ? {} : { peerless_skill: null }) };
+      }
       const natural = roll.d20 === 20 && !target.magic_proof;
       const critical_hit = !decoy && (natural || (hit && critical_on_hit));
       const { reasons, reason_messages } = effective;

@@ -210,6 +210,8 @@ export const EncounterCombatantSchema = z.object({
   monk_hits: z.array(z.object({ on: z.string(), unarmed: z.boolean() })).optional(),
   /** Creatures it hit this turn with its Pact weapon (Eldritch Smite, Lifedrinker; SRD pp. 72-73; P26). */
   pact_hits: z.array(z.object({ on: z.string(), critical: z.boolean() })).optional(),
+  /** How many of `attacks_left` are for its Pact weapon only (Thirsting Blade, SRD p. 74; P26). */
+  pact_extra: z.int().min(1).optional(),
   /** Steady Aim this turn: Advantage on its next attack roll until used, and a Speed of 0. */
   steady: z.object({ advantage: z.boolean() }).optional(),
   /** Its jumps are twice as far until its turn ends (Step of the Wind). */
@@ -1422,7 +1424,7 @@ export const EncounterActionSchema = z
       area: z.object({ point: z.object({ x: half, y: half }).optional() }).optional(),
       /** Whom it attacks this time (Vampiric Touch; P24). */
       target: z.string().optional(),
-      /** Horizontal direction for Compulsion (SRD p. 117; P26): north, east, south, or west. */
+      /** Horizontal direction for Compulsion (SRD p. 117; P26): one of the eight on the map, such as "northeast". */
       word: z.string().optional(),
     }),
     /** A Magic action that ends Gaseous Form on itself (our addition for P24). */
@@ -1883,8 +1885,6 @@ export const EncounterActionSchema = z
       id: z.string(),
       target: z.string(),
       spell: z.string().optional(),
-      /** Hex (SRD p. 140; P26): optional ability override when moving Hex (defaults to the original ability). */
-      ability: z.enum(ABILITIES).optional(),
     }),
     /** P26: Compulsion (SRD p. 117) — after moving in the designated direction, target repeats the Wisdom save. */
     z.object({

@@ -348,10 +348,11 @@ export const MESSAGES_EN = {
   "refusal.words_of_creation_apart":
     "Words of Creation's second target must be within 10 feet of the first",
   "refusal.no_pact_weapon": "{name} has no Pact Weapon bonded",
+  "refusal.pact_weapon_only": "{name} has only attacks with its pact weapon left",
   "refusal.no_familiar": "{name} has no familiar to command",
   "refusal.familiar_no_reaction": "{familiar} has no Reaction left to attack",
   "refusal.not_compelled": "{name} isn't affected by Compulsion",
-  "refusal.invalid_direction": "Choose a horizontal direction: north, east, south, or west",
+  "refusal.invalid_direction": "Choose a horizontal direction, such as north or southeast",
   "refusal.not_melee_weapon": "{weapon} isn't a Simple or Martial Melee weapon",
   "concentration.unbroken": "{name}'s Concentration on {spell} can't be broken by damage.",
   "feature.spreads_mark": "{feature}: {target} takes the damage of {label} too.",

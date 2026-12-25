@@ -1908,7 +1908,7 @@ function run(
         const taken = takeDamage(vitals, instances, defenses, { critical: a.critical });
         dc = taken.concentration_dc;
         dealt = taken.dealt;
-        warded = t.hp > 0 && taken.hp === 0 && !taken.died ? wardOf(c) : null;
+        warded = t.hp > 0 && taken.hp === 0 ? wardOf(c, taken.died) : null;
         if (warded) survives = true;
         else if (c.monster !== null && t.hp > 0 && taken.hp === 0) {
           survives = fortitude(c, t, instances, dealt, a.critical ?? false);
@@ -2173,9 +2173,10 @@ function run(
   };
   /**
    * SRD "Death Ward" (p. 122) and "Gift of the Protectors" (p. 73; P26): "The first time the target
-   * would drop to 0 Hit Points ... the target instead drops to 1 Hit Point".
+   * would drop to 0 Hit Points ... the target instead drops to 1 Hit Point". Only the second leaves
+   * out a creature that is "killed outright" (`outright`).
    */
-  const wardOf = (c: EncounterCombatant): { label: string; end: () => void } | null => {
+  const wardOf = (c: EncounterCombatant, outright = false): { label: string; end: () => void } | null => {
     if (c.character !== null) {
       const { lasting = [] } = characterRef(ctx, c).state;
       const spell = lasting
@@ -2198,15 +2199,19 @@ function run(
         },
       };
     }
-    // Gift of the Protectors (Warlock invocation, SRD p. 73; P26): once per Long Rest across all named creatures.
+    if (outright) return null;
+    // Gift of the Protectors (Warlock invocation, SRD p. 73; P26): once per Long Rest across all named
+    // creatures. The book is gone once its Warlock is dead (Pact of the Tome, p. 74).
     const prot = e.marks.find((m) => m.on === c.id && m.modifier?.protector);
     if (prot?.modifier?.protector) {
       const warlock = e.combatants.find((x) => x.id === prot.modifier?.protector);
       if (warlock && warlock.character !== null) {
         const ref = characterRef(ctx, warlock);
-        const use = computePlaySheet(ref.build, ref.state, ctx.catalog).play.uses.find(
-          (u) => u.key.endsWith(":gift-of-the-protectors") && u.spent < u.max,
-        );
+        const use = ref.state.dead
+          ? undefined
+          : computePlaySheet(ref.build, ref.state, ctx.catalog).play.uses.find(
+              (u) => u.key.endsWith(":gift-of-the-protectors") && u.spent < u.max,
+            );
         if (use) {
           return {
             label: "Gift of the Protectors",
@@ -3483,6 +3488,23 @@ function run(
     for (const zone of zones.expired) endZone(zone, message("why.duration_over"));
   };
   /**
+   * Whoever is away until the end of someone's next turn comes back when that turn would have been,
+   * also if its owner has died since and is skipped (Hurl Through Hell, SRD p. 76; P26).
+   */
+  const bringBackFrom = (skipped: readonly string[]): void => {
+    for (const id of skipped) {
+      const held = e.effects.filter(
+        (x) =>
+          x.ends?.of === id &&
+          x.source === id &&
+          e.combatants.some((t) => t.id === x.target && t.away?.by === id && t.away.spell === x.label),
+      );
+      const { items, expired } = countDown(held, "end", id);
+      e.effects = e.effects.map((x) => items.find((y) => y.id === x.id) ?? x);
+      for (const effect of expired) endEffect(effect, message("why.duration_over"));
+    }
+  };
+  /**
    * The squares' origin of a zone: its point, or for an Emanation its caster's space, or the
    * space at its point (`space` squares wide).
    */
@@ -3901,6 +3923,7 @@ function run(
     c.features_used = [];
     delete c.monk_hits;
     delete c.pact_hits;
+    delete c.pact_extra;
     delete c.steady;
     delete c.long_jumps;
     delete c.carries;
@@ -4074,6 +4097,12 @@ function run(
     // on every turn of combat".
     for (const x of e.combatants) {
       delete x.entered;
+      // What can be done "once per turn when you hit" is for a hit of this turn: one from an
+      // Opportunity Attack on someone else's turn doesn't count for the next.
+      x.hits = [];
+      x.features_used = [];
+      delete x.monk_hits;
+      delete x.pact_hits;
       if (x.used.reaction && traitWith(defOf(ctx, x), "reactive")) x.used.reaction = false;
     }
     delete c.seen_through;
@@ -6340,6 +6369,7 @@ function run(
         decide,
       });
       useInspiration(c, check.inspiration);
+      tacticalMind(c, check);
       ends = check.success === true;
       notes.push(message("dispel.check", { name: c.name, label, total: check.total, dc }));
     }
@@ -7086,8 +7116,8 @@ function run(
     if (brew === undefined || brew.spell) acted.add(c.id);
     if (spell.mechanics?.attack && current()?.id === c.id) c.attacked = true;
     if (r.targets.some((hit) => hit.attack?.peerless_aim)) c.aimed = true;
-    if (r.targets.some((hit) => hit.attack?.peerless_skill)) {
-      spendUse(c, "bardic-inspiration", "peerless_skill");
+    for (const hit of r.targets) {
+      if (hit.attack?.peerless_skill) spendUse(c, "bardic-inspiration", "peerless_skill");
     }
     const upcast = r.slot_level !== null && r.slot_level > spell.level ? r.slot_level : 0;
     notes.push(
@@ -8412,6 +8442,7 @@ function run(
       form?: string;
       to?: AirPoint;
       dispelled?: string;
+      max_dice?: boolean;
       no_materials?: boolean;
       point?: GridPoint;
       again?: boolean;
@@ -9186,7 +9217,7 @@ function run(
         label: origin.label,
         form: form.id,
         template: form.summon,
-        vars: form.summon ? { ...vars } : origin.chain_master ? { spell_dc: vars.spell_dc } : {},
+        vars: form.summon ? { ...vars } : origin.chain_master ? { spell_dc: vars.spell_dc as number } : ({} as Record<string, number>),
         choices,
         creature_type: creatureType,
         turn: request?.turn ?? spec.turn,
@@ -9557,7 +9588,12 @@ function run(
     }
     onTurn(c, "attack");
     if (c.attacks_left > 0) {
-      c.attacks_left -= 1;
+      // Thirsting Blade (SRD p. 74): Extra Attack "for your pact weapon only". Another attack uses up
+      // the attacks that only a pact weapon gives, and can't be one of them.
+      const only = pactWeapon ? 0 : (c.pact_extra ?? 0);
+      if (only && c.attacks_left <= only) refuse(message("refusal.pact_weapon_only", { name: c.name }));
+      c.attacks_left = Math.max(0, c.attacks_left - only - 1);
+      if (!pactWeapon) delete c.pact_extra;
       delete c.first_action;
     } else if (c.used.action && extraAction(e, c).includes("attack")) {
       c.extra_used = true; // Haste: "the Attack action (one attack only)"
@@ -9572,7 +9608,10 @@ function run(
           ? (computePlaySheet(characterRef(ctx, c).build, characterRef(ctx, c).state, ctx.catalog)
               .pact_attacks ?? 0)
           : 0;
-      c.attacks_left = lastingSays(e, c.id, "one_attack") ? 0 : Math.max(base, pact) - 1;
+      const single = lastingSays(e, c.id, "one_attack");
+      c.attacks_left = single ? 0 : Math.max(base, pact) - 1;
+      if (!single && pact > base) c.pact_extra = pact - base;
+      else delete c.pact_extra;
     }
   };
   /** "When you take the Attack action": what comes with it starts it, with every attack still to make. */
@@ -9755,7 +9794,7 @@ function run(
       );
       const spent = use?.spent ?? 0;
       const amount =
-        fixed !== undefined
+        fixed != null
           ? Math.min(spent, fixed)
           : up_to === null
             ? spent
@@ -10092,7 +10131,9 @@ function run(
       if (e.round === 0) fail(message("refusal.fight_hasnt_started"));
       const ending = current();
       if (ending) endTurn(ending);
+      const from = [...e.order.slice(e.turn + 1), ...e.order.slice(0, e.turn + 1)];
       const next = skipToActive(e, ctx, notes, true);
+      bringBackFrom(from.slice(0, from.indexOf(next.id)));
       notes.push(message("turn.starts", { round: e.round, name: next.name }));
       rng.note?.({ kind: "turn", by: next.id, dice: [] });
       startTurn(next);
@@ -10973,7 +11014,7 @@ function run(
       }
       if (spell.mechanics?.compels) {
         const dir = action.word?.toLowerCase();
-        if (!dir || !["north", "east", "south", "west"].includes(dir)) {
+        if (!dir || !/^(north|south)?(east|west)?$/.test(dir)) {
           fail(message("refusal.invalid_direction"));
         }
         takeAction(c, "Magic", bonus);
@@ -11667,13 +11708,10 @@ function run(
       if (source) checkSpellRange(c, source, [t]);
       takeAction(c, `move ${mark.label}`, true);
       mark.on = t.id;
-      // Hex (SRD p. 140; P26): move the companion ability-check Disadvantage modifier too.
+      // Hex (SRD p. 140; P26): its Disadvantage goes along, on the ability chosen when it was cast.
       for (const m of e.marks) {
         if (m.kind === "modifier" && m.by === c.id && m.label === mark.label && m.on === old.id) {
           m.on = t.id;
-          if (action.ability && m.modifier) {
-            m.modifier = { ...m.modifier, abilities: [action.ability] };
-          }
         }
       }
       notes.push(message("mark.moved", { name: c.name, label: mark.label, target: t.name }));
@@ -12301,7 +12339,7 @@ function run(
       }
       if (f.after_hit && !c.hits.includes(t.id))
         fail(message("refusal.hasnt_hit_turn", { name: c.name, target: t.name }));
-      const pactHit = (c.pact_hits ?? []).find((x) => x.on === t.id);
+      const pactHit = (c.pact_hits ?? []).findLast((x) => x.on === t.id);
       const struck =
         f.after_hit_with === "pact"
           ? !!pactHit
@@ -12408,7 +12446,7 @@ function run(
         );
       }
       if (f.eldritch_smite) {
-        // Eldritch Smite (Warlock invocation, SRD p. 73; P26): expend a Pact Magic slot to deal
+        // Eldritch Smite (Warlock invocation, SRD pp. 72-73; P26): expend a Pact Magic slot to deal
         // (1 + slot level)d8 Force damage and knock a Huge or smaller target Prone.
         const slotLevel = whole.play.pact_magic?.slot_level ?? 0;
         play(c, { type: "spend_pact_slot" });
@@ -12431,7 +12469,7 @@ function run(
         );
       }
       if (f.lifedrinker) {
-        // Lifedrinker (Warlock invocation, SRD p. 74; P26): 1d6 Necrotic/Psychic/Radiant damage
+        // Lifedrinker (Warlock invocation, SRD p. 73; P26): 1d6 Necrotic/Psychic/Radiant damage
         // and optionally expend one Hit Point Die to regain rolled + CON mod HP (min 1).
         const allowed: DamageType[] = ["necrotic", "psychic", "radiant"];
         const dtype = (action.damage_type ?? "necrotic") as DamageType;
@@ -12468,7 +12506,7 @@ function run(
         );
       }
       if (f.hurls_through_hell) {
-        // Hurl Through Hell (Fiend Patron L14, SRD p. 75; P26): CHA save vs spell save DC; on fail,
+        // Hurl Through Hell (Fiend Patron L14, SRD p. 76; P26): CHA save vs spell save DC; on fail,
         // 8d10 Psychic if non-Fiend, disappears and Incapacitated until the end of your next turn.
         const dc =
           encounterCombatant(e, c.id, ctx).spellcasting[0]?.save_dc ??
@@ -12553,7 +12591,9 @@ function run(
           action.attack ??
           famView.attacks[0]?.name ??
           fail(message("refusal.no_attack", { name: fam.name }));
-        result = attackOn(fam, t, attackName, { damage_type: action.damage_type });
+        result = attackOn(fam, t, attackName, {
+          damage_type: action.damage_type as "necrotic" | "psychic" | "radiant" | undefined,
+        });
       }
       // A spell cast through the feature, its uses spent instead of a slot (Wild Companion).
       if (f.cast) {
@@ -13038,7 +13078,7 @@ function run(
         struckAt.length === 2 &&
         (spell.id === "power-word-heal" || spell.id === "power-word-kill")
       ) {
-        const gap = feetApart(ctx, find(struckAt[0]), find(struckAt[1]));
+        const gap = feetApart(ctx, find(struckAt[0] as string), find(struckAt[1] as string));
         if (gap !== null && gap > 10) fail(message("refusal.words_of_creation_apart"));
       }
       const foes = struckAt.filter((x) => x !== c.id && !alliesOf(e, x, c));

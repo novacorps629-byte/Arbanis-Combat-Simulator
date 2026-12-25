@@ -1,4 +1,4 @@
-// All 20 Eldritch Invocations added in P26 (SRD 5.2.1 pages 72 to 75).
+// All 20 Eldritch Invocations added in P26 (SRD 5.2.1 pages 72 to 74).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,7 +14,7 @@ const lock = (level, ...wanted) => hero('warlock', level, {
   wanted: ['fiend-patron', 'eldritch-blast', 'hex', ...wanted],
 });
 
-test('Ascendant Step: cast Levitate on self at will without a spell slot (page 73)', () => {
+test('Ascendant Step: cast Levitate on self at will without a spell slot (page 72)', () => {
   const me = lock(5, 'ascendant-step');
   const state = scene([`${me} C5`], ['ogre G5'], me, tough('ogre', me));
   const opt = legalOptions(state).find((o) => o.action.spell === 'levitate' && o.action.free?.endsWith(':ascendant-step'));
@@ -26,7 +26,7 @@ test('Ascendant Step: cast Levitate on self at will without a spell slot (page 7
   assert.ok(bad.length > 0, 'Ascendant Step must only target self');
 });
 
-test("Devil's Sight: see normally in magical Darkness within 120 feet, still blocked by Fog Cloud (page 73)", () => {
+test("Devil's Sight: see normally in magical Darkness within 120 feet, still blocked by Fog Cloud (page 72)", () => {
   const me = lock(2, 'devils-sight');
   mage(5, 'darkness', 'fog-cloud');
   const dark = scene([`${me} C5`, 'mage C6'], ['ogre F5'], 'mage', tough('ogre', me));
@@ -39,7 +39,7 @@ test("Devil's Sight: see normally in magical Darkness within 120 feet, still blo
   assert.equal(canSee(inFog, me, 'ogre'), false, "Devil's Sight does not see through Fog Cloud");
 });
 
-test('Pact of the Blade, Thirsting Blade, and Devouring Blade: CHA pact weapon with 1, 2, and 3 attacks (pages 73-75)', () => {
+test('Pact of the Blade, Thirsting Blade, and Devouring Blade: CHA pact weapon with 1, 2, and 3 attacks (pages 72 and 74)', () => {
   const w1 = lock(1, 'pact-of-the-blade');
   const s1 = scene([`${w1} E5`], ['ogre F5'], w1, tough('ogre', w1));
   const blade = viewOf(s1, w1).attacks.find((a) => a.pact_weapon);
@@ -62,7 +62,7 @@ test('Pact of the Blade, Thirsting Blade, and Devouring Blade: CHA pact weapon w
   assert.equal(at(a12.state, w12).attacks_left, 2, 'Devouring Blade gives 3 attacks with Pact Weapon');
 });
 
-test('Eldritch Mind: Advantage on Constitution saving throws to maintain Concentration (page 73)', () => {
+test('Eldritch Mind: Advantage on Constitution saving throws to maintain Concentration (page 72)', () => {
   const me = lock(2, 'eldritch-mind');
   const state = scene([`${me} E5`], ['ogre F5'], me, tough('ogre', me));
   const { state: hexed } = take(state, 'spell:hex:str:ogre');
@@ -73,7 +73,7 @@ test('Eldritch Mind: Advantage on Constitution saving throws to maintain Concent
   assert.equal(conc.mode, 'advantage', 'Eldritch Mind grants Advantage on Concentration saves');
 });
 
-test('Eldritch Smite: once per turn on Pact Weapon hit, (1 + slot)d8 Force and Prone if Huge or smaller (page 73)', () => {
+test('Eldritch Smite: once per turn on Pact Weapon hit, (1 + slot)d8 Force and Prone if Huge or smaller (pages 72-73)', () => {
   const me = lock(5, 'pact-of-the-blade', 'eldritch-smite');
   const state = scene([`${me} E5`], ['ogre F5'], me, tough('ogre', me));
   const blade = viewOf(state, me).attacks.find((a) => a.pact_weapon);
@@ -86,7 +86,7 @@ test('Eldritch Smite: once per turn on Pact Weapon hit, (1 + slot)d8 Force and P
   assert.equal(has(smote, 'ogre', 'prone'), true, 'knocks Large target Prone');
 });
 
-test('Lifedrinker: once per turn on Pact Weapon hit, extra 1d6 Necrotic/Psychic/Radiant and Hit Die heal (page 74)', () => {
+test('Lifedrinker: once per turn on Pact Weapon hit, extra 1d6 Necrotic/Psychic/Radiant and Hit Die heal (page 73)', () => {
   const me = lock(9, 'pact-of-the-blade', 'lifedrinker');
   const state = scene([`${me} E5`], ['ogre F5'], me, (copy, get) => {
     get('ogre').hp = 500;
@@ -141,7 +141,7 @@ test('Gift of the Protectors: named ally drops to 1 HP instead of 0 HP once per 
   assert.equal(viewOf(hit2.state, 'fighter').hp, 0, 'ward is spent after first trigger');
 });
 
-test('Pact of the Chain and Investment of the Chain Master: special form, 40 ft Fly, Quick Attack, owner DC, and Resistance (page 74)', () => {
+test('Pact of the Chain and Investment of the Chain Master: special form, 40 ft Fly, Quick Attack, owner DC, and Resistance (pages 73-74)', () => {
   const me = lock(5, 'pact-of-the-chain', 'investment-of-the-chain-master');
   const setup = {
     id: 'chain-test',
@@ -181,7 +181,7 @@ test('Pact of the Chain and Investment of the Chain Master: special form, 40 ft 
   assert.ok(lost(resisted.events, imp.id) < lost(plain.events, imp.id), 'familiar takes halved damage');
 });
 
-test('Master of Myriad Forms, Misty Visions, Otherworldly Leap, and One with Shadows: at-will invocations (pages 74-75)', () => {
+test('Master of Myriad Forms, Misty Visions, Otherworldly Leap, and One with Shadows: at-will invocations (pages 73-74)', () => {
   const me = lock(9, 'master-of-myriad-forms', 'misty-visions', 'otherworldly-leap', 'one-with-shadows');
   mage(5, 'darkness');
   const bright = scene([`${me} C5`, 'mage C6'], ['ogre G5'], me, tough('ogre', me));
@@ -215,7 +215,7 @@ test('Pact of the Tome: Book of Shadows cantrips and rituals cast with Warlock C
   assert.equal(only(events, 'attack')[0].hit, true);
 });
 
-test('Witch Sight: grants Truesight out to 30 feet (page 75)', () => {
+test('Witch Sight: grants Truesight out to 30 feet (page 74)', () => {
   const me = lock(15, 'witch-sight');
   const state = scene([`${me} C5`], ['ogre F5'], me, (copy, get) => {
     get('ogre').conditions.push('invisible');

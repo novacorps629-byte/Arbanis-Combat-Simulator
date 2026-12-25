@@ -4,8 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { decide } from '../../src/ai/decide.js';
-import { applyOption, isOver, legalOptions, whyNot } from '../../src/rules/fight.js';
-import { content, fight } from '../rules/arena.js';
+import { applyOption, isOver, legalOptions, viewOf, whyNot } from '../../src/rules/fight.js';
+import { content, fight, withDice } from '../rules/arena.js';
 import { hero } from '../rules/heroes.js';
 import { FAIL, later, MAKE, scene, take, tough } from '../rules/spell-scenes.js';
 
@@ -128,4 +128,20 @@ test('a Bard and a Warlock finish their fights at levels 5, 11, 17 and 20', () =
       assert.ok([...used].some((id) => id.startsWith('spell:') || id.startsWith('feature:')), `${me}: ${[...used].join()}`);
     }
   }
+});
+
+test('the tactics count the second attack of Thirsting Blade, and use the real save DC for Hellish Rebuke', () => {
+  const me = hero('warlock', 5, { name: 'warlock-ai-thirst-5', wanted: ['fiend-patron', 'pact-of-the-blade', 'thirsting-blade', 'hellish-rebuke', 'eldritch-blast'] });
+  const state = scene([`${me} E5`], ['ogre F5'], me, tough('ogre', me));
+  const { ids } = turnOf(state, me);
+  assert.equal(ids.filter((id) => id.startsWith('attack:') && id.includes('Pact Weapon')).length, 2, ids.join(', '));
+  const hurt = scene([`${me} E5`], ['ogre F5'], 'ogre', tough(me, 'ogre'));
+  let now = applyOption(withDice(hurt, MAKE), legalOptions(hurt).find((o) => o.id === `attack:Greatclub:${me}`)).state;
+  let rebuke;
+  while (!rebuke && (now.encounter.pending || now.asking.length)) {
+    const options = legalOptions(now);
+    rebuke = options.find((o) => o.id.startsWith('hellish-rebuke:'));
+    now = applyOption(now, options.at(-1)).state;
+  }
+  assert.equal(rebuke.dc, viewOf(now, me).spellcasting[0].save_dc);
 });

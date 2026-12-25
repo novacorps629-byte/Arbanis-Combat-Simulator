@@ -7,10 +7,15 @@
 // damage from an enemy.
 
 import * as engine from '../../engine/dist/index.js';
-import { around, engineCheck, isDown, memberOf } from '../rules/fight.js';
+import { around, engineCheck, isDown, memberOf, viewOf } from '../rules/fight.js';
 import { addReaction } from '../rules/moments.js';
 import { feetBetween, spaceOf } from '../rules/movement.js';
 import { canReact, canSee, isCharmedBy } from '../rules/senses.js';
+
+const dcOf = (state, who) => {
+  const { spellcasting } = viewOf(state, who);
+  return (spellcasting.find(({ list }) => list === 'warlock') ?? spellcasting[0])?.save_dc ?? 10;
+};
 
 function answers(state, who, { by }) {
   const [me, them] = [memberOf(state, who), memberOf(state, by)];
@@ -53,7 +58,7 @@ addReaction({
   id: 'hellish-rebuke',
   moment: 'hurt',
   choices: (state, who, moment) => (who !== moment.who ? [] : answers(state, who, moment).map(({ id, label, slot, pact }) => ({
-    id, label, target: moment.by, slot, pact,
+    id, label, target: moment.by, slot, pact, dc: dcOf(state, who),
   }))),
   take: (work, who, moment, choice) => {
     const picked = answers(work.state, who, moment).find(({ id }) => id === choice);

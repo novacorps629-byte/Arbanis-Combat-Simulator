@@ -14,7 +14,10 @@
 import { distance } from '../core/grid.js';
 import { price, worth, worthOn } from './score.js';
 
-const DIRECTIONS = { north: [0, -1], east: [1, 0], south: [0, 1], west: [-1, 0] };
+const DIRECTIONS = {
+  north: [0, -1], northeast: [1, -1], east: [1, 0], southeast: [1, 1],
+  south: [0, 1], southwest: [-1, 1], west: [-1, 0], northwest: [-1, -1],
+};
 
 /**
  * Reactions and post-roll decisions for Bard and Warlock features and spells.
@@ -28,18 +31,18 @@ export function bardWarlockAnswer(scene, ways) {
   // Peerless Skill (College of Lore L14, SRD p. 35): only expends Bardic Inspiration if the roll succeeds.
   if (asked?.kind === 'peerless_skill') return yes;
 
-  // Dark One's Own Luck (Fiend Patron L6, SRD p. 75): add 1d10 when +10 could actually turn the failure.
+  // Dark One's Own Luck (Fiend Patron L6, SRD p. 76): add 1d10 when +10 could actually turn the failure.
   if (asked?.kind === 'dark_ones_own_luck') {
     return asked.recommended !== false ? yes : null;
   }
 
-  // Countercharm (Bard L7, SRD p. 32): Reaction to reroll a failed Charmed/Frightened save with Advantage.
+  // Countercharm (Bard L7, SRD p. 33): Reaction to reroll a failed Charmed/Frightened save with Advantage.
   if (asked?.kind === 'roll_reaction' && asked.feature === 'Countercharm') {
     const roller = [...friends, ...foes].find((x) => x.id === asked.by);
     return !roller || roller.friend ? yes : null;
   }
 
-  // Investment of the Chain Master (SRD p. 74): Reaction to give familiar Resistance to damage.
+  // Investment of the Chain Master (SRD p. 73): Reaction to give familiar Resistance to damage.
   if (asked?.kind === 'chain_resistance') return yes;
 
   // Hellish Rebuke (SRD p. 140): Reaction when damaged by a visible enemy within 60 feet.
@@ -51,10 +54,22 @@ export function bardWarlockAnswer(scene, ways) {
     for (const option of rebukes) {
       const slot = option.slot ?? 1;
       const does = {
-        roll: 'save', ability: 'dex', dc: 14, half: true,
+        roll: 'save', ability: 'dex', dc: option.dc, half: true,
         damage: { dice: (1 + slot) * 5.5, flat: 0, types: ['fire'] },
       };
       const value = worthOn(scene, does, target) - price(scene, { level: option.pact ? 1 : slot });
+      if (value > 0 && (!best || value > best.value)) best = { option, value };
+    }
+    return best?.option ?? null;
+  }
+
+  // Hurl Through Hell, Eldritch Smite and Lifedrinker, after a hit on someone else's turn.
+  if (ways.every(({ id }) => id.startsWith('on-hit:'))) {
+    let best = null;
+    for (const option of ways) {
+      const target = foes.find(({ id }) => id === option.target);
+      if (!target || target.down) continue;
+      const value = worthOn(scene, option.does, target) - (option.does.limited ? price(scene, { limited: true }) : 0);
       if (value > 0 && (!best || value > best.value)) best = { option, value };
     }
     return best?.option ?? null;

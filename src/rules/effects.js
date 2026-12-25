@@ -135,6 +135,7 @@ function attackEffect(view, { attack, thrown, light_extra: light, cleave, bonus,
     ...(line.too_heavy || (view.untrained_armor && ['str', 'dex'].includes(line.ability)) ? { tooHeavy: true } : {}),
     // Extra damage it may ask for, such as Colossus Slayer or Sneak Attack.
     ability: line.ability,
+    ...(line.pact_weapon ? { pact: true } : {}),
     ...chosen,
     ...(usable.length ? {
       riders: usable.map((r) => ({
@@ -351,7 +352,7 @@ function switchEffect(state, me, { item, power, toggle }) {
   return does.boost || does.modifiers || does.flies || does.reveals || does.hastens ? does : null;
 }
 
-function featureEffect(state, me, { feature, familiar, attack: famAttack }) {
+export function featureEffect(state, me, { feature, familiar, attack: famAttack }) {
   const f = sheetOf(state, me.character).actions.find(({ key }) => key === feature);
   if (!f) return null;
   // The options for these say what they do themselves, with whom they are for (more-options.js).
@@ -581,6 +582,9 @@ export function ownPart(state, id) {
   const traits = blockOf(state, c)?.traits ?? [];
   return {
     attacksPerAction: view.attacks_per_action,
+    // Thirsting Blade and Devouring Blade (pages 72 and 74): more, but with the pact weapon only.
+    pactAttacks: c.character === null ? 0 : sheetOf(state, c.character).pact_attacks ?? 0,
+    pactOnly: c.pact_extra ?? 0,
     speed: Math.max(...Object.values(budgets)),
     moved: spent,
     used: { action: c.used.action, bonusAction: c.used.bonus_action, reaction: c.used.reaction },
@@ -614,6 +618,7 @@ export function ownPart(state, id) {
       return {
         name: line.name, weapon: Boolean(line.weapon), melee: line.kind === 'melee', bonus: line.attack_bonus, damage: dice + flat,
         reach: line.reach ?? 0, range: line.range?.normal ?? 0, ability: line.ability ?? null,
+        ...(line.pact_weapon ? { pact: true } : {}),
       };
     }),
   };

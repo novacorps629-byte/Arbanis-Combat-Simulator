@@ -47,6 +47,7 @@ import '../handlers/hunters-prey.js';
 import '../handlers/monk.js';
 import '../handlers/retaliation.js';
 import '../handlers/hellish-rebuke.js';
+import '../handlers/on-hit.js';
 import { atInitiative } from '../handlers/initiative.js';
 
 /** Thrown when an option can't be taken. `reasons` says why, in plain words. */
@@ -633,7 +634,7 @@ const ALLOWED = {
   wake: ['target'],
   use_item: ['item', 'power', 'target', 'area', 'bonus_action'],
   strike: ['zone', 'target', 'point', 'word', 'element'],
-  move_mark: ['target', 'spell', 'ability'],
+  move_mark: ['target', 'spell'],
   move_zone: ['zone', 'point'],
   dash: ['bonus_action', 'speed'],
   disengage: ['bonus_action'],

@@ -159,6 +159,8 @@ export interface Combatant {
   // Our additions, for the Bard and the Warlock (P26).
   /** College of Lore level 14 (SRD p. 35): Bardic Die size while a use is left. */
   readonly peerless_skill?: number | null;
+  /** How many uses are left for it: each attack of a spell can take one. */
+  readonly peerless_uses?: number;
   /** Fiend Patron level 6 (SRD p. 76): add 1d10 to an ability check or saving throw while a use is left. */
   readonly dark_ones_own_luck?: boolean;
 }

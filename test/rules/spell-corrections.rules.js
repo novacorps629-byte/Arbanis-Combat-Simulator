@@ -43,7 +43,7 @@ test('Stinking Cloud, p. 165: someone immune to Poisoned keeps its action', () =
   assert.ok(at(bandit, 'bandit').used.action);
 });
 
-test('Fly and Gaseous Form, pp. 131 and 134: whoever hovers stays up when it is Incapacitated', () => {
+test('Fly and Gaseous Form, pp. 133 and 135: whoever hovers stays up when it is Incapacitated', () => {
   mage(7, 'fly', 'gaseous-form');
   const up = (copy, get) => { get('fighter').altitude = 40; };
   for (const spell of ['fly', 'gaseous-form']) {
@@ -57,7 +57,7 @@ test('Fly and Gaseous Form, pp. 131 and 134: whoever hovers stays up when it is 
   }
 });
 
-test('Gaseous Form, p. 134: no readied attack or spell, no Reaction spell, and nothing that needs its hands', () => {
+test('Gaseous Form, p. 135: no readied attack or spell, no Reaction spell, and nothing that needs its hands', () => {
   hero('cleric', 7, { name: 'priest', wanted: ['life-domain'] });
   mage(5, 'gaseous-form');
   const state = scene(['mage C3', 'priest D3', 'fighter C4'], ['bandit E3'], 'mage', tough('bandit'));
@@ -71,7 +71,7 @@ test('Gaseous Form, p. 134: no readied attack or spell, no Reaction spell, and n
   assert.ok(ids(later(state, 'priest')).some((id) => /divine-spark/.test(id)));
 });
 
-test('Gaseous Form, p. 134: neither Hellish Rebuke nor Countercharm in it, for a cloud can\'t talk', () => {
+test('Gaseous Form, p. 135: neither Hellish Rebuke nor Countercharm in it, for a cloud can\'t talk', () => {
   mage(5, 'gaseous-form');
   hero('warlock', 5, { name: 'fiend', wanted: ['hellish-rebuke'] });
   const struck = (form) => {
@@ -101,7 +101,7 @@ test('Gaseous Form, p. 134: neither Hellish Rebuke nor Countercharm in it, for a
   assert.deepEqual([frightened(false), frightened(true)], [true, false]);
 });
 
-test('Gaseous Form, p. 134: Shield can\'t be cast in it, and Lay On Hands still can be used', () => {
+test('Gaseous Form, p. 135: Shield can\'t be cast in it, and Lay On Hands still can be used', () => {
   mage(5, 'gaseous-form', 'shield');
   const state = scene(['mage C3'], ['bandit D3'], 'mage', tough('bandit'));
   const asks = (from) => {
@@ -121,7 +121,7 @@ test('Gaseous Form, p. 134: Shield can\'t be cast in it, and Lay On Hands still 
   assert.ok(ids(mist).some((id) => /lay-on-hands/.test(id)), 'the SRD forbids attacks, spells and objects, and not this');
 });
 
-test('Dimension Door, p. 123: no room for the companion, or a wall, is 4d6 Force each and nobody goes', () => {
+test('Dimension Door, p. 124: no room for the companion, or a wall, is 4d6 Force each and nobody goes', () => {
   mage(7, 'dimension-door');
   // Every space around N5 is taken, and N5 itself is free.
   const to = { x: 13, y: 4 };
@@ -134,7 +134,7 @@ test('Dimension Door, p. 123: no room for the companion, or a wall, is 4d6 Force
   assert.deepEqual(at(take(full, 'spell:dimension-door', { change: { to } }).state, 'mage').position, to, 'alone there is room');
 });
 
-test('Dimension Door, p. 123: into a wall it fails in the same way', () => {
+test('Dimension Door, p. 124: into a wall it fails in the same way', () => {
   mage(7, 'dimension-door');
   content.maps.set('solid-wall', { ...content.maps.get('open-field-20x12'), id: 'solid-wall', squares: { wall: ['F2', 'F3', 'G2', 'G3'] } });
   const state = scene(['mage B2'], ['bandit K2'], 'mage', tough('mage'), { map: 'solid-wall' });
@@ -158,7 +158,7 @@ test('Faithful Hound, p. 129: an enemy in the hound\'s own space is bitten too',
   assert.deepEqual(formulas(take(inside, 'end-turn', { dice: [FAIL] }).events), ['4d8 force']);
 });
 
-test('Arcane Hand, p. 109: its grip ends once the target is more than 5 feet from the hand', () => {
+test('Arcane Hand, p. 110: its grip ends once the target is more than 5 feet from the hand', () => {
   mage(11, 'arcane-hand');
   const state = scene(['mage C3', 'fighter M9'], ['bandit G3', 'ogre K8'], 'mage', tough('bandit', 'ogre'));
   const held = take(state, 'spell:arcane-hand:grasping:bandit', { dice: [FAIL] }).state;
@@ -171,7 +171,7 @@ test('Arcane Hand, p. 109: its grip ends once the target is more than 5 feet fro
   assert.ok(has(far, 'bandit', 'grappled'));
 });
 
-test('Blink, p. 113: it comes back where it chooses, within 10 feet of where it was', () => {
+test('Blink, p. 114: it comes back where it chooses, within 10 feet of where it was', () => {
   mage(5, 'blink');
   const state = scene(['mage C3'], ['bandit D3'], 'mage', tough('bandit'));
   const gone = take(take(state, 'spell:blink').state, 'end-turn', { dice: [[6, 4]] }).state;
@@ -218,7 +218,7 @@ test('Mass Suggestion, p. 148: harm from its caster\'s side ends all of it, and 
   assert.deepEqual([has(struck, 'bandit', 'charmed'), marks(struck, 'bandit', 'Mass Suggestion').length], [true, 1]);
 });
 
-test('Summon Dragon, p. 167: its Multiattack is its Rends and its breath, of a type chosen apart from the Resistance', () => {
+test('Summon Dragon, p. 166: its Multiattack is its Rends and its breath, of a type chosen apart from the Resistance', () => {
   mage(13, 'summon-dragon');
   const state = scene(['mage C3'], ['ogre K3', 'bandit K5'], 'mage', tough('ogre', 'bandit'));
   const option = find(state, 'spell:summon-dragon:spirit');

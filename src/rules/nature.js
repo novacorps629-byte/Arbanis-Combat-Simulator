@@ -159,7 +159,7 @@ function dragons(state, me, { spell, slot, range, bonus, placed }, offer) {
   // What an enemy has been seen to deal first, and nothing that the nearest one shrugs off.
   const worth = (type) => (deals.has(type) ? 2 : 0) - (shrugs.includes(type) ? 1 : 0) + (type === 'fire' ? 0.5 : 0);
   const resistance = [...types].sort((a, b) => worth(b) - worth(a))[0];
-  // Its breath is another choice (page 167): of a type that the enemy isn't known to shrug off.
+  // Its breath is another choice (page 166): of a type that the enemy isn't known to shrug off.
   const breath = ['fire', ...types].find((type) => !shrugs.includes(type)) ?? resistance;
   const attacks = Math.floor(slot / 2);
   const does = { roll: 'none', damage: nothing, range, level: slot, summons: { bonus, damage: 7.5 + slot + 5 / attacks, attacks, hp: 50 + 10 * (slot - 5) } };

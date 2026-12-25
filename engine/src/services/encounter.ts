@@ -1400,7 +1400,7 @@ function run(
         if (!m || !(a.economy === "reaction" || costless) || !m.rolls.includes(kind)) return false;
         if (!reacts && !costless && !m.own_roll_free && !fateOf(a, sheet, fated)) return false;
         if ((m.when === "before") !== before || m.reroll !== !!struck) return false;
-        // Its notes and words are more than a cloud can give (Gaseous Form, SRD p. 134).
+        // Its notes and words are more than a cloud can give (Gaseous Form, SRD p. 135).
         if (a.presents && lastingSays(e, x.id, "vapor")) return false;
         // Countercharm (SRD p. 33; P26): only saves against Charmed or Frightened.
         if (m.conditions?.length && !m.conditions.some((cond) => roll.against?.includes(cond)))
@@ -8840,7 +8840,7 @@ function run(
       goneForGood(t, away.spell);
       return;
     }
-    // Blink (p. 113): "you return to an unoccupied space of your choice that you can see within 10
+    // Blink (p. 114): "you return to an unoccupied space of your choice that you can see within 10
     // feet of the space you vanished from. If no unoccupied space is available within that range,
     // you appear in the nearest unoccupied space."
     const chosen = id?.mechanics?.modifiers?.some((m) => m.blinks) ? returnsTo(t, away) : null;
@@ -9925,7 +9925,7 @@ function run(
       ...(chainMaster ? { chain_master: chainMaster } : {}),
     };
     bringCreatures(c, spec, origin, vars, request);
-    // Shared Resistances (Draconic Spirit, p. 167): "choose one of its Resistances. You have
+    // Shared Resistances (Draconic Spirit, p. 166): "choose one of its Resistances. You have
     // Resistance to the chosen damage type until the spell ends."
     const shared = spec.shares && request?.choices?.[spec.shares];
     if (shared) {
@@ -10909,7 +10909,7 @@ function run(
     for (const hold of e.effects.filter((x) => x.condition === "grappled" && x.source)) {
       const by = e.combatants.find((x) => x.id === hold.source);
       const held = e.combatants.find((x) => x.id === hold.target);
-      // Arcane Hand (p. 109) holds "a creature within 5 feet of it", wherever its caster is.
+      // Arcane Hand (p. 110) holds "a creature within 5 feet of it", wherever its caster is.
       const hand = e.zones.find((z) => z.by === hold.source && z.label === hold.label && z.force);
       if (hand?.point && held?.position) {
         const far = gridDistance(hand.point, hand.space, held.position, spaceOf(ctx, held));

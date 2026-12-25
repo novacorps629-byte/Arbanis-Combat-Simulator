@@ -551,13 +551,13 @@ After an independent review. Pages are from the SRD 5.2.1.
 
 - **Confusion (p. 117)** grows with its slot: `spellArea` takes the slot level.
 - **Stinking Cloud (p. 165)** takes the actions only of someone who gets the zone's condition.
-- **Fly and Gaseous Form (pp. 131 and 134).** `hover` in a modifier keeps it in the air, and so does `vapor`. The Potion of Flying has it too.
-- **Gaseous Form (p. 134)** also stops readied attacks and spells, Parry, Shield and Counterspell, and the features that attack, cast, or hold something up (`presents`, for the Holy Symbol, and for the notes and words of Countercharm).
-- **Dimension Door (p. 123)** fails with 4d6 Force damage each when no space is free for the companion, or in solid ground. The caller's `grid` can say what is `offMap`.
+- **Fly and Gaseous Form (pp. 133 and 135).** `hover` in a modifier keeps it in the air, and so does `vapor`. The Potion of Flying has it too.
+- **Gaseous Form (p. 135)** also stops readied attacks and spells, Parry, Shield and Counterspell, and the features that attack, cast, or hold something up (`presents`, for the Holy Symbol, and for the notes and words of Countercharm).
+- **Dimension Door (p. 124)** fails with 4d6 Force damage each when no space is free for the companion, or in solid ground. The caller's `grid` can say what is `offMap`.
 - **Faithful Hound (p. 129)** bites whoever is in its own space, too.
-- **Arcane Hand (p. 109).** What it holds gets free when it is more than 5 feet from the hand, not from the caster.
-- **Blink (p. 113)** asks where to come back, as the decision `returns`.
-- **Summon Dragon (p. 167).** The type of the breath is a choice of its own (`breath`), and is the shared Resistance (`same_as`) when nobody says.
+- **Arcane Hand (p. 110).** What it holds gets free when it is more than 5 feet from the hand, not from the caster.
+- **Blink (p. 114)** asks where to come back, as the decision `returns`.
+- **Summon Dragon (p. 166).** The type of the breath is a choice of its own (`breath`), and is the shared Resistance (`same_as`) when nobody says.
 - **Suggestion and Mass Suggestion (pp. 166 and 148)** have `heard`: not for the Deafened, nor for a creature without a language. Mass Suggestion ends as a whole, and only by damage from its caster's side.
 - **`heard`** counts the Deafened condition of a Silence.
 - **Prescience** is asked about before each Initiative roll (`initiative_declared`), also before the first round. All of them together count as one turn.

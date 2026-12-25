@@ -158,7 +158,7 @@ export function offerSpell(state, me, { action, targets }, offer) {
     squares.slice(0, 5).some((to) => offer(undefined, { targets: [me.id], to }, { choose }));
     // Dimension Door takes a willing creature within 5 feet along (page 123).
     const near = m.brings ? state.encounter.combatants.filter((x) => x.id !== me.id && x.side === me.side && x.position && !isDead(state, x) && distance(around(state).map, spaceOf(state, me.id), spaceOf(state, x.id)) <= m.brings) : [];
-    // It comes out beside its caster, so there has to be room for it (page 123).
+    // It comes out beside its caster, so there has to be room for it (page 124).
     const room = (to, x) => placesNear(state, { ...spaceOf(state, me.id), position: to, altitude: 0 }, spaceOf(state, x.id).size, 5).length > 0;
     for (const x of near) squares.filter((to) => room(to, x)).slice(0, 5).some((to) => offer(x.id, { targets: [me.id, x.id], to }, { way: `with ${x.name}`, choose }));
   } else if (m.dispels) dispels(state, { targets, range, level: slot }, offer);

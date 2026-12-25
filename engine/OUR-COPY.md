@@ -519,3 +519,28 @@ For the Warrior of the Weird Sisterhood, in `content/arbanis`. Nobody else's she
 - **Dissonant Whispers** has `bolts`: whoever fails spends its Reaction and gets a `bolting` mark. The simulator makes the move.
 
 The code is in `src/models`, `src/rules` (`combatant.ts`, `rng.ts`, `sheet.ts`), `src/services` (`encounter.ts`, `options.ts`, `play.ts`), `src/index.ts` and `src/messages/en.ts`. `schemas/` is regenerated. The tests are in `test/rules/weird-sisterhood.rules.js`, outside the engine.
+
+### The Bard and the Warlock (P26, 2026-12-25)
+
+The class features and Eldritch Invocations are data in `content/srd-5.2.1/classes/bard.yaml`, `classes/warlock.yaml`, `subclasses.yaml` and `features.yaml`, and the spell additions are in `content/srd/patches.json`. Pages are from the SRD 5.2.1.
+
+- **Bard and College of Lore (pp. 31 to 35).** Font of Inspiration (`restores.amount` with `for_slot`), Countercharm (`reroll_advantage`, `conditions` and `self_ok` on `modifies_roll`), Superior Inspiration (`economy: initiative`), Words of Creation (`words_of_creation`, second target within 10 feet of the first for Power Word Heal and Power Word Kill), and Peerless Skill (`peerless_skill` decision on missed attacks and failed ability checks, expending Bardic Inspiration only on success).
+- **Warlock and Fiend Patron (pp. 71 to 75).** Magical Cunning and Eldritch Master (`magical_cunning`, `eldritch_master`), Mystic Arcanum level 6 to 9 free casts (`chosen: { choice: mystic_arcanum }`), Dark One's Own Luck (`dark_ones_own_luck` decision adding 1d10 to a failed ability check or saving throw), and Hurl Through Hell (`hurls_through_hell`, CHA save, 8d10 Psychic to non-Fiends, banished and Incapacitated until the end of the Warlock's next turn, restorable via `restores.for_pact_slot`).
+- **Eldritch Invocations (pp. 72 to 75).** Pact of the Blade (`binds_blade`, `set_pact_weapon`, `pact_weapon` attack line with CHA and Necrotic/Psychic/Radiant damage choice), Thirsting Blade and Devouring Blade (`pact_attacks` 2 and 3), Eldritch Smite (`eldritch_smite`, `after_hit_with: pact`), Lifedrinker (`lifedrinker`, `spend_hit_die`), Eldritch Spear (`spell_range` and `spellRangeBonus`), Repelling Blast (`spell_push`), Eldritch Mind (Advantage on Concentration saves), Devil's Sight (`devils_sight: 120` on `Senses`), Witch Sight (Truesight 30 ft), Gift of the Protectors (`protects`, `protector` modifier, 1/Long Rest ward to 1 HP), Pact of the Chain (at-will Find Familiar with 7 special forms and `commands_familiar: attack`), Investment of the Chain Master (`chain_master` 40 ft Fly/Swim speed, owner spell save DC, Necrotic/Radiant familiar damage, `commands_familiar: bonus_attack`, and `chain_resistance` Reaction decision), and at-will casts with `self_only`, `max_dice` (Fiendish Vigor) and `in_shadow` (One with Shadows).
+- **Spells (pp. 117 and 140).** Compulsion (`compels`, `compelled` modifier, Bonus Action direction via `again` with `word`, and repeat WIS save via `compulsion_save`), Hellish Rebuke (Reaction check in `cast`, triggered in `src/handlers/hellish-rebuke.js`), and Hex (transferring its ability-check Disadvantage modifier in `move_mark`).
+
+The code is in `src/models`, `src/rules` (`casting.ts`, `combatant.ts`, `grid.ts`, `sheet.ts`), `src/services` (`encounter.ts`, `options.ts`, `play.ts`) and `src/messages/en.ts`. `schemas/` and the bundled content are regenerated, and the saved list of public names has `spellRangeBonus`. The tests are in `test/rules/bard-warlock.rules.js`, `test/rules/warlock-invocations.rules.js` and `test/ai/bard-warlock.rules.js`, outside the engine.
+
+### Corrections to the Bard and the Warlock (P26, 2026-12-25)
+
+After an independent review. Pages are from the SRD 5.2.1.
+
+- **Thirsting Blade and Devouring Blade (pp. 72, 74).** The attacks they add are for the pact weapon only (`pact_extra`).
+- **Death Ward (p. 122)** works again on damage that would kill outright. Only Gift of the Protectors (p. 73) leaves that out, and it ends when its Warlock is dead.
+- **"Once per turn when you hit".** `hits`, `monk_hits`, `pact_hits` and `features_used` start afresh with every turn, not only at the end of the creature's own.
+- **Hurl Through Hell (p. 76).** Its target comes back when the Warlock's next turn would have ended, also if the Warlock has died.
+- **Peerless Skill (p. 35).** Each attack of a spell can use it while uses are left (`peerless_uses`), and Dispel Magic's check (p. 124) spends the use too.
+- **Compulsion (p. 117)** takes any of the eight directions on the map. **Hex (p. 140)** keeps its ability when it moves.
+- **Lifedrinker (p. 73)** spends no Hit Point Die while something keeps the Warlock from regaining Hit Points.
+
+The tests are in `test/rules/p26-corrections.rules.js`, outside the engine.

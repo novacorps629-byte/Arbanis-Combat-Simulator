@@ -288,6 +288,7 @@ function playedSheet(
     active,
     lasting = [],
     shape = null,
+    pact_weapon = null,
     ability_lost,
   } = state;
   const key = keep
@@ -299,6 +300,7 @@ function playedSheet(
         active,
         lasting,
         shape,
+        pact_weapon,
         ability_lost,
         other_weapon,
       ])
@@ -316,6 +318,7 @@ function playedSheet(
     exhaustion,
     active: new Set(active),
     lasting: lasting.map((x) => ({ ...x })),
+    pact_weapon: pact_weapon ? { ...pact_weapon } : null,
     ...(ability_lost ? { ability_lost: { ...ability_lost } } : {}),
     other_weapon,
   };
@@ -598,6 +601,17 @@ export function combatantFromCharacter(
     disciplined_survivor: sheet.rules.includes("disciplined_survivor") && left("focus-points"),
     stroke_of_luck: sheet.rules.includes("stroke_of_luck") && left("stroke-of-luck"),
     peerless_aim: sheet.rules.includes("peerless_aim"),
+    // P26: Peerless Skill (College of Lore, SRD p. 35) and Dark One's Own Luck (Fiend Patron, SRD p. 76).
+    peerless_skill:
+      sheet.rules.includes("peerless_skill") && left("bardic-inspiration")
+        ? (sheet.bardic_die ?? null)
+        : null,
+    peerless_uses: sheet.play.uses.reduce(
+      (sum, u) => (u.key === "bard:bardic-inspiration" ? sum + u.max - u.spent : sum),
+      0,
+    ),
+    dark_ones_own_luck:
+      sheet.rules.includes("dark_ones_own_luck") && left("dark-ones-own-luck"),
     proficient_skills: sheet.skills.flatMap((line) => (line.proficient_from ? [line.skill] : [])),
     spell_damage: sheet.spell_damage,
     inspiration_die: null,
@@ -1091,6 +1105,32 @@ export function applyAction(
       for (const x of s.inventory) x.attuned = false;
       break;
     }
+    case "set_pact_weapon": {
+      // Pact of the Blade (SRD p. 74; P26): conjure or bond a pact weapon, or end the bond.
+      s.pact_weapon = action.weapon ? { weapon: action.weapon, item: action.item ?? null } : null;
+      break;
+    }
+    case "spend_hit_die": {
+      // Lifedrinker (SRD p. 73; P26): expend one Hit Point Die to roll it and regain Hit Points.
+      if (s.dead) fail(message("refusal.character_dead"));
+      const available = p.hit_dice
+        .filter((d) => (s.hit_dice_spent[String(d.die)] ?? 0) < d.total)
+        .sort((a, b) => b.die - a.die);
+      const pool =
+        (action.die ? available.find((d) => d.die === action.die) : available[0]) ??
+        fail(message("refusal.no_hit_point_dice", { die: action.die ?? 8 }));
+      const spent = s.hit_dice_spent[String(pool.die)] ?? 0;
+      const d = rng.int(1, pool.die);
+      const twice = sheet.rules.includes("wound_closure") ? 2 : 1;
+      const gained = twice * Math.max(1, d + sheet.modifiers.con);
+      rng.note?.({ kind: "hit_die", by: undefined, dice: [d], total: gained, why: "Lifedrinker" });
+      s.hit_dice_spent[String(pool.die)] = spent + 1;
+      const after = Math.min(p.hp.max, current + gained);
+      s.hp.current = after >= p.hp.max ? null : after;
+      if (current === 0 && gained > 0) regainConsciousness(s, notes);
+      notes.push(message("rest.hit_die", { die: pool.die, roll: d, hp: gained }));
+      break;
+    }
     case "set_temp_hp": {
       const amount = Math.max(0, Math.floor(action.amount));
       if (action.replace || amount > s.hp.temp) s.hp.temp = amount;
@@ -1312,6 +1352,20 @@ export function applyAction(
             message("refusal.uses_left_count", { name: feature.name, left: use.max - use.spent }),
           );
         s.uses_spent[use.key] = use.spent + amount;
+      }
+      if (feature.magical_cunning && p.pact_magic) {
+        // Magical Cunning / Eldritch Master (Warlock L2/L20, SRD p. 72; P26).
+        const maxRegain = sheet.rules.includes("eldritch_master")
+          ? p.pact_magic.slots
+          : Math.ceil(p.pact_magic.slots / 2);
+        const regained = Math.min(s.pact_slots_spent, maxRegain);
+        s.pact_slots_spent -= regained;
+        notes.push(
+          message("feature.magical_cunning", {
+            name: build.name || "Character",
+            count: regained,
+          }),
+        );
       }
       if (feature.heal && feature.target === "self" && !action.manual) {
         if (s.dead) fail(message("refusal.character_dead"));
@@ -1697,6 +1751,8 @@ export function applyAction(
     default:
       fail(message("refusal.unknown_action", { type: (action as { type: string }).type }));
   }
+  // Pact of the Blade (SRD p. 74; P26): bond ends if you die.
+  if (s.dead && s.pact_weapon) s.pact_weapon = null;
   const repaired = reconcileState(build, parseState(s), catalog);
   const all = [...notes, ...repaired.messages];
   return { state: repaired.state, notes: texts(all), messages: all };

@@ -512,6 +512,7 @@ export {
   monsterDef,
   metalOn,
   reachesFar,
+  spellRangeBonus,
   statBlockOf,
   moverOf,
   seesSpace,

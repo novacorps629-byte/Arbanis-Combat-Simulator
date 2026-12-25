@@ -48,6 +48,8 @@ import '../handlers/free-moves.js';
 import '../handlers/hunters-prey.js';
 import '../handlers/monk.js';
 import '../handlers/retaliation.js';
+import '../handlers/hellish-rebuke.js';
+import '../handlers/on-hit.js';
 import '../handlers/dissonant-whispers.js';
 import { atInitiative } from '../handlers/initiative.js';
 
@@ -260,6 +262,44 @@ function prepare(state, side) {
       const done = run(state, cast(targets));
       keep(state, done);
       events.push(...done.events);
+    }
+    const { build, state: now } = state.characters[character];
+    const sheet = engine.computePlaySheet(build, now, catalog);
+    // Gift of the Protectors (Warlock invocation, SRD p. 73): write up to CHA mod allies into the Book of Shadows before a fight.
+    const protects = sheet.actions.find((a) => a.protects);
+    if (protects) {
+      const cap = Math.max(1, sheet.modifiers.cha);
+      const team = state.encounter.combatants
+        .filter((c) => c.side === side && c.position)
+        .sort((a, b) => (a.id === id ? -1 : b.id === id ? 1 : viewOf(state, a.id).max_hp - viewOf(state, b.id).max_hp))
+        .slice(0, cap)
+        .map((c) => c.id);
+      if (team.length) {
+        const done = run(state, { type: 'feature', id, feature: protects.key, targets: team });
+        keep(state, done);
+        events.push(...done.events);
+      }
+    }
+    // Pact of the Blade (Warlock invocation, SRD p. 74): bond a carried magic melee weapon or conjure a Longsword before a fight.
+    const blade = sheet.actions.find((a) => a.binds_blade);
+    if (blade && !now.pact_weapon) {
+      const magicMelee = sheet.attacks.find((a) => a.item && a.kind === 'melee' && catalog.magic_items[now.inventory.find((i) => i.id === a.item)?.item]);
+      const action = magicMelee
+        ? { type: 'feature', id, feature: blade.key, item: magicMelee.item }
+        : { type: 'feature', id, feature: blade.key, weapon: 'longsword' };
+      const done = run(state, action);
+      keep(state, done);
+      events.push(...done.events);
+    }
+    // Magical Cunning (Warlock L2, SRD p. 72): 1-minute rite before a fight if Pact slots are spent.
+    const cunning = sheet.actions.find((a) => a.magical_cunning);
+    if (cunning && (sheet.play.pact_magic?.spent ?? 0) > 0) {
+      const left = sheet.play.uses.find((u) => u.key === cunning.uses);
+      if (!left || left.spent < left.max) {
+        const done = run(state, { type: 'feature', id, feature: cunning.key });
+        keep(state, done);
+        events.push(...done.events);
+      }
     }
   }
   return events;
@@ -584,10 +624,11 @@ const isConscious = (state, c) => !isDown(state, c) && !(c.away && c.defeated) &
 // The settings an option may carry, by type. The engine takes more, such as an attack's own
 // "mode", "cover" or "force", which would let a creature overrule the dice or the map.
 const ALLOWED = {
-  attack: ['target', 'attack', 'two_handed', 'riders', 'light_extra', 'cleave', 'granted', 'thrown', 'bonus', 'mastery', 'cunning', 'brutal', 'technique', 'force_damage', 'horde', 'radiant', 'element'],
+  attack: ['target', 'attack', 'two_handed', 'riders', 'light_extra', 'cleave', 'granted', 'thrown', 'bonus', 'mastery', 'cunning', 'brutal', 'technique', 'force_damage', 'horde', 'radiant', 'element', 'damage_type'],
   unarmed: ['target', 'option', 'shove', 'granted'],
-  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'metamagic_more', 'overchannel', 'unbound', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'ability', 'choice', 'creature_types', 'free', 'vitality', 'form', 'except', 'recovery', 'through', 'two_handed', 'item', 'power', 'charges', 'bonus_action', 'passage', 'element'],
-  again: ['spell', 'area', 'target'],
+  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'metamagic_more', 'overchannel', 'unbound', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'ability', 'choice', 'creature_types', 'free', 'vitality', 'form', 'except', 'recovery', 'through', 'two_handed', 'item', 'power', 'charges', 'bonus_action', 'passage', 'element', 'push'],
+  again: ['spell', 'area', 'target', 'word'],
+  compulsion_save: [],
   take_shape: [],
   stride: ['tree', 'to'],
   shift: ['form'],
@@ -1341,11 +1382,11 @@ const isInBody = (state, id) => state.encounter.effects.some(({ source, place })
  * What a side is asked in the middle of a roll. It knows the DC of a save that an enemy makes, which
  * is its own side's, and what its own spell would do. It doesn't know an enemy's DC.
  */
-function askedOf(state, side, { kind, about, action }) {
+function askedOf(state, side, { kind, recommended, about, action }) {
   const { dc, ...known } = about ?? {};
   const isOwn = (id) => memberOf(state, id)?.side === side;
   const does = about?.d20 !== undefined && action.type === 'cast' && isOwn(action.id) ? effectOf(state, action) : null;
-  return { kind, ...known, ...(dc !== undefined && !isOwn(about.by) ? { dc } : {}), ...(does ? { does } : {}) };
+  return { kind, recommended, ...known, ...(dc !== undefined && !isOwn(about.by) ? { dc } : {}), ...(does ? { does } : {}) };
 }
 
 export function observe(state, side) {

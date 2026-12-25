@@ -1,23 +1,33 @@
 // The turns of a creature that a spell has taken over (SRD 5.2.1, spells). The engine makes the
 // saves and rolls Confusion's d10. This carries out what comes of it as the creature starts to act:
 //
-//   Fear (page 130)        "takes the Dash action and moves away from you by the safest route on
-//                          each of its turns unless there is nowhere to move"
-//   Confusion (page 117)   1: it moves in a random direction with all its movement. 2 to 6: it does
-//                          nothing. 7 or 8: one melee attack on a random creature within reach.
-//                          9 or 10: its turn is its own
+//   Fear (page 130)              "takes the Dash action and moves away from you by the safest route on
+//                                each of its turns unless there is nowhere to move"
+//   Confusion (page 117)         1: it moves in a random direction with all its movement. 2 to 6: it does
+//                                nothing. 7 or 8: one melee attack on a random creature within reach.
+//                                9 or 10: its turn is its own
+//   Compulsion (page 117)        moves as far as it can in the designated horizontal direction by the
+//                                safest route, then repeats the Wisdom saving throw
 
 import * as engine from '../../engine/dist/index.js';
 import { parseDice } from '../core/dice.js';
 import { engineCheck, isDown, memberOf, viewOf } from '../rules/fight.js';
 import { holdsWeapon } from '../rules/hands.js';
-import { doNext } from '../rules/moments.js';
+import { addTask, doNext } from '../rules/moments.js';
 import { feetBetween, moveOptions, spaceOf, startMove } from '../rules/movement.js';
 import { addTurnStep, endTurn } from '../rules/turns.js';
 import { dash, standUp } from './command.js';
 
 const averageOf = (dice) => (dice ? parseDice(dice).groups.reduce((sum, { sign, count, sides }) => sum + (sign * count * (sides + 1)) / 2, 0) : 0);
 const DIRECTIONS = { north: [0, -1], east: [1, 0], south: [0, 1], west: [-1, 0] };
+
+addTask('compulsion-save', (work, { who }) => {
+  const { state } = work;
+  const me = memberOf(state, who);
+  if (!me || isDown(state, me)) return;
+  if (!state.encounter.marks.some((m) => m.on === who && m.modifier?.compelled)) return;
+  work.act({ type: 'compulsion_save', id: who });
+});
 
 addTurnStep((work, who) => {
   const { state } = work;
@@ -27,9 +37,37 @@ addTurnStep((work, who) => {
   const mark = (test) => state.encounter.marks.find((m) => m.on === who && test(m));
   const confused = mark(({ kind }) => kind === 'confused');
   const afraid = mark(({ modifier }) => modifier?.flees);
+  const compelled = mark(({ modifier, word }) => modifier?.compelled && word);
   if (confused && confused.word !== 'free') confusedTurn(work, who, confused);
   else if (afraid) flee(work, who, afraid);
+  else if (compelled) compelMove(work, who, compelled);
 });
+
+/**
+ * Compulsion (SRD p. 117): "must use as much of its movement as possible to move in that direction on
+ * its next turn, taking the safest route". So as far that way as it gets comes first, then the
+ * dangers on the way, then how straight the way is.
+ */
+function compelMove(work, who, { word, by, label }) {
+  const dx = Number(word.endsWith('east')) - Number(word.endsWith('west'));
+  const dy = Number(word.startsWith('south')) - Number(word.startsWith('north'));
+  if (!dx && !dy) return;
+  work.events.push({ type: 'action', who, does: `moves ${word}`, cause: label, by });
+  standUp(work, who);
+  const { position: from } = memberOf(work.state, who);
+  const dangers = ({ provokes = [], crosses = [] }) => provokes.length + crosses.length;
+  // On a diagonal, both ways count, and the shorter of the two is how far it got.
+  const progress = (to) => Math.min(...[[to.x - from.x, dx], [to.y - from.y, dy]].filter(([, way]) => way).map(([gone, way]) => gone * way));
+  const astray = (path) => Math.max(...path.map((to) => Math.abs((to.x - from.x) * dy - (to.y - from.y) * dx)));
+  const [best] = moveOptions(work.state, memberOf(work.state, who))
+    .map((option) => ({ option, gain: progress(option.action.path.at(-1)) }))
+    .filter(({ option, gain }) => !option.altitude && gain > 0)
+    .sort((a, b) => b.gain - a.gain || dangers(a.option) - dangers(b.option)
+      || astray(a.option.action.path) - astray(b.option.action.path) || a.option.feet - b.option.feet);
+  // Queue repeat save before startMove so it runs after any Opportunity Attacks during movement.
+  doNext(work, { kind: 'compulsion-save', who });
+  if (best) startMove(work, best.option.action);
+}
 
 function confusedTurn(work, who, { word, target, by, label }) {
   const does = { nothing: 'does nothing', strike: target ? `strikes at ${memberOf(work.state, target).name}` : 'finds nobody to strike at' }[word] ?? `wanders ${word}`;
@@ -77,7 +115,7 @@ function flee(work, who, { by, label }) {
   if (way) startMove(work, way.action);
 }
 
-/** The safest way to somewhere further from `by`: no strikes on the way if it can, then the furthest. */
+/** The way to somewhere further from `by` that provokes and crosses the least. Of those, the furthest. */
 function wayOut(state, who, by) {
   const feet = (at) => feetBetween(state, spaceOf(state, who, at), spaceOf(state, by));
   const now = feet(memberOf(state, who).position);

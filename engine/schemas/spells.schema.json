@@ -1319,6 +1319,12 @@
                 ],
                 "additionalProperties": false
               },
+              "compelled": {
+                "type": "boolean"
+              },
+              "protector": {
+                "type": "string"
+              },
               "on": {
                 "default": "target",
                 "type": "string",
@@ -2113,6 +2119,12 @@
                     "dc"
                   ],
                   "additionalProperties": false
+                },
+                "compelled": {
+                  "type": "boolean"
+                },
+                "protector": {
+                  "type": "string"
                 },
                 "on": {
                   "default": "target",
@@ -2938,6 +2950,9 @@
           "items": {
             "type": "string"
           }
+        },
+        "compels": {
+          "type": "boolean"
         },
         "bolts": {
           "type": "boolean"
@@ -4074,6 +4089,12 @@
                             "dc"
                           ],
                           "additionalProperties": false
+                        },
+                        "compelled": {
+                          "type": "boolean"
+                        },
+                        "protector": {
+                          "type": "string"
                         }
                       },
                       "additionalProperties": false

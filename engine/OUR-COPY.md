@@ -317,6 +317,17 @@ The engine had all 275 magic items of the SRD, with Attunement, charges and plai
 
 These are in `src/services/encounter.ts`, `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/sheet.ts`, `src/rules/build-resolution.ts`, `src/services/play.ts` and `src/models/content.ts`. `schemas/` is regenerated. The tests are in `test/rules/p08-corrections.rules.js`, outside the engine.
 
+### Corrections after the review of P19 (2026-12-24)
+
+- Readying a spell with a slot counts as the one spell slot of the turn (pp. 105 and 187), like casting it.
+- During a Long Jump a creature isn't in what covers the ground, such as Grease (`grounded`). It enters where it lands (pp. 137 and 184).
+- Taking a readied move ends it: `move` with `apart` clears `readied`.
+- A run-up for a High Jump is on foot, so swimming and climbing don't count (p. 183): `leap.on_foot`. For a Long Jump they do (p. 184).
+- Someone who falls into water can use a Reaction for a DC 15 check to halve the damage (p. 182). The new question is `fall_into_water`.
+- A grid can say whether a Long Jump bends (`jumpBends`) and whether a space is in the water (`water`). Both are optional.
+
+These are in `src/services/encounter.ts`, `src/rules/grid.ts`, `src/rules/combatant.ts` and `src/models/encounter.ts`. `schemas/` is regenerated. The tests are in `test/rules/p19-corrections.rules.js`, outside the engine.
+
 ### Wizard and Sorcerer spells up to level 2 (P23, 2026-12-24)
 
 As in P20, each of these is a field in a spell's mechanics, so that a later spell only needs data. The data is in `content/srd/patches.json`.

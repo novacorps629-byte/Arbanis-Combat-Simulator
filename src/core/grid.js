@@ -20,6 +20,7 @@ const CHOICES = {
   'barriers.flyOver': ['10-feet', 'never'], // D34: how high up a creature passes over furniture
   'push.uphill': ['blocked', 'moved'], // D33: a push stops where the ground rises, or goes up it
   'pull.uphill': ['moved', 'blocked'], // D67: a pull, such as Thorn Whip's, does bring someone up
+  'jump.path': ['straight', 'any'], // Q51: a Long Jump gets further away with every square, or can turn in the air
 };
 
 /** The settings in full: the suggested answers, with any changes given. */
@@ -320,6 +321,10 @@ const heightAt = (grid, at, size) => heightOf(grid, { position: at, size, altitu
 /** Whether a creature is in the water: all of its space has to be. */
 export const inWater = (grid, position, size = 1) =>
   grid.water.size > 0 && spaceSquares({ position, size }).every(({ x, y }) => grid.water.has(key(x, y)));
+
+/** Whether a Long Jump of `feet` that began at `from` has turned on its way to `to`. */
+export const jumpBends = (grid, from, to, feet) =>
+  grid.settings['jump.path'] === 'straight' && 5 * Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y)) < feet;
 
 /** Whether any of a space is Difficult Terrain. */
 export const isRough = (grid, position, size = 1) => spaceSquares({ position, size }).some(({ x, y }) => grid.difficult.has(key(x, y)));

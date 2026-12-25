@@ -68,13 +68,15 @@ export const EncounterCombatantSchema = z.object({
   /** What a Dash with a special speed added for that speed alone (the setting `dash`). */
   extra_special: z.object({ climb: z.int(), fly: z.int(), swim: z.int() }).partial().optional(),
   /**
-   * Its jump (our addition). `run`: feet it has just moved on foot. While it's in a leap, `from` is
+   * Its jump (our addition). `run`: feet it has just moved, for a Long Jump, and `on_foot`
+   * those that count for a High Jump, so without climbing or swimming. While it's in a leap, `from` is
    * where that started, `feet` how far it has come, and `up` that it's a High Jump, which lasts
    * until it does something else.
    */
   leap: z
     .object({
       run: z.int().min(0),
+      on_foot: z.int().min(0).default(0),
       feet: z.int().min(0),
       from: z.object({ x: z.int(), y: z.int() }).nullable(),
       up: z.boolean(),
@@ -632,6 +634,7 @@ export const PendingSchema = z.object({
     "disciplined_survivor",
     "stroke_of_luck",
     "peerless_aim",
+    "fall_into_water",
     "slow_fall",
     // Our addition: cast Counterspell on the spell a creature is casting.
     "counterspell",

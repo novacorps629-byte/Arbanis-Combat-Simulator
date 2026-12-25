@@ -192,13 +192,15 @@ Everything is scored in one unit, the harm a creature would still do in the figh
 
 There are two kinds. The **fast** tactics take the whole turn with the best score. The **full** ones take up to eight of the best whole turns and play each of them forward for two rounds, 40 times, on a small board of their own (`src/ai/ahead.js`). That board holds only what the side has seen, and has its own dice, so the fight's dice never change. It is simpler than the real rules: walls, cover and Opportunity Attacks count when the turns are first scored, and not on the board. Reactions such as Hagstone are weighed the same way (`src/ai/react.js`).
 
+`src/ai/holy.js` has what the Cleric and the Paladin do besides their attacks and spells: Holy Nimbus, a steed's own action, where an Aura of Protection does the most good, and whom to attack instead of someone in Sanctuary. `test/ai/holy.rules.js` has their test positions.
+
 An area of effect is placed where it catches the most enemies and spares friends, also those at 0 Hit Points. Giving up Concentration costs what it still keeps up, such as the turns of whoever Hold Person holds. Parry and Uncanny Dodge are kept when someone worse is about to attack.
 
 `src/ai/martial.js` has what the Barbarian, Fighter, Monk and Rogue do: when to rage, attack recklessly or aim, and which Cunning Strike, Brutal Strike or mastery property goes with an attack. `test/ai/martial.rules.js` has their test positions.
 
 `test/ai/positions.js` has positions with one best move, and `test/ai/planning.rules.js` lists the ones that are missed.
 
-A profile's rules can also cast a spell that lasts for hours, such as Mage Armor, with `"if": "before-fight"`. `createFight` casts it before Initiative and takes the slot.
+A profile's rules can also cast a spell that lasts for hours, such as Mage Armor, with `"if": "before-fight"`. `createFight` casts it before Initiative and takes the slot. The same goes for Find Steed, Animate Dead, Glyph of Warding and Magic Circle, which are only cast before a fight. A Paladin of level 5 or higher has Find Steed once a day without a slot. Prayer of Healing is cast between the fights of a day (`src/rules/rest.js`).
 
 A profile says how a creature likes to fight. Name one in a setup for a side or for one member. These are ready in `profiles`:
 

@@ -29,6 +29,7 @@ import {
   conditionRolls,
   type D20TestRequest,
   type D20TestResult,
+  deathSaveModifiers,
   type RollMode,
   rollD20Test,
 } from "../rules/combatant";
@@ -253,10 +254,15 @@ const frozenStates = new WeakMap<
  * Whatever else of the state it comes to depend on must be added to `key`. A frozen state is
  * looked up without its key; whoever freezes one must freeze everything in it.
  */
-function playedSheet(build: CharacterBuild, state: CharacterState, catalog: Catalog): PlayedSheet {
+function playedSheet(
+  build: CharacterBuild,
+  state: CharacterState,
+  catalog: Catalog,
+  other_weapon = false,
+): PlayedSheet {
   // A build that isn't frozen could still change: don't keep its sheet.
   const keep = Object.isFrozen(build);
-  const fixed = keep && Object.isFrozen(state);
+  const fixed = keep && Object.isFrozen(state) && !other_weapon;
   const seen = fixed ? frozenStates.get(state) : undefined;
   if (seen && seen.build === build && seen.catalog === catalog) return seen.played;
   const remember = (played: PlayedSheet) => {
@@ -265,7 +271,16 @@ function playedSheet(build: CharacterBuild, state: CharacterState, catalog: Cata
   };
   const { choices, inventory, conditions, exhaustion, active, lasting = [], shape = null } = state;
   const key = keep
-    ? JSON.stringify([choices, inventory, conditions, exhaustion, active, lasting, shape])
+    ? JSON.stringify([
+        choices,
+        inventory,
+        conditions,
+        exhaustion,
+        active,
+        lasting,
+        shape,
+        other_weapon,
+      ])
     : "";
   const known = keep ? playedSheets.get(build)?.get(catalog)?.get(key) : undefined;
   if (known) return remember(known);
@@ -280,6 +295,7 @@ function playedSheet(build: CharacterBuild, state: CharacterState, catalog: Cata
     exhaustion,
     active: new Set(active),
     lasting: lasting.map((x) => ({ ...x })),
+    other_weapon,
   };
   const trueForm = computeSheet(played, catalog, res, context);
   const form = shape && lookup(catalog.monsters, shape.form);
@@ -317,9 +333,10 @@ export function computePlaySheet(
   build: CharacterBuild,
   state: CharacterState,
   catalog: Catalog,
+  { other_weapon = false }: { other_weapon?: boolean } = {},
 ): PlaySheet {
   const conditions = activeConditions(state, catalog);
-  const { sheet, items, restKeys } = playedSheet(build, state, catalog);
+  const { sheet, items, restKeys } = playedSheet(build, state, catalog, other_weapon);
   const max = sheet.max_hp?.total ?? 0;
   const current = Math.min(state.hp.current ?? max, max);
   const weightOf = (id: string | null) => {
@@ -484,8 +501,10 @@ export function combatantFromCharacter(
   build: CharacterBuild,
   state: CharacterState,
   catalog: Catalog,
+  /** It holds a weapon that isn't a Monk weapon, so Martial Arts doesn't work (our addition). */
+  how: { other_weapon?: boolean } = {},
 ): Combatant {
-  const sheet = computePlaySheet(build, state, catalog);
+  const sheet = computePlaySheet(build, state, catalog, how);
   const conditions = sheet.play.conditions.map((c) => c.id);
   const left = (id: string, cost = 1) =>
     sheet.play.uses.some((u) => u.key.endsWith(`:${id}`) && u.max - u.spent >= cost);
@@ -1011,6 +1030,10 @@ export function applyAction(
       s.hp.current = Math.min(action.hp, p.hp.max);
       if (s.hp.current >= p.hp.max) s.hp.current = null;
       regainConsciousness(s, notes);
+      // "If the creature died with any Exhaustion levels, it returns with 1 fewer level. If the
+      // creature had Attunement to one or more magic items, it is no longer attuned to them" (p. 180).
+      s.exhaustion = Math.max(0, s.exhaustion - 1);
+      for (const x of s.inventory) x.attuned = false;
       break;
     }
     case "set_temp_hp": {
@@ -1024,10 +1047,16 @@ export function applyAction(
       // Defy Death (Survivor): "Advantage on Death Saving Throws … when you roll 18–20 on a Death
       // Saving Throw, you gain the benefit of rolling a 20 on it". A roll given by hand is final.
       const defy = sheet.rules.includes("defy_death");
-      const dice = action.roll ? [] : [rng.int(1, 20), ...(defy ? [rng.int(1, 20)] : [])];
+      const dice = action.roll
+        ? (action.dice ?? [])
+        : [rng.int(1, 20), ...(defy || action.advantage ? [rng.int(1, 20)] : [])];
       const d20 = action.roll ?? Math.max(...dice);
       // A Death Saving Throw is a D20 Test, which Exhaustion reduces by 2 per level (p. 180-181).
-      const tired = s.exhaustion ? -2 * s.exhaustion : 0;
+      const { trained, tired } = deathSaveModifiers(
+        sheet.rules,
+        sheet.proficiency_bonus,
+        s.exhaustion,
+      );
       rng.note?.({
         kind: "death_save",
         by: undefined,
@@ -1035,6 +1064,7 @@ export function applyAction(
         total: d20,
         why: "Death Saving Throw",
         ...(tired ? { exhaustion: tired } : {}),
+        ...(trained ? { trained } : {}),
       });
       if (d20 === 20 || (defy && d20 >= 18)) {
         s.hp.current = 1;
@@ -1046,7 +1076,7 @@ export function applyAction(
       // turning a failed save into a successful one".
       if (sheet.rules.includes("wound_closure")) s.death_saves.successes += 1;
       else if (d20 === 1) s.death_saves.failures = Math.min(3, s.death_saves.failures + 2);
-      else if (d20 + (action.bonus ?? 0) + tired >= 10) s.death_saves.successes += 1;
+      else if (d20 + (action.bonus ?? 0) + trained + tired >= 10) s.death_saves.successes += 1;
       else s.death_saves.failures += 1;
       notes.push(
         message("death_save.rolled", {
@@ -1122,12 +1152,17 @@ export function applyAction(
       s.spell_slots_spent = [];
       s.spell_slots_created = []; // "Any spell slot you create … vanishes when you finish a Long Rest"
       s.pact_slots_spent = 0;
+      // A Wish keeps Divine Intervention away for 2d4 Long Rests, this one included (P22).
       const before = s.uses_spent;
-      s.uses_spent = {};
+      const owed = Object.entries(s.uses_owed ?? {}).filter(([, rests]) => rests > 1);
+      s.uses_spent = Object.fromEntries(owed.map(([key]) => [key, 1]));
       for (const u of sheet.limited_uses) {
         const left = Math.max(0, (before[u.key] ?? 0) - (u.long_rest_regain ?? Infinity));
-        if (left) s.uses_spent[u.key] = left;
+        if (left) s.uses_spent[u.key] = Math.max(s.uses_spent[u.key] ?? 0, left);
       }
+      delete s.uses_owed;
+      if (owed.length) s.uses_owed = Object.fromEntries(owed.map(([key, n]) => [key, n - 1]));
+      delete s.prayed_for;
       if (s.exhaustion > 0) {
         s.exhaustion -= 1;
         notes.push(message("rest.exhaustion", { level: s.exhaustion }));
@@ -1174,8 +1209,12 @@ export function applyAction(
       if (use.spent + amount > use.max)
         fail(message("refusal.uses_left_count", { name: use.name, left: use.max - use.spent }));
       s.uses_spent[use.key] = use.spent + amount;
+      if (action.long_rests) s.uses_owed = { ...s.uses_owed, [use.key]: action.long_rests };
       break;
     }
+    case "prayed_for":
+      s.prayed_for = true;
+      break;
     case "use_feature": {
       const feature =
         sheet.actions.find((a) => a.key === action.key) ??

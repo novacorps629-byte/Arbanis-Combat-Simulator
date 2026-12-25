@@ -174,7 +174,7 @@ test('only what it has Grappled can be dragged', () => {
 
 const give = (state, id, speeds) =>
   changed(state, (copy) => {
-    const mark = { kind: 'modifier', label: 'Test', by: id, on: id, ends: null, damage: null, modifier: { rolls: [], abilities: [], dice: null, bonus: 0, sign: 'add', mode: null, against: false, ac: 0, ac_min: null, speed: 0, speeds } };
+    const mark = { kind: 'modifier', label: 'Test', by: id, on: id, ends: null, concentration: false, damage: null, modifier: { rolls: [], abilities: [], dice: null, bonus: 0, sign: 'add', mode: null, against: false, ac: 0, ac_min: null, speed: 0, speeds } };
     copy.encounter.marks.push(mark);
   }, ground);
 

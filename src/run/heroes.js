@@ -42,10 +42,12 @@ export const HERO_CLASSES = Object.keys(CLASSES);
 const SPELLS = [
   'eldritch-blast', 'fire-bolt', 'sacred-flame', 'starry-wisp', 'ray-of-frost', 'vicious-mockery', 'shocking-grasp', 'poison-spray', 'acid-splash',
   'sunburst', 'circle-of-death', 'freezing-sphere', 'cone-of-cold', 'hold-monster', 'flame-strike', 'insect-plague', 'black-tentacles',
+  'mass-cure-wounds', 'banishment', 'spirit-guardians',
   'fireball', 'mass-healing-word', 'healing-word', 'hunters-mark', 'magic-missile', 'bless', 'spiritual-weapon', 'hold-person', 'scorching-ray',
   'mage-armor', 'guiding-bolt', 'moonbeam', 'divine-smite', 'cure-wounds', 'shatter', 'web', 'sleep', 'entangle', 'lightning-bolt', 'faerie-fire',
   'spike-growth', 'hideous-laughter', 'command', 'bane', 'shield-of-faith', 'aid', 'ensnaring-strike', 'burning-hands', 'ice-knife', 'inflict-wounds',
   'ray-of-sickness', 'color-spray', 'lesser-restoration', 'magic-weapon', 'protection-from-evil-and-good', 'grease', 'goodberry', 'longstrider', 'fog-cloud',
+  'searing-smite', 'shining-smite', 'divine-favor', 'sanctuary', 'heroism', 'blindness-deafness', 'bestow-curse', 'contagion', 'remove-curse', 'protection-from-energy',
 ];
 /** Feats that need no further thought: a better score, and for a Human's extra one a better Initiative. */
 const FEATS = ['ability-score-improvement', 'alert', 'savage-attacker', 'skilled'];

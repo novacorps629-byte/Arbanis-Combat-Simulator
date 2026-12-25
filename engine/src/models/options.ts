@@ -157,7 +157,7 @@ export const OptionEntrySchema = z.object({
 });
 export type OptionEntry = z.infer<typeof OptionEntrySchema>;
 
-export const CombatantOptionsSchema = z
+const _CombatantOptionsSchema = z
   .object({
     id: z.string(),
     name: z.string(),
@@ -205,7 +205,35 @@ export const CombatantOptionsSchema = z
     zones: z.array(OptionEntrySchema),
   })
   .meta({ id: "CombatantOptions" });
-export type CombatantOptions = z.infer<typeof CombatantOptionsSchema>;
+export interface CombatantOptions {
+  id: string;
+  name: string;
+  /** It's this combatant's turn. */
+  turn: boolean;
+  /** What it hasn't spent yet (the action and Bonus Action are only usable on its turn). */
+  economy: {
+    extra_action: string[];
+    action: boolean;
+    bonus_action: boolean;
+    reaction: boolean;
+    movement: number;
+    attacks_left: number;
+    granted: { attack: string; count: number } | null;
+    cleave: { attack: string; target: string } | null;
+    legendary: { left: number; max: number } | null;
+  };
+  attacks: OptionEntry[];
+  spells: OptionEntry[];
+  items: OptionEntry[];
+  features: OptionEntry[];
+  save_actions: OptionEntry[];
+  legendary: OptionEntry[];
+  standard: OptionEntry[];
+  zones: OptionEntry[];
+}
+// Keep the emitted declaration compact: expanding OptionEntrySchema eight times pushes
+// rolldown-plugin-dts past its dependency-array limit when P22 and P45 action fields combine.
+export const CombatantOptionsSchema: z.ZodType<CombatantOptions> = _CombatantOptionsSchema;
 
 /** The result of `checkAction`: the engine would take the action, or why not. */
 export const ActionCheckSchema = z.object({

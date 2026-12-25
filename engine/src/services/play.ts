@@ -1024,7 +1024,9 @@ export function applyAction(
       // Defy Death (Survivor): "Advantage on Death Saving Throws … when you roll 18–20 on a Death
       // Saving Throw, you gain the benefit of rolling a 20 on it". A roll given by hand is final.
       const defy = sheet.rules.includes("defy_death");
-      const dice = action.roll ? [] : [rng.int(1, 20), ...(defy ? [rng.int(1, 20)] : [])];
+      const dice = action.roll
+        ? []
+        : [rng.int(1, 20), ...(defy || action.advantage ? [rng.int(1, 20)] : [])];
       const d20 = action.roll ?? Math.max(...dice);
       // A Death Saving Throw is a D20 Test, which Exhaustion reduces by 2 per level (p. 180-181).
       const tired = s.exhaustion ? -2 * s.exhaustion : 0;
@@ -1122,12 +1124,17 @@ export function applyAction(
       s.spell_slots_spent = [];
       s.spell_slots_created = []; // "Any spell slot you create … vanishes when you finish a Long Rest"
       s.pact_slots_spent = 0;
+      // A Wish keeps Divine Intervention away for 2d4 Long Rests, this one included (P22).
       const before = s.uses_spent;
-      s.uses_spent = {};
+      const owed = Object.entries(s.uses_owed ?? {}).filter(([, rests]) => rests > 1);
+      s.uses_spent = Object.fromEntries(owed.map(([key]) => [key, 1]));
       for (const u of sheet.limited_uses) {
         const left = Math.max(0, (before[u.key] ?? 0) - (u.long_rest_regain ?? Infinity));
-        if (left) s.uses_spent[u.key] = left;
+        if (left) s.uses_spent[u.key] = Math.max(s.uses_spent[u.key] ?? 0, left);
       }
+      delete s.uses_owed;
+      if (owed.length) s.uses_owed = Object.fromEntries(owed.map(([key, n]) => [key, n - 1]));
+      delete s.prayed_for;
       if (s.exhaustion > 0) {
         s.exhaustion -= 1;
         notes.push(message("rest.exhaustion", { level: s.exhaustion }));
@@ -1174,8 +1181,12 @@ export function applyAction(
       if (use.spent + amount > use.max)
         fail(message("refusal.uses_left_count", { name: use.name, left: use.max - use.spent }));
       s.uses_spent[use.key] = use.spent + amount;
+      if (action.long_rests) s.uses_owed = { ...s.uses_owed, [use.key]: action.long_rests };
       break;
     }
+    case "prayed_for":
+      s.prayed_for = true;
+      break;
     case "use_feature": {
       const feature =
         sheet.actions.find((a) => a.key === action.key) ??

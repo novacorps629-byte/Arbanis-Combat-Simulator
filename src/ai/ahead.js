@@ -19,7 +19,7 @@ export const TRIES = 40;
 /** How many times everyone gets a turn after the one that is being chosen. */
 const ROUNDS = 2;
 
-const HELPLESS = ['paralyzed', 'stunned', 'unconscious', 'petrified', 'incapacitated', 'tamed'];
+const HELPLESS = ['paralyzed', 'stunned', 'unconscious', 'petrified', 'incapacitated', 'gone', 'calm', 'tamed'];
 const OPEN = ['blinded', 'paralyzed', 'petrified', 'restrained', 'stunned', 'unconscious'];
 const HINDERED = ['blinded', 'frightened', 'poisoned', 'prone', 'restrained'];
 const STUCK = ['aloft', 'grappled', 'restrained', 'paralyzed', 'stunned', 'unconscious', 'petrified', 'knotted'];
@@ -55,6 +55,9 @@ function habitsOf(scene, x) {
   return best;
 }
 
+/** What a curse is taken to do, whoever laid it: Disadvantage on attack rolls. */
+const CURSED = { curse: true, by: null, rolls: ['attack'], ac: 0, against: false, once: false, shift: 0, quick: 0, mode: -1, turns: 9, halves: false, more: 0, renews: 0, dodges: 0 };
+
 /** Everyone as a small set of numbers, and what each of them is worth to the one who chooses. */
 export function boardOf(scene) {
   const { me, profile, view } = scene;
@@ -88,7 +91,7 @@ export function boardOf(scene) {
       // Charmed out of the fight, until someone hurts it.
       ...(x.tamed ? [{ condition: 'tamed', dc: 13, repeats: false, fragile: true, by: null, turns: 9 }] : []),
     ],
-    mods: [],
+    mods: x.friend && x.curses ? [CURSED] : [],
     concentrates: Boolean(x.friend && x.concentrating),
     struck: 0,
     told: 0,
@@ -115,7 +118,7 @@ export function boardOf(scene) {
 }
 
 const copyOf = (board) => {
-  const pieces = board.pieces.map((p) => ({ ...p, holds: p.holds.length ? p.holds.map((h) => ({ ...h })) : [], mods: p.mods.map((m) => ({ ...m })) }));
+  const pieces = board.pieces.map((p) => ({ ...p, holds: p.holds.length ? p.holds.map((h) => ({ ...h })) : [], mods: p.mods.length ? p.mods.map((m) => ({ ...m })) : [] }));
   return { ...board, pieces };
 };
 
@@ -166,7 +169,8 @@ function hurt(board, dice, p, amount) {
     if (p.friend) p.struck++;
     return;
   }
-  p.left -= amount;
+  // Resistance to all damage, or to the kind that this enemy side does.
+  p.left -= p.mods.length && p.mods.some(({ halves }) => halves) ? amount / 2 : amount;
   if (p.holds.length) p.holds = p.holds.filter((h) => !h.fragile && !(h.onDamage && dice.d20() + p.save >= h.dc));
   if (p.left <= 0) {
     p.left = 0;
@@ -249,7 +253,7 @@ function lay(board, me, p, does, only) {
     if (only && !only.includes(c.condition)) continue;
     if (p.holds.some(({ condition }) => condition === c.condition)) continue;
     p.holds.push({
-      condition: c.condition, dc: does.dc, by, repeats: Boolean(c.repeat_save), fragile: Boolean(c.ends_on_damage), onDamage: Boolean(c.repeat_on_damage),
+      condition: c.condition, dc: does.dc, by, repeats: Boolean(c.repeat_save), fragile: Boolean(c.ends_on_damage), dazes: Boolean(c.dazes), onDamage: Boolean(c.repeat_on_damage),
       turns: c.until ? 1 : c.rounds ?? 9, first: Boolean(c.curse), worsens: c.worsens_to ?? null,
     });
   }
@@ -259,12 +263,12 @@ function lay(board, me, p, does, only) {
     if (m.on === 'saved') continue;
     // Someone charmed leaves the fight alone until it is hurt.
     if (m.charmed && m.charmed !== 'charmer') p.holds.push({ condition: 'tamed', dc: does.dc, by, repeats: false, fragile: true, onDamage: false, turns: 9, first: false, worsens: null });
-    p.mods.push(modOf(m, by));
+    p.mods.push(modOf(m, by, does.dc));
   }
 }
 
 /** A changed roll or AC as the board keeps it. `by` is whose Concentration it needs, or null. */
-const modOf = (m, by) => ({
+const modOf = (m, by, dc = 0) => ({
   copies: m.duplicates ?? 0,
   adds: m.weapon_dice ? averageOf(m.weapon_dice.dice) * (m.weapon_dice.sign === 'subtract' ? -1 : 1) : m.weaker ? -averageOf(m.weaker) : 0,
   by, rolls: m.rolls ?? [], ac: m.ac ?? 0, against: Boolean(m.against), from_types: m.from_types, once: Boolean(m.once),
@@ -272,6 +276,10 @@ const modOf = (m, by) => ({
   quick: Boolean(m.extra_action) ? 1 : m.one_attack ? -1 : 0,
   mode: m.mode === 'advantage' ? 1 : m.mode === 'disadvantage' ? -1 : 0,
   turns: m.until ? 2 : 9,
+  halves: Boolean(m.resists?.includes('all') || (m.resists?.length && m.known)),
+  more: m.weapon_damage ? averageOf(m.weapon_damage.dice) : 0,
+  renews: m.temp_hp ?? 0,
+  dodges: m.forced_dodge ? dc : 0,
 });
 
 /** Someone who was called stands beside whoever called, and fights as well as one of its looks. */
@@ -324,7 +332,10 @@ function carryOut(board, dice, me, { use, target, targets, caught }) {
       if (does.temporary) p.left += does.temporary;
       if (does.arms > p.damage * p.attacks * 0.65) Object.assign(p, { attacks: 1, damage: does.arms / 0.65 });
       if (does.veils) p.mods.push({ by, rolls: ['attack'], ac: 0, against: true, shift: 0, quick: 0, copies: 0, adds: 0, mode: -1, turns: 3 });
-      if (does.removes) p.holds = p.holds.filter(({ condition }) => !does.removes.includes(condition));
+      if (does.removes) {
+        p.holds = p.holds.filter(({ condition }) => !does.removes.includes(condition));
+        if (does.removes.includes('curse')) p.mods = p.mods.filter(({ curse }) => !curse);
+      }
       if (does.weaponBonus) {
         p.bonus += does.weaponBonus;
         p.damage += does.weaponBonus;
@@ -386,7 +397,15 @@ function quickTurn(board, dice, p) {
   if (p.left <= 0) return;
   p.dodging = false;
   p.eyed = p.holds.length > 0 && isHeld(p, ['evil-eye']);
-  if (p.told || isHeld(p, HELPLESS)) {
+  let more = 0;
+  let cursed = false;
+  for (const m of p.mods) {
+    more += m.more;
+    // Heroism's Temporary Hit Points, and Bestow Curse's save at the start of each turn.
+    p.left += m.renews;
+    if (m.dodges && dice.d20() + p.save < m.dodges) cursed = true;
+  }
+  if (p.told || cursed || isHeld(p, HELPLESS)) {
     p.lost++;
     if (p.told) p.holds.push({ condition: 'prone', turns: 1, by: null });
     p.told = 0;
@@ -397,7 +416,8 @@ function quickTurn(board, dice, p) {
     const shoots = p.range > 0 && p.afar === 1;
     let best = null;
     for (const q of board.pieces) {
-      if (q.friend === p.friend || q.left <= 0) continue;
+      // Someone banished can't be reached.
+      if (q.friend === p.friend || q.left <= 0 || isHeld(q, ['gone'])) continue;
       const far = feet(p, q);
       const melee = !shoots && far <= speed + p.reach;
       const reached = melee ? 1 : far <= p.range + speed ? p.afar : 0;
@@ -408,15 +428,18 @@ function quickTurn(board, dice, p) {
       if (!best || value > best.value) best = { q, value, far, melee, reached };
     }
     if (!best) return;
-    const { q, far, melee, reached } = best;
+    const { q, far, melee } = best;
+    let { reached } = best;
     const nearer = far - (melee || !p.range ? p.reach : p.range);
+    // After Abjure Foes it can move or attack in a turn, and not both (page 55).
+    if (nearer > 0 && p.holds.some(({ dazes }) => dazes)) reached = 0;
     if (nearer > 0) {
       const step = Math.min(speed, nearer) / far;
       p.x += (q.x - p.x) * step;
       p.y += (q.y - p.y) * step;
     }
     if (reached) {
-      const damage = melee || shoots ? p.damage : p.damage * p.afar;
+      const damage = (melee || shoots ? p.damage : p.damage * p.afar) + more;
       const quick = p.mods.reduce((sum, m) => sum + m.quick, 0);
       const attacks = quick < 0 ? 1 : p.attacks + quick;
       for (let i = 0; i < attacks && q.left > 0; i++) strike(board, dice, p, q, { bonus: p.bonus, damage, melee });
@@ -502,5 +525,7 @@ function average(tries, start, begin) {
 export function inOrder({ main, bonus, free }) {
   const does = bonus?.use.entry.does;
   const early = does && (does.mark || does.boost || does.cures || (does.modifiers && does.roll === 'none'));
+  // A smite is for the hit just made, so nothing may come before it.
+  if (does?.smites) return [bonus, free, main].filter(Boolean);
   return [free, ...(early ? [bonus, main] : [main, bonus])].filter(Boolean);
 }

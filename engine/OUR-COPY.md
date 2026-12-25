@@ -358,6 +358,21 @@ As in P20, each of these is a field in a spell's mechanics, so that a later spel
 - `boundsOf` is a new public name: our layer uses it to find where a jump can go.
 
 The code is in `src/services/encounter.ts`, `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/damage.ts`, `src/rules/grid.ts`, `src/rules/rng.ts`, `src/models` and `src/messages/en.ts`. The schemas are regenerated, and the saved list of public names has `boundsOf`. The tests are in `test/rules/arcane-spells.rules.js`, `test/rules/arcane-level-2.rules.js` and `test/ai/arcane-spells.rules.js`, outside the engine.
+### The Cleric and the Paladin (P22, 2026-12-24)
+
+The features of both classes and their SRD subclasses that were only text have data now, in `classes/cleric.yaml`, `classes/paladin.yaml`, `subclasses.yaml` and `feats.yaml`. The 33 spells of level 0 to 5 that were still missing from their lists have their mechanics in `content/srd/patches.json`, outside the engine. The pages are in the comments.
+
+- **Features.** Sear Undead, Divine Intervention and the Greater one (a spell cast with `free`), Potent Spellcasting's Temporary Hit Points (`vitality`), Abjure Foes (`dazes`, `most`), Radiant Strikes, Restoring Touch, Holy Nimbus and its level 5 slot, and Smite of Protection. Sacred Weapon is on one weapon, can deal Radiant damage, sheds light, and starts the Attack action if that hasn't begun (p. 56).
+- **The Aura of Protection** belongs to the Paladin and is worked out from where everyone stands: saves, Aura of Courage, Aura of Devotion, Half Cover and burning. A caller lends the auras with `lendAuras()`.
+- **What a spell can change** has more to it: Resistance to a chosen type, less damage once a turn, shared damage (Warding Bond), Temporary Hit Points each turn (Heroism), a save before someone is aimed at and a new target (Sanctuary), curses, the most from healing, and no Difficult Terrain or bonds.
+- **Areas** can be silent, bright, halve Speed for enemies, spare those the caster picks, keep kinds of creatures out, do a fixed amount of damage up to a limit, and explode once.
+- **Banishment** takes its target off the map: its position is `null` until the spell ends, and it comes back to the nearest free space (p. 112).
+- **Steeds and the dead.** Find Steed and Animate Dead bring their creatures, and a rider and its steed share a turn and a place.
+- **Concentration.** Casting a spell again while concentrating on it ends the first casting before the new one begins (p. 179). Before, the first target of Hold Person stayed held.
+- **The Boon of Spell Recall** rolls a 1d4 whenever a slot of level 1 to 4 is spent (p. 88), also for a readied spell.
+- A modifier of a spell without Concentration that has no end in the fight is kept (Contagion).
+
+The code is in `src/services` (`encounter.ts`, `lifetimes.ts`, `options.ts`, `play.ts`), `src/models`, `src/rules` (`casting.ts`, `combatant.ts`, `damage.ts`, `grid.ts`, `rng.ts`, `sheet.ts`) and `src/messages/en.ts`. `schemas/` and the bundled content are regenerated. The tests are in `test/rules/holy-spells.rules.js` and `test/rules/holy-classes.rules.js`, outside the engine.
 
 ### Corrections after the review of the tactics (2026-12-24)
 

@@ -89,7 +89,7 @@ const everySquare = (width, height) =>
  *   the squares it fills, or the point it shines from and how many feet
  * @param {object} [now.settings] changes to the grid settings
  */
-export function createGrid(map, { doors = {}, clouds = [], glows = [], settings = {} } = {}) {
+export function createGrid(map, { doors = {}, clouds = [], lights = [], flooded = [], glows = [], settings = {} } = {}) {
   const [width, height] = map.size;
   const squares = map.squares ?? {};
   const inside = (name) => {
@@ -147,7 +147,7 @@ export function createGrid(map, { doors = {}, clouds = [], glows = [], settings 
     height,
     wallSquares: listed(squares.wall),
     difficult: listed(squares.difficult),
-    water: listed(squares.water),
+    water: new Set([...listed(squares.water), ...flooded]),
     raised,
     cover: byKey(Object.entries(squares.cover ?? {})),
     trees,
@@ -162,6 +162,7 @@ export function createGrid(map, { doors = {}, clouds = [], glows = [], settings 
     light: map.light,
     lights: [
       ...(map.lights ?? []).map((l) => ({ at: corner(l.at), bright: l.bright, dim: l.dim })),
+      ...lights,
       ...glows.filter(({ at }) => at).map(({ at, dim }) => ({ at, bright: -1, dim })),
     ],
     /** Squares that a spell fills with Dim Light. */

@@ -242,7 +242,9 @@ const HEIGHTS = [0, 5, 10];
 
 /** Someone Dazed "can do only one of the following: move or take an action or a Bonus Action" (page 63). */
 const hasChosen = ({ encounter }, { id, used }) => (used.action || used.bonus_action)
-  && encounter.marks.some(({ kind, on, ends }) => kind === 'dazed' && on === id && !ends?.skip_current);
+  && (encounter.marks.some(({ kind, on, ends }) => kind === 'dazed' && on === id && !ends?.skip_current)
+    // Abjure Foes (page 55) does the same.
+    || encounter.effects.some(({ dazes, target }) => dazes && target === id));
 
 /**
  * Every place a creature can move to, with the safest way there. When a cheaper way is more

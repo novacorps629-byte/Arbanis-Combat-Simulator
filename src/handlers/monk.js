@@ -11,7 +11,6 @@
 import * as engine from '../../engine/dist/index.js';
 import { around, context, engineCheck, isDead, memberOf, viewOf } from '../rules/fight.js';
 import { addAfter, addReaction, addTask, ask, noteOnMoment, wouldAsk } from '../rules/moments.js';
-import { spaceOf } from '../rules/movement.js';
 import { isCharmedBy } from '../rules/senses.js';
 
 const sheetOf = (state, { character }) => {
@@ -24,12 +23,11 @@ function redirects(state, who) {
   if (!me?.deflected || me.character === null) return [];
   const feature = sheetOf(state, me).actions.find((action) => action.after_damage_reduced);
   if (!feature) return [];
-  const { grid } = around(state);
   const hidden = (x) => !engine.canSee(state.encounter, context(state), me, x);
-  const covered = (x) => !me.deflected.melee && grid.cover(spaceOf(state, who), spaceOf(state, x.id), [], { walls: [], screens: [] }).degree === 'total';
   return state.encounter.combatants
-    .filter((x) => x.side !== me.side && x.position && !isDead(state, x) && !hidden(x) && !covered(x) && !isCharmedBy(state, who, x.id))
+    .filter((x) => x.side !== me.side && x.position && !isDead(state, x) && !hidden(x) && !isCharmedBy(state, who, x.id))
     .map((x) => ({ id: x.id, label: `${feature.name} at ${x.name}`, action: { type: 'feature', id: who, feature: feature.key, target: x.id } }))
+    // The engine knows how far it goes, and who is behind Total Cover.
     .filter(({ action }) => !engineCheck(state, action).length);
 }
 

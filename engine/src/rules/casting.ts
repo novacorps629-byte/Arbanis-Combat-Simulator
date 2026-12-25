@@ -11,6 +11,7 @@ import type { Message } from "../models/messages";
 import type { PlayAction } from "../models/state";
 import {
   type AttackDice,
+  aimTrue,
   attackMode,
   type Combatant,
   type CombatantSpellcasting,
@@ -20,9 +21,11 @@ import {
   type HitReroll,
   inspire,
   lastingDice,
+  lucky,
   type ModeReason,
   modeReason,
   othersReact,
+  overcomes,
   type ParryReaction,
   parryHit,
   type RollMode,
@@ -119,6 +122,8 @@ export interface CastOptions {
    * it leaps no further (Chromatic Orb; ours). Asked after a hit whose dice allow it.
    */
   leapFrom?: (target: number) => number | null;
+  /** Told of each attack roll that misses, before the next beam is rolled (Studied Attacks; ours). */
+  missed?: (target: number) => void;
   /** Concentration already goes on for this spell (Spiritual Weapon's later attacks). */
   keeps_concentration?: boolean;
 }
@@ -143,6 +148,8 @@ export interface SpellAttackRoll {
   readonly parry?: { readonly feature: string; readonly bonus: number };
   /** A duplicate took the hit instead (Mirror Image; our addition). */
   readonly decoy?: true;
+  /** Peerless Aim made this miss a hit (our addition). */
+  readonly peerless_aim?: boolean;
 }
 
 export interface SpellTargetResult {
@@ -275,6 +282,7 @@ export function castSpell(
     nonmagical = false,
     decoyFor,
     leapFrom,
+    missed,
     keeps_concentration = false,
   }: CastOptions = {},
 ): SpellCastResult {
@@ -499,6 +507,8 @@ export function castSpell(
 
   if (m.attack) {
     const bonus = line?.attack_bonus ?? 0;
+    // What the caster has left for its attack rolls: each is spent by one beam.
+    let roller = caster;
     const shots = new Map<number, number>();
     /** AC that a target's own Reaction added, which counts for the next beams too (Shield). */
     const raised = new Map<number, number>();
@@ -559,6 +569,18 @@ export function castSpell(
       }
       const lands = () => roll.d20 === 20 || (!critical_miss && total >= target.armor_class);
       let hit = lands();
+      // Stroke of Luck (p. 63) and Peerless Aim (p. 88) are for any attack roll, a spell's too (p. 177).
+      const tryLuck = () => {
+        if (hit) return;
+        const about = { kind: "attack", total, target: target.armor_class, at: target } as const;
+        const luck = lucky(roller, roll, about, what, decide);
+        if (!luck) return;
+        roller = { ...roller, stroke_of_luck: false };
+        ({ roll, total } = luck);
+        critical_miss = false;
+        hit = lands();
+      };
+      tryLuck();
       let { critical_on_hit } = effective;
       const instead = hit ? redirect?.(index, total) : null;
       if (instead != null) {
@@ -585,6 +607,13 @@ export function castSpell(
         if (canParry?.lasts) raised.set(index, parry.bonus);
         target = { ...target, armor_class: target.armor_class + parry.bonus };
         hit = lands();
+        tryLuck();
+      }
+      const aimed_true = !hit && aimTrue(roller, target, total, what, decide);
+      if (aimed_true) {
+        roller = { ...roller, peerless_aim: false };
+        hit = true;
+        critical_miss = false;
       }
       if (decoy) hit = false;
       const critical_hit = !decoy && (roll.d20 === 20 || (hit && critical_on_hit));
@@ -596,12 +625,19 @@ export function castSpell(
         ...(reroll ? { reroll } : {}),
         ...(parry ? { parry } : {}),
         ...(decoy ? { decoy } : {}),
+        ...(aimed_true ? { peerless_aim: true } : {}),
       };
       const dice = [...first, ...(heroic ? [heroic.again] : []), ...(reroll ? [reroll.again] : [])];
       const names = { attacker: caster.name, target: target.name, attack: spell.name };
       const result = { ...names, attack_bonus: bonus, target_ac: target.armor_class, ...attack };
       rng.note?.({ kind: "attack", by: caster.id, target: target.id, dice, result });
-      const more_on_hit = hit ? (extraOnHit?.(index) ?? []) : [];
+      if (!hit) missed?.(index);
+      const more_on_hit: DamagePart[] = [...(hit ? (extraOnHit?.(index) ?? []) : [])];
+      // Overwhelming Strike (p. 88): "When you roll a 20 on the d20 for an attack roll … The extra
+      // damage's type is the same as the attack's type."
+      if (hit && roll.d20 === 20 && caster.overwhelming_strike && parts[0]) {
+        more_on_hit.push({ dice: null, bonus: caster.overwhelming_strike, type: parts[0].type });
+      }
       const rolled =
         (hit || (!decoy && (potent || m.half_on_miss))) && (parts.length || more_on_hit.length)
           ? rollDamage([...partsFor(beam === 0), ...more_on_hit], {
@@ -610,7 +646,7 @@ export function castSpell(
               ...(m.bursts ? { bursts: Math.max(0, modifier) } : {}),
             })
           : null;
-      let instances = rolled ? toInstances(rolled) : [];
+      let instances = rolled ? toInstances(rolled, caster) : [];
       if (!hit) instances = instances.map((d) => ({ ...d, amount: Math.floor(d.amount / 2) }));
       const conditions = hit ? conditionsOn("hit") : [];
       const on_hit = hit ? m.on_hit : [];
@@ -637,6 +673,7 @@ export function castSpell(
       modesFor: saveModesFor,
       succeed,
       willing,
+      dealer: caster,
     });
     shared = resolved.damage;
     // Faerie Fire: "Each creature in the Cube is also outlined if it fails".
@@ -653,7 +690,9 @@ export function castSpell(
     for (const [dart, index] of aimed.entries()) {
       const add = extra(dart === 0);
       const instances = shared
-        ? toInstances(shared).map((d, i) => (i === 0 ? { ...d, amount: d.amount + add } : d))
+        ? toInstances(shared, caster).map((d, i) =>
+            i === 0 ? { ...d, amount: d.amount + add } : d,
+          )
         : [];
       results.push(targetResult(index, targets[index] as Combatant, { instances }));
     }
@@ -663,7 +702,7 @@ export function castSpell(
     }
     const rolled = sharedDamage();
     for (const [i, target] of targets.entries()) {
-      const instances = rolled ? toInstances(rolled) : [];
+      const instances = rolled ? toInstances(rolled, caster) : [];
       // Shining Smite's light, after the hit it rides on.
       const on_hit = m.after_hit ? m.on_hit : [];
       results.push(targetResult(i, target, { instances, critical, on_hit }));
@@ -679,6 +718,7 @@ export function castSpell(
     const effect = { ...f.save, dc, conditions: [] };
     const resolved = resolveSave(effect, followParts, [...targets, ...nearby], rng, decide, false, {
       magic: !nonmagical,
+      dealer: caster,
     });
     follow_up = { ability: f.save.ability, dc, damage: resolved.damage, targets: resolved.targets };
   }
@@ -788,8 +828,12 @@ function pickSpellcasting(
   return best(onList) ?? best(caster.spellcasting);
 }
 
-function toInstances(rolled: RolledDamage): DamageInstance[] {
-  return rolled.parts.map((p) => ({ amount: p.total, type: p.type }));
+function toInstances(rolled: RolledDamage, dealer?: Combatant): DamageInstance[] {
+  return rolled.parts.map((p) => ({
+    amount: p.total,
+    type: p.type,
+    ...(dealer && overcomes(dealer, p.type) ? { ignores_resistance: true } : {}),
+  }));
 }
 
 /** One target's result: the damage preview and the play actions that apply it. */
@@ -863,6 +907,8 @@ function resolveSave(
     modesFor?: CastOptions["saveModesFor"];
     succeed?: CastOptions["succeed"];
     willing?: CastOptions["willing"];
+    /** Whose damage it is (Overcome Defenses; our addition). */
+    dealer?: Combatant;
   } = {},
 ): { damage: RolledDamage | null; targets: SpellTargetResult[] } {
   const saves = targets.map((t, i): SaveResult | null => {
@@ -912,7 +958,7 @@ function resolveSave(
       return { ...targetResult(i, target, { conditions }), willing: true };
     }
     const save = saves[i] as SaveResult;
-    let instances = damage ? toInstances(damage) : [];
+    let instances = damage ? toInstances(damage, metamagic.dealer) : [];
     const half = () => instances.map((d) => ({ ...d, amount: Math.floor(d.amount / 2) }));
     // Evasion: no damage on a success and half on a failure, for a Dexterity save that halves.
     const evasion =
@@ -942,9 +988,10 @@ export function saveAgainst(
     rng = mathRng,
     decide = (d) => d.recommended,
     magic = false,
-  }: { rng?: Rng; decide?: Decide; magic?: boolean } = {},
+    dealer,
+  }: { rng?: Rng; decide?: Decide; magic?: boolean; dealer?: Combatant } = {},
 ): { damage: RolledDamage | null; targets: SpellTargetResult[] } {
-  return resolveSave(effect, parts, targets, rng, decide, false, { magic });
+  return resolveSave(effect, parts, targets, rng, decide, false, { magic, dealer });
 }
 
 export interface SaveActionResult {

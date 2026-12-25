@@ -380,6 +380,25 @@ The code is in `src/services` (`encounter.ts`, `lifetimes.ts`, `options.ts`, `pl
 
 This is `startAnew` in `src/services/encounter.ts`. The tests are in `test/rules/same-concentration.rules.js`, outside the engine.
 
+### Corrections after the reviews of P20 and P21 (2026-12-25)
+
+- **Entering a wall.** `zoneEntrance` gives the squares where entering a zone counts. For a wall those are its own squares: the hot side of a Wall of Fire only burns whoever ends its turn there (p. 172).
+- **Falling.** Whoever a spell held up falls in the same action that ends the spell (Telekinesis, pp. 167 and 179), and so does whoever loses a Fly Speed. Before, it hung there until the next action.
+- **Willing creatures.** A spell with `willing` in its mechanics is refused on an enemy (Haste, p. 139). Fourteen spells have it, five of them from P22 (Resistance, Heroism, Protection from Energy, Warding Bond and Freedom of Movement). A new spell that says "a willing creature" needs it too.
+- **Levitate on oneself** costs a foot of movement for each foot up or down, and can't be done at Speed 0 (p. 144).
+- **Brought back from the dead.** `revive` takes away 1 Exhaustion level and ends Attunement (p. 180).
+- **Brutal Strike** is refused when anything gives the roll Disadvantage, also when Advantage would cancel it out (`hindered` from `attackMode`, pp. 8 and 29).
+- **Merge with Shadows** only outlasts the Bonus Action that began it (p. 88).
+- **Total Cover.** A feature with `emanates` (Intimidating Presence, pp. 30 and 177) and the redirect of a ranged attack (Deflect Attacks, p. 51) don't reach a creature behind Total Cover.
+- **Death Saving Throws.** `rollDeathSave` counts Beacon of Hope's Advantage (P22), and offers Disciplined Survivor's reroll, others' reactions such as Improve Fate, and Stroke of Luck. `deathSaveModifiers` adds the Proficiency Bonus of Disciplined Survivor (pp. 52, 63, 88 and 180). The action `death_save` can say which `dice` its `roll` came from.
+- **Spell attacks.** Stroke of Luck, Peerless Aim, Overwhelming Strike and Studied Attacks are for any attack roll, so for a spell's too (pp. 48, 63, 88 and 177). `missed` in `castSpell` tells of each miss.
+- **Overcome Defenses** gets past Resistance with all the Bludgeoning, Piercing and Slashing damage its owner deals, not only a weapon's (p. 88). A fall is nobody's damage.
+- **Martial Arts.** `other_weapons` in the context names who holds a weapon that isn't a Monk weapon. Its Unarmed Strikes and Monk weapons go without the Martial Arts die and Dexterity (p. 50). Our `src/rules/hands.js` keeps track of it.
+- **Blink Steps** follows every Magic action, also a feature's, an item's or an ongoing spell's such as Dispel Evil and Good (`magicBy`, pp. 88 and 185).
+- **Fast Hands.** `use_item`, and `cast` from an item, can have `bonus_action` for whatever takes the Utilize action or the Magic action of a magic item (p. 64).
+
+The code is in `src/services/encounter.ts`, `src/services/play.ts`, `src/services/previews.ts`, `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/sheet.ts`, `src/models` and `content/srd-5.2.1/subclasses.yaml`. `schemas/` and the bundled content are regenerated, and the saved list of public names has `coverBetween`, `deathSaveModifiers` and `zoneEntrance`. The tests are in `test/rules/p20-p21-corrections.rules.js`, outside the engine.
+
 ## Problems found in the engine, not fixed
 
 - Darkness can't be cast on an object that is then carried around, only on a place.
@@ -387,6 +406,10 @@ This is `startAnew` in `src/services/encounter.ts`. The tests are in `test/rules
 - Only Moonbeam has the `height` of its Cylinder. The other spells with a Cylinder still have no top.
 - Spells with `lasts` work only on characters, not on monsters.
 - Heroic Inspiration isn't offered for a Death Saving Throw, a check or a damage roll.
+- Indomitable and Bardic Inspiration aren't offered for a Death Saving Throw either, and what adds to every saving throw (Cloak of Protection) doesn't count for it.
+- After the fight (`src/rules/rest.js`), a Death Saving Throw has its bonuses, but nobody is asked to spend anything on it.
+- Steady Aim gives no Advantage on a spell attack roll, and Adamantine Armor doesn't stop a spell attack's Critical Hit.
+- With the action of Action Surge, a spell that is already going on can still be used again with a Magic action (Levitate on another creature, Telekinesis, Call Lightning).
 - Arrows and other ammunition aren't counted down. The engine doesn't enforce the Loading rule or changing weapons between attacks. Our `src/rules/hands.js` does, for characters.
 - A monster can't have Exhaustion. Only characters can. A Sword of Sharpness gives it a mark with the same numbers.
 - A few spells in stat blocks are only text, because the importer doesn't read "casts the _..._ spell" and some other wordings. The Cultist Fanatic's Spiritual Weapon is corrected in `content/srd/patches.json`. Still to do, none of them in stage 1: Cloaker, Cloud Giant (Misty Step), Dust Mephit, Ghost, Pit Fiend, Stone Golem, Succubus, Unicorn and the hags' Coven Magic.

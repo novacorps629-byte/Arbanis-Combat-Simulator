@@ -228,6 +228,8 @@ export interface FeatureActionLine {
   /** The area its save falls on, starting at its user (Breath Weapon). */
   readonly area: SpellArea | null;
   readonly many: boolean;
+  /** Those creatures are the ones in an Emanation of `range` feet (ours). */
+  readonly emanates?: true;
   /** P22 (`FeatureActionSchema` says what they mean); `most` as a number. */
   readonly most?: number;
   readonly sees?: boolean;
@@ -364,6 +366,8 @@ export interface PlayContext {
   readonly exhaustion: number;
   /** Spells on it that last for hours (Mage Armor, Aid). */
   readonly lasting?: readonly { readonly spell: string; readonly slot_level: number }[];
+  /** It holds a weapon that isn't a Monk weapon (our addition). */
+  readonly other_weapon?: boolean;
   /**
    * The Wild Shape form it is in, with the form's attacks, and where its own skills and saving
    * throw proficiencies come from (`wildShapeSheet`).
@@ -853,8 +857,9 @@ export function computeSheet(
     rangedBonus: effects("attack.ranged"),
     weaponBonus: effects("attack.weapon"),
     featIds: new Set(res.featSources().map((s) => s.feat.id)),
-    // Martial Arts works only while you aren't wearing armor or wielding a Shield.
-    martialArtsDie: armor === null && shield === null ? martialArtsDie : 0,
+    // Martial Arts works only "while you are unarmed or wielding only Monk weapons and you aren't
+    // wearing armor or wielding a Shield" (p. 50).
+    martialArtsDie: armor === null && shield === null && !play?.other_weapon ? martialArtsDie : 0,
   };
   if (martialArtsDie && attackContext.martialArtsDie === 0) {
     warnings.push("Martial Arts doesn't work while you wear armor or wield a Shield.");
@@ -1158,6 +1163,7 @@ export function computeSheet(
             range: a.range,
             area: a.area ?? null,
             many: a.many,
+            ...(a.emanates ? { emanates: true as const } : {}),
             ...(a.most ? { most: Math.max(1, mod[a.most]) } : {}),
             ...(a.sees ? { sees: true } : {}),
             ...(a.hallows ? { hallows: true } : {}),

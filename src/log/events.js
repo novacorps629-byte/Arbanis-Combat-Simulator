@@ -198,8 +198,8 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         total,
       });
     },
-    death_save({ by, dice: rolled, total, exhaustion }, next) {
-      const mods = [...(exhaustion ? [mod('Exhaustion', exhaustion)] : []), ...takeExtra()];
+    death_save({ by, dice: rolled, total, exhaustion, trained }, next) {
+      const mods = [...(trained ? [mod('Disciplined Survivor', trained)] : []), ...(exhaustion ? [mod('Exhaustion', exhaustion)] : []), ...takeExtra()];
       const sum = mods.reduce((all, { value }) => all + value, total);
       const success = total === 20 || (total !== 1 && sum >= 10);
       add({ type: 'death-save', who: by ?? next, dice: rolled, d20: total, ...(mods.length ? { mods, total: sum } : {}), success });

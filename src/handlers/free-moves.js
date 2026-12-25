@@ -125,7 +125,7 @@ addAfter((work, done) => {
   const { id: who } = done.action;
   const me = who === undefined ? undefined : memberOf(state, who);
   if (!me?.position || me.character === null) return;
-  if (me.blinks && !me.attacks_left && ['attack', 'unarmed', 'cast'].includes(done.action.type)) {
+  if (me.blinks && !me.attacks_left) {
     const moment = { kind: 'blink', who };
     if (wouldAsk(state, moment)) ask(work, moment, { kind: 'went' });
   }

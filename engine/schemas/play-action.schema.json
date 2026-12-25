@@ -150,6 +150,14 @@
               "minimum": 1,
               "maximum": 20
             },
+            "dice": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
             "bonus": {
               "type": "integer",
               "minimum": -9007199254740991,

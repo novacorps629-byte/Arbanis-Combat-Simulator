@@ -235,6 +235,30 @@ addTask('move', (work, { kind, id, from, path, came, asked, prone, apart, drags,
   work.act({ type: 'move', id, path: path.slice(0, length), ...own, ...(apart === undefined ? {} : { feet }), ...(left.length ? { onward: true } : {}) });
 });
 
+/**
+ * Someone who levitates by their own spell goes up or down "as part of your move" (page 144). So it
+ * can provoke, like any other movement of their own.
+ */
+export function startLift(work, action) {
+  const { id, target, to } = action;
+  const c = memberOf(work.state, id);
+  const moment = { kind: 'leaves_reach', mover: id, from: placeOf(c), to: { ...placeOf(c), altitude: to?.altitude ?? 0 }, flies: false };
+  if (id !== target || !wouldAsk(work.state, moment)) {
+    work.act(action);
+    return;
+  }
+  const reasons = engineCheck(work.state, action);
+  if (reasons.length) throw new RefusedOption(reasons);
+  ask(work, moment, { kind: 'lift', action });
+}
+
+addTask('lift', (work, { action }) => {
+  const c = memberOf(work.state, action.id);
+  if (isDown(work.state, c)) return;
+  // The attack may have broken its Concentration, or its Speed may be 0 now.
+  if (!engineCheck(work.state, action).length) work.act(action);
+});
+
 // --- where it can go ----------------------------------------------------------------------------
 
 /** How high above the ground the options go. A path given by hand can go higher. */
@@ -294,8 +318,9 @@ export function moveOptions(state, me, extra = null, { apart = false, drags } = 
   const zones = state.encounter.zones
     .filter((z) => !z.unaffected.includes(me.id) && (z.damage.length || z.save) && z.triggers.some((t) => t === 'enter' || t === 'move'))
     .map((z) => {
-      const squares = engine.zoneArea(state.encounter, ctx, z);
-      return { id: z.id, always: z.triggers.includes('move'), holds: memory((at) => squares !== null && engine.inArea(squares, spaceAt(at))) };
+      const always = z.triggers.includes('move');
+      const squares = always ? engine.zoneArea(state.encounter, ctx, z) : engine.zoneEntrance(state.encounter, ctx, z);
+      return { id: z.id, always, holds: memory((at) => squares !== null && engine.inArea(squares, spaceAt(at))) };
     });
   const [ground, air] = [false, true].map((flies) => provokes(state, me.id, flies));
   const dangers = (a, b, { kind }) => [

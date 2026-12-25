@@ -183,3 +183,11 @@ test('D34: walls still stop flyers, and a room with a window is not furniture', 
   assert.equal(grid.furniture.size, 0);
   assert.deepEqual([...createGrid(forestRoad()).furniture], ['5,3', '6,3']);
 });
+
+test('plants grow where the map says so, and wherever there is a tree', () => {
+  const some = createGrid(drawnMap('...', { squares: { trees: ['A1'], plants: ['B1'] } }));
+  assert.deepEqual([[...some.trees], [...some.plants].sort()], [['0,0'], ['0,0', '1,0']]);
+  assert.equal(createGrid(drawnMap('...\n...', { squares: { plants: 'all' } })).plants.size, 6);
+  assert.equal(createGrid(drawnMap('...')).plants.size, 0);
+  assert.equal(cost(some, 'B1', 'A1'), 5, 'the marks change nothing by themselves');
+});

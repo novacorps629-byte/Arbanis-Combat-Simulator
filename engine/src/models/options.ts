@@ -127,6 +127,8 @@ export const OptionEntrySchema = z.object({
   pact_slot: z.int().nullable().default(null),
   /** Limited uses left (a feature's, a monster's daily uses, legendary uses this round). */
   uses: z.object({ left: z.int(), max: z.int() }).nullable().default(null),
+  /** A magic item's power: the numbers of charges it can spend now (our addition, P45). */
+  charges: z.array(z.int()).default([]),
   /**
    * The odds against its first candidate target (`target`), from the same modifiers the engine
    * would use (Advantage, cover, conditions): the chance to hit and to score a Critical Hit, or
@@ -186,6 +188,11 @@ export const CombatantOptionsSchema = z
     attacks: z.array(OptionEntrySchema),
     /** Spells it can cast: a character's cantrips and prepared spells, a monster's listed spells. */
     spells: z.array(OptionEntrySchema),
+    /**
+     * Powers of the magic items it carries: a cast through the item (`uses`: how many charges it can
+     * spend now) or a power switched on or off (our addition, P45).
+     */
+    items: z.array(OptionEntrySchema),
     /** A character's features used in turns (`sheet.actions`). */
     features: z.array(OptionEntrySchema),
     /** A monster's saving throw effects (`save_action`). */

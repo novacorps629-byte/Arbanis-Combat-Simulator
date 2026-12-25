@@ -125,6 +125,8 @@ export function sweepOutcome(facts: {
     if (!present(m.on)) return [];
     if (m.kind === "curse_resisted" || m.kind === "vibrations") return [i];
     if (m.kind !== "quarry" && m.ends !== null && !m.concentration) return [i];
+    // The sworn enemy of an Oathbow and a monster's Exhaustion last (our addition).
+    if (m.concentration === false) return [i];
     return byId.get(m.by)?.concentration === m.label ? [i] : [];
   });
   const zones: { id: string; reason: SweepReason }[] = [];

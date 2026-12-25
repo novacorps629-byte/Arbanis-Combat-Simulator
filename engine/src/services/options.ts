@@ -35,6 +35,7 @@ import type { AttackLine } from "../rules/sheet";
 import {
   alliesOf,
   applyEncounterAction,
+  carrierOf,
   castingEconomy,
   characterRef,
   conditionsOf,
@@ -48,11 +49,14 @@ import {
   feetApart,
   hasOwnAction,
   monsterDef,
+  statBlockOf,
   outOfFight,
   speedOf,
   spellRangeFeet,
+  reachesFar,
   spellTargetRange,
 } from "./encounter";
+import { carriedPowers } from "./items";
 import { computePlaySheet, spellSlots } from "./play";
 import { optionReason, refusalCode } from "./refusals";
 
@@ -296,6 +300,7 @@ export function combatantOptions(
       slot_levels: [],
       pact_slot: null,
       uses: null,
+      charges: [],
       odds: reason === null ? odds : null,
       note: null,
       note_message: null,
@@ -384,6 +389,20 @@ export function combatantOptions(
       );
     }
     if (!turn) continue;
+    // Scimitar of Speed and Dancing Sword (our addition).
+    if (line.bonus_attack) {
+      const far = Math.max(reach ?? 5, line.bonus_attack);
+      const near = candidates(far);
+      const again = message("label.attack_bonus", { attack: label });
+      attacks.push(
+        entry(
+          { ...base, target: near[0] ?? "", bonus: true },
+          again,
+          "bonus_action",
+          creature(far, near),
+        ),
+      );
+    }
     if (line.properties.includes("light") && c.light_attacks.length && !c.light_extra_used) {
       const nick = line.mastery === "Nick";
       attacks.push(
@@ -408,6 +427,29 @@ export function combatantOptions(
           creature(reach, cleaved),
         ),
       );
+    }
+    // Horde Breaker (our addition): one more attack, at someone beside the first target.
+    if (view.rules.includes("horde_breaker") && !c.features_used.includes("horde-breaker")) {
+      for (const thrown of [false, true]) {
+        const from = (c.horde ?? []).filter((x) => x.attack === line.name && x.thrown === thrown);
+        const beside = new Set(
+          from.flatMap((x) => {
+            const first = e.combatants.find((y) => y.id === x.target);
+            return first ? candidates(5, { near: first }) : [];
+          }),
+        );
+        const near = thrown ? candidates(line.range?.long ?? reach) : ids;
+        const next = near.filter((x) => beside.has(x) && !c.attacked_ids?.includes(x));
+        if (!next.length) continue;
+        attacks.push(
+          entry(
+            { ...base, target: next[0] ?? "", horde: true, ...(thrown ? { thrown } : {}) },
+            message("label.attack_horde", { attack: label }),
+            "free",
+            creature(reach, next),
+          ),
+        );
+      }
     }
     if (
       c.granted_attacks &&
@@ -500,7 +542,7 @@ export function combatantOptions(
     if (spell.range.startsWith("Self")) {
       return { kind: "self", count: null, range: null, ids: [c.id], area: null };
     }
-    const range = spellTargetRange(spell, view.level);
+    const range = spellTargetRange(spell, view.level, reachesFar(view, spell));
     if (m?.counters) return { kind: "self", count: null, range: null, ids: [], area: null };
     if (m?.revives) {
       const dead = e.combatants
@@ -602,6 +644,24 @@ export function combatantOptions(
     }
   }
 
+  // --- the powers of magic items (our addition, P45) -------------------------------------------
+  const items: OptionEntry[] = [];
+  for (const x of carriedPowers(carrierOf(ctx, c), ctx.catalog)) {
+    if (x.blocked) continue;
+    const { economy } = x.power;
+    const cost: OptionCost = economy === "utilize" ? "action" : economy;
+    const own = { id: c.id, item: x.instance.id, power: x.power.id };
+    const label = message("label.item_power", { item: x.item.name, power: x.power.name, on: x.on });
+    if (!x.spell) {
+      items.push(entry({ type: "use_item", ...own }, label, cost, null, {}));
+      continue;
+    }
+    const targets = spellTargets(x.spell);
+    const charges = x.charges[0] as number;
+    const cast = { type: "cast", ...own, spell: x.spell.id, targets: spellAim(targets) } as const;
+    items.push(entry({ ...cast, charges }, label, cost, targets, { charges: [...x.charges] }));
+  }
+
   // --- features --------------------------------------------------------------------------------
   const features: OptionEntry[] = [];
   if (c.character !== null) {
@@ -658,8 +718,8 @@ export function combatantOptions(
   // --- a monster's saving throw effects and legendary actions ----------------------------------
   const save_actions: OptionEntry[] = [];
   const legendary: OptionEntry[] = [];
-  if (c.monster !== null) {
-    const def = monsterDef(ctx, c);
+  const def = statBlockOf(ctx, c);
+  if (def) {
     const daily = (name: string) => {
       const max = [...def.actions, ...def.bonus_actions, ...def.reactions].find(
         (a) => a.name === name,
@@ -894,6 +954,7 @@ export function combatantOptions(
     },
     attacks,
     spells,
+    items,
     features,
     save_actions,
     legendary,

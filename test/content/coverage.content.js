@@ -36,6 +36,15 @@ test('every class and subclass feature of the SRD is on the list', () => {
   assert.deepEqual(found.features.map(({ id }) => id).sort(), srd.sort());
 });
 
+test('all 275 magic items of the SRD are on the list, and only wands, staffs, rods and scrolls are missing', () => {
+  assert.equal(found.items.length, 275);
+  const missing = found.items.filter(({ mark }) => mark === 'missing');
+  assert.deepEqual([...new Set(missing.map(({ category }) => category))].sort(), ['rod', 'scroll', 'staff', 'wand']);
+  assert.equal(missing.length, 35);
+  // Whatever is of no use in a fight says why.
+  assert.deepEqual(found.items.filter(({ mark, note }) => mark === 'no combat use' && !note), []);
+});
+
 test('every ability of the 330 monsters in the SRD is on the list', () => {
   // Taken from the PDF's own text: in each section, the names are the ones the PDF sets off with a full stop.
   const pdf = readFileSync(here('srd-monsters.txt'), 'utf8').split(/^== /m).slice(1);
@@ -76,7 +85,7 @@ test('nothing is on the list twice', () => {
   // JSON would quietly keep the last of two entries with one id, so this reads the lines.
   const ids = [...text.matchAll(/^ {4}"([^"]+)": \{/gm)].map(([, id]) => id);
   assert.equal(new Set(ids).size, ids.length);
-  assert.equal(ids.length, found.spells.length + found.features.length + found.options.length);
+  assert.equal(ids.length, found.spells.length + found.features.length + found.options.length + found.items.length);
   const abilities = [...monstersText.matchAll(/^ {2}"([^"]+)": \{/gm)].map(([, id]) => id);
   assert.equal(new Set(abilities).size, abilities.length);
   assert.equal(abilities.length, found.monsters.length);
@@ -105,8 +114,8 @@ test('a mark without its test, or a missing entry, is a problem', () => {
 
 test('the text says each thing once, with its mark', () => {
   const lines = describeCoverage(found).split('\n');
-  assert.match(lines[0], /^\d+ of 339 spells, \d+ of 232 class features and \d+ of 1329 abilities of monsters work\.$/);
-  assert.equal(lines.filter((line) => line.startsWith('  ')).length, 339 + 232 + 38 + 1329);
+  assert.match(lines[0], /^\d+ of 339 spells, \d+ of 232 class features, \d+ of 275 magic items and \d+ of 1329 abilities of monsters work\.$/);
+  assert.equal(lines.filter((line) => line.startsWith('  ')).length, 339 + 232 + 38 + 275 + 1329);
   assert.ok(lines.includes('  Fireball: works.'));
   assert.ok(lines.includes('  Bite (action): works.'));
   assert.ok(lines.includes("  Thieves' Cant (level 1): no combat use."));

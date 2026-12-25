@@ -12,7 +12,7 @@
 // the dice of the fight, and the same situation always gives the same answer.
 
 import { createRng, nextUint32 } from '../core/rng.js';
-import { countsAgainst, TURNS, wanted } from './score.js';
+import { countsAgainst, STRANGERS, TURNS, wanted } from './score.js';
 
 /** How often each turn is played forward: every face of a d20 comes up twice for its first roll. */
 export const TRIES = 40;
@@ -38,7 +38,7 @@ function habitsOf(scene, x) {
   for (const s of x.strikes) {
     const worth = (8 + s.bonus) * s.damage;
     if (!s.melee) shot = Math.max(shot, worth);
-    if (worth > best.worth) best = { attacks: x.attacksPerAction, bonus: s.bonus, damage: s.damage, reach: s.melee ? Math.max(5, s.reach) : 5, range: s.melee ? 0 : s.range, afar: 1, worth };
+    if (worth > best.worth) best = { attacks: x.attacksPerAction, bonus: s.bonus, damage: s.damage, reach: s.melee ? Math.max(5, s.reach) : 5, range: s.melee ? 0 : s.range, afar: 1, worth, melee: s.melee };
   }
   if (!best.range && shot) Object.assign(best, { range: 60, afar: shot / best.worth });
   if (x === scene.me) {
@@ -229,7 +229,7 @@ function lay(board, me, p, does, only) {
   for (const m of does.modifiers ?? []) {
     if (m.on === 'saved') continue;
     // Someone charmed leaves the fight alone until it is hurt.
-    if (m.charmed) p.holds.push({ condition: 'tamed', dc: does.dc, by, repeats: false, fragile: true, onDamage: false, turns: 9, first: false, worsens: null });
+    if (m.charmed && m.charmed !== 'charmer') p.holds.push({ condition: 'tamed', dc: does.dc, by, repeats: false, fragile: true, onDamage: false, turns: 9, first: false, worsens: null });
     p.mods.push({
       copies: m.duplicates ?? 0,
       adds: m.weapon_dice ? averageOf(m.weapon_dice.dice) * (m.weapon_dice.sign === 'subtract' ? -1 : 1) : m.weaker ? -averageOf(m.weaker) : 0,
@@ -240,6 +240,17 @@ function lay(board, me, p, does, only) {
       turns: m.until ? 2 : 9,
     });
   }
+}
+
+/** Someone who was called stands beside whoever called, and fights as well as one of its looks. */
+function join(board, p, looks) {
+  const { hp, ac, power, hit, save } = STRANGERS[looks];
+  const attacks = power >= 7 ? 2 : 1;
+  board.turns = [...board.turns, board.pieces.length];
+  board.pieces.push({
+    ...p, id: `called-${board.pieces.length}`, left: hp, max: hp, ac, save, speed: 30, power, attacks, bonus: hit, damage: power / 0.6 / attacks,
+    reach: 5, range: 0, afar: 0, dodging: false, concentrates: false, holds: [], mods: [], told: 0, lost: 0, marked: 0, cares: 0.4,
+  });
 }
 
 /** One use of the turn that is being compared, as decide() would do it. */
@@ -253,6 +264,14 @@ function carryOut(board, dice, me, { use, target, targets, caught }) {
   if (does.concentration) {
     if (me.concentrates) letGo(board, me.id);
     me.concentrates = true;
+  }
+  if (does.keeps && !me.keeps) {
+    // What it does again on later turns: instead of its attacks, or as well (Call Lightning, Heat Metal).
+    const usual = does.roll === 'none' ? 1 : does.half ? 0.75 : 0.5;
+    const again = (usual * (does.damage.dice + does.damage.flat)) / 0.65;
+    const own = me.attacks * me.damage;
+    me.keeps = true;
+    if (does.keeps === 'free' || again > own) Object.assign(me, { attacks: 1, damage: again + (does.keeps === 'free' ? own : 0) });
   }
   const by = does.concentration ? me.id : null;
   const ids = caught ?? (targets?.length ? targets : [target.x.id]);
@@ -275,6 +294,12 @@ function carryOut(board, dice, me, { use, target, targets, caught }) {
         p.bonus += does.weaponBonus;
         p.damage += does.weaponBonus;
       }
+      if (does.boost && (p.melee || !does.boost.melee)) {
+        p.bonus += does.boost.hit;
+        p.damage += does.boost.damage;
+      }
+      if (does.cures) p.holds = p.holds.filter(({ condition }) => !does.cures.includes(condition));
+      if (Array.isArray(does.summons)) for (const looks of does.summons) join(board, p, looks);
       lay(board, me, p, does);
       continue;
     }
@@ -438,6 +463,6 @@ function average(tries, start, begin) {
 /** What helps the rest of the turn comes first, such as Hunter's Mark, and then the action. */
 export function inOrder({ main, bonus, free }) {
   const does = bonus?.use.entry.does;
-  const early = does && (does.mark || (does.modifiers && does.roll === 'none'));
+  const early = does && (does.mark || does.boost || does.cures || (does.modifiers && does.roll === 'none'));
   return [free, ...(early ? [bonus, main] : [main, bonus])].filter(Boolean);
 }

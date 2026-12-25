@@ -324,6 +324,9 @@
                           "type": "string"
                         }
                       },
+                      "foretold_on": {
+                        "type": "string"
+                      },
                       "cast_this_turn": {
                         "default": {},
                         "type": "object",
@@ -2839,6 +2842,7 @@
                           "dazed",
                           "modifier",
                           "commanded",
+                          "bolting",
                           "confused",
                           "curse_resisted",
                           "fated",
@@ -5475,6 +5479,16 @@
                               "type": "integer",
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991
+                            },
+                            "dc": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "d20": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
                             }
                           },
                           "required": [
@@ -5941,6 +5955,14 @@
                   },
                   "prayed_for": {
                     "type": "boolean"
+                  },
+                  "foretold": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 20
+                    }
                   },
                   "choices": {
                     "default": {},
@@ -11828,6 +11850,36 @@
           "properties": {
             "type": {
               "type": "string",
+              "const": "foretell"
+            }
+          },
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "use_foretold"
+            },
+            "d20": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            }
+          },
+          "required": [
+            "type",
+            "d20"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
               "const": "take_shape"
             },
             "form": {
@@ -12703,6 +12755,13 @@
           "enum": [
             "end_of_turn",
             "at_once"
+          ]
+        },
+        "raised": {
+          "type": "string",
+          "enum": [
+            "all",
+            "first"
           ]
         }
       }

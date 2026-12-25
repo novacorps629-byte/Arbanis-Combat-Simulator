@@ -256,14 +256,23 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
     ...(hit ? { smites: true, only: [hit.target] } : {}),
     // Command, Magic Weapon, and the conditions that Lesser Restoration ends.
     ...(m.commands ? { commands: m.commands } : {}),
+    ...(m.bolts ? { bolts: true } : {}),
     ...(m.weapon_bonus ? { weaponBonus: m.weapon_bonus.filter((step) => step.level <= level).at(-1)?.bonus ?? 0 } : {}),
     ...(m.removes ? { removes: m.removes } : {}),
     // Those who never sleep, or are immune to Exhaustion, always save against it.
     ...(m.save?.sleepless_succeed ? { sleepless: true } : {}),
     ...(only ? { creatureTypes: [only.toLowerCase()] } : m.only_types?.length ? { creatureTypes: m.only_types.map((type) => type.toLowerCase()) } : {}),
     ...holy,
+    ...pointsFor(state, me, spell, free, level),
     ...(from ? itemPart(state, me, m, above) : {}),
   };
+}
+
+/** A spell that is cast with points instead of a slot (Weird Words): how much of them it takes. */
+function pointsFor(state, me, spell, free, level) {
+  const use = free && sheetOf(state, me.character).limited_uses.find(({ key }) => key === free);
+  if (!use?.casts?.costs) return {};
+  return { points: true, limited: true, share: engine.usesFor(use.casts, spell, level) / Math.max(1, poolOf(state, me, free).left) };
 }
 
 /** What only the powers of magic items do. */
@@ -479,12 +488,12 @@ export function abilitiesOf(state, who, listed, idOf) {
       const m = action.spell && around(state).catalog.spells[action.spell].mechanics;
       if (m && (m.force || (kind === 'spell' && describesItself(m)))) return [];
       const spell = kind === 'spell' && around(state).catalog.spells[action.spell];
-      if (action.free && cost === 'action' && !isWorthAUse(spell, mostOf(entries, action.free))) return [];
+      if (action.free && cost === 'action' && !levels.length && !isWorthAUse(spell, mostOf(entries, action.free))) return [];
       // "On a turn, you can expend only one spell slot to cast a spell" (page 105).
       if (kind === 'spell' && action.slot_level && !action.free && memberOf(state, who).cast_this_turn?.slot) return [];
       // A spell with each slot that makes it stronger, the lowest first.
       const { upcast } = (kind === 'spell' && around(state).catalog.spells[action.spell].mechanics) || {};
-      const higher = !uses && (upcast?.damage.length || upcast?.heal || upcast?.targets || upcast?.projectiles) ? levels.slice(1) : [];
+      const higher = (!uses || levels.length) && (upcast?.damage.length || upcast?.heal || upcast?.targets || upcast?.projectiles) ? levels.slice(1) : [];
       const more = [...higher.map((level) => ({ slot_level: level })), ...charges.slice(1).map((n) => ({ charges: n }))];
       return [action, ...more.map((change) => ({ ...action, ...change }))].flatMap((way, i) => {
         const does = effectOf(state, way);

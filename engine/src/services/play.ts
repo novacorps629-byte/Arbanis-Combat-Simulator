@@ -972,6 +972,13 @@ export function applyAction(
     s.concentration = null;
   };
   const current = p.hp.current;
+  /** Prescience: "you roll two d20s and record the numbers rolled", and lose the old ones (P37). */
+  const foretell = () => {
+    delete s.foretold;
+    if (!sheet.rules.includes("prescience")) return;
+    s.foretold = [rng.int(1, 20), rng.int(1, 20)];
+    rng.note?.({ kind: "foretold", by: undefined, dice: [...s.foretold], why: "Prescience" });
+  };
 
   switch (action.type) {
     case "damage": {
@@ -1216,6 +1223,7 @@ export function applyAction(
       delete s.uses_owed;
       if (owed.length) s.uses_owed = Object.fromEntries(owed.map(([key, n]) => [key, n - 1]));
       delete s.prayed_for;
+      foretell();
       if (s.exhaustion > 0) {
         s.exhaustion -= 1;
         notes.push(message("rest.exhaustion", { level: s.exhaustion }));
@@ -1268,6 +1276,15 @@ export function applyAction(
     case "prayed_for":
       s.prayed_for = true;
       break;
+    case "foretell":
+      foretell();
+      break;
+    case "use_foretold": {
+      const at = s.foretold?.indexOf(action.d20) ?? -1;
+      if (at < 0) fail(message("refusal.not_foretold", { d20: action.d20 }));
+      s.foretold = s.foretold?.filter((_, i) => i !== at);
+      break;
+    }
     case "use_feature": {
       const feature =
         sheet.actions.find((a) => a.key === action.key) ??

@@ -223,6 +223,14 @@
     "prayed_for": {
       "type": "boolean"
     },
+    "foretold": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 20
+      }
+    },
     "choices": {
       "default": {},
       "type": "object",

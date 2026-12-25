@@ -86,6 +86,8 @@ export const CharacterStateSchema = z.object({
   uses_owed: z.record(z.string(), z.int().min(1)).optional(),
   /** A Prayer of Healing has helped it since its last Long Rest, and can't again (P22). */
   prayed_for: z.boolean().optional(),
+  /** The foretelling rolls it has left from its last Long Rest (P37). */
+  foretold: z.array(z.int().min(1).max(20)).optional(),
   /**
    * Today's picks for choices you can change after a rest (Cleric prepared spells, Weapon
    * Mastery…), by choice key. They replace the build's starting picks while playing.
@@ -232,6 +234,9 @@ export const PlayActionSchema = z
     z.object({ type: z.literal("remove_lasting"), spell: id }),
     /** Prayer of Healing: Hit Points and a Short Rest's benefits, once until a Long Rest (P22). */
     z.object({ type: z.literal("prayed_for") }),
+    /** Foretelling rolls are rolled anew, or one of them is used up (P37). */
+    z.object({ type: z.literal("foretell") }),
+    z.object({ type: z.literal("use_foretold"), d20: n.min(1).max(20) }),
     /** It takes a Beast's form, with its Temporary Hit Points, or its own again (our additions). */
     z.object({
       type: z.literal("take_shape"),

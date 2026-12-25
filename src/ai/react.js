@@ -3,6 +3,7 @@
 import { distance } from '../core/grid.js';
 import { goalOf, likedRange, placesOf, placeWorth, usesOf, wayHarm } from './options.js';
 import { playFrom } from './ahead.js';
+import { foresees } from './foresight.js';
 import { arcaneAnswer } from './arcane.js';
 import { holyAnswer } from './holy.js';
 import { martialAnswer } from './martial.js';
@@ -124,7 +125,8 @@ function holdStill(scene, target, byFate) {
   return gain - 1.5 * price(scene, { limited: true }) + (byFate ? 0.5 : 0);
 }
 
-function afterRoll(scene, { kind, by, target, total, amount, die, moment, feature, level }, ways, no, ahead) {
+function afterRoll(scene, asked, ways, no, ahead) {
+  const { kind, by, target, total, amount, die, moment, feature, level } = asked;
   const { me, foes, friends, profile } = scene;
   const [yes] = ways;
   const find = (id) => [...foes, ...friends].find((x) => x.id === id);
@@ -183,6 +185,7 @@ function afterRoll(scene, { kind, by, target, total, amount, die, moment, featur
     return (profile.priorities.survive / 3) * saved > price(scene, { level: 1 }) ? yes : null;
   }
   if (kind === 'counterspell') return worthCountering(scene, find(by), level) ? yes : null;
+  if (kind === 'before_roll' && asked.d20 !== undefined) return foresees(scene, asked) ? yes : null;
   if (kind === 'before_roll') return profile.spending >= 0.5 ? yes : null;
   if (kind === 'parry' && feature === 'Shield') return worthShielding(scene, find(by)) ? yes : null;
   if ((kind === 'parry' || kind === 'uncanny_dodge') && worseToCome(scene, find(by ?? scene.view.turn))) return null;

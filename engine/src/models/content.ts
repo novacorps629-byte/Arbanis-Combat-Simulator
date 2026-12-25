@@ -435,6 +435,9 @@ export const FEATURE_RULES = [
   "peerless_aim",
   "blink_steps",
   "improve_fate",
+  // P37: two foretelling rolls each Long Rest, and the Proficiency Bonus on Passive Perception.
+  "prescience",
+  "uncanny_observation",
   "overcome_defenses",
   "overwhelming_strike",
   "merge_with_shadows",
@@ -947,6 +950,29 @@ export const ResourceSchema = z.strictObject({
       chosen: z.strictObject({ choice: z.string(), second: z.boolean().optional() }).optional(),
       /** Its use isn't spent, and the casting time must be an action (Spell Mastery; P24). */
       at_will: z.boolean().optional(),
+      /**
+       * P37: what these spells take instead of one use, from which class level. `later` marks those
+       * that came with a later feature than the first (the `raised` setting asks).
+       */
+      costs: z
+        .array(
+          z.strictObject({
+            spells: z.array(z.string()).min(1),
+            uses: z.int().min(1),
+            level: z.int().min(1).max(20),
+            later: z.boolean().optional(),
+          }),
+        )
+        .optional(),
+      /**
+       * P37: from each class `level`, more uses raise a spell that has an enhanced effect at a
+       * higher level, by one level each, up to `most` uses for one spell. The last one counts.
+       */
+      raises: z
+        .array(z.strictObject({ level: z.int().min(1).max(20), most: z.int().min(1) }))
+        .optional(),
+      /** P37: its targets must be able to hear the caster. */
+      heard: z.boolean().optional(),
     })
     .optional(),
   /** For `long` resources that regain only this many uses on a Long Rest (our addition). */
@@ -2106,6 +2132,11 @@ export const SpellMechanicsSchema = z
     tends_plants: z.boolean().optional(),
     /** One-word commands to pick from with `word`; the caller carries them out (Command). */
     commands: z.array(z.string()).optional(),
+    /**
+     * P37: on a failed save the target uses its Reaction, if it has one, to run from the caster
+     * (Dissonant Whispers); the caller moves it.
+     */
+    bolts: z.boolean().optional(),
     /** Listed so that nobody looks for more: it does nothing in a fight (Light; our addition). */
     no_combat_effect: z.boolean().optional(),
     /** The caster picks one of `conditions` when casting (Blindness/Deafness). */

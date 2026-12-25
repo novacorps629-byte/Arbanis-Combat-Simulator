@@ -414,12 +414,13 @@ function itemWorth(scene, does, target) {
 }
 
 /** What a use of something with a limit costs. A profile that spends freely hardly minds. */
-export function price(scene, { level = 0, above = 0, limited = false, concentration = false, share, backfires = 0 }) {
+export function price(scene, { level = 0, above = 0, limited = false, concentration = false, share, backfires = 0, points = false }) {
   const { spending } = scene.profile;
   const each = 5 * (1.1 - spending);
   // A higher slot than a spell needs could have been a better spell. One Focus Point of many is
   // cheap: `share` is the part of what is left.
-  return (level + above) * each + (limited || share !== undefined ? 0.6 * each * Math.min(1, 2.5 * (share ?? 1)) : 0) + (concentration && scene.me.concentrating ? heldWorth(scene) : 0) + (backfires ? harm(scene, backfires) : 0);
+  // A spell cast with Focus Points takes no slot, whatever its level.
+  return (points ? 0 : level + above) * each + (limited || share !== undefined ? 0.6 * each * Math.min(1, 2.5 * (share ?? 1)) : 0) + (concentration && scene.me.concentrating ? heldWorth(scene) : 0) + (backfires ? harm(scene, backfires) : 0);
 }
 
 /** What anyone knows of a Construct: it doesn't sleep, breathe, feel or fear. */
@@ -621,6 +622,11 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
   expected *= attacks * (does.times ?? 1) * dulls;
   // A wound, a stomach or a fire goes on hurting (P31).
   if (does.later) expected += does.later * chance * dulls;
+  // Dissonant Whispers: whoever fails runs, past the strikes of everyone beside it.
+  if (does.bolts && target.space) {
+    const strikers = scene.friends.filter((x) => !x.down && x.space && distance(scene.grid, x.space, target.space) <= 5);
+    expected += chance * strikers.reduce((all, x) => all + 0.6 * Math.max(0, ...x.strikes.filter(({ melee }) => melee).map(({ damage }) => damage)), 0);
+  }
   // Phantasmal Killer hurts again with every failed save.
   if (does.modifiers?.some(({ repeat_hurts: again }) => again)) expected += full(does.damage) * dulls * (chance ** 2 + chance ** 3);
   // Call Lightning, Heat Metal, Conjure Animals: again on later turns, instead of an attack or with it.
@@ -651,7 +657,9 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
   if (least.length) sum += control * (1 - chance) * modifierWorth(target, least, worth(target));
   // Charm Person and Suggestion take someone out of the fight, as long as nobody hurts it.
   const charm = hinders.find(({ charmed }) => charmed && charmed !== 'charmer');
-  if (charm && !target.tamed) sum += control * chance * CHARMED[charm.charmed] * worth(target) * (target.damage > 0 ? 0.8 : 1);
+  // One charm for another is only a gain when it is on someone much worse.
+  const swaps = does.concentration && (me.keeps ?? []).some(({ on, modifier }) => modifier?.charmed && scene.standing.some((x) => x.id === on && x.tamed && worth(x) >= chance * worth(target)));
+  if (charm && !target.tamed && !swaps) sum += control * chance * CHARMED[charm.charmed] * worth(target) * (target.damage > 0 ? 0.8 : 1);
   // Dominate Person: out of the fight, and in it on the other side.
   if (does.dominates) sum += control * chance * 1.5 * worth(target);
   // Gust of Wind: whoever has to walk back loses some of its attacks.
@@ -667,8 +675,10 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
     const hits = 0.65 * TURNS * Math.max(1, me.attacksPerAction);
     sum += (priorities.kill / 3) * shareLost(does.mark * hits, left, max) * worth(target);
   }
+  // Any damage ends the charm that keeps it out of the fight, while there are others to go for.
+  const freed = target.tamed && expected > 0 && scene.profile.cunning >= 0.25 && scene.standing.some((x) => !x.tamed) ? chance * CHARMED.friend * worth(target) * (1 - shareLost(expected, left, max)) : 0;
   // `gains` is what a hit does for itself, such as staying hidden.
-  return sum * wanted(scene, target) + chance * (does.gains ?? 0);
+  return sum * wanted(scene, target) - freed + chance * (does.gains ?? 0);
 }
 
 // --- places ---------------------------------------------------------------------------------------

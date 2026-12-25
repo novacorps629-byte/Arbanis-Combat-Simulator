@@ -133,6 +133,8 @@ export const EncounterCombatantSchema = z.object({
    * Spells it cast on the current turn (anyone's), reset at every turn's start: with a spell slot
    * ("On a turn, you can expend only one spell slot to cast a spell"), of level 1+, Quickened.
    */
+  /** The turn it last used one of its foretelling rolls on, as "round:turn" (P37). */
+  foretold_on: z.string().optional(),
   cast_this_turn: z
     .object({
       slot: z.boolean().default(false),
@@ -588,6 +590,8 @@ export const SpellMarkSchema = z.object({
     "modifier",
     // Our addition: on its next turn `on` follows `word` (Command); the caller carries it out.
     "commanded",
+    // P37: `on` has used its Reaction to run from `by` (Dissonant Whispers); the caller moves it.
+    "bolting",
     // P24: what Confusion makes of the turn that `on` is taking, as `word`; the caller carries it out.
     "confused",
     // Our additions, for the witch: `on` resisted the curse `label`, for as long as the encounter
@@ -881,6 +885,10 @@ export const PendingSchema = z.object({
       /** Counterspell: the spell being cast and its level, when `settings.counterspell` tells. */
       spell: z.string().optional(),
       level: z.int().optional(),
+      /** P37: a save before it is rolled: its DC. */
+      dc: z.int().optional(),
+      /** P37: the number the d20 would be. */
+      d20: z.int().optional(),
     })
     .optional(),
 });
@@ -1064,6 +1072,11 @@ export const EncounterSettingsSchema = z
      * the end of their turns, as when left out (our addition).
      */
     wind: z.enum(["end_of_turn", "at_once"]).optional(),
+    /**
+     * P37: which spells more uses can raise, and must be heard: `all` a use casts, as when left
+     * out, or only the `first` feature's.
+     */
+    raised: z.enum(["all", "first"]).optional(),
   })
   .meta({ id: "EncounterSettings" });
 export type EncounterSettings = z.infer<typeof EncounterSettingsSchema>;

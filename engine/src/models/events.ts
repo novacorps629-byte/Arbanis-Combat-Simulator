@@ -7,7 +7,7 @@
 import { z } from "zod";
 import { MessageSchema } from "./messages";
 
-const square = z.object({ x: z.int(), y: z.int(), altitude: z.int().min(0).optional() });
+const square = z.object({ x: z.int(), y: z.int(), altitude: z.int().optional() });
 
 export const EncounterEventSchema = z
   .discriminatedUnion("type", [

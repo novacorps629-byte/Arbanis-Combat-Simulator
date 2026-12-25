@@ -7,7 +7,7 @@ import { parseDice } from '../core/dice.js';
 import { around, blockOf, context, memberOf, monsterOf, viewOf } from './fight.js';
 import { holdsWeapon, readyHands } from './hands.js';
 import { holyEffect, holyPart, isWorthAUse } from './holy.js';
-import { itemPowers, listedPowers } from './item-options.js';
+import { inventoryOf, itemPowers, listedPowers } from './item-options.js';
 import { attackChoices, brewsToThrow, recoverable } from './more-options.js';
 import { formOf } from './shapes.js';
 import { wieldEffect, wieldsOf } from './arcane-options.js';
@@ -488,6 +488,34 @@ export function abilitiesOf(state, who, listed, idOf) {
   );
 }
 
+/** What its traits make of places, for whoever has any: the damage it takes, and the damage it does. */
+function traitPart(state, c) {
+  const def = c.monster === null ? null : monsterOf(state, c);
+  const has = (field) => engine.traitWith(def, field)?.[field];
+  const minds = {
+    light: has('light_weakness'),
+    runningWater: has('running_water'),
+    water: has('harmed_by_water') && average(has('harmed_by_water').dice).dice,
+    inside: has('incorporeal') && average(has('incorporeal').dice).dice,
+    burns: has('entering') && average(has('entering').dice).dice,
+  };
+  const known = Object.fromEntries(Object.entries(minds).filter(([, value]) => value));
+  return Object.keys(known).length ? { minds: known } : {};
+}
+
+/**
+ * From how far away it can heal a friend on its next turn: the longest range of the healing spells
+ * it still has a slot or a use for, 5 feet with a healing potion, and 0 without either.
+ */
+export function healReachOf(state, who, spells) {
+  const { magic_items: items, spells: known } = around(state).catalog;
+  const potion = inventoryOf(state, who).some(({ item }) => items[item]?.category === 'potion' && items[item].heal);
+  const ranges = spells
+    .filter(({ action, slot_levels: levels, uses, targets }) => known[action.spell]?.mechanics?.heal && targets?.kind !== 'self' && (uses ? uses.left > 0 : !action.slot_level || levels?.length > 0))
+    .map(({ action }) => { const does = effectOf(state, action); return does?.heal ? does.range || does.reach || 5 : 0; });
+  return Math.max(potion ? 5 : 0, ...ranges);
+}
+
 /** The highest level of the spells that one use casts without a slot. */
 const mostOf = (entries, use) => ({ most: Math.max(...entries.filter(({ action }) => action.free === use).map(({ action }) => action.slot_level)) });
 
@@ -535,6 +563,7 @@ export function ownPart(state, id) {
     packTactics: traits.some((trait) => trait.pack_tactics),
     // The Berserker's Bloodied Frenzy and the like.
     attackAdvantage: traits.find((trait) => trait.attack_advantage)?.attack_advantage ?? null,
+    ...traitPart(state, c),
     immunities: [...view.defenses.immunities],
     // The witch whose curses it hunts, as Crann does with Ill-Wishing.
     huntsFor: view.attacks.some((line) => line.hunts_cursed) ? c.summon?.by ?? null : null,

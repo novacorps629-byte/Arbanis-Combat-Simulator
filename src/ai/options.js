@@ -8,7 +8,7 @@ import { coverFrom, lineClear, look } from '../core/sight.js';
 import { sparing, transmuted, twins } from './arcane.js';
 import { auraWorth } from './holy.js';
 import { formsOf } from './martial.js';
-import { bestWeapon, caution, dangerAt, feetLeft, feetTo, getsThrough, harm, looksImmune, modeOf, price, ruleWorth, seenAhead, suffers, typeFor, wanted, worth, worthOn } from './score.js';
+import { bestWeapon, caution, dangerAt, feetLeft, feetTo, getsThrough, groundHarm, harm, looksImmune, modeOf, price, ruleWorth, seenAhead, suffers, typeFor, wanted, worth, worthOn } from './score.js';
 
 /** How many places are looked at closely. */
 const CLOSER = 8;
@@ -149,9 +149,17 @@ export function placesOf(scene, moves) {
 /** The harm of getting somewhere: Opportunity Attacks, and areas on the way. */
 export function wayHarm(scene, move, disengaged = false) {
   if (!move) return 0;
-  let damage = 5 * (move.crosses?.length ?? 0);
+  const burnt = (move.crosses ?? []).filter((id) => id.startsWith('burns:'));
+  let damage = 5 * ((move.crosses?.length ?? 0) - burnt.length);
   if (!disengaged) for (const id of move.provokes ?? []) damage += scene.foes.find((x) => x.id === id)?.power ?? 5;
-  return damage ? harm(scene, damage) : 0;
+  // A friend it would burn on the way counts like one caught in an area of effect.
+  const friends = burnt.reduce((sum, id) => {
+    const x = scene.friends.find((y) => `burns:${y.id}` === id);
+    if (!x) return sum;
+    const does = { roll: 'none', damage: { dice: scene.me.minds?.burns ?? 5, flat: 0, types: ['fire'] } };
+    return sum + (1.5 + 2 * scene.profile.teamwork) * worthOn(scene, does, { ...x, friend: false, damage: x.max - x.left, save: 1 });
+  }, 0);
+  return (damage ? harm(scene, damage) : 0) + friends;
 }
 
 /** The range it likes to fight at: its profile's, or the one its best attack has. */
@@ -164,10 +172,16 @@ export function likedRange(scene) {
 }
 
 /** What standing somewhere is worth, before anything is done there. Zero is a safe, good place. */
-export function placeWorth(scene, space, goal, range = likedRange(scene)) {
+export function placeWorth(scene, space, goal, range = likedRange(scene), aid = null) {
   const { profile, me, standing, friends, grid, view } = scene;
   const { aggression, teamwork, cunning, priorities } = profile;
-  let sum = -harm(scene, dangerAt(scene, me, space)) * (cover(scene, space) ? 0.85 : 1);
+  let sum = -harm(scene, dangerAt(scene, me, space)) * (cover(scene, space) ? 0.85 : 1) - groundHarm(scene, space);
+  // Fire Form: coming into an enemy's space burns it.
+  if (me.minds?.burns) {
+    const on = (at, x) => distance(grid, at, x.space) === 0;
+    const burnt = standing.filter((x) => on(space, x) && !on(me.space, x));
+    for (const x of burnt) sum += worthOn(scene, { roll: 'none', damage: { dice: me.minds.burns, flat: 0, types: ['fire'] } }, x);
+  }
   if (!standing.length) return sum;
   const unit = worth({ power: Math.max(me.power, 4) }) / TURNS_TO_MATTER;
   const nearest = Math.min(...standing.map((x) => distance(grid, space, x.space)));
@@ -176,6 +190,10 @@ export function placeWorth(scene, space, goal, range = likedRange(scene)) {
   if (goal) {
     const left = feetLeft(scene, goal, space.position) + 5;
     if (left > range[1]) sum -= ((left - range[1]) / 5) * unit * (0.4 + aggression);
+  }
+  if (aid) {
+    const left = feetLeft(scene, aid.x, space.position) + 5;
+    if (left > aid.reach) sum -= ((left - aid.reach) / 5) * unit * (priorities.heal / 3) * (0.5 + teamwork) * 2.5;
   }
   for (const zone of view.zones) {
     if (zone.harms && !zone.spares.includes(me.id) && zone.squares.includes(key(space.position.x, space.position.y))) sum -= harm(scene, 7);
@@ -198,9 +216,13 @@ const TURNS_TO_MATTER = 25;
 
 const cover = ({ grid, profile }, { position: { x, y } }) => profile.cunning >= 0.3 && grid.cover.has(key(x, y));
 
+/** Whether the ground is between two spaces, because someone has burrowed. */
+const isBelow = (one, two, feet) => (one.altitude < 0 || two.altitude < 0) && !(one.altitude < 0 && two.altitude < 0 && feet <= 5);
+
 /** Whether a use can reach a target from a space, and with Advantage or not. */
 function aimFrom(scene, use, target, space, threatened) {
   const feet = distance(scene.grid, space, target.x.space);
+  if (target.x !== scene.me && isBelow(space, target.x.space, feet)) return null;
   if (feet > use.reach && !(target.x === scene.me)) return null;
   if (target.does.roll !== 'attack') return 0;
   const ally = scene.friends.some((y) => y !== scene.me && !y.down && y.space && distance(scene.grid, y.space, target.x.space) <= 5);
@@ -332,6 +354,7 @@ const covers = ({ shape, size }, point, { x, y }) => {
 export function bestArea(scene, uses, space) {
   const { grid, me, standing, friends } = scene;
   const best = { main: null, bonus: null, free: null };
+  if (space.altitude < 0) return best;
   const from = { x: space.position.x + space.size / 2, y: space.position.y + space.size / 2 };
   for (const use of uses) {
     const { does } = use.entry;
@@ -341,7 +364,7 @@ export function bestArea(scene, uses, space) {
     const blow = does.damage.dice + does.damage.flat;
     /** What an area is worth that has these squares in it. */
     const valueOf = (has) => {
-      const isIn = (at) => spaceSquares(at).some(has);
+      const isIn = (at) => !(at.altitude < 0) && spaceSquares(at).some(has);
       const caught = use.targets.filter(({ x }) => isIn(x.space));
       if (!caught.length) return null;
       const hurt = own.filter((one) => isIn(one.space) || (one.x === me && does.onSelf));
@@ -393,6 +416,34 @@ export function goalOf(scene, uses) {
     if (!best || value > best.value) best = { x, value };
   }
   return best?.x ?? null;
+}
+
+/**
+ * An ally it urgently wants to heal, and how near it has to be for that, so that it doesn't back away
+ * from someone out of reach. With no healing left this turn, it thinks of the next one.
+ */
+export function aidOf(scene, uses) {
+  let best = null;
+  const offer = (x, reach, score) => {
+    const value = score / (1 + feetLeft(scene, x, scene.me.space.position) / Math.max(20, scene.me.speed));
+    if (!best || value > best.value) best = { x, reach, value };
+  };
+  for (const use of uses) {
+    if (!use.entry.does.heal) continue;
+    for (const target of use.targets) {
+      if (!target.x.friend || target.x === scene.me || !target.x.space) continue;
+      if (target.by[1] >= 100 || target.x.down) offer(target.x, use.reach, target.by[1]);
+    }
+  }
+  if (!best && scene.me.healReach) {
+    const stub = { id: 'heal', kind: 'feature', does: { heal: 1 } };
+    for (const x of scene.friends) {
+      if (x === scene.me || !x.space || x.left >= x.max) continue;
+      const rule = ruleWorth(scene, stub, x);
+      if (rule >= 100 || x.down) offer(x, scene.me.healReach, Math.max(rule, 100));
+    }
+  }
+  return best;
 }
 
 const takesSlot = (choice) => choice?.use.entry.kind === 'spell' && choice.use.entry.does.level > 0;

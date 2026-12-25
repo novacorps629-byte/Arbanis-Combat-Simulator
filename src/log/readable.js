@@ -52,7 +52,7 @@ function teller(events) {
     initiative: (e) => `${name(e.who)} ${test(e, ['Initiative'])}`,
     move: (e) => {
       creatures.get(e.who).at = e.to;
-      const up = (feet) => (e.toUp === undefined ? '' : feet ? `, ${feet} feet up,` : ' on the ground');
+      const up = (feet) => (e.toUp === undefined ? '' : feet ? `, ${Math.abs(feet)} feet ${feet < 0 ? 'under the ground' : 'up'},` : ' on the ground');
       const way = `${e.from}${up(e.fromUp)} to ${e.to}${up(e.toUp)}`.replace(/,$/, '');
       if (e.cause === 'Falling') return `${name(e.who)} falls from ${way}`;
       // Being pushed uses none of its movement, so there are no feet to give.

@@ -208,6 +208,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
       add({ type: 'recharge', who: by, ability: why, dice: rolled, total }),
     bonus_die: ({ by, dice: rolled, total, why }) =>
       extra.push({ source: why, value: total, dice: rolled, who: by }),
+    empowered: ({ dice: rolled, rolled: { total } }) => add({ type: 'roll', who: actor, cause: 'Empowered Spell', dice: rolled, total }),
     hit_die: ({ dice: rolled, total, why }) => add({ type: 'roll', who: actor, cause: why, dice: rolled, total }),
     item: ({ dice: rolled, total, why }) => add({ type: 'roll', who: actor, cause: why, dice: rolled, total }),
     cover: (note) => {

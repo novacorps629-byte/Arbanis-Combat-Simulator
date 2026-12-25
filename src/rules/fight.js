@@ -28,6 +28,7 @@ import { addShapes, shapeOf, shapeRefusal } from './shapes.js';
 import { addArcane } from './arcane-options.js';
 import { feetBetween, moveOptions, quickActions, spaceOf, specialMoves, startLift, startMove } from './movement.js';
 import { carriesShield, dropWeapons, holdsWeapon, readyHands, useWeapon } from './hands.js';
+import { changesTo, farther, quickened } from './metamagic.js';
 import { fitsMultiattack, readMultiattack } from './multiattack.js';
 import { bringFamiliars, placeCalled } from './familiars.js';
 import { addHoly, castBefore, cursesOn, floodOf, lightsOf, offerHoly, usualPicks } from './holy.js';
@@ -563,7 +564,7 @@ const isConscious = (state, c) => !isDown(state, c) && !(c.away && c.defeated) &
 const ALLOWED = {
   attack: ['target', 'attack', 'two_handed', 'riders', 'light_extra', 'cleave', 'granted', 'thrown', 'bonus', 'mastery', 'cunning', 'brutal', 'technique', 'force_damage', 'horde', 'radiant'],
   unarmed: ['target', 'option', 'shove', 'granted'],
-  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'ability', 'choice', 'creature_types', 'free', 'vitality', 'form', 'except', 'recovery', 'through', 'two_handed', 'item', 'power', 'charges', 'bonus_action'],
+  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'metamagic_more', 'overchannel', 'unbound', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'ability', 'choice', 'creature_types', 'free', 'vitality', 'form', 'except', 'recovery', 'through', 'two_handed', 'item', 'power', 'charges', 'bonus_action'],
   again: ['spell', 'area'],
   stride: ['tree', 'to'],
   shift: ['form'],
@@ -921,7 +922,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     function addAimed({ action, named, cost, label, targets, slot_levels: levels = [], charges = [] }, kind) {
       const { mechanics } = (kind !== 'ability' && around(state).catalog.spells[action.spell]) || {};
       const harms = kind === 'ability' || mechanics?.attack || mechanics?.save || mechanics?.projectiles || mechanics?.mark;
-      const more = { ...(levels.length > 1 ? { slot_level: levels } : {}), ...(charges.length > 1 ? { charges } : {}) };
+      const more = { ...(levels.length > 1 ? { slot_level: levels } : {}), ...(charges.length > 1 ? { charges } : {}), ...(kind === 'spell' ? changesTo(state, me, action) : {}) };
       const offer = (target, change, choose, way, does) =>
         add({
           kind,
@@ -968,6 +969,15 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
         for (const target of ids) {
           for (const way of castWays(state, mechanics, target)) offer(target, { targets: [target], ...way.change }, { ...more, ...several, ...way.choose }, way.name);
         }
+        const far = kind === 'spell' && farther(state, me, action);
+        if (far) {
+          // Distant Spell (page 67), for whoever the spell doesn't reach as it is.
+          const beyond = state.encounter.combatants.filter((x) => x.position && !isDead(state, x) && !targets.ids.includes(x.id)
+            && (harms || !helps ? x.side !== me.side && canAimAt(x.id) : x.side === me.side) && feetBetween(state, spaceOf(state, who), spaceOf(state, x.id)) <= far);
+          for (const { id: target } of beyond) {
+            for (const way of castWays(state, mechanics, target)) offer(target, { targets: [target], ...way.change, metamagic: { option: 'distant' } }, { ...more, ...way.choose }, ['Distant Spell', way.name].filter(Boolean).join(', '));
+          }
+        }
       } else offer(undefined, {}, more);
     }
 
@@ -996,6 +1006,7 @@ function listedFor(state, who) {
   const { slot: slotted } = memberOf(state, who).cast_this_turn;
   listed.spells = listed.spells.filter(({ action, slot_levels: levels, uses, pact_slot: pact }) =>
     !action.slot_level || uses || ((levels?.length || pact) && !slotted));
+  listed.spells.push(...quickened(state, memberOf(state, who), listed.spells));
   lists.set(state.encounter, { who, characters: state.characters, listed });
   return listed;
 }
@@ -1003,7 +1014,7 @@ function listedFor(state, who) {
 const optionId = ({ kind, named, target, action }) =>
   [kind, action.type === 'wield' && 'wield', named ?? (NAMED_BY_TYPE.includes(action.type) ? action.type : action.attack ?? action.spell ?? action.feature ?? action.ability ?? action.item ?? action.shove ?? action.option ?? action.type),
     ...['thrown', 'two_handed', 'light_extra', 'cleave', 'horde', 'granted', 'bonus', 'recovery'].filter((key) => action[key]),
-    action.wall && (action.wall.center ? `around-${squareName(action.wall.center)}` : ['straight', action.wall.side].filter(Boolean).join('-')), action.word, action.weapon, action.summon?.forms[0], action.condition, action.type === 'cast' && action.choice, action.type === 'cast' && action.ability, action.unaffected && action.area ? undefined : action.damage_type, action.use, action.does, action.cures?.join('+'), action.slip && 'slip', action.free && 'free', action.zone, action.effect, action.via, action.level, action.speed, action.bonus_action && 'bonus', target].filter((part) => part !== undefined && part !== false).join(':');
+    action.wall && (action.wall.center ? `around-${squareName(action.wall.center)}` : ['straight', action.wall.side].filter(Boolean).join('-')), action.word, action.weapon, action.summon?.forms[0], action.condition, action.type === 'cast' && action.choice, action.type === 'cast' && action.ability, action.type === 'cast' && action.metamagic?.option, action.unaffected && action.area ? undefined : action.damage_type, action.use, action.does, action.cures?.join('+'), action.slip && 'slip', action.free && 'free', action.zone, action.effect, action.via, action.level, action.speed, action.bonus_action && 'bonus', target].filter((part) => part !== undefined && part !== false).join(':');
 
 // --- taking an option ---------------------------------------------------------------------------
 

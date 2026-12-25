@@ -363,12 +363,12 @@ function itemWorth(scene, does, target) {
 }
 
 /** What a use of something with a limit costs. A profile that spends freely hardly minds. */
-export function price(scene, { level = 0, above = 0, limited = false, concentration = false, share = 1, backfires = 0 }) {
+export function price(scene, { level = 0, above = 0, limited = false, concentration = false, share, backfires = 0 }) {
   const { spending } = scene.profile;
   const each = 5 * (1.1 - spending);
   // A higher slot than a spell needs could have been a better spell. One Focus Point of many is
   // cheap: `share` is the part of what is left.
-  return (level + above) * each + (limited ? 0.6 * each * Math.min(1, 2.5 * share) : 0) + (concentration && scene.me.concentrating ? heldWorth(scene) : 0) + (backfires ? harm(scene, backfires) : 0);
+  return (level + above) * each + (limited || share !== undefined ? 0.6 * each * Math.min(1, 2.5 * (share ?? 1)) : 0) + (concentration && scene.me.concentrating ? heldWorth(scene) : 0) + (backfires ? harm(scene, backfires) : 0);
 }
 
 /** What anyone knows of a Construct: it doesn't sleep, breathe, feel or fear. */

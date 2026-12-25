@@ -11,6 +11,7 @@ import { itemPowers, listedPowers } from './item-options.js';
 import { attackChoices, brewsToThrow, recoverable } from './more-options.js';
 import { formOf } from './shapes.js';
 import { wieldEffect, wieldsOf } from './arcane-options.js';
+import { highest, tricksFor } from './metamagic.js';
 import { isSentAway } from './senses.js';
 
 /** The average of dice text such as "2d6+3": the dice alone, and what is added to them. */
@@ -148,7 +149,7 @@ function attackEffect(view, { attack, thrown, light_extra: light, cleave, bonus,
  * What a spell does. Cast from an item, `from` has the item's numbers: the attack bonus, the save
  * DC and the level it is cast at.
  */
-function spellEffect(state, me, { spell: id, slot_level: slot, via, free }, from = null) {
+function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metamagic }, from = null) {
   const { catalog } = around(state);
   const spell = catalog.spells[id];
   const m = spell?.mechanics;
@@ -173,6 +174,8 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free }, from
   const damage = damageOf(m.damage.map((part) => ({ ...part, bonus: part.bonus + (part.add_modifier ? casting.modifier ?? 0 : 0) })));
   if (m.cantrip_scaling === 'dice') damage.dice *= cantrip;
   for (const part of m.upcast?.damage ?? []) damage.dice += above * average(part.dice).dice;
+  const tricks = from ? {} : tricksFor(state, me, spell, level, metamagic);
+  if (tricks.overchannel) damage.dice *= highest(m.damage);
   const later = m.later_damage ? average(m.later_damage.dice).dice + above * average(m.later_damage.upcast).dice : 0;
   // Acid Arrow: "On a miss, the arrow splashes the target with acid for half as much of the initial damage only."
   const splash = (damage.dice + damage.flat) / 2;
@@ -207,8 +210,9 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free }, from
     ...(m.modifiers?.length ? { lays: spell.name } : {}),
     ...(m.attack ? { bonus: casting.attack_bonus ?? 0, critical: 20, melee: m.attack === 'melee', ...(potent ? { onMiss: (damage.dice + damage.flat) / 2 } : {}) } : {}),
     ...(m.save ? { ability: m.save.ability, dc: casting.save_dc ?? 10, half: potent || m.save.on_success === 'half' } : {}),
-    range: hit ? 10_000 : feet + farther,
+    range: hit ? 10_000 : (feet + farther) * (metamagic?.option === 'distant' ? 2 : 1),
     damage,
+    ...tricks,
     level,
     ...(above ? { above } : {}),
     concentration: spell.concentration,
@@ -415,6 +419,7 @@ function martialPart(state, c) {
     sapped: marks('sap'),
     isHidden: c.hidden !== null,
     focus: poolOf(state, c, FOCUS),
+    sorcery: poolOf(state, c, 'sorcerer:sorcery-points'),
     rages: poolOf(state, c, 'barbarian:rage'),
     martialDie: average(viewOf(state, c.id).attacks.find(({ name }) => name === 'Unarmed Strike')?.damage_parts[0]?.dice).dice,
     vibrates: vibrating(state, c.id),

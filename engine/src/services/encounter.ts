@@ -5956,7 +5956,7 @@ function run(
     if (!pool || !sheet.rules.includes("overchannel"))
       return fail(message("refusal.no_overchannel", { name: c.name }));
     const m = spell.mechanics;
-    const own = sheet.spells.some((x) => x.id === spell.id && x.source === "wizard");
+    const own = sheet.spells.some((x) => x.id === spell.id && x.source === "Wizard");
     if (!own || spell.level < 1 || level > 5 || !m?.damage?.length)
       return fail(message("refusal.overchannel_spell", { spell: spell.name }));
     return pool.key;

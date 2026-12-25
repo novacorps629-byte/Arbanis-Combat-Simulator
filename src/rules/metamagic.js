@@ -20,7 +20,7 @@ export function tricksOf(state, me) {
   if (me.character === null) return null;
   const now = state.characters[me.character];
   const kept = known.get(now);
-  if (kept?.used === me.free_metamagic && kept.turn === state.encounter.turn) return kept.tricks;
+  if (kept && kept.used === me.free_metamagic && kept.turn === state.encounter.turn) return kept.tricks;
   const sheet = engine.computePlaySheet(now.build, now.state, around(state).catalog);
   const pool = sheet.play.uses.find(({ key }) => key.endsWith(':sorcery-points'));
   const left = pool ? pool.max - pool.spent : 0;
@@ -64,7 +64,7 @@ function fitting({ can, spares }, spell) {
 const canOverchannel = (state, me, { id, level, mechanics: m }, slot) => {
   const { build, state: now } = state.characters[me.character];
   return level > 0 && slot <= 5 && m.damage?.length > 0
-    && engine.computePlaySheet(build, now, around(state).catalog).spells.some((x) => x.id === id && x.source === 'wizard');
+    && engine.computePlaySheet(build, now, around(state).catalog).spells.some((x) => x.id === id && x.source === 'Wizard');
 };
 
 /** What a spell's option can be changed with: Metamagic, whom Sculpt Spells spares, Overchannel. */

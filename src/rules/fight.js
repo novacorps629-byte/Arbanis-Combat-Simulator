@@ -677,7 +677,7 @@ const ALLOWED = {
   invoke: ['spell', 'use', 'target'],
   steed: ['does', 'target', 'to'],
   wake: ['target'],
-  use_item: ['item', 'power', 'target', 'area', 'bonus_action'],
+  use_item: ['item', 'power', 'target', 'area', 'bonus_action', 'condition'],
   strike: ['zone', 'target', 'point', 'word', 'element'],
   move_mark: ['target', 'spell'],
   move_zone: ['zone', 'point'],

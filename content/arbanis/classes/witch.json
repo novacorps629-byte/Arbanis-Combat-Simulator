@@ -496,7 +496,8 @@
                 ]
               }
             }
-          ]
+          ],
+          "tag": "witch-curses"
         },
         {
           "id": "recipes",
@@ -537,7 +538,8 @@
               "id": "calming-tea",
               "name": "Calming Tea"
             }
-          ]
+          ],
+          "tag": "witch-recipes"
         }
       ],
       "traits": [
@@ -656,7 +658,8 @@
                 ]
               }
             }
-          ]
+          ],
+          "tag": "witch-charms"
         }
       ],
       "resources": [
@@ -680,6 +683,7 @@
     "3": {
       "choices": [
         {
+          "tag": "witch-recipes",
           "id": "recipe_3",
           "label": "Another recipe",
           "kind": "option",
@@ -756,6 +760,7 @@
       ],
       "choices": [
         {
+          "tag": "witch-curses",
           "id": "curse_5",
           "label": "Another curse",
           "kind": "option",
@@ -895,6 +900,7 @@
           ]
         },
         {
+          "tag": "witch-recipes",
           "id": "recipe_5",
           "label": "Another recipe",
           "kind": "option",
@@ -968,6 +974,7 @@
           ]
         },
         {
+          "tag": "witch-charms",
           "id": "charm_5",
           "label": "Another charm",
           "kind": "option",
@@ -1128,6 +1135,7 @@
     "7": {
       "choices": [
         {
+          "tag": "witch-recipes",
           "id": "recipe_7",
           "label": "Another recipe",
           "kind": "option",
@@ -1245,6 +1253,7 @@
       ],
       "choices": [
         {
+          "tag": "witch-recipes",
           "id": "recipe_9",
           "label": "Another recipe",
           "kind": "option",
@@ -1318,6 +1327,7 @@
           ]
         },
         {
+          "tag": "witch-charms",
           "id": "charm_9",
           "label": "Another charm",
           "kind": "option",
@@ -1617,6 +1627,7 @@
       ],
       "choices": [
         {
+          "tag": "witch-recipes",
           "id": "recipe_11",
           "label": "Another recipe",
           "kind": "option",
@@ -1732,6 +1743,7 @@
       ],
       "choices": [
         {
+          "tag": "witch-curses",
           "id": "curse_13",
           "label": "Another curse",
           "kind": "option",
@@ -1923,6 +1935,7 @@
           ]
         },
         {
+          "tag": "witch-recipes",
           "id": "recipe_13",
           "label": "Another recipe",
           "kind": "option",
@@ -2032,6 +2045,7 @@
       ],
       "choices": [
         {
+          "tag": "witch-recipes",
           "id": "recipe_15",
           "label": "Another recipe",
           "kind": "option",
@@ -2170,6 +2184,7 @@
       ],
       "choices": [
         {
+          "tag": "witch-curses",
           "id": "curse_17",
           "label": "Another curse",
           "kind": "option",
@@ -2387,6 +2402,7 @@
           ]
         },
         {
+          "tag": "witch-recipes",
           "id": "recipe_17",
           "label": "Another recipe",
           "kind": "option",
@@ -2460,6 +2476,7 @@
           ]
         },
         {
+          "tag": "witch-charms",
           "id": "charm_17",
           "label": "Another charm",
           "kind": "option",
@@ -2812,6 +2829,7 @@
     "19": {
       "choices": [
         {
+          "tag": "witch-recipes",
           "id": "recipe_19",
           "label": "Another recipe",
           "kind": "option",

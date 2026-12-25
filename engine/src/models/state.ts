@@ -6,6 +6,7 @@
  */
 
 import { z } from "zod";
+import { ABILITIES } from "./content";
 import { DocumentVersionSchema } from "./version";
 
 export const ItemInstanceSchema = z.object({
@@ -54,6 +55,9 @@ export const CharacterStateSchema = z.object({
   stable: z.boolean().default(false),
   dead: z.boolean().default(false),
   exhaustion: z.int().min(0).max(6).default(0),
+  /** What is drained of the Hit Point maximum and of ability scores (P31, our addition). */
+  max_hp_lost: z.int().min(0).optional(),
+  ability_lost: z.partialRecord(z.enum(ABILITIES), z.int().min(0)).optional(),
   /** Condition ids (Exhaustion is `exhaustion`, above). */
   conditions: z.array(z.string()).default([]),
   /** The spell or effect you're concentrating on. */
@@ -82,6 +86,13 @@ export const CharacterStateSchema = z.object({
   uses_owed: z.record(z.string(), z.int().min(1)).optional(),
   /** A Prayer of Healing has helped it since its last Long Rest, and can't again (P22). */
   prayed_for: z.boolean().optional(),
+  /** Pact of the Blade's bonded weapon (SRD p. 74; P26): a conjured weapon id, or a carried magic item id. */
+  pact_weapon: z
+    .object({ weapon: z.string(), item: z.string().nullable().default(null) })
+    .nullable()
+    .optional(),
+  /** The foretelling rolls it has left from its last Long Rest (P37). */
+  foretold: z.array(z.int().min(1).max(20)).optional(),
   /**
    * Today's picks for choices you can change after a rest (Cleric prepared spells, Weapon
    * Mastery…), by choice key. They replace the build's starting picks while playing.
@@ -153,6 +164,8 @@ export const PlayActionSchema = z
             lent: z.enum(["resistance", "immunity"]).optional(),
             /** Overcome Defenses (our addition). */
             ignores_resistance: z.boolean().optional(),
+            /** Overchannel (our addition). */
+            unstoppable: z.boolean().optional(),
           }),
         )
         .optional(),
@@ -181,6 +194,8 @@ export const PlayActionSchema = z
       hit_dice: z.array(z.object({ die: n, roll: n.min(1).optional() })).optional(),
       /** The levels of the spell slots Arcane Recovery gives back (our addition). */
       recover_slots: z.array(n.min(1).max(9)).optional(),
+      /** Sorcerous Restoration is used at the end of it (our addition). */
+      recover_points: z.boolean().optional(),
     }),
     z.object({ type: z.literal("long_rest") }),
     z.object({ type: z.literal("spend_slot"), level: n.min(1).max(9) }),
@@ -213,6 +228,10 @@ export const PlayActionSchema = z
     z.object({ type: z.literal("add_condition"), condition: id }),
     z.object({ type: z.literal("remove_condition"), condition: id }),
     z.object({ type: z.literal("set_exhaustion"), level: n.min(0).max(6) }),
+    // Our additions (P31): the Hit Point maximum, or an ability score, goes down until a Long Rest.
+    z.object({ type: z.literal("drain"), amount: n.min(0) }),
+    z.object({ type: z.literal("make_whole"), what: z.enum(["max_hp", "ability_score"]) }),
+    z.object({ type: z.literal("weaken"), ability: z.enum(ABILITIES), amount: n.min(0) }),
     z.object({ type: z.literal("set_concentration"), spell: z.string().nullable() }),
     z.object({ type: z.literal("set_inspiration"), value: z.boolean() }),
     /** A spell that lasts for hours starts or ends on you (Mage Armor, Aid; our addition). */
@@ -220,6 +239,9 @@ export const PlayActionSchema = z
     z.object({ type: z.literal("remove_lasting"), spell: id }),
     /** Prayer of Healing: Hit Points and a Short Rest's benefits, once until a Long Rest (P22). */
     z.object({ type: z.literal("prayed_for") }),
+    /** Foretelling rolls are rolled anew, or one of them is used up (P37). */
+    z.object({ type: z.literal("foretell") }),
+    z.object({ type: z.literal("use_foretold"), d20: n.min(1).max(20) }),
     /** It takes a Beast's form, with its Temporary Hit Points, or its own again (our additions). */
     z.object({
       type: z.literal("take_shape"),
@@ -229,6 +251,14 @@ export const PlayActionSchema = z
     z.object({ type: z.literal("leave_shape") }),
     /** A dead character is alive again, with this many Hit Points (Revivify; our addition). */
     z.object({ type: z.literal("revive"), hp: n.min(1) }),
+    /** Pact of the Blade (SRD p. 74; P26): conjure or bond a pact weapon, or end the bond (`null`). */
+    z.object({
+      type: z.literal("set_pact_weapon"),
+      weapon: id.nullable(),
+      item: id.nullable().optional(),
+    }),
+    /** Lifedrinker (SRD p. 73; P26): expend one Hit Point Die to roll it and regain Hit Points. */
+    z.object({ type: z.literal("spend_hit_die"), die: n.min(4).max(12).optional() }),
     /** Switch a toggle on (spending its use) or off: `barbarian:rage`. */
     z.object({ type: z.literal("activate"), key: z.string() }),
     z.object({ type: z.literal("deactivate"), key: z.string() }),

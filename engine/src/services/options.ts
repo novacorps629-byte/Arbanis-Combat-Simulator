@@ -37,6 +37,7 @@ import {
   applyEncounterAction,
   carrierOf,
   castableWith,
+  usesFor,
   castingEconomy,
   characterRef,
   conditionsOf,
@@ -50,12 +51,13 @@ import {
   feetApart,
   hasOwnAction,
   monsterDef,
-  statBlockOf,
   outOfFight,
+  reachesFar,
   speedOf,
   spellRangeFeet,
-  reachesFar,
+  spellRangeBonus,
   spellTargetRange,
+  statBlockOf,
 } from "./encounter";
 import { carriedPowers } from "./items";
 import { computePlaySheet, spellSlots } from "./play";
@@ -540,10 +542,12 @@ export function combatantOptions(
     if (m?.area) {
       return { kind: "area", count: null, range: spellRangeFeet(spell), ids: [], area: m.area };
     }
-    if (spell.range.startsWith("Self")) {
+    // Vampiric Touch attacks someone else, for all that its range is Self (P24).
+    if (spell.range.startsWith("Self") && (m?.attack !== "melee" || m.wielded)) {
       return { kind: "self", count: null, range: null, ids: [c.id], area: null };
     }
-    const range = spellTargetRange(spell, view.level, reachesFar(view, spell));
+    const baseRange = spellTargetRange(spell, view.level, reachesFar(view, spell));
+    const range = baseRange !== null ? baseRange + spellRangeBonus(ctx, c, spell) : null;
     if (m?.counters) return { kind: "self", count: null, range: null, ids: [], area: null };
     if (m?.revives) {
       const dead = e.combatants
@@ -555,7 +559,12 @@ export function combatantOptions(
         1,
       );
     }
-    const count = m?.targets ?? m?.projectiles?.count ?? (m?.attack || m?.save ? 1 : null);
+    const wordsOfCreation =
+      (spell.id === "power-word-heal" || spell.id === "power-word-kill") &&
+      view.rules.includes("words_of_creation");
+    const count = wordsOfCreation
+      ? 2
+      : (m?.targets ?? m?.projectiles?.count ?? (m?.attack || m?.save ? 1 : null));
     return creature(range, candidates(range, { self: true }), count);
   };
   /** The cast's targets for the template: the first candidate, or none (an area, the caster). */
@@ -606,7 +615,17 @@ export function combatantOptions(
         if (!m || m.no_combat_effect || m.counters) continue;
         if ((m.before_fight || m.short_rest) && !casts.magic_action) continue;
         if (!castableWith(casts, spell)) continue;
-        const targets = spellTargets(spell);
+        // The levels its uses left can pay for (P37).
+        const levels = casts.costs
+          ? [...Array(10).keys()].filter((level) => {
+              const uses = usesFor(casts, spell, level, ctx.settings?.raised);
+              return uses !== null && uses <= left;
+            })
+          : null;
+        if (levels && !levels.length) continue;
+        const targets: TargetSpec = casts.self_only
+          ? { kind: "self", count: null, range: null, ids: [c.id], area: null }
+          : spellTargets(spell);
         spells.push(
           entry(
             {
@@ -614,13 +633,17 @@ export function combatantOptions(
               id: c.id,
               spell: spell.id,
               targets: spellAim(targets),
-              slot_level: spell.level,
+              ...(spell.level ? { slot_level: spell.level } : {}),
               free: use.key,
             },
             message("label.spell_via", { spell: spellLabel(spell), via: use.name }),
             casts.magic_action ? "action" : spellCost(spell),
             targets,
-            { uses: { left, max: use.max }, ...noted(spellNote(spell)) },
+            {
+              uses: { left, max: use.max },
+              ...(levels ? { slot_levels: levels } : {}),
+              ...noted(spellNote(spell)),
+            },
           ),
         );
       }
@@ -774,7 +797,7 @@ export function combatantOptions(
             dc: line.dc,
             ability: line.ability.toUpperCase(),
           }),
-          "action",
+          line.cost === "bonus_action" ? "bonus_action" : "action",
           targets,
           { uses: daily(line.name) },
         ),

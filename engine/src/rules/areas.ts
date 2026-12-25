@@ -115,6 +115,7 @@ export function inArea(
   squares: ReadonlySet<string> & Pick<AreaSquares, "holds">,
   space: GridSpace,
 ): boolean {
+  if ((space.altitude ?? 0) < 0) return false; // the ground is in the way (our addition)
   if (space.altitude && squares.holds) return squares.holds(space);
   for (let dx = 0; dx < space.size; dx++) {
     for (let dy = 0; dy < space.size; dy++) {

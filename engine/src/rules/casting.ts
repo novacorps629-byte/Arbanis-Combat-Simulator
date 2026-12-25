@@ -28,6 +28,7 @@ import {
   overcomes,
   type ParryReaction,
   parryHit,
+  peerlessSkill,
   type RollMode,
   reactBefore,
   rerollHit,
@@ -126,6 +127,13 @@ export interface CastOptions {
   missed?: (target: number) => void;
   /** Concentration already goes on for this spell (Spiritual Weapon's later attacks). */
   keeps_concentration?: boolean;
+  // Our additions, for the Sorcerer and the Evoker (P24).
+  /** A damage roll of the spell with some of its dice rolled again, or as it was (Empowered Spell). */
+  empower?: (rolled: RolledDamage) => RolledDamage;
+  /** The new d20 for an attack roll that missed `targets[target]`, or `null` (Seeking Spell). */
+  seek?: (target: number, total: number, ac: number) => number | null;
+  /** Every damage die shows its highest number (Overchannel). */
+  maximized?: boolean;
 }
 
 export interface SpellAttackRoll {
@@ -150,6 +158,8 @@ export interface SpellAttackRoll {
   readonly decoy?: true;
   /** Peerless Aim made this miss a hit (our addition). */
   readonly peerless_aim?: boolean;
+  /** Peerless Skill (SRD p. 35; P26): `true` if it turned a miss into a hit (spends BI). */
+  readonly peerless_skill?: boolean;
 }
 
 export interface SpellTargetResult {
@@ -284,6 +294,9 @@ export function castSpell(
     leapFrom,
     missed,
     keeps_concentration = false,
+    empower = (rolled) => rolled,
+    seek,
+    maximized = false,
   }: CastOptions = {},
 ): SpellCastResult {
   if (caster.no_spells)
@@ -308,7 +321,15 @@ export function castSpell(
     : cantrip && m?.cantrip_scaling === "beams"
       ? tier
       : 1;
-  const maxTargets = m?.targets == null ? null : m.targets + (m.upcast?.targets ?? 0) * above;
+  // Words of Creation (Bard level 20, SRD p. 33; P26): target a second creature within 10 ft of the first.
+  const wordsOfCreation =
+    caster.rules.includes("words_of_creation") &&
+    (spell.id === "power-word-heal" || spell.id === "power-word-kill");
+  const maxTargets = wordsOfCreation
+    ? 2
+    : m?.targets == null
+      ? null
+      : m.targets + (m.upcast?.targets ?? 0) * above;
   if (by_hand) {
     // No targets to check.
   } else if (beams > 1) {
@@ -433,6 +454,11 @@ export function castSpell(
       ? [...withBonus, ...extraDice(first).map((dice) => ({ dice, bonus: 0, type }))]
       : withBonus;
   };
+  // Overchannel: "you can deal maximum damage with that spell on the turn you cast it". Nothing is
+  // rolled then. Empowered Spell can roll some of the dice again.
+  const most: Rng = { ...rng, int: (_, max) => max };
+  const damageRoll: typeof rollDamage = (which, how = {}) =>
+    empower(rollDamage(which, { ...how, rng: maximized ? most : rng }));
   // Potent Cantrip: a cantrip that misses or is saved against still deals half damage.
   const potent = cantrip && !spell.item_power && caster.rules.includes("potent_cantrip");
 
@@ -501,7 +527,7 @@ export function castSpell(
   const results: SpellTargetResult[] = [];
   let shared: RolledDamage | null = null;
   const sharedDamage = () => {
-    shared ??= parts.length && targets.length ? rollDamage(partsFor(true), { rng }) : null;
+    shared ??= parts.length && targets.length ? damageRoll(partsFor(true), { rng }) : null;
     return shared;
   };
 
@@ -559,6 +585,18 @@ export function castSpell(
           ? null
           : inspire(caster, total, target.armor_class, what, decide, rng);
       total += inspiration ?? 0;
+      // Peerless Skill (College of Lore level 14, SRD p. 35; P26): on a missed spell attack roll.
+      const peerless =
+        roll.d20 === 20 || critical_miss || total >= target.armor_class
+          ? null
+          : peerlessSkill(
+              roller,
+              { kind: "attack", total, target: target.armor_class, at: target },
+              what,
+              decide,
+              rng,
+            );
+      if (peerless) total += peerless.rolled;
       if (roll.d20 !== 20 && !critical_miss) {
         total += othersReact(
           { kind: "attack", roller: caster, total, target: target.armor_class, at: target },
@@ -567,8 +605,27 @@ export function castSpell(
           rng,
         );
       }
-      const lands = () => roll.d20 === 20 || (!critical_miss && total >= target.armor_class);
+      // Greater Magic Resistance: "the attack rolls of spells automatically miss it" (our addition).
+      const lands = () =>
+        !target.magic_proof && (roll.d20 === 20 || (!critical_miss && total >= target.armor_class));
       let hit = lands();
+      // Seeking Spell: "If you make an attack roll for a spell and miss, you can … reroll the d20,
+      // and you must use the new roll."
+      const again = hit ? null : (seek?.(index, total, target.armor_class) ?? null);
+      const sought =
+        again === null ? null : {
+              by: caster.id ?? caster.name,
+              feature: "Seeking Spell",
+              from: roll.d20,
+              again,
+              d20: again,
+            };
+      if (sought) {
+        total += sought.d20 - roll.d20;
+        roll = { ...roll, d20: sought.d20 };
+        critical_miss = roll.d20 === 1;
+        hit = lands();
+      }
       // Stroke of Luck (p. 63) and Peerless Aim (p. 88) are for any attack roll, a spell's too (p. 177).
       const tryLuck = () => {
         if (hit) return;
@@ -616,18 +673,30 @@ export function castSpell(
         critical_miss = false;
       }
       if (decoy) hit = false;
-      const critical_hit = !decoy && (roll.d20 === 20 || (hit && critical_on_hit));
+      if (peerless && hit) {
+        const uses = (roller.peerless_uses ?? 1) - 1;
+        roller = { ...roller, peerless_uses: uses, ...(uses > 0 ? {} : { peerless_skill: null }) };
+      }
+      const natural = roll.d20 === 20 && !target.magic_proof;
+      const critical_hit = !decoy && (natural || (hit && critical_on_hit));
       const { reasons, reason_messages } = effective;
       const attack = {
         ...{ roll, total, hit, critical_hit, critical_miss },
         ...{ reasons, reason_messages, inspiration },
+        ...(peerless ? { peerless_skill: hit } : {}),
         ...(heroic ? { heroic: { from: heroic.from, again: heroic.again } } : {}),
+        ...(sought ? { reroll: sought } : {}),
         ...(reroll ? { reroll } : {}),
         ...(parry ? { parry } : {}),
         ...(decoy ? { decoy } : {}),
         ...(aimed_true ? { peerless_aim: true } : {}),
       };
-      const dice = [...first, ...(heroic ? [heroic.again] : []), ...(reroll ? [reroll.again] : [])];
+      const dice = [
+        ...first,
+        ...(heroic ? [heroic.again] : []),
+        ...(sought ? [sought.again] : []),
+        ...(reroll ? [reroll.again] : []),
+      ];
       const names = { attacker: caster.name, target: target.name, attack: spell.name };
       const result = { ...names, attack_bonus: bonus, target_ac: target.armor_class, ...attack };
       rng.note?.({ kind: "attack", by: caster.id, target: target.id, dice, result });
@@ -640,7 +709,7 @@ export function castSpell(
       }
       const rolled =
         (hit || (!decoy && (potent || m.half_on_miss))) && (parts.length || more_on_hit.length)
-          ? rollDamage([...partsFor(beam === 0), ...more_on_hit], {
+          ? damageRoll([...partsFor(beam === 0), ...more_on_hit], {
               critical: critical_hit,
               rng,
               ...(m.bursts ? { bursts: Math.max(0, modifier) } : {}),
@@ -673,6 +742,7 @@ export function castSpell(
       modesFor: saveModesFor,
       succeed,
       willing,
+      damageRoll,
       dealer: caster,
     });
     shared = resolved.damage;
@@ -686,7 +756,7 @@ export function castSpell(
   } else if (projectiles) {
     // Darts that hit automatically: one roll for all of them, a feature's `one_roll` bonus on
     // the first dart only.
-    shared = parts.length && targets.length ? rollDamage(parts, { rng }) : null;
+    shared = parts.length && targets.length ? damageRoll(parts, { rng }) : null;
     for (const [dart, index] of aimed.entries()) {
       const add = extra(dart === 0);
       const instances = shared
@@ -698,7 +768,7 @@ export function castSpell(
     }
   } else {
     if (critical && parts.length && targets.length) {
-      shared = rollDamage(partsFor(true), { critical: true, rng });
+      shared = damageRoll(partsFor(true), { critical: true, rng });
     }
     const rolled = sharedDamage();
     for (const [i, target] of targets.entries()) {
@@ -718,6 +788,7 @@ export function castSpell(
     const effect = { ...f.save, dc, conditions: [] };
     const resolved = resolveSave(effect, followParts, [...targets, ...nearby], rng, decide, false, {
       magic: !nonmagical,
+      damageRoll,
       dealer: caster,
     });
     follow_up = { ability: f.save.ability, dc, damage: resolved.damage, targets: resolved.targets };
@@ -907,6 +978,8 @@ function resolveSave(
     modesFor?: CastOptions["saveModesFor"];
     succeed?: CastOptions["succeed"];
     willing?: CastOptions["willing"];
+    /** How its damage is rolled (Empowered Spell, Overchannel). */
+    damageRoll?: typeof rollDamage;
     /** Whose damage it is (Overcome Defenses; our addition). */
     dealer?: Combatant;
   } = {},
@@ -915,7 +988,9 @@ function resolveSave(
     if (metamagic.willing?.has(i)) return null;
     // Careful Spell: "A chosen creature automatically succeeds on its saving throw".
     const automatic =
-      metamagic.succeed?.get(i) ?? (metamagic.careful?.includes(i) ? "Careful Spell" : null);
+      metamagic.succeed?.get(i) ??
+      (metamagic.careful?.includes(i) ? "Careful Spell" : null) ??
+      (metamagic.magic ? (t.magic_proof ?? null) : null);
     if (automatic) {
       const result: SaveResult = {
         name: t.name,
@@ -951,7 +1026,8 @@ function resolveSave(
       against: effect.conditions,
     });
   });
-  const damage = parts.length && targets.length ? rollDamage(parts, { rng }) : null;
+  const damageRoll = metamagic.damageRoll ?? rollDamage;
+  const damage = parts.length && targets.length ? damageRoll(parts, { rng }) : null;
   const results = targets.map((target, i) => {
     if (metamagic.willing?.has(i)) {
       const conditions = [...effect.conditions];
@@ -968,7 +1044,8 @@ function resolveSave(
       !target.conditions.includes("incapacitated");
     if (save.success) instances = effect.on_success === "half" || potent ? half() : [];
     // "it takes no damage if it would normally take half damage on a successful save"
-    if (save.automatic_success) instances = [];
+    // Greater Magic Resistance only succeeds.
+    if (save.automatic_success && save.automatic_success !== target.magic_proof) instances = [];
     if (evasion) instances = save.success ? [] : half();
     const conditions = save.success ? [] : [...effect.conditions];
     return targetResult(i, target, { save, instances, conditions });

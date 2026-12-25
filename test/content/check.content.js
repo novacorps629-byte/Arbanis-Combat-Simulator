@@ -175,3 +175,25 @@ test('a folder with no content in it is not called fine', () => {
 test("Allen's material can be removed without breaking the rest", async () => {
   assert.deepEqual(await problemsWith({ 'content/arbanis': null }), []);
 });
+
+test('new map markings (sunlight, floor, running water, ice and rock) are checked', async () => {
+  const base = {
+    id: 'cavern', name: 'Cavern', size: [4, 4], light: 'dim',
+    sunlight: false, floor: 'rock',
+    squares: { wall: ['D4'], rock: ['D4', 'C4'], ice: ['B2'], sunlight: ['A1'], water: ['A2', 'B1'], running: ['B1'] },
+  };
+  assert.deepEqual(await problemsWith({ 'content/maps/cavern.json': base }), []);
+
+  const badRunning = { ...base, squares: { ...base.squares, running: ['C2'] } };
+  assert.deepEqual((await problemsWith({ 'content/maps/cavern.json': badRunning })).map(({ message }) => message), [
+    'C2 is in "running" but not in "water". List it in both.',
+  ]);
+  const badFloor = { ...base, floor: 'sand' };
+  assert.match((await problemsWith({ 'content/maps/cavern.json': badFloor }))[0].message, /"floor"/);
+  const badSunlight = { ...base, sunlight: 'yes' };
+  assert.match((await problemsWith({ 'content/maps/cavern.json': badSunlight }))[0].message, /"sunlight"/);
+  const iceWall = { ...base, squares: { ...base.squares, ice: ['D4'] } };
+  assert.deepEqual((await problemsWith({ 'content/maps/cavern.json': iceWall })).map(({ message }) => message), [
+    'D4 is both a wall and in "ice". Nobody can be inside a wall.',
+  ]);
+});

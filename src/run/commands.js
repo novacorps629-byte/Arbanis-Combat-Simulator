@@ -13,6 +13,7 @@ import { caution, cautions } from './caution.js';
 import { findResult, listResults, readFights } from './results.js';
 
 const text = { type: 'string' };
+const flag = { type: 'boolean' };
 const many = { type: 'string', multiple: true };
 const RUNNING = { fights: text, seed: text, tactics: text, set: many, add: many, without: many, cores: text, name: text };
 
@@ -28,14 +29,16 @@ const COMMANDS = {
   marks: { usage: 'sim marks marks.txt', words: [1, 1], options: { folder: text }, act: marks },
   ask: { usage: 'sim ask latest --count hagstone --where changed-result', words: [0, 1], options: { about: text, count: text, where: many, who: text, part: text }, act: ask },
   compare: { usage: 'sim compare <result> <result>', words: [2, 2], options: {}, act: compare },
+  'import-monster': { usage: 'sim import-monster creature.txt [--save] [--name "New Name"] [--id new-name] [--replace]', words: [1, 1], options: { save: flag, replace: flag, name: text, id: text }, act: importMonster },
 };
 export const isCommand = (name) => Object.hasOwn(COMMANDS, name);
 
 /**
  * @param {string} name
  * @param {string[]} args what was typed after it
- * @param {{ onProgress?: (done: number, all: number) => void, contentRoot?: string }} [how] `contentRoot` is the
- *   folder with the content and saved fights, when it isn't this one
+ * @param {{ onProgress?: (done: number, all: number) => void, contentRoot?: string, root?: string, signal?: AbortSignal }} [how] `contentRoot` is the
+ *   folder with the content and saved fights, when it isn't this one, `root` the one with the results, and
+ *   `signal` stops a run
  * @returns {Promise<{ sentence: string, lines: string[], data: object, json: boolean }>}
  */
 export async function runCommand(name, args, how = {}) {
@@ -78,7 +81,7 @@ async function list([what = 'setups'], _, { root, contentRoot }) {
   const { catalog, characters, setups, days, profiles, maps, problems } = await loadContent(contentRoot);
   if (problems.length) throw new Error(`Some content has problems, so it can't be listed. Run "sim check" to see them.`);
   const lists = {
-    setups: () => table([...[...setups.values()].map(named), ...[...days.values()].map((day) => ({ ...named(day), about: 'a day' }))], 'saved fight', 'saved fights and days'),
+    setups: () => table([...[...setups.values()].map(named), ...[...days.values()].map((day) => ({ ...named(day), about: 'a day', isDay: true }))], 'saved fight', 'saved fights and days'),
     creatures: () => table([
       ...[...characters].map(([id, { name }]) => ({ id, name, about: 'character' })),
       ...Object.values(catalog.monsters).map((c) => ({ ...named(c), about: `CR ${{ 0.125: '1/8', 0.25: '1/4', 0.5: '1/2' }[c.cr] ?? c.cr}` })),
@@ -168,7 +171,7 @@ async function playSaved(setup, chosen, saved, { fights, seed, tactics, cores },
 /** A sentence, and after it what everyone should know about a quick fight. */
 const withCaution = (sentence, plan) => [sentence, caution(plan)].filter(Boolean).join(' ');
 
-async function run([said], options, { root, onProgress, contentRoot }, kind) {
+async function run([said], options, { root, onProgress, contentRoot, signal }, kind) {
   const fights = whole(options.fights, 'fights', 100);
   const cores = whole(options.cores, 'cores');
   const { seed: given = '1' } = options;
@@ -179,7 +182,7 @@ async function run([said], options, { root, onProgress, contentRoot }, kind) {
   const [{ preparePlan }, { runBatch }, content] = await Promise.all([import('./fight.js'), import('./batch.js'), readContent(contentRoot)]);
   const plan = preparePlan(content, said, { ...options, kind });
   const { name, folder, summary, seconds, cores: used } = await runBatch(plan, {
-    fights, seed, tactics, cores, root, contentRoot, name: options.name, onProgress: onProgress && ((done) => onProgress(done, fights)),
+    fights, seed, tactics, cores, root, contentRoot, name: options.name, onProgress: onProgress && ((done) => onProgress(done, fights)), signal,
   });
   const each = plan.kind === 'day' ? 'day' : 'fight';
   return {
@@ -216,11 +219,11 @@ async function replay([said], options, { root }) {
 }
 
 /** The replay page. Each result can name its own fights: "the-crowd-100-seed-1:12,40", or ":loss". */
-async function page(said, { fight, kind = [], who, out = 'replay.html' }, { root }) {
+async function page(said, { fight, kind = [], who, out = 'replay.html' }, { root, contentRoot }) {
   const [{ loadContent }, { chooseFights, kindsOfFight, makePage }] = await Promise.all([import('./content.js'), import('./page.js')]);
   const unknown = kind.find((word) => !kindsOfFight.includes(word));
   if (unknown) throw new Error(`"--kind ${unknown}" has to be ${listing(kindsOfFight, 'or')}.`);
-  const { maps, problems } = await loadContent();
+  const { maps, problems } = await loadContent(contentRoot);
   if (problems.length) throw new Error('Some content has problems, so no page was made. Run "sim check" to see them.');
   const chosen = [];
   const missing = [];
@@ -239,7 +242,7 @@ async function page(said, { fight, kind = [], who, out = 'replay.html' }, { root
   }
   if (!chosen.length) throw new Error(`There was no such fight in ${listing([...new Set(missing.map(({ result }) => result))])}.`);
   const file = resolve(out);
-  writeFileSync(file, makePage(chosen, maps));
+  writeFileSync(file, makePage(chosen, maps, contentRoot));
   return {
     sentence: `The replay page has ${count(chosen.length, 'fight')}. Open ${file} in a browser.`,
     lines: [
@@ -279,4 +282,21 @@ async function compare([first, second], _, { root }) {
   const [worst] = plans.sort((a, b) => b.quick.unfinished.missing.length - a.quick.unfinished.missing.length);
   const all = [...lines, ...(worst ? cautions(worst) : [])];
   return { sentence: worst ? withCaution(sentence, worst) : sentence, lines: all, data: { ...data, details: all } };
+}
+
+/** Reads a plain-text monster stat block for checking, and saves it only when told to with --save. */
+async function importMonster([file], { save = false, replace = false, name, id }, { contentRoot }) {
+  if (!existsSync(file)) throw new Error(`Cannot find the file "${file}".`);
+  const [{ importMonsterText }, content] = await Promise.all([import('./import-monster.js'), readContent(contentRoot)]);
+  const rawText = readFileSync(file, 'utf8');
+  const result = await importMonsterText(rawText, content, {
+    save,
+    replace,
+    name,
+    id,
+    contentRoot,
+    fileLabel: file,
+  });
+  const { sentence, lines, ...data } = result;
+  return { sentence, lines, data };
 }

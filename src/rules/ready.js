@@ -126,7 +126,9 @@ export function addReadied(state, me, listed, add) {
     const cast = JSON.parse(JSON.stringify({ type: 'cast', spell, via, slot_level: level, pact, ...spared }));
     offer([spell, via].filter(Boolean).join(':'), label, { on: helps ? 'falls' : 'target' }, cast, levels.length > 1 ? { slot_level: levels } : {});
   }
-  for (const { action: { ability }, label } of listed.save_actions) offer(ability, label, { on: 'target' }, { type: 'save_action', ability });
+  // "First, you decide what perceivable circumstance will trigger your Reaction. Then, you choose the
+  // action you will take": what a stat block does as a Bonus Action can't be readied (page 187).
+  for (const { cost, action: { ability }, label } of listed.save_actions) if (cost !== 'bonus_action') offer(ability, label, { on: 'target' }, { type: 'save_action', ability });
   offer('move', 'move up to its Speed', { on: 'near', feet: 5 }, { type: 'move' });
 }
 
@@ -211,7 +213,7 @@ function choices(state, who, moment) {
   if (action.type === 'move') {
     // The way to a place that goes through danger isn't offered when a safe one is.
     return moveOptions(state, me, null, { apart: true }).filter(({ id }) => !id.endsWith(':short')).map(({ to, altitude, feet, label, provokes, crosses: areas, action: { path } }) => ({
-      id: altitude ? `${to}:${altitude}-up` : to, label: `Readied: ${label}`, to, feet, path,
+      id: altitude < 0 ? `${to}:under` : altitude ? `${to}:${altitude}-up` : to, label: `Readied: ${label}`, to, feet, path,
       ...(altitude ? { altitude } : {}), ...(provokes ? { provokes } : {}), ...(areas ? { crosses: areas } : {}),
     }));
   }

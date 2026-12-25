@@ -3,11 +3,13 @@
 // A plan is plain JSON, so that it can be sent to another processor core and saved with the
 // results:
 //
-//   { id, name, kind: 'fight' | 'day', parts: [{ setup } | { rest }], healers, profiles, settings, changes, quick }
+//   { id, name, kind: 'fight' | 'day', parts: [{ setup } | { rest }], healers, profiles, settings, changes, quick, opening, characters }
 //
 // `quick` is only there when a part was made from a request, and says what in it doesn't work yet.
 //
-// `profiles` holds every tactics profile the plan uses, as it is used.
+// `profiles` holds every tactics profile the plan uses, as it is used. `opening` is a first move that
+// the run asks for (opening.js), and `characters` are builds that take the place of the saved ones.
+// Both are only there when a run needs them (official.js).
 
 import { decide } from '../ai/decide.js';
 import { applyOption, createFight } from '../rules/fight.js';
@@ -17,6 +19,7 @@ import { carriable } from './content.js';
 import { checkDay, checkProfile, checkSetup } from './formats.js';
 import { idsIn } from './members.js';
 import { findNamed, listing, plainly } from './names.js';
+import { openingMove } from './opening.js';
 import { arrange, changeHero, HERO_FIELDS, isQuick, joinFight, prune, rememberItem, tacticsOf, withCharacters } from './quick.js';
 import { giveItems } from './request.js';
 import { unfinishedIn } from './unfinished.js';
@@ -73,10 +76,7 @@ export function preparePlan(content, said, { set = [], add = [], without = [], k
     prune(setup);
     arrange(setup, content);
   }
-  const problems = [];
-  const sizes = new Map([...Object.values(content.catalog.monsters).map(({ id, size }) => [id, size]), ...[...content.characters.keys()].map((id) => [id, 'Medium'])]);
-  const items = new Set(['weapons', 'armor', 'gear', 'tools', 'magic_items'].flatMap((name) => Object.keys(content.catalog[name])));
-  for (const setup of setups) problems.push(...checkSetup(setup, { maps: content.maps, profiles, sizes, items, ...carriable(content.catalog) }));
+  const problems = setups.flatMap((setup) => problemsIn(setup, { ...content, profiles }));
   const all = withCharacters(content, setups);
   if (isDay) problems.push(...checkDay({ ...saved, parts: saved.parts.map(({ without: _, ...part }) => part) }, all));
   if (problems.length) throw new Error([`${plan.name} can't be run like this:`, ...new Set(problems)].join('\n'));
@@ -91,6 +91,13 @@ export function preparePlan(content, said, { set = [], add = [], without = [], k
   const quick = setups.filter(isQuick);
   if (quick.length) plan.quick = { unfinished: unfinishedIn({ sides: quick.flatMap(({ sides }) => sides), characters: Object.assign({}, ...quick.map(({ characters }) => characters)) }, all) };
   return plan;
+}
+
+/** What is wrong with a setup, in plain words. `readBuild` also looks at the characters it brings along. */
+export function problemsIn(setup, { catalog, characters, maps, profiles }, readBuild) {
+  const sizes = new Map([...Object.values(catalog.monsters).map(({ id, size }) => [id, size]), ...[...characters.keys()].map((id) => [id, 'Medium'])]);
+  const items = new Set(['weapons', 'armor', 'gear', 'tools', 'magic_items'].flatMap((name) => Object.keys(catalog[name])));
+  return checkSetup(setup, { maps, profiles, sizes, items, ...carriable(catalog), ...(readBuild ? { readBuild } : {}) });
 }
 
 const nameOfUse = (content, setups, use) => withCharacters(content, setups).characters.get(use)?.name ?? content.catalog.monsters[use]?.name;
@@ -271,22 +278,26 @@ function tuned(profile, field, value, text) {
 }
 
 /** The content a plan is played with: the saved content, and the plan's own profiles and characters. */
-export const contentFor = (content, plan) => ({
-  ...withCharacters(content, plan.parts.flatMap(({ setup }) => setup ?? [])),
-  profiles: new Map(Object.entries(plan.profiles)),
-});
+export function contentFor(content, plan) {
+  const all = withCharacters(content, plan.parts.flatMap(({ setup }) => setup ?? []));
+  return {
+    ...all,
+    characters: plan.characters ? new Map([...all.characters, ...Object.entries(plan.characters)]) : all.characters,
+    profiles: new Map(Object.entries(plan.profiles)),
+  };
+}
 
 /**
  * Plays one fight to its end, with the 'fast' tactics or the 'full' ones, which look ahead. `watch`
- * sees the state before each choice.
+ * sees the state before each choice. `opening` is a first move that the run asks for (opening.js).
  */
-export function playFight(setup, content, seed, settings = {}, carried = {}, tactics = 'fast', watch = () => {}) {
+export function playFight(setup, content, seed, settings = {}, carried = {}, tactics = 'fast', watch = () => {}, opening = null) {
   let state = createFight(setup, content, seed, settings, carried);
   const events = [...state.opening];
   for (let choices = 0; !state.over; choices++) {
     if (choices === TOO_MANY) throw new Error(`The fight didn't end after ${TOO_MANY} choices. It was in round ${state.encounter.round}.`);
     watch(state);
-    const done = applyOption(state, decide(state, content.profiles, tactics));
+    const done = applyOption(state, (opening && openingMove(state, opening)) ?? decide(state, content.profiles, tactics));
     state = done.state;
     events.push(...done.events);
   }

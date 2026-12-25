@@ -17,7 +17,7 @@ import * as engine from '../../engine/dist/index.js';
 import { findWays } from '../core/path.js';
 import { spaceForSize, squareName } from '../core/grid.js';
 import { addReaction, addTask, ask, doNext, wouldAsk } from './moments.js';
-import { around, blockOf, context, engineCheck, follow, isDown, memberOf, monsterOf, RefusedOption, viewOf } from './fight.js';
+import { around, blockOf, context, engineCheck, follow, isDead, isDown, memberOf, monsterOf, RefusedOption, viewOf } from './fight.js';
 import { canReact, canSee, isCharmedBy, isHiddenFrom, mayStrikeAway } from './senses.js';
 import { holdsWeapon } from './hands.js';
 import { always } from './more-options.js';
@@ -31,6 +31,8 @@ export const spaceOf = (state, id, at = placeOf(memberOf(state, id))) => ({
   size: spaceForSize(viewOf(state, id).size ?? 'medium'),
   altitude: at.altitude ?? 0,
 });
+/** The feet of each of its Speeds, whatever it has moved. */
+export const speedsOf = (state, me) => engine.moverOf(state.encounter, context(state), me, { extra: 0 }).budgets;
 export const feetBetween = (state, one, two) => around(state).grid.distance(one, two);
 
 /** The state with one creature somewhere else, to ask what would be true there. */
@@ -44,10 +46,16 @@ export function withPlace(state, id, at) {
 
 // --- reach and Opportunity Attacks --------------------------------------------------------------
 
+/** Whether a reach gets to a space: not into the ground after someone who has burrowed. */
+function isWithin(state, own, space, reach) {
+  const feet = feetBetween(state, own, space);
+  return feet <= reach && !engine.groundBetween(own, space, feet);
+}
+
 /** Whether the step of a moment goes "out" of a creature's reach or "in"to it, or null. */
 export function crosses(state, who, { mover, from, to }, reach) {
   const own = spaceOf(state, who);
-  const [before, after] = [from, to].map((at) => feetBetween(state, own, spaceOf(state, mover, at)) <= reach);
+  const [before, after] = [from, to].map((at) => isWithin(state, own, spaceOf(state, mover, at), reach));
   return before === after ? null : before ? 'out' : 'in';
 }
 
@@ -195,6 +203,8 @@ addTask('move', (work, { kind, id, from, path, came, asked, prone, apart, drags,
     if (c?.position && !isDown(state, c) && !samePlace(placeOf(c), from) && !c.leap?.from) {
       work.events.push({ type: 'stopped', who: id, at: squareName(c.position), short: squareName(from) });
     }
+    const ended = { kind: 'move_ended', who: id };
+    if (c?.position && !isDown(state, c) && wouldAsk(state, ended)) ask(work, ended, { kind: 'after-acting' });
     return;
   }
   if (isDown(state, c) || !c.position) {
@@ -264,9 +274,15 @@ addTask('lift', (work, { action }) => {
 /** How high above the ground the options go. A path given by hand can go higher. */
 const HEIGHTS = [0, 5, 10];
 
+/** Where a move ends, up or down from the ground, for its id and for its label. */
+const levelId = (altitude) => (altitude < 0 ? ':under' : altitude ? `:${altitude}-up` : '');
+const levelName = (altitude) => (altitude < 0 ? `, ${-altitude} feet under the ground` : altitude ? `, ${altitude} feet up` : '');
+
 /** Someone Dazed "can do only one of the following: move or take an action or a Bonus Action" (page 63). */
 const hasChosen = ({ encounter }, { id, used }) => (used.action || used.bonus_action)
   && (encounter.marks.some(({ kind, on, ends }) => kind === 'dazed' && on === id && !ends?.skip_current)
+    // The Ice Devil's spear (page 300) as well.
+    || encounter.marks.some(({ on, modifier }) => modifier?.move_or_action && on === id)
     // Abjure Foes (page 55) does the same.
     || encounter.effects.some(({ dazes, target }) => dazes && target === id));
 
@@ -276,11 +292,12 @@ const hasChosen = ({ encounter }, { id, used }) => (used.action || used.bonus_ac
  * Opportunity Attack, or getting into an area that harms. An enemy in hiding isn't warned about.
  * @param {number} [extra] for a move that a feature gives: up to this many feet, whatever it has
  *   moved already, and without provoking anyone
- * @param {{ apart?: boolean, drags?: string[] }} [how] `apart` for a readied move: its whole Speed,
+ * @param {{ apart?: boolean, drags?: string[], bounds?: boolean }} [how] `bounds` for the leaps of a stat block
+ *   alone, `apart` for a readied move: its whole Speed,
  *   whatever it has moved already. It provokes like any other. `drags` are creatures it has
  *   Grappled and takes along
  */
-export function moveOptions(state, me, extra = null, { apart = false, drags } = {}) {
+export function moveOptions(state, me, extra = null, { apart = false, drags, bounds = false } = {}) {
   const ctx = context(state);
   if (me.leap?.up) return [];
   if (extra === null && !apart && hasChosen(state, me)) return [];
@@ -290,8 +307,12 @@ export function moveOptions(state, me, extra = null, { apart = false, drags } = 
   if (!speeds.length) return [];
   const from = placeOf(me);
   const up = me.altitude;
-  const heights = mover.budgets.fly || up ? [...new Set([...HEIGHTS, up])].filter((h) => h <= Math.max(10, up)) : [0];
-  for (let h = 15; h < up; h += 5) heights.push(h);
+  const def = me.monster === null ? null : monsterOf(state, me);
+  const trait = (field) => engine.traitWith(def, field)?.[field];
+  const highest = mover.budgets.fly || up > 0 || trait('clings') ? Math.max(10, up) : 0;
+  const heights = [0];
+  for (let h = 5; h <= highest; h += 5) heights.push(h);
+  if (mover.budgets.burrow && !drags) heights.unshift(engine.depthOf(mover.size));
 
   const memory = (make) => {
     const known = new Map();
@@ -310,7 +331,7 @@ export function moveOptions(state, me, extra = null, { apart = false, drags } = 
       return {
         id: x.id,
         // How many of its reaches a square is in: with fewer of them, one has been left.
-        reaches: memory((at) => reaches.filter((reach) => feetBetween(state, own, spaceAt(at)) <= reach).length),
+        reaches: memory((at) => reaches.filter((reach) => isWithin(state, own, spaceAt(at), reach)).length),
         // The whole test, once for each square it could be left from.
         reacts: memory((at) => canSee(withPlace(state, me.id, at), x.id, me.id)),
       };
@@ -323,15 +344,25 @@ export function moveOptions(state, me, extra = null, { apart = false, drags } = 
       return { id: z.id, always, holds: memory((at) => squares !== null && engine.inArea(squares, spaceAt(at))) };
     });
   const [ground, air] = [false, true].map((flies) => provokes(state, me.id, flies));
+  // What its own traits make of the way: water that harms it, and friends that it burns.
+  const { grid } = around(state);
+  const inWater = trait('harmed_by_water') ? memory((at) => !at.altitude && grid.ground(at, mover.size).water) : () => false;
+  const burnt = !trait('entering') ? [] : state.encounter.combatants
+    .filter((x) => x.side === me.side && x.id !== me.id && x.position && !isDead(state, x) && !me.entered?.includes(x.id))
+    .map((x) => ({ id: `burns:${x.id}`, holds: memory((at) => isWithin(state, spaceOf(state, x.id), spaceAt(at), 0)) }));
   const dangers = (a, b, { kind }) => [
+    ...(inWater(b) ? [{ id: 'water' }] : []),
+    ...burnt.filter((x) => x.holds(b) && !x.holds(a)),
     ...((kind === 'fly' ? air : ground) ? threats.filter((x) => x.reaches(a) > x.reaches(b) && x.reacts(a)) : []),
     ...zones.filter((z) => z.holds(b) && (z.always || !z.holds(a))),
   ].map(({ id }) => id);
-  const canStop = (at) => !engine.spaceTakenBy(state.encounter, ctx, me, at);
-  const ways = findWays({ from, spent, heights, step: mover.step, dangers, canStop });
+  // Whoever flows through a gap can't stop halfway.
+  const canStop = (at) => !engine.spaceTakenBy(state.encounter, ctx, me, at) && !(trait('flows') && grid.standBlocked(at, mover.size));
+  const ways = findWays({ from, spent, heights, step: mover.step, least: 5, dangers, canStop });
 
   const prone = viewOf(state, me.id).conditions.includes('prone');
-  const nameOf = (id) => state.encounter.zones.find((z) => z.id === id)?.label ?? `${memberOf(state, id).name}'s reach`;
+  const nameOf = (id) => id === 'water' ? 'the water' : id.startsWith('burns:') ? `${memberOf(state, id.slice(6)).name}'s space, burning them`
+    : state.encounter.zones.find((z) => z.id === id)?.label ?? `${memberOf(state, id).name}'s reach`;
   const taken = drags?.map((id) => memberOf(state, id).name).join(' and ');
   const option = ({ x, y, altitude = 0 }, { path, feet, dangers: found }, short, jumps) => {
     const to = squareName({ x, y });
@@ -341,13 +372,14 @@ export function moveOptions(state, me, extra = null, { apart = false, drags } = 
       ...(enemies.length ? [`leaves ${enemies.map(nameOf).join(' and ')}`] : []),
       ...(areas.length ? [`goes into ${areas.map(nameOf).join(' and ')}`] : []),
     ];
-    const verb = drags ? `Drag ${taken}` : jumps ? 'Jump' : prone ? 'Crawl' : altitude ? 'Fly' : 'Move';
+    const verb = drags ? `Drag ${taken}` : jumps ? 'Jump' : prone ? 'Crawl' : altitude < 0 ? 'Burrow'
+      : altitude ? (mover.budgets.fly ? 'Fly' : 'Climb') : up < 0 ? 'Come up and move' : 'Move';
     return {
-      id: `${drags ? 'drag' : jumps ? 'jump' : 'move'}:${to}${altitude ? `:${altitude}-up` : ''}${short ? ':short' : ''}`,
+      id: `${drags ? 'drag' : jumps ? 'jump' : 'move'}:${to}${levelId(altitude)}${short ? ':short' : ''}`,
       who: me.id,
       kind: 'move',
       cost: 'movement',
-      label: `${verb} to ${to}${altitude ? `, ${altitude} feet up` : ''} (${[`${feet} feet`, ...risk].join(', ')})`,
+      label: `${verb} to ${to}${levelName(altitude)} (${[`${feet} feet`, ...risk].join(', ')})`,
       to,
       feet,
       ...(altitude ? { altitude } : {}),
@@ -358,6 +390,7 @@ export function moveOptions(state, me, extra = null, { apart = false, drags } = 
       action: { type: 'move', id: me.id, path, ...(extra === null ? {} : { extra }), ...(drags ? { drags } : {}) },
     };
   };
+  if (bounds) return prone || up ? [] : findBounds(state, me, { from, spent, mover, dangers, canStop, ways }).map((way) => option(way.path.at(-1), way, false, true));
   const leaps = extra === null && !apart && !drags && !prone && !up
     ? [...findLeaps(state, me, { from, spent, mover, dangers, canStop, ways }), ...findBounds(state, me, { from, spent, mover, dangers, canStop, ways })] : [];
   return [
@@ -381,7 +414,7 @@ const DIRECTIONS = [[0, -1], [-1, 0], [1, 0], [0, 1], [-1, -1], [1, -1], [-1, 1]
  */
 function findLeaps(state, me, { from, spent, mover, dangers, canStop, ways }) {
   const { map } = around(state);
-  if (!(map.difficult.size || map.water.size || map.raised.size || state.encounter.zones.some((z) => z.difficult || z.cost > 1))) return [];
+  if (!(map.difficult.size || map.ice.size || map.water.size || map.raised.size || state.encounter.zones.some((z) => z.difficult || z.cost > 1))) return [];
   const walked = new Map(ways.map(({ at, cheapest }) => [`${at.x},${at.y},${at.altitude ?? 0}`, cheapest.feet]));
   const ran = me.leap?.run ?? 0;
   const best = new Map();
@@ -454,7 +487,7 @@ export function specialMoves(state, me) {
     return [{ id: 'move:land', who: me.id, kind: 'move', cost: 'none', label: 'Come down from the jump', action: { type: 'land', id: me.id } }];
   }
   const options = [];
-  const held = encounter.effects.filter(({ condition, source }) => condition === 'grappled' && source === me.id).map(({ target }) => target);
+  const held = encounter.effects.filter(({ condition, source, place }) => condition === 'grappled' && source === me.id && !place).map(({ target }) => target);
   if (held.length) options.push(...moveOptions(state, me, null, { drags: [...new Set(held)] }).filter(({ action }) => !engineCheck(state, action).length));
 
   // "each foot of the jump costs a foot of movement" (page 183). The map counts height by fives.
@@ -463,7 +496,7 @@ export function specialMoves(state, me) {
   const gets = (x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) > reach &&
     feetBetween(state, spaceOf(state, me.id, high), spaceOf(state, x.id)) <= reach;
   const action = { type: 'move', id: me.id, path: [high] };
-  if (!me.altitude && encounter.combatants.some((x) => x.side !== me.side && x.altitude && x.position && !isHiddenFrom(state, me.id, x.id) && gets(x)) && !engineCheck(state, action).length) {
+  if (!me.altitude && encounter.combatants.some((x) => x.side !== me.side && x.altitude > 0 && x.position && !isHiddenFrom(state, me.id, x.id) && gets(x)) && !engineCheck(state, action).length) {
     options.push({ id: 'jump:up', who: me.id, kind: 'move', cost: 'movement', label: 'Jump 5 feet up', feet: 5, altitude: 5, jumps: true, action });
   }
   return options;

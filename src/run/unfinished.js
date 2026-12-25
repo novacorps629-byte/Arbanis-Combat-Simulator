@@ -5,20 +5,28 @@
 // stat block is read instead: an ability that is only text does nothing in a fight.
 
 import * as engine from '../../engine/dist/index.js';
+import { namedAbilities } from '../rules/monster-options.js';
 import { readMultiattack } from '../rules/multiattack.js';
+import { unreadPart } from '../rules/stat-block.js';
 import { abilityId } from './coverage.js';
 import { listing } from './names.js';
 
 /** Parts of an ability's entry that fights act on. */
 const WORKING = ['attack', 'save', 'casts', 'aura', 'save_advantage', 'attack_advantage', 'no_opportunity_attacks', 'absorbs', 'no_healing',
-  'advantage_aura', 'regeneration', 'fortitude', 'parry', 'redirect', 'uses', 'pack_tactics', 'once_per_round'];
+  'advantage_aura', 'regeneration', 'fortitude', 'parry', 'redirect', 'uses', 'pack_tactics', 'once_per_round',
+  // Moving, light, water and touch.
+  'light_weakness', 'running_water', 'stake', 'shares_space', 'flows', 'incorporeal', 'burrows_rock', 'web_walker', 'ice_walk', 'clings', 'light_drag', 'leap',
+  'entering', 'harmed_by_water', 'corrodes', 'barbed', 'berserk', 'averse_to', 'slowed_by', 'rough_ground', 'blurred', 'always_has', 'reactive', 'magic_proof', 'bound',
+  'adhesive', 'origin',
+  // What monsters do besides, and their Reactions and bodies.
+  'deed', 'reacts', 'heads', 'head_reactions', 'limbs', 'reflects_spells'];
 /** Text that changes nothing in a fight on these maps, or that is handled without data. */
-const NOTHING_LOST = /^(?:Amphibious|Limited Amphibiousness|Hold Breath|Water Breathing|Illumination|Mimicry|Legendary Resistance|Evasion|Beast of Burden|Compression|Treasure Sense|Sense Magic|Iron Scent|Ethereal Sight|Telepathic Bond|Probing Telepathy|Shark Telepathy|Shielded Mind|Divine Awareness|Speak with Beasts and Plants|Siege Monster|Soul Bag|Spirit Jar|Wishes|Troll Spawn|Training|Draconic Origin|Vampiric Connection|Forbiddance|Tunneler|Web Walker|Spider Climb|Ice Walk|Standing Leap|Running Leap|Jumper|Heart Sight|Inscrutable|.* Restoration)(?: \(.*)?$/;
+const NOTHING_LOST = /^(?:Amphibious|Limited Amphibiousness|Hold Breath|Water Breathing|Illumination|Mimicry|Legendary Resistance|Evasion|Beast of Burden|Compression|Treasure Sense|Sense Magic|Iron Scent|Ethereal Sight|Telepathic Bond|Probing Telepathy|Shark Telepathy|Shielded Mind|Divine Awareness|Speak with Beasts and Plants|Siege Monster|Soul Bag|Spirit Jar|Wishes|Troll Spawn|Training|Vampiric Connection|Forbiddance|Heart Sight|Inscrutable|.* Restoration)(?: \(.*)?$/;
 /** "The goblin takes the Disengage or Hide action.", which movement.js reads. */
 const QUICK_ACTION = /^The [\w -]+ takes the [\w, ]+ action\.$/;
 /** What an attack's text says after its damage. The goblins' extra damage is in the data. */
-const DAMAGE = /^.*?_Hit(?: or Miss)?:_\s*/s;
-const DEALT = /^(?:,? ?(?:plus|or)? ?\d+(?: \([^)]*\))? \w+ damage(?: (?:if|when) the attack roll had Advantage)?)*/;
+const DAMAGE = /^.*?_?Hit(?: or Miss)?:_?\s*/s;
+const DEALT = /^(?:,? ?(?:plus|or)? ?\d+(?: \([^)]*\))? \w+ damage(?: (?:if|when) the attack roll had Advantage)?)+/i;
 
 /**
  * Everything in a setup that doesn't work, or not fully.
@@ -126,15 +134,32 @@ function ofCreature(monster, { coverage, catalog }, found) {
           continue;
         }
       }
-      if (entry.attack) {
+      // What the data of a creature that isn't in the SRD leaves out, by its own words.
+      const unread = isListed ? '' : unreadPart(entry, monster.traits.find(({ origin }) => origin)?.origin);
+      if (!isListed && section === 'reactions' && !entry.parry && !entry.redirect && !entry.reacts && !entry.casts) {
+        add(name);
+        continue;
+      }
+      if (!isListed && entry.casts && section === 'reactions') {
+        const others = entry.casts.spells.filter(({ spell }) => spell !== 'counterspell').map(({ spell }) => catalog.spells[spell].name);
+        if (others.length) add(name, `As a Reaction, only Counterspell works, not ${listing(others)}.`);
+        continue;
+      }
+      if (unread) {
+        add(`part of ${name}`, unread);
+        continue;
+      }
+      if (entry.attack && isListed) {
         const rest = entry.text.replace(DAMAGE, '').replace(DEALT, '').replace(/^[\s.,]+/, '');
-        if (rest) add(`what ${name} does besides damage`, rest);
+        // What a hit does besides damage is in the data then, or when more damage comes.
+        const isRead = entry.attack.on_hit?.length || entry.attack.damage.some(({ when }) => when);
+        if (rest && !isRead) add(`what ${name} does besides damage`, rest);
         continue;
       }
       if (WORKING.some((key) => (Array.isArray(entry[key]) ? entry[key].length : entry[key])) || entry.attacks?.length) continue;
       if (NOTHING_LOST.test(entry.name) || QUICK_ACTION.test(entry.text)) continue;
       if (name === 'Multiattack') {
-        if (!readMultiattack(entry.text, attacks, 'same', monster.multiattack)) add('Multiattack', entry.text);
+        if (!readMultiattack(entry.text, attacks, 'same', monster.multiattack, namedAbilities(monster))) add('Multiattack', entry.text);
         continue;
       }
       add(name);

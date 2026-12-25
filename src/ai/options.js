@@ -5,9 +5,10 @@
 import { placeArea } from '../core/area.js';
 import { distance, key, parseSquare, spaceSquares } from '../core/grid.js';
 import { coverFrom, lineClear, look } from '../core/sight.js';
+import { sparing, transmuted, twins } from './arcane.js';
 import { auraWorth } from './holy.js';
 import { formsOf } from './martial.js';
-import { bestWeapon, caution, dangerAt, feetLeft, feetTo, getsThrough, harm, looksImmune, modeOf, price, ruleWorth, seenAhead, suffers, typeFor, wanted, worth, worthOn } from './score.js';
+import { brokenWorth, bestWeapon, caution, dangerAt, feetLeft, feetTo, getsThrough, groundHarm, harm, looksImmune, modeOf, price, ruleWorth, seenAhead, suffers, typeFor, wanted, worth, worthOn } from './score.js';
 
 /** How many places are looked at closely. */
 const CLOSER = 8;
@@ -16,10 +17,15 @@ const SPOILT = 0.5;
 const COVER = { none: 0, half: 2, 'three-quarters': 5 };
 
 /** What a use costs, and which of the two actions of a turn it takes. */
-const slotOf = ({ cost }) => (cost === 'bonus_action' ? 'bonus' : cost === 'free' ? 'free' : 'main');
+export const slotOf = ({ cost }) => (cost === 'bonus_action' ? 'bonus' : cost === 'free' ? 'free' : 'main');
+
+/** How many attacks it has left, or gets with its action, with this weapon: a pact weapon can have more. */
+const attacksWith = (me, { pact }) => (me.attacksLeft
+  ? Math.max(1, me.attacksLeft - (pact ? 0 : me.pactOnly ?? 0))
+  : Math.max(me.attacksPerAction, pact ? me.pactAttacks ?? 0 : 0));
 
 /** Whether something only does good, so that it is for one's own side. */
-const isHelp = (does) => Boolean(does.heal || does.temporary || does.removes || does.weaponBonus || does.hides || does.arms || does.veils || does.wards || does.revives || does.cures || does.boost || does.summons || does.restores || does.flies || does.hastens || does.reveals || does.strike || does.shell
+const isHelp = (does) => !does.mark && Boolean(does.heal || does.temporary || does.removes || does.weaponBonus || does.hides || does.arms || does.veils || does.wards || does.revives || does.cures || does.boost || does.summons || does.restores || does.flies || does.hastens || does.reveals || does.strike || does.shell || does.boosts
   || (does.roll === 'none' && does.modifiers?.length && !(does.damage.dice + does.damage.flat)));
 
 /**
@@ -37,8 +43,10 @@ export function extrasOf({ view, me }, options) {
     // What is for several at once has its targets in its parts, and is a use of its own.
     const single = option.target && !does.parts;
     const id = single ? name.slice(0, -target.length - 1) : name;
-    if (!extras.has(id)) extras.set(id, { id, kind, cost, label, aim: 'creature', does, action, ways: new Map() });
-    extras.get(id).ways.set(single ? target : me.id, option);
+    // Resilient Sphere does one thing for a friend and another to an enemy.
+    const use = `${id} ${does.roll}`;
+    if (!extras.has(use)) extras.set(use, { id, kind, cost, label, aim: 'creature', does, action, ways: new Map() });
+    extras.get(use).ways.set(single ? target : me.id, option);
   }
   return [...extras.values()];
 }
@@ -92,37 +100,61 @@ export function usesOf(scene, extras = []) {
       continue;
     }
     const helps = isHelp(does);
-    const cost = price(scene, does);
-    const attacks = kind === 'attack' && entry.cost === 'attack' ? me.attacksLeft || me.attacksPerAction : 1;
+    const attacks = kind === 'attack' && entry.cost === 'attack' ? attacksWith(me, does) : 1;
     const targets = [];
     const consider = does.revives ? scene.fallen.filter((x) => entry.ways?.has(x.id))
       : does.dispels ? [...friends, ...foes].filter((x) => x.space && entry.ways?.has(x.id))
       : helps
       ? friends.filter((x) => x.space && (!entry.ways || entry.ways.has(x.id)) && (entry.aim !== 'self' || x === me))
-      : foes.filter((x) => (!entry.ways || entry.ways.has(x.id)) && (!x.down || (kind === 'attack' && scene.profile.ruthless)));
+      : foes.filter((x) => (!entry.ways || entry.ways.has(x.id)) && (does.down ? x.down && scene.profile.ruthless : !x.down || (kind === 'attack' && scene.profile.ruthless)));
     for (const x of consider) {
       // Some features only work on those it has hit, or done something else to, already.
       if (does.only && !does.only.includes(x.id)) continue;
       // An attack can be made in more than one way: the best with Disadvantage, without either, and with Advantage.
       const forms = kind === 'attack' ? [-1, 0, 1].map((mode) => formsOf(scene, does, x, mode, attacks)) : null;
       // Which spells Dispel Magic could end is different for each creature.
-      const own = does.dispels ? entry.ways.get(x.id).does : does;
+      const other = x.friend ? null : transmuted(scene, does, x);
+      const own = does.dispels ? entry.ways.get(x.id).does : other?.does ?? does;
       const fits = forms?.[1].does ?? own;
       const how = (mode) => worthOn(scene, forms?.[mode + 1].does ?? own, x, { mode, attacks });
       const rule = ruleWorth(scene, entry, x);
       const usual = how(0);
       if (usual <= 0 && (does.dispels || !(rule > 0 && (does.heal ? x.left < x.max : usual === 0 && !x.down)))) continue;
       const by = fits.roll === 'attack' ? [how(-1), usual, how(1)] : [usual, usual, usual];
-      const chosen = chosenFor(scene, entry, x);
+      const chosen = other ? { ...chosenFor(scene, entry, x), ...other.change } : chosenFor(scene, entry, x);
+      const cost = price(scene, does) + (other?.cost ?? 0);
       targets.push({
         x, by: by.map((value) => value - cost + rule), change: chosen ?? forms?.[1].change, does: fits, attacks, ...(forms ? { forms } : {}), extra: rule - cost, ahead: seenAhead(scene, does),
         // For looking ahead (ahead.js), which rolls instead of taking the average.
         ...(x.friend ? {} : { dulls: getsThrough(scene, fits, x), immune: looksImmune(scene, fits, x) }),
       });
     }
-    if (targets.length) uses.push({ entry, slot: slotOf(entry), targets, reach: does.melee && does.reach ? does.reach : does.long || does.range || does.reach || 0 });
+    if (targets.length) uses.push({ entry, slot: slotOf(entry), targets, scene, reach: does.melee && does.reach ? does.reach : does.long || does.range || does.reach || 0 });
   }
+  uses.push(...withAttacks(scene, uses));
   return uses.filter((one) => one.entry.kind !== 'attack' || !uses.some((two) => two !== one && beats(two, one)));
+}
+
+/**
+ * An ability that is part of a Multiattack goes with the attacks that are left (P31): it is planned
+ * beside them, for what it does less what the attacks it takes the place of would do.
+ */
+function withAttacks({ me }, uses) {
+  const strikes = uses.filter(({ entry, slot }) => entry.kind === 'attack' && slot === 'main');
+  const left = me.attacksLeft || me.attacksPerAction;
+  const more = [];
+  for (const use of uses) {
+    const { action, cost, does } = use.entry;
+    if (!action?.multiattack) continue;
+    const { replaces = 0 } = action;
+    const lost = !replaces || (cost === 'free' && !me.attacksLeft) ? 0
+      : (Math.max(0, ...strikes.flatMap(({ targets }) => targets.map(({ by }) => by[1]))) / left) * replaces;
+    const targets = use.targets.map((target) => ({ ...target, by: target.by.map((value) => value - lost), extra: target.extra - lost }));
+    if (cost === 'free') use.targets = targets;
+    // Before the first attack it can also be all of the action.
+    else if (strikes.length && left > replaces) more.push({ ...use, slot: 'free', targets, entry: { ...use.entry, does: { ...does, attacking: true } } });
+  }
+  return more;
 }
 
 const beats = (one, two) =>
@@ -145,9 +177,17 @@ export function placesOf(scene, moves) {
 /** The harm of getting somewhere: Opportunity Attacks, and areas on the way. */
 export function wayHarm(scene, move, disengaged = false) {
   if (!move) return 0;
-  let damage = 5 * (move.crosses?.length ?? 0);
+  const burnt = (move.crosses ?? []).filter((id) => id.startsWith('burns:'));
+  let damage = 5 * ((move.crosses?.length ?? 0) - burnt.length);
   if (!disengaged) for (const id of move.provokes ?? []) damage += scene.foes.find((x) => x.id === id)?.power ?? 5;
-  return damage ? harm(scene, damage) : 0;
+  // A friend it would burn on the way counts like one caught in an area of effect.
+  const friends = burnt.reduce((sum, id) => {
+    const x = scene.friends.find((y) => `burns:${y.id}` === id);
+    if (!x) return sum;
+    const does = { roll: 'none', damage: { dice: scene.me.minds?.burns ?? 5, flat: 0, types: ['fire'] } };
+    return sum + (1.5 + 2 * scene.profile.teamwork) * worthOn(scene, does, { ...x, friend: false, damage: x.max - x.left, save: 1 });
+  }, 0);
+  return (damage ? harm(scene, damage) : 0) + friends;
 }
 
 /** The range it likes to fight at: its profile's, or the one its best attack has. */
@@ -160,10 +200,16 @@ export function likedRange(scene) {
 }
 
 /** What standing somewhere is worth, before anything is done there. Zero is a safe, good place. */
-export function placeWorth(scene, space, goal, range = likedRange(scene)) {
+export function placeWorth(scene, space, goal, range = likedRange(scene), aid = null) {
   const { profile, me, standing, friends, grid, view } = scene;
   const { aggression, teamwork, cunning, priorities } = profile;
-  let sum = -harm(scene, dangerAt(scene, me, space)) * (cover(scene, space) ? 0.85 : 1);
+  let sum = -harm(scene, dangerAt(scene, me, space)) * (cover(scene, space) ? 0.85 : 1) - groundHarm(scene, space);
+  // Fire Form: coming into an enemy's space burns it.
+  if (me.minds?.burns) {
+    const on = (at, x) => distance(grid, at, x.space) === 0;
+    const burnt = standing.filter((x) => on(space, x) && !on(me.space, x));
+    for (const x of burnt) sum += worthOn(scene, { roll: 'none', damage: { dice: me.minds.burns, flat: 0, types: ['fire'] } }, x);
+  }
   if (!standing.length) return sum;
   const unit = worth({ power: Math.max(me.power, 4) }) / TURNS_TO_MATTER;
   const nearest = Math.min(...standing.map((x) => distance(grid, space, x.space)));
@@ -172,6 +218,10 @@ export function placeWorth(scene, space, goal, range = likedRange(scene)) {
   if (goal) {
     const left = feetLeft(scene, goal, space.position) + 5;
     if (left > range[1]) sum -= ((left - range[1]) / 5) * unit * (0.4 + aggression);
+  }
+  if (aid) {
+    const left = feetLeft(scene, aid.x, space.position) + 5;
+    if (left > aid.reach) sum -= ((left - aid.reach) / 5) * unit * (priorities.heal / 3) * (0.5 + teamwork) * 2.5;
   }
   for (const zone of view.zones) {
     if (zone.harms && !zone.spares.includes(me.id) && zone.squares.includes(key(space.position.x, space.position.y))) sum -= harm(scene, 7);
@@ -194,13 +244,17 @@ const TURNS_TO_MATTER = 25;
 
 const cover = ({ grid, profile }, { position: { x, y } }) => profile.cunning >= 0.3 && grid.cover.has(key(x, y));
 
+/** Whether the ground is between two spaces, because someone has burrowed. */
+const isBelow = (one, two, feet) => (one.altitude < 0 || two.altitude < 0) && !(one.altitude < 0 && two.altitude < 0 && feet <= 5);
+
 /** Whether a use can reach a target from a space, and with Advantage or not. */
 function aimFrom(scene, use, target, space, threatened) {
   const feet = distance(scene.grid, space, target.x.space);
+  if (target.x !== scene.me && isBelow(space, target.x.space, feet)) return null;
   if (feet > use.reach && !(target.x === scene.me)) return null;
   if (target.does.roll !== 'attack') return 0;
   const ally = scene.friends.some((y) => y !== scene.me && !y.down && y.space && distance(scene.grid, y.space, target.x.space) <= 5);
-  return modeOf(scene, target.x, feet, { melee: target.does.melee, normal: target.does.range ?? 0, threatened, ally, tooHeavy: target.does.tooHeavy, ability: target.does.ability, attack: target.does.attack });
+  return modeOf(scene, target.x, feet, { melee: target.does.melee, normal: target.does.range ?? 0, threatened, ally, tooHeavy: target.does.tooHeavy, ability: target.does.ability, attack: target.does.attack, favors: target.does.favors });
 }
 
 /**
@@ -219,6 +273,9 @@ function choicesFrom(scene, uses, space, closely) {
   const all = { main: [], bonus: [], free: [] };
   for (const use of uses) {
     if (use.entry.does.area) continue;
+    // Engulf and the like: only through someone it can get to from there.
+    const { far, parts } = use.entry.does;
+    if (far && !parts.every((part) => scene.foes.some(({ id, space: at }) => id === part.target && distance(scene.grid, space, at) <= far))) continue;
     const found = [];
     for (const target of use.targets) {
       const mode = aimFrom(scene, use, target, space, threatened);
@@ -239,10 +296,15 @@ function choicesFrom(scene, uses, space, closely) {
     const taken = found.filter(({ value }) => value > 0);
     // Each target could come first, with the best of the others when it takes several.
     for (const first of count > 1 ? taken.slice(0, 1) : taken) {
-      const together = [first, ...taken.filter((one) => one !== first)].slice(0, count);
+      const rest = taken.filter((one) => one !== first);
+      const together = [first, ...rest].slice(0, count);
+      // Twinned Spell: one more, when that is worth it.
+      const twin = rest[count - 1];
+      const twinned = twin && twins(scene, use.entry.does, twin.value - twin.target.extra);
+      if (twinned) together.push(twin);
       // The price is paid once, however many it is aimed at.
       const value = together.reduce((sum, one, i) => sum + one.value - (i ? one.target.extra : 0), 0);
-      all[use.slot].push({ use, target: { ...first.target, cover: first.behind }, targets: together.map(({ target }) => target.x.id), value });
+      all[use.slot].push({ use, target: { ...first.target, cover: first.behind }, targets: together.map(({ target }) => target.x.id), value, ...(twinned ? { change: { metamagic: { option: 'twinned' } } } : {}) });
     }
   }
   return all;
@@ -323,6 +385,7 @@ const covers = ({ shape, size }, point, { x, y }) => {
 export function bestArea(scene, uses, space) {
   const { grid, me, standing, friends } = scene;
   const best = { main: null, bonus: null, free: null };
+  if (space.altitude < 0) return best;
   const from = { x: space.position.x + space.size / 2, y: space.position.y + space.size / 2 };
   for (const use of uses) {
     const { does } = use.entry;
@@ -332,14 +395,17 @@ export function bestArea(scene, uses, space) {
     const blow = does.damage.dice + does.damage.flat;
     /** What an area is worth that has these squares in it. */
     const valueOf = (has) => {
-      const isIn = (at) => spaceSquares(at).some(has);
+      const isIn = (at) => !(at.altitude < 0) && spaceSquares(at).some(has);
       const caught = use.targets.filter(({ x }) => isIn(x.space));
       if (!caught.length) return null;
       const hurt = own.filter((one) => isIn(one.space) || (one.x === me && does.onSelf));
       // A Fireball bead is kept for a group, when most of it would be wasted on the only one it reaches.
       const used = use.entry.kind === 'item' && caught.length === 1 && blow ? Math.min(1, caught[0].x.left / blow) : 1;
-      const value = used * caught.reduce((sum, { by, extra }, i) => sum + by[1] - (i ? extra : 0), 0) - hurt.reduce((sum, { cost }) => sum + cost, 0);
-      return { value, ids: [...caught, ...(does.roll !== 'none' ? hurt : [])].map(({ x }) => x.id) };
+      // Sculpt Spells and Careful Spell keep some of them safe.
+      const kept = hurt.length ? sparing(scene, does, hurt) : null;
+      const value = used * caught.reduce((sum, { by, extra }, i) => sum + by[1] - (i ? extra : 0), 0) - hurt.reduce((sum, { cost }) => sum + cost, 0) + (kept ? kept.saved - kept.price : 0);
+      const ids = [...caught, ...(does.roll !== 'none' ? hurt : [])].map(({ x }) => x.id).filter((id) => !kept?.ids.includes(id));
+      return { value, ids, ...(kept ? { change: kept.change } : {}) };
     };
     let spots;
     if (['sphere', 'cylinder', 'cube'].includes(area.shape)) {
@@ -367,7 +433,10 @@ export function bestArea(scene, uses, space) {
       const found = valueOf(({ x, y }) => squares.has(key(x, y)));
       if (found?.value > 0 && !(top?.value >= found.value)) top = { ...found, spot };
     }
-    if (top && !(best[use.slot]?.value >= top.value)) best[use.slot] = { use, target: use.targets[0], targets: [], area: top.spot, caught: top.ids, value: top.value };
+    // What an area takes from an enemy that looking ahead doesn't see.
+    const broken = !top || !does.breaks ? 0 : use.targets.filter(({ x }) => top.ids.includes(x.id)).reduce((sum, { x }) => sum + brokenWorth(scene, does, x), 0);
+    const [first] = use.targets;
+    if (top && !(best[use.slot]?.value >= top.value)) best[use.slot] = { use, target: broken ? { ...first, ahead: (first.ahead ?? 0) + broken } : first, targets: [], area: top.spot, caught: top.ids, value: top.value, ...(top.change ? { change: top.change } : {}) };
   }
   return best;
 }
@@ -381,6 +450,34 @@ export function goalOf(scene, uses) {
     if (!best || value > best.value) best = { x, value };
   }
   return best?.x ?? null;
+}
+
+/**
+ * An ally it urgently wants to heal, and how near it has to be for that, so that it doesn't back away
+ * from someone out of reach. With no healing left this turn, it thinks of the next one.
+ */
+export function aidOf(scene, uses) {
+  let best = null;
+  const offer = (x, reach, score) => {
+    const value = score / (1 + feetLeft(scene, x, scene.me.space.position) / Math.max(20, scene.me.speed));
+    if (!best || value > best.value) best = { x, reach, value };
+  };
+  for (const use of uses) {
+    if (!use.entry.does.heal) continue;
+    for (const target of use.targets) {
+      if (!target.x.friend || target.x === scene.me || !target.x.space) continue;
+      if (target.by[1] >= 100 || target.x.down) offer(target.x, use.reach, target.by[1]);
+    }
+  }
+  if (!best && scene.me.healReach) {
+    const stub = { id: 'heal', kind: 'feature', does: { heal: 1 } };
+    for (const x of scene.friends) {
+      if (x === scene.me || !x.space || x.left >= x.max) continue;
+      const rule = ruleWorth(scene, stub, x);
+      if (rule >= 100 || x.down) offer(x, scene.me.healReach, Math.max(rule, 100));
+    }
+  }
+  return best;
 }
 
 const takesSlot = (choice) => choice?.use.entry.kind === 'spell' && choice.use.entry.does.level > 0;

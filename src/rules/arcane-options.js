@@ -11,6 +11,7 @@ import { around, context, isDead, isDown, memberOf, viewOf } from './fight.js';
 import { castWays, isHelpful } from './more-options.js';
 import { spaceOf } from './movement.js';
 import { canReact, isHiddenFrom } from './senses.js';
+import { offerHigher } from './higher-options.js';
 
 const averageOf = (dice) => {
   const { groups, modifier } = parseDice(dice);
@@ -177,7 +178,7 @@ export function offerArcane(state, me, { action, targets }, offer) {
       const type = typeFor(state, me, m.damage_types, enemy);
       offer(id, { targets: [id], damage_type: type }, { way: type, choose: { damage_type: [...m.damage_types] } });
     }
-  } else return false;
+  } else return offerHigher(state, me, { action, targets, spell, slot }, offer);
   return true;
 }
 

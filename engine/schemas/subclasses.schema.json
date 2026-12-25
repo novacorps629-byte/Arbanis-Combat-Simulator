@@ -536,6 +536,93 @@
                       "long_rests"
                     ],
                     "additionalProperties": false
+                  },
+                  "chosen": {
+                    "type": "object",
+                    "properties": {
+                      "choice": {
+                        "type": "string"
+                      },
+                      "second": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "choice"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "at_will": {
+                    "type": "boolean"
+                  },
+                  "self_only": {
+                    "type": "boolean"
+                  },
+                  "max_dice": {
+                    "type": "boolean"
+                  },
+                  "in_shadow": {
+                    "type": "boolean"
+                  },
+                  "costs": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "spells": {
+                          "minItems": 1,
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "uses": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "level": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 20
+                        },
+                        "later": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "spells",
+                        "uses",
+                        "level"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "raises": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "level": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 20
+                        },
+                        "most": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "level",
+                        "most"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "heard": {
+                    "type": "boolean"
                   }
                 },
                 "additionalProperties": false
@@ -1021,6 +1108,10 @@
               "savage_attacker",
               "sleepless",
               "critical_move",
+              "sorcery_incarnate",
+              "arcane_apotheosis",
+              "overchannel",
+              "dragon_companion",
               "dexterity_jump",
               "aura_of_protection",
               "aura_of_courage",
@@ -1079,10 +1170,27 @@
               "peerless_aim",
               "blink_steps",
               "improve_fate",
+              "prescience",
+              "uncanny_observation",
               "overcome_defenses",
               "overwhelming_strike",
               "merge_with_shadows",
-              "free_casting"
+              "free_casting",
+              "words_of_creation",
+              "peerless_skill",
+              "eldritch_master",
+              "dark_ones_own_luck",
+              "hurl_through_hell",
+              "devils_sight",
+              "eldritch_mind",
+              "pact_of_the_blade",
+              "thirsting_blade",
+              "devouring_blade",
+              "eldritch_smite",
+              "lifedrinker",
+              "pact_of_the_chain",
+              "chain_master",
+              "gift_of_the_protectors"
             ]
           }
         },
@@ -1188,6 +1296,66 @@
             "additionalProperties": false
           }
         },
+        "spell_range": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "spell": {
+                "type": "string"
+              },
+              "per_class_level": {
+                "type": "integer",
+                "minimum": 5,
+                "maximum": 9007199254740991
+              },
+              "min_range": {
+                "default": 10,
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "spell",
+              "per_class_level"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "spell_push": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "spell": {
+                "type": "string"
+              },
+              "feet": {
+                "type": "integer",
+                "minimum": 5,
+                "maximum": 9007199254740991
+              },
+              "max_size": {
+                "default": "large",
+                "type": "string",
+                "enum": [
+                  "tiny",
+                  "small",
+                  "medium",
+                  "large",
+                  "huge",
+                  "gargantuan"
+                ]
+              }
+            },
+            "required": [
+              "spell",
+              "feet"
+            ],
+            "additionalProperties": false
+          }
+        },
         "actions": {
           "default": [],
           "type": "array",
@@ -1236,7 +1404,15 @@
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991
                   },
+                  "amount": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
                   "for_slot": {
+                    "type": "boolean"
+                  },
+                  "for_pact_slot": {
                     "type": "boolean"
                   }
                 },
@@ -1244,6 +1420,31 @@
                   "resource"
                 ],
                 "additionalProperties": false
+              },
+              "binds_blade": {
+                "type": "boolean"
+              },
+              "eldritch_smite": {
+                "type": "boolean"
+              },
+              "lifedrinker": {
+                "type": "boolean"
+              },
+              "hurls_through_hell": {
+                "type": "boolean"
+              },
+              "magical_cunning": {
+                "type": "boolean"
+              },
+              "protects": {
+                "type": "boolean"
+              },
+              "commands_familiar": {
+                "type": "string",
+                "enum": [
+                  "attack",
+                  "bonus"
+                ]
               },
               "temp_hp": {
                 "type": "object",
@@ -1317,7 +1518,8 @@
                 "type": "string",
                 "enum": [
                   "unarmed",
-                  "monk"
+                  "monk",
+                  "pact"
                 ]
               },
               "teleports": {
@@ -1809,6 +2011,9 @@
               "hallows": {
                 "type": "boolean"
               },
+              "presents": {
+                "type": "boolean"
+              },
               "slot_restores": {
                 "type": "integer",
                 "minimum": 1,
@@ -1943,6 +2148,7 @@
                           "add",
                           "subtract",
                           "reroll",
+                          "reroll_advantage",
                           "advantage",
                           "disadvantage",
                           "replace"
@@ -2045,6 +2251,15 @@
                         ]
                       },
                       "own_roll_free": {
+                        "type": "boolean"
+                      },
+                      "conditions": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "self_ok": {
                         "type": "boolean"
                       }
                     },
@@ -2279,9 +2494,21 @@
                           "enum": [
                             "zero_hp",
                             "spell",
-                            "caster_dies"
+                            "caster_dies",
+                            "damaged"
                           ]
                         }
+                      },
+                      "mounts": {
+                        "type": "boolean"
+                      },
+                      "speed": {
+                        "type": "integer",
+                        "minimum": 5,
+                        "maximum": 9007199254740991
+                      },
+                      "shares": {
+                        "type": "string"
                       },
                       "unique": {
                         "default": false,

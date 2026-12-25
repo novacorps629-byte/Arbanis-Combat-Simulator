@@ -1,0 +1,7 @@
+{
+  "id": "held-fast",
+  "name": "held in the Tarrasque",
+  "source": "srd-5.2.1",
+  "description": "It can't teleport.",
+  "no_teleport": true
+}

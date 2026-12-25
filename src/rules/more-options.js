@@ -10,6 +10,7 @@ import { key, spaceSquares } from '../core/grid.js';
 import { effectOf, itemCasting } from './effects.js';
 import { around, context, engineCheck, isDead, memberOf, viewOf } from './fight.js';
 import { otherWeapons } from './hands.js';
+import { handWords } from './higher-options.js';
 import { canShine, holyWays, offerLayOnHands, offerSacredWeapon } from './holy.js';
 import { inventoryOf, quickly } from './item-options.js';
 import { feetBetween, spaceOf } from './movement.js';
@@ -58,7 +59,7 @@ function forceDoes(state, me, spell, zone) {
 
 /** Whether a spell only does its targets good, so that it's offered for one's own side alone. */
 export const isHelpful = (mechanics) =>
-  Boolean(mechanics) && !mechanics.save && !mechanics.attack &&
+  Boolean(mechanics) && !mechanics.save && !mechanics.attack && !mechanics.mark &&
   Boolean(mechanics.heal || mechanics.lasts || mechanics.modifiers?.length || mechanics.removes || mechanics.weapon_bonus || mechanics.stabilizes || mechanics.grants || mechanics.revives || mechanics.forms
     || mechanics.temp_hp || mechanics.lifts_curses || mechanics.cures || mechanics.rests || mechanics.restores_slot);
 
@@ -84,12 +85,12 @@ export function castWays(state, mechanics, target) {
   return [{ change: {} }];
 }
 
-/** The squares beside a target, or its own, where a spell's force can attack it, nearest first. */
-export function forcePoints(state, target, from) {
+/** The squares beside a target, or its own, where a spell's force so `wide` can attack it, nearest first. */
+export function forcePoints(state, target, from, wide = 1) {
   const space = spaceOf(state, target);
   const { x, y } = space.position;
   const points = [];
-  for (let dx = -1; dx <= space.size; dx++) for (let dy = -1; dy <= space.size; dy++) points.push({ x: x + dx, y: y + dy });
+  for (let dx = -wide; dx <= space.size; dx++) for (let dy = -wide; dy <= space.size; dy++) points.push({ x: x + dx, y: y + dy });
   const feet = (at) => Math.max(Math.abs(at.x - from.x), Math.abs(at.y - from.y));
   return points.sort((a, b) => feet(a) - feet(b));
 }
@@ -121,14 +122,68 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
   const types = feature.save?.damage?.types ?? [];
 
   // Offered at its own moment, as an attack's follow-up or after a roll.
-  if (feature.teleports || feature.modifies_roll || feature.after_damage_reduced || feature.spreads_mark) return;
+  if (feature.teleports || feature.modifies_roll || feature.after_damage_reduced || feature.spreads_mark || feature.protects) return;
   if (feature.key === 'druid:wild-companion') {
     offerCompanion(state, me, entry, add);
     return;
   }
   if (feature.restores?.for_slot) {
-    // Wild Resurgence (page 43): a spell slot, of any level, for a use of Wild Shape.
+    // Wild Resurgence (page 43) and Font of Inspiration (page 32): a spell slot for a use.
     for (const { level } of sheetOf(state, me).play.spell_slots) offer({ level }, { label: `${entry.label} (level ${level})` });
+    return;
+  }
+  if (feature.restores?.for_pact_slot) {
+    offer({}, { label: entry.label });
+    return;
+  }
+  if (feature.binds_blade) {
+    // Pact of the Blade (SRD p. 74): conjure a melee weapon or bond with a carried magic weapon.
+    const weapons = Object.values(around(state).catalog.weapons).filter((w) => w.kind === 'melee').map((w) => w.id);
+    offer({ weapon: 'longsword' }, { label: `${entry.label} (Longsword)`, choose: { weapon: weapons } });
+    for (const line of sheetOf(state, me).attacks.filter((a) => a.item && a.kind === 'melee')) {
+      offer({ item: line.item }, { label: `${entry.label} (${line.name})` });
+    }
+    return;
+  }
+  if (feature.eldritch_smite) {
+    const hitIds = [...new Set((me.pact_hits ?? []).map((x) => x.on))];
+    for (const id of hitIds) {
+      if (memberOf(state, id)?.side !== me.side && !isDead(state, memberOf(state, id))) {
+        offer({ target: id }, { label: `${entry.label} on ${byName(state, id)}`, target: id, choose: { prone: [true, false] } });
+      }
+    }
+    return;
+  }
+  if (feature.lifedrinker) {
+    const hitIds = [...new Set((me.pact_hits ?? []).map((x) => x.on))];
+    for (const id of hitIds) {
+      if (memberOf(state, id)?.side !== me.side && !isDead(state, memberOf(state, id))) {
+        offer({ target: id, damage_type: 'necrotic' }, { label: `${entry.label} on ${byName(state, id)}`, target: id, choose: { damage_type: ['necrotic', 'psychic', 'radiant'], heal: [true, false] } });
+      }
+    }
+    return;
+  }
+  if (feature.hurls_through_hell) {
+    const hitIds = [...new Set(me.hits ?? [])];
+    for (const id of hitIds) {
+      if (memberOf(state, id)?.side !== me.side && !isDead(state, memberOf(state, id))) {
+        offer({ target: id }, { label: `${entry.label} on ${byName(state, id)}`, target: id });
+      }
+    }
+    return;
+  }
+  if (feature.commands_familiar) {
+    const fam = state.encounter.combatants.find((x) => x.summon?.by === me.id && x.summon.source === 'find-familiar' && !isDead(state, x) && x.position);
+    if (!fam) return;
+    const famView = viewOf(state, fam.id);
+    for (const line of famView.attacks) {
+      const reach = line.kind === 'melee' ? (line.reach ?? 5) : (line.range?.long ?? line.range?.normal ?? 5);
+      for (const x of enemies()) {
+        if (feetBetween(state, spaceOf(state, fam.id), spaceOf(state, x.id)) > reach) continue;
+        const choose = fam.summon.chain_master ? { damage_type: [line.damage_type, 'necrotic', 'radiant'] } : undefined;
+        offer({ target: x.id, familiar: fam.id, attack: line.name }, { label: `${entry.label}: ${fam.name} ${line.name} at ${x.name}`, target: x.id, ...(choose ? { choose } : {}) });
+      }
+    }
     return;
   }
   if (feature.shelters) {
@@ -232,6 +287,7 @@ export function attackChoices(state, me, { attack, granted }) {
     ...(granted && knows('open_hand_technique') && me.granted_attacks?.feature?.endsWith(':flurry-of-blows') ? { technique: ['addle', 'push', 'topple'] } : {}),
     ...(knows('tactical_master') && line.mastery ? { mastery: ['push', 'sap', 'slow'] } : {}),
     ...(knows('empowered_strikes') && attack === 'Unarmed Strike' ? { force_damage: [true, false] } : {}),
+    ...(line.pact_weapon ? { damage_type: [...new Set([line.damage_type, 'necrotic', 'psychic', 'radiant'])] } : {}),
     ...(canShine(state, me.id, attack) ? { radiant: [true, false] } : {}),
   };
   const usual = {
@@ -384,9 +440,10 @@ function moveAreas(state, me, { add, canPay }) {
     for (const x of others(state, me, { ally: false }).filter((y) => !already(y))) {
       const { position, size } = spaceOf(state, x.id);
       // A Flaming Sphere rolls into its space, or as far that way as it gets.
-      const point = zone.ram ? towards(zone.point, position, feet / 5) : { x: position.x + size / 2, y: position.y + size / 2 };
+      const point = zone.ram || zone.bites ? towards(zone.point, position, feet / 5) : { x: position.x + size / 2, y: position.y + size / 2 };
       const isIn = zone.ram ? (y) => inSpace(state, y, point) : reaches(point);
-      if (sideOf(state, me, true).some(reaches(point))) continue;
+      if (!zone.bites && sideOf(state, me, true).some(reaches(point))) continue;
+      if (zone.bites && !isIn(x)) continue;
       const parts = others(state, me, { ally: false }).filter((y) => isIn(y) && !already(y)).map(({ id }) => ({ target: id, does }));
       add({
         kind: 'spell', cost: quick ? 'bonus_action' : 'action', label: `Move ${zone.label} to ${x.name}`, target: x.id, does: { ...does, parts },
@@ -537,7 +594,19 @@ export function addMore(state, me, { add, canPay }) {
     }
   }
   for (const zone of encounter.zones.filter(({ by, force, point }) => by === me.id && force && point)) {
-    const does = forceDoes(state, me, catalog.spells[zone.spell], zone);
+    const spell = catalog.spells[zone.spell];
+    if (spell.mechanics.acts) {
+      for (const x of enemies) {
+        for (const { word, name, does } of handWords(state, me, zone, spell, x.id)) {
+          const spots = [zone.point, ...forcePoints(state, x.id, zone.point, zone.space)];
+          // It crushes from where it is.
+          (word === 'crush' ? spots.slice(0, 1) : spots).some((point) =>
+            add({ kind: 'spell', cost: 'bonus_action', label: `${zone.label} (${name}) at ${x.name}`, target: x.id, does, choose: { area: { point: true } }, action: { type: 'strike', id: me.id, zone: zone.id, target: x.id, point, ...(word ? { word } : {}) } }));
+        }
+      }
+      continue;
+    }
+    const does = forceDoes(state, me, spell, zone);
     for (const x of enemies) {
       const from = zone.point;
       // It stays where it is if it can.

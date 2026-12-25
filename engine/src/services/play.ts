@@ -39,6 +39,7 @@ import { roll } from "../rules/dice";
 import { spaceForSize } from "../rules/grid";
 import { message, texts, toMessage } from "../rules/messages";
 import { mathRng, type Rng } from "../rules/rng";
+import { polymorphSheet, wildShapeSheet } from "../rules/shapes";
 import {
   type CarriedItem,
   computeSheet,
@@ -47,7 +48,6 @@ import {
   type PlayContext,
   type SpellLine,
 } from "../rules/sheet";
-import { polymorphSheet, wildShapeSheet } from "../rules/shapes";
 import { BuildError, setChoice } from "./builder";
 import { optionReason } from "./refusals";
 
@@ -141,6 +141,17 @@ export interface PlaySheet extends DerivedSheet {
      */
     readonly starting_equipment_taken: boolean;
   };
+}
+
+/** The ability scores that are still reduced once the worst of them is whole again. */
+export function withoutWorst<K extends string>(
+  lost: Partial<Record<K, number>> | undefined,
+): Partial<Record<K, number>> | undefined {
+  const [worst, ...rest] = (Object.entries(lost ?? {}) as [K, number][]).sort(
+    ([, a], [, b]) => b - a,
+  );
+  if (!worst || !rest.length) return undefined;
+  return Object.fromEntries(rest) as Partial<Record<K, number>>;
 }
 
 /**
@@ -269,7 +280,17 @@ function playedSheet(
     if (fixed) frozenStates.set(state, { build, catalog, played });
     return played;
   };
-  const { choices, inventory, conditions, exhaustion, active, lasting = [], shape = null } = state;
+  const {
+    choices,
+    inventory,
+    conditions,
+    exhaustion,
+    active,
+    lasting = [],
+    shape = null,
+    pact_weapon = null,
+    ability_lost,
+  } = state;
   const key = keep
     ? JSON.stringify([
         choices,
@@ -279,6 +300,8 @@ function playedSheet(
         active,
         lasting,
         shape,
+        pact_weapon,
+        ability_lost,
         other_weapon,
       ])
     : "";
@@ -295,6 +318,8 @@ function playedSheet(
     exhaustion,
     active: new Set(active),
     lasting: lasting.map((x) => ({ ...x })),
+    pact_weapon: pact_weapon ? { ...pact_weapon } : null,
+    ...(ability_lost ? { ability_lost: { ...ability_lost } } : {}),
     other_weapon,
   };
   const trueForm = computeSheet(played, catalog, res, context);
@@ -335,9 +360,35 @@ export function computePlaySheet(
   catalog: Catalog,
   { other_weapon = false }: { other_weapon?: boolean } = {},
 ): PlaySheet {
+  // A frozen build and state can't change, so their sheet is made once (and frozen).
+  const fixed = !other_weapon && Object.isFrozen(build) && Object.isFrozen(state);
+  const seen = fixed ? fixedSheets.get(state) : undefined;
+  if (seen && seen.build === build && seen.catalog === catalog) return seen.sheet;
+  const made = makePlaySheet(build, state, catalog, other_weapon);
+  if (fixed) {
+    deepFreeze(made);
+    fixedSheets.set(state, { build, catalog, sheet: made });
+  }
+  return made;
+}
+
+/** The sheets of frozen states, by the state itself. */
+const fixedSheets = new WeakMap<
+  CharacterState,
+  { build: CharacterBuild; catalog: Catalog; sheet: PlaySheet }
+>();
+
+function makePlaySheet(
+  build: CharacterBuild,
+  state: CharacterState,
+  catalog: Catalog,
+  other_weapon: boolean,
+): PlaySheet {
   const conditions = activeConditions(state, catalog);
   const { sheet, items, restKeys } = playedSheet(build, state, catalog, other_weapon);
-  const max = sheet.max_hp?.total ?? 0;
+  // What is drained of it comes back with a Long Rest (P31, our addition).
+  const whole = sheet.max_hp?.total ?? 0;
+  const max = Math.max(Math.min(whole, 1), whole - (state.max_hp_lost ?? 0));
   const current = Math.min(state.hp.current ?? max, max);
   const weightOf = (id: string | null) => {
     if (!id) return null;
@@ -550,6 +601,17 @@ export function combatantFromCharacter(
     disciplined_survivor: sheet.rules.includes("disciplined_survivor") && left("focus-points"),
     stroke_of_luck: sheet.rules.includes("stroke_of_luck") && left("stroke-of-luck"),
     peerless_aim: sheet.rules.includes("peerless_aim"),
+    // P26: Peerless Skill (College of Lore, SRD p. 35) and Dark One's Own Luck (Fiend Patron, SRD p. 76).
+    peerless_skill:
+      sheet.rules.includes("peerless_skill") && left("bardic-inspiration")
+        ? (sheet.bardic_die ?? null)
+        : null,
+    peerless_uses: sheet.play.uses.reduce(
+      (sum, u) => (u.key === "bard:bardic-inspiration" ? sum + u.max - u.spent : sum),
+      0,
+    ),
+    dark_ones_own_luck:
+      sheet.rules.includes("dark_ones_own_luck") && left("dark-ones-own-luck"),
     proficient_skills: sheet.skills.flatMap((line) => (line.proficient_from ? [line.skill] : [])),
     spell_damage: sheet.spell_damage,
     inspiration_die: null,
@@ -924,6 +986,13 @@ export function applyAction(
     s.concentration = null;
   };
   const current = p.hp.current;
+  /** Prescience: "you roll two d20s and record the numbers rolled", and lose the old ones (P37). */
+  const foretell = () => {
+    delete s.foretold;
+    if (!sheet.rules.includes("prescience")) return;
+    s.foretold = [rng.int(1, 20), rng.int(1, 20)];
+    rng.note?.({ kind: "foretold", by: undefined, dice: [...s.foretold], why: "Prescience" });
+  };
 
   switch (action.type) {
     case "damage": {
@@ -1036,6 +1105,32 @@ export function applyAction(
       for (const x of s.inventory) x.attuned = false;
       break;
     }
+    case "set_pact_weapon": {
+      // Pact of the Blade (SRD p. 74; P26): conjure or bond a pact weapon, or end the bond.
+      s.pact_weapon = action.weapon ? { weapon: action.weapon, item: action.item ?? null } : null;
+      break;
+    }
+    case "spend_hit_die": {
+      // Lifedrinker (SRD p. 73; P26): expend one Hit Point Die to roll it and regain Hit Points.
+      if (s.dead) fail(message("refusal.character_dead"));
+      const available = p.hit_dice
+        .filter((d) => (s.hit_dice_spent[String(d.die)] ?? 0) < d.total)
+        .sort((a, b) => b.die - a.die);
+      const pool =
+        (action.die ? available.find((d) => d.die === action.die) : available[0]) ??
+        fail(message("refusal.no_hit_point_dice", { die: action.die ?? 8 }));
+      const spent = s.hit_dice_spent[String(pool.die)] ?? 0;
+      const d = rng.int(1, pool.die);
+      const twice = sheet.rules.includes("wound_closure") ? 2 : 1;
+      const gained = twice * Math.max(1, d + sheet.modifiers.con);
+      rng.note?.({ kind: "hit_die", by: undefined, dice: [d], total: gained, why: "Lifedrinker" });
+      s.hit_dice_spent[String(pool.die)] = spent + 1;
+      const after = Math.min(p.hp.max, current + gained);
+      s.hp.current = after >= p.hp.max ? null : after;
+      if (current === 0 && gained > 0) regainConsciousness(s, notes);
+      notes.push(message("rest.hit_die", { die: pool.die, roll: d, hp: gained }));
+      break;
+    }
     case "set_temp_hp": {
       const amount = Math.max(0, Math.floor(action.amount));
       if (action.replace || amount > s.hp.temp) s.hp.temp = amount;
@@ -1136,6 +1231,7 @@ export function applyAction(
       // Exhaustion level, if any, decreases by 1."
       if (sheet.rules.includes("tireless") && s.exhaustion > 0) s.exhaustion -= 1;
       if (action.recover_slots?.length) recoverSlots(action.recover_slots, s, sheet, notes);
+      if (action.recover_points) recoverPoints(s, sheet, notes);
       notes.push(message("rest.short"));
       break;
     }
@@ -1145,6 +1241,10 @@ export function applyAction(
       leaveShape(s);
       s.lasting = [];
       s.inventory = s.inventory.filter((i) => !i.expires);
+      // "If your Hit Point maximum or any of your ability scores were reduced, they return to normal"
+      // (Long Rest; our addition).
+      delete s.max_hp_lost;
+      delete s.ability_lost;
       s.hp = { current: null, temp: 0 };
       s.hit_dice_spent = {};
       s.death_saves = { successes: 0, failures: 0 };
@@ -1163,6 +1263,7 @@ export function applyAction(
       delete s.uses_owed;
       if (owed.length) s.uses_owed = Object.fromEntries(owed.map(([key, n]) => [key, n - 1]));
       delete s.prayed_for;
+      foretell();
       if (s.exhaustion > 0) {
         s.exhaustion -= 1;
         notes.push(message("rest.exhaustion", { level: s.exhaustion }));
@@ -1215,6 +1316,15 @@ export function applyAction(
     case "prayed_for":
       s.prayed_for = true;
       break;
+    case "foretell":
+      foretell();
+      break;
+    case "use_foretold": {
+      const at = s.foretold?.indexOf(action.d20) ?? -1;
+      if (at < 0) fail(message("refusal.not_foretold", { d20: action.d20 }));
+      s.foretold = s.foretold?.filter((_, i) => i !== at);
+      break;
+    }
     case "use_feature": {
       const feature =
         sheet.actions.find((a) => a.key === action.key) ??
@@ -1242,6 +1352,20 @@ export function applyAction(
             message("refusal.uses_left_count", { name: feature.name, left: use.max - use.spent }),
           );
         s.uses_spent[use.key] = use.spent + amount;
+      }
+      if (feature.magical_cunning && p.pact_magic) {
+        // Magical Cunning / Eldritch Master (Warlock L2/L20, SRD p. 72; P26).
+        const maxRegain = sheet.rules.includes("eldritch_master")
+          ? p.pact_magic.slots
+          : Math.ceil(p.pact_magic.slots / 2);
+        const regained = Math.min(s.pact_slots_spent, maxRegain);
+        s.pact_slots_spent -= regained;
+        notes.push(
+          message("feature.magical_cunning", {
+            name: build.name || "Character",
+            count: regained,
+          }),
+        );
       }
       if (feature.heal && feature.target === "self" && !action.manual) {
         if (s.dead) fail(message("refusal.character_dead"));
@@ -1290,6 +1414,21 @@ export function applyAction(
       if (!s.conditions.includes(action.condition))
         fail(message("refusal.not", { condition: action.condition }));
       s.conditions = s.conditions.filter((c) => c !== action.condition);
+      break;
+    }
+    case "drain": {
+      s.max_hp_lost = (s.max_hp_lost ?? 0) + Math.min(action.amount, Math.max(0, p.hp.max - 1));
+      s.hp.current = Math.min(current, (sheet.max_hp?.total ?? 0) - s.max_hp_lost);
+      break;
+    }
+    case "make_whole": {
+      if (action.what === "max_hp") delete s.max_hp_lost;
+      else s.ability_lost = withoutWorst(s.ability_lost);
+      break;
+    }
+    case "weaken": {
+      const { ability, amount } = action;
+      s.ability_lost = { ...s.ability_lost, [ability]: (s.ability_lost?.[ability] ?? 0) + amount };
       break;
     }
     case "set_exhaustion": {
@@ -1612,6 +1751,8 @@ export function applyAction(
     default:
       fail(message("refusal.unknown_action", { type: (action as { type: string }).type }));
   }
+  // Pact of the Blade (SRD p. 74; P26): bond ends if you die.
+  if (s.dead && s.pact_weapon) s.pact_weapon = null;
   const repaired = reconcileState(build, parseState(s), catalog);
   const all = [...notes, ...repaired.messages];
   return { state: repaired.state, notes: texts(all), messages: all };
@@ -1712,6 +1853,23 @@ function recoverSlots(
   }
   s.uses_spent[use.key] = use.spent + 1;
   notes.push(message("rest.arcane_recovery", { name: use.name, levels: levels.map(String) }));
+}
+
+/**
+ * Sorcerous Restoration (Sorcerer, SRD p. 66; our addition): "When you finish a Short Rest, you can
+ * regain expended Sorcery Points, but no more than a number equal to half your Sorcerer level (round
+ * down)", once until a Long Rest.
+ */
+function recoverPoints(s: CharacterState, sheet: PlaySheet, notes: Message[]): void {
+  const find = (id: string) => sheet.play.uses.find((u) => u.key.endsWith(`:${id}`));
+  const [use, pool] = [find("sorcerous-restoration"), find("sorcery-points")];
+  if (!use || !pool || use.spent >= use.max)
+    throw new PlayError([message("refusal.no_uses", { feature: "Sorcerous Restoration" })]);
+  const level = sheet.classes.find((c) => c.class_id === "sorcerer")?.level ?? 0;
+  const points = Math.min(pool.spent, Math.floor(level / 2));
+  s.uses_spent[pool.key] = pool.spent - points;
+  s.uses_spent[use.key] = use.spent + 1;
+  notes.push(message("rest.sorcerous_restoration", { points }));
 }
 
 /** Every active toggle ends (a rest lasts longer than Rage's 10 minutes). */

@@ -58,6 +58,7 @@ export function usualPicks(state, me, m) {
   if (m?.choose_condition) return { condition: m.conditions[0].condition };
   if (m?.choices?.includes('dodge')) return { choice: 'dodge' };
   if (m?.choose_ability && m.conditions?.some(({ tally }) => tally)) return { ability: 'con' };
+  if (m?.choose_ability && m.mark) return { ability: 'str' };
   return null;
 }
 
@@ -79,20 +80,34 @@ export function holyWays(state, m, target) {
     const ability = m.conditions?.some(({ tally }) => tally) ? 'con' : 'str';
     return [{ name: ability, change: { ability }, choose: { ability: m.choose_ability } }];
   }
-  if (m.lifts_curses) return cursesOn(state, target).length ? [{ change: {} }] : [];
+  if (m.lifts_curses) return isCursed(state, target) ? [{ change: {} }] : [];
   if (m.removes?.includes('curse')) {
     const { conditions } = viewOf(state, target);
     const { character } = memberOf(state, target);
+    const lost = character === null ? memberOf(state, target) : state.characters[character].state;
     const ends = m.removes.filter((id) =>
-      id === 'curse' ? cursesOn(state, target).length > 0
+      id === 'curse' ? isCursed(state, target)
+        : id === 'max_hp' ? lost.max_hp_lost > 0
+          : id === 'ability_score' ? Object.values(lost.ability_lost ?? {}).some((points) => points > 0)
         : id === 'exhaustion' ? character !== null && state.characters[character].state.exhaustion > 0
           : conditions.includes(id));
-    return ends.map((condition) => ({ name: catalog.conditions[condition]?.name ?? 'curse', change: { condition } }));
+    return ends.map((condition) => ({ name: catalog.conditions[condition]?.name ?? REDUCED[condition] ?? 'curse', change: { condition } }));
   }
   return null;
 }
 
-/** The curses on a creature, by name: what Remove Curse ends. Everyone can see that they are there. */
+/** What else Greater Restoration gives back. */
+const REDUCED = { max_hp: 'Hit Point maximum', ability_score: 'ability score' };
+
+/** The cursed magic items that a creature is attuned to, by name: Remove Curse ends the Attunement. */
+function cursedItems(state, id) {
+  const { catalog } = around(state);
+  return engine.carrierOf(context(state), memberOf(state, id)).inventory
+    .filter(({ item, attuned }) => attuned && catalog.magic_items[item]?.cursed)
+    .map(({ item }) => catalog.magic_items[item].name);
+}
+
+/** The curses that spells put on a creature, by name. Everyone can see that they are there. */
 export function cursesOn(state, id) {
   const { conditions } = around(state).catalog;
   return [
@@ -100,6 +115,8 @@ export function cursesOn(state, id) {
     ...state.encounter.marks.filter((x) => x.on === id && (x.modifier?.curse || (x.kind === 'quarry' && x.label === 'Hex'))),
   ].map(({ label }) => label);
 }
+
+const isCursed = (state, id) => cursesOn(state, id).length + cursedItems(state, id).length > 0;
 
 // --- where an area goes -----------------------------------------------------------------------------------
 
@@ -244,6 +261,14 @@ export function offerHoly(state, me, { action, targets }, offer) {
 
 // --- features, the steed and what a spell goes on doing ---------------------------------------------------
 
+/** Who can have the Temporary Hit Points of Improved Blessed Strikes (page 38): the Cleric, unless another is named. */
+export function vitalityFrom(state, me, action) {
+  const { level, lists } = around(state).catalog.spells[action.spell];
+  if (level !== 0 || !lists.includes('cleric') || !viewOf(state, me.id).rules.includes('sustaining_cantrips')) return {};
+  const near = friendsOf(state, me).filter((x) => feetTo(state, me, x) <= 60).map(({ id }) => id);
+  return near.length > 1 ? { vitality: near } : {};
+}
+
 /** What Lay On Hands can do for each ally (pages 53 and 56), or false for any other feature. */
 export function offerLayOnHands(state, me, feature, entry, { offer, canAimAt }) {
   if (!feature.heal?.pooled || !feature.uses) return false;
@@ -257,17 +282,23 @@ export function offerLayOnHands(state, me, feature, entry, { offer, canAimAt }) 
       const amount = Math.min(left, missing);
       offer({ target: x.id, amount }, { label: `${feature.name} on ${x.name}`, target: x.id, choose: { amount: Math.min(left, missing) }, does: doing({ heal: amount, range: 5, limited: true, share: amount / Math.max(1, left) }) });
     }
-    if (!restores || left < 5) continue;
-    const ends = TOUCHED.filter((id) => conditions.includes(id)).slice(0, Math.floor(left / 5));
-    if (ends.length) {
+    if (left < 5) continue;
+    const ends = TOUCHED.filter((id) => (restores || id === 'poisoned') && conditions.includes(id)).slice(0, Math.floor(left / 5));
+    // Poisoned alone has an option of its own, unless some healing comes with it.
+    const only = ends.join() === 'poisoned';
+    const spare = left - 5 * ends.length;
+    if (only) {
+      const amount = Math.min(spare, missing);
+      if (amount > 0) offer({ target: x.id, amount, cures: ends }, { label: `${feature.name} on ${x.name}, ending Poisoned too`, target: x.id, choose: { cures: ends, amount }, does: doing({ heal: amount, removes: ends, range: 5, limited: true, share: (amount + 5) / left }) });
+    } else if (ends.length) {
       const names = ends.map((id) => around(state).catalog.conditions[id].name).join(', ');
       offer({ target: x.id, amount: undefined, cures: ends }, { label: `${feature.name} on ${x.name}, ending ${names}`, target: x.id, choose: { cures: ends, amount: left - 5 * ends.length }, does: doing({ removes: ends, range: 5, limited: true, share: (5 * ends.length) / left }) });
     }
   }
   return true;
 }
-/** What Restoring Touch ends, the worst first (page 56). */
-const TOUCHED = ['paralyzed', 'stunned', 'blinded', 'frightened', 'charmed', 'deafened'];
+/** What Lay On Hands ends (Poisoned, page 54) and Restoring Touch (page 55), the worst first. */
+const TOUCHED = ['paralyzed', 'stunned', 'blinded', 'poisoned', 'frightened', 'charmed', 'deafened'];
 
 /** Sacred Weapon (page 56): one option for each Melee weapon held that isn't blessed yet. */
 export function offerSacredWeapon(state, me, entry, offer) {
@@ -366,12 +397,12 @@ export function lightsOf(state) {
   const { encounter } = state;
   const { spells } = around(state).catalog;
   const lights = [];
-  const shed = (at, bright, dim) => lights.push({ at, bright, dim: bright + dim });
+  const shed = (at, bright, dim, sun) => lights.push({ at, bright, dim: bright + dim, ...(sun ? { sun: true } : {}) });
   const from = (x) => {
     const { position, size } = spaceOf(state, x.id);
     return { x: position.x + size / 2, y: position.y + size / 2 };
   };
-  for (const { light, point } of encounter.zones) if (light && typeof light === 'object' && point) shed({ x: point.x, y: point.y }, light.bright, light.dim);
+  for (const { light, point } of encounter.zones) if (light && typeof light === 'object' && point) shed({ x: point.x, y: point.y }, light.bright, light.dim, light.sunlight);
   for (const { on, label, kind, modifier } of encounter.marks) {
     const x = memberOf(state, on);
     if (!x?.position) continue;
@@ -384,7 +415,7 @@ export function lightsOf(state) {
   }
   for (const x of encounter.combatants) {
     const aura = auraOf(state, x);
-    if (aura?.nimbus && x.position) shed(from(x), aura.feet, 0);
+    if (aura?.nimbus && x.position) shed(from(x), aura.feet, 0, true); // "The aura is filled with Bright Light that is sunlight"
   }
   return lights.length ? { lights } : {};
 }
@@ -418,7 +449,7 @@ export function auraOf(state, x) {
 const lastsLong = ({ duration }) => /hour|day/i.test(duration);
 /** Whether a profile's "before-fight" rule can name this spell. What only has `lasts` is cast in fight.js. */
 export const isForBefore = ({ mechanics: m, ...spell } = {}) => Boolean(m && (m.lasts || isReadied(spell, m)));
-const isReadied = (spell, m) => Boolean(m.before_fight || m.summon || (m.modifiers && lastsLong(spell) && !m.save));
+const isReadied = (spell, m) => Boolean(m.before_fight || (m.summon && !m.summon.count_ability) || (m.modifiers && lastsLong(spell) && !m.save));
 
 /**
  * Casts a spell of these before Initiative, for a profile's "before-fight" rule: creatures it brings
@@ -452,14 +483,14 @@ export function castBefore(state, me, spell, act) {
     const { forms, count_per_level: more } = m.summon;
     const count = more ? 1 + more * (pays.slot_level - spell.level) : 1;
     const known = new Set(encounter.combatants.map(({ id }) => id));
-    const choices = spell.id === 'find-steed' ? { choices: { creature_type: 'Celestial' } } : {};
+    const choices = spell.id === 'find-steed' ? { choices: { creature_type: 'Celestial' } } : m.summon.shares ? { choices: { [m.summon.shares]: 'fire' } } : {};
     if (!tryFirst([{ ...cast, summon: { forms: Array(count).fill(forms[0].id), ...choices } }])) return;
     for (const x of state.encounter.combatants.filter(({ id }) => !known.has(id))) {
       if (!x.position) {
         const at = freePlace(state, x, me);
         if (at) act({ type: 'place', id: x.id, ...at });
       }
-      if (x.id !== memberOf(state, me.id).rides && around(state).content.profiles?.has('mindless-undead')) state.profiles[x.id] = 'mindless-undead';
+      if (x.id !== memberOf(state, me.id).rides && m.summon.count_per_level && around(state).content.profiles?.has('mindless-undead')) state.profiles[x.id] = 'mindless-undead';
     }
   } else if (m.zone?.bursts) {
     // Where the nearest enemy will come through: 30 feet ahead, or halfway when they are closer.
@@ -470,6 +501,13 @@ export function castBefore(state, me, spell, act) {
     const at = (axis) => Math.round(me.position[axis] + (x.position[axis] - me.position[axis]) * part) + 0.5;
     const { type } = likelyType(state, me.side, m.damage_types);
     tryFirst([{ ...cast, area: { point: { x: at('x'), y: at('y') } }, damage_type: type }]);
+  } else if (m.zone?.bites) {
+    // Faithful Hound: beside whoever casts it, on the side of the enemy (page 129).
+    const [x] = enemies;
+    const near = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => ({ x: me.position.x + dx, y: me.position.y + dy })));
+    const far = (at) => (x ? Math.hypot(at.x - x.position.x, at.y - x.position.y) : 0);
+    const free = (at) => !standBlocked(around(state).map, at, 1) && !present(state).some(({ position: p }) => p.x === at.x && p.y === at.y);
+    tryFirst(near.filter(free).sort((a, b) => far(a) - far(b)).map((point) => ({ ...cast, area: { point } })));
   } else if (m.zone?.keeps_out) {
     const types = new Set(enemies.map(({ id }) => engine.creatureTypeOf(context(state), memberOf(state, id)).toLowerCase()));
     const kept = m.zone.keeps_out.filter((type) => types.has(type.toLowerCase()));

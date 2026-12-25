@@ -60,12 +60,16 @@ export interface SweepEffect {
   readonly label: string;
   readonly concentration: boolean;
   readonly ends_on: readonly string[];
+  /** Its target and source share a space: inside a monster, or with one attached (P31). */
+  readonly place?: string | undefined;
 }
 
 export type SweepReason =
   | { readonly why: "target_left" }
   | { readonly why: "source_left" }
   | { readonly why: "source_incapacitated"; readonly name: string }
+  | { readonly why: "source_down"; readonly name: string }
+  | { readonly why: "target_down" }
   | { readonly why: "concentration_ended" }
   | { readonly why: "caster_left" };
 
@@ -123,7 +127,7 @@ export function sweepOutcome(facts: {
   // Concentration (Hunter's Mark) ends with it.
   const marks = facts.marks.flatMap((m, i) => {
     if (!present(m.on)) return [];
-    if (m.kind === "curse_resisted" || m.kind === "vibrations") return [i];
+    if (m.kind === "curse_resisted" || m.kind === "immune" || m.kind === "vibrations") return [i];
     if (m.kind !== "quarry" && m.ends !== null && !m.concentration) return [i];
     // Longer than any fight, such as Contagion's 7 days, or "until dispelled".
     if (m.kind === "modifier" && !m.concentration) return [i];
@@ -168,6 +172,11 @@ export function effectEnding(
   ) {
     return { why: "source_incapacitated", name: source.id };
   }
+  if (effect.ends_on.includes("target_down") && target.out) return { why: "target_down" };
+  // "If the behir dies, a swallowed creature is no longer Restrained and can escape" (P31).
+  if ((effect.ends_on.includes("source_down") || effect.place) && source?.out) {
+    return { why: "source_down", name: source.id };
+  }
   if (effect.concentration && source && source.concentration !== effect.label) {
     return { why: "concentration_ended" };
   }
@@ -176,7 +185,7 @@ export function effectEnding(
 
 /** What ends a summoned creature, as the sweep sees it. */
 export interface SummonFacts {
-  readonly ends: readonly ("zero_hp" | "spell" | "caster_dies")[];
+  readonly ends: readonly ("zero_hp" | "spell" | "caster_dies" | "damaged")[];
   /** It lasts while its caster concentrates on `label`. */
   readonly concentration: boolean;
   readonly label: string;

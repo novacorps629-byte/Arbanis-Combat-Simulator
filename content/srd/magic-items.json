@@ -48,6 +48,7 @@
   },
   "armor-of-vulnerability": {
     "page": 211,
+    "cursed": true,
     "variants": [
       { "id": "bludgeoning", "name": "Bludgeoning", "grants": { "resistances": [ "bludgeoning" ], "vulnerabilities": [ "piercing", "slashing" ] } },
       { "id": "piercing", "name": "Piercing", "grants": { "resistances": [ "piercing" ], "vulnerabilities": [ "bludgeoning", "slashing" ] } },
@@ -1248,7 +1249,7 @@
         "name": "Drink",
         "economy": "bonus_action",
         "uses_up": true,
-        "does": { "range": "Touch", "duration": "1 hour", "mechanics": { "targets": 1, "modifiers": [ { "speeds": { "fly": "speed" } } ] } }
+        "does": { "range": "Touch", "duration": "1 hour", "mechanics": { "targets": 1, "modifiers": [ { "speeds": { "fly": "speed" }, "hover": true } ] } }
       }
     ]
   },

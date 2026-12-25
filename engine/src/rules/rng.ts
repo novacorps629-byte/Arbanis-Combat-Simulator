@@ -28,6 +28,8 @@ export type RollNote =
       readonly result: Omit<AttackResult, "damage" | "riders" | "instances" | "outcome">;
     }
   | { readonly kind: "damage"; readonly dice: readonly number[]; readonly rolled: RolledDamage }
+  /** Dice of the damage roll before it, rolled again: `rolled` is all of it now (Empowered Spell). */
+  | { readonly kind: "empowered"; readonly dice: readonly number[]; readonly rolled: RolledDamage }
   | {
       readonly kind: "save";
       readonly by: string | undefined;
@@ -50,6 +52,8 @@ export type RollNote =
       readonly total: number;
       readonly mode: RollMode;
       readonly reasons: readonly string[];
+      /** What put a number in the place of the d20 (Prescience). */
+      readonly replaced?: string;
     }
   /** A single die or two with their own meaning: a Death Saving Throw, a Recharge, a bonus die. */
   | {
@@ -137,6 +141,13 @@ export type RollNote =
       readonly dice: readonly [];
       readonly why: string;
     }
+  /** Two d20s kept for later rolls (P37). */
+  | {
+      readonly kind: "foretold";
+      readonly by?: string;
+      readonly dice: readonly number[];
+      readonly why: string;
+    }
   /** A roll of a d100 that can make a spell fail (Slow). */
   | {
       readonly kind: "chance";
@@ -205,6 +216,38 @@ export type RollNote =
       readonly left: number;
     }
   /** An attack on a section of a wall. */
+  /** An attack on what holds a creature, such as a web (P31). */
+  | {
+      readonly kind: "severs";
+      readonly by: string;
+      readonly target: string;
+      readonly dice: readonly number[];
+      readonly why: string;
+      readonly d20: number;
+      readonly mode: RollMode;
+      readonly bonus: number;
+      readonly total: number;
+      readonly hit: boolean;
+      readonly critical: boolean;
+      readonly ac: number;
+    }
+  | {
+      readonly kind: "severed";
+      readonly by: string;
+      readonly target: string;
+      readonly dice: readonly [];
+      readonly why: string;
+      readonly dealt: number;
+      readonly left: number;
+    }
+  /** What damage did to a body: a pudding splits, a Hydra loses or grows heads (P31). */
+  | {
+      readonly kind: "changes";
+      readonly by: string;
+      readonly dice: readonly [];
+      readonly what: "splits" | "head_dies" | "heads_grow" | "loses_limb" | "turns" | "suffocates";
+      readonly count?: number;
+    }
   | {
       readonly kind: "batters";
       readonly by: string;

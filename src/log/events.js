@@ -186,7 +186,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         cause,
       });
     },
-    initiative({ by, dice: rolled, bonus, total, mode, reasons }) {
+    initiative({ by, dice: rolled, bonus, total, mode, reasons, replaced }) {
       add({
         type: 'initiative',
         who: by,
@@ -194,6 +194,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         mode: mode === 'normal' ? undefined : mode,
         why: reasons.length ? reasons : undefined,
         d20: total - bonus,
+        replaced,
         mods: bonus ? [mod('Initiative', bonus)] : [],
         total,
       });
@@ -208,6 +209,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
       add({ type: 'recharge', who: by, ability: why, dice: rolled, total }),
     bonus_die: ({ by, dice: rolled, total, why }) =>
       extra.push({ source: why, value: total, dice: rolled, who: by }),
+    empowered: ({ dice: rolled, rolled: { total } }) => add({ type: 'roll', who: actor, cause: 'Empowered Spell', dice: rolled, total }),
     hit_die: ({ dice: rolled, total, why }) => add({ type: 'roll', who: actor, cause: why, dice: rolled, total }),
     item: ({ dice: rolled, total, why }) => add({ type: 'roll', who: actor, cause: why, dice: rolled, total }),
     cover: (note) => {
@@ -229,7 +231,8 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
       duplicates = note;
     },
     catches: ({ by, target, why }) => add({ type: 'reaction', who: by, moment: 'falls', used: why, target, label: `${why} for ${view(target).name}` }),
-    chance: ({ by, dice: rolled, total, why }) => add({ type: 'roll', who: by, cause: action.item === undefined ? `${why}, a d100 for a Somatic spell` : why, dice: rolled, total }),
+    foretold: ({ by, dice: rolled, why }) => add({ type: 'roll', who: by ?? actor, cause: why, dice: rolled }),
+    chance: ({ by, dice: rolled, total, why }) => add({ type: 'roll', who: by, cause: action.type === 'cast' && action.item === undefined ? `${why}, a d100 for a Somatic spell` : why, dice: rolled, total }),
     fizzles: ({ by, why }) => add({ type: 'spell-stopped', who: by, cause: why }),
     aims_at: ({ by, target, why }) => add({ type: 'aims-at', who: by, target, cause: why }),
     away({ by, why, to, forever }) {
@@ -248,10 +251,19 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         total, ac, hit, critical: critical || undefined,
       }),
     wall_hurt: ({ by, zone, section, dealt, left }) => add({ type: 'wall-damage', who: by, zone, section, label: nameOf('zone', zone), dealt, left }),
+    severs: ({ by, target, dice: rolled, why, d20, mode, bonus, total, hit, critical, ac }) =>
+      add({
+        type: 'attack-wall', who: by, target, label: why, with: action.attack, dice: rolled,
+        mode: mode === 'normal' ? undefined : mode, d20, mods: settle([], d20, d20 + bonus).filter(({ value }) => value),
+        total, ac, hit, critical: critical || undefined,
+      }),
+    severed: ({ by, target, why, dealt, left }) => add({ type: 'wall-damage', who: by, target, label: why, dealt, left }),
+    // What damage does to a body: a pudding splits, a Hydra loses a head and grows two (P31).
+    changes: ({ by, what, count }) => add({ type: 'body', who: by, what, count }),
     because({ by, why }) {
       cause = why;
       // Coming down from the air is told before what it did.
-      const change = changes.find((x) => x.type === 'moved' && x.id === by && x.from.altitude);
+      const change = changes.find((x) => x.type === 'moved' && x.id === by && x.from.altitude > 0);
       if (change && !placed.has(by) && !(action.type === 'move' && by === actor)) {
         placed.add(by);
         add({ type: 'move', who: by, ...places(change), feet: 0, cause });
@@ -368,12 +380,17 @@ function causeOf(action, nameOf) {
     case 'lift':
     case 'invoke': return nameOf('spell', action.spell);
     case 'stride': return 'Tree Stride';
-    case 'batter': return action.attack;
+    case 'batter':
+    case 'sever': return action.attack;
+    case 'deed': return action.ability;
+    case 'undo': return 'Getting free';
+    case 'let_go': return 'Let go';
     case 'shift': return 'Wild Shape';
     case 'wake': return 'Shake awake';
     case 'wield': return nameOf('spell', action.spell);
     case 'help': return action.stabilize ? 'First aid' : 'Help';
     case 'move': return action.drags ? 'Dragging' : 'Move';
+    case 'compulsion_save': return nameOf('spell', 'compulsion');
     case 'move_mark': return `Move ${action.spell ?? 'the mark'}`;
     case 'effects':
     case 'use':
@@ -384,7 +401,7 @@ function causeOf(action, nameOf) {
   }
 }
 
-/** Where a move starts and ends, and how many feet up when either is in the air. */
+/** Where a move starts and ends, and how many feet up when either is in the air, or under the ground (below 0). */
 function places({ from, to }) {
   const inAir = from.altitude || to.altitude;
   return {
@@ -421,7 +438,7 @@ function openingEvent(action, changes, nameOf) {
       ...(action.apart === undefined ? {} : { feet: action.feet, readied: true }),
     };
   }
-  if (['attack', 'batter', 'effects', 'use', 'land', 'next_turn', 'place', 'remove', 'roll_initiative', 'start'].includes(type)) return null;
+  if (['attack', 'batter', 'sever', 'effects', 'use', 'land', 'next_turn', 'place', 'remove', 'roll_initiative', 'start'].includes(type)) return null;
   const does = causeOf(action, nameOf);
   const item = type === 'cast' && action.item !== undefined ? nameOf('item', action.item) : undefined;
   return {

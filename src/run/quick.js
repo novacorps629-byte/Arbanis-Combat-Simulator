@@ -27,8 +27,11 @@ const TACTICS = {
 /** What can be changed about a ready-made character, besides what can be changed about anyone. */
 export const HERO_FIELDS = ['class', 'level', 'subclass', 'species', 'background', 'with', 'without'];
 
-/** Whether a setup was made from a request, or has characters that were. */
-export const isQuick = ({ request, characters }) => Boolean(request || characters);
+/** The source of the fights and tactics that were made on the fight screen (builder.js). */
+export const MADE_HERE = 'the fight screen';
+
+/** Whether a setup was made here, by a request or on the fight screen, or has characters that were. */
+export const isQuick = ({ request, characters, source }) => Boolean(request || characters || source === MADE_HERE);
 
 /** The content with the characters that these setups bring along. */
 export function withCharacters(content, setups) {
@@ -82,7 +85,8 @@ export function makeFight(said, content, { map, name } = {}) {
   return { setup, filled: asked.filled, isNew: true };
 }
 
-function shortened(id) {
+/** An id that isn't too long for a file, cut between two words. */
+export function shortened(id) {
   if (id.length <= LONGEST_ID) return id;
   return id.slice(0, LONGEST_ID + 1).replace(/-[^-]*$/, '').replace(/(?:-(?:a|an|and|in|of|on|the|with|against))+$/, '');
 }
@@ -126,11 +130,15 @@ function newHero(setup, recipe, isLone, content) {
 
 /** Someone who joins a saved fight, in words such as "a level 5 bard". */
 export function joinFight(setup, sideName, said, content) {
-  const at = setup.sides.findIndex(({ name }) => name === sideName);
   const members = readMembers(said, content, sideName === 'party');
   const levels = Object.values(setup.characters ?? {}).map(({ level }) => level);
   for (const { hero } of members) if (hero) hero.level ??= levels[0] ?? 3;
-  addAll(setup, setup.sides.map((_, i) => (i === at ? members : [])), content);
+  joinMembers(setup, sideName, members, content);
+}
+
+/** The same for members as readMembers gives them. */
+export function joinMembers(setup, sideName, members, content) {
+  addAll(setup, setup.sides.map(({ name }) => (name === sideName ? members : [])), content);
 }
 
 /**

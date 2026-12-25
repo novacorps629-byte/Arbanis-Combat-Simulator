@@ -51,3 +51,24 @@ test('a flyer goes up and down by 5 feet at the heights it is given', () => {
   assert.equal(wayTo(ways, 3, 2, 10).safest.feet, 10, 'up along the way');
   assert.equal(wayTo(ways, 1, 2, 15), undefined);
 });
+
+test('telling the least a step costs saves work and changes nothing', () => {
+  const rough = new Set(['3,3', '3,4', '4,3', '2,5']);
+  let tried = 0;
+  const about = {
+    from: { x: 3, y: 5 },
+    step: (_, { x, y }, spent) => {
+      tried++;
+      if (x < 0 || y < 0 || x > 8 || y > 8 || (x === 4 && y === 5)) return { why: 'no way there' };
+      const cost = rough.has(`${x},${y}`) ? 10 : 5;
+      return { cost, over: spent + cost > 30 };
+    },
+    dangers: (from, to) => [...(from.x === 5 && to.x > 5 ? ['a reach'] : []), ...(to.y === 2 ? ['a fire'] : [])],
+    canStop: () => true,
+  };
+  const all = findWays(about);
+  const before = tried;
+  tried = 0;
+  assert.deepEqual(findWays({ ...about, least: 5 }), all);
+  assert.ok(tried < before, `${tried} of ${before}`);
+});

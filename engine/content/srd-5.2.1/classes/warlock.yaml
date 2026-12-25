@@ -135,6 +135,12 @@ features:
       name: Magical Cunning
       max: {value: 1}
       recharge: long
+    actions:
+    - id: magical-cunning
+      name: Magical Cunning
+      economy: before_fight
+      uses: magical-cunning
+      magical_cunning: true
   '3':
     traits:
     - name: Warlock Subclass
@@ -309,6 +315,7 @@ features:
       name: Mystic Arcanum (level 6)
       max: {value: 1}
       recharge: long
+      casts: {chosen: {choice: mystic_arcanum}}
   '12':
     choices:
     - id: feat
@@ -346,6 +353,7 @@ features:
       name: Mystic Arcanum (level 7)
       max: {value: 1}
       recharge: long
+      casts: {chosen: {choice: mystic_arcanum}}
   '15':
     choices:
     - id: prepared
@@ -377,6 +385,7 @@ features:
       name: Mystic Arcanum (level 8)
       max: {value: 1}
       recharge: long
+      casts: {chosen: {choice: mystic_arcanum}}
   '16':
     choices:
     - id: feat
@@ -407,6 +416,7 @@ features:
       name: Mystic Arcanum (level 9)
       max: {value: 1}
       recharge: long
+      casts: {chosen: {choice: mystic_arcanum}}
   '18':
     choices:
     - id: invocations
@@ -439,3 +449,4 @@ features:
     traits:
     - name: Eldritch Master
       text: When you use your Magical Cunning feature, you regain all your expended Pact Magic spell slots.
+    rules: [eldritch_master]

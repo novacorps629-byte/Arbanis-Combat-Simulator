@@ -19,8 +19,7 @@ test('every save has the area and the range that its text gives', () => {
       if (['sphere', 'cylinder'].includes(save.area?.shape) && !save.range) anywhere.push(`${monster.id}: ${name}`);
     }
   }
-  // These two last, so an area alone wouldn't make them work.
-  assert.deepEqual(without.toSorted(), ['djinni: Create Whirlwind', 'pit-fiend: Fear Aura']);
+  assert.deepEqual(without, []);
   assert.deepEqual(anywhere, []);
 });
 

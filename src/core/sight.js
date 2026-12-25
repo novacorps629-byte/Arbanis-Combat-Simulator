@@ -270,15 +270,27 @@ export function coverFrom(grid, from, target, creatures = [], { walls = [], scre
 
 const LIGHT = ['dark', 'dim', 'bright'];
 
+/** How far a square is from a light, in feet. */
+function feetFrom(grid, { at }, centre) {
+  const across = Math.abs(centre.x - at.x);
+  const down = Math.abs(centre.y - at.y);
+  return 5 * (grid.settings['area.sphere'] === 'round' ? Math.hypot(across, down) : Math.max(across, down));
+}
+
+/** Whether the sunlight of a spell or feature (Daylight, Holy Nimbus) reaches a square. */
+export function inSunlight(grid, { x, y }) {
+  const centre = { x: x + 0.5, y: y + 0.5 };
+  return grid.lights.some((light) => light.sun && feetFrom(grid, light, centre) <= light.bright + TINY && lineClear(light.at, centre, grid.sightWalls));
+}
+
 /** The light in a square: "bright", "dim" or "dark" (page 11). */
 export function lightAt(grid, x, y) {
   if (grid.magicalDark.has(key(x, y))) return 'dark'; // ordinary light can't brighten it
+  if (grid.sunlit === 'everywhere' || grid.sunlit.has(key(x, y))) return 'bright';
   let level = Math.max(LIGHT.indexOf(grid.light), grid.dimmed.has(key(x, y)) ? 1 : 0);
   const centre = { x: x + 0.5, y: y + 0.5 };
   for (const light of grid.lights) {
-    const across = Math.abs(centre.x - light.at.x);
-    const down = Math.abs(centre.y - light.at.y);
-    const feet = 5 * (grid.settings['area.sphere'] === 'round' ? Math.hypot(across, down) : Math.max(across, down));
+    const feet = feetFrom(grid, light, centre);
     const gives = feet <= light.bright + TINY ? 2 : feet <= light.dim + TINY ? 1 : 0;
     if (gives > level && lineClear(light.at, centre, grid.sightWalls)) level = gives;
   }
@@ -318,17 +330,20 @@ export function look(grid, viewer, senses, target, spellWalls = []) {
   }
 
   const pierces = within('truesight');
+  const devils = within('devils_sight');
   if (senses.blinded || (senses.invisible && !pierces)) return unseen;
+  // Devil's Sight (SRD p. 72): see normally in Dim Light and Darkness (magical and nonmagical) within 120 ft.
+  const seesDark = pierces || devils;
   const isOpaque = ({ x, y }) =>
-    grid.opaque.has(key(x, y)) || (!pierces && grid.magicalDark.has(key(x, y)));
+    grid.opaque.has(key(x, y)) || (!seesDark && grid.magicalDark.has(key(x, y)));
   if (spaceSquares(viewer).every(isOpaque)) return unseen;
 
-  const walls = [...grid.sightWalls, ...spellWalls, ...(pierces ? grid.smokeEdges : grid.murkEdges)];
+  const walls = [...grid.sightWalls, ...spellWalls, ...(seesDark ? grid.smokeEdges : grid.murkEdges)];
   const inner = eyes.map(inward);
   let best = unseen;
   for (const square of squares) {
     if (isOpaque(square) || !reaches(inner, targetCorners(grid, target, square).map(inward), walls)) continue;
-    let level = pierces ? 2 : LIGHT.indexOf(lightAt(grid, square.x, square.y));
+    let level = seesDark ? 2 : LIGHT.indexOf(lightAt(grid, square.x, square.y));
     // Darkvision sees in Dim Light as if it were bright, and in Darkness as if it were dim (page 180).
     if (within('darkvision')) level = Math.min(2, level + 1);
     if (level === 0) continue;

@@ -17,7 +17,18 @@ content.characters.set('ranger', character('Ranger', 'ranger', 'criminal', { dex
 export function fight(left, right, { seed = 1, map = 'open-field-20x12', changes, from = content, ...setup } = {}) {
   const members = (list) => list.map((text) => ({ use: text.split(' ')[0], at: text.split(' ')[1] }));
   const sides = [{ name: 'left', members: members(left) }, { name: 'right', members: members(right) }];
-  return createFight({ id: 'test', map, sides, ...setup }, from, seed, changes);
+  return begun(createFight({ id: 'test', map, sides, ...setup }, from, seed, changes));
+}
+
+/** The fight as it is once nobody has used Prescience on an Initiative roll. */
+export function begun(state) {
+  while (state.encounter.pending?.about?.moment === 'initiative_declared') {
+    const { opening } = state;
+    const done = applyOption(state, legalOptions(state).at(-1));
+    state = done.state;
+    state.opening = [...opening, ...done.events];
+  }
+  return state;
 }
 
 /** The same state with something changed by hand, such as a creature's HP. */

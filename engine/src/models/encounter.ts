@@ -44,6 +44,8 @@ const SummonedSchema = z.object({
   /** Concentration: it ends with the caster's Concentration on `label`. */
   concentration: z.boolean().default(false),
   cannot_attack: z.boolean().default(false),
+  /** Investment of the Chain Master (SRD p. 73; P26): 40 ft Fly or Swim Speed, owner's save DC, Necrotic/Radiant, Reaction Resistance. */
+  chain_master: z.object({ speed: z.enum(["fly", "swim"]) }).optional(),
 });
 
 export const EncounterCombatantSchema = z.object({
@@ -251,6 +253,10 @@ export const EncounterCombatantSchema = z.object({
   // Our additions, for the martial classes (P21).
   /** Creatures it hit this turn with an Unarmed Strike or a Monk weapon (Stunning Strike). */
   monk_hits: z.array(z.object({ on: z.string(), unarmed: z.boolean() })).optional(),
+  /** Creatures it hit this turn with its Pact weapon (Eldritch Smite, Lifedrinker; SRD pp. 72-73; P26). */
+  pact_hits: z.array(z.object({ on: z.string(), critical: z.boolean() })).optional(),
+  /** How many of `attacks_left` are for its Pact weapon only (Thirsting Blade, SRD p. 74; P26). */
+  pact_extra: z.int().min(1).optional(),
   /** Steady Aim this turn: Advantage on its next attack roll until used, and a Speed of 0. */
   steady: z.object({ advantage: z.boolean() }).optional(),
   /** Its jumps are twice as far until its turn ends (Step of the Wind). */
@@ -275,6 +281,7 @@ export const EncounterCombatantSchema = z.object({
       melee: z.boolean(),
       critical: z.boolean(),
       weapon: z.boolean().optional(),
+      pact: z.boolean().optional(),
     })
     .nullable()
     .default(null),
@@ -856,6 +863,7 @@ export const PendingSchema = z.object({
     "slow_fall",
     // Our addition: cast Counterspell on the spell a creature is casting.
     "counterspell",
+    "returns",
     // Our addition: what a monster does instead of its attack's damage (Smother).
     "instead",
     "monster_reaction",
@@ -867,6 +875,10 @@ export const PendingSchema = z.object({
     // Our additions, for the Sorcerer (P24).
     "empowered_spell",
     "seeking_spell",
+    // Our additions, for the Bard and the Warlock (P26).
+    "peerless_skill",
+    "dark_ones_own_luck",
+    "chain_resistance",
   ]),
   question: z.string(),
   /** `question` as a message (for translation); absent in documents saved before it. */
@@ -1232,6 +1244,8 @@ const AttackActionSchema = z.object({
   brutal: z.array(z.enum(["forceful", "hamstring", "staggering", "sundering"])).optional(),
   /** Open Hand Technique, on a hit with a Flurry of Blows attack (`granted`). */
   technique: z.enum(["addle", "push", "topple"]).optional(),
+  /** Pact of the Blade / Chain Master (SRD pp. 73-74; P26): replace attack damage type. */
+  damage_type: z.enum(["necrotic", "psychic", "radiant"]).optional(),
 });
 
 const UnarmedActionSchema = z.object({
@@ -1258,6 +1272,8 @@ export const SummonRequestSchema = z.object({
   creature_type: z.string().optional(),
   /** Where the creatures' turns go, instead of what the spell or feature says (our addition). */
   turn: z.enum(["after_caster", "own"]).optional(),
+  /** Investment of the Chain Master (SRD p. 73; P26): Fly or Swim Speed 40 ft for the familiar. */
+  chain_speed: z.enum(["fly", "swim"]).optional(),
 });
 
 export type SummonRequest = z.infer<typeof SummonRequestSchema>;
@@ -1281,6 +1297,10 @@ const CastActionSchema = z.object({
   cover: z.record(z.string(), z.enum(["half", "three_quarters", "total"])).optional(),
   /** Our addition: from a magic item, as a Bonus Action with Fast Hands. */
   bonus_action: z.boolean().optional(),
+  /** Cast as a Reaction off-turn (Hellish Rebuke, SRD p. 140; P26). */
+  reaction: z.boolean().optional(),
+  /** Repelling Blast (SRD p. 74; P26): `false` opts out of pushing the target. */
+  push: z.boolean().optional(),
   slot_level: n.min(1).max(9).optional(),
   pact: z.boolean().optional(),
   /** Our addition: with Natural Recovery, at its own level and without a slot. */
@@ -1524,7 +1544,7 @@ export const EncounterActionSchema = z
       target: z.string(),
       to: z.object({ x: n, y: n, altitude: n.optional() }).optional(),
     }),
-    /** Our addition: a spell its caster keeps up does the same again (Call Lightning, Heat Metal). */
+    /** Our addition: a spell its caster keeps up does the same again (Call Lightning, Heat Metal, Compulsion). */
     z.object({
       type: z.literal("again"),
       force,
@@ -1533,6 +1553,8 @@ export const EncounterActionSchema = z
       area: z.object({ point: z.object({ x: half, y: half }).optional() }).optional(),
       /** Whom it attacks this time (Vampiric Touch; P24). */
       target: z.string().optional(),
+      /** Horizontal direction for Compulsion (SRD p. 117; P26): one of the eight on the map, such as "northeast". */
+      word: z.string().optional(),
     }),
     /** A Magic action that ends Gaseous Form on itself (our addition for P24). */
     z.object({ type: z.literal("take_shape"), force, id: z.string() }),
@@ -1978,6 +2000,12 @@ export const EncounterActionSchema = z
       summon: SummonRequestSchema.optional(),
       /** It spends the feature's `fate` instead of the Reaction (our addition). */
       fate: z.boolean().optional(),
+      // P26: Pact of the Blade (`item`), Eldritch Smite (`prone`), Lifedrinker (`heal`), Pact of the Chain / Chain Master (`attack`, `familiar`).
+      item: z.string().optional(),
+      prone: z.boolean().optional(),
+      heal: z.boolean().optional(),
+      attack: z.string().optional(),
+      familiar: z.string().optional(),
     }),
     /** A saving throw effect (a monster's breath weapon) against targets; uses the action. */
     SaveActionSchema,
@@ -2021,6 +2049,11 @@ export const EncounterActionSchema = z
       id: z.string(),
       target: z.string(),
       spell: z.string().optional(),
+    }),
+    /** P26: Compulsion (SRD p. 117) — after moving in the designated direction, target repeats the Wisdom save. */
+    z.object({
+      type: z.literal("compulsion_save"),
+      id: z.string(),
     }),
     /**
      * An ability check, with a skill or not, or a saving throw (`save`), against a DC or not. Uses

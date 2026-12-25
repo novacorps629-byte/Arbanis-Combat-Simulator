@@ -59,7 +59,7 @@ function forceDoes(state, me, spell, zone) {
 
 /** Whether a spell only does its targets good, so that it's offered for one's own side alone. */
 export const isHelpful = (mechanics) =>
-  Boolean(mechanics) && !mechanics.save && !mechanics.attack &&
+  Boolean(mechanics) && !mechanics.save && !mechanics.attack && !mechanics.mark &&
   Boolean(mechanics.heal || mechanics.lasts || mechanics.modifiers?.length || mechanics.removes || mechanics.weapon_bonus || mechanics.stabilizes || mechanics.grants || mechanics.revives || mechanics.forms
     || mechanics.temp_hp || mechanics.lifts_curses || mechanics.cures || mechanics.rests || mechanics.restores_slot);
 
@@ -122,14 +122,68 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
   const types = feature.save?.damage?.types ?? [];
 
   // Offered at its own moment, as an attack's follow-up or after a roll.
-  if (feature.teleports || feature.modifies_roll || feature.after_damage_reduced || feature.spreads_mark) return;
+  if (feature.teleports || feature.modifies_roll || feature.after_damage_reduced || feature.spreads_mark || feature.protects) return;
   if (feature.key === 'druid:wild-companion') {
     offerCompanion(state, me, entry, add);
     return;
   }
   if (feature.restores?.for_slot) {
-    // Wild Resurgence (page 43): a spell slot, of any level, for a use of Wild Shape.
+    // Wild Resurgence (page 43) and Font of Inspiration (page 32): a spell slot for a use.
     for (const { level } of sheetOf(state, me).play.spell_slots) offer({ level }, { label: `${entry.label} (level ${level})` });
+    return;
+  }
+  if (feature.restores?.for_pact_slot) {
+    offer({}, { label: entry.label });
+    return;
+  }
+  if (feature.binds_blade) {
+    // Pact of the Blade (SRD p. 74): conjure a melee weapon or bond with a carried magic weapon.
+    const weapons = Object.values(around(state).catalog.weapons).filter((w) => w.kind === 'melee').map((w) => w.id);
+    offer({ weapon: 'longsword' }, { label: `${entry.label} (Longsword)`, choose: { weapon: weapons } });
+    for (const line of sheetOf(state, me).attacks.filter((a) => a.item && a.kind === 'melee')) {
+      offer({ item: line.item }, { label: `${entry.label} (${line.name})` });
+    }
+    return;
+  }
+  if (feature.eldritch_smite) {
+    const hitIds = [...new Set((me.pact_hits ?? []).map((x) => x.on))];
+    for (const id of hitIds) {
+      if (memberOf(state, id)?.side !== me.side && !isDead(state, memberOf(state, id))) {
+        offer({ target: id }, { label: `${entry.label} on ${byName(state, id)}`, target: id, choose: { prone: [true, false] } });
+      }
+    }
+    return;
+  }
+  if (feature.lifedrinker) {
+    const hitIds = [...new Set((me.pact_hits ?? []).map((x) => x.on))];
+    for (const id of hitIds) {
+      if (memberOf(state, id)?.side !== me.side && !isDead(state, memberOf(state, id))) {
+        offer({ target: id, damage_type: 'necrotic' }, { label: `${entry.label} on ${byName(state, id)}`, target: id, choose: { damage_type: ['necrotic', 'psychic', 'radiant'], heal: [true, false] } });
+      }
+    }
+    return;
+  }
+  if (feature.hurls_through_hell) {
+    const hitIds = [...new Set(me.hits ?? [])];
+    for (const id of hitIds) {
+      if (memberOf(state, id)?.side !== me.side && !isDead(state, memberOf(state, id))) {
+        offer({ target: id }, { label: `${entry.label} on ${byName(state, id)}`, target: id });
+      }
+    }
+    return;
+  }
+  if (feature.commands_familiar) {
+    const fam = state.encounter.combatants.find((x) => x.summon?.by === me.id && x.summon.source === 'find-familiar' && !isDead(state, x) && x.position);
+    if (!fam) return;
+    const famView = viewOf(state, fam.id);
+    for (const line of famView.attacks) {
+      const reach = line.kind === 'melee' ? (line.reach ?? 5) : (line.range?.long ?? line.range?.normal ?? 5);
+      for (const x of enemies()) {
+        if (feetBetween(state, spaceOf(state, fam.id), spaceOf(state, x.id)) > reach) continue;
+        const choose = fam.summon.chain_master ? { damage_type: [line.damage_type, 'necrotic', 'radiant'] } : undefined;
+        offer({ target: x.id, familiar: fam.id, attack: line.name }, { label: `${entry.label}: ${fam.name} ${line.name} at ${x.name}`, target: x.id, ...(choose ? { choose } : {}) });
+      }
+    }
     return;
   }
   if (feature.shelters) {
@@ -233,6 +287,7 @@ export function attackChoices(state, me, { attack, granted }) {
     ...(granted && knows('open_hand_technique') && me.granted_attacks?.feature?.endsWith(':flurry-of-blows') ? { technique: ['addle', 'push', 'topple'] } : {}),
     ...(knows('tactical_master') && line.mastery ? { mastery: ['push', 'sap', 'slow'] } : {}),
     ...(knows('empowered_strikes') && attack === 'Unarmed Strike' ? { force_damage: [true, false] } : {}),
+    ...(line.pact_weapon ? { damage_type: [...new Set([line.damage_type, 'necrotic', 'psychic', 'radiant'])] } : {}),
     ...(canShine(state, me.id, attack) ? { radiant: [true, false] } : {}),
   };
   const usual = {

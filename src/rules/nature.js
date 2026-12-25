@@ -7,7 +7,7 @@ import { placeArea } from '../core/area.js';
 import { key, parseSquare, spaceForSize, spaceSquares, squareName, standBlocked } from '../core/grid.js';
 import { effectOf } from './effects.js';
 import { around, context, introduce, isDead, memberOf, viewOf } from './fight.js';
-import { addTask } from './moments.js';
+import { addTask, doNext } from './moments.js';
 import { feetBetween, spaceOf } from './movement.js';
 
 const nothing = { dice: 0, flat: 0, types: [] };
@@ -31,7 +31,7 @@ function isFree(state, at, size) {
 }
 
 /** Free places for something `size` squares wide, near a creature, the nearest to it first. */
-function placesNear(state, id, size, feet) {
+export function placesNear(state, id, size, feet) {
   const space = typeof id === 'string' ? spaceOf(state, id) : id;
   const { x, y } = space.position;
   const far = feet / 5 + size;
@@ -89,8 +89,13 @@ addTask('arrives', (work, { by, spell, to }) => {
     // A familiar "rolls its own Initiative and acts on its own turn" (page 130).
     if (summon.turn !== 'own') continue;
     work.act({ type: 'roll_initiative', ids: [id] });
-    work.events.push({ type: 'order', order: [...work.state.encounter.order] });
+    // Prescience may come before that roll, and then the order is told once it is made.
+    doNext(work, { kind: 'ordered' });
   }
+});
+
+addTask('ordered', (work) => {
+  work.events.push({ type: 'order', order: [...work.state.encounter.order] });
 });
 
 function summons(state, me, { spell, slot, range }, offer) {
@@ -154,12 +159,14 @@ function dragons(state, me, { spell, slot, range, bonus, placed }, offer) {
   // What an enemy has been seen to deal first, and nothing that the nearest one shrugs off.
   const worth = (type) => (deals.has(type) ? 2 : 0) - (shrugs.includes(type) ? 1 : 0) + (type === 'fire' ? 0.5 : 0);
   const resistance = [...types].sort((a, b) => worth(b) - worth(a))[0];
+  // Its breath is another choice (page 166): of a type that the enemy isn't known to shrug off.
+  const breath = ['fire', ...types].find((type) => !shrugs.includes(type)) ?? resistance;
   const attacks = Math.floor(slot / 2);
   const does = { roll: 'none', damage: nothing, range, level: slot, summons: { bonus, damage: 7.5 + slot + 5 / attacks, attacks, hp: 50 + 10 * (slot - 5) } };
   const free = me.character !== null && viewOf(state, me.id).rules.includes('dragon_companion');
   for (const unbound of free ? [true, false] : [false]) {
-    offer(undefined, { targets: [], summon: { forms: [form.id], choices: { resistance } }, to: at, ...(unbound ? { unbound } : {}) }, {
-      way: [resistance, unbound && 'without Concentration'].filter(Boolean).join(', '), choose: { to: { feet: range, squares: squares.map(squareName) }, resistance: types },
+    offer(undefined, { targets: [], summon: { forms: [form.id], choices: { resistance, breath } }, to: at, ...(unbound ? { unbound } : {}) }, {
+      way: [`${resistance}, breathing ${breath}`, unbound && 'without Concentration'].filter(Boolean).join(', '), choose: { to: { feet: range, squares: squares.map(squareName) }, resistance: types, breath: types },
       does: { ...does, concentration: !unbound },
     });
   }

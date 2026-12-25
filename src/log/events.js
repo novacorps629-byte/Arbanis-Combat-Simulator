@@ -186,7 +186,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         cause,
       });
     },
-    initiative({ by, dice: rolled, bonus, total, mode, reasons }) {
+    initiative({ by, dice: rolled, bonus, total, mode, reasons, replaced }) {
       add({
         type: 'initiative',
         who: by,
@@ -194,6 +194,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         mode: mode === 'normal' ? undefined : mode,
         why: reasons.length ? reasons : undefined,
         d20: total - bonus,
+        replaced,
         mods: bonus ? [mod('Initiative', bonus)] : [],
         total,
       });
@@ -389,6 +390,7 @@ function causeOf(action, nameOf) {
     case 'wield': return nameOf('spell', action.spell);
     case 'help': return action.stabilize ? 'First aid' : 'Help';
     case 'move': return action.drags ? 'Dragging' : 'Move';
+    case 'compulsion_save': return nameOf('spell', 'compulsion');
     case 'move_mark': return `Move ${action.spell ?? 'the mark'}`;
     case 'effects':
     case 'use':

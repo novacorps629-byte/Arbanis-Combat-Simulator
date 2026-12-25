@@ -310,7 +310,7 @@ export const MESSAGES_EN = {
   "legendary.action": "{name} takes a legendary action: {action} ({left} left this round).",
   "legendary.text_only": "{action}: its effect is in the stat block's text.",
   "feature.used_on_roll":
-    "{name} uses {feature, select, tactical_mind {Tactical Mind (a use of Second Wind)} disciplined_survivor {Disciplined Survivor (1 Focus Point)} other {Stroke of Luck}}.",
+    "{name} uses {feature, select, tactical_mind {Tactical Mind (a use of Second Wind)} disciplined_survivor {Disciplined Survivor (1 Focus Point)} peerless_skill {Peerless Skill (a use of Bardic Inspiration)} dark_ones_own_luck {Dark One's Own Luck} other {Stroke of Luck}}.",
   "feature.heroic_warrior": "Heroic Warrior: {name} gains Heroic Inspiration.",
   "reason.precise_hunter": "Precise Hunter",
   "reason.escape_the_horde": "Escape the Horde",
@@ -319,6 +319,44 @@ export const MESSAGES_EN = {
     "{name} uses Superior Hunter's Defense: Resistance to {type} damage until the turn ends.",
   "decision.hunters_defense":
     "{name}: use a Reaction to have Resistance to {type} damage until the turn ends (Superior Hunter's Defense)?",
+  // P26: Bard and Warlock messages.
+  "decision.peerless_skill":
+    "{name} fails {what} ({total} vs {target}). Roll a d{die} with Peerless Skill (expends Bardic Inspiration only on success)?",
+  "decision.dark_ones_own_luck":
+    "{name} fails {what} ({total} vs {target}). Add 1d10 with Dark One's Own Luck?",
+  "decision.chain_resistance":
+    "{name}: use a Reaction to give {target} Resistance to {type} damage (Investment of the Chain Master)?",
+  "reaction.chain_resistance":
+    "{name} uses Investment of the Chain Master: {target} has Resistance to {type} damage.",
+  "reaction.reroll_advantage":
+    "{name} uses {feature}: the saving throw is rerolled with Advantage.",
+  "feature.pact_weapon": "{name} bonds with {weapon} as a Pact Weapon.",
+  "feature.eldritch_smite":
+    "{name} uses Eldritch Smite on {target}: {amount} Force damage{prone, select, true { and knocks it Prone} other {}}.",
+  "feature.lifedrinker":
+    "{name} uses Lifedrinker on {target}: {amount} {type} damage{healed, select, true { and regains {hp} Hit Points} other {}}.",
+  "feature.hurl_through_hell":
+    "{name} hurls {target} through the Lower Planes{damaged, select, true { ({amount} Psychic damage)} other {}}; it returns at the end of {name}'s next turn.",
+  "feature.hurl_returns": "{name} returns from the Lower Planes.",
+  "feature.magical_cunning":
+    "{name} uses Magical Cunning and regains {count, plural, one {1 Pact Magic slot} other {# Pact Magic slots}}.",
+  "feature.protects": "{name} writes {targets} into the Book of Shadows (Gift of the Protectors).",
+  "ward.protectors": "Gift of the Protectors: {name} drops to 1 Hit Point instead of 0.",
+  "spell.compulsion_direct": "{name} directs Charmed targets of Compulsion to move {direction}.",
+  "spell.compulsion_save":
+    "{name} {success, select, true {succeeds} other {fails}} on the Compulsion saving throw ({save}).",
+  "spell.repelling_blast": "Repelling Blast pushes {target} {feet} feet away.",
+  "refusal.not_in_shadow": "{name} must be in Dim Light or Darkness to use {feature}",
+  "refusal.self_only": "{feature} can only target {name}",
+  "refusal.words_of_creation_apart":
+    "Words of Creation's second target must be within 10 feet of the first",
+  "refusal.no_pact_weapon": "{name} has no Pact Weapon bonded",
+  "refusal.pact_weapon_only": "{name} has only attacks with its pact weapon left",
+  "refusal.no_familiar": "{name} has no familiar to command",
+  "refusal.familiar_no_reaction": "{familiar} has no Reaction left to attack",
+  "refusal.not_compelled": "{name} isn't affected by Compulsion",
+  "refusal.invalid_direction": "Choose a horizontal direction, such as north or southeast",
+  "refusal.not_melee_weapon": "{weapon} isn't a Simple or Martial Melee weapon",
   "concentration.unbroken": "{name}'s Concentration on {spell} can't be broken by damage.",
   "feature.spreads_mark": "{feature}: {target} takes the damage of {label} too.",
   "feature.shelters": "{name}: trees and vines appear at ({x}, {y}).",
@@ -598,6 +636,7 @@ export const MESSAGES_EN = {
   "refusal.nothing_to_invoke": "{name} can't do that with {spell}",
   "refusal.not_foretold": "There is no foretelling roll of {d20} left",
   "refusal.cant_hear": "{name} can't hear {caster}",
+  "refusal.cant_understand": "{name} has no language, and can't understand {caster}",
   "refusal.prayed_for": "{spell} can't help {name} again before a Long Rest",
   "refusal.magic_circle": "{name} can't cross the edge of {label}",
   "refusal.no_position_place": "{name} has no position: place it first",
@@ -887,6 +926,7 @@ export const MESSAGES_EN = {
   "roll.save": "{ability} saving throw",
   "roll.death_save": "Death Saving Throw",
   "roll.check": "{label} check",
+  "roll.initiative": "Initiative roll",
   "decision.inspiration":
     "{name}: {what} {total} vs {target}. Add the Bardic Inspiration die (d{die})?",
   "decision.heroic_inspiration":
@@ -915,6 +955,7 @@ export const MESSAGES_EN = {
   "decision.empowered_spell":
     "{name}: use Empowered Spell on {spell} ({total} damage), and roll up to {most, plural, one {# die} other {# dice}} again?",
   "decision.seeking_spell": "{name}: use Seeking Spell on {spell} ({total} misses)?",
+  "decision.returns": "{name}: where does it come back from {spell}?",
   "decision.leap": "{name}: {spell} leaps on. Does it go for someone else?",
   "spell.drains": "{name} regains {amount} Hit Points from it.",
   "mislead.hit": "{by} hits only the illusory double of {name}.",

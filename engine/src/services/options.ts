@@ -55,6 +55,7 @@ import {
   reachesFar,
   speedOf,
   spellRangeFeet,
+  spellRangeBonus,
   spellTargetRange,
   statBlockOf,
 } from "./encounter";
@@ -545,7 +546,8 @@ export function combatantOptions(
     if (spell.range.startsWith("Self") && (m?.attack !== "melee" || m.wielded)) {
       return { kind: "self", count: null, range: null, ids: [c.id], area: null };
     }
-    const range = spellTargetRange(spell, view.level, reachesFar(view, spell));
+    const baseRange = spellTargetRange(spell, view.level, reachesFar(view, spell));
+    const range = baseRange !== null ? baseRange + spellRangeBonus(ctx, c, spell) : null;
     if (m?.counters) return { kind: "self", count: null, range: null, ids: [], area: null };
     if (m?.revives) {
       const dead = e.combatants
@@ -557,7 +559,12 @@ export function combatantOptions(
         1,
       );
     }
-    const count = m?.targets ?? m?.projectiles?.count ?? (m?.attack || m?.save ? 1 : null);
+    const wordsOfCreation =
+      (spell.id === "power-word-heal" || spell.id === "power-word-kill") &&
+      view.rules.includes("words_of_creation");
+    const count = wordsOfCreation
+      ? 2
+      : (m?.targets ?? m?.projectiles?.count ?? (m?.attack || m?.save ? 1 : null));
     return creature(range, candidates(range, { self: true }), count);
   };
   /** The cast's targets for the template: the first candidate, or none (an area, the caster). */
@@ -616,7 +623,9 @@ export function combatantOptions(
             })
           : null;
         if (levels && !levels.length) continue;
-        const targets = spellTargets(spell);
+        const targets: TargetSpec = casts.self_only
+          ? { kind: "self", count: null, range: null, ids: [c.id], area: null }
+          : spellTargets(spell);
         spells.push(
           entry(
             {

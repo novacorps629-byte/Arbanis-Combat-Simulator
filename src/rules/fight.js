@@ -48,6 +48,8 @@ import '../handlers/free-moves.js';
 import '../handlers/hunters-prey.js';
 import '../handlers/monk.js';
 import '../handlers/retaliation.js';
+import '../handlers/hellish-rebuke.js';
+import '../handlers/on-hit.js';
 import '../handlers/dissonant-whispers.js';
 import { atInitiative } from '../handlers/initiative.js';
 
@@ -192,6 +194,12 @@ export function createFight(setup, content, seed, changes = {}, carried = {}) {
   const rolled = run(state, { type: 'roll_initiative', group: settings['initiative.groups'] });
   events.push(...rolled.events);
   keep(state, rolled);
+  if (state.encounter.pending) {
+    // Prescience may come before one of these rolls. The fight begins once that is settled.
+    state.asking = [{ queue: [], then: { kind: 'begins' } }];
+    state.opening = stamp(state, events, null);
+    return state;
+  }
   const started = run(state, { type: 'start' });
   keep(state, started);
   const { order, turn } = state.encounter;
@@ -201,6 +209,15 @@ export function createFight(setup, content, seed, changes = {}, carried = {}) {
   if (state.over) state.opening.push(...stamp(state, [{ type: 'end', ...state.over }], null));
   return state.over ? state : initiativeRolled(state);
 }
+
+/** The first turn, after an Initiative roll that stopped for a choice. */
+addTask('begins', (work) => {
+  const from = work.events.length;
+  work.act({ type: 'start' });
+  const { order, turn } = work.state.encounter;
+  work.events.splice(from, 0, { type: 'order', order: [...order] }, { type: 'turn', who: order[turn], starts: 1 });
+  if (!work.state.over && !work.state.encounter.pending) atInitiative(work);
+});
 
 /** What someone does "when you roll Initiative", such as Uncanny Metabolism. */
 function initiativeRolled(state) {
@@ -260,6 +277,44 @@ function prepare(state, side) {
       const done = run(state, cast(targets));
       keep(state, done);
       events.push(...done.events);
+    }
+    const { build, state: now } = state.characters[character];
+    const sheet = engine.computePlaySheet(build, now, catalog);
+    // Gift of the Protectors (Warlock invocation, SRD p. 73): write up to CHA mod allies into the Book of Shadows before a fight.
+    const protects = sheet.actions.find((a) => a.protects);
+    if (protects) {
+      const cap = Math.max(1, sheet.modifiers.cha);
+      const team = state.encounter.combatants
+        .filter((c) => c.side === side && c.position)
+        .sort((a, b) => (a.id === id ? -1 : b.id === id ? 1 : viewOf(state, a.id).max_hp - viewOf(state, b.id).max_hp))
+        .slice(0, cap)
+        .map((c) => c.id);
+      if (team.length) {
+        const done = run(state, { type: 'feature', id, feature: protects.key, targets: team });
+        keep(state, done);
+        events.push(...done.events);
+      }
+    }
+    // Pact of the Blade (Warlock invocation, SRD p. 74): bond a carried magic melee weapon or conjure a Longsword before a fight.
+    const blade = sheet.actions.find((a) => a.binds_blade);
+    if (blade && !now.pact_weapon) {
+      const magicMelee = sheet.attacks.find((a) => a.item && a.kind === 'melee' && catalog.magic_items[now.inventory.find((i) => i.id === a.item)?.item]);
+      const action = magicMelee
+        ? { type: 'feature', id, feature: blade.key, item: magicMelee.item }
+        : { type: 'feature', id, feature: blade.key, weapon: 'longsword' };
+      const done = run(state, action);
+      keep(state, done);
+      events.push(...done.events);
+    }
+    // Magical Cunning (Warlock L2, SRD p. 72): 1-minute rite before a fight if Pact slots are spent.
+    const cunning = sheet.actions.find((a) => a.magical_cunning);
+    if (cunning && (sheet.play.pact_magic?.spent ?? 0) > 0) {
+      const left = sheet.play.uses.find((u) => u.key === cunning.uses);
+      if (!left || left.spent < left.max) {
+        const done = run(state, { type: 'feature', id, feature: cunning.key });
+        keep(state, done);
+        events.push(...done.events);
+      }
     }
   }
   return events;
@@ -584,10 +639,11 @@ const isConscious = (state, c) => !isDown(state, c) && !(c.away && c.defeated) &
 // The settings an option may carry, by type. The engine takes more, such as an attack's own
 // "mode", "cover" or "force", which would let a creature overrule the dice or the map.
 const ALLOWED = {
-  attack: ['target', 'attack', 'two_handed', 'riders', 'light_extra', 'cleave', 'granted', 'thrown', 'bonus', 'mastery', 'cunning', 'brutal', 'technique', 'force_damage', 'horde', 'radiant', 'element'],
+  attack: ['target', 'attack', 'two_handed', 'riders', 'light_extra', 'cleave', 'granted', 'thrown', 'bonus', 'mastery', 'cunning', 'brutal', 'technique', 'force_damage', 'horde', 'radiant', 'element', 'damage_type'],
   unarmed: ['target', 'option', 'shove', 'granted'],
-  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'metamagic_more', 'overchannel', 'unbound', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'ability', 'choice', 'creature_types', 'free', 'vitality', 'form', 'except', 'recovery', 'through', 'two_handed', 'item', 'power', 'charges', 'bonus_action', 'passage', 'element'],
-  again: ['spell', 'area', 'target'],
+  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'metamagic_more', 'overchannel', 'unbound', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'ability', 'choice', 'creature_types', 'free', 'vitality', 'form', 'except', 'recovery', 'through', 'two_handed', 'item', 'power', 'charges', 'bonus_action', 'passage', 'element', 'push'],
+  again: ['spell', 'area', 'target', 'word'],
+  compulsion_save: [],
   take_shape: [],
   stride: ['tree', 'to'],
   shift: ['form'],
@@ -838,6 +894,15 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
   if (pending) {
     const { question: asks, options: ways, about } = pending;
     const option = (id, label, use) => ({ id, who, kind: 'choice', cost: 'none', label, ...(about ? { about } : {}), action: { type: 'decide', use } });
+    // Someone who blinked away comes back somewhere: "no" is the nearest place, which is the first.
+    if (pending.kind === 'returns') {
+      const places = ways.map(({ id }, i) => {
+        const [x, y] = id.split(',').map(Number);
+        const label = `Come back at ${squareName({ x, y })}`;
+        return { ...(i ? option(`use:${id}`, label, id) : option('decline', label, false)), to: squareName({ x, y }) };
+      });
+      return [...places.slice(1), places[0]];
+    }
     return [
       ...(ways ? ways.map(({ id, label }) => option(`use:${id}`, `Yes, with ${label}: ${asks}`, id)) : [option('use', `Yes: ${asks}`, true)]),
       option('decline', `No: ${asks}`, false),
@@ -1015,7 +1080,10 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
         });
       } else if (targets?.kind === 'creature') {
         const helps = isHelpful(mechanics);
-        const ids = targets.ids.filter((id) => (harms ? enemies([id]).length : canAimAt(id) && (!helps || memberOf(state, id).side === me.side)));
+        // Suggestion and Weird Words need whoever they are for to hear them.
+        const told = action.type === 'cast' && (mechanics?.heard || action.free);
+        const ids = targets.ids.filter((id) => (harms ? enemies([id]).length : canAimAt(id) && (!helps || memberOf(state, id).side === me.side))
+          && !(told && viewOf(state, id).conditions.includes('deafened')) && !(mechanics?.heard && isSpeechless(state, id)));
         const several = targets.count === 1 || ids.length < 2 ? {} : { targets: ids, count: targets.count };
         for (const target of ids) {
           for (const way of castWays(state, mechanics, target)) offer(target, { targets: [target], ...way.change }, { ...more, ...several, ...way.choose }, way.name);
@@ -1040,6 +1108,9 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
   options.push({ id: 'end-turn', who, kind: 'end-turn', cost: 'none', label: 'End the turn', action: { type: 'next_turn' } });
   return options;
 }
+
+/** Whether a creature has no language at all, so that nobody can suggest anything to it. */
+const isSpeechless = (state, id) => /^(none)?$/i.test(blockOf(state, memberOf(state, id))?.languages.trim() ?? 'any');
 
 /** Their other details, such as the spell a mark came from, would read like another option. */
 const NAMED_BY_TYPE = ['move_mark', 'move_zone', 'strike', 'wake', 'escape', 'undo', 'let_go'];
@@ -1085,7 +1156,7 @@ export function applyOption(state, option) {
   const ours = refusal(state, action);
   if (ours) throw new RefusedOption([ours]);
 
-  const before = { round: state.encounter.round, turn: engine.currentCombatant(state.encounter).id };
+  const before = { round: state.encounter.round, turn: engine.currentCombatant(state.encounter)?.id ?? null };
   const work = workOn(state);
   if (option.thinking) work.events.push({ type: 'decision', who: whoDecides(state), ...structuredClone(option.thinking) });
   if (action.type === 'react') {
@@ -1341,11 +1412,11 @@ const isInBody = (state, id) => state.encounter.effects.some(({ source, place })
  * What a side is asked in the middle of a roll. It knows the DC of a save that an enemy makes, which
  * is its own side's, and what its own spell would do. It doesn't know an enemy's DC.
  */
-function askedOf(state, side, { kind, about, action }) {
+function askedOf(state, side, { kind, recommended, about, action }) {
   const { dc, ...known } = about ?? {};
   const isOwn = (id) => memberOf(state, id)?.side === side;
   const does = about?.d20 !== undefined && action.type === 'cast' && isOwn(action.id) ? effectOf(state, action) : null;
-  return { kind, ...known, ...(dc !== undefined && !isOwn(about.by) ? { dc } : {}), ...(does ? { does } : {}) };
+  return { kind, recommended, ...known, ...(dc !== undefined && !isOwn(about.by) ? { dc } : {}), ...(does ? { does } : {}) };
 }
 
 export function observe(state, side) {

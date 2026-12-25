@@ -1722,6 +1722,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -1775,6 +1778,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -2458,6 +2467,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -2511,6 +2523,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -4054,6 +4072,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -4107,6 +4128,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -4790,6 +4817,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -4843,6 +4873,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -6142,6 +6178,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -6195,6 +6234,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -6878,6 +6923,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -6931,6 +6979,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -8089,6 +8143,9 @@
                             "vapor": {
                               "type": "boolean"
                             },
+                            "hover": {
+                              "type": "boolean"
+                            },
                             "blinks": {
                               "type": "boolean"
                             },
@@ -8142,6 +8199,12 @@
                                 "dc"
                               ],
                               "additionalProperties": false
+                            },
+                            "compelled": {
+                              "type": "boolean"
+                            },
+                            "protector": {
+                              "type": "string"
                             }
                           }
                         }
@@ -9316,6 +9379,9 @@
                                 "vapor": {
                                   "type": "boolean"
                                 },
+                                "hover": {
+                                  "type": "boolean"
+                                },
                                 "blinks": {
                                   "type": "boolean"
                                 },
@@ -9369,6 +9435,12 @@
                                     "dc"
                                   ],
                                   "additionalProperties": false
+                                },
+                                "compelled": {
+                                  "type": "boolean"
+                                },
+                                "protector": {
+                                  "type": "string"
                                 }
                               }
                             }
@@ -10052,6 +10124,9 @@
                                 "vapor": {
                                   "type": "boolean"
                                 },
+                                "hover": {
+                                  "type": "boolean"
+                                },
                                 "blinks": {
                                   "type": "boolean"
                                 },
@@ -10105,6 +10180,12 @@
                                     "dc"
                                   ],
                                   "additionalProperties": false
+                                },
+                                "compelled": {
+                                  "type": "boolean"
+                                },
+                                "protector": {
+                                  "type": "string"
                                 }
                               }
                             }
@@ -11865,6 +11946,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -11918,6 +12002,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -12601,6 +12691,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -12654,6 +12747,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -14841,6 +14940,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -14894,6 +14996,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -15577,6 +15685,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -15630,6 +15741,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -17173,6 +17290,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -17226,6 +17346,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -17909,6 +18035,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -17962,6 +18091,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -19261,6 +19396,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -19314,6 +19452,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -19997,6 +20141,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -20050,6 +20197,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -21208,6 +21361,9 @@
                             "vapor": {
                               "type": "boolean"
                             },
+                            "hover": {
+                              "type": "boolean"
+                            },
                             "blinks": {
                               "type": "boolean"
                             },
@@ -21261,6 +21417,12 @@
                                 "dc"
                               ],
                               "additionalProperties": false
+                            },
+                            "compelled": {
+                              "type": "boolean"
+                            },
+                            "protector": {
+                              "type": "string"
                             }
                           }
                         }
@@ -22435,6 +22597,9 @@
                                 "vapor": {
                                   "type": "boolean"
                                 },
+                                "hover": {
+                                  "type": "boolean"
+                                },
                                 "blinks": {
                                   "type": "boolean"
                                 },
@@ -22488,6 +22653,12 @@
                                     "dc"
                                   ],
                                   "additionalProperties": false
+                                },
+                                "compelled": {
+                                  "type": "boolean"
+                                },
+                                "protector": {
+                                  "type": "string"
                                 }
                               }
                             }
@@ -23171,6 +23342,9 @@
                                 "vapor": {
                                   "type": "boolean"
                                 },
+                                "hover": {
+                                  "type": "boolean"
+                                },
                                 "blinks": {
                                   "type": "boolean"
                                 },
@@ -23224,6 +23398,12 @@
                                     "dc"
                                   ],
                                   "additionalProperties": false
+                                },
+                                "compelled": {
+                                  "type": "boolean"
+                                },
+                                "protector": {
+                                  "type": "string"
                                 }
                               }
                             }
@@ -24984,6 +25164,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -25037,6 +25220,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -25720,6 +25909,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -25773,6 +25965,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -27960,6 +28158,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -28013,6 +28214,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -28696,6 +28903,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -28749,6 +28959,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -30292,6 +30508,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -30345,6 +30564,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -31028,6 +31253,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -31081,6 +31309,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -32380,6 +32614,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -32433,6 +32670,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -33116,6 +33359,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -33169,6 +33415,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -34327,6 +34579,9 @@
                             "vapor": {
                               "type": "boolean"
                             },
+                            "hover": {
+                              "type": "boolean"
+                            },
                             "blinks": {
                               "type": "boolean"
                             },
@@ -34380,6 +34635,12 @@
                                 "dc"
                               ],
                               "additionalProperties": false
+                            },
+                            "compelled": {
+                              "type": "boolean"
+                            },
+                            "protector": {
+                              "type": "string"
                             }
                           }
                         }
@@ -35554,6 +35815,9 @@
                                 "vapor": {
                                   "type": "boolean"
                                 },
+                                "hover": {
+                                  "type": "boolean"
+                                },
                                 "blinks": {
                                   "type": "boolean"
                                 },
@@ -35607,6 +35871,12 @@
                                     "dc"
                                   ],
                                   "additionalProperties": false
+                                },
+                                "compelled": {
+                                  "type": "boolean"
+                                },
+                                "protector": {
+                                  "type": "string"
                                 }
                               }
                             }
@@ -36290,6 +36560,9 @@
                                 "vapor": {
                                   "type": "boolean"
                                 },
+                                "hover": {
+                                  "type": "boolean"
+                                },
                                 "blinks": {
                                   "type": "boolean"
                                 },
@@ -36343,6 +36616,12 @@
                                     "dc"
                                   ],
                                   "additionalProperties": false
+                                },
+                                "compelled": {
+                                  "type": "boolean"
+                                },
+                                "protector": {
+                                  "type": "string"
                                 }
                               }
                             }
@@ -38103,6 +38382,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -38156,6 +38438,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -38839,6 +39127,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -38892,6 +39183,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -41079,6 +41376,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -41132,6 +41432,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -41815,6 +42121,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -41868,6 +42177,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -43411,6 +43726,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -43464,6 +43782,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -44147,6 +44471,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -44200,6 +44527,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -45499,6 +45832,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -45552,6 +45888,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -46235,6 +46577,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -46288,6 +46633,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -47446,6 +47797,9 @@
                             "vapor": {
                               "type": "boolean"
                             },
+                            "hover": {
+                              "type": "boolean"
+                            },
                             "blinks": {
                               "type": "boolean"
                             },
@@ -47499,6 +47853,12 @@
                                 "dc"
                               ],
                               "additionalProperties": false
+                            },
+                            "compelled": {
+                              "type": "boolean"
+                            },
+                            "protector": {
+                              "type": "string"
                             }
                           }
                         }
@@ -48673,6 +49033,9 @@
                                 "vapor": {
                                   "type": "boolean"
                                 },
+                                "hover": {
+                                  "type": "boolean"
+                                },
                                 "blinks": {
                                   "type": "boolean"
                                 },
@@ -48726,6 +49089,12 @@
                                     "dc"
                                   ],
                                   "additionalProperties": false
+                                },
+                                "compelled": {
+                                  "type": "boolean"
+                                },
+                                "protector": {
+                                  "type": "string"
                                 }
                               }
                             }
@@ -49409,6 +49778,9 @@
                                 "vapor": {
                                   "type": "boolean"
                                 },
+                                "hover": {
+                                  "type": "boolean"
+                                },
                                 "blinks": {
                                   "type": "boolean"
                                 },
@@ -49462,6 +49834,12 @@
                                     "dc"
                                   ],
                                   "additionalProperties": false
+                                },
+                                "compelled": {
+                                  "type": "boolean"
+                                },
+                                "protector": {
+                                  "type": "string"
                                 }
                               }
                             }
@@ -51222,6 +51600,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -51275,6 +51656,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -51958,6 +52345,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -52011,6 +52401,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -54272,6 +54668,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -54325,6 +54724,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -55008,6 +55413,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -55061,6 +55469,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -56604,6 +57018,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -56657,6 +57074,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -57340,6 +57763,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -57393,6 +57819,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -58692,6 +59124,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -58745,6 +59180,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -59428,6 +59869,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -59481,6 +59925,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -60639,6 +61089,9 @@
                             "vapor": {
                               "type": "boolean"
                             },
+                            "hover": {
+                              "type": "boolean"
+                            },
                             "blinks": {
                               "type": "boolean"
                             },
@@ -60692,6 +61145,12 @@
                                 "dc"
                               ],
                               "additionalProperties": false
+                            },
+                            "compelled": {
+                              "type": "boolean"
+                            },
+                            "protector": {
+                              "type": "string"
                             }
                           }
                         }
@@ -61866,6 +62325,9 @@
                                 "vapor": {
                                   "type": "boolean"
                                 },
+                                "hover": {
+                                  "type": "boolean"
+                                },
                                 "blinks": {
                                   "type": "boolean"
                                 },
@@ -61919,6 +62381,12 @@
                                     "dc"
                                   ],
                                   "additionalProperties": false
+                                },
+                                "compelled": {
+                                  "type": "boolean"
+                                },
+                                "protector": {
+                                  "type": "string"
                                 }
                               }
                             }
@@ -62602,6 +63070,9 @@
                                 "vapor": {
                                   "type": "boolean"
                                 },
+                                "hover": {
+                                  "type": "boolean"
+                                },
                                 "blinks": {
                                   "type": "boolean"
                                 },
@@ -62655,6 +63126,12 @@
                                     "dc"
                                   ],
                                   "additionalProperties": false
+                                },
+                                "compelled": {
+                                  "type": "boolean"
+                                },
+                                "protector": {
+                                  "type": "string"
                                 }
                               }
                             }
@@ -64415,6 +64892,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -64468,6 +64948,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -65151,6 +65637,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -65204,6 +65693,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -67708,6 +68203,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -67761,6 +68259,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -68444,6 +68948,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -68497,6 +69004,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -70040,6 +70553,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -70093,6 +70609,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -70776,6 +71298,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -70829,6 +71354,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -72128,6 +72659,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -72181,6 +72715,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -72864,6 +73404,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -72917,6 +73460,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -74075,6 +74624,9 @@
                               "vapor": {
                                 "type": "boolean"
                               },
+                              "hover": {
+                                "type": "boolean"
+                              },
                               "blinks": {
                                 "type": "boolean"
                               },
@@ -74128,6 +74680,12 @@
                                   "dc"
                                 ],
                                 "additionalProperties": false
+                              },
+                              "compelled": {
+                                "type": "boolean"
+                              },
+                              "protector": {
+                                "type": "string"
                               }
                             }
                           }
@@ -75302,6 +75860,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -75355,6 +75916,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -76038,6 +76605,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -76091,6 +76661,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -77851,6 +78427,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -77904,6 +78483,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -78587,6 +79172,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -78640,6 +79228,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -80827,6 +81421,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -80880,6 +81477,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -81563,6 +82166,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -81616,6 +82222,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -83159,6 +83771,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -83212,6 +83827,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -83895,6 +84516,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -83948,6 +84572,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -85247,6 +85877,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -85300,6 +85933,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -85983,6 +86622,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -86036,6 +86678,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -87194,6 +87842,9 @@
                               "vapor": {
                                 "type": "boolean"
                               },
+                              "hover": {
+                                "type": "boolean"
+                              },
                               "blinks": {
                                 "type": "boolean"
                               },
@@ -87247,6 +87898,12 @@
                                   "dc"
                                 ],
                                 "additionalProperties": false
+                              },
+                              "compelled": {
+                                "type": "boolean"
+                              },
+                              "protector": {
+                                "type": "string"
                               }
                             }
                           }
@@ -88421,6 +89078,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -88474,6 +89134,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -89157,6 +89823,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -89210,6 +89879,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -90970,6 +91645,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -91023,6 +91701,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -91706,6 +92390,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -91759,6 +92446,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -93946,6 +94639,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -93999,6 +94695,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -94682,6 +95384,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -94735,6 +95440,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -96278,6 +96989,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -96331,6 +97045,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -97014,6 +97734,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -97067,6 +97790,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -98366,6 +99095,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -98419,6 +99151,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -99102,6 +99840,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -99155,6 +99896,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -100313,6 +101060,9 @@
                               "vapor": {
                                 "type": "boolean"
                               },
+                              "hover": {
+                                "type": "boolean"
+                              },
                               "blinks": {
                                 "type": "boolean"
                               },
@@ -100366,6 +101116,12 @@
                                   "dc"
                                 ],
                                 "additionalProperties": false
+                              },
+                              "compelled": {
+                                "type": "boolean"
+                              },
+                              "protector": {
+                                "type": "string"
                               }
                             }
                           }
@@ -101540,6 +102296,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -101593,6 +102352,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -102276,6 +103041,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -102329,6 +103097,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -104089,6 +104863,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -104142,6 +104919,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -104825,6 +105608,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -104878,6 +105664,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -107065,6 +107857,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -107118,6 +107913,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -107801,6 +108602,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -107854,6 +108658,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -109397,6 +110207,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -109450,6 +110263,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -110133,6 +110952,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -110186,6 +111008,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -111485,6 +112313,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -111538,6 +112369,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -112221,6 +113058,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -112274,6 +113114,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -113432,6 +114278,9 @@
                               "vapor": {
                                 "type": "boolean"
                               },
+                              "hover": {
+                                "type": "boolean"
+                              },
                               "blinks": {
                                 "type": "boolean"
                               },
@@ -113485,6 +114334,12 @@
                                   "dc"
                                 ],
                                 "additionalProperties": false
+                              },
+                              "compelled": {
+                                "type": "boolean"
+                              },
+                              "protector": {
+                                "type": "string"
                               }
                             }
                           }
@@ -114659,6 +115514,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -114712,6 +115570,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -115395,6 +116259,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -115448,6 +116315,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -117208,6 +118081,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -117261,6 +118137,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -117944,6 +118826,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -117997,6 +118882,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -120258,6 +121149,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -120311,6 +121205,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -120994,6 +121894,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -121047,6 +121950,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -122590,6 +123499,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -122643,6 +123555,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -123326,6 +124244,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -123379,6 +124300,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -124678,6 +125605,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -124731,6 +125661,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -125414,6 +126350,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -125467,6 +126406,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -126625,6 +127570,9 @@
                               "vapor": {
                                 "type": "boolean"
                               },
+                              "hover": {
+                                "type": "boolean"
+                              },
                               "blinks": {
                                 "type": "boolean"
                               },
@@ -126678,6 +127626,12 @@
                                   "dc"
                                 ],
                                 "additionalProperties": false
+                              },
+                              "compelled": {
+                                "type": "boolean"
+                              },
+                              "protector": {
+                                "type": "string"
                               }
                             }
                           }
@@ -127852,6 +128806,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -127905,6 +128862,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -128588,6 +129551,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -128641,6 +129607,12 @@
                                       "dc"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "compelled": {
+                                    "type": "boolean"
+                                  },
+                                  "protector": {
+                                    "type": "string"
                                   }
                                 }
                               }
@@ -130401,6 +131373,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -130454,6 +131429,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }
@@ -131137,6 +132118,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -131190,6 +132174,12 @@
                                         "dc"
                                       ],
                                       "additionalProperties": false
+                                    },
+                                    "compelled": {
+                                      "type": "boolean"
+                                    },
+                                    "protector": {
+                                      "type": "string"
                                     }
                                   }
                                 }

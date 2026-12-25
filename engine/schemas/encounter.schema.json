@@ -786,6 +786,29 @@
               ]
             }
           },
+          "pact_hits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "on": {
+                  "type": "string"
+                },
+                "critical": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "on",
+                "critical"
+              ]
+            }
+          },
+          "pact_extra": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
           "steady": {
             "type": "object",
             "properties": {
@@ -831,6 +854,9 @@
                     "type": "boolean"
                   },
                   "weapon": {
+                    "type": "boolean"
+                  },
+                  "pact": {
                     "type": "boolean"
                   }
                 },
@@ -1153,6 +1179,14 @@
                               "push",
                               "topple"
                             ]
+                          },
+                          "damage_type": {
+                            "type": "string",
+                            "enum": [
+                              "necrotic",
+                              "psychic",
+                              "radiant"
+                            ]
                           }
                         },
                         "required": [
@@ -1292,6 +1326,12 @@
                             }
                           },
                           "bonus_action": {
+                            "type": "boolean"
+                          },
+                          "reaction": {
+                            "type": "boolean"
+                          },
+                          "push": {
                             "type": "boolean"
                           },
                           "slot_level": {
@@ -1718,6 +1758,13 @@
                                   "after_caster",
                                   "own"
                                 ]
+                              },
+                              "chain_speed": {
+                                "type": "string",
+                                "enum": [
+                                  "fly",
+                                  "swim"
+                                ]
                               }
                             }
                           }
@@ -2136,6 +2183,21 @@
                   "cannot_attack": {
                     "default": false,
                     "type": "boolean"
+                  },
+                  "chain_master": {
+                    "type": "object",
+                    "properties": {
+                      "speed": {
+                        "type": "string",
+                        "enum": [
+                          "fly",
+                          "swim"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "speed"
+                    ]
                   }
                 },
                 "required": [
@@ -3642,6 +3704,9 @@
               "vapor": {
                 "type": "boolean"
               },
+              "hover": {
+                "type": "boolean"
+              },
               "blinks": {
                 "type": "boolean"
               },
@@ -3695,6 +3760,12 @@
                   "dc"
                 ],
                 "additionalProperties": false
+              },
+              "compelled": {
+                "type": "boolean"
+              },
+              "protector": {
+                "type": "string"
               }
             }
           },
@@ -5175,6 +5246,9 @@
                   "vapor": {
                     "type": "boolean"
                   },
+                  "hover": {
+                    "type": "boolean"
+                  },
                   "blinks": {
                     "type": "boolean"
                   },
@@ -5228,6 +5302,12 @@
                       "dc"
                     ],
                     "additionalProperties": false
+                  },
+                  "compelled": {
+                    "type": "boolean"
+                  },
+                  "protector": {
+                    "type": "string"
                   }
                 }
               }
@@ -5392,13 +5472,17 @@
                 "fall_into_water",
                 "slow_fall",
                 "counterspell",
+                "returns",
                 "instead",
                 "monster_reaction",
                 "new_target",
                 "feather_fall",
                 "leap",
                 "empowered_spell",
-                "seeking_spell"
+                "seeking_spell",
+                "peerless_skill",
+                "dark_ones_own_luck",
+                "chain_resistance"
               ]
             },
             "question": {
@@ -5981,6 +6065,9 @@
               }
             },
             "target": {
+              "type": "string"
+            },
+            "word": {
               "type": "string"
             }
           },
@@ -7747,6 +7834,14 @@
                         "push",
                         "topple"
                       ]
+                    },
+                    "damage_type": {
+                      "type": "string",
+                      "enum": [
+                        "necrotic",
+                        "psychic",
+                        "radiant"
+                      ]
                     }
                   },
                   "required": [
@@ -7886,6 +7981,12 @@
                       }
                     },
                     "bonus_action": {
+                      "type": "boolean"
+                    },
+                    "reaction": {
+                      "type": "boolean"
+                    },
+                    "push": {
                       "type": "boolean"
                     },
                     "slot_level": {
@@ -8311,6 +8412,13 @@
                           "enum": [
                             "after_caster",
                             "own"
+                          ]
+                        },
+                        "chain_speed": {
+                          "type": "string",
+                          "enum": [
+                            "fly",
+                            "swim"
                           ]
                         }
                       }
@@ -9478,6 +9586,9 @@
                   "vapor": {
                     "type": "boolean"
                   },
+                  "hover": {
+                    "type": "boolean"
+                  },
                   "blinks": {
                     "type": "boolean"
                   },
@@ -9531,6 +9642,12 @@
                       "dc"
                     ],
                     "additionalProperties": false
+                  },
+                  "compelled": {
+                    "type": "boolean"
+                  },
+                  "protector": {
+                    "type": "string"
                   }
                 }
               }
@@ -9728,6 +9845,14 @@
                 "push",
                 "topple"
               ]
+            },
+            "damage_type": {
+              "type": "string",
+              "enum": [
+                "necrotic",
+                "psychic",
+                "radiant"
+              ]
             }
           },
           "required": [
@@ -9885,11 +10010,33 @@
                     "after_caster",
                     "own"
                   ]
+                },
+                "chain_speed": {
+                  "type": "string",
+                  "enum": [
+                    "fly",
+                    "swim"
+                  ]
                 }
               }
             },
             "fate": {
               "type": "boolean"
+            },
+            "item": {
+              "type": "string"
+            },
+            "prone": {
+              "type": "boolean"
+            },
+            "heal": {
+              "type": "boolean"
+            },
+            "attack": {
+              "type": "string"
+            },
+            "familiar": {
+              "type": "string"
             }
           },
           "required": [
@@ -10098,6 +10245,12 @@
               }
             },
             "bonus_action": {
+              "type": "boolean"
+            },
+            "reaction": {
+              "type": "boolean"
+            },
+            "push": {
               "type": "boolean"
             },
             "slot_level": {
@@ -10524,6 +10677,13 @@
                     "after_caster",
                     "own"
                   ]
+                },
+                "chain_speed": {
+                  "type": "string",
+                  "enum": [
+                    "fly",
+                    "swim"
+                  ]
                 }
               }
             }
@@ -10634,6 +10794,22 @@
             "type",
             "id",
             "target"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "compulsion_save"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "id"
           ]
         },
         {
@@ -11512,6 +11688,48 @@
           "required": [
             "type",
             "hp"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "set_pact_weapon"
+            },
+            "weapon": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "item": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "weapon"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "spend_hit_die"
+            },
+            "die": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 12
+            }
+          },
+          "required": [
+            "type"
           ]
         },
         {

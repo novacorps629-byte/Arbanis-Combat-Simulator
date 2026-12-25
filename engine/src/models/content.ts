@@ -442,6 +442,22 @@ export const FEATURE_RULES = [
   "overwhelming_strike",
   "merge_with_shadows",
   "free_casting",
+  // Our additions, for the Bard and the Warlock (P26; SRD pp. 33-35 and 72-76).
+  "words_of_creation",
+  "peerless_skill",
+  "eldritch_master",
+  "dark_ones_own_luck",
+  "hurl_through_hell",
+  "devils_sight",
+  "eldritch_mind",
+  "pact_of_the_blade",
+  "thirsting_blade",
+  "devouring_blade",
+  "eldritch_smite",
+  "lifedrinker",
+  "pact_of_the_chain",
+  "chain_master",
+  "gift_of_the_protectors",
 ] as const;
 export type FeatureRule = (typeof FEATURE_RULES)[number];
 
@@ -606,10 +622,29 @@ export const FeatureActionSchema = z.strictObject({
     .strictObject({
       resource: z.string(),
       up_to: z.int().optional(),
-      /** For a spell slot, whose level its user gives (Wild Resurgence). */
+      /** Regain this many expended uses regardless of how many remain (Font of Inspiration, SRD p. 33; P26). */
+      amount: z.int().min(1).optional(),
+      /** For a spell slot, whose level its user gives (Wild Resurgence, Font of Inspiration). */
       for_slot: z.boolean().optional(),
+      /** For a Pact Magic spell slot (Hurl Through Hell, SRD p. 76; P26). */
+      for_pact_slot: z.boolean().optional(),
     })
     .optional(),
+  // Our additions, for the Bard and the Warlock (P26).
+  /** Conjures or bonds a melee pact weapon (Pact of the Blade, SRD p. 74). */
+  binds_blade: z.boolean().optional(),
+  /** Expends a Pact Magic slot for (1 + level)d8 Force damage and optional Prone (Eldritch Smite, SRD p. 72). */
+  eldritch_smite: z.boolean().optional(),
+  /** Deals 1d6 Necrotic/Psychic/Radiant and optionally spends a Hit Point Die to heal (Lifedrinker, SRD p. 73). */
+  lifedrinker: z.boolean().optional(),
+  /** Target saves vs CHA or vanishes until end of next turn, Incapacitated, 8d10 Psychic if non-Fiend (Hurl Through Hell, SRD p. 76). */
+  hurls_through_hell: z.boolean().optional(),
+  /** 1-minute rite regains up to half (or all with Eldritch Master) of Pact Magic slots (Magical Cunning, SRD p. 72). */
+  magical_cunning: z.boolean().optional(),
+  /** Names up to CHA mod (min 1) creatures in Book of Shadows to ward against 0 HP (Gift of the Protectors, SRD p. 73). */
+  protects: z.boolean().optional(),
+  /** Commands familiar to attack: `attack` forgoes one attack (familiar uses Reaction), `bonus` uses Bonus Action (Pact of the Chain / Chain Master, SRD pp. 73-74). */
+  commands_familiar: z.enum(["attack", "bonus"]).optional(),
   /** Temporary Hit Points for its user (Patient Defense). */
   temp_hp: z
     .strictObject({
@@ -628,8 +663,8 @@ export const FeatureActionSchema = z.strictObject({
   steadies: z.boolean().optional(),
   /** `sets` lethal vibrations in a creature hit with an Unarmed Strike, or `ends` them (Quivering Palm). */
   vibrations: z.enum(["sets", "ends"]).optional(),
-  /** The hit it follows was with an Unarmed Strike, or with one or a Monk weapon (`after_hit`). */
-  after_hit_with: z.enum(["unarmed", "monk"]).optional(),
+  /** The hit it follows was with an Unarmed Strike, Monk weapon, or Pact weapon (`after_hit`). */
+  after_hit_with: z.enum(["unarmed", "monk", "pact"]).optional(),
   /** It teleports its user up to this far, to a space they can see, right after an Attack or Magic action. */
   teleports: z.int().optional(),
   /** Invisible until just after its user's next action, Bonus Action or Reaction, from Dim Light or Darkness. */
@@ -765,6 +800,8 @@ export const FeatureActionSchema = z.strictObject({
   sees: z.boolean().optional(),
   /** It goes on one held Melee weapon as the Attack action begins (Sacred Weapon; P22). */
   hallows: z.boolean().optional(),
+  /** Its user presents or points something it holds, such as its Holy Symbol (P24). */
+  presents: z.boolean().optional(),
   /** A spell slot of this level brings back the use it spends (Holy Nimbus; P22). */
   slot_restores: z.int().min(1).max(9).optional(),
   creature_types: z.array(z.string()).default([]),
@@ -805,7 +842,15 @@ export const FeatureActionSchema = z.strictObject({
     .strictObject({
       rolls: z.array(z.enum(["attack", "save", "check", "damage"])).min(1),
       when: z.enum(["before", "success", "failure"]),
-      sign: z.enum(["add", "subtract", "reroll", "advantage", "disadvantage", "replace"]),
+      sign: z.enum([
+        "add",
+        "subtract",
+        "reroll",
+        "reroll_advantage",
+        "advantage",
+        "disadvantage",
+        "replace",
+      ]),
       against: z.enum(["any", "you", "ally"]).default("any"),
       sees: z.boolean().default(true),
       die: z.strictObject({ progression: z.string() }).nullable().default(null),
@@ -820,6 +865,10 @@ export const FeatureActionSchema = z.strictObject({
       who: z.enum(["any", "ally", "enemy"]).default("any"),
       /** On your own roll it takes no Reaction (Guided Strike; our addition). */
       own_roll_free: z.boolean().optional(),
+      /** Only saves against an effect applying one of these conditions (Countercharm, SRD p. 33; P26). */
+      conditions: z.array(z.string()).optional(),
+      /** The reactor can also react to its own roll (Countercharm, SRD p. 33; P26). */
+      self_ok: z.boolean().optional(),
     })
     .nullable()
     .default(null),
@@ -948,8 +997,14 @@ export const ResourceSchema = z.strictObject({
       wish: z.strictObject({ max_level: z.int().min(1).max(8), long_rests: Dice }).optional(),
       /** The spell picked with this choice of the same feature (Signature Spells; P24). */
       chosen: z.strictObject({ choice: z.string(), second: z.boolean().optional() }).optional(),
-      /** Its use isn't spent, and the casting time must be an action (Spell Mastery; P24). */
+      /** Its use isn't spent (Spell Mastery, Eldritch Invocations; P24, P26). */
       at_will: z.boolean().optional(),
+      /** Only targeting its caster ("on yourself", SRD pp. 72-74; P26). */
+      self_only: z.boolean().optional(),
+      /** Every die of its healing or Temporary Hit Points shows its highest number (Fiendish Vigor, SRD p. 73; P26). */
+      max_dice: z.boolean().optional(),
+      /** Only while its caster is in Dim Light or Darkness (One with Shadows, SRD p. 74; P26). */
+      in_shadow: z.boolean().optional(),
       /**
        * P37: what these spells take instead of one use, from which class level. `later` marks those
        * that came with a later feature than the first (the `raised` setting asks).
@@ -1137,6 +1192,10 @@ export interface Grants {
   rules: FeatureRule[];
   /** Ability modifiers added to some spells' damage. */
   spell_damage: SpellDamage[];
+  /** Extra range on a chosen spell (Eldritch Spear, SRD p. 73; P26). */
+  spell_range?: { spell: string; per_class_level: number; min_range: number }[];
+  /** Push on a hit with a chosen spell (Repelling Blast, SRD p. 74; P26). */
+  spell_push?: { spell: string; feet: number; max_size: string }[];
   /** Features you use in a turn (Second Wind, Action Surge). */
   actions: FeatureActionDef[];
   /** Features you switch on in play (Rage); their grants apply while active. */
@@ -1284,6 +1343,24 @@ export const GrantsSchema: z.ZodType<Grants, unknown> = z
       advantages: z.array(AdvantageGrantSchema).default([]),
       rules: z.array(z.enum(FEATURE_RULES)).default([]),
       spell_damage: z.array(SpellDamageSchema).default([]),
+      spell_range: z
+        .array(
+          z.strictObject({
+            spell: z.string(),
+            per_class_level: z.int().min(5),
+            min_range: z.int().min(0).default(10),
+          }),
+        )
+        .optional(),
+      spell_push: z
+        .array(
+          z.strictObject({
+            spell: z.string(),
+            feet: z.int().min(5),
+            max_size: z.enum(["tiny", "small", "medium", "large", "huge", "gargantuan"]).default("large"),
+          }),
+        )
+        .optional(),
       actions: z.array(FeatureActionSchema).default([]),
       toggles: z.array(ToggleSchema).default([]),
       items: z.array(ItemGrantSchema).default([]),
@@ -1674,6 +1751,8 @@ export const ModifierSchema = z.object({
    * and it can't attack, cast or use anything (Gaseous Form).
    */
   vapor: z.boolean().optional(),
+  /** It can hover: without a Speed, or Incapacitated or Prone, it stays in the air (Fly). */
+  hover: z.boolean().optional(),
   /** At the end of each of its turns it can be gone until its next one starts (Blink). */
   blinks: z.boolean().optional(),
   no_bonus_actions: z.boolean().optional(),
@@ -1693,6 +1772,11 @@ export const ModifierSchema = z.object({
       damage_type: z.enum(DAMAGE_TYPES).optional(),
     })
     .optional(),
+  // For the Bard and the Warlock (P26).
+  /** Directed to move in a horizontal direction on its next turn, then repeats the save (Compulsion, SRD p. 117). */
+  compelled: z.boolean().optional(),
+  /** Named in this Warlock's Book of Shadows: drops to 1 HP instead of 0 once (Gift of the Protectors, SRD p. 73). */
+  protector: z.string().optional(),
 });
 export type Modifier = z.infer<typeof ModifierSchema>;
 
@@ -1791,6 +1875,8 @@ export const SpellMechanicsSchema = z
       })
       .nullable()
       .default(null),
+    /** Its targets must hear and understand the caster (Suggestion; P24). */
+    heard: z.boolean().optional(),
     /** How many creatures it can target (`null`: an area, or not limited). */
     targets: z.int().min(1).nullable().default(null),
     /** Per spell slot level above the spell's level. */
@@ -2132,6 +2218,9 @@ export const SpellMechanicsSchema = z
     tends_plants: z.boolean().optional(),
     /** One-word commands to pick from with `word`; the caller carries them out (Command). */
     commands: z.array(z.string()).optional(),
+    // Our additions, for the Bard and the Warlock (P26).
+    /** Any number of seen creatures in range; Bonus Action sets a horizontal direction for Charmed targets (Compulsion, SRD p. 117). */
+    compels: z.boolean().optional(),
     /**
      * P37: on a failed save the target uses its Reaction, if it has one, to run from the caster
      * (Dissonant Whispers); the caller moves it.
@@ -3464,6 +3553,8 @@ export const SummonSchema = z.strictObject({
   ...entity,
   /** Choices made when summoning, with their values (`form: [centipede, spider, wasp]`). */
   choices: z.record(z.string(), z.array(z.string()).min(1)).default({}),
+  /** A choice that isn't made is the same as another one (`{breath: resistance}`; P24). */
+  same_as: z.record(z.string(), z.string()).optional(),
   stat_block: z.record(z.string(), z.unknown()),
 });
 export type SummonDef = z.infer<typeof SummonSchema>;

@@ -102,6 +102,8 @@ export interface Senses {
   readonly blindsight: number;
   readonly darkvision: number;
   readonly truesight: number;
+  /** Devil's Sight (SRD p. 72; P26): sees normally in Dim Light and Darkness, magical or not. */
+  readonly devils_sight?: number;
   /** It has the Blinded condition: only Blindsight helps. */
   readonly blinded?: boolean;
   /** What it looks at has the Invisible condition: only Blindsight or Truesight helps. */
@@ -131,6 +133,8 @@ export interface CallerGrid {
   drop?(from: GridPoint, to: GridPoint, size: number): number;
   /** Whether a Long Jump of `feet` that began at `from` hasn't gone straight to `to`. */
   jumpBends?(from: GridPoint, to: GridPoint, feet: number): boolean;
+  /** Whether a space is partly off the map, so that nothing can ever be there. */
+  offMap?(at: GridPoint, size: number): boolean;
   /** Whether a space is in the water. */
   water?(at: GridPoint, size: number): boolean;
   /** Whether any of a space is Difficult Terrain, for someone who lands there. */

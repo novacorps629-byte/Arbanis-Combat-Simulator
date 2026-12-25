@@ -345,6 +345,9 @@
             }
           ]
         },
+        "heard": {
+          "type": "boolean"
+        },
         "targets": {
           "default": null,
           "anyOf": [
@@ -1265,6 +1268,9 @@
               "vapor": {
                 "type": "boolean"
               },
+              "hover": {
+                "type": "boolean"
+              },
               "blinks": {
                 "type": "boolean"
               },
@@ -1318,6 +1324,12 @@
                   "dc"
                 ],
                 "additionalProperties": false
+              },
+              "compelled": {
+                "type": "boolean"
+              },
+              "protector": {
+                "type": "string"
               },
               "on": {
                 "default": "target",
@@ -2060,6 +2072,9 @@
                 "vapor": {
                   "type": "boolean"
                 },
+                "hover": {
+                  "type": "boolean"
+                },
                 "blinks": {
                   "type": "boolean"
                 },
@@ -2113,6 +2128,12 @@
                     "dc"
                   ],
                   "additionalProperties": false
+                },
+                "compelled": {
+                  "type": "boolean"
+                },
+                "protector": {
+                  "type": "string"
                 },
                 "on": {
                   "default": "target",
@@ -2938,6 +2959,9 @@
           "items": {
             "type": "string"
           }
+        },
+        "compels": {
+          "type": "boolean"
         },
         "bolts": {
           "type": "boolean"
@@ -4021,6 +4045,9 @@
                         "vapor": {
                           "type": "boolean"
                         },
+                        "hover": {
+                          "type": "boolean"
+                        },
                         "blinks": {
                           "type": "boolean"
                         },
@@ -4074,6 +4101,12 @@
                             "dc"
                           ],
                           "additionalProperties": false
+                        },
+                        "compelled": {
+                          "type": "boolean"
+                        },
+                        "protector": {
+                          "type": "string"
                         }
                       },
                       "additionalProperties": false

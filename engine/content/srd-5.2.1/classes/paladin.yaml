@@ -237,6 +237,7 @@ features:
     - id: abjure-foes
       name: Abjure Foes
       economy: action
+      presents: true
       uses: channel-divinity
       target: other
       many: true

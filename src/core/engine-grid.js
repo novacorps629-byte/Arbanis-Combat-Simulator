@@ -2,7 +2,7 @@
 // engine measures, moves, aims and sees on our map instead of its own.
 
 import { placeArea } from './area.js';
-import { distance, drop, groundIn, inWater, isRough, jumpBends, pushBlocked, standBlocked, stepBlocked, stepCost } from './grid.js';
+import { distance, drop, groundIn, inWater, isRough, jumpBends, offMap, pushBlocked, spaceSquares, standBlocked, stepBlocked, stepCost } from './grid.js';
 import { coverFrom, lightAt, look } from './sight.js';
 
 /** @param {object} grid from createGrid */
@@ -16,6 +16,7 @@ export function engineGrid(grid) {
     pushBlocked: (from, to, size, way) => pushBlocked(grid, from, to, size, way),
     drop: (from, to, size) => drop(grid, from, to, size),
     jumpBends: (from, to, feet) => jumpBends(grid, from, to, feet),
+    offMap: (at, size) => spaceSquares({ position: at, size }).some((square) => offMap(grid, square)),
     water: (at, size) => inWater(grid, at, size),
     difficult: (at, size) => isRough(grid, at, size),
     ground: (at, size) => groundIn(grid, at, size),

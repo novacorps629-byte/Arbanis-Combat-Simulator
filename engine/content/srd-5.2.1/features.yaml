@@ -50,6 +50,12 @@
     - name: Ascendant Step
       text: You can cast _Levitate_ on yourself without expending a spell slot.
     spells: [levitate]
+    resources:
+    - id: ascendant-step
+      name: Ascendant Step
+      max: {value: 1}
+      recharge: short
+      casts: {spells: [levitate], at_will: true, self_only: true}
 - id: devils-sight
   name: Devil's Sight
   category: eldritch_invocation
@@ -62,6 +68,7 @@
     - name: Devil's Sight
       text: You can see normally in Dim Light and Darkness—both magical and nonmagical—within 120 feet
         of yourself.
+    rules: [devils_sight]
 - id: devouring-blade
   name: Devouring Blade
   category: eldritch_invocation
@@ -75,6 +82,7 @@
     - name: Devouring Blade
       text: The Extra Attack of your Thirsting Blade invocation confers two extra attacks rather than
         one.
+    rules: [devouring_blade]
 - id: eldritch-mind
   name: Eldritch Mind
   category: eldritch_invocation
@@ -83,6 +91,7 @@
     traits:
     - name: Eldritch Mind
       text: You have Advantage on Constitution saving throws that you make to maintain Concentration.
+    rules: [eldritch_mind]
 - id: eldritch-smite
   name: Eldritch Smite
   category: eldritch_invocation
@@ -98,6 +107,16 @@
       text: |-
         Once per turn when you hit a creature with your pact weapon, you can expend a Pact Magic spell slot to deal an extra 1d8 Force damage to the target,
         plus another 1d8 per level of the spell slot, and you can give the target the Prone condition if it is Huge or smaller.
+    rules: [eldritch_smite]
+    actions:
+    - id: eldritch-smite
+      name: Eldritch Smite
+      economy: free
+      target: other
+      after_hit: true
+      after_hit_with: pact
+      once_per_turn: true
+      eldritch_smite: true
 - id: eldritch-spear
   name: Eldritch Spear
   category: eldritch_invocation
@@ -121,6 +140,8 @@
       spell_level: 0
       known_only: true
       allowed: [chill-touch, eldritch-blast, poison-spray]
+    spell_range:
+    - {spell: $cantrip, per_class_level: 30, min_range: 10}
   repeat_requires_different: cantrip
 - id: fiendish-vigor
   name: Fiendish Vigor
@@ -137,6 +158,12 @@
         with this feature, you don't roll the die for the Temporary Hit Points; you automatically get
         the highest number on the die.
     spells: [false-life]
+    resources:
+    - id: fiendish-vigor
+      name: Fiendish Vigor
+      max: {value: 1}
+      recharge: short
+      casts: {spells: [false-life], at_will: true, self_only: true, max_dice: true}
 - id: gaze-of-two-minds
   name: Gaze of Two Minds
   category: eldritch_invocation
@@ -187,6 +214,18 @@
         When any creature whose name is on the page is reduced to 0 Hit Points but not killed outright, the creature magically drops to 1 Hit Point instead. Once this magic is triggered, no creature can benefit from it until you finish a Long Rest.
 
         As a Magic action, you can erase a name on the page by touching it.
+    rules: [gift_of_the_protectors]
+    resources:
+    - id: gift-of-the-protectors
+      name: Gift of the Protectors
+      max: {value: 1}
+      recharge: long
+    actions:
+    - id: gift-of-the-protectors
+      name: Gift of the Protectors
+      economy: before_fight
+      many: true
+      protects: true
 - id: investment-of-the-chain-master
   name: Investment of the Chain Master
   category: eldritch_invocation
@@ -211,6 +250,13 @@
 
         _Resistance._ When the familiar takes damage, you can take a Reaction to grant it Resistance against that damage.
     spells: [find-familiar]
+    rules: [chain_master]
+    actions:
+    - id: chain-master-attack
+      name: Quick Attack
+      economy: bonus_action
+      target: other
+      commands_familiar: bonus
 - id: lessons-of-the-first-ones
   name: Lessons of the First Ones
   category: eldritch_invocation
@@ -245,6 +291,16 @@
         Psychic, or Radiant damage (your choice) to the creature, and you can expend one of your Hit Point
         Dice to roll it and regain a number of Hit Points equal to the roll plus your Constitution modifier
         (minimum of 1 Hit Point).
+    rules: [lifedrinker]
+    actions:
+    - id: lifedrinker
+      name: Lifedrinker
+      economy: free
+      target: other
+      after_hit: true
+      after_hit_with: pact
+      once_per_turn: true
+      lifedrinker: true
 - id: mask-of-many-faces
   name: Mask of Many Faces
   category: eldritch_invocation
@@ -267,6 +323,12 @@
     - name: Master of Myriad Forms
       text: You can cast _Alter Self_ without expending a spell slot.
     spells: [alter-self]
+    resources:
+    - id: master-of-myriad-forms
+      name: Master of Myriad Forms
+      max: {value: 1}
+      recharge: short
+      casts: {spells: [alter-self], at_will: true}
 - id: misty-visions
   name: Misty Visions
   category: eldritch_invocation
@@ -278,6 +340,12 @@
     - name: Misty Visions
       text: You can cast _Silent Image_ without expending a spell slot.
     spells: [silent-image]
+    resources:
+    - id: misty-visions
+      name: Misty Visions
+      max: {value: 1}
+      recharge: short
+      casts: {spells: [silent-image], at_will: true}
 - id: one-with-shadows
   name: One with Shadows
   category: eldritch_invocation
@@ -291,6 +359,12 @@
       text: While you're in an area of Dim Light or Darkness, you can cast _Invisibility_ on yourself
         without expending a spell slot.
     spells: [invisibility]
+    resources:
+    - id: one-with-shadows
+      name: One with Shadows
+      max: {value: 1}
+      recharge: short
+      casts: {spells: [invisibility], at_will: true, self_only: true, in_shadow: true}
 - id: otherworldly-leap
   name: Otherworldly Leap
   category: eldritch_invocation
@@ -302,6 +376,12 @@
     - name: Otherworldly Leap
       text: You can cast _Jump_ on yourself without expending a spell slot.
     spells: [jump]
+    resources:
+    - id: otherworldly-leap
+      name: Otherworldly Leap
+      max: {value: 1}
+      recharge: short
+      casts: {spells: [jump], at_will: true, self_only: true}
 - id: pact-of-the-blade
   name: Pact of the Blade
   category: eldritch_invocation
@@ -318,6 +398,12 @@
         Whenever you attack with the bonded weapon, you can use your Charisma modifier for the attack and damage rolls instead of using Strength or Dexterity; and you can cause the weapon to deal Necrotic, Psychic, or Radiant damage or its normal damage type.
 
         Your bond with the weapon ends if you use this feature's Bonus Action again, if the weapon is more than 5 feet away from you for 1 minute or more, or if you die. A conjured weapon disappears when the bond ends.
+    rules: [pact_of_the_blade]
+    actions:
+    - id: pact-weapon
+      name: Pact of the Blade
+      economy: bonus_action
+      binds_blade: true
 - id: pact-of-the-chain
   name: Pact of the Chain
   category: eldritch_invocation
@@ -333,6 +419,19 @@
 
         Additionally, when you take the Attack action, you can forgo one of your own attacks to allow your familiar to make one attack of its own with its Reaction.
     spells: [find-familiar]
+    rules: [pact_of_the_chain]
+    resources:
+    - id: pact-of-the-chain
+      name: Pact of the Chain
+      max: {value: 1}
+      recharge: short
+      casts: {spells: [find-familiar], at_will: true, magic_action: true}
+    actions:
+    - id: familiar-attack
+      name: Command Familiar Attack
+      economy: attack
+      target: other
+      commands_familiar: attack
 - id: pact-of-the-tome
   name: Pact of the Tome
   category: eldritch_invocation
@@ -389,6 +488,8 @@
       spell_level: 0
       known_only: true
       allowed: [chill-touch, eldritch-blast, poison-spray]
+    spell_push:
+    - {spell: $cantrip, feet: 10, max_size: large}
   repeat_requires_different: cantrip
 - id: thirsting-blade
   name: Thirsting Blade
@@ -403,6 +504,7 @@
     - name: Thirsting Blade
       text: You gain the Extra Attack feature for your pact weapon only. With that feature, you can attack
         twice with the weapon instead of once when you take the Attack action on your turn.
+    rules: [thirsting_blade]
 - id: visions-of-distant-realms
   name: Visions of Distant Realms
   category: eldritch_invocation
@@ -435,6 +537,8 @@
     traits:
     - name: Witch Sight
       text: You have Truesight with a range of 30 feet.
+    effects:
+    - {target: truesight, op: max, value: 30}
 - id: careful-spell
   name: Careful Spell
   category: metamagic

@@ -8,7 +8,7 @@ import { coverFrom, lineClear, look } from '../core/sight.js';
 import { sparing, transmuted, twins } from './arcane.js';
 import { auraWorth } from './holy.js';
 import { formsOf } from './martial.js';
-import { bestWeapon, caution, dangerAt, feetLeft, feetTo, getsThrough, groundHarm, harm, looksImmune, modeOf, price, ruleWorth, seenAhead, suffers, typeFor, wanted, worth, worthOn } from './score.js';
+import { brokenWorth, bestWeapon, caution, dangerAt, feetLeft, feetTo, getsThrough, groundHarm, harm, looksImmune, modeOf, price, ruleWorth, seenAhead, suffers, typeFor, wanted, worth, worthOn } from './score.js';
 
 /** How many places are looked at closely. */
 const CLOSER = 8;
@@ -19,8 +19,13 @@ const COVER = { none: 0, half: 2, 'three-quarters': 5 };
 /** What a use costs, and which of the two actions of a turn it takes. */
 export const slotOf = ({ cost }) => (cost === 'bonus_action' ? 'bonus' : cost === 'free' ? 'free' : 'main');
 
+/** How many attacks it has left, or gets with its action, with this weapon: a pact weapon can have more. */
+const attacksWith = (me, { pact }) => (me.attacksLeft
+  ? Math.max(1, me.attacksLeft - (pact ? 0 : me.pactOnly ?? 0))
+  : Math.max(me.attacksPerAction, pact ? me.pactAttacks ?? 0 : 0));
+
 /** Whether something only does good, so that it is for one's own side. */
-const isHelp = (does) => Boolean(does.heal || does.temporary || does.removes || does.weaponBonus || does.hides || does.arms || does.veils || does.wards || does.revives || does.cures || does.boost || does.summons || does.restores || does.flies || does.hastens || does.reveals || does.strike || does.shell || does.boosts
+const isHelp = (does) => !does.mark && Boolean(does.heal || does.temporary || does.removes || does.weaponBonus || does.hides || does.arms || does.veils || does.wards || does.revives || does.cures || does.boost || does.summons || does.restores || does.flies || does.hastens || does.reveals || does.strike || does.shell || does.boosts
   || (does.roll === 'none' && does.modifiers?.length && !(does.damage.dice + does.damage.flat)));
 
 /**
@@ -95,7 +100,7 @@ export function usesOf(scene, extras = []) {
       continue;
     }
     const helps = isHelp(does);
-    const attacks = kind === 'attack' && entry.cost === 'attack' ? me.attacksLeft || me.attacksPerAction : 1;
+    const attacks = kind === 'attack' && entry.cost === 'attack' ? attacksWith(me, does) : 1;
     const targets = [];
     const consider = does.revives ? scene.fallen.filter((x) => entry.ways?.has(x.id))
       : does.dispels ? [...friends, ...foes].filter((x) => x.space && entry.ways?.has(x.id))
@@ -428,7 +433,10 @@ export function bestArea(scene, uses, space) {
       const found = valueOf(({ x, y }) => squares.has(key(x, y)));
       if (found?.value > 0 && !(top?.value >= found.value)) top = { ...found, spot };
     }
-    if (top && !(best[use.slot]?.value >= top.value)) best[use.slot] = { use, target: use.targets[0], targets: [], area: top.spot, caught: top.ids, value: top.value, ...(top.change ? { change: top.change } : {}) };
+    // What an area takes from an enemy that looking ahead doesn't see.
+    const broken = !top || !does.breaks ? 0 : use.targets.filter(({ x }) => top.ids.includes(x.id)).reduce((sum, { x }) => sum + brokenWorth(scene, does, x), 0);
+    const [first] = use.targets;
+    if (top && !(best[use.slot]?.value >= top.value)) best[use.slot] = { use, target: broken ? { ...first, ahead: (first.ahead ?? 0) + broken } : first, targets: [], area: top.spot, caught: top.ids, value: top.value, ...(top.change ? { change: top.change } : {}) };
   }
   return best;
 }

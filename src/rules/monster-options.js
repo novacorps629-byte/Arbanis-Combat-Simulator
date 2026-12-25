@@ -103,7 +103,7 @@ export function placesFor(state, me, { ability, target }) {
     const who = target ? memberOf(state, target) : me;
     if (!who?.position) return [];
     // An ally that is taken along instead goes where the one who sends it can see.
-    return squaresToAppear(state, who, deed.feet, false, me).map((at) => ({ to: squareName(at), at, feet: feetBetween(state, spaceOf(state, who.id), spaceOf(state, who.id, at)) }));
+    return squaresToAppear(state, who, deed.feet, false, me).map((at) => ({ to: squareName(at), at, feet: feetFrom(who.position, at) }));
   }
   if (deed?.do !== 'move') return [];
   if (deed.feet) {
@@ -111,7 +111,8 @@ export function placesFor(state, me, { ability, target }) {
     const ready = { ...me, leaps: deed.feet, bounded: undefined };
     const combatants = state.encounter.combatants.map((x) => (x.id === me.id ? ready : x));
     const then = follow({ ...state, encounter: { ...state.encounter, combatants } }, state);
-    return moveOptions(then, ready, null, { bounds: true }).map(asPlace);
+    return moveOptions(then, ready, null, { bounds: true }).map(asPlace)
+      .map((place) => ({ ...place, feet: feetFrom(me.position, place.at) }));
   }
   const speeds = speedsOf(state, me);
   const most = Math.floor((deed.share * (deed.flies ? speeds.fly : Math.max(...Object.values(speeds)))) / 5) * 5;
@@ -124,6 +125,9 @@ export function placesFor(state, me, { ability, target }) {
     : moves;
   return found.map(asPlace).map(({ provokes, ...place }) => ({ ...place, ...(provokes && !deed.safe ? { provokes } : {}) }));
 }
+
+/** How far a creature goes from one place to another, however big it is. */
+const feetFrom = (from, to) => 5 * Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y));
 
 const asPlace = ({ to, feet, altitude = 0, provokes, crosses, action: { path, drags } }) => ({
   to, at: { ...path.at(-1), altitude }, feet, path,

@@ -122,9 +122,14 @@ test('a Multiattack gives exactly the attacks of its text, and then none', (t) =
     const attacks = monster.actions.filter(({ attack }) => attack);
     const ways = readMultiattack(text, attacks.map(({ name }) => plain(name)), 'same', monster.multiattack);
     for (const way of ways) {
-      let state = turnOf(fight([`${id} A1`], [`weak ${away(id, 5)}`, `strong ${away(id, 5).replace('1', '2')}`]), id);
+      const first = turnOf(fight([`${id} A1`], [`weak ${away(id, 5)}`, `strong ${away(id, 5).replace('1', '2')}`]), id);
+      let state = first;
       const made = [];
       for (const names of way) {
+        // Whoever was pushed away by the last hit is back.
+        state = change(state, (_, get) => {
+          for (const who of ['weak', 'strong']) get(who).position = { ...find(first, who).position };
+        });
         // The Tail of a crocodile is for someone it doesn't hold in its jaws.
         const { name, attack } = attacks.find((x) => plain(x.name) === names[0]);
         state = calmly(state, attackWith(id, name, attack.spares_held ? 'strong' : 'weak')).state;

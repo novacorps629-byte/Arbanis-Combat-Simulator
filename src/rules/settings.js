@@ -54,6 +54,9 @@ const SETTINGS = {
   // D150: whether whoever "is suffocating", inside a Gelatinous Cube for example, gains 1 Exhaustion level at
   // the end of each of its turns 'at_once', or first 'holds_breath' for some minutes (page 189).
   'suffocating.starts': { value: 'at_once', isRight: (value) => ['at_once', 'holds_breath'].includes(value) },
+  // Q58: the Challenge Rating that Polymorph goes by for a creature that has none, nor a level, such as
+  // a Giant Insect: 'zero', or the level of the spell that called it.
+  'polymorph.unrated': { value: 'zero', isRight: (value) => ['zero', 'spell_level'].includes(value) },
   // D100: a Swarm of Insects climbs or flies, "GM's choice" (page 361).
   'insects.speed': { value: 'climb', isRight: (value) => ['climb', 'fly'].includes(value) },
   // The Half-Dragon's Draconic Origin, "GM's choice" (page 297): what its data says, or another type.

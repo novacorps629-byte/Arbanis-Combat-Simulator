@@ -1066,6 +1066,11 @@ export const EncounterSettingsSchema = z
      */
     split_maximum: z.enum(["half", "whole"]).optional(),
     /**
+     * What Polymorph goes by for a creature with neither a Challenge Rating nor a level (a Giant
+     * Insect): a rating of `zero` (the default), or the level of the spell that called it.
+     */
+    unrated: z.enum(["zero", "spell_level"]).optional(),
+    /**
      * Whether whoever "is suffocating" gains Exhaustion from its next turn on (`at_once`, the
      * default), or first holds its breath, which outlasts any fight (P31, our addition).
      */

@@ -428,8 +428,10 @@ export interface DerivedSheet {
   readonly untrained_armor: string | null;
   readonly initiative: Stat;
   readonly speed: Stat;
-  /** Climb, Fly and Swim Speeds in feet; 0 without one (our addition). */
-  readonly special_speeds: Readonly<Record<"climb" | "fly" | "swim", number>>;
+  /** Climb, Fly and Swim Speeds in feet; 0 without one (our addition). Only a form can burrow. */
+  readonly special_speeds: Readonly<Record<"climb" | "fly" | "swim", number>> & {
+    readonly burrow?: number;
+  };
   readonly size: Size | null;
   readonly darkvision: number;
   /** Feet of Truesight, 0 without it (Boon of Truesight; our addition). */
@@ -816,11 +818,11 @@ export function computeSheet(
   // SRD "Changes to Your Speeds": what lowers the Speed lowers the special speeds as much.
   const speedNow = speedParts.reduce((total, p) => total + p.value, 0);
   const slowed = speedParts.reduce((total, p) => total + Math.min(0, p.value), 0);
-  const specialSpeed = (kind: "climb" | "fly" | "swim"): number =>
+  const specialSpeed = (kind: "climb" | "fly" | "swim" | "burrow"): number =>
     Math.max(
       0,
       form?.speed[kind] && !stopped ? form.speed[kind] + slowed : 0,
-      ...effects(`speed.${kind}`).map(([op, value]) =>
+      ...(kind === "burrow" ? [] : effects(`speed.${kind}`)).map(([op, value]) =>
         stopped ? 0 : op === "add" ? speedNow + value : value + slowed,
       ),
     );
@@ -1075,6 +1077,7 @@ export function computeSheet(
       climb: specialSpeed("climb"),
       fly: specialSpeed("fly"),
       swim: specialSpeed("swim"),
+      ...(form?.speed.burrow ? { burrow: specialSpeed("burrow") } : {}),
     },
     size,
     overwhelming_strike: overwhelming ? scores[overwhelming] : null,

@@ -12947,6 +12947,13 @@
             "whole"
           ]
         },
+        "unrated": {
+          "type": "string",
+          "enum": [
+            "zero",
+            "spell_level"
+          ]
+        },
         "suffocating": {
           "type": "string",
           "enum": [

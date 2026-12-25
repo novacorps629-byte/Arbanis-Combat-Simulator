@@ -857,6 +857,8 @@ export const ZoneSchema = z.object({
   way: z.object({ x: z.int(), y: z.int() }).optional(),
   /** Spells of this level or lower from outside don't affect who is in it. */
   shields_from: z.int().optional(),
+  /** Who was within 20 feet of a Prismatic Wall after the last action. */
+  close: z.array(z.string()).optional(),
   /** No magic works in it. */
   antimagic: z.boolean().optional(),
   /** Its caster's side regains Hit Points in it. */

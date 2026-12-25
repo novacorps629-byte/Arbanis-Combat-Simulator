@@ -1265,6 +1265,7 @@ function run(
     typeOf: (c) => creatureTypeOf(ctx, c),
     zoneSquares: (z) => zoneSquares(z),
     inZone: (z) => inZone(z),
+    feetToZone: (c, z) => feetToZone(c, z),
     standsIn: (squares, c, entirely) => standsIn(squares, c, entirely),
     zoneSave: (z, ids, why) => zoneSave(z, ids, why),
     endZone: (z, why) => endZone(z, why),
@@ -7127,6 +7128,12 @@ function run(
             wall.segments.some((w) => segmentsMeet(middle(p), middle(q), w.from, w.to)),
         ),
       );
+    // Prismatic Wall (p. 153): "If you position the wall in a space occupied by a creature, the
+    // spell ends instantly without effect." It isn't cast there at all.
+    const amid =
+      spell.mechanics?.unique === "prismatic_wall" &&
+      e.combatants.find((x) => x.position && cut(x.position, spaceOf(ctx, x)));
+    if (amid) fail(message("refusal.wall_amid", { spell: spell.name, name: amid.name }));
     const first = wall.segments[0] as GridWall;
     const last = wall.segments.at(-1) as GridWall;
     /** Which side of the wall a place is on. */
@@ -9451,7 +9458,7 @@ function run(
     const rules = spell.mechanics?.form_rules;
     if (!rules?.any && !isBeast(form))
       fail(message("refusal.form_not_beast", { form: form.name }));
-    if (rules?.without?.some((x) => form.creature_type.toLowerCase().startsWith(x)))
+    if (rules?.without?.some((x) => form.creature_type.toLowerCase().includes(x)))
       fail(message("refusal.form_kind", { form: form.name, spell: spell.name }));
     const size = SIZES.indexOf(form.size.split(" ")[0]?.toLowerCase() as (typeof SIZES)[number]);
     if (rules?.max_size && size > SIZES.indexOf(rules.max_size))

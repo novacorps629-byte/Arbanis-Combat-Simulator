@@ -38,6 +38,7 @@ export interface HighestTools extends MonsterTools {
   typeOf(c: C): string;
   zoneSquares(z: Zone): Set<string> | null;
   inZone(z: Zone): string[];
+  feetToZone(c: C, z: Zone): number | null;
   standsIn(squares: ReadonlySet<string>, c: C, entirely?: boolean): boolean;
   zoneSave(z: Zone, ids: readonly string[], why: Message): void;
   endZone(z: Zone, why: Message): void;
@@ -579,14 +580,14 @@ export function highestSpells(tools: HighestTools) {
   ): void => {
     const m = spell.mechanics;
     const zone = m?.zone;
-    if (!m || !zone) return;
+    if (!m) return;
     const above = Math.max(0, slot - spell.level);
     if (m.unique) z.unique = m.unique;
     if (options.choice && m.unique) z.choice = options.choice;
-    if (zone.shields_from) z.shields_from = zone.shields_from + above;
-    if (zone.antimagic) z.antimagic = true;
-    if (zone.heals) z.heals = true;
-    if (zone.hurts_types) {
+    if (zone?.shields_from) z.shields_from = zone.shields_from + above;
+    if (zone?.antimagic) z.antimagic = true;
+    if (zone?.heals) z.heals = true;
+    if (zone?.hurts_types) {
       z.no_save = true;
       z.only_types = zone.hurts_types
         .filter((x) => options.creature_types?.includes(x))
@@ -626,7 +627,7 @@ export function highestSpells(tools: HighestTools) {
         Math.ceil(y) + 60,
       );
     }
-    if (zone.hurts_types && c.position) {
+    if (zone?.hurts_types && c.position) {
       const { x, y } = c.position;
       z.squares = rectangle(x - 20, y - 20, x + 20, y + 20);
     }
@@ -811,6 +812,17 @@ export function highestSpells(tools: HighestTools) {
     if (z.count >= 5) tools.endSpell(z.by, z.label);
   };
 
+  const closeTo = (z: Zone, c: C) => (tools.feetToZone(c, z) ?? Number.POSITIVE_INFINITY) <= 20;
+  /** Prismatic Wall (p. 153): Blinded for 1 minute, for whoever sees it from within 20 feet. */
+  const dazzle = (z: Zone, c: C): void => {
+    const by = byId(z.by);
+    if (!by || tools.outOfFight(c) || z.unaffected.includes(c.id)) return;
+    if (tools.conditionsOf(c).has("blinded")) return;
+    const dc = z.save?.dc ?? tools.spellDc(by, lookup(ctx.catalog.spells, z.spell) as SpellDef);
+    const hit = tools.strike(by, c, { ability: "con", dc, against: ["blinded"] }, z.label);
+    if (hit && failed(hit)) give(by, c, ["blinded"], z.label, { ends: starts(by, 10) });
+  };
+
   const turnStarts = (c: C): void => {
     for (const { modifier: m } of e.marks.filter((x) => x.on === c.id)) {
       // Regenerate (p. 157): "the target regains 1 Hit Point at the start of each of its turns".
@@ -836,21 +848,7 @@ export function highestSpells(tools: HighestTools) {
           tools.addModifiers(c, z.by, z.label, [{ modifier, ends }], false);
         }
       }
-      if (z.unique !== "prismatic_wall" || !c.position || tools.conditionsOf(c).has("blinded"))
-        continue;
-      const near = z.segments.some(({ from, to }) =>
-        [from, to, { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }].some(
-          (p) =>
-            Math.max(
-              Math.abs(p.x - (c.position as GridPoint).x - 0.5),
-              Math.abs(p.y - (c.position as GridPoint).y - 0.5),
-            ) <= 4.5,
-        ),
-      );
-      if (!near) continue;
-      const dc = z.save?.dc ?? tools.spellDc(by, lookup(ctx.catalog.spells, z.spell) as SpellDef);
-      const hit = tools.strike(by, c, { ability: "con", dc, against: ["blinded"] }, z.label);
-      if (hit && failed(hit)) give(by, c, ["blinded"], z.label, { ends: starts(by, 10) });
+      if (z.unique === "prismatic_wall" && closeTo(z, c)) dazzle(z, c);
     }
   };
 
@@ -912,6 +910,14 @@ export function highestSpells(tools: HighestTools) {
   /** What ended, or came into effect, because something changed. */
   const settle = (): boolean => {
     let any = false;
+    // Prismatic Wall: "If another creature … moves within 20 feet of it".
+    for (const z of e.zones.filter((x) => x.unique === "prismatic_wall")) {
+      const close = e.combatants.filter((c) => c.position && closeTo(z, c));
+      const fresh = z.close ? close.filter((c) => !z.close?.includes(c.id)) : [];
+      z.close = close.map((c) => c.id);
+      for (const c of fresh) dazzle(z, c);
+      any ||= fresh.length > 0;
+    }
     for (const c of e.combatants) {
       // Simulacrum: "until it drops to 0 Hit Points, at which point it reverts to snow".
       if (!c.simulacrum || tools.outOfFight(c) || tools.view(c.id).hp > 0) continue;

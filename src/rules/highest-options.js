@@ -468,7 +468,7 @@ export function formsUnder(state, rules, id) {
   const sizes = ['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan'];
   const room = rules.max_size ? sizes.indexOf(rules.max_size) : 5;
   return Object.values(catalog.monsters).filter((form) => (rules.any || engine.isBeast(form)) && engine.challenge(form.cr) <= most
-    && !rules.without?.some((type) => form.creature_type.toLowerCase().startsWith(type)) && sizes.indexOf(form.size.split(' ')[0].toLowerCase()) <= room);
+    && !rules.without?.some((type) => form.creature_type.toLowerCase().includes(type)) && sizes.indexOf(form.size.split(' ')[0].toLowerCase()) <= room);
 }
 
 // --- before a fight -----------------------------------------------------------------------------------

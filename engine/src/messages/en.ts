@@ -1065,6 +1065,7 @@ export const MESSAGES_EN = {
     "{spell} needs a spell of level 1 to 5 that its caster has, takes an action, and works on its caster alone",
   "refusal.no_slot_contingent": "No spell slot is left for {spell}",
   "refusal.not_force": "{spell} can be aimed only at something made of magical force",
+  "refusal.wall_amid": "{spell} would have no effect through the space of {name}",
   "refusal.area_points": "{spell} needs 1 to {count} places (`area.points`)",
   "refusal.area_points_apart": "Each Cube of {spell} must be next to another one",
   "refusal.form_kind": "{spell} can't give the form of {form}",

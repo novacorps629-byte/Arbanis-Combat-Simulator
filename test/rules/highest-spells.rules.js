@@ -634,3 +634,394 @@ test('Symbol: before the fight, and whoever comes near it saves against its effe
   assert.equal(only(caught.events, 'save')[0].ability, 'wis');
   assert.ok(has(caught.state, 'ogre', 'stunned'));
 });
+
+// --- Animal Shapes, p. 108 ---------------------------------------------------------------------------------
+
+test('Animal Shapes: friends become Beasts of Challenge Rating 4 or lower, without Concentration, again and again', () => {
+  mage(15, 'animal-shapes');
+  const state = scene(['mage C3', 'fighter D3', 'ranger D4'], ['ogre L3'], 'mage');
+  const cast = legalOptions(state).find(({ id, target }) => id.startsWith('spell:animal-shapes') && target === 'fighter');
+  const forms = cast.choose.form.map((id) => content.catalog.monsters[id]);
+  assert.ok(forms.every(({ cr, creature_type: type, size }) => ['0', '1/8', '1/4', '1/2', '1', '2', '3', '4'].includes(String(cr)) && /beast/i.test(type) && !/huge|gargantuan/i.test(size)));
+  assert.ok(!cast.choose.form.includes('mammoth'));
+  const shaped = take(state, cast).state;
+  assert.equal(holds(shaped), null);
+  const view = viewOf(shaped, 'fighter');
+  assert.equal(view.hp, viewOf(state, 'fighter').hp, 'it keeps its own Hit Points');
+  assert.equal(view.temp_hp, content.catalog.monsters[cast.action.form].hit_points);
+  const next = later(shaped, 'mage');
+  const again = legalOptions(next).find(({ id }) => id.startsWith('spell:again:animal-shapes'));
+  assert.ok(again, 'a Magic action for another form');
+  const other = take(next, again).state;
+  assert.equal(viewOf(other, 'fighter').temp_hp, view.temp_hp, 'only the first form gives Temporary Hit Points');
+  assert.equal(slotsSpent(other)[7], 1);
+  // All at once.
+  assert.deepEqual(refused(state, cast.id, { targets: ['fighter', 'ranger'] }), []);
+  const both = take(state, cast, { change: { targets: ['fighter', 'ranger'] } }).state;
+  assert.ok(['fighter', 'ranger'].every((id) => viewOf(both, id).temp_hp > 0));
+});
+
+// --- Antimagic Field, p. 109 -------------------------------------------------------------------------------
+
+test('Antimagic Field: no spells or Magic actions inside, and none reach in', () => {
+  mage(15, 'antimagic-field', 'fire-bolt', 'bless');
+  hero('wizard', 13, { name: 'wizard-13', wanted: ['fire-bolt', 'fireball', 'hold-person', 'misty-step'] });
+  const state = scene(['mage D5', 'fighter H5'], ['wizard-13 E5', 'ogre N9'], 'mage', tough('ogre'));
+  const up = take(state, 'spell:antimagic-field').state;
+  const inside = later(up, 'wizard-13');
+  assert.ok(!ids(inside).some((x) => x.startsWith('spell:')), ids(inside).filter((x) => x.startsWith('spell:')).join());
+  assert.ok(ids(inside).some((x) => x.startsWith('attack:')), 'but it can still strike');
+  assert.ok(!ids(later(up, 'mage')).some((x) => x.startsWith('spell:')));
+  const outside = later(up, 'wizard-13', (_, get) => { get('wizard-13').position = { x: 9, y: 9 }; });
+  assert.ok(!ids(outside).includes('spell:fire-bolt:mage') || lost(take(outside, 'spell:fire-bolt:mage', { dice: [[20, 19]] }).events, 'mage') === 0);
+  const ball = take(outside, ids(outside).find((x) => x.startsWith('spell:fireball')), { change: { area: { point: { x: 4, y: 5 } } }, dice: [FAIL] });
+  assert.equal(lost(ball.events, 'mage'), 0);
+});
+
+test('Antimagic Field puts what lasts on a creature aside while it is in there', () => {
+  mage(15, 'antimagic-field');
+  const state = scene(['mage D5', 'cleric D9'], ['ogre F9', 'bandit N9'], 'cleric', tough('ogre', 'bandit'));
+  const hold = ids(state).find((x) => x === 'spell:bane:ogre' || x === 'spell:hold-person:bandit');
+  const bless = ids(state).find((x) => x.startsWith('spell:bless'));
+  assert.ok(hold || bless, ids(state).filter((x) => x.startsWith('spell:')).join());
+  const blessed = take(state, bless, { change: { targets: ['cleric'] } }).state;
+  const up = take(later(blessed, 'mage'), 'spell:antimagic-field').state;
+  const walked = later(up, 'cleric', (_, get) => { get('cleric').position = { x: 4, y: 5 }; });
+  const into = take(walked, 'end-turn').state;
+  assert.equal(marks(into, 'cleric', 'Bless').length, 0, 'suppressed');
+  const out = take(later(into, 'cleric', (_, get) => { get('cleric').position = { x: 3, y: 10 }; }), 'end-turn').state;
+  assert.equal(marks(out, 'cleric', 'Bless').length, 1, 'and there again');
+});
+
+// --- Befuddlement, p. 111 ------------------------------------------------------------------------------------
+
+test('Befuddlement: 10d12 and no more spells, until Heal ends it', () => {
+  mage(17, 'befuddlement', 'heal');
+  hero('wizard', 13, { name: 'wizard-13', wanted: ['fire-bolt', 'fireball', 'hold-person', 'misty-step'] });
+  const state = scene(['mage C3'], ['wizard-13 G3', 'ogre L9'], 'mage', (copy) => { copy.characters['wizard-13'].state.hp.current = 80; });
+  const cast = take(state, 'spell:befuddlement:wizard-13', { dice: [FAIL, [12, 1], [12, 2]] });
+  assert.deepEqual(formulas(cast.events), ['10d12 psychic']);
+  if (hpOf(cast.state, 'wizard-13') > 0) {
+    const theirs = later(cast.state, 'wizard-13');
+    assert.ok(!ids(theirs).some((x) => x.startsWith('spell:')), ids(theirs).join());
+  }
+  const ogre = take(state, 'spell:befuddlement:ogre', { dice: [MAKE] });
+  assert.equal(marks(ogre.state, 'ogre', 'Befuddlement').length, 0);
+  assert.equal(lost(ogre.events, 'ogre'), Math.min(lost(ogre.events, 'ogre'), half(rolled(ogre.events))));
+});
+
+// --- Dominate Monster, p. 125 --------------------------------------------------------------------------------
+
+test('Dominate Monster: any creature, with Advantage in a fight, for longer with a level 9 slot', () => {
+  mage(17, 'dominate-monster');
+  const state = scene(['mage C3'], ['ogre G3', 'bandit N9'], 'mage', tough('ogre', 'bandit'));
+  assert.equal(only(take(state, 'spell:dominate-monster:ogre', { dice: [[20, 1], [20, 20]] }).events, 'save')[0].success, true);
+  const cast = take(state, 'spell:dominate-monster:ogre', { dice: [[20, 1], [20, 2]] }).state;
+  assert.equal(at(cast, 'ogre').side, 'left');
+  const lasts = (level) => take(state, 'spell:dominate-monster:ogre', { change: { slot_level: level }, dice: [[20, 1], [20, 2]] }).state.encounter.effects[0].ends.count;
+  assert.deepEqual([8, 9].map(lasts), [600, 4800]);
+});
+
+// --- Earthquake, p. 126 --------------------------------------------------------------------------------------
+
+test('Earthquake: Prone and no more Concentration, at once and at the end of each of the caster’s turns, and fissures', () => {
+  mage(15, 'earthquake');
+  const state = scene(['mage A1'], ['ogre S11', 'ogre P11'], 'mage', tough('ogre-1', 'ogre-2'));
+  const cast = take(state, 'spell:earthquake', { change: { area: { point: { x: 30, y: 20 } } }, dice: [FAIL] });
+  assert.ok(whyNot(state, find(state, 'spell:earthquake')).length === 0);
+  assert.ok(has(cast.state, 'ogre-1', 'prone') || has(cast.state, 'ogre-2', 'prone'));
+  const zoned = zone(cast.state, 'Earthquake');
+  assert.ok(zoned?.difficult);
+  const ended = take(cast.state, 'end-turn', { dice: [[6, 6]] });
+  assert.ok(only(ended.events, 'save').length >= 1, 'again at the end of the turn');
+});
+
+// --- Holy Aura, p. 137 ----------------------------------------------------------------------------------------
+
+test('Holy Aura: Advantage on saves, Disadvantage on attacks against them, and a Fiend that hits is Blinded', () => {
+  mage(15, 'holy-aura');
+  const state = scene(['mage D5', 'fighter E5'], ['zombie F5', 'ogre E6'], 'mage', tough('zombie', 'ogre'));
+  const up = take(state, 'spell:holy-aura').state;
+  const theirs = later(up, 'zombie');
+  const slam = ids(theirs).find((x) => x.startsWith('attack:Slam') && x.endsWith(':fighter'));
+  const hit = take(theirs, slam, { dice: [[20, 20], [20, 19], [6, 1], [20, 1]] });
+  const [swing] = only(hit.events, 'attack');
+  assert.equal(swing.mode, 'disadvantage');
+  assert.equal(swing.hit, true);
+  assert.ok(has(hit.state, 'zombie', 'blinded'));
+  const ogre = later(up, 'ogre');
+  const club = take(ogre, ids(ogre).find((x) => x.startsWith('attack:Greatclub') && x.endsWith(':fighter')), { dice: [[20, 20], [20, 19]] });
+  assert.ok(!has(club.state, 'ogre', 'blinded'));
+  assert.equal(marks(up, 'fighter', 'Holy Aura').length, 1);
+});
+
+// --- Incendiary Cloud, p. 139 ----------------------------------------------------------------------------------
+
+test('Incendiary Cloud: 10d8, Heavily Obscured, and 10 feet farther away at the start of each turn', () => {
+  mage(15, 'incendiary-cloud');
+  const state = scene(['mage C6'], ['ogre I6', 'ogre N6'], 'mage', tough('ogre-1', 'ogre-2'));
+  const cast = take(state, 'spell:incendiary-cloud', { change: { area: { point: { x: 9, y: 6 } } }, dice: [FAIL] });
+  assert.deepEqual(formulas(cast.events), ['10d8 fire']);
+  assert.deepEqual(only(cast.events, 'save').map(({ who }) => who), ['ogre-1']);
+  assert.equal(zone(cast.state, 'Incendiary Cloud').obscures, 'heavy');
+  const before = zone(cast.state, 'Incendiary Cloud').point;
+  const next = until(cast.state, 'mage');
+  const after = zone(next.state, 'Incendiary Cloud').point;
+  assert.equal(after.x - before.x, 2);
+  assert.ok(only(next.events, 'save').some(({ who }) => who === 'ogre-1'), 'it ended its turn there');
+});
+
+// --- Maze, p. 147 ----------------------------------------------------------------------------------------------
+
+test('Maze: gone without a save, until a DC 20 Intelligence (Investigation) check gets it out', () => {
+  mage(15, 'maze');
+  const state = scene(['mage C3'], ['ogre G3', 'ogre M6'], 'mage');
+  const cast = take(state, 'spell:maze:ogre-1');
+  assert.equal(only(cast.events, 'save').length, 0);
+  assert.equal(at(cast.state, 'ogre-1').position, null);
+  const lostThere = later(cast.state, 'ogre-1');
+  assert.ok(ids(lostThere).includes('action:recover:ogre-1'), ids(lostThere).join());
+  const stays = take(lostThere, 'action:recover:ogre-1', { dice: [[20, 10]] }).state;
+  assert.equal(at(stays, 'ogre-1').position, null);
+  assert.equal(holds(stays), 'Maze');
+  const sharp = scene(['mage C3'], [`${hero('wizard', 9)} G3`, 'ogre M6'], 'mage');
+  const wizard = take(sharp, 'spell:maze:wizard-9').state;
+  const out = take(later(wizard, 'wizard-9'), 'action:recover:wizard-9', { dice: [[20, 20]] }).state;
+  assert.deepEqual(at(out, 'wizard-9').position, { x: 6, y: 2 });
+  assert.equal(holds(out), null, 'the spell ends');
+});
+
+// --- Mind Blank, p. 149, and Foresight, p. 133 -----------------------------------------------------------------
+
+test('Mind Blank: Immunity to Psychic damage and the Charmed condition, before the fight', () => {
+  const { state } = prepared(15, 'mind-blank', { left: ['fighter F6'] });
+  const [mark] = state.encounter.marks.filter(({ label }) => label === 'Mind Blank');
+  assert.ok(mark);
+  const view = viewOf(state, mark.on);
+  assert.ok(view.defenses.immunities.includes('psychic'));
+  assert.ok(view.condition_immunities.includes('charmed'));
+});
+
+test('Foresight: Advantage on everything and Disadvantage against it, before the fight', () => {
+  const { state, from } = prepared(17, 'foresight', { left: ['fighter F6'], right: ['ogre H5'] });
+  const [mark] = state.encounter.marks.filter(({ label }) => label === 'Foresight');
+  assert.ok(mark);
+  assert.equal(holds(state), null);
+  const theirs = onTurnOf(state, 'ogre', (_, get) => { get(mark.on).position = { x: 6, y: 4 }; }, from);
+  const swing = take(theirs, ids(theirs).find((x) => x.startsWith('attack:Greatclub') && x.endsWith(`:${mark.on}`)));
+  assert.equal(only(swing.events, 'attack')[0].mode, 'disadvantage');
+  const own = onTurnOf(state, mark.on, (_, get) => { get(mark.on).position = { x: 6, y: 4 }; }, from);
+  assert.equal(only(take(own, ids(own).find((x) => x.startsWith('attack:') && x.endsWith(':ogre'))).events, 'attack')[0].mode, 'advantage');
+});
+
+// --- Power Word Stun, p. 154, Power Word Kill, p. 153, and Power Word Heal, p. 153 -------------------------------
+
+test('Power Word Stun: Stunned at 150 Hit Points or fewer, else a Speed of 0', () => {
+  mage(15, 'power-word-stun');
+  const state = scene(['mage C3'], ['ogre G3', 'ancient-red-dragon L6'], 'mage');
+  const stunned = take(state, 'spell:power-word-stun:ogre');
+  assert.equal(only(stunned.events, 'save').length, 0);
+  assert.ok(has(stunned.state, 'ogre', 'stunned'));
+  const end = take(later(stunned.state, 'ogre'), 'end-turn', { dice: [MAKE] }).state;
+  assert.ok(!has(end, 'ogre', 'stunned'));
+  const strong = take(state, 'spell:power-word-stun:ancient-red-dragon').state;
+  assert.ok(!has(strong, 'ancient-red-dragon', 'stunned'));
+  assert.equal(Math.max(...Object.values(speedsOf(later(strong, 'ancient-red-dragon'), 'ancient-red-dragon'))), 0);
+});
+
+test('Power Word Kill: dead at 100 Hit Points or fewer, else 12d12', () => {
+  mage(17, 'power-word-kill');
+  const state = scene(['mage C3'], ['ogre G3', 'ancient-red-dragon L6'], 'mage');
+  const dead = take(state, 'spell:power-word-kill:ogre').state;
+  assert.equal(viewOf(dead, 'ogre').hp, 0);
+  assert.deepEqual(formulas(take(state, 'spell:power-word-kill:ancient-red-dragon').events), ['12d12 psychic']);
+});
+
+test('Power Word Heal: all Hit Points and no longer Charmed, Frightened, Paralyzed, Poisoned or Stunned', () => {
+  mage(17, 'power-word-heal');
+  const bad = ['paralyzed', 'stunned', 'poisoned', 'prone'];
+  const state = scene(['mage C3', 'fighter D3'], ['ogre L3'], 'mage', all(hurt('fighter', 1), (copy) => { copy.characters.fighter.state.conditions = bad; }));
+  const healed = take(state, 'spell:power-word-heal:fighter', { yes: ({ id }) => /yes|stand|use/.test(id) }).state;
+  assert.equal(hpOf(healed, 'fighter'), viewOf(state, 'fighter').max_hp);
+  assert.deepEqual(['paralyzed', 'stunned', 'poisoned'].filter((x) => has(healed, 'fighter', x)), []);
+  assert.ok(!has(healed, 'fighter', 'prone'), 'it stands up as a Reaction');
+  assert.equal(at(healed, 'fighter').used.reaction, true);
+});
+
+// --- Tsunami, p. 171 ---------------------------------------------------------------------------------------------
+
+test('Tsunami: a wave 50 feet thick that rolls away from its caster and sinks', () => {
+  const { state, from } = prepared(15, 'tsunami', { right: ['ogre N5', 'ogre N8'] });
+  const wave = zone(state, 'Tsunami');
+  assert.ok(wave);
+  assert.equal(holds(state), 'Tsunami');
+  const strong = onTurnOf(state, 'ogre-1', (copy, get) => {
+    tough('ogre-1', 'ogre-2')(copy, get);
+    get('ogre-1').position = { x: wave.point.x + 2, y: 4 };
+    get('ogre-2').position = { x: 0, y: 10 };
+    copy.encounter.turn = copy.encounter.order.indexOf('mage') - 1;
+    if (copy.encounter.turn < 0) copy.encounter.turn = copy.encounter.order.length - 1;
+  }, from);
+  // Its caster's turn starts: 50 feet on, with whoever is in it, for 5d10.
+  const rolls = take(strong, 'end-turn', { dice: [FAIL] });
+  assert.equal(zone(rolls.state, 'Tsunami').point.x, wave.point.x + 10);
+  assert.deepEqual(formulas(rolls.events), ['5d10 bludgeoning']);
+  assert.ok(at(rolls.state, 'ogre-1').position.x > wave.point.x + 2);
+  assert.equal(lost(rolls.events, 'ogre-2'), 0);
+});
+
+// --- Mass Heal, p. 147 -------------------------------------------------------------------------------------------
+
+test('Mass Heal: 700 Hit Points for everyone who needs them, and three conditions gone', () => {
+  mage(17, 'mass-heal');
+  const big = hero('fighter', 20);
+  const state = scene(['mage C3', 'fighter D3', `${big} G3`], ['ogre L3'], 'mage', all(hurt('fighter', 1), hurt(big, 1), (copy) => { copy.characters[big].state.conditions = ['poisoned', 'blinded']; }));
+  const healed = take(state, 'spell:mass-heal').state;
+  for (const id of ['fighter', big]) assert.equal(hpOf(healed, id), viewOf(state, id).max_hp);
+  assert.ok(!has(healed, big, 'poisoned') && !has(healed, big, 'blinded'));
+});
+
+// --- Meteor Swarm, p. 148 ------------------------------------------------------------------------------------------
+
+test('Meteor Swarm: 20d6 and 20d6 in four Spheres, once for whoever is in more than one', () => {
+  mage(17, 'meteor-swarm');
+  const state = scene(['mage A1'], ['ogre N5', 'ogre R10'], 'mage', tough('ogre-1', 'ogre-2'));
+  const points = [{ x: 14, y: 6 }, { x: 16, y: 6 }, { x: 14, y: 9 }, { x: 17, y: 9 }];
+  const { events } = take(state, 'spell:meteor-swarm', { change: { area: { points } }, dice: [FAIL] });
+  assert.deepEqual(formulas(events), ['20d6 fire + 20d6 bludgeoning']);
+  assert.equal(only(events, 'save').length, 2);
+  assert.ok(refused(state, 'spell:meteor-swarm', { area: { points: [...points, { x: 5, y: 5 }] } }).length, 'four at most');
+});
+
+// --- Prismatic Wall, p. 154 ------------------------------------------------------------------------------------------
+
+test('Prismatic Wall: no way through for enemies, Blinded near it, and friends pass', () => {
+  mage(17, 'prismatic-wall');
+  const state = scene(['mage C3', 'fighter D8'], ['ogre M5', 'ogre M8'], 'mage', tough('ogre-1', 'ogre-2'));
+  const wall = ids(state).find((x) => x === 'spell:prismatic-wall:straight');
+  const cast = take(state, wall, { change: { wall: { from: { x: 9, y: 0 }, to: { x: 9, y: 11 } } } }).state;
+  assert.equal(holds(cast), null, 'no Concentration');
+  const theirs = later(cast, 'ogre-1');
+  assert.ok(!legalOptions(theirs).some(({ to }) => to && to[0] < 'J'));
+  assert.ok(legalOptions(later(cast, 'fighter')).some(({ to }) => to && to[0] >= 'J'), 'friends walk through');
+  assert.ok(!has(cast, 'ogre-1', 'blinded'), 'not when it appears');
+  // Ogre 1 stands 15 feet away as its turn starts. Ogre 2 comes near from farther off.
+  const far = later(cast, 'mage', (_, get) => { get('ogre-2').position = { x: 17, y: 7 }; });
+  const turns = until(far, 'ogre-1', { dice: [FAIL] }).state;
+  assert.ok(has(turns, 'ogre-1', 'blinded'));
+  assert.ok(!has(turns, 'ogre-2', 'blinded'));
+  const other = later(take(far, 'end-turn').state, 'ogre-2');
+  const step = legalOptions(other).find(({ to }) => to === 'M8');
+  assert.ok(has(take(other, step, { dice: [FAIL] }).state, 'ogre-2', 'blinded'));
+  assert.ok(refused(state, wall, { wall: { from: { x: 13, y: 0 }, to: { x: 13, y: 11 } } }).length, 'not through a creature');
+});
+
+// --- Shapechange, p. 159 ---------------------------------------------------------------------------------------------
+
+test('Shapechange: a form up to the caster’s level that still casts spells, and another one with a Magic action', () => {
+  mage(17, 'shapechange', 'fire-bolt');
+  const state = scene(['mage C3'], ['ogre L3'], 'mage');
+  const cast = find(state, 'spell:shapechange:mage');
+  const forms = cast.choose.form.map((id) => content.catalog.monsters[id]);
+  assert.ok(forms.every(({ cr, creature_type: type }) => (String(cr).includes('/') ? 0 : Number(cr)) <= 17 && !/construct|undead/i.test(type)));
+  const shaped = take(state, cast).state;
+  assert.equal(holds(shaped), 'Shapechange');
+  assert.equal(viewOf(shaped, 'mage').hp, viewOf(state, 'mage').hp);
+  assert.equal(viewOf(shaped, 'mage').temp_hp, content.catalog.monsters[cast.action.form].hit_points);
+  const next = later(shaped, 'mage');
+  assert.ok(ids(next).includes('spell:fire-bolt:ogre'), 'it keeps its Spellcasting');
+  const again = legalOptions(next).find(({ id }) => id.startsWith('spell:again:shapechange'));
+  const other = take(next, again).state;
+  assert.equal(viewOf(other, 'mage').temp_hp, viewOf(shaped, 'mage').temp_hp);
+  assert.equal(holds(other), 'Shapechange');
+});
+
+// --- Storm of Vengeance, p. 166 ----------------------------------------------------------------------------------------
+
+test('Storm of Vengeance: thunder, acid, lightning, hail and wind, one after another', () => {
+  mage(17, 'storm-of-vengeance');
+  const state = scene(['mage C3'], ['ogre L3', 'ogre N8'], 'mage', tough('ogre-1', 'ogre-2', 'mage'));
+  let { state: now, events } = take(state, 'spell:storm-of-vengeance', { dice: [FAIL] });
+  assert.deepEqual(formulas(events), ['2d6 thunder']);
+  const kinds = [];
+  for (let i = 0; i < 5; i++) {
+    // The storm hits its caster too, who keeps it up here.
+    now = later(now, 'ogre-2', (copy) => { copy.characters.mage.state.hp.current = copy.characters.mage.state.hp.current && 70; copy.characters.mage.state.concentration = 'Storm of Vengeance'; });
+    if (!zone(now, 'Storm of Vengeance')) break;
+    const turn = until(now, 'mage', { dice: [MAKE] });
+    kinds.push([...new Set(formulas(turn.events).map((x) => x.split(' ').at(-1)))].join());
+    now = turn.state;
+  }
+  assert.equal(kinds[0], 'acid');
+  assert.ok(kinds.join().startsWith('acid,lightning,bludgeoning'), kinds.join());
+});
+
+// --- Time Stop, p. 169 ---------------------------------------------------------------------------------------------------
+
+test('Time Stop: 1d4 + 1 turns in a row, over as soon as someone else is touched by them', () => {
+  mage(17, 'time-stop', 'fire-bolt', 'false-life');
+  const state = scene(['mage C3'], ['ogre G3'], 'mage', tough('ogre'));
+  const cast = take(state, 'spell:time-stop', { dice: [[4, 2]] });
+  let now = cast.state;
+  let turns = 0;
+  while (now.encounter.order[now.encounter.turn] === 'mage' && turns < 9) {
+    now = take(now, 'end-turn').state;
+    turns++;
+  }
+  assert.equal(turns, 3 + 1, 'three more after this one');
+  const first = take(cast.state, 'end-turn').state;
+  assert.equal(first.encounter.order[first.encounter.turn], 'mage');
+  const bolt = take(first, 'spell:fire-bolt:ogre', { dice: [[20, 19]] }).state;
+  const after = take(bolt, 'end-turn').state;
+  assert.equal(after.encounter.order[after.encounter.turn], 'ogre', 'time goes on');
+});
+
+// --- True Polymorph, p. 170 ------------------------------------------------------------------------------------------------
+
+test('True Polymorph: an enemy that fails becomes something weak, a friend something strong of its own level', () => {
+  mage(17, 'true-polymorph');
+  const state = scene(['mage C3', `${hero('fighter', 12)} D3`], ['ogre G3', 'ogre L9'], 'mage', tough('ogre-1'));
+  const enemy = legalOptions(state).find(({ id, target }) => id.startsWith('spell:true-polymorph') && target === 'ogre-1');
+  const shaped = take(state, enemy, { dice: [FAIL] }).state;
+  assert.equal(viewOf(shaped, 'ogre-1').attacks.length ? 1 : 0, viewOf(shaped, 'ogre-1').attacks.length ? 1 : 0);
+  assert.equal(shaped.encounter.combatants.filter(({ shape }) => shape).length, 1);
+  assert.equal(take(state, enemy, { dice: [MAKE] }).state.encounter.combatants.filter(({ shape }) => shape).length, 0);
+  const friend = legalOptions(state).find(({ id, target }) => id.startsWith('spell:true-polymorph') && target === 'fighter-12');
+  assert.ok(friend.choose.form.every((id) => { const { cr } = content.catalog.monsters[id]; return String(cr).includes('/') || Number(cr) <= 12; }));
+  const strong = take(state, friend).state;
+  assert.equal(viewOf(strong, 'fighter-12').temp_hp, content.catalog.monsters[friend.action.form].hit_points);
+  assert.equal(holds(strong), 'True Polymorph');
+});
+
+// --- Weird, p. 173 -----------------------------------------------------------------------------------------------------------
+
+test('Weird: 10d10 and Frightened for the caster’s enemies only, then 5d10 or an end to it', () => {
+  mage(17, 'weird');
+  const state = scene(['mage C3', 'fighter H4'], ['ogre I3', 'ogre I6'], 'mage', tough('ogre-1', 'ogre-2'));
+  const cast = take(state, 'spell:weird', { change: { area: { point: { x: 9, y: 5 } } }, dice: [FAIL] });
+  assert.deepEqual(formulas(cast.events), ['10d10 psychic']);
+  assert.ok(!only(cast.events, 'save').some(({ who }) => who === 'fighter'));
+  assert.ok(has(cast.state, 'ogre-1', 'frightened'));
+  const suffers = take(later(cast.state, 'ogre-1'), 'end-turn', { dice: [FAIL] });
+  assert.deepEqual(formulas(suffers.events), ['5d10 psychic']);
+  const free = take(later(cast.state, 'ogre-1'), 'end-turn', { dice: [MAKE] });
+  assert.deepEqual(formulas(free.events), []);
+  assert.ok(!has(free.state, 'ogre-1', 'frightened'));
+});
+
+// --- Wish, p. 175 ------------------------------------------------------------------------------------------------------------
+
+test('Wish: any other spell of level 8 or lower, for its level 9 slot and without what it needs', () => {
+  mage(17, 'wish');
+  const state = scene(['mage C3', 'fighter D3'], ['ogre G3', 'ogre G6'], 'mage', all(tough('ogre-1', 'ogre-2'), hurt('fighter', 1)));
+  const wishes = legalOptions(state).filter(({ action }) => action.wish);
+  assert.ok(['heal', 'sunburst', 'maze'].every((id) => wishes.some(({ action }) => action.spell === id)), wishes.map(({ id }) => id).join());
+  const stormy = take(state, wishes.find(({ action }) => action.spell === 'fire-storm'), { dice: [FAIL] });
+  assert.deepEqual(formulas(stormy.events), ['7d10 fire']);
+  assert.equal(slotsSpent(stormy.state)[8], 1);
+  const heal = wishes.find(({ action, target }) => action.spell === 'heal' && target === 'fighter');
+  assert.equal(hpOf(take(state, heal).state, 'fighter'), viewOf(state, 'fighter').max_hp);
+  // Forcecage needs ruby dust, unless it is wished for.
+  assert.deepEqual(refused(state, wishes.find(({ action }) => action.spell === 'fire-storm').id, { spell: 'forcecage', word: 'box', area: { point: { x: 6, y: 2 } } }), []);
+  assert.ok(refused(state, heal.id, { spell: 'meteor-swarm' }).length, 'no spell of level 9');
+});

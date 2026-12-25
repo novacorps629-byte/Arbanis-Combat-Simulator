@@ -627,7 +627,11 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
   if (does.keeps) expected += 0.6 * (TURNS - 1) * (does.keeps === 'action' ? Math.max(0, expected - me.power) : expected);
 
   const { left, max } = target;
-  let sum = (priorities.kill / 3) * shareLost(expected, left, max) * worth(target);
+  // All or nothing: a chance to drop it is worth more than the same damage spread out.
+  const lost = does.slays && does.roll === 'save'
+    ? chance * shareLost(left, left, max) + (1 - chance) * shareLost(full(does.damage), left, max)
+    : shareLost(expected, left, max);
+  let sum = (priorities.kill / 3) * lost * worth(target);
   // When two ways should both be enough, the harder hit is the safer one.
   sum += 0.01 * expected;
   const control = priorities.control / 3;

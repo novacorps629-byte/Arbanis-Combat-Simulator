@@ -344,7 +344,8 @@ function optionOf(choice) {
   else if (aimed) action.target = aimedAt;
   // Everyone in reach at once, as with Intimidating Presence.
   // Turn Undead is used on oneself, though, and the engine asks for no first target there.
-  if (entry.does.everyone) Object.assign(action, { targets }, entry.aim === 'self' ? {} : { target: targets[0] });
+  // A saving throw effect of a monster names them all alike (Whelm).
+  if (entry.does.everyone) Object.assign(action, { targets }, entry.aim === 'self' || action.type === 'save_action' ? {} : { target: targets[0] });
   if (area) action.area = area;
   return {
     id: aimed ? `${entry.id}:${aimedAt}` : entry.id,

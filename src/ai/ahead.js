@@ -408,7 +408,15 @@ function carryOut(board, dice, me, { use, target, targets, caught }) {
       }
     } else if (does.roll === 'save') {
       const failed = !target.immune && fails(dice, p, does, does.ability === 'dex' ? target.cover ?? 0 : 0);
-      if (full && (failed || does.half)) hurt(board, dice, p, dice.about(full * dulls) * (failed ? 1 : 0.5));
+      // With few Hit Points left, something else happens instead of the damage (Death Glare, Nightmare).
+      const weak = does.below && p.left <= does.below.hp ? does.below : null;
+      if (weak) {
+        if (failed && weak.slays) hurt(board, dice, p, p.left);
+        else if (failed) lay(board, me, p, { ...does, ...weak });
+        continue;
+      }
+      if (failed && does.slays) hurt(board, dice, p, p.left);
+      else if (full && (failed || does.half)) hurt(board, dice, p, dice.about(full * dulls) * (failed ? 1 : 0.5));
       if (failed && p.left > 0) {
         lay(board, me, p, does);
         if (does.commands) p.told = 1;

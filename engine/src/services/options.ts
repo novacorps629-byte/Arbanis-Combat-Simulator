@@ -541,7 +541,7 @@ export function combatantOptions(
       return { kind: "area", count: null, range: spellRangeFeet(spell), ids: [], area: m.area };
     }
     // Vampiric Touch attacks someone else, for all that its range is Self (P24).
-    if (spell.range.startsWith("Self") && m?.attack !== "melee") {
+    if (spell.range.startsWith("Self") && (m?.attack !== "melee" || m.wielded)) {
       return { kind: "self", count: null, range: null, ids: [c.id], area: null };
     }
     const range = spellTargetRange(spell, view.level, reachesFar(view, spell));

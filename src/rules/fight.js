@@ -1166,7 +1166,7 @@ function attackMade(state, { type, attack, id, granted, bonus, cleave, horde, li
 /** D17: a fight ends when only one side, or none, has anyone conscious. */
 function outcome(state) {
   const { combatants } = state.encounter;
-  // Someone dominated is on its master's side for now, and still belongs to its own (Q52).
+  // Someone dominated is on its master's side for now, and still belongs to its own (Q55).
   const own = ({ side, dominated }) => dominated?.side ?? side;
   const sides = new Set([...combatants, ...state.fled].flatMap((c) => [c.side, own(c)]));
   const fightsOn = state.settings['dominated.alone'] === 'fights_on' ? own : ({ side }) => side;

@@ -904,7 +904,7 @@ export const MESSAGES_EN = {
   "refusal.not_willing": "{name} isn't a willing creature",
   "refusal.not_held": "{spell} holds nobody there",
   "refusal.passage_where":
-    "{spell}: say which square the way through starts from and where it comes out (`passage: {from, to}`)",
+    "{spell}: say which square the way through starts from and where it comes out (`passage`, with `from` and `to`)",
   "refusal.passage_shape":
     "{spell} opens a straight way through one wall, up to {feet} feet deep, between two free squares",
   "why.bitten": "is within its reach",

@@ -424,7 +424,7 @@ The code is in `src/services/encounter.ts`, `src/services/play.ts`, `src/service
 
 - Leaving the reach of someone at 0 HP still produces the note that they can make an Opportunity Attack. The attack itself must be left out by whoever runs the fight.
 - It also names enemies that can't see the mover, and it names them after the whole move. `src/rules/movement.js` sends a move in pieces and works out Opportunity Attacks itself, so none of this matters to our fights.
-- Draconic Flight and other Fly Speeds that a character turns on for a while are still only text. The effect they need, `speeds` in a modifier, is there.
+- Draconic Flight, which a Dragonborn turns on for a while, is still only text. The effect it needs, `speeds` in a modifier, is there.
 - An area that lasts can't be aimed at a point in the air. It does tell whether a creature in the air is inside it.
 
 ### Changing shape, the Druid and the Ranger (P25, 2026-12-24)
@@ -438,3 +438,17 @@ The features are data in `content/srd-5.2.1/classes/druid.yaml`, `classes/ranger
 - **The Ranger.** Tireless, Relentless Hunter, Nature's Veil (`veils`), Precise Hunter, Feral Senses (`blindsight` on the sheet), Foe Slayer, Hunter's Lore, Horde Breaker (`horde` on an attack), both Defensive Tactics, Superior Hunter's Prey (`spreads_mark`) and Superior Hunter's Defense, a decision of its own.
 
 The code is in `src/models`, `src/rules` (`shapes.ts`, `sheet.ts`, `combatant.ts`, `casting.ts`, `grid.ts`, `build-validation.ts`), `src/services` (`encounter.ts`, `options.ts`, `play.ts`) and `src/messages/en.ts`. `schemas/` is regenerated, and the saved list of public names has `boundsOf`, `challenge`, `formProblem`, `formsKnown`, `isBeast`, `knownForms`, `metalOn`, `reachesFar` and `statBlockOf`. The tests are in `test/rules/shapes.rules.js`, `druid-ranger.rules.js` and `druid-ranger-features.rules.js`, outside the engine.
+
+### Wizard and Sorcerer, part two (P24, 2026-12-25)
+
+As before, each of these is a field in a spell's mechanics or a feature's data, and the data is in `content/srd/patches.json`. Pages are from the SRD 5.2.1.
+
+- **Metamagic and class features (pp. 65 to 70, 80 and 83).** A cast can have two options with Sorcery Incarnate (`metamagic_more`) and one free with Arcane Apotheosis. Extended Spell doubles the duration and gives Advantage on Concentration. Empowered Spell and Seeking Spell are decisions of their own. Overchannel takes the highest dice. Spell Mastery and Signature Spells cast the chosen spells without a slot (`chosen` and `at_will` in a resource's `casts`). Dragon Wings give a Fly Speed of 60 feet, not 60 more than walking.
+- **Spells on a creature.** `blinks`, `strikes_back` (Fire Shield), `vapor` (Gaseous Form), `flees` (Fear), `confused`, `double` (Mislead), `enclosed` (Resilient Sphere) and `repeat_hurts` (Phantasmal Killer) are parts of a modifier. The new action `take_shape` ends Gaseous Form.
+- **Dominated creatures.** `dominates` puts the target on the caster's side for as long as it is Charmed, with a new save each time it takes damage (pp. 122 and 123). The combatant keeps its own side in `dominated`.
+- **Areas that do more.** `gas`, `drifts` and `obscures` (Cloudkill, Stinking Cloud, Sleet Storm), `boosts` and `hinders_foes` (Conjure Minor Elementals), `seizes` (Conjure Elemental), `bites` and `leash` (Faithful Hound), and `passage` (Passwall), which the caller's `grid` opens.
+- **Arcane Hand.** `acts` names what a force can do besides its attack, chosen with `word`, and `force.space` is its size.
+- **What is called.** A summon can last for some rounds without Concentration, share a Resistance (Summon Dragon), carry its caster (`mounts`) at a `speed` of its own, and end when it is damaged (Phantom Steed).
+- **Dimension Door** takes someone along (`brings`), and hurts both when the place is taken.
+
+The code is in `src/models`, `src/rules` (`casting.ts`, `combatant.ts`, `damage.ts`, `rng.ts`, `sheet.ts`), `src/services` (`encounter.ts`, `lifetimes.ts`, `options.ts`, `play.ts`, `spell-turn.ts`) and `src/messages/en.ts`. `schemas/` and the bundled content are regenerated. The tests are in `test/rules/higher-spells.rules.js` and `metamagic.rules.js`, outside the engine.

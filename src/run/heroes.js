@@ -11,6 +11,7 @@
 
 import * as engine from '../../engine/dist/index.js';
 import { itemOf, withGear } from '../rules/gear.js';
+import { bestForms } from '../rules/shapes.js';
 
 const { builder } = engine;
 
@@ -103,8 +104,14 @@ export function makeHero(recipe, catalog, marks, name = catalog.classes[recipe.c
     build = complete(builder.setChoice(build, catalog, `class:${classId}#prepared`, []).build, { order, likes, catalog, marks });
   }
 
+  // Wild Shape (page 42): the forms asked for, and then the strongest.
+  if (classId === 'druid' && level > 1) {
+    const asked = wants.filter((id) => engine.formProblem(catalog, id, level) === null);
+    build = { ...build, forms: [...new Set([...asked, ...bestForms(catalog, level)])].slice(0, engine.formsKnown(level)) };
+  }
+
   // Some spells come with a subclass, without a choice.
-  const taken = new Set([...Object.values(build.choices).flat(), ...engine.computeSheet(build, catalog).spells.map(({ id }) => id)]);
+  const taken = new Set([...(build.forms ?? []), ...Object.values(build.choices).flat(), ...engine.computeSheet(build, catalog).spells.map(({ id }) => id)]);
   const missed = wants.filter((want) => !taken.has(want));
   if (missed.length) {
     throw new Error(`A level ${level} ${className} can't have ${missed.map((id) => nameOf(id, catalog)).join(' or ')}.`);

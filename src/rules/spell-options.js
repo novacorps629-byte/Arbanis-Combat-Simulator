@@ -9,6 +9,7 @@ import { itemCasting } from './effects.js';
 import { around, context, isDead, memberOf, viewOf } from './fight.js';
 import { itemPowers } from './item-options.js';
 import { spaceOf } from './movement.js';
+import { offerForms } from './shapes.js';
 import { offerArcane } from './arcane-options.js';
 
 const FEET_UP = 30;
@@ -164,7 +165,8 @@ export function offerSpell(state, me, { action, targets }, offer) {
       const choose = { to: { feet: m.carries } };
       offer(id, { targets: [id], to: { ...position, altitude: altitude + FEET_UP } }, { way: 'up', choose }) || offer(id, { targets: [id] }, { choose });
     }
-  } else if (m.revives) {
+  } else if (m.shapes) offerForms(state, me, { targets, range, slot }, offer);
+  else if (m.revives) {
     for (const id of targets.ids.filter((x) => memberOf(state, x).side === me.side)) {
       offer(id, { targets: [id] }, { does: { roll: 'none', damage: nothing, range: 5, level: slot, revives: m.revives.hp } });
     }

@@ -63,6 +63,11 @@ export const CharacterStateSchema = z.object({
   heroic_inspiration: z.boolean().default(false),
   /** Spells on you that last for hours, until a Long Rest (Mage Armor, Aid; our addition). */
   lasting: z.array(z.object({ spell: z.string(), slot_level: z.int().min(1).max(9) })).default([]),
+  /** The Beast's form it has now, and what gave it (Wild Shape, Polymorph; our addition). */
+  shape: z
+    .object({ form: z.string(), source: z.enum(["wild-shape", "polymorph"]) })
+    .nullable()
+    .optional(),
   /** Spent spell slots per spell level: `[1, 0, 2]`. */
   spell_slots_spent: z.array(z.int().min(0)).default([]),
   /**
@@ -197,6 +202,13 @@ export const PlayActionSchema = z
     /** A spell that lasts for hours starts or ends on you (Mage Armor, Aid; our addition). */
     z.object({ type: z.literal("add_lasting"), spell: id, slot_level: n.min(1).max(9) }),
     z.object({ type: z.literal("remove_lasting"), spell: id }),
+    /** It takes a Beast's form, with its Temporary Hit Points, or its own again (our additions). */
+    z.object({
+      type: z.literal("take_shape"),
+      form: id,
+      source: z.enum(["wild-shape", "polymorph"]),
+    }),
+    z.object({ type: z.literal("leave_shape") }),
     /** A dead character is alive again, with this many Hit Points (Revivify; our addition). */
     z.object({ type: z.literal("revive"), hp: n.min(1) }),
     /** Switch a toggle on (spending its use) or off: `barbarian:rage`. */

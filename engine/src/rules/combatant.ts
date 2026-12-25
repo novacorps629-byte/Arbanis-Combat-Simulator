@@ -159,6 +159,8 @@ export interface SpellDamageBonus {
   readonly dice?: string | null;
   readonly cantrip: boolean;
   readonly list: string | null;
+  /** Spells of other lists that count for it too: a Druid's Circle Spells (our addition). */
+  readonly also?: readonly string[];
   readonly school: string | null;
   readonly damage_type: string | null;
   readonly one_roll: boolean;
@@ -177,6 +179,7 @@ export interface Decision {
     | "inspiration"
     | "legendary_resistance"
     | "uncanny_dodge"
+    | "hunters_defense"
     | "zone_force"
     | "indomitable"
     | "ring_of_evasion"
@@ -2208,6 +2211,7 @@ export function combatantFromMonster(
         reach: a.kind === "ranged" ? null : (a.reach ?? 5),
         range: parseRange(a.range),
         ...(a.hunts_cursed ? { hunts_cursed: true } : {}),
+        ...(a.spell_attack ? { spell_attack: true } : {}),
       },
     ];
   });

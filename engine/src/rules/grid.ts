@@ -42,6 +42,8 @@ export interface Terrain {
   readonly costs?: ReadonlyMap<string, number>;
   /** The caller's map, asked besides the walls and squares above. */
   readonly grid?: CallerGrid;
+  /** Squares of it that a spell has made easy to cross (our addition). */
+  readonly clear?: ReadonlySet<string>;
   /** How the mover goes: `climbs` with a Climb Speed. */
   readonly way?: Way;
 }
@@ -89,8 +91,10 @@ export interface CallerGrid {
     from: AirPoint,
     to: AirPoint,
     size: number,
-    mover: { difficult: boolean; times: number } & Way,
+    mover: { difficult: boolean; times: number; clear?: ReadonlySet<string> } & Way,
   ): number;
+  /** Where plants grow, for the spells that need them (our addition). */
+  readonly plants?: ReadonlySet<string>;
   /** Whether ground between two squares is too high to be pushed over, or pulled. */
   pushBlocked?(from: AirPoint, to: AirPoint, size: number, way?: "push" | "pull"): boolean;
   /** Feet the ground falls away between two squares, for someone moved without climbing down. */
@@ -160,7 +164,7 @@ export function straightPath(from: GridPoint, to: GridPoint): GridPoint[] {
 }
 
 /** The squares of a `size`-wide space at `p`. */
-function spaceSquares(p: GridPoint, size: number): GridPoint[] {
+export function spaceSquares(p: GridPoint, size: number): GridPoint[] {
   const out: GridPoint[] = [];
   for (let dx = 0; dx < size; dx++)
     for (let dy = 0; dy < size; dy++) {
@@ -250,7 +254,10 @@ export function stepCost(terrain: Terrain, from: AirPoint, to: AirPoint, size = 
     );
   // A square that costs more per foot (Wall of Thorns) replaces Difficult Terrain's doubling.
   const times = way.sure ? 1 : Math.max(1, ...entered.map((s) => terrain.costs?.get(key(s)) ?? 1));
-  if (terrain.grid) return terrain.grid.stepCost(from, to, size, { difficult, times, ...way });
+  const { clear } = terrain;
+  if (terrain.grid) {
+    return terrain.grid.stepCost(from, to, size, { difficult, times, ...(clear ? { clear } : {}), ...way });
+  }
   // "While you're crawling, each foot of movement costs 1 extra foot (2 extra feet in Difficult
   // Terrain)."
   const rise = Math.abs((to.altitude ?? 0) - (from.altitude ?? 0));

@@ -17,7 +17,7 @@ import * as engine from '../../engine/dist/index.js';
 import { findWays } from '../core/path.js';
 import { spaceForSize, squareName } from '../core/grid.js';
 import { addReaction, addTask, ask, doNext, wouldAsk } from './moments.js';
-import { around, context, engineCheck, follow, isDown, memberOf, monsterOf, RefusedOption, viewOf } from './fight.js';
+import { around, blockOf, context, engineCheck, follow, isDown, memberOf, monsterOf, RefusedOption, viewOf } from './fight.js';
 import { canReact, canSee, isCharmedBy, isHiddenFrom, mayStrikeAway } from './senses.js';
 import { holdsWeapon } from './hands.js';
 import { always } from './more-options.js';
@@ -51,9 +51,9 @@ export function crosses(state, who, { mover, from, to }, reach) {
   return before === after ? null : before ? 'out' : 'in';
 }
 
-/** Feet a creature reaches: its longest melee attack, or 5 for an Unarmed Strike (page 15). */
+/** Feet a creature reaches for an Opportunity Attack: with its longest melee weapon, or 5 for an Unarmed Strike (page 15). */
 export function reachOf(state, id) {
-  const melee = viewOf(state, id).attacks.filter(({ name, kind }) => kind === 'melee' && holdsWeapon(state, id, { attack: name, opportunity: true }));
+  const melee = viewOf(state, id).attacks.filter(({ name, kind, spell_attack: spell }) => kind === 'melee' && !spell && holdsWeapon(state, id, { attack: name, opportunity: true }));
   return Math.max(5, ...melee.map(({ reach }) => reach ?? 5));
 }
 
@@ -67,7 +67,7 @@ function reachesOf(state, id) {
 function provokes(state, id, flies) {
   const c = memberOf(state, id);
   if (c.disengaged) return false;
-  const traits = c.monster === null ? [] : monsterOf(state, c).traits;
+  const traits = blockOf(state, c)?.traits ?? [];
   return !traits.some(({ no_opportunity_attacks: never }) => never === 'always' || (never === 'flying' && flies));
 }
 
@@ -102,8 +102,8 @@ function opportunities(state, who, moment) {
   if (!canSee(there, who, mover)) return [];
   const feet = feetBetween(there, spaceOf(there, who), spaceOf(there, mover));
   const name = memberOf(state, mover).name;
-  const attacks = viewOf(state, who).attacks.filter(({ name: attack, kind, reach }) =>
-    kind === 'melee' && feet <= (reach ?? 5) && holdsWeapon(state, who, { attack, opportunity: true }));
+  const attacks = viewOf(state, who).attacks.filter(({ name: attack, kind, reach, spell_attack: spell }) =>
+    kind === 'melee' && !spell && feet <= (reach ?? 5) && holdsWeapon(state, who, { attack, opportunity: true }));
   const choices = [
     ...[...new Set(attacks.map((line) => line.name))].map((attack) => ({
       id: attack, label: `Opportunity Attack: ${attack} at ${name}`,
@@ -463,9 +463,11 @@ export function quickActions(state, id) {
     : traitsOf(state.characters[character], catalog)
       .map(({ text }) => /one of the following actions as a Bonus Action: ([\w, ]+)\./.exec(text)?.[1]);
   const named = [...texts, ...plain].filter(Boolean).join(' ').toLowerCase();
+  // Conjure Woodland Beings: "you can take the Disengage action as a Bonus Action" (page 118).
+  const spells = state.encounter.zones.filter(({ by }) => by === id).flatMap(({ spell }) => catalog.spells[spell]?.mechanics?.quick ?? []);
   // Expeditious Retreat: "until the spell ends, you can take that action again as a Bonus Action".
-  const dashes = state.encounter.marks.some(({ on, modifier }) => on === id && modifier?.dashes);
-  return QUICK.filter((type) => (dashes && type === 'dash') || new RegExp(`\\b${type}\\b`).test(named));
+  if (state.encounter.marks.some(({ on, modifier }) => on === id && modifier?.dashes)) spells.push('dash');
+  return QUICK.filter((type) => spells.includes(type) || new RegExp(`\\b${type}\\b`).test(named));
 }
 
 const traitsOf = ({ build, state }, catalog) => engine.computePlaySheet(build, state, catalog).traits;

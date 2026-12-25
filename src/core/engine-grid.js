@@ -16,6 +16,7 @@ export function engineGrid(grid) {
     pushBlocked: (from, to, size, way) => pushBlocked(grid, from, to, size, way),
     drop: (from, to, size) => drop(grid, from, to, size),
     difficult: (at, size) => isRough(grid, at, size),
+    plants: grid.plants,
     cover(from, target, creatures, { walls, screens }) {
       const spells = { walls, screens: screens.map((s) => ({ position: s.position, degree: ours(s.degree) })) };
       const { degree, by } = coverFrom(grid, from, target, creatures, spells);

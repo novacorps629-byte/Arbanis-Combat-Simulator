@@ -7,7 +7,8 @@
 //   - the day's healers cast Cure Wounds on anyone at 0 Hit Points, who couldn't rest otherwise
 //     (page 187: "you must have at least 1 Hit Point"). Without a healer, a Stable creature is
 //     waited for: it regains 1 Hit Point after 1d4 hours (page 18)
-//   - a Wizard uses Arcane Recovery in the first rest where all of it helps, for the highest slots
+//   - a Wizard uses Arcane Recovery and a Druid Natural Recovery (page 46) in the first rest where
+//     all of it helps, for the highest slots
 //   - during the rest everyone spends a Hit Die for as long as it wouldn't be partly wasted on average
 //   - after it, the healers cast Cure Wounds on anyone still below half their Hit Points. Not during
 //     it: casting a spell stops a rest (page 187)
@@ -21,7 +22,7 @@ const HEALING = 'cure-wounds';
 
 /**
  * How the characters of one side come out of a finished fight, by id. What lasted from the fight
- * is over: Concentration, conditions and spells. Everything spent stays spent, also what the
+ * is over: Concentration, conditions, spells and other shapes. Everything spent stays spent, also what the
  * familiars of each have cast (`familiars`, by id).
  */
 export function afterFight(state, side) {
@@ -31,7 +32,7 @@ export function afterFight(state, side) {
     if (members.find((c) => c.id === id)?.side !== side) continue;
     // Falling to 0 Hit Points is what makes someone Unconscious, so that one stays.
     const down = now.hp.current === 0;
-    out[id] = { build, state: { ...structuredClone(now), concentration: null, conditions: now.conditions.filter((x) => down && x === 'unconscious') } };
+    out[id] = { build, state: { ...structuredClone(now), concentration: null, shape: null, conditions: now.conditions.filter((x) => down && x === 'unconscious') } };
     const familiars = members.filter(({ summon }) => summon?.by === id).map((c) => [c.id, { daily_used: { ...c.daily_used } }]);
     if (familiars.length) out[id].familiars = Object.fromEntries(familiars);
   }
@@ -144,16 +145,17 @@ export function shortRest(party, catalog, seed, { healers = [] } = {}) {
     healed(who, who, 'Time', 0);
   }
 
-  /** The slots a Wizard gets back with Arcane Recovery, highest first, or none when some would be wasted. */
+  /** The slots that Arcane or Natural Recovery gives back, highest first, or none when some would be wasted. */
   const recovery = (id) => {
     const { play, classes } = sheet(id);
-    if (!play.uses.some(({ key, spent, max }) => key.endsWith(':arcane-recovery') && spent < max)) return [];
-    let left = Math.ceil((classes.find((c) => c.class_id === 'wizard')?.level ?? 0) / 2);
+    const use = play.uses.find(({ key, spent, max }) => /^(wizard:arcane|druid:natural)-recovery$/.test(key) && spent < max);
+    if (!use) return { slots: [] };
+    let left = Math.ceil(classes.find((c) => use.key.startsWith(`${c.class_id}:`)).level / 2);
     const levels = [];
     for (const { level, spent } of [...play.spell_slots].sort((a, b) => b.level - a.level)) {
       for (let i = 0; i < spent && level <= left && level < 6; i++, left -= level) levels.push(level);
     }
-    return left ? [] : levels;
+    return { slots: left ? [] : levels, name: use.name };
   };
   const spentBy = (id) => {
     const { play } = sheet(id);
@@ -177,9 +179,9 @@ export function shortRest(party, catalog, seed, { healers = [] } = {}) {
         spend.push({ die, roll });
       }
     }
-    const slots = recovery(id);
+    const { slots, name } = recovery(id);
     act(id, { type: 'short_rest', hit_dice: spend, ...(slots.length ? { recover_slots: slots } : {}) });
-    if (slots.length) tell('action', id, { does: 'Arcane Recovery' });
+    if (slots.length) tell('action', id, { does: name });
     if (spend.length) {
       tell('hit-dice', id, { dice: spend.map(({ roll }) => roll), sides: spend[0].die, each: modifiers.con, ...(twice > 1 ? { times: twice } : {}) });
       healed(id, id, 'Hit Dice', from);

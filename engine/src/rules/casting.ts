@@ -109,6 +109,8 @@ export interface CastOptions {
   extraOnHit?: (target: number) => readonly DamagePart[];
   /** Targets (by index) that don't resist: no save, as if it failed (Levitate; our addition). */
   willing?: ReadonlySet<number>;
+  /** It isn't magic, though it does what a spell does: a witch's thrown brew (our addition). */
+  nonmagical?: boolean;
   /** Whether a duplicate of `targets[target]` takes the hit instead (Mirror Image; ours). */
   decoyFor?: (target: number) => boolean;
   /**
@@ -269,6 +271,7 @@ export function castSpell(
     succeed,
     extraOnHit,
     willing,
+    nonmagical = false,
     decoyFor,
     leapFrom,
     keeps_concentration = false,
@@ -402,7 +405,7 @@ export function castSpell(
     (d) =>
       parts.length > 0 &&
       (!d.cantrip || cantrip) &&
-      (d.list === null || spell.lists.includes(d.list)) &&
+      (d.list === null || spell.lists.includes(d.list) || d.also?.includes(spell.id)) &&
       (d.school === null || spell.school.toLowerCase() === d.school) &&
       (d.damage_type === null || types.has(d.damage_type)) &&
       (d.spell == null || d.spell === spell.id),
@@ -629,7 +632,7 @@ export function castSpell(
     const resolved = resolveSave(effect, partsFor(true), targets, rng, decide, potent, {
       careful,
       heightened,
-      magic: true,
+      magic: !nonmagical,
       modesFor: saveModesFor,
       succeed,
       willing,
@@ -673,7 +676,7 @@ export function castSpell(
     const dc = line?.save_dc ?? 0;
     const effect = { ...f.save, dc, conditions: [] };
     const resolved = resolveSave(effect, followParts, [...targets, ...nearby], rng, decide, false, {
-      magic: true,
+      magic: !nonmagical,
     });
     follow_up = { ability: f.save.ability, dc, damage: resolved.damage, targets: resolved.targets };
   }

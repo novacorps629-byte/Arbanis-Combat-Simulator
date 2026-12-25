@@ -4,10 +4,11 @@
 
 import * as engine from '../../engine/dist/index.js';
 import { parseDice } from '../core/dice.js';
-import { around, context, memberOf, monsterOf, viewOf } from './fight.js';
+import { around, blockOf, context, memberOf, monsterOf, viewOf } from './fight.js';
 import { holdsWeapon } from './hands.js';
 import { itemPowers, listedPowers } from './item-options.js';
-import { attackChoices, brewsToThrow } from './more-options.js';
+import { attackChoices, brewsToThrow, recoverable } from './more-options.js';
+import { formOf } from './shapes.js';
 import { wieldEffect, wieldsOf } from './arcane-options.js';
 import { isSentAway } from './senses.js';
 
@@ -17,6 +18,11 @@ function average(text) {
   const { groups, modifier } = parseDice(text);
   return { dice: groups.reduce((sum, { sign, count, sides }) => sum + (sign * count * (sides + 1)) / 2, 0), flat: modifier };
 }
+/**
+ * Spells whose options say themselves what they do, because it depends on where they are put or on
+ * what somebody holds (spell-options.js and nature.js).
+ */
+export const describesItself = (m) => Boolean(m?.force || m?.imbues || m?.heats_metal || m?.tends_plants || m?.zone?.moves_along || m?.zone?.plants || m?.zone?.bars_except || m?.summon);
 const NOTHING = { dice: 0, flat: 0, types: [] };
 
 /** One hit in this many shows a 20 on the d20, when two in three attacks hit. */
@@ -152,7 +158,7 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via }, from = nul
   const level = from?.level ?? slot ?? spell.level;
   const above = Math.max(0, level - spell.level);
   // What needs a place, or a spell to end, comes with its options (spell-options.js).
-  if (m.wall || m.teleports || m.dispels || m.revives || m.forms || m.weapon_attack || m.zone?.image || m.zone?.ram) return null;
+  if (m.wall || m.teleports || m.dispels || m.revives || m.shapes || m.forms || m.weapon_attack || m.zone?.image || m.zone?.ram) return null;
   const cantrip = spell.level === 0 && m.cantrip_scaling ? 1 + [5, 11, 17].filter((at) => view.level >= at).length : 1;
 
   // Potent Cantrip: a cantrip that misses, or is saved against, still does half its damage.
@@ -181,17 +187,20 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via }, from = nul
   if (!works) return null;
   // "Choose a Humanoid that you can see within range."
   const only = /^(?:Choose|You attempt to \w+) (?:a|one) (Humanoid|Beast|Undead|Construct)\b/.exec(spell.description)?.[1];
-  const feet = Number(/^(\d+)/.exec(spell.range)?.[1]) || (spell.range === 'Touch' ? 5 : 0);
+  const feet = m.again?.around ?? (Number(/^(\d+)/.exec(spell.range)?.[1]) || (spell.range === 'Touch' ? 5 : 0));
+  // Improved Elemental Fury (page 43): "the spell's range increases by 300 feet".
+  const farther = feet >= 10 && engine.reachesFar(view, spell) ? 300 : 0;
   return {
     roll: m.attack ? 'attack' : m.save ? 'save' : 'none',
     ...(m.modifiers?.length ? { lays: spell.name } : {}),
     ...(m.attack ? { bonus: casting.attack_bonus ?? 0, critical: 20, melee: m.attack === 'melee', ...(potent ? { onMiss: (damage.dice + damage.flat) / 2 } : {}) } : {}),
     ...(m.save ? { ability: m.save.ability, dc: casting.save_dc ?? 10, half: potent || m.save.on_success === 'half' } : {}),
-    range: feet,
+    range: feet + farther,
     damage,
     level,
     ...(above ? { above } : {}),
     concentration: spell.concentration,
+    ...(m.again || m.zone?.moves_along || m.quick ? { keeps: m.again?.economy === 'action' ? 'action' : 'free' } : {}),
     sight: /you can see/.test(spell.description),
     ...(heal ? { heal } : {}),
     ...(temporary ? { temporary } : {}),
@@ -320,7 +329,7 @@ function featureEffect(state, me, { feature }) {
   const f = sheetOf(state, me.character).actions.find(({ key }) => key === feature);
   if (!f) return null;
   // The options for these say what they do themselves, with whom they are for (more-options.js).
-  if (f.shares || f.area?.shape === 'sphere') return null;
+  if (f.shares || f.shelters || f.area?.shape === 'sphere') return null;
   // Deflect Attacks' redirect is asked about when its chance comes (handlers/monk.js).
   if (f.after_damage_reduced) return null;
   // A spell without its slot, such as the Ranger's free Hunter's Mark.
@@ -330,6 +339,10 @@ function featureEffect(state, me, { feature }) {
   }
   const heal = f.heal && !f.heal.pooled ? average(f.heal.dice).dice + f.heal.bonus : 0;
   const { save } = f;
+  // Tireless and Nature's Veil (page 59).
+  if (f.veils || (f.temp_hp && f.economy === 'action')) {
+    return { roll: 'none', damage: { ...NOTHING }, range: 0, limited: true, ...(f.veils ? { hides: true } : { temporary: average(f.temp_hp.dice).dice + f.temp_hp.bonus }) };
+  }
   if (!heal && !save && !f.extra_action && !f.attacks && !f.marks_fate) return null;
   // What needs a hit first (Stunning Strike), or vibrations in someone (Quivering Palm).
   const only = f.vibrations === 'ends' ? vibrating(state, me.id) : f.after_hit_with ? (me.monk_hits ?? []).filter(({ unarmed }) => unarmed || f.after_hit_with === 'monk').map(({ on }) => on) : null;
@@ -391,8 +404,9 @@ function martialPart(state, c) {
 /** How dangerous a creature looks, from 0 (a Bandit) to 6: roughly its Challenge Rating. */
 export function looksOf(state, id) {
   const c = memberOf(state, id);
-  if (c.monster === null) return [3, 6, 11, 17].filter((level) => viewOf(state, id).level >= level).length + 1;
-  return looksOfRating(monsterOf(state, c).cr);
+  const form = formOf(state, id);
+  if (c.monster === null && !form) return [3, 6, 11, 17].filter((level) => viewOf(state, id).level >= level).length + 1;
+  return looksOfRating((form ?? monsterOf(state, c)).cr);
 }
 function looksOfRating(cr) {
   const [over, under = 1] = String(cr).split('/').map(Number);
@@ -416,15 +430,14 @@ export function abilitiesOf(state, who, listed, idOf) {
   const { economy } = listed;
   const pays = { action: economy.action, bonus_action: economy.bonus_action, attack: economy.action || economy.attacks_left > 0 || economy.extra_action.includes('attack'), free: true };
   const attacks = listed.attacks.filter(({ action }) => holdsWeapon(state, who, action));
-  const groups = [['item', listedPowers(state, who, listed)], ['attack', attacks], ['spell', listed.spells], ['feature', listed.features], ['ability', listed.save_actions],
+  const groups = [['item', listedPowers(state, who, listed)], ['attack', attacks], ['spell', [...listed.spells, ...recoverable(state, memberOf(state, who), listed.spells)]], ['feature', listed.features], ['ability', listed.save_actions],
     ['spell', wieldsOf(state, memberOf(state, who))],
     ['feature', brewsToThrow(state, memberOf(state, who)).map((brew) => ({ ...brew, targets: { kind: 'area' } }))]];
   return groups.flatMap(([kind, entries]) =>
     entries.filter(({ cost }) => pays[cost]).flatMap(({ action, named, cost, label, targets, slot_levels: levels = [], charges = [], uses }) => {
       if (uses && uses.left < 1) return [];
       if (kind === 'spell' && action.slot_level && levels.length === 0 && !uses) return [];
-      // The options for a spell's force (Spiritual Weapon) come with a place for it, and say this themselves.
-      if (action.spell && around(state).catalog.spells[action.spell].mechanics?.force) return [];
+      if (action.spell && describesItself(around(state).catalog.spells[action.spell].mechanics)) return [];
       // A spell with each slot that makes it stronger, the lowest first.
       const { upcast } = (kind === 'spell' && around(state).catalog.spells[action.spell].mechanics) || {};
       const higher = !uses && (upcast?.damage.length || upcast?.heal || upcast?.targets || upcast?.projectiles) ? levels.slice(1) : [];
@@ -447,7 +460,7 @@ export function ownPart(state, id) {
   const view = viewOf(state, id);
   const c = memberOf(state, id);
   const { budgets, spent } = engine.moverOf(state.encounter, context(state), c);
-  const traits = c.monster === null ? [] : monsterOf(state, c).traits;
+  const traits = blockOf(state, c)?.traits ?? [];
   return {
     attacksPerAction: view.attacks_per_action,
     speed: Math.max(...Object.values(budgets)),

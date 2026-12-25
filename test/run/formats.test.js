@@ -98,6 +98,8 @@ test('each mistake in a map is named in plain words', () => {
     [(m) => { m.size[1] = 0; }, 'The second number of "size" should be a whole number from 1 to 500, but it is 0.'],
     [(m) => { m.lihgts = []; }, /^"lihgts" isn't a setting used here\. The settings are id, name,/],
     [(m) => { m.squares.difficult[1] = 'c5'; }, '"difficult" of "squares", number 2, should be a square, such as "C7", but it is the text "c5".'],
+    [(m) => { m.squares.trees = ['c5']; }, '"trees" of "squares", number 1, should be a square, such as "C7", but it is the text "c5".'],
+    [(m) => { m.squares.plants = ['C21']; }, 'C21 in "plants" is off the map, which is 30 by 20 squares.'],
     [(m) => { m.squares.difficult[1] = 'C4'; }, 'C4 is listed twice in "difficult".'],
     [(m) => { m.squares.difficult[1] = 'C21'; }, 'C21 in "difficult" is off the map, which is 30 by 20 squares.'],
     [(m) => { m.squares.water = 'D8'; }, '"water" of "squares" should be a list, but it is the text "D8".'],
@@ -219,4 +221,13 @@ test('the forest road has its ridge, wagon, undergrowth and open road', () => {
       assert.equal(squares.cover[name], wagon ? 'three-quarters' : half ? 'half' : undefined, `${name} gives cover`);
     }
   }
+});
+
+test('trees and plants are marked on the maps where they appear', () => {
+  const marks = Object.fromEntries([...maps].map(([id, { squares = {} }]) => [id, { trees: squares.trees ?? [], plants: squares.plants }]));
+  const { difficult } = maps.get('forest-road-12x8').squares;
+  assert.deepEqual(marks['forest-road-12x8'].trees, difficult, 'the undergrowth between the trees');
+  assert.deepEqual(marks['light-woodland-16x12'], { trees: ['F3', 'H9', 'J2', 'J11', 'L6'], plants: 'all' });
+  assert.deepEqual(marks['open-field-20x12'], { trees: [], plants: 'all' }, 'grass');
+  for (const id of ['stone-yard-16x12', 'walled-hall-12x8']) assert.deepEqual(marks[id], { trees: [], plants: undefined });
 });

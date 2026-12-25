@@ -7,6 +7,7 @@ import type { Message } from "../models/messages";
 import { backgroundBonusMessages, baseScoreMessages, definedEntries } from "./ability-scores";
 import { type ActiveChoice, type Resolution, resolve } from "./build-resolution";
 import { message } from "./messages";
+import { formProblem, formsKnown } from "./shapes";
 
 export const SEVERITIES = [
   "error", // an illegal choice that must be changed
@@ -64,6 +65,26 @@ export function reportErrors(report: ValidationReport): Issue[] {
   return report.issues.filter((i) => i.severity === "error");
 }
 
+/** The Beasts a Druid knows for Wild Shape (our addition): each allowed, and not too many. */
+function checkForms(build: CharacterBuild, catalog: Catalog): Issue[] {
+  const forms = build.forms ?? [];
+  if (!forms.length) return [];
+  const level = [build.class_id, ...build.levels.map((x) => x.class_id)].filter(
+    (id) => id === "druid",
+  ).length;
+  const count = formsKnown(level);
+  const wrong = forms.filter((id) => formProblem(catalog, id, level) !== null);
+  return [
+    ...wrong.map((id) => {
+      const name = lookup(catalog.monsters, id)?.name ?? id;
+      return issue("features", "error", message("issue.form", { name, level }));
+    }),
+    ...(new Set(forms).size > count && !wrong.length
+      ? [issue("features", "error", message("issue.forms_many", { level, count }))]
+      : []),
+  ];
+}
+
 export function validateBuild(
   build: CharacterBuild,
   catalog: Catalog,
@@ -110,6 +131,7 @@ export function validateBuild(
       );
     }
   }
+  issues.push(...checkForms(build, catalog));
   if (!build.name.trim()) issues.push(issue("details", "pending", message("issue.choose_name")));
   if (build.alignment === null) {
     issues.push(issue("details", "pending", message("issue.choose_alignment")));

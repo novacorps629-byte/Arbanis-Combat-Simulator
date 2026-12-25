@@ -47,12 +47,14 @@ const pick = (dice, mode) => (mode === 'advantage' ? Math.max(...dice) : mode ==
  */
 export function tallyFight(events) {
   const fight = events.find(({ type }) => type === 'fight');
+  // Those who were there from the start, and those a spell brought later.
+  const everyone = [...(fight?.creatures ?? []), ...events.filter(({ type }) => type === 'arrives').map(({ creature }) => creature)];
   const tally = { rounds: 0, winner: null, reason: null, creatures: {}, uses: [], missed: [] };
   const people = new Map();
   const person = (id) => {
     if (!people.has(id)) {
       const called = events.find(({ type, who }) => type === 'joins' && who === id);
-      const known = fight?.creatures.find((c) => c.id === id) ?? called;
+      const known = everyone.find((c) => c.id === id) ?? called;
       people.set(id, {
         name: known?.name ?? id, side: known?.side ?? null, ...(known?.owner ? { owner: known.owner } : {}),
         hp: known?.hp ?? 0, max: known?.max ?? 0,
@@ -62,8 +64,8 @@ export function tallyFight(events) {
     }
     return people.get(id);
   };
-  fight?.creatures.forEach(({ id }) => person(id));
-  const has = Object.fromEntries((fight?.creatures ?? []).map(({ id, has: own }) => [id, structuredClone(own ?? {})]));
+  everyone.forEach(({ id }) => person(id));
+  const has = Object.fromEntries(everyone.map(({ id, has: own }) => [id, structuredClone(own ?? {})]));
   const isFoe = (a, b) => person(a).side !== person(b).side;
   const bump = (table, name, amount) => {
     table[name] = (table[name] ?? 0) + amount;

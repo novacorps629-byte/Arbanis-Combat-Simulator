@@ -276,12 +276,16 @@ export const contentFor = (content, plan) => ({
   profiles: new Map(Object.entries(plan.profiles)),
 });
 
-/** Plays one fight to its end, with the 'fast' tactics or the 'full' ones, which look ahead. */
-export function playFight(setup, content, seed, settings = {}, carried = {}, tactics = 'fast') {
+/**
+ * Plays one fight to its end, with the 'fast' tactics or the 'full' ones, which look ahead. `watch`
+ * sees the state before each choice.
+ */
+export function playFight(setup, content, seed, settings = {}, carried = {}, tactics = 'fast', watch = () => {}) {
   let state = createFight(setup, content, seed, settings, carried);
   const events = [...state.opening];
   for (let choices = 0; !state.over; choices++) {
     if (choices === TOO_MANY) throw new Error(`The fight didn't end after ${TOO_MANY} choices. It was in round ${state.encounter.round}.`);
+    watch(state);
     const done = applyOption(state, decide(state, content.profiles, tactics));
     state = done.state;
     events.push(...done.events);

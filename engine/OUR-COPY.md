@@ -308,6 +308,15 @@ The engine had all 275 magic items of the SRD, with Attunement, charges and plai
 
 `FIRES`, `carrierOf`, `carriedPowers` and `carriedItems` are new exports, so the snapshot in `tests/api.test.ts` has them. The code is in `src/models`, `src/content/catalog.ts`, `src/rules` (`items.ts` is new), `src/services` (`items.ts` is new) and `src/messages/en.ts`. `schemas/` is regenerated. The tests are in `test/rules/items-weapons.rules.js`, `items-armor-potions.rules.js` and `items-worn.rules.js`, outside the engine.
 
+### Corrections after the review of P08 (2026-12-24)
+
+- A monster's or summoned creature's attack can say `spell_attack`, as Crann's Ill-Wishing does. It can't be an Opportunity Attack, which is made with a weapon or an Unarmed Strike (p. 185).
+- Magic Resistance doesn't help against a thrown brew. It is for spells and other magical effects (p. 185 says what counts as magical), and nothing in the witch's rules calls a brew magical: `nonmagical` in `castSpell`.
+- A limited use can come back only in part on a Long Rest: `long_rest_regain`. A Seer gains 2 charm charges, with a cap of 3.
+- The size of a list that grows with the class can add an ability modifier: `count_ability` in `scaling`. A witch prepares her Wisdom modifier plus her witch level (at least 1).
+
+These are in `src/services/encounter.ts`, `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/sheet.ts`, `src/rules/build-resolution.ts`, `src/services/play.ts` and `src/models/content.ts`. `schemas/` is regenerated. The tests are in `test/rules/p08-corrections.rules.js`, outside the engine.
+
 ### Wizard and Sorcerer spells up to level 2 (P23, 2026-12-24)
 
 As in P20, each of these is a field in a spell's mechanics, so that a later spell only needs data. The data is in `content/srd/patches.json`.
@@ -352,3 +361,15 @@ The code is in `src/services/encounter.ts`, `src/rules/casting.ts`, `src/rules/c
 - It also names enemies that can't see the mover, and it names them after the whole move. `src/rules/movement.js` sends a move in pieces and works out Opportunity Attacks itself, so none of this matters to our fights.
 - Draconic Flight and other Fly Speeds that a character turns on for a while are still only text. The effect they need, `speeds` in a modifier, is there.
 - An area that lasts can't be aimed at a point in the air. It does tell whether a creature in the air is inside it.
+
+### Changing shape, the Druid and the Ranger (P25, 2026-12-24)
+
+The features are data in `content/srd-5.2.1/classes/druid.yaml`, `classes/ranger.yaml` and `subclasses.yaml` where they can be, and the spells are changed in our `content/srd/patches.json`. The pages are in the comments.
+
+- **Other shapes.** The new file `src/rules/shapes.ts` gives a character the statistics of a Beast for Wild Shape (pp. 42 and 43) and Polymorph (p. 153): the better of its own and the stat block's skills and saves, its own mental scores and Hit Points, and its Concentration. A character's state has `shape`, a build has `forms`, and the action `shift` changes shape or back. `build-validation.ts` checks the forms.
+- **Spells that go on.** `again` does a kept spell's effect again (Call Lightning, Heat Metal), `stride` goes from tree to tree (Tree Stride), `moves_along` moves an area with its caster (Conjure Animals), and `quick` gives a Bonus Action (Conjure Woodland Beings).
+- **Spells on the ground and on others.** `plants` and `cost` (Plant Growth, Speak with Plants), `bars_except` (Antilife Shell), `windy` (Wind Wall), `imbues` (Shillelagh), `heats_metal`, `conceals` (Pass without Trace), `ac_min` (Barkskin), `hurls` (Produce Flame) and the Charm that spares only its caster (Animal Friendship). The caller's `grid` says where plants grow, in `plants`.
+- **The Druid.** Wild Resurgence and Nature Magician (`limited_by`, `for_slot`), a use of Wild Shape with Initiative, cantrips 300 feet farther (`reachesFar`), Circle Spells that count as Druid spells for Potent Spellcasting (p. 42), Natural Recovery (`recovery` on a cast), Nature's Ward and Nature's Sanctuary (`shelters`, a zone that `move_zone` can move). Wild Companion can also be used before the fight.
+- **The Ranger.** Tireless, Relentless Hunter, Nature's Veil (`veils`), Precise Hunter, Feral Senses (`blindsight` on the sheet), Foe Slayer, Hunter's Lore, Horde Breaker (`horde` on an attack), both Defensive Tactics, Superior Hunter's Prey (`spreads_mark`) and Superior Hunter's Defense, a decision of its own.
+
+The code is in `src/models`, `src/rules` (`shapes.ts`, `sheet.ts`, `combatant.ts`, `casting.ts`, `grid.ts`, `build-validation.ts`), `src/services` (`encounter.ts`, `options.ts`, `play.ts`) and `src/messages/en.ts`. `schemas/` is regenerated, and the saved list of public names has `boundsOf`, `challenge`, `formProblem`, `formsKnown`, `isBeast`, `knownForms`, `metalOn`, `reachesFar` and `statBlockOf`. The tests are in `test/rules/shapes.rules.js`, `druid-ranger.rules.js` and `druid-ranger-features.rules.js`, outside the engine.

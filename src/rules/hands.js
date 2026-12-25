@@ -27,6 +27,7 @@
 // counts for Opportunity Attacks too.
 
 import { around, memberOf, viewOf } from './fight.js';
+import { shapeOf } from './shapes.js';
 
 const isCharacter = (state, who) => memberOf(state, who).monster === null;
 
@@ -34,6 +35,10 @@ const isCharacter = (state, who) => memberOf(state, who).monster === null;
 export function dropWeapons(state, who) {
   forget(state, who);
   state.dropped = [...(state.dropped ?? []), who];
+  // Shillelagh ends "if you let go of the weapon" (page 162).
+  const { encounter } = state;
+  const lets = ({ on, modifier }) => on === who && modifier?.weapon?.imbued;
+  if (encounter.marks.some(lets)) state.encounter = { ...encounter, marks: encounter.marks.filter((mark) => !lets(mark)) };
   if (isCharacter(state, who)) setHands(state, who, { ...handsOf(state, who), held: [], left: 0 });
 }
 
@@ -100,9 +105,9 @@ const setHands = (state, who, hands) => {
 };
 
 /** Whether an attack is part of the Attack action, on its turn or readied. */
-function inAttackAction(state, who, { opportunity, granted, bonus, cleave, light_extra: light }, line) {
+function inAttackAction(state, who, { opportunity, granted, bonus, cleave, horde, light_extra: light }, line) {
   if (light) return line?.mastery === 'Nick' && !memberOf(state, who).nick_used;
-  return !opportunity && !granted && !bonus && !cleave;
+  return !opportunity && !granted && !bonus && !cleave && !horde;
 }
 
 /** The hands that don't hold a weapon: a Shield's, and one for each creature it has Grappled. */
@@ -114,7 +119,8 @@ function handsTaken(state, who) {
 /** Whether a character wears a Shield. */
 export function carriesShield(state, who) {
   const { character } = memberOf(state, who);
-  if (character === null) return false;
+  // In the form of a Beast its gear is part of the form.
+  if (character === null || shapeOf(state, who)) return false;
   const { armor, magic_items: magic } = around(state).catalog;
   const { inventory, active } = state.characters[character].state;
   // An Animated Shield hovers beside whoever has let go of it (page 209).

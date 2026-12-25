@@ -450,6 +450,14 @@ export {
   type TraitLine,
   type UsesLine,
 } from "./rules/sheet";
+export {
+  challenge,
+  formProblem,
+  formsKnown,
+  isBeast,
+  knownForms,
+  type ShapeSource,
+} from "./rules/shapes";
 export { type SummonVars, summonMonster } from "./rules/summons";
 export {
   evaluateExpression,
@@ -497,6 +505,9 @@ export {
   type MapCover,
   mapCover,
   monsterDef,
+  metalOn,
+  reachesFar,
+  statBlockOf,
   moverOf,
   seesSpace,
   spaceTakenBy,

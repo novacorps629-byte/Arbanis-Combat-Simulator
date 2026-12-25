@@ -123,6 +123,32 @@
         ]
       }
     },
+    "shape": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "form": {
+              "type": "string"
+            },
+            "source": {
+              "type": "string",
+              "enum": [
+                "wild-shape",
+                "polymorph"
+              ]
+            }
+          },
+          "required": [
+            "form",
+            "source"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "spell_slots_spent": {
       "default": [],
       "type": "array",

@@ -62,6 +62,7 @@
           "bonus": "=spell_attack",
           "reach": 5,
           "hunts_cursed": true,
+          "spell_attack": true,
           "damage": [
             {
               "average": "=if(class_level >= 11, 10, if(class_level >= 5, 7, 3))",

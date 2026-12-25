@@ -210,7 +210,7 @@ test('the bead waits and grows while nobody around it can get away', () => {
   const start = facing(CROWD, ['delayed-blast-fireball'], tough('ogre-1', 'ogre-2', 'ogre-3', 'ogre-4', 'bandit'));
   const { state } = casts(start, 'delayed-blast-fireball');
   assert.ok(!state.encounter.zones.length, 'at once, when they could walk out of it');
-  const waits = take(start, 'spell:delayed-blast-fireball', { change: { area: { point: { x: 8, y: 4 } } } }).state;
+  const waits = take(start, 'spell:delayed-blast-fireball', { change: { area: { point: { x: 10, y: 4 } } } }).state;
   const stuck = later(waits, 'mage', (copy, get) => { for (const id of ['ogre-1', 'ogre-2', 'ogre-3', 'ogre-4', 'bandit']) get(id).conditions = ['paralyzed']; });
   assert.ok(!turnOf(stuck, 'mage').ids.some((id) => id.startsWith('spell:end:')));
   const grown = later(stuck, 'mage', (copy) => { copy.encounter.zones[0].count = 3; });
@@ -226,7 +226,7 @@ test('during Time Stop: a bead, and a globe around its caster alone', () => {
     return turnOf(during, 'mage');
   };
   const bead = stopped('delayed-blast-fireball', CROWD);
-  assert.ok(bead.ids.includes('spell:delayed-blast-fireball'), bead.ids.join());
+  assert.ok(bead.ids.some((id) => id.startsWith('spell:delayed-blast-fireball')), bead.ids.join());
   assert.ok(!bead.ids.some((id) => id.startsWith('spell:end:')), 'and it goes on growing');
   hero('wizard', 13, { name: 'evoker', wanted: ['fire-bolt', 'fireball', 'cone-of-cold'] });
   mage(17, 'time-stop', 'globe-of-invulnerability', 'fire-bolt');
@@ -238,27 +238,23 @@ test('during Time Stop: a bead, and a globe around its caster alone', () => {
 });
 
 test('Eyebite: the first cast looks for the condition that does the most too', () => {
-  // An elf-like enemy that can't be put to sleep, and one that can't be frightened either.
-  const immune = (...conditions) => (copy) => {
-    copy.encounter.marks.push(...[].concat(conditions).map(() => null).filter(Boolean));
-  };
-  void immune;
-  const conditionOn = (foe) => {
-    const { cast } = casts(facing([`${foe} H4`], ['eyebite'], tough(foe)), 'eyebite');
-    return cast.action.condition;
-  };
-  assert.equal(conditionOn('fire-giant'), 'unconscious');
-  const awake = Object.values(content.catalog.monsters).find((m) => m.condition_immunities?.includes('unconscious') && !m.condition_immunities.includes('frightened'));
-  console.log(awake?.id);
+  const conditionOn = (state) => casts(state, 'eyebite').cast.action.condition;
+  assert.equal(conditionOn(facing(['fire-giant H4'], ['eyebite'])), 'frightened', 'it has to run, and nothing wakes it from that');
+  // A Hunter knows that a cloaker can't be Frightened.
+  const hunter = hero('ranger', 3, { name: 'hunter-3', wanted: ['hunter', 'hunters-mark'] });
+  const start = facing(['cloaker H4'], ['eyebite'], () => {}, [`${hunter} E5`]);
+  const marked = take(later(start, hunter), "spell:hunters-mark:cloaker").state;
+  assert.equal(conditionOn(later(marked, 'mage')), 'unconscious');
 });
 
 test('Mind Blank is cast in a fight, and Wish can stand in for more spells', () => {
   mage(17, 'wish', 'fire-bolt');
   const state = scene(['mage C5', 'fighter E5'], GIANTS, 'mage');
   const wished = new Set(legalOptions(state).filter(({ action }) => action.wish).map(({ action }) => action.spell));
-  for (const spell of ['forcecage', 'reverse-gravity', 'holy-aura', 'globe-of-invulnerability', 'antimagic-field', 'mind-blank', 'greater-restoration', 'heal', 'maze']) assert.ok(wished.has(spell), `${spell}: ${[...wished].join()}`);
-  const caster = facing(['mind-flayer-arcanist H4'].filter(() => false).concat('ogre H4'), ['mind-blank']);
-  assert.ok(find(caster, 'spell:mind-blank:fighter-12'));
+  for (const spell of ['forcecage', 'reverse-gravity', 'holy-aura', 'globe-of-invulnerability', 'antimagic-field', 'mind-blank', 'heal', 'maze']) assert.ok(wished.has(spell), `${spell}: ${[...wished].join()}`);
+  const stone = scene(['mage C5', 'fighter D5'], GIANTS, 'mage', (copy) => { copy.characters.fighter.state.conditions = ['petrified']; });
+  assert.ok(legalOptions(stone).some(({ action }) => action.wish && action.spell === 'greater-restoration'));
+  assert.ok(find(facing(GIANTS, ['mind-blank'], () => {}, ['fighter-12 D5']), 'spell:mind-blank:fighter-12'));
 });
 
 test('a monster without any character beside it can start with a Tsunami too', () => {

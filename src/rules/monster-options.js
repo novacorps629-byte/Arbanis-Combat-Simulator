@@ -167,7 +167,7 @@ function addDeed(state, me, deed, { cost, action }, add) {
     case 'move': {
       if (deed.after_bloodied && !me.bloodlust) return;
       // Rampage without a step is still an attack more, and Prowl a chance to hide.
-      if (deed.followed_by && !deed.carrying) offer({ label: `${label} without moving` });
+      if (deed.followed_by && !deed.carrying) offer({ label: `${label} without moving`, attacks: deed.followed_by });
       const goes = (target, extra = {}) => {
         const places = placesFor(state, me, { ...action, target });
         if (!places.length) return;
@@ -175,7 +175,7 @@ function addDeed(state, me, deed, { cost, action }, add) {
         const near = ({ at }) => Math.min(Infinity, ...enemies.map((x) => feetTo(x, at)));
         const first = [...places].sort((a, b) => (deed.do === 'teleport' ? near(b) - near(a) : near(a) - near(b)))[0];
         const ways = places.map(({ path, at, drags, ...place }) => ({ ...place, at }));
-        offer({ ...extra, choose: { to: { feet: deed.feet ?? null, squares: places.map(({ to }) => to), ways } } }, { ...(target ? { target } : {}), to: { ...plainAt(first.at) } });
+        offer({ ...extra, ...(deed.followed_by ? { attacks: deed.followed_by } : {}), choose: { to: { feet: deed.feet ?? null, squares: places.map(({ to }) => to), ways } } }, { ...(target ? { target } : {}), to: { ...plainAt(first.at) } });
       };
       goes(undefined);
       if (deed.or_ally) {
@@ -280,12 +280,17 @@ function addEndings(state, me, { add, canPay }) {
     const t = memberOf(state, x.target);
     if (!t || x.tied_to) continue;
     const mine = x.target === me.id;
+    // What ends with it: everything that is tied to it, and the damage of each turn.
+    const ends = {
+      of: x.id, conditions: effects.filter(({ id, tied_to: to }) => id === x.id || to === x.id).map(({ condition }) => condition),
+      later: (x.harm?.damage ?? []).reduce((sum, { dice, bonus: flat }) => sum + (dice ? averageOf(dice) : 0) + flat, 0),
+    };
     if (x.undo && canPay.action && t.side === me.side && !(mine && x.undo.by === 'others') && !(!mine && x.undo.by === 'target')) {
       const label = `${mine ? 'Get free of' : `Free ${t.name} from`} ${x.label}`;
       const { skill, dc } = x.undo;
       const view = viewOf(state, me.id);
       const bonus = skill ? view.skills[skill] ?? view.ability_checks[skill === 'medicine' ? 'wis' : 'str'] : 0;
-      add({ kind: 'action', cost: 'action', label, target: x.target, frees: { of: x.id, chance: skill ? Math.min(1, Math.max(0, (21 + bonus - dc) / 20)) : 1 }, action: { type: 'undo', id: me.id, target: x.target, effect: x.id } });
+      add({ kind: 'action', cost: 'action', label, target: x.target, frees: { ...ends, chance: skill ? Math.min(1, Math.max(0, (21 + bonus - dc) / 20)) : 1 }, action: { type: 'undo', id: me.id, target: x.target, effect: x.id } });
     }
     if (x.object && canPay.attack && t.side === me.side) {
       for (const line of new Set(viewOf(state, me.id).attacks.map(({ name }) => name))) {
@@ -293,7 +298,7 @@ function addEndings(state, me, { add, canPay }) {
         const { ac, hp, immune } = x.object;
         const damage = parts.filter(({ type }) => !immune.includes(type)).reduce((sum, { dice, bonus: flat = 0 }) => sum + (dice ? averageOf(dice) : 0) + flat, 0);
         const chance = Math.min(0.95, Math.max(0.05, (21 + bonus - ac) / 20)) * Math.min(1, damage / hp);
-        add({ kind: 'attack', cost: 'attack', label: `${line} at the ${x.label} that holds ${mine ? 'it' : t.name}`, target: x.target, frees: { of: x.id, chance }, action: { type: 'sever', id: me.id, effect: x.id, attack: line } });
+        add({ kind: 'attack', cost: 'attack', label: `${line} at the ${x.label} that holds ${mine ? 'it' : t.name}`, target: x.target, frees: { ...ends, chance }, action: { type: 'sever', id: me.id, effect: x.id, attack: line } });
       }
     }
     if (me.monster !== null && x.source === me.id && (x.condition === 'grappled' || x.object || ['attached', 'possessing'].includes(x.place))) {

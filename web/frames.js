@@ -47,9 +47,11 @@ export function applyEvent(frame, event) {
     case 'arrives':
       frame.creatures[event.creature.id] = introduced(event.creature);
       break;
+    case 'body':
     case 'shape':
       c.size = event.size ?? c.size;
       c.ac = event.ac ?? c.ac;
+      c.max = event.max ?? c.max;
       break;
     case 'left':
       c.gone = true;

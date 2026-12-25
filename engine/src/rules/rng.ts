@@ -221,7 +221,23 @@ export type RollNote =
       readonly hit: boolean;
       readonly critical: boolean;
       readonly ac: number;
-      readonly amount: number;
+    }
+  | {
+      readonly kind: "severed";
+      readonly by: string;
+      readonly target: string;
+      readonly dice: readonly [];
+      readonly why: string;
+      readonly dealt: number;
+      readonly left: number;
+    }
+  /** What damage did to a body: a pudding splits, a Hydra loses or grows heads (P31). */
+  | {
+      readonly kind: "changes";
+      readonly by: string;
+      readonly dice: readonly [];
+      readonly what: "splits" | "head_dies" | "heads_grow" | "loses_limb" | "turns";
+      readonly count?: number;
     }
   | {
       readonly kind: "batters";

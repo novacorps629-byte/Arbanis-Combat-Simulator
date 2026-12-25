@@ -18,9 +18,10 @@ import { arcaneSteps, changesFor } from './arcane.js';
 import { holySteps } from './holy.js';
 import { martialSteps } from './martial.js';
 import { wildSteps } from './wild.js';
+import { monsterSteps } from './monsters.js';
 import { answerFor } from './react.js';
 import { inOrder, playForward } from './ahead.js';
-import { aidOf, bestFrom, extrasOf, feetOut, goalOf, goesWith, likedRange, placesOf, placeWorth, plansFor, turnsFor, usesOf, wayHarm, waysOut } from './options.js';
+import { aidOf, bestFrom, extrasOf, feetOut, goalOf, goesWith, likedRange, slotOf, placesOf, placeWorth, plansFor, turnsFor, usesOf, wayHarm, waysOut } from './options.js';
 import { dangerAt, harm, lookAt, price, ruleWorth, shareLost, worth, worthOn } from './score.js';
 
 /** Below this, something isn't worth doing. */
@@ -120,7 +121,9 @@ function takeTurn(state, scene, ahead) {
         if (!whole || !goesWith(whole, here.does.main)) continue;
         // What helps the attacks after it, such as Hunter's Mark, comes first.
         const { mark, modifiers, boost, hastens, flies, cures } = use.entry.does;
-        const early = planned && slot !== 'main' && (mark || modifiers || boost || hastens || flies || (cures && target.x === scene.me)) && whole.value > LITTLE ? here.does.main?.value ?? 0 : 0;
+        // So does what holds an enemy for them (P31).
+        const holds = slot === 'free' && use.entry.action?.multiattack;
+        const early = planned && slot !== 'main' && (mark || modifiers || boost || hastens || flies || holds || (cures && target.x === scene.me)) && whole.value > LITTLE ? here.does.main?.value ?? 0 : 0;
         // A smite is for the hit it has just made, and what is free can still come after it.
         const now = planned && use.entry.does.smites && others.some(({ id }) => id === optionOf(whole).id || id === use.entry.id) ? here.does.free?.value ?? 0 : 0;
         add(whole.value + early + now, optionOf(whole), 'from here');
@@ -153,10 +156,13 @@ function takeTurn(state, scene, ahead) {
     if (option) add((scene.standing.length ? 0.06 : 0.25) * worth(me) + LITTLE, option, 'to find who is hiding');
   }
   // Misty Step, a steed's Fey Step, or a Cape of the Mountebank: a better place without walking there, or without being struck at on the way.
-  const step = others.find(({ action, choose }) => ['cast', 'steed'].includes(action.type) && choose?.to?.squares);
-  if (step && scene.standing.length && !runs) {
-    const spots = [places[0], ...step.choose.to.squares.map((name) => ({ space: { position: parseSquare(name), size: me.size, altitude: 0 }, move: null, feet: 0 }))];
-    const takes = step.cost === 'bonus_action' ? 'bonus' : 'main';
+  // So are a monster's Teleport, Leap or Charge (P31), whose list says what is struck at on the way.
+  const cast = others.find(({ action, choose }) => ['cast', 'steed'].includes(action.type) && choose?.to?.squares);
+  const deeds = others.filter(({ action, target, choose }) => action.type === 'deed' && !target && choose?.to?.ways);
+  for (const step of scene.standing.length && !runs ? [cast, ...deeds].filter(Boolean) : []) {
+    const spots = [places[0], ...(step.choose.to.ways?.map(({ to, at, ...move }) => ({ space: { position: { x: at.x, y: at.y }, size: me.size, altitude: at.altitude ?? 0 }, move, feet: 0 }))
+      ?? step.choose.to.squares.map((name) => ({ space: { position: parseSquare(name), size: me.size, altitude: 0 }, move: null, feet: 0 })))];
+    const takes = slotOf(step);
     const without = uses.filter(({ slot, entry }) => slot !== takes && !(step.kind === 'spell' && entry.kind === 'spell' && entry.does.level > 0));
     // A Dimension Door gets it away from whoever would drop it. That is no time to save spell slots.
     const nearest = ({ space }) => Math.min(...scene.standing.map((x) => distance(scene.grid, space, x.space)));
@@ -165,8 +171,8 @@ function takeTurn(state, scene, ahead) {
     const { plans: [to] } = plansFor(scene, without, far.length ? far : spots, worthOf);
     const { plans: afoot } = plansFor(scene, without, places, worthOf);
     const saved = far.length ? 0.5 * worth({ power: Math.max(me.power, 8) }) : 0;
-    const gain = to.value - afoot[0].value + saved - price(scene, step.action.type === 'steed' || step.kind === 'item' ? { limited: true } : { level: step.action.slot_level ?? 2 }) * (last ? 0.4 : 1);
-    if (to.place !== places[0]) add(gain, { ...step, action: { ...step.action, to: { ...to.place.space.position } } }, 'to be somewhere better at once');
+    const gain = to.value - afoot[0].value + saved - price(scene, step.kind === 'ability' ? { limited: /\/Day|Recharge/.test(step.action.ability) } : step.action.type === 'steed' || step.kind === 'item' ? { limited: true } : { level: step.action.slot_level ?? 2 }) * (last ? 0.4 : 1);
+    if (to.place !== spots[0]) add(gain, { ...step, action: { ...step.action, to: { ...to.place.space.position, ...(to.place.space.altitude ? { altitude: to.place.space.altitude } : {}) } } }, 'to be somewhere better at once');
   }
   // Shut in by a wall that can be broken, it breaks it.
   const batter = others.find(({ action }) => action.type === 'batter');
@@ -237,6 +243,7 @@ function takeTurn(state, scene, ahead) {
       ...holySteps(scene, { options: others, wants, unsafe }),
       ...arcaneSteps(scene, { options: others, elsewhere: mainBest, wants }),
       ...wildSteps(scene, { options: others, elsewhere: mainBest, acted }),
+      ...monsterSteps(scene, { options: others, here: mainHere, acted, moves }),
     ]) {
       add(first && value > LITTLE ? top + value : value, option, why);
     }

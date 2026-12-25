@@ -9624,6 +9624,13 @@ function run(
         c.heads.alive -= 1;
         c.heads.died += 1;
         notes.push(message("monster.head_dies", { name: c.name, count: c.heads.alive }));
+        rng.note?.({
+          kind: "changes",
+          by: c.id,
+          dice: [],
+          what: "head_dies",
+          count: c.heads.alive,
+        });
         if (c.heads.alive <= 0) {
           c.hp = 0;
           c.defeated = true;
@@ -9645,6 +9652,7 @@ function run(
         // Two new puddings: neither has taken a Reaction yet.
         c.used.reaction = false;
         notes.push(message("monster.splits", { name: c.name, hp }));
+        rng.note?.({ kind: "changes", by: c.id, dice: [], what: "splits" });
         c.size = SIZES[SIZES.indexOf(size) - 1] ?? size;
         c.hp = hp;
         c.max_hp = max;
@@ -9702,6 +9710,7 @@ function run(
     const x = joins(c, curse.becomes, { hp: 10, side: by?.side ?? c.side });
     const def = monsterDef(ctx, x);
     notes.push(message("monster.turns_into", { name: c.name, monster: def.name, hp: 10 }));
+    rng.note?.({ kind: "changes", by: c.id, dice: [], what: "turns" });
     x.name = `${c.name} (${def.name})`;
     c.turned = true;
     if (c.position) putAt(x, { ...c.position, altitude: c.altitude });
@@ -9725,6 +9734,7 @@ function run(
           x.limbs_lost = (x.limbs_lost ?? 0) + 1;
           x.exhaustion = Math.min(6, (x.exhaustion ?? 0) + 1);
           notes.push(message("monster.limb", { name: x.name }));
+          rng.note?.({ kind: "changes", by: x.id, dice: [], what: "loses_limb" });
           const def = lookup(ctx.catalog.monsters, rule.monster);
           settle(joins(x, rule.monster, { hp: def?.hit_points ?? 1, side: x.side }), x);
         }
@@ -9742,6 +9752,7 @@ function run(
     c.heads = { alive: c.heads.alive + grown, died: 0, stopped: false };
     if (!grown) return;
     notes.push(message("monster.heads_grow", { name: c.name, grown, count: c.heads.alive }));
+    rng.note?.({ kind: "changes", by: c.id, dice: [], what: "heads_grow", count: c.heads.alive });
     applyTo(c, [{ type: "heal", amount: heads.heals }]);
   };
   /** Auras that make whoever starts a turn in them save (Stench, Fear Aura; P31). */
@@ -9995,7 +10006,8 @@ function run(
           delete c.bounded;
         }
         if (deed.followed_by === "Hide") c.owed = "Hide";
-        else if (deed.followed_by && !deed.carrying) c.granted_attacks = { attack: deed.followed_by, count: 1 };
+        else if (deed.followed_by && !deed.carrying)
+          c.granted_attacks = { attack: deed.followed_by, count: 1 };
         delete c.bloodlust;
         break;
       case "actions":
@@ -11741,16 +11753,6 @@ function run(
       const total = rolled.d20 + line.attack_bonus + lastingDice(view, "attack", null, [], rng);
       const critical = rolled.d20 === 20;
       const hit = critical || (rolled.d20 !== 1 && total >= object.ac);
-      const damage = hit ? rollDamage(line.damage_parts, { critical, rng }) : null;
-      const defenses = {
-        resistances: [],
-        vulnerabilities: object.vulnerable,
-        immunities: object.immune,
-      };
-      const amount = (damage?.parts ?? []).reduce(
-        (sum, p) => sum + adjustDamage({ amount: p.total, type: p.type }, defenses).amount,
-        0,
-      );
       rng.note?.({
         kind: "severs",
         by: c.id,
@@ -11764,12 +11766,31 @@ function run(
         hit,
         critical,
         ac: object.ac,
-        amount,
       });
+      const damage = hit ? rollDamage(line.damage_parts, { critical, rng }) : null;
+      const defenses = {
+        resistances: [],
+        vulnerabilities: object.vulnerable,
+        immunities: object.immune,
+      };
+      const amount = (damage?.parts ?? []).reduce(
+        (sum, p) => sum + adjustDamage({ amount: p.total, type: p.type }, defenses).amount,
+        0,
+      );
       notes.push(
         message("monster.severs", { name: c.name, target: t.name, total, ac: object.ac, amount }),
       );
       object.hp = Math.max(0, object.hp - amount);
+      if (hit)
+        rng.note?.({
+          kind: "severed",
+          by: c.id,
+          target: t.id,
+          dice: [],
+          why: x.label,
+          dealt: amount,
+          left: object.hp,
+        });
       if (object.hp > 0) break;
       const by = e.combatants.find((y) => y.id === x.source);
       // "a destroyed tentacle regrows at the start of the roper's next turn"

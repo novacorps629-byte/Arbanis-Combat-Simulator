@@ -1139,11 +1139,12 @@ function workOn(from) {
     const made = encounter.pending ? [] : attackMade(state, started);
     keep(state, done);
     // Right after what called them, so that the log knows who they are.
+    if (!encounter.pending) done.events.push(...welcome(state, before));
     if (!encounter.pending && !started.to) done.events.splice(1, 0, ...placeCalled(state, (step) => setUp(state, step)));
     // The size and Armor Class of a new form, for a replay.
-    for (const event of done.events.filter(({ type }) => type === 'shape')) {
+    for (const event of done.events.filter(({ type, what }) => type === 'shape' || what === 'splits')) {
       const view = viewOf(state, event.who);
-      Object.assign(event, { size: spaceForSize(view.size ?? 'medium'), ac: view.armor_class });
+      Object.assign(event, { size: spaceForSize(view.size ?? 'medium'), ac: view.armor_class }, event.type === 'body' ? { hp: view.hp, max: view.max_hp } : {});
     }
     const { weapon_attack: strikes } = around(state).catalog.spells[started.spell]?.mechanics ?? {};
     if (!encounter.pending) useWeapon(state, started.type === 'cast' && strikes ? strikeOf(started) : started, before);
@@ -1171,6 +1172,22 @@ function workOn(from) {
   };
   const work = { state, events, act };
   return work;
+}
+
+/**
+ * Creatures that came from another one, right after it in the order (P31): half a pudding, a troll's
+ * limb, a werewolf that was someone else. They fight as the one they come from does, or as those
+ * they now belong to.
+ */
+function welcome(state, before) {
+  const known = new Set(before.encounter.combatants.map(({ id }) => id));
+  return state.encounter.combatants.filter(({ id, summon, position }) => !known.has(id) && !summon && position).map((c) => {
+    const { order } = state.encounter;
+    const from = memberOf(state, order[order.indexOf(c.id) - 1]);
+    const kin = [from, ...state.encounter.combatants].find((x) => x && x.id !== c.id && x.side === c.side && state.profiles[x.id]);
+    if (kin && !state.profiles[c.id]) state.profiles = { ...state.profiles, [c.id]: state.profiles[kin.id] };
+    return { type: 'arrives', who: c.id, creature: introduce(state, c) };
+  });
 }
 
 addTask('gone', (work, { id }) => {
@@ -1305,6 +1322,9 @@ function loreOf(state, side, c, learnt = UNKNOWN) {
   return { shrugs: [...new Set([...learnt.shrugs, ...resistances, ...immunities])], weakTo: [...vulnerabilities], immuneTo: [...immune] };
 }
 
+/** The monster that a creature is inside of, or whose ghost is in it, if there is one. */
+const insideOf = (state, id) => state.encounter.effects.find(({ target, place }) => target === id && ['inside', 'possessing'].includes(place))?.source;
+
 export function observe(state, side) {
   const { encounter } = state;
   if (!encounter.combatants.some((c) => c.side === side)) throw new Error(`There is no side called "${side}".`);
@@ -1346,6 +1366,9 @@ export function observe(state, side) {
       ...(encounter.marks.some(({ on, modifier }) => on === c.id && modifier?.indifferent) ? { calm: true } : {}),
       // Inside a Resilient Sphere, where nothing gets at it (page 158).
       ...(encounter.marks.some(({ on, modifier }) => on === c.id && modifier?.enclosed) ? { enclosed: true } : {}),
+      // Swallowed or possessed: nothing from outside gets at it. And away on the Ethereal Plane (P31).
+      ...(insideOf(state, c.id) ? { inside: insideOf(state, c.id) } : {}),
+      ...(c.ethereal ? { ethereal: true, ...(c.side === side ? {} : { enclosed: true }) } : {}),
       down: isDown(state, c),
       dead: isDead(state, c),
       bloodied: view.bloodied,

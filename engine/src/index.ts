@@ -342,6 +342,7 @@ export {
   type D20TestResult,
   type Decide,
   type Decision,
+  deathSaveModifiers,
   type LegendaryActionLine,
   type ModeReason,
   type MonsterSpellLine,
@@ -492,6 +493,7 @@ export {
   canSee,
   carrierOf,
   combatantPassivePerception,
+  coverBetween,
   createEncounter,
   creatureTypeOf,
   currentCombatant,
@@ -512,6 +514,7 @@ export {
   seesSpace,
   spaceTakenBy,
   zoneArea,
+  zoneEntrance,
   zoneSquares,
 } from "./services/encounter";
 export { encounterEvents } from "./services/events";

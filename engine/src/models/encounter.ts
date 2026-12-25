@@ -1090,6 +1090,8 @@ const CastActionSchema = z.object({
     .optional(),
   /** Targets' cover, by id: +2 or +5 to AC and Dexterity saves; Total Cover can't be targeted. */
   cover: z.record(z.string(), z.enum(["half", "three_quarters", "total"])).optional(),
+  /** Our addition: from a magic item, as a Bonus Action with Fast Hands. */
+  bonus_action: z.boolean().optional(),
   slot_level: n.min(1).max(9).optional(),
   pact: z.boolean().optional(),
   /** Our addition: with Natural Recovery, at its own level and without a slot. */

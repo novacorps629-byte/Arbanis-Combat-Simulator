@@ -26,8 +26,8 @@ import { addNature, arrivalRefusal, offerNature, treeRefusal } from './nature.js
 import { addBatters, addLifts, offerSpell } from './spell-options.js';
 import { addShapes, shapeOf, shapeRefusal } from './shapes.js';
 import { addArcane } from './arcane-options.js';
-import { feetBetween, moveOptions, quickActions, spaceOf, specialMoves, startMove } from './movement.js';
-import { carriesShield, dropWeapons, holdsWeapon, useWeapon } from './hands.js';
+import { feetBetween, moveOptions, quickActions, spaceOf, specialMoves, startLift, startMove } from './movement.js';
+import { carriesShield, dropWeapons, holdsWeapon, readyHands, useWeapon } from './hands.js';
 import { fitsMultiattack, readMultiattack } from './multiattack.js';
 import { bringFamiliars, placeCalled } from './familiars.js';
 import { addHoly, castBefore, cursesOn, floodOf, lightsOf, offerHoly, usualPicks } from './holy.js';
@@ -366,6 +366,7 @@ export const context = (state, rng) => ({
     wind: state.settings['wind.turned'],
   },
   empty_handed: state.dropped ?? [],
+  other_weapons: Object.keys(state.hands ?? {}).filter((id) => state.hands[id].hinders),
   ...(rng ? { rng } : {}),
 });
 
@@ -381,9 +382,9 @@ const views = new WeakMap();
 
 /** A creature as it is now, with its conditions, items and features counted. */
 export function viewOf(state, id) {
-  const { encounter, characters } = state;
+  const { encounter, characters, hands } = state;
   let known = views.get(encounter);
-  if (known?.characters !== characters) views.set(encounter, known = { characters, byId: new Map() });
+  if (known?.characters !== characters || known.hands !== hands) views.set(encounter, known = { characters, hands, byId: new Map() });
   if (!known.byId.has(id)) {
     const view = engine.encounterCombatant(encounter, id, context(state));
     known.byId.set(id, { ...view, isMonster: memberOf(state, id).monster !== null });
@@ -405,7 +406,8 @@ function run(state, action) {
     note: (note) => notes.push(note),
   };
   const { pending } = state.encounter;
-  const result = engine.applyEncounterAction(state.encounter, action, context(state, rng));
+  const hands = readyHands(state, action.type === 'decide' ? pending.action : action);
+  const result = engine.applyEncounterAction(state.encounter, action, context(hands, rng));
   const view = (id) => viewOf(state, id);
   // An action that stops for a choice starts again once it is answered, with the same dice. So
   // only the last time, when it goes through, says what happened.
@@ -561,7 +563,7 @@ const isConscious = (state, c) => !isDown(state, c) && !(c.away && c.defeated) &
 const ALLOWED = {
   attack: ['target', 'attack', 'two_handed', 'riders', 'light_extra', 'cleave', 'granted', 'thrown', 'bonus', 'mastery', 'cunning', 'brutal', 'technique', 'force_damage', 'horde', 'radiant'],
   unarmed: ['target', 'option', 'shove', 'granted'],
-  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'ability', 'choice', 'creature_types', 'free', 'vitality', 'form', 'except', 'recovery', 'through', 'two_handed', 'item', 'power', 'charges'],
+  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'ability', 'choice', 'creature_types', 'free', 'vitality', 'form', 'except', 'recovery', 'through', 'two_handed', 'item', 'power', 'charges', 'bonus_action'],
   again: ['spell', 'area'],
   stride: ['tree', 'to'],
   shift: ['form'],
@@ -625,8 +627,8 @@ function refusal(state, action) {
 
   const me = memberOf(state, who);
   if (isSentAway(state, who) && !GOING.includes(action.type)) return `${me.name} only wants to leave.`;
-  // Fast Hands lets the engine take the Utilize action so.
-  if (action.bonus_action && action.type !== 'use_item' && !quickActions(state, who).includes(action.type)) {
+  // Fast Hands is the engine's to check, for an item used so.
+  if (action.bonus_action && !['use_item', 'cast'].includes(action.type) && !quickActions(state, who).includes(action.type)) {
     return `${me.name} can't take the ${capital(action.type)} action as a Bonus Action.`;
   }
   if (action.type === 'move' && !(Array.isArray(action.path) && action.path.length)) return 'A move needs a "path" of squares.';
@@ -1038,6 +1040,7 @@ export function applyOption(state, option) {
     work.act(inEngine(state, action));
     work.state.readied = { ...state.readied, [action.id]: action.trigger };
   } else if (action.type === 'move') startMove(work, action);
+  else if (action.type === 'lift') startLift(work, action);
   else if (action.type === 'lie') {
     work.events.push({ type: 'action', who: action.id, does: 'Drop Prone' });
     work.act({ type: 'effects', id: action.id, actions: [{ type: 'add_condition', condition: 'prone' }] });

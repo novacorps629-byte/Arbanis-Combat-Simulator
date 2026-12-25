@@ -747,6 +747,8 @@ export const FeatureActionSchema = z.strictObject({
   area: z.lazy(() => SpellAreaSchema).optional(),
   /** It affects several creatures at once (`targets`), of these creature types if any. */
   many: z.boolean().default(false),
+  /** Those creatures are the ones in an Emanation of `range` feet, so not behind Total Cover (ours). */
+  emanates: z.boolean().optional(),
   /** With `many`: at most this ability's modifier of them, and at least one (Abjure Foes; P22). */
   most: z.enum(ABILITIES).optional(),
   /** With `many`: its user must see them (Abjure Foes; P22). */
@@ -1914,6 +1916,8 @@ export const SpellMechanicsSchema = z
       .strictObject({ condition: z.string(), ends_on_acting: z.boolean().optional() })
       .optional(),
     /** Its caster appears in a free space it can see, up to this many feet away (Misty Step). */
+    /** Only on its caster and allies: "a willing creature" (Haste; our addition). */
+    willing: z.boolean().optional(),
     teleports: z.int().min(5).optional(),
     /** Ends the ongoing spells on a creature, or an area or wall that lasts (Dispel Magic). */
     dispels: z.boolean().optional(),

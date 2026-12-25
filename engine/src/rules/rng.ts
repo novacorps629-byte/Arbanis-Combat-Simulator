@@ -63,6 +63,8 @@ export type RollNote =
       readonly why: string;
       /** What Exhaustion takes off a Death Saving Throw, when it does; `total` is without it. */
       readonly exhaustion?: number;
+      /** What Disciplined Survivor adds to it, likewise. */
+      readonly trained?: number;
     }
   /** Not a roll: `by` swapped places with `with`, with the feature `why` (Redirect Attack). */
   | {

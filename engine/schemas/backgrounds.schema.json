@@ -1825,6 +1825,9 @@
                 "default": false,
                 "type": "boolean"
               },
+              "emanates": {
+                "type": "boolean"
+              },
               "most": {
                 "type": "string",
                 "enum": [

@@ -5,6 +5,7 @@
     "path": "mechanics",
     "value": {
       "targets": 1,
+      "willing": true,
       "damage_types": [
         "acid",
         "bludgeoning",
@@ -66,6 +67,7 @@
     "path": "mechanics",
     "value": {
       "targets": 1,
+      "willing": true,
       "upcast": {
         "targets": 1
       },
@@ -282,6 +284,7 @@
     "path": "mechanics",
     "value": {
       "targets": 1,
+      "willing": true,
       "modifiers": [
         {
           "ac": 1,
@@ -505,6 +508,7 @@
     "path": "mechanics",
     "value": {
       "targets": 1,
+      "willing": true,
       "damage_types": [
         "acid",
         "cold",
@@ -621,6 +625,7 @@
     "path": "mechanics",
     "value": {
       "targets": 1,
+      "willing": true,
       "upcast": {
         "targets": 1
       },
@@ -1213,6 +1218,7 @@
     "op": "set",
     "path": "mechanics",
     "value": {
+      "willing": true,
       "no_combat_effect": true
     }
   },
@@ -1474,6 +1480,7 @@
     "op": "set",
     "path": "mechanics",
     "value": {
+      "willing": true,
       "targets": 1,
       "modifiers": [
         {
@@ -1622,6 +1629,7 @@
     "op": "set",
     "path": "mechanics",
     "value": {
+      "willing": true,
       "targets": 1,
       "lasts": {
         "unarmored_ac": 13
@@ -2774,6 +2782,7 @@
     "op": "set",
     "path": "mechanics",
     "value": {
+      "willing": true,
       "targets": 1,
       "modifiers": [
         {
@@ -3000,6 +3009,7 @@
     "op": "set",
     "path": "mechanics",
     "value": {
+      "willing": true,
       "targets": 1,
       "modifiers": [
         {
@@ -3193,17 +3203,17 @@
   {"target": "spells/expeditious-retreat", "op": "set", "path": "mechanics", "value": {"targets": 1, "dashes": true, "modifiers": [{"dashes": true}]}},
   {"target": "spells/false-life", "op": "set", "path": "mechanics", "value": {"targets": 1, "temp_hp": {"dice": "2d4", "bonus": 4, "upcast": 5}}},
   {"target": "spells/feather-fall", "op": "set", "path": "mechanics", "value": {"catches": 5}},
-  {"target": "spells/jump", "op": "set", "path": "mechanics", "value": {"targets": 1, "upcast": {"targets": 1}, "modifiers": [{"bounds": 30}]}},
+  {"target": "spells/jump", "op": "set", "path": "mechanics", "value": {"willing": true, "targets": 1, "upcast": {"targets": 1}, "modifiers": [{"bounds": 30}]}},
   {"target": "spells/minor-illusion", "op": "set", "path": "mechanics", "value": {"area": {"shape": "cube", "size": 5}, "zone": {"triggers": [], "on_cast": false, "image": true}}},
   {"target": "spells/silent-image", "op": "set", "path": "mechanics", "value": {"area": {"shape": "cube", "size": 15}, "zone": {"triggers": [], "on_cast": false, "image": true, "anywhere": true}}},
   {"target": "spells/acid-arrow", "op": "set", "path": "mechanics", "value": {"attack": "ranged", "targets": 1, "damage": [{"dice": "4d4", "type": "acid"}], "upcast": {"damage": [{"dice": "1d4", "type": "acid"}]}, "half_on_miss": true, "later_damage": {"dice": "2d4", "type": "acid", "upcast": "1d4"}}},
   {"target": "spells/alter-self", "op": "set", "path": "mechanics", "value": {"targets": 1, "reforms": true, "forms": {"claws": [{"unarmed": {"dice": "1d6", "type": "slashing"}}], "swimming": [{"speeds": {"swim": "speed"}}]}}},
   {"target": "spells/blur", "op": "set", "path": "mechanics", "value": {"targets": 1, "modifiers": [{"mode": "disadvantage", "against": true, "rolls": ["attack"], "unless_senses": ["blindsight", "truesight"]}]}},
   {"target": "spells/darkness", "op": "set", "path": "mechanics", "value": {"area": {"shape": "sphere", "size": 15}, "zone": {"triggers": [], "on_cast": false, "obscures": "darkness"}}},
-  {"target": "spells/darkvision", "op": "set", "path": "mechanics", "value": {"targets": 1, "modifiers": [{"darkvision": 150}]}},
+  {"target": "spells/darkvision", "op": "set", "path": "mechanics", "value": {"willing": true, "targets": 1, "modifiers": [{"darkvision": 150}]}},
   {"target": "spells/see-invisibility", "op": "set", "path": "mechanics", "value": {"targets": 1, "modifiers": [{"sees_invisible": true}]}},
-  {"target": "spells/spider-climb", "op": "set", "path": "mechanics", "value": {"targets": 1, "upcast": {"targets": 1}, "modifiers": [{"speeds": {"climb": "speed"}}]}},
-  {"target": "spells/dragons-breath", "op": "set", "path": "mechanics", "value": {"targets": 1, "wielded": true, "save": {"ability": "dex", "on_success": "half"}, "damage": [{"dice": "3d6", "type": "fire"}], "damage_types": ["acid", "cold", "fire", "lightning", "poison"], "upcast": {"damage": [{"dice": "1d6", "type": "fire"}]}, "area": {"shape": "cone", "size": 15}}},
+  {"target": "spells/spider-climb", "op": "set", "path": "mechanics", "value": {"willing": true, "targets": 1, "upcast": {"targets": 1}, "modifiers": [{"speeds": {"climb": "speed"}}]}},
+  {"target": "spells/dragons-breath", "op": "set", "path": "mechanics", "value": {"willing": true, "targets": 1, "wielded": true, "save": {"ability": "dex", "on_success": "half"}, "damage": [{"dice": "3d6", "type": "fire"}], "damage_types": ["acid", "cold", "fire", "lightning", "poison"], "upcast": {"damage": [{"dice": "1d6", "type": "fire"}]}, "area": {"shape": "cone", "size": 15}}},
   {"target": "spells/flame-blade", "op": "set", "path": "mechanics", "value": {"targets": 1, "wielded": true, "attack": "melee", "damage": [{"dice": "3d6", "type": "fire", "add_modifier": true}], "upcast": {"damage": [{"dice": "1d6", "type": "fire"}]}, "sheds": 20}},
   {"target": "spells/enlarge-reduce", "op": "set", "path": "mechanics", "value": {"targets": 1, "save": {"ability": "con", "unwilling_only": true}, "forms": {"enlarge": [{"on": "failed_save", "size": 1, "weapon_dice": {"dice": "1d4", "sign": "add"}, "mode": "advantage", "rolls": ["check", "save"], "abilities": ["str"]}], "reduce": [{"on": "failed_save", "size": -1, "weapon_dice": {"dice": "1d4", "sign": "subtract"}, "mode": "disadvantage", "rolls": ["check", "save"], "abilities": ["str"]}]}}},
   {"target": "spells/flaming-sphere", "op": "set", "path": "mechanics.zone.moves", "value": 30},

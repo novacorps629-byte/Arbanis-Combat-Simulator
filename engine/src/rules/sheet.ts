@@ -850,8 +850,7 @@ export function computeSheet(
     featIds: new Set(res.featSources().map((s) => s.feat.id)),
     // Martial Arts works only "while you are unarmed or wielding only Monk weapons and you aren't
     // wearing armor or wielding a Shield" (p. 50).
-    martialArtsDie:
-      armor === null && shield === null && !play?.other_weapon ? martialArtsDie : 0,
+    martialArtsDie: armor === null && shield === null && !play?.other_weapon ? martialArtsDie : 0,
   };
   if (martialArtsDie && attackContext.martialArtsDie === 0) {
     warnings.push("Martial Arts doesn't work while you wear armor or wield a Shield.");

@@ -6,6 +6,7 @@
 
 import { parseDice } from '../core/dice.js';
 import { readMultiattack } from './multiattack.js';
+import { HALF_ON_SUCCESS, newWording, plainWords, readArea, readEffects, readTargets } from './stat-block-effects.js';
 
 const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const ABILITY_MAP = {
@@ -35,12 +36,19 @@ const SAVE_CONDITIONS = new Set([...CONDITIONS, 'cursed']);
 const SKILLS = (
   'acrobatics animal-handling arcana athletics deception history '
   + 'insight intimidation investigation medicine nature perception '
+  // In two parts: the engine rules' own test takes the whole word for the clock.
   + 'perfor' + 'mance persuasion religion sleight-of-hand stealth survival'
 ).split(' ');
 const SKILL_SET = new Set(SKILLS);
 
 const SIZES = ['Medium or Small', 'Small or Medium', 'Gargantuan', 'Medium', 'Large', 'Small', 'Huge', 'Tiny'];
 const SIZE_RE = new RegExp(`^(${SIZES.join('|')})\\s+(.+?)(?:,\\s*(.+))?$`, 'i');
+
+const CREATURE_TYPES = [
+  'Aberration', 'Beast', 'Celestial', 'Construct', 'Dragon', 'Elemental', 'Fey', 'Fiend',
+  'Giant', 'Humanoid', 'Monstrosity', 'Ooze', 'Plant', 'Undead',
+];
+const TYPE_RE = new RegExp(`\\b(${CREATURE_TYPES.join('|')})s?\\b`, 'i');
 
 // SRD 5.2.1 p. 256: Challenge Rating -> XP and Proficiency Bonus.
 const CR_XP = {
@@ -61,6 +69,7 @@ const SECTION_HEADINGS = new Map([
   ['lair actions', 'lair_actions'],
   ['mythic actions', 'mythic_actions'],
   ['villain actions', 'villain_actions'],
+  ['regional effects', 'regional_effects'],
 ]);
 
 // Traits with no combat effect on a battle map, or handled via another field (mirrors unfinished.js).
@@ -121,7 +130,13 @@ function normalizeText(raw) {
     .replace(/[\u200B\u200C\u200D\u00AD]/g, '')
     .replace(/[\u2018\u2019]/g, "'")
     .replace(/[\u201C\u201D]/g, '"')
-    .replace(/\u2212/g, '-');
+    .replace(/\u2212/g, '-')
+    .replace(/\u00BC/g, '1/4')
+    .replace(/\u00BD/g, '1/2')
+    .replace(/\u215B/g, '1/8')
+    .replace(/\t/g, ' ')
+    // Rows of a table: "| 16 (+3) | 11 (+0) |". The row of dashes under its heading says nothing.
+    .replace(/^[ >]*\|.*$/gm, (row) => (/^[\s>|:-]+$/.test(row) ? '' : row.replace(/\|/g, ' ')));
 
   // Rejoin PDF hyphenated line breaks like "suc-\nceed" or "abo-\nleth", keeping numeric hyphens ("5-\nfoot").
   text = text.replace(/([a-zA-Z]{2,})-\n([a-z]+)/g, (_, left, right) => {
@@ -149,6 +164,12 @@ function stripMd(line) {
     .replace(/^\*{1,3}(.+?)\*{1,3}$/, '$1')
     .replace(/^_(.+?)_$/, '$1')
     .trim();
+}
+
+/** A header line without bullets and marks, and without a colon after its label: "- **Armor Class:** 14". */
+function headerText(line) {
+  const clean = stripMd(line.replace(/^[-\u2022*]\s+/, '')).replace(/[_*]/g, '').trim();
+  return HEADER_START_RE.test(clean) ? clean.replace(HEADER_LABEL_RE, '$1 ') : clean;
 }
 
 /** Strips all inline emphasis markers (`*` and `_`) for matching labels and numbers. */
@@ -231,6 +252,8 @@ function lookupSpell(name, spellMap) {
 
 const HEADER_START_RE = /^(?:Armor Class|AC|Initiative|Hit Points|HP|Speed|MOD\s+SAVE|STR\b|DEX\b|CON\b|INT\b|WIS\b|CHA\b|Saving Throws?|Skills?|Damage Vulnerabilities|Vulnerabilities|Damage Resistances|Resistances|Damage Immunities|Immunities|Condition Immunities|Gear|Senses|Languages|Challenge|CR|Proficiency Bonus)\b/i;
 
+const HEADER_LABEL_RE = /^(Armor Class|AC|Initiative|Hit Points|HP|Speed|Saving Throws?|Skills?|(?:Damage )?(?:Vulnerabilities|Resistances|Immunities)|Condition Immunities|Gear|Senses|Languages|Challenge Rating|Challenge|CR|Proficiency Bonus)\s*:{1,2}\s*/i;
+
 function isSectionHeading(line) {
   const clean = stripMd(line).replace(/:$/, '').trim().toLowerCase();
   return SECTION_HEADINGS.get(clean) ?? null;
@@ -242,7 +265,7 @@ function isSectionHeading(line) {
  * `legendary_actions`, plus any unsupported sections like `lair_actions`).
  */
 function splitDocument(text) {
-  const rawLines = text.split('\n').map((l) => l.replace(/^>\s*/, '').trim());
+  const rawLines = text.split('\n').map((l) => l.replace(/^(?:>\s*)+/, '').trim());
   const nonEmpty = rawLines.filter((l) => l !== '' && !/^[-=_*]{3,}$/.test(l));
 
   // Find size/type line (usually line 1, right after the creature name).
@@ -285,7 +308,7 @@ function splitDocument(text) {
 
   for (let i = bodyStart; i < nonEmpty.length; i++) {
     const line = nonEmpty[i];
-    const clean = stripMd(line);
+    const clean = headerText(line);
 
     const heading = isSectionHeading(line);
     if (heading) {
@@ -361,6 +384,11 @@ function splitDocument(text) {
 
 // --- Header field parsers --------------------------------------------------------------------
 
+function checkModifier(ab, score, mod, doubtful) {
+  if (mod === modifier(score)) return;
+  doubtful.push(`${ab.toUpperCase()} modifier was listed as ${signed(mod)}, but a score of ${score} gives ${signed(modifier(score))}.`);
+}
+
 function parseAbilitiesAndSaves(headerLines, doubtful) {
   const joined = headerLines.map(asciiDash).join('\n');
   const abilities = {};
@@ -378,10 +406,7 @@ function parseAbilitiesAndSaves(headerLines, doubtful) {
     abilities[ab] = score;
     saves[ab] = save;
     detected2024Table = true;
-    const expectedMod = modifier(score);
-    if (mod !== expectedMod) {
-      doubtful.push(`${ab.toUpperCase()} modifier was listed as ${signed(mod)}, but a score of ${score} gives ${signed(expectedMod)}.`);
-    }
+    checkModifier(ab, score, mod, doubtful);
   }
 
   // Pattern B: 2024 vertical paste: "Str\n21\n+5\n+5"
@@ -406,7 +431,9 @@ function parseAbilitiesAndSaves(headerLines, doubtful) {
       const pairs = [...after.matchAll(/(\d{1,2})\s*\(\s*([+-]?\d{1,2})\s*\)/g)];
       if (pairs.length >= 6) {
         ABILITIES.forEach((ab, i) => {
-          if (!(ab in abilities)) abilities[ab] = Number(pairs[i][1]);
+          if (ab in abilities) return;
+          abilities[ab] = Number(pairs[i][1]);
+          checkModifier(ab, abilities[ab], Number(pairs[i][2]), doubtful);
         });
         detected2014Table = true;
       } else {
@@ -429,6 +456,7 @@ function parseAbilitiesAndSaves(headerLines, doubtful) {
       const ab = m[1].toLowerCase();
       if (!(ab in abilities)) {
         abilities[ab] = Number(m[2]);
+        checkModifier(ab, abilities[ab], Number(m[3]), doubtful);
         detected2014Table = true;
       }
     }
@@ -476,7 +504,12 @@ function parseSpeed(text, doubtful) {
     const hasConditionParen = /\((?!hover\b)[^)]+\)/i.test(part);
     const hasOrMode = /\b(?:walk|burrow|climb|fly|swim)\s+or\s+(?:walk|burrow|climb|fly|swim)\b/i.test(part);
     if (hasConditionParen || hasOrMode) {
-      notes.push(part);
+      // "30 ft. (40 ft. in water)": its own Speed, and then what changes it.
+      const [, usual, changed] = /^(?:Walk\s+)?(\d+)\s*(?:ft\.?|feet)\s*\((.+)\)$/i.exec(part) ?? [];
+      const isUsual = usual && !('walk' in speed) && parts.length > 0 && raw === parts[0];
+      if (isUsual) speed.walk = Number(usual);
+      notes.push(isUsual ? changed : part);
+      doubtful.push(`Speed "${isUsual ? changed : part}" only counts in a certain case, so it isn't used; kept it as a note.`);
       continue;
     }
 
@@ -572,7 +605,7 @@ function parseSkills(rawValue, doubtful) {
 function parseCrLine(rawLine, doubtful) {
   const line = asciiDash(rawLine);
   // Matches: "CR 10 (XP 5,900, or 7,200 in lair; PB +4)", "CR 2 (450 XP; PB +2)", "Challenge 10 (5,900 XP)"
-  const m = /^(?:CR|Challenge)\s+(0|1\/8|1\/4|1\/2|\d+)(?:\s*\(([^)]*)\))?/i.exec(line);
+  const m = /^(?:CR|Challenge(?:\s+Rating)?)\s+(0|1\/8|1\/4|1\/2|\d+)(?:\s*\(([^)]*)\))?/i.exec(line);
   if (!m) return null;
   const cr = m[1];
   if (!(cr in CR_XP)) {
@@ -602,12 +635,15 @@ function parseCrLine(rawLine, doubtful) {
 
 // --- Entry splitting inside sections ---------------------------------------------------------
 
+/** The start of a line of a spell list: "At Will:", "1/Day Each:", "3rd level (2 slots):", "1st\u20135th level (2 5th-level slots):". */
+const SPELL_LINE_RE = /^(?:At\s+Will|Cantrips|\d+\/\w+(?:\s+Each)?|\d+(?:st|nd|rd|th)(?:\s*[\u2013-]\s*\d+(?:st|nd|rd|th))?[- ]level)\s*(?:\([^)]*\)\s*)?:/i;
+
 const SUB_LABEL_RE = /^(?:Melee\b|Ranged\b|Hit\b|Miss\b|Failure\b|Success\b|Failure or Success\b|Trigger\b|Response\b|At Will\b|Cantrips\b|\d+\/Day\b|\d+(?:st|nd|rd|th)[- ]level\b|First-Level|Second-Level|Third-Level|Fourth-Level|Fifth-Level)/i;
 
 /**
  * Splits a section's raw lines into `[{ name, text }]` entries (plus `intro` for Legendary Actions).
  */
-function splitEntries(lines, isLegendary = false) {
+function splitEntries(lines, isLegendary = false, doubtful = []) {
   let start = 0;
   let intro = '';
   if (isLegendary && lines.length > 0) {
@@ -638,7 +674,8 @@ function splitEntries(lines, isLegendary = false) {
     const line = lines[i];
     const prevLine = current ? current.lines.at(-1) : null;
     const starter = parseEntryStart(line, prevLine);
-    if (starter) {
+    if (current && starter?.unsure) doubtful.push(`"${starter.name}." may be the start of another ability. It was read as part of ${current.name}.`);
+    if (starter && !starter.unsure) {
       if (current) entries.push(finalizeEntry(current));
       current = { name: starter.name, lines: [starter.body] };
     } else if (current) {
@@ -654,8 +691,11 @@ function splitEntries(lines, isLegendary = false) {
 }
 
 function looksLikeEntryStart(line, prevLine) {
-  return parseEntryStart(line, prevLine) !== null;
+  const start = parseEntryStart(line, prevLine);
+  return start !== null && !start.unsure;
 }
+
+const ABILITY_CUE = /\bAttack(?: Roll)?:|\bSaving Throw: DC|\bmust (?:make|succeed on) a DC/i;
 
 /**
  * Detects whether `line` starts a new ability entry such as:
@@ -678,12 +718,12 @@ function parseEntryStart(line, prevLine) {
   const prevClean = prevLine ? stripInlineMd(prevLine).trim() : '';
   const prevEnded = !prevLine
     || /[.!?):"]$/.test(prevClean)
-    || /^(?:At Will|Cantrips|\d+\/Day(?:\s+Each)?|\d+(?:st|nd|rd|th)[- ]level)\s*[:(]/i.test(prevClean);
+    || SPELL_LINE_RE.test(prevClean);
   if (!prevEnded) return null;
 
   // Never split spell list frequency lines or numbered roll table rows ("1–4.", "5–6.") as separate entries.
   const stripped = stripInlineMd(line);
-  if (SUB_LABEL_RE.test(stripped) || /^\d/.test(stripped)) return null;
+  if (SUB_LABEL_RE.test(stripped) || SPELL_LINE_RE.test(stripped) || /^\d/.test(stripped)) return null;
 
   const plain = /^([A-Z][A-Za-z0-9'’/, -]{0,55}(?:\s*\([^)]{1,45}\))?)\.(?:\s+([\s\S]+))?$/.exec(line);
   if (!plain) return null;
@@ -695,11 +735,17 @@ function parseEntryStart(line, prevLine) {
   const withoutParen = candidate.replace(/\s*\([^)]*\)$/, '').trim();
   const words = withoutParen.split(/\s+/);
   if (words.length > 7) return null;
+  // The end of an attack's line: "Hit: 7 (2d4 + 2)" and then "Piercing damage. If the target ...".
+  if (/^(?:\w+|Half) damage(?: only)?$/i.test(withoutParen)) return null;
   const connectors = new Set('a an and at by for from in of on or the to with'.split(' '));
   const badWord = words.some((w, idx) => idx > 0 && !connectors.has(w.toLowerCase()) && !/^[A-Z0-9]/.test(w));
-  if (badWord) return null;
   // Reject "The monster..." sentences accidentally matched as a short sentence.
   if (/^(?:The|It|If|When|While|Each|A|An|On|In|At|This|That|Any|No|One|Two|Three|Four)\s+[a-z]/.test(withoutParen)) return null;
+  if (badWord) {
+    // "Eye rays. The target must make a DC 14 ...": a name in small letters, when an ability follows it.
+    if (words.length > 4 || !body) return null;
+    return ABILITY_CUE.test(body) ? { name: candidate, body } : { name: candidate, body, unsure: true };
+  }
 
   return { name: candidate, body };
 }
@@ -710,7 +756,7 @@ function finalizeEntry({ name, lines }) {
   for (const line of lines) {
     if (!line) continue;
     const clean = stripInlineMd(line);
-    if (parts.length > 0 && /^(?:At Will|Cantrips|\d+\/Day(?:\s+Each)?|\d+(?:st|nd|rd|th)[- ]level)\s*[:(]/i.test(clean)) {
+    if (parts.length > 0 && SPELL_LINE_RE.test(clean)) {
       parts.push(`\n${line}`);
     } else if (parts.length > 0) {
       parts.push(` ${line}`);
@@ -748,7 +794,7 @@ function parseDamageList(text, origin = null) {
   }
 
   for (;;) {
-    const m = /^[\s,—-]*(?:plus\s+|and\s+)?(\d+)(?:\s*\((\d+d\d+)(?:\s*([+-])\s*(\d+))?\))?\s+(?:(\w+)\s+damage|damage\s+of\s+the\s+type\s+chosen\b)/i.exec(rest);
+    const m = /^[\s,—-]*(?:plus\s+|and\s+)?(\d+)(?:\s*\((\d+d\d+)(?:\s*([+-])\s*(\d+))?\))?\s+(?:(?:magical\s+)?(\w+)\s+damage|damage\s+of\s+the\s+type\s+chosen\b)/i.exec(rest);
     if (!m) break;
     const rawType = m[5] ? m[5].toLowerCase() : (origin ?? null);
     const part = rawType ? makeDamagePart(m[1], m[2], m[3], m[4], rawType) : null;
@@ -822,7 +868,7 @@ function parseAttack(text, origin, doubtful) {
 
   // 2024: "Melee Attack Roll: +9, reach 15 ft." / "+5 (with Advantage if ...), reach 5 ft."
   // 2014: "Melee Weapon Attack: +6 to hit, reach 5 ft., one target." / "Ranged Spell Attack: +5 to hit, range 120 ft."
-  const header = /\b(Melee\s+or\s+Ranged|Melee|Ranged)\s+(?:(Weapon|Spell)\s+)?Attack(?:\s+Roll)?:\s*([+-]?\d+)(?:\s*to\s+hit)?(?:\s*\([^)]+\))?,\s*([^.\n]+(?:\.[^.\n]*)?)/i.exec(clean);
+  const header = /\b(Melee\s+or\s+Ranged|Melee|Ranged)\s+(?:(Weapon|Spell)\s+)?Attack(?:\s+Roll)?:\s*([+-]?\d+)(?:\s*to\s+hit)?(?:\s*\(([^)]+)\))?,\s*([^.\n]+(?:\.[^.\n]*)?)/i.exec(clean);
   if (!header) return null;
 
   const rawKind = header[1].toLowerCase().replace(/\s+/g, '_');
@@ -856,148 +902,177 @@ function parseAttack(text, origin, doubtful) {
 
   // Detect charge distance if extra charge damage is present.
   const chargeM = /\bmoved\s+(?:at\s+least\s+)?(\d+)\+?\s+feet\s+straight\s+toward\b/i.exec(clean);
+  // "+5 (with Advantage if the target is Grappled by the mimic)"
+  const advantage = Object.entries(ADVANTAGE_WHEN).find(([, when]) => when.test(header[4] ?? ''))?.[0];
+  const { effects, left } = readEffects(withoutCases(extraTail, damage), { onHit: true });
   const attack = {
     kind,
     bonus,
     reach,
     range,
     damage,
-    ...(chargeM && damage.some((d) => d.when === 'charge') ? { charge: Number(chargeM[1]) } : {}),
+    ...(chargeM && (damage.some((d) => d.when === 'charge') || effects.some((x) => x.charge)) ? { charge: Number(chargeM[1]) } : {}),
     ...(isSpellAttack ? { spell_attack: true } : {}),
+    ...(advantage ? { advantage } : {}),
+    ...(effects.length ? { on_hit: effects } : {}),
   };
 
-  // Detect if there is meaningful non-damage rider text (for unfinished reporting).
-  // Versatile two-handed wording ("or 10 (1d10 + 4) slashing damage if used with two hands") isn't modeled as a rider.
-  const hasUnmodeledRider = Boolean(
-    extraTail
-    && !/^if\s+the\s+attack\s+roll\s+had\s+Advantage\.?$/i.test(extraTail)
-    && !/^or\s+\d+\s*\([^)]+\)\s+\w+\s+damage\s+if\s+used\s+with\s+two\s+hands/i.test(extraTail),
-  );
-  if (/^or\s+\d+\s*\([^)]+\)\s+\w+\s+damage\s+if\s+used\s+with\s+two\s+hands/i.test(extraTail)) {
+  // "or 10 (1d10 + 4) slashing damage if used with two hands"
+  const twoHands = /^,?\s*or\s+\d+\s*\([^)]+\)\s+\w+\s+damage\s+if\s+used\s+with\s+two\s+hands[^.]*\.?/i;
+  if (twoHands.test(extraTail)) {
     doubtful.push('Two-handed versatile attack damage was noted; the simulator uses the one-handed damage.');
   }
+  const unread = [
+    header[4] && !advantage ? `(${header[4]})` : '',
+    !hitMatch || (!damage.length && /\d/.test(extraTail)) ? 'its damage couldn\'t be read.' : '',
+    twoHands.test(extraTail) ? readEffects(extraTail.replace(twoHands, ''), { onHit: true }).left : left,
+  ].filter(Boolean).join(' ');
 
-  return { attack, hasUnmodeledRider, extraTail };
+  return { attack, left: unread };
 }
 
-/** Parses a 2024 or 2014 saving throw action (breath weapon, gaze, aura save, etc.) into `MonsterAction.save`. */
+/** What gives an attack Advantage, by its own words. */
+const ADVANTAGE_WHEN = {
+  grappled: /^with Advantage if the target is Grappled by the /i,
+  damaged: /^with Advantage if the target doesn't have all its Hit Points$/i,
+  first_round: /^with Advantage during the first round of each combat$/i,
+};
+
+/** What a text says after its damage, without damage that `when` already covers. */
+function withoutCases(tail, damage) {
+  if (!damage.some(({ when }) => when)) return tail;
+  return tail
+    .replace(/^[\s,-]*or\s+\d+\s*(?:\([^)]*\))?\s+\w+\s+damage\s+if\s+[^.,;]+/i, '')
+    .replace(/, the target takes an extra \d+ \([^)]*\) \w+ damage and has /i, ', the target has ')
+    .replace(/^If the target[^.]*?, the target takes an extra \d+ \([^)]*\) \w+ damage\./i, '');
+}
+
+/**
+ * Parses a 2024 or 2014 saving throw action (breath weapon, gaze, aura save, etc.).
+ * @returns {{ save: object, left: string } | null} `left`: what its text says that `save` doesn't do
+ */
 function parseSave(text, origin, { isTrait = false } = {}) {
-  const clean = asciiDash(stripInlineMd(text));
+  const clean = plainWords(text);
+  const left = [];
+  let ability;
+  let dc;
+  let who = '';
+  let body = '';
+  let before = '';
 
-  // 2024: "Dexterity Saving Throw: DC 15, each creature in a 30-foot Cone."
-  let ability = null;
-  let dc = null;
-  const m2024 = /\b(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)\s+Saving\s+Throw:\s*DC\s*(\d+)/i.exec(clean);
-  if (m2024) {
-    ability = ABILITY_MAP[m2024[1].toLowerCase()];
-    dc = Number(m2024[2]);
-  } else {
-    // 2014: "must make a DC 15 Dexterity saving throw" / "must succeed on a DC 14 Constitution saving throw"
-    const m2014 = /\bDC\s*(\d+)\s+(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)\s+saving\s+throw\b/i.exec(clean);
-    if (!m2014) return null;
-    dc = Number(m2014[1]);
-    ability = ABILITY_MAP[m2014[2].toLowerCase()];
-  }
+  // 2024: "Dexterity Saving Throw: DC 15, each creature in a 30-foot Cone. Failure: ..."
+  const now = /\b(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)\s+Saving\s+Throw:\s*DC\s*(\d+)\b,?/i.exec(clean);
+  // 2014: "Each creature in that area must make a DC 15 Dexterity saving throw, taking ..."
+  const old = now ? null : /(?:^|[.:]\s+|,\s+)([^.:]*?)\s*\bmust\s+(?:make|succeed\s+on)\s+a\s+DC\s*(\d+)\s+(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)\s+saving\s+throw\b/i.exec(clean);
+  if (now) {
+    ability = ABILITY_MAP[now[1].toLowerCase()];
+    dc = Number(now[2]);
+    before = clean.slice(0, now.index).replace(/Trigger:.*?Response\W*$/i, '');
+    const after = clean.slice(now.index + now[0].length);
+    const fail = /\b(?:First\s+)?Fail(?:ure|ed Save):\s*/i.exec(after);
+    who = fail ? after.slice(0, fail.index) : after;
+    body = fail ? after.slice(fail.index + fail[0].length) : '';
+  } else if (old) {
+    ability = ABILITY_MAP[old[3].toLowerCase()];
+    dc = Number(old[2]);
+    before = clean.slice(0, old.index + old[0].indexOf(old[1]));
+    who = old[1];
+    body = newWording(clean.slice(old.index + old[0].length))
+      .replace(/\bOn a (?:failed (?:save|saving throw)|failure), /gi, '')
+      .replace(/^[\s.,]*(?:or\b|and\b)?\s*/i, '');
+  } else return null;
 
-  // Area of effect (2024 and 2014 phrasings).
-  let area = null;
-  const area2024 = /(\d+)-foot(?:-radius|-long)?(?:,\s*(\d+)-foot-(wide|high))?\s+(Cone|Cube|Cylinder|Emanation|Line|Sphere)\b/i.exec(clean);
-  if (area2024) {
-    const shape = area2024[4].toLowerCase();
-    area = {
-      shape,
-      size: Number(area2024[1]),
-      width: area2024[3]?.toLowerCase() === 'wide' ? Number(area2024[2]) : 5,
-      ...(area2024[3]?.toLowerCase() === 'high' ? { height: Number(area2024[2]) } : {}),
-    };
-  } else {
-    // 2014 line width phrasing: "60-foot line that is 5 feet wide" or "line that is 60 feet long and 5 feet wide"
-    const line2014 = /\bline\s+that\s+is\s+(\d+)\s+feet\s+long\s+and\s+(\d+)\s+feet\s+wide\b/i.exec(clean);
-    if (line2014) {
-      area = { shape: 'line', size: Number(line2014[1]), width: Number(line2014[2]) };
-    }
+  let area = readArea(before + who);
+  // The 2014 rules describe the area first, and may name the target there too.
+  if (old) {
+    before = before
+      .replace(/(?:^|(?<=[.] ))(?=[^.]*\d+[- ]f(?:oo|ee)t\b)[^.]*\b(?:cone|cube|cylinder|line|sphere|radius)\b[^.]*\.?/gi, '')
+      .replace(/(?:^|(?<=[.] ))The [\w' -]+? targets (one (?:[\w ]+)?creature[^.]*)\.?/i, (_, target) => {
+        who = `${target} ${who.replace(/\b(?:the|that) (?:target|creature)\b/i, '')}`;
+        return '';
+      });
   }
-  // Check 2014 trailing line width: "60-foot line that is 10 feet wide"
-  if (area?.shape === 'line') {
-    const extraW = /\bline\s+that\s+is\s+(\d+)\s+feet\s+wide\b/i.exec(clean);
-    if (extraW) area.width = Number(extraW[1]);
+  if (isTrait) {
+    who = who.replace(/^When (?:it|the [\w' -]+?) (?:dies|is reduced to 0 hit points),?(?: it explodes,?)?(?: and)?/i, '').replace(/\bthat starts its turn\b|\bat the (?:start|end) of (?:the [\w' -]+?|its) turns?\b/i, '');
+    before = before.replace(/^[^.]*\b(?:explodes?|bursts?)\b[^.]*\bdies\b[^.]*\.?|^When [^.,]*\bdies,?[^.]*[.,]?/i, '').replace(/^While underwater,[^.]*\./i, '');
   }
-  // Check trait turn_start aura phrasing: "any creature that starts its turn within 20 feet"
-  if (!area && isTrait) {
-    const auraWithin = /\bstarts?\s+its\s+turn\s+within\s+(\d+)\s+feet\b/i.exec(clean);
-    if (auraWithin) area = { shape: 'emanation', size: Number(auraWithin[1]), width: 5 };
-  }
+  const asked = readTargets(who);
+  if (!area && asked.within !== null && asked.each) area = { shape: 'emanation', size: asked.within, width: 5 };
+  if (before.replace(/[\s.,:-]/g, '')) left.push(before.trim());
+  if (asked.left) left.push(`Whom it targets: "${who.trim()}".`);
+  const isFar = area && ['sphere', 'cube', 'cylinder'].includes(area.shape);
+  if (!area && asked.within === null && !asked.targets?.mine && !/'s\s+space\b/i.test(who)) left.push('Its range or area couldn\'t be read, so it only reaches 5 feet.');
 
-  // Range: "within 90 feet" / "range 120 feet" (but not a Cone/Line from self without a target point).
+  // Range: how far its target, or its area's point, can be.
   let range = null;
-  const preFailure = clean.split(/\bFailure:|\bFirst Failed Save:/i)[0];
-  const pointWithin = /\b(?:centered\s+on\s+a\s+point|point)[^.]{0,50}?\bwithin\s+(\d+)\s+feet\b/i.exec(preFailure);
-  const creatureWithin = /\bwithin\s+(\d+)\s+feet\b/i.exec(preFailure);
-  if (pointWithin) {
-    range = Number(pointWithin[1]);
-  } else if (creatureWithin && !(area?.shape === 'emanation' && area.size === Number(creatureWithin[1]))) {
-    if (!area || area.shape === 'sphere' || area.shape === 'cube' || area.shape === 'cylinder') {
-      range = Number(creatureWithin[1]);
-    }
-  } else if (!area && /\bin\s+the\s+[\w\s'-]+'s\s+space\b/i.test(preFailure)) {
-    range = 0;
-  }
+  const point = /\bpoint\b[^.]{0,50}?\bwithin\s+(\d+)\s+feet\b/i.exec(before + who) ?? /\bpoint\b[^.]{0,50}?\bwithin\s+(\d+)\s+feet\b/i.exec(clean.slice(0, now?.index ?? old.index + old[0].length));
+  if (point) range = Number(point[1]);
+  else if (asked.within !== null && area?.shape !== 'emanation') range = asked.within;
+  else if (!area && /\bin\s+the\s+[\w\s'-]+'s\s+space\b/i.test(who)) range = 0;
+  if (isFar && range === null) left.push('How far away its area can be couldn\'t be read.');
 
-  // Damage on failure.
+  // Damage on a failure, and then whatever else a failure brings.
   let damage = [];
-  const failM = /\b(?:First Failed Save|First Failure|Failure):\s*/i.exec(clean);
-  if (failM) {
-    const failBody = clean.slice(failM.index + failM[0].length);
-    damage = parseDamageList(failBody, origin).damage;
+  let rest = body;
+  if (now) {
+    ({ damage, tail: rest } = parseDamageList(body, origin));
     if (!damage.length) {
-      // Fallback: "Otherwise, the target takes 18 (4d8) Psychic damage."
-      const otherwise = /\b(?:Otherwise,\s+the\s+target\s+takes|It\s+otherwise\s+takes)\s+/i.exec(failBody);
-      if (otherwise) damage = parseDamageList(failBody.slice(otherwise.index + otherwise[0].length), origin).damage;
+      // "Otherwise, the target takes 18 (4d8) Psychic damage."
+      const [, otherwise] = /\b(?:Otherwise,\s+the\s+target\s+takes|It\s+otherwise\s+takes)\s+(.*)$/i.exec(body) ?? [];
+      if (otherwise) ({ damage } = parseDamageList(otherwise, origin));
     }
+    rest = withoutCases(rest, damage);
   } else {
-    // 2014: "taking 28 (8d6) fire damage on a failed save" / "takes 14 (4d6) poison damage"
-    const take2014 = /\b(?:taking|takes)\s+(\d+(?:\s*\(\d+d\d+(?:\s*[+-]\s*\d+)?\))?\s+\w+\s+damage(?:\s+(?:plus|and)\s+\d+(?:\s*\(\d+d\d+(?:\s*[+-]\s*\d+)?\))?\s+\w+\s+damage)*)/i.exec(clean);
-    if (take2014) {
-      damage = parseDamageList(take2014[1], origin).damage;
+    const [said] = /^(?:(?:the|a|that|each) (?:target|creature) |it )?tak(?:e|es|ing) (?=\d)/i.exec(body) ?? [];
+    if (said) {
+      ({ damage, tail: rest } = parseDamageList(body.slice(said.length), origin));
+      if (!damage.length) rest = body;
     }
+    rest = rest
+      .replace(/^[\s,]*on a failed (?:save|saving throw)\b/i, '')
+      .replace(/^[\s,]*(?:or|and) half as much(?: damage)? (?:on|with) a success(?:ful (?:one|save|saving throw))?\b(?:,? and (?:isn't|is not|doesn't)[^.]*)?/i, '')
+      .replace(/(?:^|(?<=[.] ))\s*On a success(?:ful (?:save|saving throw))?, (?:the target|the creature|a creature|it) takes half (?:as much damage|the damage|damage)(?: only)?(?: and (?:isn't|is not|doesn't)[^.]*)?(?=\.|$)/i, '');
   }
-
-  // Half damage on success?
-  const on_success = /\bSuccess:\s*Half\s+damage\b|\bhalf\s+as\s+much\s+damage\s+on\s+a\s+successful\b/i.test(clean)
-    ? 'half'
-    : 'none';
-
-  // Conditions inflicted on initial failure (stop before secondary-save escalations or Success).
-  const conditions = [];
-  const failSection = (failM ? clean.slice(failM.index + failM[0].length) : clean)
-    .split(/\bSecond Failed Save:|\bSecond Failure:|\bFailure by \d+ or More:|\bSuccess:|\bFailure or Success:|\bOn a second failed save\b|\bIf the target fails\b|\bIf the save fails by\b|\bWhile (?:Restrained|Incapacitated|Poisoned) in this way, the target repeats\b/i)[0];
-  // 2024: "has the Frightened condition", "has the Prone and Grappled conditions", "target is cursed"
-  for (const m of failSection.matchAll(/\bhas\s+the\s+([A-Za-z]+)(?:\s+and\s+([A-Za-z]+))?\s+conditions?\b/gi)) {
-    for (const raw of [m[1], m[2]]) {
-      const c = raw?.toLowerCase();
-      if (c && SAVE_CONDITIONS.has(c) && !conditions.includes(c)) conditions.push(c);
-    }
-  }
-  if (/\b(?:target|creature)\s+is\s+cursed\b/i.test(failSection) && !conditions.includes('cursed')) {
-    conditions.push('cursed');
-  }
-  // 2014: "is frightened", "is paralyzed", "becomes poisoned", "knocked prone", "falls prone"
-  if (!conditions.length) {
-    for (const cond of CONDITIONS) {
-      const re = new RegExp(`\\b(?:is|becomes?|falls?|knocked|pushed\\s+\\d+\\s+feet\\s+and\\s+knocked)\\s+${cond}\\b`, 'i');
-      if (re.test(failSection) && !conditions.includes(cond)) conditions.push(cond);
-    }
-  }
+  const on_success = HALF_ON_SUCCESS.test(clean) ? 'half' : 'none';
+  const read = readEffects(rest);
+  if (read.left) left.push(read.left);
 
   return {
-    ability,
-    dc,
-    damage,
-    on_success,
-    conditions,
-    area,
-    range,
+    save: {
+      ability,
+      dc,
+      damage,
+      on_success,
+      conditions: [...new Set(read.effects.flatMap(({ conditions = [] }) => conditions))],
+      area,
+      range,
+      ...(asked.targets ? { targets: asked.targets } : {}),
+      ...(read.effects.length ? { effects: read.effects } : {}),
+    },
+    left: left.join(' '),
   };
+}
+
+/**
+ * What the text of an attack or a saving throw effect says that its data doesn't do, or ''. Only for
+ * data that this reader made: whoever wrote more by hand knows better.
+ */
+export function unreadPart(entry, origin = null) {
+  const isTrait = Boolean(entry.trigger);
+  const again = entry.attack ? parseAttack(entry.text, origin, []) : entry.save ? parseSave(entry.text, origin, { isTrait }) : null;
+  if (!again) return traitLeft(entry);
+  const here = entry.attack ? entry.attack.on_hit : entry.save.effects;
+  const read = entry.attack ? again.attack.on_hit : again.save.effects;
+  return (here?.length ?? 0) > (read?.length ?? 0) ? '' : again.left;
+}
+
+/** The damage in a trait's text that its data leaves out, and whatever else an aura does. */
+function traitLeft({ text, ...entry }) {
+  const said = asciiDash(stripInlineMd(text)).split(/(?<=[.!?]) +/);
+  if (entry.aura) return said.slice(said.findIndex((x) => /\bdamage\b/i.test(x)) + 1).join(' ');
+  const isRead = ['entering', 'incorporeal', 'harmed_by_water', 'corrodes', 'barbed', 'light_weakness', 'berserk'].some((key) => entry[key]);
+  if (isRead || !isWorkingAction(entry)) return '';
+  return said.filter((x) => /\btakes?\b[^.]*\d+d\d+[^.]*\bdamage\b/i.test(x)).join(' ');
 }
 
 /**
@@ -1005,7 +1080,9 @@ function parseSave(text, origin, { isTrait = false } = {}) {
  * `baseCast` is the monster's primary Spellcasting block (for "using the same spellcasting ability as Spellcasting").
  */
 function parseCasts(entryName, text, spellMap, baseCast, doubtful, unfinished, section) {
-  const clean = asciiDash(stripInlineMd(text));
+  // A Multiattack that "uses Spellcasting to cast ..." makes no spell of its own, and "can't cast" is no cast.
+  if (/^Multiattack\b/i.test(entryName)) return null;
+  const clean = asciiDash(stripInlineMd(text)).replace(/\b(?:can't|cannot|can not) cast\b/gi, 'is kept from casting');
 
   // Determine whether this entry casts spells at all.
   const isCast = /\bcasts?\s+(?:one\s+of\s+the\s+following\s+spells|the\s+.+?\s+spell|[A-Z])/i.test(clean)
@@ -1028,7 +1105,7 @@ function parseCasts(entryName, text, spellMap, baseCast, doubtful, unfinished, s
   const unknownSpells = [];
 
   // Mode 1: Multi-line / grouped list ("At Will: ...", "1/Day Each: ...", 2014 "Cantrips (at will): ...", "1st level (4 slots): ...")
-  const groupRe = /(?:^|\n)\s*(At\s+Will|Cantrips\s*\(at\s+will\)|(\d+)\/Day(?:\s+Each)?|(\d+)(?:st|nd|rd|th)[- ]level\s*\((\d+)\s+slots?\))\s*:\s*([^\n]+)/gi;
+  const groupRe = /(?:^|\n)\s*(At\s+Will|Cantrips\s*\(at\s+will\)|(\d+)\/Day(?:\s+Each)?|(\d+)(?:st|nd|rd|th)[- ]level\s*\((\d+)\s+slots?\)|\d+(?:st|nd|rd|th)\s*-\s*\d+(?:st|nd|rd|th)[- ]level\s*\((\d+)\s+(\d+)(?:st|nd|rd|th)[- ]level\s+slots?\))\s*:\s*([^\n]+)/gi;
   const groups = [...clean.matchAll(groupRe)];
   if (groups.length > 0) {
     let converted2014Slots = false;
@@ -1036,29 +1113,41 @@ function parseCasts(entryName, text, spellMap, baseCast, doubtful, unfinished, s
       const label = g[1];
       let per_day = null;
       let level = null;
+      let upcast = null;
       if (g[2]) per_day = Number(g[2]);
       else if (g[3] && g[4]) {
         per_day = Number(g[4]);
         level = Number(g[3]);
         converted2014Slots = true;
+      } else if (g[5]) {
+        // "1st-5th level (2 5th-level slots)": every one of them is cast at that level.
+        per_day = Number(g[5]);
+        level = Number(g[6]);
+        upcast = level;
+        converted2014Slots = true;
       }
-      const rawItems = splitTopLevel(g[5], /,/);
+      const rawItems = splitTopLevel(g[7], /,/);
       for (const rawItem of rawItems) {
         const parsed = parseOneSpellItem(rawItem, spellMap, per_day, level);
         if (!parsed) continue;
         if (parsed.unknown) {
           unknownSpells.push(parsed.unknown);
         } else {
-          spells.push(parsed.entry);
+          spells.push(upcast ? { ...parsed.entry, level: upcast } : parsed.entry);
         }
       }
     }
+    // A line of the list that fits none of these would lose its spells.
+    for (const line of clean.split('\n').slice(1).filter((x) => SPELL_LINE_RE.test(x) && !groups.some(([said]) => said.includes(x.trim())))) {
+      doubtful.push(`${entryName}: these spells couldn't be read: "${line.trim()}".`);
+      unfinished.push({ name: `${entryName}: ${line.trim()}`, section, reason: 'This line of the spell list couldn\'t be read.' });
+    }
     if (converted2014Slots) {
-      doubtful.push(`${entryName}: converted 2014 spell slots into per-day casts because the 2024 simulator tracks monster spells per day.`);
+      doubtful.push(`${entryName}: each spell can be cast as often a day as its level has slots. In the 2014 rules the spells of a level share those slots, so this creature may cast more than it should.`);
     }
   } else {
     // Mode 2: Inline cast ("casts _Counterspell_ or _Shield_", "uses Spellcasting to cast _Guiding Bolt_ (level 2 version)", "casts _Invisibility_ on itself")
-    const castClause = /\bcasts?\s+(?:the\s+)?(.+?)(?:\s+in\s+response\b|\s+spell\b|,\s*(?:requiring|using|and\s+it\s+can)\b|\.|$)/i.exec(clean);
+    const castClause = /\bcasts?\s+(?:the\s+)?(.+?)(?:\s+in\s+response\b|\s+on\s+(?:that|the|a)\s+(?:creature|target)\b|\s+spell\b|,\s*(?:requiring|using|and\s+it\s+can)\b|\.|$)/i.exec(clean);
     if (castClause) {
       let body = castClause[1].trim();
       let selfOnly = false;
@@ -1195,6 +1284,8 @@ function parseTraitMechanics(entry, origin) {
   if (/^(?:Air|Water|Fire) Form$/i.test(cleanName)) {
     out.shares_space = /\bhostile|enemy|enemies\b/i.test(cleanText) ? 'enemies' : 'all';
     if (/\b1 inch\b/.test(cleanText)) out.flows = true;
+    const enters = /\bfirst time it enters a creature's space on a turn, that creature takes \d+ \((\d+d\d+)\) (\w+) damage\b/i.exec(cleanText);
+    if (enters && DAMAGE_SET.has(enters[2].toLowerCase())) out.entering = { dice: enters[1].toLowerCase(), type: enters[2].toLowerCase() };
   }
   if (/^Incorporeal Movement$/i.test(cleanName)) {
     const dm = /(\d+d\d+)\s+Force\s+damage/i.exec(cleanText);
@@ -1261,10 +1352,21 @@ function parseTraitMechanics(entry, origin) {
   // Death Burst / Stench / Mucus Cloud trait saves.
   const traitSave = parseSave(entry.text, origin, { isTrait: true });
   if (traitSave) {
-    out.save = traitSave;
-    if (/\bdies\b|\breduced\s+to\s+0\s+Hit\s+Points\b/i.test(cleanText)) out.trigger = 'death';
+    const { save, left } = traitSave;
+    if (/\bwhen\s+(?:it|the\s+[\w' -]+?)\s+(?:dies|is\s+reduced\s+to\s+0\s+hit\s+points)\b/i.test(cleanText)) out.trigger = 'death';
     else if (/\bstarts?\s+its\s+turn\b/i.test(cleanText)) out.trigger = 'turn_start';
     else if (/\bat\s+the\s+end\s+of\s+the\s+[\w\s'-]+'s\s+turn\b/i.test(cleanText)) out.trigger = 'own_turn_end';
+    // Without one of these moments nothing would ever ask for the save: it stays text.
+    if (out.trigger && save.area) {
+      out.save = save;
+      out.left = left;
+      // A burst's conditions have no end in the engine, so only Prone can stay.
+      if (out.trigger === 'death' && save.effects?.some(({ conditions = [] }) => conditions.some((x) => x !== 'prone'))) {
+        out.left = `${left} The conditions it gives don't work.`.trim();
+        out.save = { ...save, conditions: save.conditions.filter((x) => x === 'prone') };
+        delete out.save.effects;
+      }
+    } else delete out.trigger;
     if (/\bWhile\s+underwater\b/i.test(cleanText)) out.underwater = true;
   }
   // Passive damage aura at end of monster's turn (Fire Aura, etc.).
@@ -1291,9 +1393,10 @@ function parseTraitMechanics(entry, origin) {
 function parseReactionMechanics(entry) {
   const clean = asciiDash(stripInlineMd(entry.text));
   const out = {};
-  const parryM = /\badds?\s+(\d+)\s+to\s+its\s+AC\s+against\s+that\s+attack\b/i.exec(clean);
+  const parryM = /\badds?\s+(\d+)\s+to\s+its\s+AC\s+against\s+(?:that\s+attack|one\s+melee\s+attack\s+that\s+would\s+hit\s+it)\b(?:,\s+possibly\s+causing\s+it\s+to\s+miss)?\.?(.*)$/i.exec(clean);
   if (parryM && /\bmelee\s+attack\b/i.test(clean)) {
     out.parry = Number(parryM[1]);
+    out.left = parryM[2].replace(/^\s*To do so, [^.]*\bwielding a (?:melee )?weapon\./i, '').trim();
   }
   const redirectM = /\bswaps?\s+places\s+with\b.*?\bwithin\s+(\d+)\s+feet\b/i.exec(clean);
   if (redirectM) {
@@ -1323,6 +1426,17 @@ function isWorkingAction(entry) {
   return WORKING_KEYS.some((key) => {
     const val = entry[key];
     return Array.isArray(val) ? val.length > 0 : Boolean(val);
+  });
+}
+
+/**
+ * "The knight makes two melee attacks." says nothing about which, so their names are added: "two melee
+ * attacks, using Greatsword or Dagger in any combination".
+ */
+function nameAttacks(text, actions) {
+  return text.replace(/\b(one|two|three|four|five|six) (melee|ranged) (?:weapon )?attacks?(?=\.|,? or\b|$)/gi, (said, count, kind) => {
+    const names = actions.filter(({ attack }) => attack && (attack.kind === kind.toLowerCase() || attack.kind === 'melee_or_ranged')).map(({ name }) => name.replace(/\s*\([^)]*\)$/, ''));
+    return names.length ? `${count.toLowerCase()} ${kind.toLowerCase()} attacks, using ${names.join(' or ')} in any combination` : said;
   });
 }
 
@@ -1373,6 +1487,8 @@ export function readStatBlock(rawText, catalog = {}) {
   const read = [];
   const doubtful = [];
   const unfinished = [];
+  /** An ability that works, but for part of what its text says. */
+  const partly = (name, section, left) => unfinished.push({ name: `${name} (in part)`, section, reason: `This part doesn't work: ${left}` });
 
   if (typeof rawText !== 'string' || !rawText.trim()) {
     return {
@@ -1401,8 +1517,18 @@ export function readStatBlock(rawText, catalog = {}) {
       size = normalizeSize(sm[1]);
       creature_type = sm[2].trim();
       alignment = sm[3]?.trim() || null;
+      if (!TYPE_RE.test(creature_type)) doubtful.push(`"${creature_type}" isn't one of the creature types, so spells that ask for one don't work on it.`);
+      else if (/^[a-z]/.test(creature_type)) creature_type = capital(creature_type);
     }
   }
+  if (creatureName.length > 3 && creatureName === creatureName.toUpperCase()) {
+    creatureName = creatureName.toLowerCase().replace(/(^|[\s-])([a-z])/g, (_, gap, letter) => gap + letter.toUpperCase()).replace(/ (Of|The|And) /g, (word) => word.toLowerCase());
+  }
+  const others = Object.values(sections).flatMap((lines) => (Array.isArray(lines) ? lines : Object.values(lines).flat())).map(stripMd).filter((line) => {
+    const [, , kind, side] = SIZE_RE.exec(line) ?? [];
+    return side && TYPE_RE.test(kind) && line.length < 80 && !/\.$/.test(line);
+  });
+  if (others.length) doubtful.push(`There seems to be a second creature in the text ("${others[0]}"). Paste one at a time.`);
   if (!creatureName) doubtful.push('Could not find the creature name.');
   if (!size || !creature_type) doubtful.push('Could not find the size and creature type line (for example, "Large Dragon, Chaotic Evil").');
   if (!alignment) {
@@ -1436,6 +1562,8 @@ export function readStatBlock(rawText, catalog = {}) {
     const acM = /\b(?:Armor Class|AC)\s+(\d+)/i.exec(line);
     if (acM && armor_class === null) {
       armor_class = Number(acM[1]);
+      const [, more] = /\(([^)]*\d[^)]*)\)/.exec(line.slice(acM.index).split(/\bInitiative\b|\bHP\b|\bHit Points\b/i)[0]) ?? [];
+      if (more) doubtful.push(`Armor Class is ${armor_class} here. The text also says "${more}".`);
       if (/^Armor Class\b/i.test(line)) saw2014Cues = true;
     }
 
@@ -1593,11 +1721,11 @@ export function readStatBlock(rawText, catalog = {}) {
   }
 
   // 4. Parse sections into entries.
-  const rawTraits = splitEntries(sections.traits).entries;
-  const rawActions = splitEntries(sections.actions).entries;
-  const rawBonus = splitEntries(sections.bonus_actions).entries;
-  const rawReactions = splitEntries(sections.reactions).entries;
-  const rawLegendary = splitEntries(sections.legendary_actions, true);
+  const rawTraits = splitEntries(sections.traits, false, doubtful).entries;
+  const rawActions = splitEntries(sections.actions, false, doubtful).entries;
+  const rawBonus = splitEntries(sections.bonus_actions, false, doubtful).entries;
+  const rawReactions = splitEntries(sections.reactions, false, doubtful).entries;
+  const rawLegendary = splitEntries(sections.legendary_actions, true, doubtful);
 
   // If no Actions heading existed, rescue obvious Multiattack / Attack Roll entries that fell into Traits.
   if (rawActions.length === 0 && rawTraits.length > 0) {
@@ -1625,6 +1753,8 @@ export function readStatBlock(rawText, catalog = {}) {
     if (/^Draconic Origin$/i.test(t.name)) {
       const found = DAMAGE_TYPES.find((d) => new RegExp(`\\b${d}\\b`, 'i').test(t.text));
       if (found) origin = found;
+      const all = DAMAGE_TYPES.filter((d) => new RegExp(`\\b${d}\\b`, 'i').test(t.text));
+      if (all.length > 1) doubtful.push(`${t.name} offers ${all.join(', ')}. ${capital(origin)} is used.`);
     }
   }
 
@@ -1633,7 +1763,9 @@ export function readStatBlock(rawText, catalog = {}) {
   const traits = rawTraits.map((raw) => {
     const { name: entryName, recharge, per_day, legRes } = parseEntryModifiers(raw.name, 'traits');
     if (legRes) legendary_resistance = legRes;
-    const mech = parseTraitMechanics({ name: entryName, text: raw.text }, origin);
+    const { left, ...mech } = parseTraitMechanics({ name: entryName, text: raw.text }, origin);
+    const missed = left || traitLeft({ text: raw.text, ...mech });
+    if (missed) partly(entryName, 'traits', missed);
     if (/^Draconic Origin$/i.test(entryName) && origin) mech.origin = origin;
     const entry = {
       name: entryName,
@@ -1642,7 +1774,7 @@ export function readStatBlock(rawText, catalog = {}) {
       ...(per_day ? { per_day } : {}),
       ...mech,
     };
-    if (!isWorkingAction(entry) && !NON_COMBAT_TRAIT.test(entry.name)) {
+    if (!isWorkingAction(entry) && !NON_COMBAT_TRAIT.test(entry.name.replace(/ \(.*\)$/, ''))) {
       unfinished.push({ name: entry.name, section: 'traits', reason: 'Trait is kept as text only.' });
     }
     return entry;
@@ -1688,13 +1820,7 @@ export function readStatBlock(rawText, catalog = {}) {
     const parsedAttack = parseAttack(raw.text, origin, doubtful);
     if (parsedAttack) {
       entry.attack = parsedAttack.attack;
-      if (parsedAttack.hasUnmodeledRider) {
-        unfinished.push({
-          name: `${entryName} (extra hit effect)`,
-          section: 'actions',
-          reason: `Attack deals damage, but extra text wasn't modeled: ${parsedAttack.extraTail}`,
-        });
-      }
+      if (parsedAttack.left) partly(entryName, 'actions', parsedAttack.left);
       return entry;
     }
 
@@ -1707,7 +1833,8 @@ export function readStatBlock(rawText, catalog = {}) {
 
     const parsedSave = parseSave(raw.text, origin);
     if (parsedSave) {
-      entry.save = parsedSave;
+      entry.save = parsedSave.save;
+      if (parsedSave.left) partly(entryName, 'actions', parsedSave.left);
       return entry;
     }
 
@@ -1716,6 +1843,29 @@ export function readStatBlock(rawText, catalog = {}) {
     }
     return entry;
   });
+
+  // 2014: "Breath Weapons (Recharge 5-6). The dragon uses one of the following breath weapons." The
+  // recharge belongs to the ones that come after it, or they would be ready on every turn.
+  actions.forEach((entry, i) => {
+    if (!entry.recharge || entry.save || entry.attack || !/\bone of the following\b/i.test(entry.text)) return;
+    const after = actions.slice(i + 1);
+    const end = after.findIndex(({ save, recharge }) => !save || recharge);
+    const ways = after.slice(0, end < 0 ? undefined : end).filter(({ name }) => !/breath/i.test(entry.name) || /breath/i.test(name));
+    for (const way of ways) way.recharge = entry.recharge;
+    if (ways.length) doubtful.push(`${entry.name}: ${ways.map(({ name }) => name).join(' and ')} share one recharge in the text, but here each recharges by itself.`);
+  });
+  // "Roar (3/Day). ... the sequence resets when it takes a Long Rest: First Roar. ... Second Roar. ..."
+  actions.forEach((entry, i) => {
+    if (!/\bsequence\b/i.test(entry.text)) return;
+    for (const [n, word] of ['First', 'Second', 'Third', 'Fourth'].entries()) {
+      const step = actions[i + 1 + n];
+      if (!step?.name.startsWith(`${word} `)) break;
+      step.sequence = { of: entry.name, n: n + 1 };
+    }
+  });
+  for (const { name: entryName } of [...traits, ...actions]) {
+    if (/\(Recharges?\s+after\b/i.test(entryName)) doubtful.push(`${entryName}: it can be used once a day here.`);
+  }
 
   // Parse Bonus Actions.
   const bonus_actions = rawBonus.map((raw) => {
@@ -1729,6 +1879,7 @@ export function readStatBlock(rawText, catalog = {}) {
     const parsedAttack = parseAttack(raw.text, origin, doubtful);
     if (parsedAttack) {
       entry.attack = parsedAttack.attack;
+      if (parsedAttack.left) partly(entryName, 'bonus_actions', parsedAttack.left);
       return entry;
     }
     const parsedCasts = parseCasts(entryName, raw.text, spellMap, baseCast, doubtful, unfinished, 'bonus_actions');
@@ -1738,7 +1889,8 @@ export function readStatBlock(rawText, catalog = {}) {
     }
     const parsedSave = parseSave(raw.text, origin);
     if (parsedSave) {
-      entry.save = parsedSave;
+      entry.save = parsedSave.save;
+      if (parsedSave.left) partly(entryName, 'bonus_actions', parsedSave.left);
       return entry;
     }
     if (!QUICK_ACTION.test(raw.text)) {
@@ -1750,7 +1902,8 @@ export function readStatBlock(rawText, catalog = {}) {
   // Parse Reactions.
   const reactions = rawReactions.map((raw) => {
     const { name: entryName, recharge, per_day } = parseEntryModifiers(raw.name, 'reactions');
-    const mech = parseReactionMechanics({ name: entryName, text: raw.text });
+    const { left, ...mech } = parseReactionMechanics({ name: entryName, text: raw.text });
+    if (left) partly(entryName, 'reactions', left);
     const entry = {
       name: entryName,
       text: raw.text,
@@ -1759,11 +1912,13 @@ export function readStatBlock(rawText, catalog = {}) {
       ...mech,
     };
     if (!entry.parry && !entry.redirect) {
+      // Counterspell is the one spell that a creature casts as a Reaction. A Reaction's saving throw
+      // isn't kept: without its trigger the engine would offer it as an action on every turn.
       const parsedCasts = parseCasts(entryName, raw.text, spellMap, baseCast, doubtful, unfinished, 'reactions');
-      if (parsedCasts) entry.casts = parsedCasts;
-      else {
-        const parsedSave = parseSave(raw.text, origin);
-        if (parsedSave) entry.save = parsedSave;
+      if (parsedCasts?.spells.some(({ spell }) => spell === 'counterspell')) {
+        entry.casts = parsedCasts;
+        const others = parsedCasts.spells.filter(({ spell }) => spell !== 'counterspell').map(({ spell }) => catalog.spells?.[spell]?.name ?? spell);
+        if (others.length) partly(entryName, 'reactions', `${others.join(' and ')} as a Reaction.`);
       }
     }
     if (!isWorkingAction(entry)) {
@@ -1814,7 +1969,7 @@ export function readStatBlock(rawText, catalog = {}) {
       if (parsedCasts) entry.casts = parsedCasts;
       else {
         const parsedSave = parseSave(raw.text, origin);
-        if (parsedSave) entry.save = parsedSave;
+        if (parsedSave) entry.save = parsedSave.save;
       }
     }
     unfinished.push({ name: entryName, section: 'legendary_actions', reason: 'Legendary Actions are kept as text and reported as unfinished in quick fights.' });
@@ -1840,12 +1995,15 @@ export function readStatBlock(rawText, catalog = {}) {
     const HEAD_WORDS = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
     const headsHint = headsTrait ? HEAD_WORDS[/\bhas\s+(two|three|four|five|six|seven|eight|nine|ten)\s+heads\b/i.exec(headsTrait.text)[1].toLowerCase()] : null;
 
+    const said = multiEntry.text;
+    multiEntry.text = nameAttacks(said, actions);
+    if (multiEntry.text !== said) read.push(`Multiattack: read as "${multiEntry.text}"`);
     const ways = readMultiattack(multiEntry.text, attackNames, 'same', headsHint);
     if (ways && ways.length > 0) {
       multiattack = ways[0].length;
     } else {
-      doubtful.push(`Multiattack text couldn't be read cleanly: "${multiEntry.text}"`);
-      unfinished.push({ name: 'Multiattack', section: 'actions', reason: 'Multiattack phrasing could not be parsed automatically.' });
+      doubtful.push(`Multiattack couldn't be read, so this creature makes one attack a turn: "${multiEntry.text}" Write it like "The bear makes one Bite attack and two Claw attacks."`);
+      unfinished.push({ name: 'Multiattack', section: 'actions', reason: 'Its words couldn\'t be read, so it makes one attack.' });
     }
   }
 
@@ -1963,6 +2121,9 @@ function parseEntryModifiers(rawName, section) {
     recharge = rechM[1].replace(/\s*[-–—]\s*/, '\u2013');
     name = name.slice(0, rechM.index).trim();
   }
+
+  // "(Recharges after a Short or Long Rest)": once, and not again in the same fight.
+  if (/\(Recharges?\s+after\s+a\b[^)]*\bRest\)/i.test(name)) per_day = 1;
 
   // Legendary Resistance (3/Day, or 4/Day in Lair)
   if (section === 'traits' && /^Legendary Resistance\b/i.test(name)) {

@@ -3,6 +3,7 @@
 
 import { parseDice } from '../core/dice.js';
 import { readMultiattack } from '../rules/multiattack.js';
+import { HALF_ON_SUCCESS, readArea } from '../rules/stat-block-effects.js';
 
 const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const LISTS = ['traits', 'actions', 'bonus_actions', 'reactions', 'legendary_actions'];
@@ -12,7 +13,7 @@ const CR = /^(0|1\/8|1\/4|1\/2|[1-9]|[12]\d|30)$/;
 const modifier = (score) => Math.floor((score - 10) / 2);
 const signed = (n) => (n < 0 ? `-${-n}` : `+${n}`);
 /** A text with plain minus signs, without its marks for italics, and with "ft." for "feet" where three attacks have that. */
-const plainText = (text) => text.replace(/[\u2212\u2013]/g, '-').replace(/[_*]/g, '').replace(/(reach|range) ([\d/]+) feet/, '$1 $2 ft.');
+const plainText = (text) => text.replace(/[\u2212\u2013]/g, '-').replace(/[_*]/g, '').replace(/\bmagical (?=\w+ damage)/g, '').replace(/(reach|range) ([\d/]+) feet/, '$1 $2 ft.');
 const SAVES = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
 const AREA = /(\d+)-foot(?:-radius|-long)?(?:, \d+-foot-(?:high|wide))? (Sphere|Cylinder|Cone|Cube|Line|Emanation)/i;
 
@@ -94,9 +95,11 @@ export function checkCreature(creature, hasSpell) {
 }
 
 /** "multiattack" counts the attacks of the Multiattack action, so both have to be there and agree. */
-function wrongMultiattack({ actions, multiattack }) {
+function wrongMultiattack({ actions, multiattack, source }) {
   const text = actions.find(({ name }) => name.startsWith('Multiattack'))?.text;
   if (!text) return multiattack === null ? [] : [`"multiattack" is ${multiattack}, but there is no action called Multiattack.`];
+  // A pasted creature's Multiattack that can't be read: its results say that it doesn't work.
+  if (multiattack === null && source === 'pasted' && !readMultiattack(text, actions.filter(({ attack }) => attack).map(({ name }) => name.replace(/ \(.*\)$/, '')))) return [];
   if (multiattack === null) return ['It has a Multiattack, but "multiattack" doesn\'t say how many attacks that is, so it would make one.'];
   const attacks = actions.filter(({ attack }) => attack).map(({ name }) => name.replace(/ \(.*\)$/, ''));
   const ways = readMultiattack(text, attacks, 'same', multiattack);
@@ -139,7 +142,7 @@ function checkAction(action, averageOf, hasSpell, problems, origin) {
     }
     // What it deals in its place, or on top of it, in a certain case: "or 6 (1d8 + 2) Piercing damage if
     // the target is Bloodied", "the target takes an extra 3 (1d6) Slashing damage".
-    for (const [, average, dice, sign, added, type] of text.matchAll(/(?:, |\u2014)or (\d+)(?: \((\d+d\d+)(?: ([+-]) (\d+))?\))? (\w+) damage if /g)) {
+    for (const [, average, dice, sign, added, type] of text.matchAll(/(?:, |\u2014)or (\d+)(?: \((\d+d\d+)(?: ([+-]) (\d+))?\))? (\w+) damage if (?!used with two hands)/g)) {
       const part = key({ average, dice, bonus: Number(`${sign ?? ''}${added ?? 0}`), type: type.toLowerCase() });
       if (!damage.some((one) => one.when && key(one) === part)) problems.push(`${action.name}: its text deals ${part} damage in a certain case, which is missing here.`);
     }
@@ -171,13 +174,15 @@ function checkAction(action, averageOf, hasSpell, problems, origin) {
     mustDeal(save.damage, /Failure:\s*/);
     // "If the target has 20 Hit Points or fewer, ... Otherwise, the target takes 18 (4d8) Psychic damage."
     mustDeal(save.damage, /Otherwise, the target takes |It otherwise takes /);
-    const half = /Success: Half damage|half as much damage on a successful/i.test(text);
+    const half = HALF_ON_SUCCESS.test(text);
     if (half !== (save.on_success === 'half')) {
       problems.push(`${action.name}: a successful save ${half ? 'halves the damage in its text, but not here' : 'halves the damage here, but not in its text'}.`);
     }
-    const [, feet, shape] = AREA.exec(text) ?? [];
+    const written = readArea(text);
+    const [, feet, shape] = AREA.exec(text) ?? [null, written?.size, written?.shape];
     // "any creature that starts its turn within 20 feet of the mouther": an aura all the same.
-    const within = action.trigger === 'turn_start' && save.area?.shape === 'emanation' && new RegExp(`turn within ${save.area.size} feet`).test(text);
+    // The 2014 rules write "each creature within 10 feet of the oracle".
+    const within = save.area?.shape === 'emanation' && !shape && new RegExp(`\\bwithin ${save.area.size} feet`).test(text);
     if (save.area && !within && (save.area.shape !== shape?.toLowerCase() || save.area.size !== Number(feet))) {
       problems.push(`${action.name}: the area is a ${save.area.size}-foot ${save.area.shape}, but its text ${shape ? `says ${feet}-foot ${shape}` : 'has no area'}.`);
     }

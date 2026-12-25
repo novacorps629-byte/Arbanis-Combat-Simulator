@@ -68,131 +68,121 @@ function rebuildStatBlock(m) {
   return lines.join('\n');
 }
 
-/** Compares all stat-block numbers, defenses, attacks, saves, spells, reactions and legendary actions. */
-function compareMonsters(got, want) {
-  const diffs = [];
-  const checkEq = (label, a, b) => {
-    if (JSON.stringify(a) !== JSON.stringify(b)) {
-      diffs.push(`${label}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`);
-    }
-  };
-  const coreFields = [
-    'id', 'name', 'size', 'creature_type', 'alignment', 'armor_class', 'initiative',
-    'hit_points', 'hit_dice', 'speed', 'hover', 'speed_note', 'abilities', 'saving_throws',
-    'skills', 'resistances', 'vulnerabilities', 'immunities', 'condition_immunities',
-    'gear', 'senses', 'passive_perception', 'languages', 'cr', 'xp', 'proficiency_bonus',
-    'multiattack', 'legendary_uses', 'legendary_resistance',
-  ];
-  for (const key of coreFields) checkEq(key, got[key], want[key]);
+const NUMBERS = [
+  'id', 'name', 'size', 'creature_type', 'alignment', 'armor_class', 'initiative',
+  'hit_points', 'hit_dice', 'speed', 'hover', 'speed_note', 'abilities', 'saving_throws',
+  'skills', 'resistances', 'vulnerabilities', 'immunities', 'condition_immunities',
+  'gear', 'senses', 'passive_perception', 'languages', 'cr', 'xp', 'proficiency_bonus',
+  'multiattack', 'legendary_uses', 'legendary_resistance',
+];
+const SECTIONS = ['traits', 'actions', 'bonus_actions', 'reactions', 'legendary_actions'];
 
-  for (const sec of ['traits', 'actions', 'bonus_actions', 'reactions', 'legendary_actions']) {
-    if (got[sec].length !== want[sec].length) {
-      diffs.push(`${sec}.length: got ${got[sec].length}, want ${want[sec].length}`);
-      continue;
-    }
-    for (let i = 0; i < want[sec].length; i++) {
-      const g = got[sec][i];
-      const w = want[sec][i];
-      checkEq(`${sec}[${i}].name`, g.name, w.name);
-      checkEq(`${sec}[${i}].recharge`, g.recharge, w.recharge);
-      checkEq(`${sec}[${i}].per_day`, g.per_day, w.per_day);
-      checkEq(`${sec}[${i}].once_per_round`, g.once_per_round, w.once_per_round);
-      checkEq(`${sec}[${i}].attacks`, g.attacks, w.attacks);
-      checkEq(`${sec}[${i}].uses`, g.uses, w.uses);
-      checkEq(`${sec}[${i}].parry`, g.parry ?? null, w.parry ?? null);
+/** The numbers that aren't the same. */
+const numbersOff = (got, want) => NUMBERS.filter((key) => JSON.stringify(got[key]) !== JSON.stringify(want[key]))
+  .map((key) => `${key}: got ${JSON.stringify(got[key])}, want ${JSON.stringify(want[key])}`);
 
-      const atkCore = (a) => (a ? {
-        kind: a.kind,
-        bonus: a.bonus,
-        reach: a.reach,
-        range: a.range,
-        damage: a.damage.map(({ average, dice, bonus, type }) => ({ average, dice, bonus, type })),
-      } : null);
-      checkEq(`${sec}[${i}].attack`, atkCore(g.attack), atkCore(w.attack));
-
-      const saveCore = (s) => (s ? {
-        ability: s.ability,
-        dc: s.dc,
-        damage: s.damage.map(({ average, dice, bonus, type }) => ({ average, dice, bonus, type })),
-        on_success: s.on_success,
-        conditions: [...s.conditions].sort(),
-        area: s.area,
-        range: s.range,
-      } : null);
-      checkEq(`${sec}[${i}].save`, saveCore(g.save), saveCore(w.save));
-
-      const castsCore = (c) => (c ? {
-        ability: c.ability,
-        save_dc: c.save_dc,
-        attack_bonus: c.attack_bonus,
-        spells: c.spells.map(({ spell, level, per_day }) => ({ spell, level, per_day })),
-      } : null);
-      checkEq(`${sec}[${i}].casts`, castsCore(g.casts), castsCore(w.casts));
-    }
-  }
-  return diffs;
+/** An ability's data without its text, what is empty, and the order of its keys and conditions. */
+function plainData(x) {
+  if (Array.isArray(x)) return x.map(plainData);
+  if (!x || typeof x !== 'object') return x;
+  return Object.fromEntries(Object.entries(x)
+    .filter(([key, value]) => key !== 'text' && value !== null && value !== false && !(Array.isArray(value) && !value.length))
+    .map(([key, value]) => [key, key === 'conditions' ? [...value].sort() : plainData(value)])
+    .sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
-// Known differences between the pure text reader and the engine's P31-patched SRD data:
-// - Engine P31 moved `save.conditions` into custom `effects` (reader keeps standard `conditions`)
-// - Reader parses single-spell `casts` / `save` / `parry` where engine YAML had null or custom `reacts`
-// - Adult Bronze Dragon's Thunderclap deals 10 (3d6) Thunder in SRD text, which engine YAML missed
-// - Half-Dragon's Draconic Origin picks from 5 damage types (engine defaulted to fire, reader picks acid)
-const KNOWN_NON_FULL = new Set([
-  'Adult Bronze Dragon',
-  'Behir',
-  'Bulette',
-  'Chain Devil',
-  'Cloaker',
-  'Cloud Giant',
-  'Dust Mephit',
-  'Gelatinous Cube',
-  'Ghost',
-  'Giant Ape',
-  'Gladiator',
-  'Half-Dragon',
-  'Incubus',
-  'Kraken',
-  'Lamia',
-  'Pirate Captain',
-  'Pit Fiend',
-  'Purple Worm',
-  'Remorhaz',
-  'Sea Hag',
-  'Shambling Mound',
-  'Sphinx of Lore',
-  'Sphinx of Valor',
-  'Sprite',
-  'Stone Golem',
-  'Succubus',
-  'Tarrasque',
-  'Unicorn',
-  'Water Elemental',
+/** Every ability whose data isn't exactly the engine's, with whether the reader says so. */
+function abilitiesOff(got, want, unfinished) {
+  const off = [];
+  for (const section of SECTIONS) {
+    assert.deepEqual(got[section].map(({ name }) => name), want[section].map(({ name }) => name.replaceAll('\u2019', "'")), `${want.name}: ${section}`);
+    want[section].forEach((entry, i) => {
+      const mine = got[section][i];
+      if (JSON.stringify(plainData(mine)) === JSON.stringify(plainData(entry))) return;
+      off.push({ ability: `${want.name}: ${entry.name}`, isNamed: unfinished.some((u) => u.name.startsWith(mine.name)) });
+    });
+  }
+  return off;
+}
+
+// Abilities whose data differs from the engine's without being named as unfinished. In each the
+// reader has what the text says.
+const KNOWN = new Map([
+  // One spell. The SRD's data leaves these blank, because they're marked missing until P32.
+  ['Cloaker: Phantasms (Recharge after a Short or Long Rest)', 'casts Mirror Image, once a day'],
+  ['Cloud Giant: Misty Step', 'casts it'],
+  ['Dust Mephit: Sleep (1/Day)', 'casts it'],
+  ['Ghost: Etherealness', 'casts it'],
+  ['Pit Fiend: Hellfire Spellcasting', 'casts Fireball'],
+  ['Stone Golem: Slow', 'casts it'],
+  ['Succubus: Charm', 'casts Dominate Person'],
+  ["Unicorn: Unicorn's Blessing (3/Day)", 'casts Cure Wounds or Lesser Restoration'],
+  // The rest.
+  ['Half-Dragon: Draconic Origin', 'a choice of five damage types, which is said to be doubtful'],
+  ['Half-Dragon: Claw', 'the same choice'],
+  ["Half-Dragon: Dragon's Breath", 'the same choice'],
+  ['Kraken: Lightning Strike', 'only a creature it can see'],
+  ['Satyr: Mockery', 'only a creature it can see'],
+  ['Gray Ooze: Amorphous', 'a space as narrow as 1 inch'],
+  ['Shadow: Amorphous', 'a space as narrow as 1 inch'],
+  ['Octopus: Compression', 'a space as narrow as 1 inch'],
+  ['Rakshasa: Greater Magic Resistance', 'the engine adds the weakness that its Vulnerabilities line has'],
+  ['Swarm of Insects: Swarm', 'the engine adds the choice that its Speed line has, which is said to be doubtful'],
+  // The other half is in the Bite, whose "can't be targeted by the Tail" is named as unfinished.
+  ['Giant Crocodile: Tail', 'spares whom it holds'],
+  ['Tyrannosaurus Rex: Tail', 'spares whom it holds'],
+  // The other half is in Swallow, which is named as unfinished.
+  ['Giant Frog: Bite', 'not while it has swallowed someone'],
+  ['Giant Toad: Bite', 'not while it has swallowed someone'],
 ]);
 
-test('all 330 rebuilt SRD stat blocks pass schema and sim check, and at least 301 match fully', () => {
+test('every rebuilt SRD stat block has the engine\'s own numbers, and names each ability that it has less of', () => {
   assert.equal(srdMonsters.length, 330);
-  let fullMatches = 0;
-  const unexpectedDiffs = [];
-
+  const numbers = [];
+  const silent = [];
+  let same = 0;
+  let all = 0;
   for (const want of srdMonsters) {
     const res = readStatBlock(rebuildStatBlock(want), catalog);
     assert.equal(res.ok, true, `${want.name}: reader returned ok=false (${res.doubtful.join('; ')})`);
     const parsed = schema.safeParse(res.monster);
     assert.equal(parsed.success, true, `${want.name}: schema failed (${JSON.stringify(parsed.error?.issues)})`);
-    const checkProblems = checkCreature(parsed.data, (id) => id in catalog.spells);
-    assert.deepEqual(checkProblems, [], `${want.name}: checkCreature failed`);
+    assert.deepEqual(checkCreature(parsed.data, (id) => id in catalog.spells), [], `${want.name}: checkCreature failed`);
 
-    const diffs = compareMonsters(parsed.data, want);
-    if (diffs.length === 0) {
-      fullMatches++;
-    } else if (!KNOWN_NON_FULL.has(want.name)) {
-      unexpectedDiffs.push(`${want.name}: ${diffs.join(' | ')}`);
+    numbers.push(...numbersOff(parsed.data, want).map((said) => `${want.name}: ${said}`));
+    const off = abilitiesOff(parsed.data, want, res.unfinished);
+    silent.push(...off.filter(({ ability, isNamed }) => !isNamed && !KNOWN.has(ability)).map(({ ability }) => ability));
+    const count = SECTIONS.reduce((sum, section) => sum + want[section].length, 0);
+    all += count;
+    same += count - off.length;
+  }
+  assert.deepEqual(numbers, []);
+  assert.deepEqual(silent, []);
+  assert.ok(same >= 1120, `Expected at least 1,120 of ${all} abilities to be the engine's own, got ${same}`);
+});
+
+test('no effect is made up: each condition, push or pull that is kept is in the engine\'s data too', () => {
+  const extra = [];
+  const count = { kept: 0 };
+  for (const want of srdMonsters) {
+    const monster = schema.parse(readStatBlock(rebuildStatBlock(want), catalog).monster);
+    for (const section of ['traits', 'actions', 'bonus_actions']) {
+      monster[section].forEach((entry, i) => {
+        const theirs = want[section][i];
+        const known = [...(theirs.attack?.on_hit ?? []), ...(theirs.save?.effects ?? [])].map(plainData);
+        for (const effect of [...(entry.attack?.on_hit ?? []), ...(entry.save?.effects ?? [])]) {
+          count.kept += 1;
+          // Part of an effect may be left out (and named), but nothing may be in it that isn't theirs.
+          const isTheirs = known.some((x) => Object.entries(plainData(effect)).every(([key, value]) => (key === 'conditions'
+            ? value.every((condition) => x.conditions?.includes(condition))
+            : JSON.stringify(x[key]) === JSON.stringify(value))));
+          if (!isTheirs) extra.push(`${want.name}: ${entry.name}: ${JSON.stringify(effect)}`);
+        }
+      });
     }
   }
-
-  assert.deepEqual(unexpectedDiffs, []);
-  assert.ok(fullMatches >= 301, `Expected at least 301/330 full matches, got ${fullMatches}`);
+  assert.deepEqual(extra, []);
+  assert.ok(count.kept >= 146, `${count.kept} effects`);
 });
 
 test('all 330 raw PDF stat blocks in srd-monsters.txt parse cleanly (catching only the known PDF misprint)', () => {

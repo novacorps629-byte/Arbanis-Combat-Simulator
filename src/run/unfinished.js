@@ -7,6 +7,7 @@
 import * as engine from '../../engine/dist/index.js';
 import { namedAbilities } from '../rules/monster-options.js';
 import { readMultiattack } from '../rules/multiattack.js';
+import { unreadPart } from '../rules/stat-block.js';
 import { abilityId } from './coverage.js';
 import { listing } from './names.js';
 
@@ -133,7 +134,22 @@ function ofCreature(monster, { coverage, catalog }, found) {
           continue;
         }
       }
-      if (entry.attack) {
+      // What the data of a creature that isn't in the SRD leaves out, by its own words.
+      const unread = isListed ? '' : unreadPart(entry, monster.traits.find(({ origin }) => origin)?.origin);
+      if (!isListed && section === 'reactions' && !entry.parry && !entry.redirect && !entry.reacts && !entry.casts) {
+        add(name);
+        continue;
+      }
+      if (!isListed && entry.casts && section === 'reactions') {
+        const others = entry.casts.spells.filter(({ spell }) => spell !== 'counterspell').map(({ spell }) => catalog.spells[spell].name);
+        if (others.length) add(name, `As a Reaction, only Counterspell works, not ${listing(others)}.`);
+        continue;
+      }
+      if (unread) {
+        add(`part of ${name}`, unread);
+        continue;
+      }
+      if (entry.attack && isListed) {
         const rest = entry.text.replace(DAMAGE, '').replace(DEALT, '').replace(/^[\s.,]+/, '');
         // What a hit does besides damage is in the data then, or when more damage comes.
         const isRead = entry.attack.on_hit?.length || entry.attack.damage.some(({ when }) => when);

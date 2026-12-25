@@ -175,6 +175,46 @@ test('a saved 2014 creature passes sim check and finishes a quick fight cleanly'
   assert.ok(missing.some((m) => m.who === 'the Cinder Hound' && m.what === 'Ash Step'), JSON.stringify(missing));
 });
 
+const OAKEN_WARDEN_2014 = `
+Oaken Warden
+Medium humanoid (any race), any alignment
+Armor Class: 16 (chain shirt, shield)
+Hit Points: 52 (8d8 + 16)
+Speed: 30 ft.
+STR DEX CON INT WIS CHA
+16 (+3) 12 (+1) 14 (+2) 10 (+0) 12 (+1) 10 (+0)
+Senses passive Perception 11
+Languages Common
+Challenge 3 (700 XP)
+Actions
+Multiattack. The warden makes two melee attacks.
+Longsword. Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 7 (1d8 + 3) slashing damage, or 8 (1d10 + 3) slashing damage if used with two hands.
+Root Snare. Melee Weapon Attack: +5 to hit, reach 10 ft., one target. Hit: 6 (1d6 + 3) bludgeoning damage, and the target forgets its own name.
+Shock Ring (Recharge 5-6). Each creature within 10 feet of the warden must make a DC 13 Constitution saving throw, taking 9 (2d8) thunder damage on a failed save, or half as much damage on a successful one.
+Reactions
+Bark Skin. When a creature hits the warden, that creature must succeed on a DC 12 Dexterity saving throw or take 5 (1d10) piercing damage.
+`;
+
+test('a creature whose Multiattack has no names and whose blade fits two hands can be saved, and a fight names the parts that do nothing', async () => {
+  const root = makeWorkspace();
+  const file = join(root, 'oaken-warden.txt');
+  writeFileSync(file, OAKEN_WARDEN_2014);
+  const saved = await runCommand('import-monster', [file, '--save'], { contentRoot: root });
+  assert.equal(saved.data.saved, true, JSON.stringify(saved.data.problems));
+  assert.ok(saved.data.unfinished.some(({ name }) => name === 'Root Snare (in part)'));
+  const checked = await check(root);
+  assert.equal(checked.ok, true, JSON.stringify(checked.problems));
+
+  const fought = await runCommand(
+    'fight',
+    ['two level 5 fighters against one oaken warden', '--fights', '2', '--seed', '3', '--tactics', 'fast'],
+    { contentRoot: root, root: join(root, 'results') },
+  );
+  const missing = fought.data.summary.plan.quick.unfinished.missing.filter(({ who }) => who === 'the Oaken Warden');
+  assert.deepEqual(missing.map(({ what }) => what).sort(), ['Bark Skin', 'part of Root Snare'], JSON.stringify(missing));
+  assert.match(missing.find(({ what }) => what === 'part of Root Snare').note, /forgets its own name/);
+});
+
 test('bin/sim.js import-monster works from the command line with --json', () => {
   const root = makeWorkspace();
   const drakeFile = join(root, 'prism-drake.txt');

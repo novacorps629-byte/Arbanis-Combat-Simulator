@@ -38,6 +38,9 @@ test('a Fireball bead goes into a group, and not at a friend or a single Bandit'
   surely(turnOf(carrying({ 'necklace-of-fireballs': 1 }, { foe: 'bandit J3, bandit K3, bandit J4, bandit K4, tough K5' })), 'item:necklace');
   never(turnOf(carrying({ 'necklace-of-fireballs': 1 }, { foe: 'bandit J3, bandit K3', friends: 'cleric J4, ranger K4' })), 'item:necklace');
   never(turnOf(carrying({ 'necklace-of-fireballs': 1 }, { foe: 'bandit D3' })), 'item:necklace');
+  // One Tough is worth a bead, because all of its damage counts.
+  surely(turnOf(carrying({ 'necklace-of-fireballs': 1 }, { foe: 'tough J3' })), 'item:necklace');
+  never(turnOf(carrying({ 'necklace-of-fireballs': 1 }, { foe: 'bandit J3' })), 'item:necklace');
 });
 
 test('a potion for the attacks is drunk before them, and only one of each', () => {

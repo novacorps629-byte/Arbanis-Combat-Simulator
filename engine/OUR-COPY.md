@@ -350,6 +350,12 @@ As in P20, each of these is a field in a spell's mechanics, so that a later spel
 
 The code is in `src/services/encounter.ts`, `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/damage.ts`, `src/rules/grid.ts`, `src/rules/rng.ts`, `src/models` and `src/messages/en.ts`. The schemas are regenerated, and the saved list of public names has `boundsOf`. The tests are in `test/rules/arcane-spells.rules.js`, `test/rules/arcane-level-2.rules.js` and `test/ai/arcane-spells.rules.js`, outside the engine.
 
+### Corrections after the review of the tactics (2026-12-24)
+
+- Casting or readying a spell that needs Concentration ends the one before it also when it is the same spell again (p. 179). A second Hold Person left whoever the first one held Paralyzed, because both have the same label.
+
+This is `startAnew` in `src/services/encounter.ts`. The tests are in `test/rules/same-concentration.rules.js`, outside the engine.
+
 ## Problems found in the engine, not fixed
 
 - Darkness can't be cast on an object that is then carried around, only on a place.

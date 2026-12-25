@@ -170,9 +170,11 @@ The same file offers jumps and dragging. An option with `jumps: true` is a leap,
 
 `decide(state, content.profiles, 'fast')` in `src/ai/decide.js` chooses an option for whoever has to decide, on their turn or for a Reaction. It uses only what `observe` gives, so it never knows an enemy's true AC or Hit Points: it judges by looks and by what has happened so far. The option has `thinking`: its score, why it was chosen, and the next best two. The log keeps that as a `decision` event.
 
-Everything is scored in one unit, the harm a creature would still do in the fight (`src/ai/score.js`). Hitting, healing, holding someone still and staying out of danger can then be compared. Only the few best places to stand are looked at closely.
+Everything is scored in one unit, the harm a creature would still do in the fight (`src/ai/score.js`). Hitting, healing, holding someone still and staying out of danger can then be compared. Only the few best places to stand are looked at closely, and more of them when walls spoil those.
 
 There are two kinds. The **fast** tactics take the whole turn with the best score. The **full** ones take up to eight of the best whole turns and play each of them forward for two rounds, 40 times, on a small board of their own (`src/ai/ahead.js`). That board holds only what the side has seen, and has its own dice, so the fight's dice never change. It is simpler than the real rules: walls, cover and Opportunity Attacks count when the turns are first scored, and not on the board. Reactions such as Hagstone are weighed the same way (`src/ai/react.js`).
+
+An area of effect is placed where it catches the most enemies and spares friends, also those at 0 Hit Points. Giving up Concentration costs what it still keeps up, such as the turns of whoever Hold Person holds. Parry and Uncanny Dodge are kept when someone worse is about to attack.
 
 `src/ai/martial.js` has what the Barbarian, Fighter, Monk and Rogue do: when to rage, attack recklessly or aim, and which Cunning Strike, Brutal Strike or mastery property goes with an attack. `test/ai/martial.rules.js` has their test positions.
 

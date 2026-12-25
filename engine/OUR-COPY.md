@@ -563,3 +563,18 @@ After an independent review. Pages are from the SRD 5.2.1.
 - **Prescience** is asked about before each Initiative roll (`initiative_declared`), also before the first round. All of them together count as one turn.
 
 The code is in `src/models`, `src/rules` (`combatant.ts`, `grid.ts`, `rng.ts`, `sheet.ts`, `summons.ts`), `src/services/encounter.ts` and `src/messages/en.ts`. `schemas/` and the bundled content are regenerated. The tests are in `test/rules/spell-corrections.rules.js`, outside the engine.
+
+### Corrections to changing shape, the Druid and the Ranger (P25, 2026-12-25)
+
+After an independent review. Pages are from the SRD 5.2.1.
+
+- **Wild Shape and Polymorph (pp. 42, 153 and 187).** A form that burrows has its Burrow Speed (`burrow` in `special_speeds`).
+- **Polymorph (p. 153)** "replaces" the statistics: `polymorphSheet` also leaves out the target's own Blindsight, Truesight, Immunities, Vulnerabilities, defense against missiles, untrained armor and its other features.
+- **Polymorph's limit (p. 153).** `formLimit` gives the highest Challenge Rating a creature can become. What a spell called has "CR None" and no level, which counted as no limit. It is now 0, or the level of its spell with the setting `unrated`.
+- **Immutable Form (p. 274).** A golem "can't shape-shift", so Polymorph can't be cast on it (`keepsShape`).
+- **Primal Strike (p. 43)** has `own_turn`: "Once on each of your turns", so not with an Opportunity Attack.
+- **Giant Insect (p. 136).** Venomous Spew's Poisoned condition ends at the start of the insect's next turn, Web Bolt makes the target's Speed 0 until then, and the spider clings (`clings`).
+- **Precise Hunter (p. 59) and Multiattack Defense (p. 61)** go for the attack rolls of spells as well (`hunterModes`).
+- **Superior Hunter's Prey (p. 61)** comes after any damage to the marked creature, a spell's too (`landed` in `casting.ts`), and not when no damage was taken. Superior Hunter's Defense can also answer 1 damage.
+
+The code is in `src/models/encounter.ts`, `src/rules` (`casting.ts`, `shapes.ts`, `sheet.ts`), `src/services/encounter.ts`, `src/index.ts` and `content/srd-5.2.1`. The bundled content is regenerated, and the saved list of public names has `formLimit` and `keepsShape`. The tests are in `test/rules/p25-corrections.rules.js`, outside the engine.

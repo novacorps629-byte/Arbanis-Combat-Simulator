@@ -2493,7 +2493,7 @@ function run(
     if (!view.rules.includes("superior_hunters_defense") || !hasReaction(c) || view.hp < 1) return;
     const safe = [...(view.defenses.resistances ?? []), ...(view.defenses.immunities ?? [])];
     const [worst] = instances
-      .filter((d) => d.amount > 1 && d.type && !safe.includes(d.type) && !safe.includes("all"))
+      .filter((d) => d.amount > 0 && d.type && !safe.includes(d.type) && !safe.includes("all"))
       .sort((a, b) => b.amount - a.amount);
     if (!worst?.type) return;
     const told = { name: c.name, type: worst.type };
@@ -5830,17 +5830,9 @@ function run(
       modes.push(modeReason("disadvantage", message("reason.quick_heels", { name: t.name })));
     }
     // Our additions, for the Ranger (SRD pp. 59 and 61).
-    if (
-      attacker.rules.includes("precise_hunter") &&
-      e.marks.some(
-        (m) => m.kind === "quarry" && m.by === c.id && m.on === t.id && m.label === "Hunter's Mark",
-      )
-    )
-      modes.push(modeReason("advantage", message("reason.precise_hunter")));
+    modes.push(...hunterModes(c, t, attacker, target));
     if (options.opportunity && target.rules.includes("escape_the_horde"))
       modes.push(modeReason("disadvantage", message("reason.escape_the_horde")));
-    if (t.hit_by?.includes(c.id) && target.rules.includes("multiattack_defense"))
-      modes.push(modeReason("disadvantage", message("reason.multiattack_defense")));
     // Vicious Mockery: Disadvantage on c's next attack roll.
     const once = onceMarks(c);
     modes.push(...once.map((m) => onceReason(c, m)));
@@ -6111,7 +6103,7 @@ function run(
       if (melee) strikesBack(t, c);
       if (line?.on_hit) itemHits(c, t, line, hit, target.hp, thrown);
       // Superior Hunter's Prey: "when you deal damage to a creature marked by your Hunter's Mark".
-      if (quarry.some((m) => m.label === "Hunter's Mark")) c.prey = t.id;
+      if (isPrey(c, t) && Object.keys(taken).length) c.prey = t.id;
       if (line?.brings?.length) {
         special.apply(
           c,
@@ -6143,6 +6135,38 @@ function run(
     }
     if (hit.hit) applyStrikes(c, t, attacker, options);
     return hit;
+  };
+  /** Whether `t` is marked by the Hunter's Mark of `c`. */
+  const isPrey = (c: EncounterCombatant, t: EncounterCombatant): boolean =>
+    e.marks.some(
+      (m) => m.kind === "quarry" && m.by === c.id && m.on === t.id && m.label === "Hunter's Mark",
+    );
+  /**
+   * For the Ranger, with attacks and spells alike: Precise Hunter (SRD p. 59), "Advantage on attack
+   * rolls against the creature currently marked by your Hunter's Mark", and Multiattack Defense
+   * (p. 61), "When a creature hits you with an attack roll, that creature has Disadvantage on all
+   * other attack rolls against you this turn."
+   */
+  const hunterModes = (
+    c: EncounterCombatant,
+    t: EncounterCombatant,
+    attacker: Combatant,
+    target: Combatant,
+  ): ModeReason[] => [
+    ...(attacker.rules.includes("precise_hunter") && isPrey(c, t)
+      ? [modeReason("advantage", message("reason.precise_hunter"))]
+      : []),
+    ...(t.hit_by?.includes(c.id) && target.rules.includes("multiattack_defense")
+      ? [modeReason("disadvantage", message("reason.multiattack_defense"))]
+      : []),
+  ];
+  /**
+   * Superior Hunter's Prey (p. 61) comes "when you deal damage to a creature marked by your Hunter's
+   * Mark", with a spell too. Remembers that when `what` does any.
+   */
+  const hunts = (c: EncounterCombatant, t: EncounterCombatant, what: () => void): void => {
+    if (!isPrey(c, t)) return what();
+    if (Object.keys(measured(t, what).taken).length) c.prey = t.id;
   };
   /** Whether `c` holds `t` in its grapple. */
   const heldBySomeone = (c: EncounterCombatant, t: EncounterCombatant): boolean =>
@@ -7684,6 +7708,8 @@ function run(
         out.push(modeReason("advantage", markReason(mark)));
       }
       out.push(...traitModes(c, t, allyNextTo(c, t), spell.mechanics?.attack === "melee"));
+      const [mine, its] = [encounterCombatant(e, c.id, ctx), encounterCombatant(e, t.id, ctx)];
+      out.push(...hunterModes(c, t, mine, its));
       for (const m of outlinesSeen(c, t)) {
         out.push(modeReason("advantage", outlinedReason(m)));
       }
@@ -7788,6 +7814,10 @@ function run(
         },
         redirect,
         missed: (index) => study(c, targets[index] as EncounterCombatant),
+        landed: (index) => {
+          const t = targets[index] as EncounterCombatant;
+          t.hit_by = [...(t.hit_by ?? []), c.id];
+        },
         decoyFor: (index) => duplicateHit(c, targets[index] as EncounterCombatant),
         leapFrom,
         saveModesFor,
@@ -7907,9 +7937,11 @@ function run(
             : a,
         );
         const drained = m?.drains ? drainedBy(t, actions) : 0;
-        applyTo(
-          t,
-          actions.filter((a) => !(a.type === "add_condition" && needed.has(a.condition))),
+        hunts(c, t, () =>
+          applyTo(
+            t,
+            actions.filter((a) => !(a.type === "add_condition" && needed.has(a.condition))),
+          ),
         );
         for (const a of actions) {
           // "While Charmed, the creature has the Incapacitated condition" (Hypnotic Pattern).
@@ -8092,7 +8124,7 @@ function run(
         const t = all[hit.target] as EncounterCombatant;
         spendLegendaryResistance(t, hit.save);
         notes.push(targetNote(t.name, hit));
-        applyTo(t, hit.actions);
+        hunts(c, t, () => applyTo(t, hit.actions));
       }
     }
     // A hold that an action's check ends (Black Tentacles, Web).
@@ -9050,12 +9082,11 @@ function run(
     const form = id === undefined ? undefined : lookup(ctx.catalog.monsters, id);
     if (!form) fail(message("refusal.choose_form", { spell: spell.name, name: t.name }));
     if (!isBeast(form)) fail(message("refusal.form_not_beast", { form: form.name }));
+    if (keepsShape(ctx, t)) fail(message("refusal.keeps_shape", { name: t.name }));
     // "(or the target's level if it doesn't have a Challenge Rating)"
-    const most =
-      t.monster !== null
-        ? ownMonsterDef(ctx, t).cr
-        : String(encounterCombatant(e, t.id, ctx).level);
-    if (challenge(form.cr) > challenge(most)) {
+    if (challenge(form.cr) > formLimit(ctx, t)) {
+      const cr = t.monster === null ? null : ownMonsterDef(ctx, t).cr;
+      const most = cr === null || cr === "None" ? String(formLimit(ctx, t)) : cr;
       fail(message("refusal.form_challenge", { form: form.name, cr: form.cr, name: t.name, most }));
     }
   };
@@ -11373,7 +11404,8 @@ function run(
   const upBefore = new Set(e.combatants.filter(standing).map((x) => x.id));
   const turnOf = current()?.id ?? null;
   const windows = e.combatants.filter((x) => x.deflected !== null).map((x) => x.id);
-  const preyBefore = e.combatants.flatMap(({ id, prey }) => (prey ? [{ id, prey }] : []));
+  // The chance for Superior Hunter's Prey lasts until the next action, which can be the feature.
+  if (action.type !== "feature") for (const x of e.combatants) delete x.prey;
   const usesBefore = turnOf ? turnUses(find(turnOf)) : 0;
   const spentBefore = new Map(
     e.combatants.map((x) => [x.id, { ...x.used, extra: x.extra_used === true }]),
@@ -14971,13 +15003,7 @@ function run(
     const x = e.combatants.find((y) => y.id === id);
     if (x) x.deflected = null;
   }
-  // So does the chance for Superior Hunter's Prey.
-  for (const { id, prey } of preyBefore) {
-    const x = e.combatants.find((y) => y.id === id);
-    if (x?.prey === prey && !x.riders_used.some((y) => y.endsWith(":superior-hunters-prey"))) {
-      if (action.type !== "attack" || !("id" in action) || action.id !== id) delete x.prey;
-    }
-  }
+  if (action.type === "feature") for (const x of e.combatants) delete x.prey;
   // Daze: on its turn, only one of moving, an action and a Bonus Action.
   const turnNow = turnOf ? e.combatants.find((x) => x.id === turnOf) : undefined;
   if (turnNow && current()?.id === turnNow.id) {
@@ -15213,6 +15239,25 @@ export function conditionsOf(ctx: EncounterContext, c: EncounterCombatant): Set<
   return out;
 }
 
+/** Immutable Form: "The golem can't shape-shift", so Polymorph does nothing to it (pp. 153 and 274). */
+export const keepsShape = (ctx: EncounterContext, c: EncounterCombatant): boolean =>
+  c.monster !== null && ownMonsterDef(ctx, c).traits.some((x) => x.name === "Immutable Form");
+
+/**
+ * The highest Challenge Rating of a Beast that Polymorph can make of a creature (p. 153): its own,
+ * "or the target's level if it doesn't have a Challenge Rating". What a spell calls has neither
+ * ("CR None"), and the SRD doesn't say what counts then (setting `unrated`).
+ */
+export function formLimit(ctx: EncounterContext, c: EncounterCombatant): number {
+  if (c.monster === null) {
+    const { build, state } = characterRef(ctx, c);
+    return computePlaySheet(build, state, ctx.catalog).level;
+  }
+  const { cr } = ownMonsterDef(ctx, c);
+  if (cr !== "None") return challenge(cr);
+  return ctx.settings?.unrated === "spell_level" ? Number(c.summon?.vars.spell_level ?? 0) : 0;
+}
+
 /** Rules in code that its features and items switch on. */
 function rulesOf(ctx: EncounterContext, c: EncounterCombatant): readonly string[] {
   if (c.character === null) return grantsOf(c, ctx.catalog).flatMap(({ grants }) => grants.rules);
@@ -15245,7 +15290,7 @@ export function speedOf(
     const ref = characterRef(ctx, c);
     const sheet = computePlaySheet(ref.build, ref.state, ctx.catalog);
     own = (which) =>
-      which === "walk" ? sheet.speed.total : which === "burrow" ? 0 : sheet.special_speeds[which];
+      which === "walk" ? sheet.speed.total : (sheet.special_speeds[which] ?? 0);
   } else {
     const stopped = [...conditionsOf(ctx, c)].some(
       (id) => lookup(ctx.catalog.conditions, id)?.speed_zero,

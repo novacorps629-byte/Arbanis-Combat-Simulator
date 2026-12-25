@@ -6792,7 +6792,7 @@
                                 {
                                     "id": "primal-strike",
                                     "name": "Primal Strike",
-                                    "description": "Once per turn, a weapon or Beast-form hit deals an extra 1d8 Cold, Fire, Lightning, or Thunder damage.",
+                                    "description": "Once on each of your turns, a weapon or Beast-form hit deals an extra 1d8 Cold, Fire, Lightning, or Thunder damage.",
                                     "grants": {
                                         "size": null,
                                         "skills": [],
@@ -6833,7 +6833,7 @@
                                                 "once_per_turn": true,
                                                 "requires": null,
                                                 "while_active": [],
-                                                "own_turn": false
+                                                "own_turn": true
                                             }
                                         ],
                                         "condition_immunities": [],
@@ -6889,7 +6889,7 @@
                                                             "once_per_turn": true,
                                                             "requires": null,
                                                             "while_active": [],
-                                                            "own_turn": false
+                                                            "own_turn": true
                                                         }
                                                     ],
                                                     "condition_immunities": [],
@@ -130988,7 +130988,8 @@
                 "traits": [
                     {
                         "name": "Spider Climb",
-                        "text": "The insect can climb difficult surfaces, including along ceilings, without needing to make an ability check."
+                        "text": "The insect can climb difficult surfaces, including along ceilings, without needing to make an ability check.",
+                        "clings": true
                     }
                 ],
                 "actions": [
@@ -131033,6 +131034,16 @@
                                     "bonus": "=3 + spell_level",
                                     "type": "bludgeoning"
                                 }
+                            ],
+                            "on_hit": [
+                                {
+                                    "until": "start_of_mine",
+                                    "modifiers": [
+                                        {
+                                            "speed_zero": true
+                                        }
+                                    ]
+                                }
                             ]
                         }
                     }
@@ -131045,10 +131056,15 @@
                         "save": {
                             "ability": "con",
                             "dc": "=spell_dc",
-                            "conditions": [
-                                "poisoned"
-                            ],
-                            "range": 10
+                            "range": 10,
+                            "effects": [
+                                {
+                                    "conditions": [
+                                        "poisoned"
+                                    ],
+                                    "until": "start_of_mine"
+                                }
+                            ]
                         }
                     }
                 ]

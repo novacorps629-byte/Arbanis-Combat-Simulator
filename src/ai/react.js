@@ -81,8 +81,9 @@ function strikeBack(scene, ways) {
 const hitOf = ({ power, tiny, looks }) => (power / 0.6 / (power >= 7 ? 2 : 1)) * (tiny && !looks ? 0.35 : 1);
 
 /**
- * Whether a Reaction that spoils one hit, such as Parry or Uncanny Dodge, is better kept for someone
- * worse who is still to act before this creature's next turn. Never when this hit could drop it.
+ * Whether a Reaction that spoils one hit, such as Parry, Uncanny Dodge or Superior
+ * Hunter's Defense, is better kept for someone worse who is still to act before this creature's next
+ * turn. Never when this hit could drop it.
  */
 function worseToCome(scene, roller) {
   const { me, standing, view, profile } = scene;
@@ -202,7 +203,7 @@ function afterRoll(scene, asked, ways, no, ahead) {
   if (kind === 'before_roll' && asked.d20 !== undefined) return foresees(scene, asked) ? yes : null;
   if (kind === 'before_roll') return profile.spending >= 0.5 ? yes : null;
   if (kind === 'parry' && feature === 'Shield') return worthShielding(scene, find(by)) ? yes : null;
-  if ((kind === 'parry' || kind === 'uncanny_dodge') && worseToCome(scene, find(by ?? scene.view.turn))) return null;
+  if ((kind === 'parry' || kind === 'uncanny_dodge' || kind === 'hunters_defense') && worseToCome(scene, find(by ?? scene.view.turn))) return null;
   // Legendary Resistance and the like cost little and are always good.
   return yes;
 }

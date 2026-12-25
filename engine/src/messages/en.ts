@@ -1003,6 +1003,7 @@ export const MESSAGES_EN = {
   "refusal.no_room_for_form": "There is no room here for {name} as {form}",
   "refusal.choose_form": "{spell} needs a Beast to turn {name} into: `form`, by its id",
   "refusal.form_not_beast": "{form} isn't a Beast",
+  "refusal.keeps_shape": "{name} can't shape-shift",
   "refusal.form_challenge": "{form} has Challenge Rating {cr}, more than {name}'s {most}",
   "move.floats_down": "{name} floats down to the ground.",
   "move.carried": "{label} moves {name} to {x},{y}{altitude, plural, =0 {} other {, # feet up}}.",

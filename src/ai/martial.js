@@ -4,7 +4,7 @@
 
 import { distance } from '../core/grid.js';
 import { shinesBetter } from './holy.js';
-import { dangerAt, harm, price, TURNS, worth, worthOn } from './score.js';
+import { dangerAt, failChance, getsThrough, harm, looksImmune, price, TURNS, worth, worthOn } from './score.js';
 
 const D6 = 3.5;
 const BRUTAL_DIE = 5.5;
@@ -51,20 +51,27 @@ export function formsOf(scene, does, x, mode, attacks) {
   }
   const extra = usable.reduce((sum, r) => sum + r.damage, 0);
   const rest = { ...does, damage };
-  const usualForm = { does: extra ? { ...rest, damage: { ...damage, dice: damage.dice + extra }, rest } : rest, ...(Object.keys(change).length ? { change } : {}) };
+  // The Assassin's first round: its level on top of a Sneak Attack, and then Death Strike doubles all of it.
+  const sneaks = usable.some(({ needs }) => needs === 'advantage_or_ally');
+  const flat = damage.flat + usable.reduce((sum, r) => sum + (r.ambush ?? 0), 0);
+  const times = sneaks && does.deathStrike ? 1 + failChance(does.deathStrike, x.save ?? 1) : 1;
+  const struck = (dice) => ({ ...damage, dice: dice * times, flat: flat * times });
+  const usualForm = { does: extra ? { ...rest, damage: struck(damage.dice + extra), rest } : rest, ...(Object.keys(change).length ? { change } : {}) };
   if (!choose || x.friend || scene.profile.cunning < 0.25) return usualForm;
 
   const forms = [usualForm];
   const add = (dice, also, more, others = {}) => {
     const { does: base } = usualForm;
-    forms.push({ does: { ...base, ...others, damage: { ...base.damage, dice: base.damage.dice + dice }, also, rest }, change: { ...change, ...more } });
+    forms.push({ does: { ...base, ...others, damage: extra ? struck(damage.dice + extra + dice) : { ...base.damage, dice: base.damage.dice + dice }, also, rest }, change: { ...change, ...more } });
   };
   const { dc } = choose;
+  // The 2d6 of Envenom Weapons only for someone who isn't known to shrug off poison.
+  const venom = does.envenoms && getsThrough(scene, { damage: { types: ['poison'] } }, x) >= 1 ? { hurts: 2 * D6 } : {};
   if (choose.cunning && usable.some(({ needs }) => needs === 'advantage_or_ally')) {
-    const single = choose.cunning.filter((id) => CUNNING[id] && fits(x, CUNNING[id]));
+    const single = choose.cunning.filter((id) => CUNNING[id] && fits(x, CUNNING[id]) && !looksImmune(scene, CUNNING[id], x));
     for (const ids of [...single.map((id) => [id]), ...(choose.cunningCount > 1 ? pairsOf(single) : [])]) {
       const dice = ids.reduce((sum, id) => sum + CUNNING[id].dice, 0) * D6;
-      if (dice <= usable.find(({ needs }) => needs === 'advantage_or_ally').damage) add(-dice, ids.map((id) => ({ id, dc, ...CUNNING[id] })), { cunning: ids });
+      if (dice <= usable.find(({ needs }) => needs === 'advantage_or_ally').damage) add(-dice, ids.map((id) => ({ id, dc, ...CUNNING[id], ...(id === 'poison' ? venom : {}) })), { cunning: ids });
     }
     // Getting away from someone at its throat, when the Bonus Action is gone.
     const near = scene.standing.filter((y) => y.near <= 5);
@@ -101,8 +108,8 @@ const isTucked = ({ standing, tucked }) => standing.length > 0 && tucked === tru
  * What to do before anything else in a turn, or once the attacks are made.
  * @param {object} turn what decide.js has found out so far
  * @param {object[]} turn.options what it can do now, other than moving
- * @param {(space: object, sure: boolean) => number} turn.strikes the best attack from here, as it
- *   is, or with Advantage
+ * @param {(how?: object, anywhere?: boolean) => number} turn.strikes the best attack from here, or
+ *   from anywhere it can get to, as it is, or with Advantage
  * @param {number} turn.elsewhere the worth of the best turn from any place
  * @returns {{ first?: boolean, value: number, option: object, why: string }[]} with `first`, `value`
  *   is what it adds to everything after it
@@ -134,8 +141,9 @@ export function martialSteps(scene, { options, strikes, elsewhere, acted, reache
   if (aim && !acted) {
     // It can't move afterwards, so all of the turn has to be worth it from here.
     const steady = strikes({ steady: true });
-    const gain = steady + stay - elsewhere;
-    if (steady > strikes() && gain > 0) steps.push({ first: true, value: gain, option: aim, why: 'to attack with Advantage' });
+    // Unless it has Roving Aim: then it aims for whatever it can get to.
+    const gain = me.aimsMoving ? strikes({ steady: true }, true) - strikes({}, true) : steady + stay - elsewhere;
+    if ((me.aimsMoving || steady > strikes()) && gain > 0) steps.push({ first: true, value: gain, option: aim, why: 'to attack with Advantage' });
   }
 
   const superior = find('monk:superior-defense');

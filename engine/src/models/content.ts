@@ -439,6 +439,12 @@ export const FEATURE_RULES = [
   "elusive",
   "thiefs_reflexes",
   "stroke_of_luck",
+  // Our additions, for the Assassin (P51): the first round, Steady Aim on the move, poison that hurts,
+  // and an ambush that deals double damage.
+  "surprising_strikes",
+  "roving_aim",
+  "envenom_weapons",
+  "death_strike",
   // Fighting Style feats and Epic Boons.
   "great_weapon_fighting",
   "peerless_aim",

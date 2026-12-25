@@ -141,6 +141,9 @@ export const MESSAGES_EN = {
   "cunning.too_large": "Cunning Strike (Trip): {name} is too large to trip.",
   "cunning.save":
     "Cunning Strike ({effect, select, poison {Poison} daze {Daze} knock_out {Knock Out} obscure {Obscure} other {Trip}}): {name} {success, select, true {succeeds} other {fails}} ({save}).",
+  "cunning.envenomed": "Envenom Weapons: {name} takes {dealt}.",
+  "assassin.death_strike":
+    "Death Strike: {name} {success, select, true {succeeds} other {fails, and the attack's damage is doubled}} ({save}).",
   "cunning.dazed":
     "{name} is Dazed: on its next turn, it can only move, or take an action, or take a Bonus Action.",
   "brutal.sundered_bonus": "Sundering Blow: +5 to {name}'s attack roll against {target}.",
@@ -378,6 +381,7 @@ export const MESSAGES_EN = {
   "why.took_action": "it acted",
   "reason.studied": "Studied Attacks ({name}'s miss against {target})",
   "reason.steady_aim": "Steady Aim",
+  "reason.surprising_strikes": "Surprising Strikes: {name} hasn't taken a turn yet",
   "feature.used": "{name} uses {feature}{count, plural, =0 {} other { on {targets}}}.",
   "feature.heals": "{name} regains {amount} Hit Points.",
   "feature.removes": "{name} is no longer {condition}.",

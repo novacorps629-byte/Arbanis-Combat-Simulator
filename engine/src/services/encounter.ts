@@ -4573,6 +4573,18 @@ function run(
   };
   /** Zones with this trigger that `c` is in make it save. */
   const zoneTurn = (c: EncounterCombatant, at: "start_turn" | "end_turn"): void => {
+    // Hunger of Hadar (P35): "Any creature that starts its turn in the area takes 2d6 cold damage."
+    for (const z of e.zones.filter((x) => at === "start_turn" && x.starts)) {
+      if (!z.starts || z.unaffected.includes(c.id) || !inZone(z).includes(c.id)) continue;
+      const by = e.combatants.find((x) => x.id === z.by);
+      rng.note?.({ kind: "because", by: c.id, dice: [], why: z.label });
+      const rolled = rollDamage([{ ...z.starts, bonus: 0 }], { rng });
+      const instances = rolled.parts.map((p) => ({ amount: p.total, type: p.type }));
+      const told = { label: z.label, name: c.name, dealt: dealtMsg(instances) };
+      notes.push(message("effect.turn_damage", told));
+      applyZone(z, c, [{ type: "damage", instances }]);
+      if (by) hexed(by, c, []);
+    }
     for (const z of [...e.zones]) {
       if (!z.triggers.includes(at) || !inZone(z).includes(c.id)) continue;
       zoneSave(z, [c.id], message(at === "start_turn" ? "why.starts_turn_in" : "why.ends_turn_in"));
@@ -4758,6 +4770,7 @@ function run(
       if (x.target !== c.id || !x.repeat_save?.too_soon) continue;
       x.repeat_save = { ability: x.repeat_save.ability, dc: x.repeat_save.dc };
     }
+    crownFades(c);
     highest.turnEnds(c);
     tick(c, "end");
     turnDamage(c);
@@ -4872,6 +4885,58 @@ function run(
       word,
       ...(target ? { target: target.id } : {}),
     });
+  };
+  /**
+   * Crown of Madness (P35): "The charmed target must use its action before moving on each of its turns
+   * to make a melee attack against a creature other than itself that you mentally choose. The target
+   * can act normally on its turn if you choose no creature or if none are within its reach."
+   */
+  const crowned = (c: EncounterCombatant): void => {
+    const hold = e.effects.find(
+      (x) => x.target === c.id && spellNamed(x.label)?.mechanics?.crowns === true,
+    );
+    const by = e.combatants.find((x) => x.id === hold?.source);
+    if (!hold || !by || outOfFight(ctx, c) || conditionsOf(ctx, c).has("incapacitated")) return;
+    const lines = encounterCombatant(e, c.id, ctx).attacks.filter((a) => a.kind === "melee");
+    const reach = Math.max(0, ...lines.map((a) => a.reach ?? 5));
+    const near = e.combatants.filter(
+      (x) =>
+        x !== c &&
+        x.position &&
+        !outOfFight(ctx, x) &&
+        (feetApart(ctx, c, x) ?? 99) <= reach &&
+        coverBetween(e, ctx, c, x).degree !== "total",
+    );
+    if (!near.length) return;
+    const left = (x: EncounterCombatant) => encounterCombatant(e, x.id, ctx).hp;
+    const mine = (x: EncounterCombatant) => Number(alliesOf(e, x.id, by) || x === by);
+    near.sort((a, b) => mine(a) - mine(b) || left(a) - left(b));
+    const options = near.map((x) => ({ id: x.id, label: x.name }));
+    const question = message("decision.crown", { name: by.name, target: c.name });
+    const view = encounterCombatant(e, by.id, ctx);
+    const wise = !mine(near[0] as EncounterCombatant);
+    const about = { moment: "turn_starts", by: c.id, target: null, feature: hold.label } as const;
+    const t = near.find(
+      (x) => x.id === pick(decision("crown", view, question, wise, { options, about })),
+    );
+    const d = t && (feetApart(ctx, c, t) ?? 0);
+    const line = lines.find((a) => (a.reach ?? 5) >= (d ?? 0));
+    if (!t || !line) return;
+    notes.push(message("crown.strikes", { name: c.name, target: t.name, by: by.name }));
+    c.used.action = true;
+    const was = damager;
+    damager = c;
+    attackOn(c, t, line.name, {});
+    damager = was;
+  };
+  /** "you must use your action to maintain control over the target, or the spell ends" (the same). */
+  const crownFades = (c: EncounterCombatant): void => {
+    const kept = e.marks.find(
+      (m) => m.kind === "kept" && m.by === c.id && spellNamed(m.label)?.mechanics?.crowns === true,
+    );
+    if (!kept?.kept || kept.kept.round === e.round) return;
+    notes.push(message("crown.fades", { name: c.name, label: kept.label }));
+    stopConcentrating(c, kept.label);
   };
   /** What P24's spells do as their caster's turn starts. */
   const lateStarts = (c: EncounterCombatant): void => {
@@ -5096,6 +5161,7 @@ function run(
     highest.turnStarts(c);
     turnStarts(c);
     confuse(c);
+    crowned(c);
     // Phantasmal Force: "On each of your turns, such a phantasm can deal 2d8 Psychic damage".
     for (const m of e.marks.filter((x) => x.kind === "phantasm" && x.by === c.id)) {
       if (concentrationOf(c) === m.label) markDamage(m);
@@ -5890,9 +5956,9 @@ function run(
     return [...ids];
   };
   /** A force attacks "a creature within 5 feet" of it (Spiritual Weapon). */
-  const checkForce = (at: GridPoint, t: EncounterCombatant, size = 1): void => {
+  const checkForce = (at: GridPoint, t: EncounterCombatant, size = 1, reach = 5): void => {
     if (outOfFight(ctx, t)) fail(message("refusal.already_defeated", { name: t.name }));
-    if (!t.position || gridDistance(at, size, t.position, spaceOf(ctx, t)) > 5)
+    if (!t.position || gridDistance(at, size, t.position, spaceOf(ctx, t)) > reach)
       fail(message("refusal.force_target", { target: t.name }));
   };
   /** The size of a spell's area, larger with a higher slot for some (Fog Cloud). */
@@ -8853,6 +8919,7 @@ function run(
         ...(zone?.gas ? { gas: true } : {}),
         ...(zone?.wind ? { wind: true, since: { round: e.round, turn: e.turn } } : {}),
         ...(m.pushes && zone ? { pushes: m.pushes } : {}),
+        ...(zone?.starts ? { starts: { ...zone.starts } } : {}),
         ...(zone &&
         options.toward &&
         c.position &&
@@ -9276,6 +9343,20 @@ function run(
       if (!knows) fail(message("refusal.cant_understand", { name: t.name, caster: c.name }));
     }
     if (m.teleports) checkTeleport(c, spell, options.to);
+    if (m.arrives && options.to && c.position) {
+      // Steel Wind Strike (P35): "an unoccupied space you can see within 5 feet of one of the
+      // targets you hit or missed".
+      const { to } = options;
+      if (conditionSays(ctx, c, "no_teleport"))
+        refuse(message("refusal.no_teleport", { name: c.name }));
+      checkFree(c, to);
+      const there = spaceAt(c, to);
+      const gap = Math.min(...targets.map((t) => feetApart(ctx, there, t) ?? 0));
+      if (gap > m.arrives)
+        refuse(message("refusal.point_feet_away_out_2", { d: gap, spell: spell.name }));
+      if (conditionsOf(ctx, c).has("blinded") || !seesSpace(e, ctx, c, there))
+        refuse(message("refusal.cant_see_space", { name: c.name, spell: spell.name }));
+    }
     for (const t of m.brings ? targets.filter((x) => x !== c) : []) {
       // "one willing creature … within 5 feet of you" (Dimension Door, p. 123).
       if (!alliesOf(e, t.id, c)) fail(message("refusal.not_willing", { name: t.name }));
@@ -9946,6 +10027,7 @@ function run(
         options.to,
       );
     else if (m.teleports && options.to) teleport(c, options.to);
+    else if (m.arrives && options.to) teleport(c, options.to);
     if (m.restores_slot && c.character !== null) {
       const { spell_slots_spent: spent } = characterRef(ctx, c).state;
       const best = [...spent.slice(0, m.restores_slot).keys()].reverse().find((i) => spent[i]);
@@ -10305,6 +10387,9 @@ function run(
       if (m.pulls && hit.attack?.hit && !outOfFight(ctx, t)) {
         if (m.pulls.sizes.includes(sizeOf(ctx, t) ?? "")) displace(t, c, m.pulls.feet, "pull");
       }
+      // Grasping Vine (P35): "pulled 20 feet directly toward the vine".
+      if (m.drags && failed && options.force && !outOfFight(ctx, t))
+        displace(t, { ...c, position: options.force.at, altitude: 0 }, m.drags, "pull");
       // "must immediately use its Reaction, if available, to move as far away from you as it can"
       // (Dissonant Whispers, p. 124; P37).
       if (m.bolts && failed && !outOfFight(ctx, t) && hasReaction(t)) {
@@ -13335,6 +13420,13 @@ function run(
       if (!spell.mechanics?.compels && bonus && kept.round === e.round) {
         fail(message("refusal.again_later", { spell: spell.name }));
       }
+      if (spell.mechanics?.crowns) {
+        // Crown of Madness (P35): the action that keeps it up.
+        takeAction(c, "Magic", bonus);
+        kept.round = e.round;
+        notes.push(message("crown.kept", { name: c.name, label: spell.name }));
+        break;
+      }
       if (spell.mechanics?.compels) {
         const dir = action.word?.toLowerCase();
         if (!dir || !/^(north|south)?(east|west)?$/.test(dir)) {
@@ -13667,7 +13759,7 @@ function run(
       if (acts && !acts[action.word ?? ""]?.needs_held) letGo(c, spell);
       if (gridDistance(point, 1, to, 1) > force.moves)
         fail(message("refusal.force_too_far", { feet: force.moves }));
-      checkForce(to, find(action.target), force.space);
+      checkForce(to, find(action.target), force.space, force.reach);
       takeAction(c, spell.name, true);
       if (squareKey(to) !== squareKey(point)) {
         (zone as Zone).point = { ...to };
@@ -15518,7 +15610,12 @@ function run(
         : null;
       if (force)
         for (const id of action.targets ?? [])
-          checkForce(force.at, find(id), spell.mechanics?.force?.space);
+          checkForce(
+            force.at,
+            find(id),
+            spell.mechanics?.force?.space,
+            spell.mechanics?.force?.reach,
+          );
       const area = force
         ? null
         : smite

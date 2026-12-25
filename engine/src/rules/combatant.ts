@@ -232,7 +232,9 @@ export interface Decision {
     | "instead"
     | "monster_reaction"
     // Our addition, for the witch (P35): a charm, whose options say what it costs and does.
-    | "charm";
+    | "charm"
+    // Our addition: whom a creature under a Crown of Madness attacks (P35).
+    | "crown";
   /** Who decides. */
   readonly combatant: Combatant;
   /** The question for the table, with the roll: "Brakka: Dexterity saving throw 7 vs 15…". */

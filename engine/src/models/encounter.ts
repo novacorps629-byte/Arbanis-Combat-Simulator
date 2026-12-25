@@ -804,7 +804,16 @@ export const ZoneSchema = z.object({
   /** It ends when its caster stops concentrating on `label`. */
   concentration: z.boolean().default(false),
   /** A force that attacks (Spiritual Weapon; our addition): the slot it was cast with. */
-  force: z.object({ slot_level: z.int(), moves: z.int(), space: z.int().optional() }).optional(),
+  force: z
+    .object({
+      slot_level: z.int(),
+      moves: z.int(),
+      space: z.int().optional(),
+      reach: z.int().optional(),
+    })
+    .optional(),
+  /** Damage for whoever starts its turn in it (Hunger of Hadar; P35). */
+  starts: z.object({ dice: z.string(), type: z.string() }).optional(),
   // Our additions: the level of its spell, while that can be dispelled; that it stops sight; and
   // the pieces of a wall that can be broken, whose lines `segments` has too.
   level: z.int().optional(),
@@ -918,6 +927,7 @@ export const PendingSchema = z.object({
     "instead",
     "monster_reaction",
     "charm",
+    "crown",
     "new_target",
     // Our addition: cast Feather Fall as someone falls.
     "feather_fall",

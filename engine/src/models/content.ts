@@ -2276,7 +2276,25 @@ export const SpellMechanicsSchema = z
      * within 5 feet of it, then again on later turns with `strike`, a Bonus Action that moves it
      * up to `moves` feet first (Spiritual Weapon; our addition).
      */
-    force: z.strictObject({ moves: z.int().min(5), space: z.int().min(1).optional() }).optional(),
+    force: z
+      .strictObject({
+        moves: z.int().min(0),
+        space: z.int().min(1).optional(),
+        /** How far it reaches, when that isn't 5 feet (Grasping Vine; P35). */
+        reach: z.int().min(5).optional(),
+      })
+      .optional(),
+    // Our additions, for the witch's and the War Domain's spells that aren't in the SRD (P35).
+    /** On a failed save its force pulls the target this many feet toward itself (Grasping Vine). */
+    drags: z.int().min(5).optional(),
+    /** Its caster can appear in a free space within so many feet of a target (Steel Wind Strike). */
+    arrives: z.int().min(5).optional(),
+    /**
+     * As each of its turns starts, its target uses its action for a melee attack against a creature
+     * of the caster's choice, if one is in reach. The caster spends an action on each later turn to
+     * keep it up, or the spell ends (Crown of Madness).
+     */
+    crowns: z.boolean().optional(),
     /**
      * On a failed save its target takes the form of a Beast, picked with `form`, of its Challenge
      * Rating or level at most, for as long as the spell lasts (Polymorph; our addition).
@@ -2565,6 +2583,8 @@ export const SpellMechanicsSchema = z
         wind: z.boolean().optional(),
         /** Gas or vapor, which wind disperses (Fog Cloud). */
         gas: z.boolean().optional(),
+        /** Damage without a save for whoever starts its turn in it (Hunger of Hadar; P35). */
+        starts: z.strictObject({ dice: Dice, type: z.enum(DAMAGE_TYPES) }).optional(),
         // For the spells of levels 6 to 9 (P27).
         /** It stays where its caster was when it was cast (Globe of Invulnerability). */
         stays: z.boolean().optional(),

@@ -1420,6 +1420,9 @@ function parseLegendaryUses(intro) {
   return null;
 }
 
+/** Whether an ability only says to choose one of those after it, such as "Breath Weapons (Recharge 5-6)". */
+export const isChoice = ({ text, recharge }, next) => Boolean(recharge && next?.save && next.recharge === recharge && /\bone of the following\b/i.test(text));
+
 /** Checks whether an ability entry has a working mechanical field. */
 function isWorkingAction(entry) {
   if (entry.attacks?.length) return true;
@@ -1852,7 +1855,10 @@ export function readStatBlock(rawText, catalog = {}) {
     const end = after.findIndex(({ save, recharge }) => !save || recharge);
     const ways = after.slice(0, end < 0 ? undefined : end).filter(({ name }) => !/breath/i.test(entry.name) || /breath/i.test(name));
     for (const way of ways) way.recharge = entry.recharge;
-    if (ways.length) doubtful.push(`${entry.name}: ${ways.map(({ name }) => name).join(' and ')} share one recharge in the text, but here each recharges by itself.`);
+    if (!ways.length) return;
+    // Its own text only says to choose, so nothing of it is left out.
+    unfinished.splice(unfinished.findIndex(({ name, section }) => name === entry.name && section === 'actions'), 1);
+    doubtful.push(`${entry.name}: ${ways.map(({ name }) => name).join(' and ')} share one recharge in the text, but here each recharges by itself.`);
   });
   // "Roar (3/Day). ... the sequence resets when it takes a Long Rest: First Roar. ... Second Roar. ..."
   actions.forEach((entry, i) => {

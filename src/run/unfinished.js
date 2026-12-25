@@ -7,7 +7,7 @@
 import * as engine from '../../engine/dist/index.js';
 import { namedAbilities } from '../rules/monster-options.js';
 import { readMultiattack } from '../rules/multiattack.js';
-import { unreadPart } from '../rules/stat-block.js';
+import { isChoice, unreadPart } from '../rules/stat-block.js';
 import { abilityId } from './coverage.js';
 import { listing } from './names.js';
 
@@ -122,7 +122,8 @@ function ofCreature(monster, { coverage, catalog }, found) {
   const isListed = monster.source === 'srd-5.2.1';
   const attacks = monster.actions.filter(({ attack }) => attack).map(({ name }) => clean(name));
   for (const section of ['traits', 'actions', 'bonus_actions', 'reactions']) {
-    for (const entry of monster[section]) {
+    for (const [i, entry] of monster[section].entries()) {
+      if (!isListed && isChoice(entry, monster[section][i + 1])) continue;
       const name = clean(entry.name);
       if (isListed) {
         const { mark, note, simple } = coverage.monsters[abilityId(monster, section, entry.name)] ?? {};

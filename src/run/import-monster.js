@@ -26,9 +26,12 @@ import { HOME } from './quick.js';
  *   doubtful: string[],
  *   unfinished: { name: string, section: string, reason: string }[],
  *   problems: string[],
+ *   faults: string[],
+ *   conflict: null | 'srd' | 'character' | 'pasted' | 'other',
  *   sentence: string,
  *   lines: string[],
- * }>}
+ * }>} `problems` are the `faults` of the creature itself and, in words for the command line, the
+ *   `conflict`: what else has its name. Only a creature that was pasted before can be replaced
  */
 export async function importMonsterText(rawText, content, options = {}) {
   const {
@@ -78,6 +81,8 @@ export async function importMonsterText(rawText, content, options = {}) {
   let isSrdConflict = false;
   let isCharacterConflict = false;
   let existsCustom = false;
+  let isOther = false;
+  const faults = [...problems];
   const relativePath = monster?.id ? `content/arbanis/monsters/${monster.id}.json` : null;
   const fullPath = relativePath ? join(contentRoot, relativePath) : null;
 
@@ -89,6 +94,9 @@ export async function importMonsterText(rawText, content, options = {}) {
     } else if (content.characters.has(monster.id)) {
       isCharacterConflict = true;
       problems.push(`There is already a saved character called "${monster.id}". Use "--name" to save this creature under a different name.`);
+    } else if (existing && existing.source !== 'pasted') {
+      isOther = true;
+      problems.push(`"${monster.id}" came with the simulator and cannot be overwritten. Use "--name" to save this under a new name.`);
     } else if (fullPath && existsSync(fullPath)) {
       existsCustom = true;
       if (!replace) {
@@ -104,6 +112,9 @@ export async function importMonsterText(rawText, content, options = {}) {
     }
     if (isCharacterConflict) {
       throw new Error(`Refused to save "${monster.id}" because a character already has that name. Pass "--name" with a different name.`);
+    }
+    if (isOther) {
+      throw new Error(`Refused to overwrite "${monster.id}", which came with the simulator. Pass "--name" with a different name to save a copy.`);
     }
     if (existsCustom && !replace) {
       throw new Error(`There is already a custom creature at ${relativePath}. Pass "--name" for a new name or "--replace" to overwrite it.`);
@@ -170,6 +181,8 @@ export async function importMonsterText(rawText, content, options = {}) {
     doubtful: result.doubtful,
     unfinished: result.unfinished,
     problems,
+    faults,
+    conflict: isSrdConflict ? 'srd' : isCharacterConflict ? 'character' : isOther ? 'other' : existsCustom ? 'pasted' : null,
     sentence,
     lines,
   };

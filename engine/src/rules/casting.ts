@@ -125,6 +125,8 @@ export interface CastOptions {
   leapFrom?: (target: number) => number | null;
   /** Told of each attack roll that misses, before the next beam is rolled (Studied Attacks; ours). */
   missed?: (target: number) => void;
+  /** Called with each attack roll that hits (Multiattack Defense). */
+  landed?: (target: number) => void;
   /** Concentration already goes on for this spell (Spiritual Weapon's later attacks). */
   keeps_concentration?: boolean;
   // Our additions, for the Sorcerer and the Evoker (P24).
@@ -293,6 +295,7 @@ export function castSpell(
     decoyFor,
     leapFrom,
     missed,
+    landed,
     keeps_concentration = false,
     empower = (rolled) => rolled,
     seek,
@@ -700,7 +703,8 @@ export function castSpell(
       const names = { attacker: caster.name, target: target.name, attack: spell.name };
       const result = { ...names, attack_bonus: bonus, target_ac: target.armor_class, ...attack };
       rng.note?.({ kind: "attack", by: caster.id, target: target.id, dice, result });
-      if (!hit) missed?.(index);
+      if (hit) landed?.(index);
+      else missed?.(index);
       const more_on_hit: DamagePart[] = [...(hit ? (extraOnHit?.(index) ?? []) : [])];
       // Overwhelming Strike (p. 88): "When you roll a 20 on the d20 for an attack roll … The extra
       // damage's type is the same as the attack's type."
@@ -865,7 +869,7 @@ function healParts(m: SpellMechanics, modifier: number, above: number): DamagePa
   const parts: DamagePart[] = [
     {
       dice: heal.dice,
-      bonus: (heal.add_modifier ? modifier : 0) + (heal.bonus ?? 0),
+      bonus: (heal.add_modifier ? modifier : 0) + (heal.bonus ?? 0) + (heal.upcast ?? 0) * above,
       type: "healing",
     },
   ];

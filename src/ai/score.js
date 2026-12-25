@@ -209,6 +209,8 @@ const HOLDS = {
   'evil-eye': 0.35, 'heavy-limbs': 0.25, aloft: 0.6,
   // Banishment and Calm Emotions take its turns, and Silence some of a caster's spells.
   gone: 1, calm: 0.8, silenced: 0.6, enclosed: 0.9,
+  // In a cage of force it can still shoot and cast, and be shot at.
+  caged: 0.6,
   // In the thick of Plant Growth, a creature hardly gets anywhere.
   mired: 0.25,
   // Polymorph makes a harmless Beast of it, until that Beast's Hit Points are gone.
@@ -221,15 +223,17 @@ const HOLDS = {
 
 function conditionWorth(target, conditions, chance, others = 1) {
   let best = 0;
-  for (const { condition, repeat_save: repeats, until, rounds, ends_on_damage: fragile, dazes, idles, worsens_to: worse, most = Infinity } of conditions) {
+  for (const { condition, repeat_save: repeats, until, rounds, ends_on_damage: fragile, dazes, idles, worsens_to: worse, tally_ends: ends, most = Infinity } of conditions) {
     if (has(target, condition) || target.size > most) continue;
     // Only those who cast mind the Silence, and there is little gain in sending the last one away.
     if (condition === 'silenced' && !target.spells) continue;
-    if (['gone', 'enclosed'].includes(condition) && !others) continue;
-    const lasts = until || (condition === 'prone' && !repeats) ? 1 : repeats ? 1 + chance + chance * chance : Math.min(TURNS, rounds ?? TURNS);
+    if (['gone', 'enclosed', 'caged'].includes(condition) && !others) continue;
+    // Flesh to Stone and the like: three saves of a kind, and what three failed ones bring lasts.
+    const lasts = ends ? TURNS : until || (condition === 'prone' && !repeats) ? 1 : repeats ? 1 + chance + chance * chance : Math.min(TURNS, rounds ?? TURNS);
     best = Math.max(best, ((HOLDS[condition] ?? 0.1) + (dazes ? 0.2 : idles ? 0.6 : 0)) * lasts * (fragile ? 0.6 : 1)
       // A second failed save brings something worse, for much longer.
-      + (until && worse ? chance * (HOLDS[worse] ?? 0.1) * (TURNS - 1) * (fragile ? 0.6 : 1) : 0));
+      + (until && worse ? chance * (HOLDS[worse] ?? 0.1) * (TURNS - 1) * (fragile ? 0.6 : 1) : 0)
+      + (ends ? chance * chance * (HOLDS[ends] ?? 0.1) : 0));
   }
   return Math.min(TURNS, best) * target.power * chance;
 }
@@ -280,7 +284,7 @@ function modifierWorth(target, modifiers, danger, foes = []) {
     if (m.duplicates && target.friend) sum += 0.5 * 1.6 * danger;
     const more = m.weapon_dice ? diceOf(m.weapon_dice.dice) * (m.weapon_dice.sign === 'subtract' ? -1 : 1) : m.weaker ? -diceOf(m.weaker) : 0;
     if (more) sum += (target.friend ? 1 : -1) * more * 0.65 * (target.attacksPerAction ?? (target.power >= 7 ? 2 : 1)) * TURNS;
-    if (m.sees_invisible && target.friend && foes.some((x) => has(x, 'invisible') && x.seen === false)) sum += 0.4 * worth(target);
+    if ((m.sees_invisible || m.truesight) && target.friend && foes.some((x) => has(x, 'invisible') && x.seen === false)) sum += 0.4 * worth(target);
     if (m.speed_times < 1 && !target.friend) sum += 0.1 * worth(target);
     sum += holyWorth(target, m, danger) + arcaneWorth(target, m, danger, foes);
     // Barkskin: at least this AC, which is nothing for whoever has it already.
@@ -324,7 +328,8 @@ function holyWorth(target, m, danger) {
 /** The other things a higher spell of the Sorcerer or the Wizard changes (SRD 5.2.1 pages 107 to 175). */
 function arcaneWorth(target, m, danger, foes) {
   // Fear: it can only run. Confusion: it does what it wants on two faces of a d10.
-  if (!target.friend) return (m.flees ? 0.5 : m.confused ? 0.55 : 0) * worth(target);
+  // Befuddlement: nothing left for a caster but its hands.
+  if (!target.friend) return (m.flees ? 0.5 : m.confused ? 0.55 : m.befuddled && target.spells ? 0.7 : 0) * worth(target);
   let sum = 0;
   // Stoneskin: about two thirds of what hits is Bludgeoning, Piercing or Slashing.
   if (m.resists?.includes('slashing')) sum += 0.3 * danger;
@@ -334,6 +339,8 @@ function arcaneWorth(target, m, danger, foes) {
   // Blink: gone after about half of its turns.
   if (m.blinks) sum += 0.45 * 1.6 * danger;
   if (m.double) sum += 0.3 * 1.6 * danger;
+  // Globe of Invulnerability: what those seen casting would do with their lower spells.
+  if (m.shields_from) sum += 1.3 * danger * (foes.reduce((all, x) => all + (x.spells ? x.power : 0), 0) / Math.max(1, foes.reduce((all, x) => all + x.power, 0)));
   // Fire Shield: only whoever strikes from close by is burnt.
   if (m.strikes_back) sum += 0.3 * TURNS * diceOf(m.strikes_back.dice) * Math.min(2, foes.filter(({ space: { position: { x, y } } }) => Math.max(Math.abs(x - target.space.position.x), Math.abs(y - target.space.position.y)) <= 3).length);
   // Out of reach of those who can't fly, for whoever doesn't have to be close.
@@ -430,7 +437,9 @@ export function price(scene, { level = 0, above = 0, limited = false, concentrat
   // A higher slot than a spell needs could have been a better spell. One Focus Point of many is
   // cheap: `share` is the part of what is left.
   // A spell cast with Focus Points takes no slot, whatever its level.
-  return (points ? 0 : level + above) * each + (limited || share !== undefined ? 0.6 * each * Math.min(1, 2.5 * (share ?? 1)) : 0) + (concentration && scene.me.concentrating ? heldWorth(scene) : 0) + (backfires ? harm(scene, backfires) : 0);
+  // Above level 5 there are few slots, and few spells that need them, so each level adds less (P27).
+  const slot = Math.min(level, 5) + 0.4 * Math.max(0, level - 5);
+  return (points ? 0 : slot + above) * each + (limited || share !== undefined ? 0.6 * each * Math.min(1, 2.5 * (share ?? 1)) : 0) + (concentration && scene.me.concentrating ? heldWorth(scene) : 0) + (backfires ? harm(scene, backfires) : 0);
 }
 
 /** What anyone knows of a Construct: it doesn't sleep, breathe, feel or fear. */
@@ -522,6 +531,20 @@ function dispelWorth({ me }, { dispels, level }, counts) {
   }, 0);
 }
 
+/** Creatures of these kinds are sent home by Divine Word, whatever their Hit Points (SRD page 125). */
+const FROM_AFAR = ['celestial', 'elemental', 'fey', 'fiend'];
+/** What a Power Word or Divine Word does, by the Hit Points the target is thought to have left. */
+function heeded(does, { left, kind }) {
+  const { word, most, damage = 0 } = does.heeds;
+  const falls = { ...does, damage: { dice: 0, flat: left, types: [] } };
+  if (word === 'dies') return left <= most ? falls : { ...does, damage: { dice: damage, flat: 0, types: ['psychic'] } };
+  if (word === 'stunned') return left <= most ? { ...does, conditions: [{ condition: 'stunned', repeat_save: true }] } : does;
+  if (left <= 20) return falls;
+  if (FROM_AFAR.some((type) => kind.startsWith(type))) return { ...does, conditions: [{ condition: 'gone' }] };
+  const condition = left <= 30 ? 'stunned' : left <= 40 ? 'blinded' : left <= 50 ? 'deafened' : null;
+  return { ...does, conditions: condition ? [{ condition }] : [] };
+}
+
 /**
  * What one use is worth against one target, before its price and before the profile's rules.
  * @param {object} does from effectOf (src/rules/effects.js)
@@ -530,7 +553,8 @@ function dispelWorth({ me }, { dispels, level }, counts) {
 export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1 } = {}) {
   // With few Hit Points left, something else happens instead of the damage (Nightmare).
   const { below } = given;
-  const does = below && !target.friend && target.left <= below.hp ? { ...given, damage: { ...given.damage, dice: 0, flat: 0 }, ...below } : given;
+  const does = given.heeds && !target.friend ? heeded(given, target)
+    : below && !target.friend && target.left <= below.hp ? { ...given, damage: { ...given.damage, dice: 0, flat: 0 }, ...below } : given;
   const { priorities, teamwork } = scene.profile;
   const { me } = scene;
   if (does.creatureTypes && !does.creatureTypes.some((type) => target.kind.startsWith(type))) return 0;
@@ -629,7 +653,7 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
     // The fissure of a talisman swallows whoever fails, and only hurts the others.
     if (does.slays) expected = chance * target.left + (1 - chance) * full(does.damage);
   } else expected = full(does.damage);
-  expected *= attacks * (does.times ?? 1) * dulls;
+  expected *= attacks * (does.times ?? 1) * dulls * (does.waits ? 0.7 : 1);
   // A wound, a stomach or a fire goes on hurting (P31).
   if (does.later) expected += does.later * chance * dulls;
   // Dissonant Whispers: whoever fails runs, past the strikes of everyone beside it.

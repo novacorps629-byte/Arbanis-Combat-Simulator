@@ -564,6 +564,39 @@ After an independent review. Pages are from the SRD 5.2.1.
 
 The code is in `src/models`, `src/rules` (`combatant.ts`, `grid.ts`, `rng.ts`, `sheet.ts`, `summons.ts`), `src/services/encounter.ts` and `src/messages/en.ts`. `schemas/` and the bundled content are regenerated. The tests are in `test/rules/spell-corrections.rules.js`, outside the engine.
 
+### Corrections to changing shape, the Druid and the Ranger (P25, 2026-12-25)
+
+After an independent review. Pages are from the SRD 5.2.1.
+
+- **Wild Shape and Polymorph (pp. 42, 153 and 187).** A form that burrows has its Burrow Speed (`burrow` in `special_speeds`).
+- **Polymorph (p. 153)** "replaces" the statistics: `polymorphSheet` also leaves out the target's own Blindsight, Truesight, Immunities, Vulnerabilities, defense against missiles, untrained armor and its other features.
+- **Polymorph's limit (p. 153).** `formLimit` gives the highest Challenge Rating a creature can become. What a spell called has "CR None" and no level, which counted as no limit. It is now 0, or the level of its spell with the setting `unrated`.
+- **Immutable Form (p. 274).** A golem "can't shape-shift", so Polymorph can't be cast on it (`keepsShape`).
+- **Primal Strike (p. 43)** has `own_turn`: "Once on each of your turns", so not with an Opportunity Attack.
+- **Giant Insect (p. 136).** Venomous Spew's Poisoned condition ends at the start of the insect's next turn, Web Bolt makes the target's Speed 0 until then, and the spider clings (`clings`).
+- **Precise Hunter (p. 59) and Multiattack Defense (p. 61)** go for the attack rolls of spells as well (`hunterModes`).
+- **Superior Hunter's Prey (p. 61)** comes after any damage to the marked creature, a spell's too (`landed` in `casting.ts`), and not when no damage was taken. Superior Hunter's Defense can also answer 1 damage.
+
+The code is in `src/models/encounter.ts`, `src/rules` (`casting.ts`, `shapes.ts`, `sheet.ts`), `src/services/encounter.ts`, `src/index.ts` and `content/srd-5.2.1`. The bundled content is regenerated, and the saved list of public names has `formLimit` and `keepsShape`. The tests are in `test/rules/p25-corrections.rules.js`, outside the engine.
+
+### Spells of levels 6 to 9 (P27, 2026-12-25)
+
+The 59 spells that were still missing. What each does is data in `content/srd/patches.json`, and what no other spell does is in the new `src/services/highest-spells.ts`, which `encounter.ts` calls at fixed moments: when a spell is cast, a turn starts or ends, someone is moved or hit, an effect or an area ends. Pages are from the SRD 5.2.1.
+
+- **What a spell can say.** `unique` (a rule of its own, such as `time_stop`, `maze`, `tsunami` or `prismatic_wall`), `areas` (several areas at once: Meteor Swarm, Fire Storm), `leaves` (its caster and others leave the fight: Teleport, Plane Shift, Word of Recall, Etherealness, Gate), `power_word`, `within`, `form_rules` (`casts`, `lasting`, `without`, `most_cr`, `max_size`, `any`), `restores.pool` and `slays`. A zone can say `heals`, `shields_from`, `antimagic`, `stays`, `moves_along` and `close`, and a wall `round` and `breaks`.
+- **Actions.** `recover` (out of a Maze or an Irresistible Dance), `end_zone` (the bead of Delayed Blast Fireball), and `again` with a `condition` (Eyebite), a `form` (Shapechange, Animal Shapes), a new line (Sunbeam) or a body (Magic Jar). A cast can have `wish`, which takes a level 9 slot for another spell and skips its components.
+- **Shapes.** `shapechangeSheet` keeps the mind, the proficiencies and the Spellcasting of whoever cast Shapechange (p. 161). It builds on `polymorphSheet`.
+- **Time Stop (p. 169)** gives its caster 1d4 + 1 turns in a row, in which nobody else's effects run on. It ends as soon as someone else is affected.
+- **Antimagic Field (p. 109)** puts aside what lasts on a creature while it is inside, and refuses spells and Magic actions in and into it.
+- **Globe of Invulnerability (p. 136)** stops spells of level 5 or lower, or higher with a higher slot, that are cast from outside.
+- **Contingency (p. 119)** waits for its caster to be at half its Hit Points. `canBeContingent` says which spells it can hold.
+- **Disintegrate (p. 124)** also ends what is in `FORCE_SPELLS`. Both names are public.
+- **A ring of a Prismatic Wall (p. 155)** isn't measured against the 90 feet of a straight one.
+
+The code is in `src/models`, `src/rules` (`casting.ts`, `shapes.ts`, `sheet.ts`), `src/services` (`encounter.ts`, `highest-spells.ts`, `options.ts`, `play.ts`), `src/index.ts` and `src/messages/en.ts`. `schemas/`, the bundled content and the saved list of public names are regenerated. The tests are in `test/rules/highest-spells.rules.js` and `test/ai/highest-spells.rules.js`, outside the engine.
+
+`tests/json-schemas.test.ts` gives the compiling of a schema 30 seconds instead of 5: the monsters' schema needs most of 5 by itself. What it checks is the same.
+
 ### The Assassin (P51, 2026-12-25)
 
 The rules of a Rogue subclass that isn't in the SRD, from the sheet Allen checked. The subclass itself is in `content/arbanis/subclasses/assassin.json`, outside the engine. Four new `rules`:

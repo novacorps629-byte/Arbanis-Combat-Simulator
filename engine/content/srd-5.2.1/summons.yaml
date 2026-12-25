@@ -110,6 +110,7 @@
       - name: Spider Climb
         text: The insect can climb difficult surfaces, including along ceilings, without needing to
           make an ability check.
+        clings: true
     actions:
       - name: Multiattack
         text: "The insect makes {floor(spell_level / 2)} attacks (half this spell's level, round down)."
@@ -134,13 +135,20 @@
           range: "60"
           damage:
             - { average: "=8 + spell_level", dice: 1d10, bonus: "=3 + spell_level", type: bludgeoning }
+          on_hit:
+            - { until: start_of_mine, modifiers: [{ speed_zero: true }] }
     bonus_actions:
       - only: "form == 'centipede'"
         name: Venomous Spew
         text: "_Constitution Saving Throw:_ DC {spell_dc}, one creature the insect can see within 10
           feet. _Failure:_ The target has the Poisoned condition until the start of the insect's
           next turn."
-        save: { ability: con, dc: "=spell_dc", conditions: [poisoned], range: 10 }
+        save:
+          ability: con
+          dc: "=spell_dc"
+          range: 10
+          effects:
+            - { conditions: [poisoned], until: start_of_mine }
 
 - id: draconic-spirit
   name: Draconic Spirit

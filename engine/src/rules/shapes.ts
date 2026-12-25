@@ -22,7 +22,7 @@ import { combatantFromMonster } from "./combatant";
 import { abilityModifier } from "./dice";
 import { type AttackLine, computeSheet, type DerivedSheet, type PlayContext, stat } from "./sheet";
 
-export type ShapeSource = "wild-shape" | "polymorph";
+export type ShapeSource = "wild-shape" | "polymorph" | "shapechange";
 
 /** The Beast Shapes table (p. 42), by Druid level: how many forms, their highest CR, and flying. */
 const BEAST_SHAPES = [
@@ -31,8 +31,12 @@ const BEAST_SHAPES = [
   { level: 2, known: 4, cr: 1 / 4, fly: false },
 ] as const;
 
-/** A Challenge Rating as a number: `1/4` is 0.25. */
+/**
+ * A Challenge Rating as a number: `1/4` is 0.25. "None", which only creatures called by a spell or a
+ * feature have, counts as 0.
+ */
 export function challenge(cr: string): number {
+  if (cr === "None") return 0;
   const [over, under = "1"] = cr.split("/");
   return Number(over) / Number(under);
 }
@@ -158,15 +162,20 @@ export function polymorphSheet(
     proficiency_bonus: form.proficiency_bonus,
     armor_class: line(form.armor_class, 0),
     armor_worn: null,
+    untrained_armor: null,
+    ranged_ac: 0,
     initiative: line(form.initiative),
     speed: stat([{ source: form.name, value: walk }]),
     special_speeds: {
       climb: feet(form.speed.climb),
       fly: feet(form.speed.fly),
       swim: feet(form.speed.swim),
+      ...(form.speed.burrow ? { burrow: feet(form.speed.burrow) } : {}),
     },
     size: formSize(form),
     darkvision: senseFeet(form.senses, "Darkvision"),
+    blindsight: senseFeet(form.senses, "Blindsight"),
+    truesight: senseFeet(form.senses, "Truesight"),
     saving_throws: each((a) => ({
       modifier: form.saving_throws[a] + tired,
       proficient: form.saving_throws[a] !== abilityModifier(form.abilities[a]),
@@ -184,6 +193,8 @@ export function polymorphSheet(
     critical_hit_on: 20,
     attacks: formAttacks(form).map((a) => ({ ...a, attack_bonus: a.attack_bonus + tired })),
     resistances: [...form.resistances],
+    immunities: [...form.immunities],
+    vulnerabilities: [...form.vulnerabilities],
     condition_immunities: [
       ...form.condition_immunities,
       ...(play.conditions.has("petrified") ? ["poisoned"] : []),
@@ -192,6 +203,10 @@ export function polymorphSheet(
     actions: [],
     rules: [],
     spell_damage: [],
+    spell_range: [],
+    spell_push: [],
+    overwhelming_strike: null,
+    recovery_spells: [],
     // One that was switched on before still ends when it would.
     toggles: own.toggles.filter((t) => t.active),
     cantrips: [],
@@ -202,6 +217,53 @@ export function polymorphSheet(
     wild_shape: null,
     warnings: [],
     form,
+  };
+}
+
+/**
+ * A character's sheet while its own Shapechange lasts (p. 161, P27): as with Polymorph, but it
+ * retains its "Intelligence, Wisdom, and Charisma scores", its proficiencies and its Spellcasting.
+ */
+export function shapechangeSheet(
+  own: DerivedSheet,
+  form: MonsterDef,
+  play: PlayContext,
+): DerivedSheet {
+  const sheet = polymorphSheet(own, form, play);
+  const mind = (a: Ability) => a === "int" || a === "wis" || a === "cha";
+  const kept = <T>(mine: Record<Ability, T>, its: Record<Ability, T>) =>
+    Object.fromEntries(ABILITIES.map((a) => [a, mind(a) ? mine[a] : its[a]])) as Record<Ability, T>;
+  const modifiers = kept(own.modifiers, sheet.modifiers);
+  const bonus = own.proficiency_bonus;
+  const tired = -2 * play.exhaustion;
+  return {
+    ...sheet,
+    scores: kept(own.scores, sheet.scores),
+    modifiers,
+    proficiency_bonus: bonus,
+    saving_throws: Object.fromEntries(
+      ABILITIES.map((a) => {
+        const { proficient } = own.saving_throws[a];
+        const mine = modifiers[a] + (proficient ? bonus : 0) + tired;
+        const its = sheet.saving_throws[a];
+        return [
+          a,
+          mind(a)
+            ? own.saving_throws[a]
+            : { modifier: Math.max(mine, its.modifier), proficient: proficient || its.proficient },
+        ];
+      }),
+    ) as DerivedSheet["saving_throws"],
+    ability_checks: kept(own.ability_checks, sheet.ability_checks),
+    skills: own.skills.map((x) => {
+      const its = sheet.skills.find((y) => y.skill === x.skill);
+      const add = x.expertise ? 2 * bonus : x.proficient_from ? bonus : 0;
+      const modifier = mind(x.ability) ? x.modifier : modifiers[x.ability] + add + tired;
+      return { ...x, modifier: Math.max(modifier, its?.modifier ?? modifier) };
+    }),
+    spells: own.spells,
+    cantrips: own.cantrips,
+    spell_damage: own.spell_damage,
   };
 }
 

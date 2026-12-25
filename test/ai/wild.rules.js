@@ -6,7 +6,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeHero } from '../../src/run/heroes.js';
-import { content, onTurnOf } from '../rules/arena.js';
+import { applyOption, legalOptions, observe } from '../../src/rules/fight.js';
+import { decide } from '../../src/ai/decide.js';
+import { content, onTurnOf, withDice } from '../rules/arena.js';
 import { mage } from '../rules/heroes.js';
 import { playOut, scene, turn } from './tactics.js';
 
@@ -117,4 +119,77 @@ test('ready-made Druids and Rangers finish fights at levels 5, 11, 17 and 20', (
       }
     }
   }
+});
+
+// --- corrections from Antigravity's review of P25 ---------------------------------------------------
+
+/** A Druid that is already in the form of a Wolf, on a fresh turn. */
+const asWolf = (who, friends, foes, change = () => {}) => {
+  const from = position(who, ['C5', ...friends], foes);
+  from.state = applyOption(from.state, legalOptions(from.state).find(({ id }) => id === 'shape:wolf')).state;
+  from.state = onTurnOf(from.state, who, (copy, get) => {
+    copy.encounter.round += 1;
+    Object.assign(get(who).used, { action: false, bonus_action: false, reaction: false });
+    change(copy, copy.characters[who].state, get);
+  }, from.from);
+  return from;
+};
+const dying = (copy) => { copy.characters.fighter.state.hp.current = 0; };
+
+test('a Druid in Wild Shape leaves its form to heal a dying friend, and only when it can', () => {
+  const druid = made('druid', 5, ['wolf', 'cure-wounds']);
+  both(asWolf(druid, ['fighter D6'], ['ogre K5'], dying), (ids, told) => {
+    const [own, heal] = ['shape:own', 'spell:cure-wounds:fighter'].map((id) => ids.findIndex((x) => x.startsWith(id)));
+    assert.ok(own >= 0 && heal > own, told);
+  });
+  both(asWolf(druid, ['fighter D6'], ['ogre D4']), (ids, told) => assert.ok(!has(ids, 'shape:own'), told));
+  both(asWolf(druid, ['fighter D6'], ['ogre D4'], (copy, mine) => {
+    dying(copy);
+    noSlots(copy, mine);
+  }), (ids, told) => assert.ok(!has(ids, 'shape:own'), `no slot: ${told}`));
+});
+
+test('a Druid that spends freely takes its form again for Temporary Hit Points, and one that saves its uses doesn\'t', () => {
+  const druid = made('druid', 11, ['wolf']);
+  const again = (spending) => {
+    const from = asWolf(druid, [], ['ogre D5', 'ogre B7'], (copy, mine) => {
+      mine.hp.temp = 0;
+      mine.uses_spent['druid:wild-shape'] = 0;
+    });
+    from.profiles.set('mine', { ...from.profiles.get('mine'), spending });
+    return from;
+  };
+  both(again(1), (ids, told) => assert.ok(has(ids, 'shape:wolf'), told));
+  both(again(0.4), (ids, told) => assert.ok(!has(ids, 'shape:wolf'), told));
+});
+
+test('a Druid without a use of Wild Shape gives a low spell slot for one, when a form is what it needs', () => {
+  const druid = made('druid', 5, ['wolf']);
+  both(position(druid, ['C5'], ['ogre D5'], (copy, mine) => {
+    mine.uses_spent['druid:wild-shape'] = 2;
+    mine.spell_slots_spent = [3, 3, 2, 0, 0, 0, 0, 0, 0];
+  }), (ids, told) => {
+    const [slot, shape] = ['feature:druid:wild-resurgence:1', 'shape:'].map((id) => ids.findIndex((x) => x.startsWith(id)));
+    assert.ok(slot >= 0 && shape > slot, told);
+  });
+});
+
+test("Superior Hunter's Defense is kept for someone worse who is still to strike", () => {
+  const ranger = made('ranger', 15);
+  const asks = (foes) => {
+    const from = position(ranger, ['C5'], foes);
+    const [first] = from.state.encounter.combatants.filter(({ id }) => id.startsWith('goblin') || id.startsWith('bandit'));
+    from.state = withDice(onTurnOf(from.state, first.id, (copy) => { copy.encounter.order = [first.id, ...copy.encounter.order.filter((id) => id !== first.id && id !== ranger), ranger]; copy.encounter.turn = 0; }, from.from), [20, 19]);
+    let done = applyOption(from.state, legalOptions(from.state).find(({ kind, target }) => kind === 'attack' && target === ranger));
+    for (let i = 0; i < 5 && observe(done.state, 'left').asked?.kind !== 'hunters_defense'; i++) done = applyOption(done.state, legalOptions(done.state).at(-1));
+    assert.equal(observe(done.state, 'left').asked.kind, 'hunters_defense');
+    return decide(done.state, from.profiles, 'fast').id;
+  };
+  assert.notEqual(asks(['bandit D5']), 'decline');
+  assert.equal(asks(['bandit D5', 'fire-giant D6']), 'decline');
+});
+
+test('Plant Growth is cast when the enemies stand among plants and nobody of its own is beside them', () => {
+  mage(5, 'plant-growth');
+  both(position('mage', ['A5', 'fighter B7'], ['ogre K3', 'ogre K6', 'ogre M9', 'ogre N5']), (ids, told) => assert.ok(has(ids, 'spell:plant-growth'), told));
 });

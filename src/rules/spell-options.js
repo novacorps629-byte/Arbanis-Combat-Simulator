@@ -12,6 +12,7 @@ import { spaceOf } from './movement.js';
 import { placesNear } from './nature.js';
 import { isHiddenFrom } from './senses.js';
 import { offerForms } from './shapes.js';
+import { offerHighest } from './highest-options.js';
 import { offerArcane } from './arcane-options.js';
 
 const FEET_UP = 30;
@@ -85,10 +86,14 @@ function dispels(state, { targets, range, level }, offer) {
 }
 const viewSide = (state) => engine.currentCombatant(state.encounter)?.side;
 
+/** What a Wish can duplicate: "any other spell of level 8 or lower" that does something in a fight. */
+const wishesOf = ({ spells }) => Object.values(spells).filter(({ level, mechanics: m, item_power: item }) => level > 0 && level < 9 && m && !m.no_combat_effect && !m.before_fight && !m.counters && !item).map(({ id }) => id);
+
 /** Whom a wall's damage would catch, or null when one of its own side would be among them. */
 function burnt(state, me, wall, spell, slot, casting) {
   const { mechanics, level } = spell;
-  if (!mechanics.damage.length) return undefined;
+  // Only fire burns on the inside. The other walls hurt whoever is in the wall itself (highest-options.js).
+  if (!mechanics.damage.length || !mechanics.wall.side) return undefined;
   const { save_dc: dc } = casting ?? viewOf(state, me.id).spellcasting[0] ?? {};
   const away = mechanics.wall.round / 5;
   const near = (x) => spaceSquares(spaceOf(state, x.id)).some((at) =>
@@ -147,7 +152,13 @@ export function offerSpell(state, me, { action, targets }, offer) {
   const range = Number.parseInt(spell.range, 10) || 5;
   // Cast from an item, at the item's level and with its save DC.
   const power = action.power && itemPowers(state, me.id).find((x) => x.instance.id === action.item && x.power.id === action.power).power;
-  const slot = action.slot_level ?? Math.max(spell.level, power?.level ?? 0);
+  const slot = action.wish ? spell.level : action.slot_level ?? Math.max(spell.level, power?.level ?? 0);
+  // What Wish duplicates costs its own slot, whatever level the spell has (page 175).
+  if (action.wish) {
+    const plain = offer;
+    offer = (target, change, more = {}) => plain(target, change, { ...more, ...(more.does ? { does: { ...more.does, level: 9, above: 0 } } : {}), choose: { ...more.choose, spell: around(state).wishes ??= wishesOf(around(state).catalog) } });
+  }
+  if (offerHighest(state, me, { spell, slot, targets }, offer)) return true;
   if (m.teleports) {
     const squares = squaresToAppear(state, me, m.teleports, Boolean(m.brings));
     const enemies = enemiesOf(state, me);
@@ -173,7 +184,7 @@ export function offerSpell(state, me, { action, targets }, offer) {
       const choose = { to: { feet: m.carries } };
       offer(id, { targets: [id], to: { ...position, altitude: altitude + FEET_UP } }, { way: 'up', choose }) || offer(id, { targets: [id] }, { choose });
     }
-  } else if (m.shapes) offerForms(state, me, { targets, range, slot }, offer);
+  } else if (m.shapes) offerForms(state, me, { spell, targets, range, slot }, offer);
   else if (m.revives) {
     for (const id of targets.ids.filter((x) => memberOf(state, x).side === me.side)) {
       offer(id, { targets: [id] }, { does: { roll: 'none', damage: nothing, range: 5, level: slot, revives: m.revives.hp } });

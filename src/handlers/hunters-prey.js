@@ -2,7 +2,8 @@
 // creature marked by your Hunter's Mark, you can also deal that spell's extra damage to a different
 // creature that you can see within 30 feet of the first creature."
 //
-// It is asked as a moment, `prey { who, from }`, right after the attack that did the damage.
+// It is asked as a moment, `prey { who, from }`, right after the attack or the spell that did the
+// damage. The engine remembers whom it was done to as `prey`, until the next action.
 
 import { engineCheck, isDead, memberOf } from '../rules/fight.js';
 import { addAfter, addReaction, addTask, ask, wouldAsk } from '../rules/moments.js';
@@ -27,11 +28,9 @@ addReaction({
 
 addTask('preyed', () => {});
 
-addAfter((work, { action }) => {
-  const { state } = work;
-  if (action.type !== 'attack') return;
-  const { prey } = memberOf(state, action.id) ?? {};
-  if (!prey) return;
-  const moment = { kind: 'prey', who: action.id, from: prey };
-  if (wouldAsk(state, moment)) ask(work, moment, { kind: 'preyed' });
+addAfter((work) => {
+  for (const { id, prey } of work.state.encounter.combatants) {
+    const moment = { kind: 'prey', who: id, from: prey };
+    if (prey && wouldAsk(work.state, moment)) ask(work, moment, { kind: 'preyed' });
+  }
 });

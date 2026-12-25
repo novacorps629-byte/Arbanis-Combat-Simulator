@@ -541,6 +541,7 @@ export {
 export {
   applyAction,
   carriedItems,
+  spentAtFirst,
   combatantFromCharacter,
   computePlaySheet,
   createState,

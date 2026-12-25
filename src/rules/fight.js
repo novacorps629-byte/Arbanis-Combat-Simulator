@@ -17,7 +17,7 @@ import { engineGrid } from '../core/engine-grid.js';
 import { createGrid, key, parseSquare, segmentsMeet, spaceForSize, squareName } from '../core/grid.js';
 import { createStreams, rollDie } from '../core/rng.js';
 import { credit, describeAction } from '../log/events.js';
-import { abilitiesOf, cursersOf, effectOf, healReachOf, isReckless, kindOf, looksOf, ownPart } from './effects.js';
+import { abilitiesOf, cursersOf, effectOf, healReachOf, hitPowers, itemCost, isReckless, kindOf, looksOf, ownPart } from './effects.js';
 import { isCharmedBy, isHiddenFrom, isSentAway, preyOf } from './senses.js';
 import { addTask, answer, ask, carryOn, doNext, lookAfter, question, wouldAsk } from './moments.js';
 import { addFeature, addMore, inAttacks, recoverable, attackChoices, castWays, featureRefusal, cubesBeside, forcePoints, isHelpful } from './more-options.js';
@@ -73,8 +73,15 @@ export function around(state) {
   return found;
 }
 const attach = (state, content, map) => {
-  const grid = createGrid(map, { ...state.map, settings: state.settings.grid });
-  surroundings.set(state, { content, catalog: content.catalog, map: grid, grid: engineGrid(grid) });
+  const { map: now, settings } = state;
+  const grid = createGrid(map, { ...now, settings: settings.grid });
+  const thinner = new Map();
+  const without = (zones) => {
+    const name = zones.join(' ');
+    if (!thinner.has(name)) thinner.set(name, createGrid(map, { ...now, clouds: now.clouds.filter(({ zone }) => !zones.includes(zone)), settings: settings.grid }));
+    return thinner.get(name);
+  };
+  surroundings.set(state, { content, catalog: content.catalog, map: grid, grid: engineGrid(grid, without) });
   return state;
 };
 export const follow = (state, from) => {
@@ -570,10 +577,11 @@ function glowsOf(state) {
 
 /** Puts the smoke, fog, Darkness and light of lasting spells on the map, and takes away what has ended. */
 function spreadClouds(state) {
-  const clouds = state.encounter.zones.filter(({ obscures }) => obscures).map(({ id, obscures }) => ({
+  const clouds = state.encounter.zones.filter(({ obscures }) => obscures).map(({ id, obscures, clear_to_caster: clear }) => ({
     squares: engine.zoneSquares(state.encounter, id, context(state)).map(({ x, y }) => key(x, y)),
     level: obscures === 'light' ? 'light' : 'heavy',
     magical: obscures === 'darkness',
+    ...(clear ? { zone: id } : {}),
   }));
   const { id, doors, clouds: were, ...rest } = state.map;
   const glows = glowsOf(state);
@@ -1054,7 +1062,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
           named,
           cost,
           label: `${label}${way ? ` (${way})` : ''}${target === undefined ? '' : kind === 'item' && memberOf(state, target).side === me.side ? target === who ? '' : ` for ${name(target)}` : ` at ${name(target)}`}`,
-          ...(does ? { does } : {}),
+          ...(does ? { does: kind === 'item' ? itemCost(state, me, { ...action, ...change }, does) : does } : {}),
           ...(mechanics?.no_combat_effect ? { noEffect: true } : {}),
           ...(mechanics?.dashes ? { dashes: true } : {}),
           ...(target === undefined ? {} : { target }),
@@ -1064,7 +1072,14 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
       const special = (target, change, { way, choose = {}, does } = {}) => offer(target, change, { ...more, ...choose }, way, does);
       if (kind !== 'ability' && (offerSpell(state, me, { action, targets }, special) || (kind === 'spell' && (offerHoly(state, me, { action, targets }, special) || offerNature(state, me, { action, targets }, special))))) return;
       if (mechanics?.no_combat_effect) offer(undefined, { targets: [] }, {}, 'no combat effect');
-      else if (kind === 'item' && mechanics?.summon) offer(undefined, { targets: [] }, more);
+      else if (mechanics?.makes_slot) {
+        // Rod of Absorption (page 241): any level of its slots that has one spent, for as many charges.
+        const { spell_slots: slots } = me.character === null ? { spell_slots: [] } : engine.computePlaySheet(state.characters[me.character].build, state.characters[me.character].state, around(state).catalog).play;
+        for (const { level } of slots.filter((slot) => slot.spent > 0 && charges.includes(slot.level))) {
+          const change = { targets: [me.id], charges: level };
+          offer(undefined, change, {}, `level ${level}`, effectOf(state, { ...action, ...change }));
+        }
+      } else if (kind === 'item' && mechanics?.summon) offer(undefined, { targets: [] }, more);
       else if (mechanics?.force) {
         // Shown with its force beside each enemy it can attack at once.
         for (const target of enemies(state.encounter.combatants.filter((x) => x.position && !isDead(state, x)).map(({ id }) => id))) {
@@ -1186,8 +1201,10 @@ export function applyOption(state, option) {
     work.events.push({ type: 'reaction', who, moment: moment.kind, used: action.with, ...(label ? { label } : {}) });
     answer(work, action.with);
   } else if (action.type === 'decide') {
-    const { combatant: who, kind } = pendingOf(state);
-    work.events.push({ type: 'answer', who, kind, use: action.use });
+    const { combatant: who, kind, options: ways } = pendingOf(state);
+    // A power of an item goes by its name: "Striking (2 charges)".
+    const used = kind === 'item_hit' ? ways?.find(({ id }) => id === action.use)?.label : undefined;
+    work.events.push({ type: 'answer', who, kind, use: action.use, ...(used ? { with: used } : {}) });
     work.act(action);
   } else if (action.type === 'next_turn') endTurn(work);
   else if (action.type === 'leave') {
@@ -1456,7 +1473,8 @@ function askedOf(state, side, { kind, recommended, about, action }) {
   const { dc, ...known } = about ?? {};
   const isOwn = (id) => memberOf(state, id)?.side === side;
   const does = about?.d20 !== undefined && action.type === 'cast' && isOwn(action.id) ? effectOf(state, action) : null;
-  return { kind, recommended, ...known, ...(dc !== undefined && !isOwn(about.by) ? { dc } : {}), ...(does ? { does } : {}) };
+  const powers = kind === 'item_hit' ? hitPowers(state, about.by, about.target) : null;
+  return { kind, recommended, ...(powers ? { powers } : {}), ...known, ...(dc !== undefined && !isOwn(about.by) ? { dc } : {}), ...(does ? { does } : {}) };
 }
 
 export function observe(state, side) {

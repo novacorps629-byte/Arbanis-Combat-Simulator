@@ -138,6 +138,9 @@ export const EncounterCombatantSchema = z.object({
    */
   /** The turn it last used one of its foretelling rolls on, as "round:turn" (P37). */
   foretold_on: z.string().optional(),
+  /** The turn Witch's Brand last hurt it, as "round:turn", and Death Knock's last round (P35). */
+  branded_on: z.string().optional(),
+  knocked: z.int().optional(),
   cast_this_turn: z
     .object({
       slot: z.boolean().default(false),
@@ -910,6 +913,7 @@ export const PendingSchema = z.object({
     // Our addition: what a monster does instead of its attack's damage (Smother).
     "instead",
     "monster_reaction",
+    "charm",
     "new_target",
     // Our addition: cast Feather Fall as someone falls.
     "feather_fall",

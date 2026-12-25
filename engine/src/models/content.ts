@@ -438,6 +438,11 @@ export const FEATURE_RULES = [
   // P37: two foretelling rolls each Long Rest, and the Proficiency Bonus on Passive Perception.
   "prescience",
   "uncanny_observation",
+  // P35: the Seer's two or three omens, One Shadow, and The Old Magic Remembers.
+  "omens",
+  "threads_in_hand",
+  "one_shadow",
+  "old_magic_remembers",
   "overcome_defenses",
   "overwhelming_strike",
   "merge_with_shadows",
@@ -584,6 +589,25 @@ export const SummonOverridesSchema = z.strictObject({
   cannot_attack: z.boolean().optional(),
 });
 export type SummonOverrides = z.infer<typeof SummonOverridesSchema>;
+
+/** The witch's charms that `modifies_roll` and `save` can't say (P35, our addition). */
+export const CHARMS = [
+  "blackthorn",
+  "evil_eye_bead",
+  "witch_bottle",
+  "iron_nail",
+  "corn_dolly",
+  "poppet",
+  "hand_of_glory",
+  "witchs_ladder",
+  "puppet_thread",
+  "rekindling",
+  "wishbone",
+  "broken_mirror",
+  "coffin_nail",
+  "straw_double",
+] as const;
+export type Charm = (typeof CHARMS)[number];
 
 /**
  * A feature you use in a turn (Second Wind, Action Surge, Flurry of Blows): its economy, the
@@ -765,6 +789,8 @@ export const FeatureActionSchema = z.strictObject({
       dazes: z.boolean().optional(),
       /** The conditions last until the start of the target's next turn (Knotted Cord; our addition). */
       until_its_turn: z.boolean().optional(),
+      /** The conditions last until the end of the target's next turn (Ill Omen; P35). */
+      until_its_turn_ends: z.boolean().optional(),
       /** The target repeats the save at the end of each of its turns (Intimidating Presence). */
       repeats: z.boolean().optional(),
     })
@@ -775,6 +801,12 @@ export const FeatureActionSchema = z.strictObject({
    * addition). Once a round, so also `once_per_turn`.
    */
   marks_fate: z.boolean().optional(),
+  /** How often it can be used in one turn, each time on another enemy (Twice-Marked Fate; P35). */
+  per_turn: z.int().min(2).optional(),
+  /** A witch's charm that answers something other than a roll's outcome (`witchcraft.ts`; P35). */
+  charm: z.enum(CHARMS).optional(),
+  /** It calls its user's familiar back beside them with all its Hit Points (One Shadow; P35). */
+  recalls: z.boolean().optional(),
   /** Its user has to see its target (Divine Spark; our addition). */
   needs_sight: z.boolean().optional(),
   /**
@@ -895,7 +927,15 @@ export const FeatureActionSchema = z.strictObject({
    * (Magic Initiate; our addition).
    */
   cast: z
-    .strictObject({ spell: z.string(), summon: SummonOverridesSchema.optional() })
+    .strictObject({
+      spell: z.string(),
+      summon: SummonOverridesSchema.optional(),
+      /**
+       * Without Concentration, for 1 minute, until its caster casts it again, is Incapacitated or
+       * dies (War God's Blessing; P35, our addition).
+       */
+      blessed: z.boolean().optional(),
+    })
     .nullable()
     .default(null),
   /**
@@ -1028,6 +1068,11 @@ export const ResourceSchema = z.strictObject({
         .optional(),
       /** P37: its targets must be able to hear the caster. */
       heard: z.boolean().optional(),
+      /**
+       * P35: her Hit Point maximum drops by twice her class level, until she has finished three Long
+       * Rests (one with `old_magic_remembers`), and only then its use comes back (Withering).
+       */
+      withers: z.boolean().optional(),
     })
     .optional(),
   /** For `long` resources that regain only this many uses on a Long Rest (our addition). */
@@ -1621,6 +1666,8 @@ export const ModifierSchema = z.object({
   move_or_action: z.boolean().optional(),
   /** One attack when it takes the Attack action (Slow). */
   one_attack: z.boolean().optional(),
+  /** It can't take Legendary Actions (Coffin Nail; P35). */
+  no_legendary: z.boolean().optional(),
   /** The chance in a hundred that a spell with a Somatic component fails (Slow). */
   spell_fails: z.int().min(1).max(100).optional(),
   /** What it has until the end of its next turn, once this ends for whatever reason (Haste). */
@@ -2637,6 +2684,8 @@ export const SpellDefSchema = z.strictObject({
   concentration: z.boolean().default(false),
   /** Not a spell, but what a magic item does, written like one (`ItemPowerSchema`; our addition). */
   item_power: z.boolean().optional(),
+  /** Not a spell, but what a witch's thrown brew does (P35, our addition). */
+  brew: z.boolean().optional(),
   /** What the spell does, as data; `null` while it's only text. */
   mechanics: SpellMechanicsSchema.nullable().default(null),
 });
@@ -2690,6 +2739,15 @@ export const ConditionSchema = z.strictObject({
   no_teleport: z.boolean().optional(),
   /** A curse: one creature has at most one of them from the same witch (our addition). */
   curse: z.boolean().optional(),
+  // Our additions, for the witch's curses (P35).
+  /** The first damage it takes each turn is this much more: its source's Proficiency Bonus. */
+  branded: z.boolean().optional(),
+  /** It makes one fewer attack with the Attack action or a Multiattack, but at least one. */
+  fewer_attacks: z.boolean().optional(),
+  /** It can't regain Hit Points, and has no Resistance to Necrotic damage. */
+  wastes: z.boolean().optional(),
+  /** The first attack each round that hits it while it is Bloodied is a Critical Hit. */
+  dooms: z.boolean().optional(),
 });
 export type ConditionDef = z.infer<typeof ConditionSchema>;
 
@@ -2822,6 +2880,27 @@ export const ItemHitSchema = z.strictObject({
 });
 export type ItemHit = z.infer<typeof ItemHitSchema>;
 
+/** What a brew does from a witch level on (P35, our addition). */
+export const BrewSchema = z.strictObject({
+  level: z.int().min(1).max(20),
+  /** Hit Points regained, as dice. */
+  heal: z.string().optional(),
+  /** Temporary Hit Points: this many, and the witch's level on top. */
+  temp_hp: z.int().min(0).optional(),
+  /** Thrown, as `throws`. */
+  throws: z.strictObject({ spell: z.string(), dc: z.int() }).optional(),
+  /** Whoever drinks it is rid of these conditions: of one of them, or with `all` of every one. */
+  removes: z.array(z.string()).default([]),
+  all: z.boolean().default(false),
+  /**
+   * What it changes for whoever drinks it, for so many rounds. A `resists` of `$variant` is the type
+   * that this kind of the item is named after (Warding Tonic).
+   */
+  modifiers: z.array(ModifierSchema).default([]),
+  rounds: z.int().min(1).default(10),
+});
+export type Brew = z.infer<typeof BrewSchema>;
+
 /**
  * A magic item. Armor, weapons and some staffs are magic versions of a mundane item: `base`
  * says which ones, and each item in an inventory records the one it is. While the item is
@@ -2876,6 +2955,11 @@ export const MagicItemSchema = z.strictObject({
    * (Smoke Pot, Sleep Dust; our addition).
    */
   throws: z.strictObject({ spell: z.string(), dc: z.int() }).optional(),
+  /**
+   * A witch's brew by the level of whoever brewed it: the last of these that isn't above it counts
+   * (strong brews at 9, deep-steeped ones at 15; P35, our addition).
+   */
+  brew: z.array(BrewSchema).min(1).optional(),
   /** What its holder can do with it, and what its hits do more (our additions, P45). */
   powers: z.array(ItemPowerSchema).optional(),
   on_hit: z.array(ItemHitSchema).optional(),

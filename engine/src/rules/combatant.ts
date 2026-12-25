@@ -26,12 +26,14 @@ import {
 } from "../models/content";
 import type { Message } from "../models/messages";
 import {
+  countsAgainst,
   type DamageInstance,
   type DamagePart,
   type DamageResult,
   type Defenses,
   formatDamage,
   isBloodied,
+  isPlain,
   type RolledDamage,
   rollDamage,
   rollDamageTwice,
@@ -139,6 +141,8 @@ export interface Combatant {
   readonly heals_most?: boolean;
   /** It has Heroic Inspiration to spend (a character's; the caller takes it away). */
   readonly heroic_inspiration?: boolean;
+  /** AC it has only against ranged attack rolls (Arrow-Catching Shield; our addition). */
+  readonly ranged_ac?: number;
   // Our additions, for the martial classes (P21).
   /** Its Strength score (Indomitable Might). */
   readonly strength?: number;
@@ -159,6 +163,8 @@ export interface SpellDamageBonus {
   readonly dice?: string | null;
   readonly cantrip: boolean;
   readonly list: string | null;
+  /** Spells of other lists that count for it too: a Druid's Circle Spells (our addition). */
+  readonly also?: readonly string[];
   readonly school: string | null;
   readonly damage_type: string | null;
   readonly one_roll: boolean;
@@ -177,8 +183,10 @@ export interface Decision {
     | "inspiration"
     | "legendary_resistance"
     | "uncanny_dodge"
+    | "hunters_defense"
     | "zone_force"
     | "indomitable"
+    | "ring_of_evasion"
     | "deflect_attacks"
     | "relentless_rage"
     | "roll_reaction"
@@ -199,6 +207,7 @@ export interface Decision {
     | "stroke_of_luck"
     | "peerless_aim"
     | "slow_fall"
+    | "fall_into_water"
     | "counterspell";
   /** Who decides. */
   readonly combatant: Combatant;
@@ -998,6 +1007,8 @@ export interface AttackOptions {
   cursed?: boolean;
   /** The weapon is thrown, so not held in two hands (our addition). */
   thrown?: boolean;
+  /** The target's creature type, for what a weapon does to some (Dragon Slayer; our addition). */
+  foe?: string;
 }
 
 /**
@@ -1348,7 +1359,9 @@ export function makeAttack(
     }
   }
   if (decoy) hit = false;
-  const critical_hit = !decoy && (criticalRoll || (hit && critical_on_hit));
+  // Adamantine Armor (our addition): "any Critical Hit against you becomes a normal hit".
+  const critical_hit =
+    !decoy && (criticalRoll || (hit && critical_on_hit)) && !target.rules.includes("no_criticals");
   const base = {
     attacker: attacker.name,
     target: target.name,
@@ -1376,9 +1389,15 @@ export function makeAttack(
   if (light_extra && line.light_extra_damage_parts) base_parts = line.light_extra_damage_parts;
   else if (cleave && line.cleave_damage_parts) base_parts = line.cleave_damage_parts;
   else if (two_handed && line.two_handed_damage_parts) base_parts = line.two_handed_damage_parts;
-  const parts = [...base_parts, ...extra].filter(
-    (p) => !p.when || (p.when === "cursed" ? options.cursed : roll.mode === "advantage"),
-  );
+  const whens = {
+    advantage: roll.mode === "advantage",
+    cursed: options.cursed,
+    twenty: roll.d20 === 20,
+  };
+  const counts = (p: DamagePart) =>
+    (!p.when || whens[p.when]) && countsAgainst(p, options.foe ?? "", options.thrown ?? false);
+  const parts = [...base_parts, ...extra].filter(counts);
+  const own = base_parts.filter((p) => !p.extra && counts(p)).length;
   // Overwhelming Strike (p. 88; our addition): "When you roll a 20 on the d20 for an attack roll".
   if (attacker.overwhelming_strike && roll.d20 === 20) {
     parts.push({ dice: null, bonus: attacker.overwhelming_strike, type: line.damage_type });
@@ -1394,13 +1413,17 @@ export function makeAttack(
     both;
   const least = great && !options.thrown ? 3 : 1;
   const damage = options.savage
-    ? rollDamageTwice(parts, base_parts.length, { critical: critical_hit, rng, least })
+    ? rollDamageTwice(parts, own, { critical: critical_hit, rng, least })
     : rollDamage(parts, { critical: critical_hit, rng, least });
-  const ignores = attacker.rules.includes("overcome_defenses");
+  // The Boon of Irresistible Offense, and a magic weapon whose own damage ignores Resistance.
+  const overcomes = attacker.rules.includes("overcome_defenses");
+  const ignores = (type: string) =>
+    (overcomes && PHYSICAL.includes(type)) ||
+    (line.ignores_resistance && type === line.damage_type);
   const instances = damage.parts.map((p) => ({
     amount: p.total,
     type: p.type,
-    ...(ignores && PHYSICAL.includes(p.type) ? { ignores_resistance: true } : {}),
+    ...(ignores(p.type) ? { ignores_resistance: true } : {}),
   }));
   const outcome = takeDamage(
     { hp: target.hp, temp: target.temp_hp, max: target.max_hp },
@@ -1452,7 +1475,7 @@ export function rollAttack(
   if (light_extra && line.light_extra_damage_parts) base_parts = line.light_extra_damage_parts;
   else if (cleave && line.cleave_damage_parts) base_parts = line.cleave_damage_parts;
   else if (two_handed && line.two_handed_damage_parts) base_parts = line.two_handed_damage_parts;
-  const parts = [...base_parts, ...extra];
+  const parts = [...base_parts.filter(isPlain), ...extra];
   return {
     attack: line.name,
     roll,
@@ -1481,6 +1504,8 @@ export interface SaveResult {
   readonly automatic_success?: string;
   /** It failed, and Legendary Resistance made it a success (one use spent). */
   readonly legendary_resistance: boolean;
+  /** A failure turned into a success with a Ring of Evasion (our addition). */
+  readonly evaded?: boolean;
   /** Why the roll had Advantage or Disadvantage, if it did. */
   readonly reasons: readonly string[];
   /** `reasons` as messages (for translation). */
@@ -1561,7 +1586,11 @@ export function rollSavingThrow(
   const what = message("roll.save", { ability: message(`ability.${ability}`) });
   const before = reactBefore({ kind: "save", roller: combatant }, what, decide);
   const reasons = [...saveModes(combatant, ability), ...modes, ...before.modes];
-  if (against.includes("charmed") && combatant.advantages.includes("save_against.charmed")) {
+  if (
+    (["charmed", "poisoned"] as const).some(
+      (x) => against.includes(x) && combatant.advantages.includes(`save_against.${x}`),
+    )
+  ) {
     reasons.push(modeReason("advantage", message("reason.features", { name: combatant.name })));
   }
   if (combatant.save_against?.some((x) => against.includes(x))) {
@@ -1625,12 +1654,19 @@ export function rollSavingThrow(
     total < dc ? lucky(combatant, roll, { kind: "save", total, target: dc }, what, decide) : null;
   if (luck) ({ roll, total } = luck);
   const legendary = total < dc && resist(total);
+  // Ring of Evasion (our addition): "When you fail a Dexterity saving throw while wearing the ring,
+  // you can take a Reaction to expend 1 charge to succeed on that save instead."
+  const evades = combatant.rules.includes("evasion_charges") && ability === "dex" && !legendary;
+  const asked = message("decision.ring_of_evasion", { name: combatant.name, what, total, dc });
+  const evaded =
+    evades && total < dc && decide(decision("ring_of_evasion", combatant, asked, true));
   const saved: SaveResult = {
     ...base,
     roll,
     total,
     indomitable,
-    success: total >= dc || legendary,
+    ...(evaded ? { evaded } : {}),
+    success: total >= dc || legendary || evaded,
     automatic_failure: null,
     legendary_resistance: legendary,
     reasons: resolved.reasons,
@@ -1906,7 +1942,8 @@ export function rollAbilityCheck(
   const reasons: ModeReason[] = [...modes];
   if (
     combatant.advantages.includes(`check.${ability}`) ||
-    (skill === "athletics" && combatant.advantages.includes("check.athletics"))
+    ((skill === "athletics" || skill === "stealth") &&
+      combatant.advantages.includes(`check.${skill}`))
   ) {
     reasons.push(modeReason("advantage", message("reason.features", { name: combatant.name })));
   }
@@ -2189,6 +2226,7 @@ export function combatantFromMonster(
         reach: a.kind === "ranged" ? null : (a.reach ?? 5),
         range: parseRange(a.range),
         ...(a.hunts_cursed ? { hunts_cursed: true } : {}),
+        ...(a.spell_attack ? { spell_attack: true } : {}),
       },
     ];
   });

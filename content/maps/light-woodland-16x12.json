@@ -7,7 +7,9 @@
   "size": [16, 12],
   "light": "bright",
   "squares": {
-    "cover": { "F3": "half", "H9": "half", "J2": "half", "J11": "half", "L6": "half" }
+    "cover": { "F3": "half", "H9": "half", "J2": "half", "J11": "half", "L6": "half" },
+    "trees": ["F3", "H9", "J2", "J11", "L6"],
+    "plants": "all"
   },
   "walls": [
     { "from": [5, 2], "to": [6, 2], "blocks": ["move"], "tall": true },

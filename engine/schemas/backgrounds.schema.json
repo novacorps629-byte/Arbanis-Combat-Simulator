@@ -219,6 +219,18 @@
             "type": "string"
           }
         },
+        "immunities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "vulnerabilities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "cantrips": {
           "default": [],
           "type": "array",
@@ -559,6 +571,19 @@
                   }
                 },
                 "additionalProperties": false
+              },
+              "long_rest_regain": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -590,12 +615,14 @@
                 "type": "string",
                 "enum": [
                   "ac",
+                  "ac.ranged",
                   "attack.critical",
                   "attack.ranged",
                   "attacks",
                   "checks",
                   "darkvision",
                   "truesight",
+                  "blindsight",
                   "hp_per_class_level",
                   "hp_per_level",
                   "initiative",
@@ -691,6 +718,11 @@
                     "type": "null"
                   }
                 ]
+              },
+              "cap": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
               },
               "when": {
                 "default": null,
@@ -841,6 +873,15 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "weapons": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "beast_form": {
+                    "type": "boolean"
                   }
                 },
                 "additionalProperties": false
@@ -924,7 +965,9 @@
                   "attack.spell",
                   "attacked",
                   "check.athletics",
+                  "check.stealth",
                   "save_against.charmed",
+                  "save_against.poisoned",
                   "save.str",
                   "save.dex",
                   "save.con",
@@ -950,7 +993,9 @@
                       "attack.spell",
                       "attacked",
                       "check.athletics",
+                      "check.stealth",
                       "save_against.charmed",
+                      "save_against.poisoned",
                       "save.str",
                       "save.dex",
                       "save.con",
@@ -1022,6 +1067,31 @@
               "sear_undead",
               "sustaining_cantrips",
               "restoring_touch",
+              "no_criticals",
+              "spell_resistance",
+              "spell_guard",
+              "displaced",
+              "sure_footed",
+              "free_action",
+              "missile_proof",
+              "evasion_charges",
+              "quick_heels",
+              "warmth",
+              "spell_turning",
+              "wound_closure",
+              "feather_fall",
+              "missile_resistance",
+              "beast_spells",
+              "far_cantrips",
+              "tireless",
+              "relentless_hunter",
+              "precise_hunter",
+              "foe_slayer",
+              "hunters_lore",
+              "horde_breaker",
+              "escape_the_horde",
+              "multiattack_defense",
+              "superior_hunters_defense",
               "primal_knowledge",
               "instinctive_pounce",
               "retaliation",
@@ -1201,6 +1271,9 @@
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991
+                  },
+                  "for_slot": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -1237,6 +1310,22 @@
                       ],
                       "additionalProperties": false
                     }
+                  },
+                  "bonus": {
+                    "type": "string",
+                    "enum": [
+                      "str",
+                      "dex",
+                      "con",
+                      "int",
+                      "wis",
+                      "cha"
+                    ]
+                  },
+                  "min": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
                   }
                 },
                 "required": [
@@ -1274,6 +1363,35 @@
               },
               "vanishes": {
                 "type": "boolean"
+              },
+              "limited_by": {
+                "type": "string"
+              },
+              "veils": {
+                "type": "boolean"
+              },
+              "spreads_mark": {
+                "type": "boolean"
+              },
+              "shelters": {
+                "type": "object",
+                "properties": {
+                  "size": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "moves": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "size",
+                  "moves"
+                ],
+                "additionalProperties": false
               },
               "unarmored": {
                 "type": "boolean"
@@ -2209,6 +2327,12 @@
                           "type": "string"
                         }
                       },
+                      "random": {
+                        "type": "boolean"
+                      },
+                      "all": {
+                        "type": "boolean"
+                      },
                       "cannot_attack": {
                         "default": false,
                         "type": "boolean"
@@ -2616,6 +2740,25 @@
                         "minimum": 0,
                         "maximum": 9007199254740991
                       }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "count_ability": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "str",
+                        "dex",
+                        "con",
+                        "int",
+                        "wis",
+                        "cha"
+                      ]
                     },
                     {
                       "type": "null"

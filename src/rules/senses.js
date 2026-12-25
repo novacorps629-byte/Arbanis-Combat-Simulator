@@ -28,7 +28,7 @@ export const mayStrikeAway = (state, id) =>
  */
 export const isCharmedBy = (state, who, charmer) =>
   (state.encounter.effects.some((x) => x.condition === 'charmed' && x.target === who && x.source === charmer) ||
-    state.encounter.marks.some(({ on, by, modifier }) => on === who && modifier?.charmed && find(state, by)?.side === find(state, charmer)?.side))
+    state.encounter.marks.some(({ on, by, modifier }) => on === who && modifier?.charmed && modifier.charmed !== 'charmer' && find(state, by)?.side === find(state, charmer)?.side))
   // It has no effect in an Aura of Devotion (page 56).
   && !state.encounter.marks.some(({ on, modifier }) => on === who && modifier?.unaffected_by?.includes('charmed'));
 

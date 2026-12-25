@@ -20,6 +20,7 @@ const CHOICES = {
   'barriers.flyOver': ['10-feet', 'never'], // D34: how high up a creature passes over furniture
   'push.uphill': ['blocked', 'moved'], // D33: a push stops where the ground rises, or goes up it
   'pull.uphill': ['moved', 'blocked'], // D67: a pull, such as Thorn Whip's, does bring someone up
+  'jump.path': ['straight', 'any'], // Q51: a Long Jump gets further away with every square, or can turn in the air
 };
 
 /** The settings in full: the suggested answers, with any changes given. */
@@ -72,6 +73,9 @@ export const outline = ({ x, y }) => [
   { from: { x, y: y + 1 }, to: { x, y }, edge: true },
 ];
 
+const everySquare = (width, height) =>
+  Array.from({ length: width * height }, (_, i) => key(i % width, Math.floor(i / width)));
+
 /**
  * Reads a map in the Build Plan's format. The result never changes: when a door opens or smoke
  * appears, make a new one.
@@ -81,9 +85,11 @@ export const outline = ({ x, y }) => [
  *   map's list, for doors that aren't as the map has them
  * @param {{ squares: string[], level: string, magical?: boolean }[]} [now.clouds] smoke, fog and
  *   magical Darkness, from cloud() in area.js
+ * @param {{ squares?: string[], at?: { x, y }, dim?: number }[]} [now.glows] Dim Light from spells:
+ *   the squares it fills, or the point it shines from and how many feet
  * @param {object} [now.settings] changes to the grid settings
  */
-export function createGrid(map, { doors = {}, clouds = [], lights = [], flooded = [], settings = {} } = {}) {
+export function createGrid(map, { doors = {}, clouds = [], lights = [], flooded = [], glows = [], settings = {} } = {}) {
   const [width, height] = map.size;
   const squares = map.squares ?? {};
   const inside = (name) => {
@@ -130,6 +136,9 @@ export function createGrid(map, { doors = {}, clouds = [], lights = [], flooded 
     ...walls.filter((w) => blocks(w, 'move') && blocks(w, 'sight')),
     ...(squares.wall ?? []).flatMap((name) => outline(inside(name))),
   ];
+  // A tree is a plant too.
+  const trees = listed(squares.trees);
+  const plants = new Set([...trees, ...(squares.plants === 'all' ? everySquare(width, height) : listed(squares.plants))]);
   const curtains = walls.filter((w) => !blocks(w, 'move') && blocks(w, 'sight'));
 
   const grid = {
@@ -141,6 +150,8 @@ export function createGrid(map, { doors = {}, clouds = [], lights = [], flooded 
     water: new Set([...listed(squares.water), ...flooded]),
     raised,
     cover: byKey(Object.entries(squares.cover ?? {})),
+    trees,
+    plants,
     moveWalls: walls.filter((w) => blocks(w, 'move')),
     /** Walls nothing gets past: Total Cover. */
     solidWalls,
@@ -149,7 +160,13 @@ export function createGrid(map, { doors = {}, clouds = [], lights = [], flooded 
     /** What light and sight can't pass: those walls, and curtains, which stop nothing else. */
     sightWalls: [...solidWalls, ...curtains],
     light: map.light,
-    lights: [...(map.lights ?? []).map((l) => ({ at: corner(l.at), bright: l.bright, dim: l.dim })), ...lights],
+    lights: [
+      ...(map.lights ?? []).map((l) => ({ at: corner(l.at), bright: l.bright, dim: l.dim })),
+      ...lights,
+      ...glows.filter(({ at }) => at).map(({ at, dim }) => ({ at, bright: -1, dim })),
+    ],
+    /** Squares that a spell fills with Dim Light. */
+    dimmed: new Set(glows.flatMap(({ squares: filled = [] }) => filled)),
     opaque,
     hazy,
     magicalDark,
@@ -313,6 +330,10 @@ const heightAt = (grid, at, size) => heightOf(grid, { position: at, size, altitu
 export const inWater = (grid, position, size = 1) =>
   grid.water.size > 0 && spaceSquares({ position, size }).every(({ x, y }) => grid.water.has(key(x, y)));
 
+/** Whether a Long Jump of `feet` that began at `from` has turned on its way to `to`. */
+export const jumpBends = (grid, from, to, feet) =>
+  grid.settings['jump.path'] === 'straight' && 5 * Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y)) < feet;
+
 /** Whether any of a space is Difficult Terrain. */
 export const isRough = (grid, position, size = 1) => spaceSquares({ position, size }).some(({ x, y }) => grid.difficult.has(key(x, y)));
 
@@ -329,16 +350,18 @@ export const drop = (grid, from, to, size = 1) => Math.max(0, heightAt(grid, fro
  * A square with an `altitude` is that many feet above its ground, and only a flyer can be there.
  * @param {object} [mover]
  * @param {boolean} [mover.difficult] something besides the map makes it Difficult Terrain
+ * @param {Set<string>} [mover.clear] squares that a spell has made easy to cross
  * @param {number} [mover.times] feet paid for each foot, when an effect sets it higher
  * @param {boolean} [mover.climbs] it uses a Climb Speed
  * @param {boolean} [mover.flies] it is flying. Rough ground doesn't slow it while it's above it
  * @param {boolean} [mover.swims] it uses a Swim Speed
  * @param {boolean} [mover.crawls] it is Prone
+ * @param {boolean} [mover.sure] Difficult Terrain doesn't slow it (Ring of Free Action, page 238)
  */
-export function stepCost(grid, from, to, size = 1, { difficult = false, times = 1, climbs = false, flies = false, swims = false, crawls = false, sure = false } = {}) {
+export function stepCost(grid, from, to, size = 1, { difficult = false, clear, times = 1, climbs = false, flies = false, swims = false, crawls = false, sure = false } = {}) {
   const old = new Set(from.altitude ? [] : spaceSquares({ position: from, size }).map(({ x, y }) => key(x, y)));
   const rough = !sure && (difficult || (!to.altitude && spaceSquares({ position: to, size })
-    .some(({ x, y }) => !old.has(key(x, y)) && grid.difficult.has(key(x, y)))));
+    .some(({ x, y }) => !old.has(key(x, y)) && grid.difficult.has(key(x, y)) && !clear?.has(key(x, y)))));
   const rise = heightAt(grid, to, size) - heightAt(grid, from, size);
   const easyDrop = rise < 0 && rise >= -5 && grid.settings['height.down'] === 'drop-5-feet';
   const climbing = rise !== 0 && !easyDrop && !climbs && !flies;

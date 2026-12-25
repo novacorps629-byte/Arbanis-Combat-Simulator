@@ -1,11 +1,12 @@
-// "sim coverage": one mark for every spell, every class feature and every ability of a monster in
-// the SRD, from two files. content/srd/coverage.json has three parts:
+// "sim coverage": one mark for every spell, every class feature, every magic item and every ability
+// of a monster in the SRD, from two files. content/srd/coverage.json has four parts:
 //
 //   spells     by spell id
 //   features   by class or subclass, level and name, such as "rogue:1:sneak-attack"
 //   options    the Eldritch Invocations and Metamagic options, which are choices inside a feature
+//   items      by magic item id
 //
-// content/srd/coverage-monsters.json is a fourth, "monsters": every trait, action, Bonus Action,
+// content/srd/coverage-monsters.json is a fifth, "monsters": every trait, action, Bonus Action,
 // Reaction and Legendary Action, by monster, section and name, such as "troll:traits:regeneration".
 //
 // An entry holds:
@@ -30,7 +31,7 @@ export const MARKS = ['works', 'simplified', 'no combat use', 'missing'];
 const PROVEN = ['works', 'simplified'];
 const PLANS = ['full', 'simplified'];
 const PIECES = ['P30', 'P31', 'P32', 'P33'];
-const PARTS = ['spells', 'features', 'options', 'monsters'];
+const PARTS = ['spells', 'features', 'options', 'items', 'monsters'];
 const FIELDS = ['name', 'mark', 'plan', 'piece', 'simple', 'note', 'proof'];
 /** The parts of a stat block that hold abilities, and what they are called in an id and in the list. */
 const SECTIONS = {
@@ -69,14 +70,15 @@ export function judge(list, catalog, readTest) {
   const problems = [];
   const entries = Object.fromEntries(PARTS.map((part) => [part, []]));
   const srd = (table) => Object.values(table).filter(({ source }) => source === 'srd-5.2.1');
-  const spells = new Map(srd(catalog.spells).map((spell) => [spell.id, { name: spell.name, level: spell.level }]));
+  const spells = new Map(srd(catalog.spells).filter((spell) => !spell.item_power).map((spell) => [spell.id, { name: spell.name, level: spell.level }]));
   const options = new Map(srd(catalog.features).map(({ id, name, category }) => [id, { name, category }]));
+  const items = new Map(srd(catalog.magic_items).map(({ id, name, category }) => [id, { name, category }]));
 
   const monsters = new Map(srd(catalog.monsters).flatMap((monster) => Object.entries(SECTIONS).flatMap(([section, [, kind]]) =>
     monster[section].map(({ name }) => [abilityId(monster, section, name), { name, owner: monster.name, kind }]))));
 
   for (const part of PARTS) {
-    const known = { spells, options, monsters }[part];
+    const known = { spells, options, items, monsters }[part];
     for (const id of known?.keys() ?? []) {
       if (!list[part]?.[id]) problems.push(`${part}, ${id}: it has no mark.`);
     }
@@ -93,7 +95,7 @@ export function judge(list, catalog, readTest) {
   const working = (part, what) => `${counts[part].works + counts[part].simplified} of ${counts[part].all} ${what}`;
   const sentence = problems.length
     ? `The coverage list has ${problems.length} ${problems.length === 1 ? 'problem' : 'problems'}.`
-    : `${working('spells', 'spells')}, ${working('features', 'class features')} and ${working('monsters', 'abilities of monsters')} work.`;
+    : `${working('spells', 'spells')}, ${working('features', 'class features')}, ${working('items', 'magic items')} and ${working('monsters', 'abilities of monsters')} work.`;
   return { ok: !problems.length, sentence, counts, ...entries, problems };
 }
 
@@ -149,11 +151,11 @@ function countMarks(entries) {
   return counts;
 }
 
-/** The list as text for a person: the sentence, the numbers, then every spell, feature and ability. */
-export function describeCoverage({ ok, sentence, counts, spells, features, options, monsters, problems }) {
+/** The list as text for a person: the sentence, the numbers, then every spell, feature, item and ability. */
+export function describeCoverage({ ok, sentence, counts, spells, features, options, items, monsters, problems }) {
   if (!ok) return [sentence, '', ...problems].join('\n');
   const lines = [sentence, ''];
-  const titles = { spells: 'Spells', features: 'Class features', options: 'Eldritch Invocations and Metamagic', monsters: 'Abilities of monsters' };
+  const titles = { spells: 'Spells', features: 'Class features', options: 'Eldritch Invocations and Metamagic', items: 'Magic items', monsters: 'Abilities of monsters' };
   for (const part of PARTS) {
     const found = counts[part];
     const marks = MARKS.map((mark) => `${found[mark]} ${mark}`).join(', ');
@@ -173,6 +175,7 @@ export function describeCoverage({ ok, sentence, counts, spells, features, optio
     section(owner, features.filter((feature) => feature.owner === owner));
   }
   section(titles.options, options);
+  section(titles.items, items);
   for (const owner of new Set(monsters.map((ability) => ability.owner))) {
     section(owner, monsters.filter((ability) => ability.owner === owner));
   }

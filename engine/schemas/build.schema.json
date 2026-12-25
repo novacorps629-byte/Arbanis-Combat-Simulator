@@ -161,6 +161,12 @@
         ]
       }
     },
+    "forms": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "packs": {
       "type": "array",
       "items": {

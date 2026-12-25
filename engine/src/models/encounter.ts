@@ -10,7 +10,7 @@
 import { z } from "zod";
 import { ABILITIES, DAMAGE_TYPES, ModifierSchema, SKILLS, SpellAreaSchema } from "./content";
 import { MessageSchema } from "./messages";
-import { PlayActionSchema } from "./state";
+import { ItemInstanceSchema, PlayActionSchema } from "./state";
 import { DocumentVersionSchema } from "./version";
 
 const id = z.string().regex(/^[a-z0-9][a-z0-9-]*$/, "ids are lowercase slugs");
@@ -68,13 +68,15 @@ export const EncounterCombatantSchema = z.object({
   /** What a Dash with a special speed added for that speed alone (the setting `dash`). */
   extra_special: z.object({ climb: z.int(), fly: z.int(), swim: z.int() }).partial().optional(),
   /**
-   * Its jump (our addition). `run`: feet it has just moved on foot. While it's in a leap, `from` is
+   * Its jump (our addition). `run`: feet it has just moved, for a Long Jump, and `on_foot`
+   * those that count for a High Jump, so without climbing or swimming. While it's in a leap, `from` is
    * where that started, `feet` how far it has come, and `up` that it's a High Jump, which lasts
    * until it does something else.
    */
   leap: z
     .object({
       run: z.int().min(0),
+      on_foot: z.int().min(0).default(0),
       feet: z.int().min(0),
       from: z.object({ x: z.int(), y: z.int() }).nullable(),
       up: z.boolean(),
@@ -132,6 +134,13 @@ export const EncounterCombatantSchema = z.object({
    * encounter (no rests).
    */
   daily_used: z.record(z.string(), z.int().min(0)).default({}),
+  /** Monsters only: magic items it carries, and their toggles that are on (our addition). */
+  items: z.array(ItemInstanceSchema).optional(),
+  active: z.array(z.string()).optional(),
+  /** Its Cloak of Displacement does nothing until the start of its next turn (our addition). */
+  seen_through: z.boolean().optional(),
+  /** Monsters only: the Beast whose form Polymorph gives it, by id (our addition). */
+  shape: z.string().optional(),
   /** Monsters only: what it's concentrating on. */
   concentration: z.string().nullable().default(null),
   /** Toggles (Rage) switched on this turn, and whether one was extended this turn. */
@@ -217,6 +226,17 @@ export const EncounterCombatantSchema = z.object({
     .default(null),
   /** Once-per-turn features used this turn. */
   features_used: z.array(z.string()).default([]),
+  // Our additions, for the Hunter (P25). Attacks with a weapon this turn, for Horde Breaker, and
+  // everyone it attacked; whom it has just hurt with Hunter's Mark (Superior Hunter's Prey, until
+  // the next action); who has hit it this turn (Multiattack Defense); what it resists until the
+  // turn ends (Superior Hunter's Defense).
+  horde: z
+    .array(z.object({ attack: z.string(), thrown: z.boolean(), target: z.string() }))
+    .optional(),
+  attacked_ids: z.array(z.string()).optional(),
+  prey: z.string().optional(),
+  hit_by: z.array(z.string()).optional(),
+  braced: z.array(z.string()).optional(),
   /**
    * Its square on a 5-foot grid (the top-left one, for a creature larger than Medium), or `null`
    * when positions aren't used: then the caller says what's within 5 feet or in range.
@@ -412,6 +432,9 @@ export const CUNNING_STRIKE_DICE: Readonly<Record<CunningStrike, number>> = {
  * (Starry Wisp, Faerie Fire). `dazed` (Devious Strikes' Daze): on its next turn, `on` can only
  * move, or take an action, or take a Bonus Action.
  */
+/** An area's point: a corner between squares, or the middle of one (x and y and a half). */
+const half = z.number().multipleOf(0.5);
+
 export const SpellMarkSchema = z.object({
   // `quarry`: `by`'s attack hits on `on` deal `damage` more, while `by` concentrates on `label`
   // (Hunter's Mark, Hex).
@@ -449,9 +472,25 @@ export const SpellMarkSchema = z.object({
     "fated",
     // P22: `on` takes `damage` at the start of each of its turns, and then saves to end it.
     "burning",
+    // Our addition: the spell `label` gives `on` another form (Polymorph).
+    "shaped",
+    // Our additions: `by`'s spell `label` can be used again on later turns (Call Lightning, Heat
+    // Metal, Tree Stride); its side is hard to notice near it (Pass without Trace).
+    "kept",
+    "conceals",
     // Our addition: Quivering Palm's vibrations in `on`, until `by` ends them.
     "vibrations",
   ]),
+  /** What a `kept` spell needs to do the same again. */
+  kept: z
+    .object({
+      slot_level: z.int(),
+      round: z.int(),
+      point: z.object({ x: half, y: half }).optional(),
+      target: z.string().optional(),
+      metal: z.enum(["armor", "weapon"]).optional(),
+    })
+    .optional(),
   word: z.string().optional(),
   /** The spell's name: `Guiding Bolt`. */
   label: z.string(),
@@ -473,13 +512,12 @@ export const SpellMarkSchema = z.object({
   aura: z.boolean().optional(),
   spent: z.boolean().optional(),
   tied: z.boolean().optional(),
+  /** Only for attacks with this weapon it carries (Oathbow). */
+  item: z.string().optional(),
   /** The check that sees through it (Phantasmal Force). */
   dc: z.int().optional(),
 });
 export type SpellMark = z.infer<typeof SpellMarkSchema>;
-
-/** An area's point: a corner between squares, or the middle of one (x and y and a half). */
-const half = z.number().multipleOf(0.5);
 
 /**
  * A spell's area that lasts (Moonbeam, Spirit Guardians): creatures in it save again when they
@@ -521,6 +559,18 @@ export const ZoneSchema = z.object({
   space: z.int().min(1).default(1),
   /** Its squares are obscured: the caller's `grid` must know (Fog Cloud). */
   obscures: z.enum(["light", "heavy", "darkness"]).optional(),
+  /**
+   * Light it sheds: `"dim"` fills its squares with Dim Light (Moonbeam), or feet of Bright and
+   * Dim Light from its middle (Daylight).
+   */
+  light: z
+    .union([
+      z.enum(["dim"]),
+      z.object({ bright: z.int(), dim: z.int(), sunlight: z.boolean().optional() }),
+    ])
+    .optional(),
+  /** It appeared this turn, so its caster can't move it yet (Moonbeam). */
+  fresh: z.boolean().optional(),
   /** Its squares are Difficult Terrain (Web, Spike Growth). */
   difficult: z.boolean().default(false),
   /** A wall spell's squares (instead of its area), or the grid-line segments it stands on. */
@@ -542,6 +592,13 @@ export const ZoneSchema = z.object({
   cover: z.enum(["three_quarters", "total"]).nullable().default(null),
   /** Feet of movement per foot moved in its squares (Wall of Thorns: 4). */
   cost: z.int().min(1).default(1),
+  /**
+   * The trees and vines of Nature's Sanctuary (our addition): Half Cover in it for its caster's
+   * side, and this Resistance for the caster's allies. `moves`: feet, for a Bonus Action.
+   */
+  shelters: z.object({ resistance: z.string().nullable(), moves: z.int(), range: z.int() }).optional(),
+  /** Its plants part: none of its squares are Difficult Terrain (Speak with Plants; ours). */
+  clears: z.boolean().optional(),
   /** Other creatures' Speed is halved in it (Spirit Guardians). */
   speed_halved: z.boolean().default(false),
   /** Its later triggers deal `damage` without a save (Wall of Fire). */
@@ -602,7 +659,6 @@ export const ZoneSchema = z.object({
   solid: z.boolean().optional(),
   bursts: z.int().optional(),
   keeps_out: z.object({ types: z.array(z.string()), inside: z.boolean() }).optional(),
-  light: z.object({ bright: z.int(), dim: z.int(), sunlight: z.boolean().optional() }).optional(),
   cleared: z.array(z.string()).optional(),
   water: z.enum(["flood", "whirlpool"]).optional(),
   ends: EffectEndSchema.nullable().default(null),
@@ -626,8 +682,11 @@ export const PendingSchema = z.object({
     "inspiration",
     "legendary_resistance",
     "uncanny_dodge",
+    // Our addition: Resistance to the damage being taken (Superior Hunter's Defense).
+    "hunters_defense",
     "zone_force",
     "indomitable",
+    "ring_of_evasion",
     "deflect_attacks",
     "relentless_rage",
     "roll_reaction",
@@ -639,6 +698,7 @@ export const PendingSchema = z.object({
     "disciplined_survivor",
     "stroke_of_luck",
     "peerless_aim",
+    "fall_into_water",
     "slow_fall",
     // Our addition: cast Counterspell on the spell a creature is casting.
     "counterspell",
@@ -959,10 +1019,14 @@ const AttackActionSchema = z.object({
   within_5ft: z.boolean().optional(),
   reaction: z.boolean().optional(),
   opportunity: z.boolean().optional(),
+  /** As a Bonus Action, with a weapon that allows it (Scimitar of Speed; our addition). */
+  bonus: z.boolean().optional(),
   light_extra: z.boolean().optional(),
   cleave: z.boolean().optional(),
   /** Radiant damage instead of the weapon's own type, with Sacred Weapon on it (P22). */
   radiant: z.boolean().optional(),
+  /** Horde Breaker's attack (our addition). */
+  horde: z.boolean().optional(),
   /** `false` leaves it out; another property takes its place with Tactical Master (our addition). */
   mastery: z.union([z.boolean(), z.enum(["push", "sap", "slow"])]).optional(),
   /** Empowered Strikes: Force damage instead of the Unarmed Strike's own (our addition). */
@@ -1028,6 +1092,10 @@ const CastActionSchema = z.object({
   cover: z.record(z.string(), z.enum(["half", "three_quarters", "total"])).optional(),
   slot_level: n.min(1).max(9).optional(),
   pact: z.boolean().optional(),
+  /** Our addition: with Natural Recovery, at its own level and without a slot. */
+  recovery: z.boolean().optional(),
+  /** Our addition: squares its caster keeps out of its area (Plant Growth). */
+  except: z.array(z.object({ x: n, y: n })).optional(),
   /**
    * A wall spell's placement: from square `from` to square `to` (its squares), or from grid corner
    * to grid corner for a wall between squares; `side` is Wall of Fire's damaging side, left or
@@ -1099,6 +1167,13 @@ const CastActionSchema = z.object({
   overchannel: z.boolean().optional(),
   /** The weapon (its attack line) a spell like Magic Weapon goes on; our addition. */
   weapon: z.string().optional(),
+  /**
+   * Not cast by its caster but through a magic item it carries (`item`: the inventory entry), with
+   * one of its powers, taking `charges` of it; our addition.
+   */
+  item: z.string().optional(),
+  power: z.string().optional(),
+  charges: n.min(0).optional(),
   /** The word of a Command; our addition. */
   word: z.string().optional(),
   // P22: the ability and the effect picked (Enhance Ability, Bestow Curse), the creature types a
@@ -1109,6 +1184,8 @@ const CastActionSchema = z.object({
   creature_types: z.array(z.string()).optional(),
   free: z.string().optional(),
   vitality: z.string().optional(),
+  /** The Beast a creature turns into, by monster id (Polymorph); our addition. */
+  form: z.string().optional(),
   /** Creatures a zone doesn't affect, for a spell whose caster designates them. */
   unaffected: z.array(z.string()).optional(),
   /** A summoning spell's creatures (`mechanics.summon`). */
@@ -1216,6 +1293,8 @@ export const EncounterActionSchema = z
       hp: n.min(1).optional(),
       roll_hp: z.boolean().optional(),
       /** In its lair: the stat block's lair values for legendary uses. */
+      /** Magic items it carries, such as `{ id: "i1", item: "flame-tongue" }` (our addition). */
+      items: z.array(ItemInstanceSchema).optional(),
       in_lair: z.boolean().optional(),
       /** `false`: don't spend Legendary Resistance automatically on a failed save. */
       auto_legendary_resistance: z.boolean().optional(),
@@ -1243,6 +1322,22 @@ export const EncounterActionSchema = z
       spell: z.string(),
       target: z.string(),
       to: z.object({ x: n, y: n, altitude: n.min(0).optional() }).optional(),
+    }),
+    /** Our addition: a spell its caster keeps up does the same again (Call Lightning, Heat Metal). */
+    z.object({
+      type: z.literal("again"),
+      force,
+      id: z.string(),
+      spell: z.string(),
+      area: z.object({ point: z.object({ x: half, y: half }).optional() }).optional(),
+    }),
+    /** Our addition: into this `tree`, and out beside another; the caller knows the trees. */
+    z.object({
+      type: z.literal("stride"),
+      force,
+      id: z.string(),
+      tree: z.object({ x: n, y: n }),
+      to: z.object({ x: n, y: n }),
     }),
     /**
      * Our addition: a Magic action with what a spell has given it: Flame Blade's attack, Dragon's
@@ -1362,6 +1457,8 @@ export const EncounterActionSchema = z
       speed: z.enum(["walk", "climb", "fly", "swim"]).optional(),
       bonus_action: z.boolean().optional(),
     }),
+    /** Wild Shape (our addition): a Bonus Action for one of the forms it knows, or for its own. */
+    z.object({ type: z.literal("shift"), force, id: z.string(), form: z.string().nullable() }),
     /** It comes down from a leap that was cut short, or from a High Jump (our addition). */
     z.object({ type: z.literal("land"), id: z.string() }),
     /** The Disengage action: its movement doesn't provoke Opportunity Attacks this turn. */
@@ -1439,6 +1536,8 @@ export const EncounterActionSchema = z
       force,
       id: z.string(),
       item: z.string(),
+      /** A power that switches one of the item's toggles on or off (Flame Tongue; our addition). */
+      power: z.string().optional(),
       /** As a Bonus Action, with Fast Hands (our addition). */
       bonus_action: z.boolean().optional(),
       target: z.string().optional(),

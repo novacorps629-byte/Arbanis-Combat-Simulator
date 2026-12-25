@@ -747,8 +747,11 @@ export function combatantOptions(
   // --- the powers of magic items (our addition, P45) -------------------------------------------
   const items: OptionEntry[] = [];
   for (const x of carriedPowers(carrierOf(ctx, c), ctx.catalog)) {
-    if (x.blocked) continue;
-    const { economy } = x.power;
+    if (x.blocked || x.power.reacts || x.power.hidden) continue;
+    const { economy, recalls } = x.power;
+    const from = recalls && `${x.instance.item}--${recalls}`;
+    if (from && !e.combatants.some((y) => y.summon?.by === c.id && y.summon.source === from))
+      continue;
     const cost: OptionCost = economy === "utilize" ? "action" : economy;
     const own = { id: c.id, item: x.instance.id, power: x.power.id };
     const label = message("label.item_power", { item: x.item.name, power: x.power.name, on: x.on });

@@ -245,7 +245,7 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
     : 0;
   const works = damage.dice + damage.flat > 0 || heal || temporary || m.pushes || mark || m.conditions.length || m.modifiers?.length || m.zone || m.on_hit.length || m.on_failed_save.length || m.projectiles
     || m.commands || m.weapon_bonus || m.removes || m.grants || m.lasts?.wards || m.carries || holy.removes
-    || m.power_word || m.unique || m.cures || m.rests || m.slays || m.restores_slot || (from && m.summon);
+    || m.power_word || m.unique || m.cures || m.rests || m.slays || m.restores_slot || m.makes_slot || (from && m.summon);
   if (!works) return null;
   // "Choose a Humanoid that you can see within range."
   const only = /^(?:Choose|You attempt to \w+) (?:a|one) (Humanoid|Beast|Undead|Construct)\b/.exec(spell.description)?.[1];
@@ -336,7 +336,7 @@ function itemPart(state, me, m, above) {
   // A Potion of Giant Strength adds to the attack rolls and the damage of whoever drinks it.
   const stronger = Math.max(0, Math.floor((strong - 10) / 2) - viewOf(state, me.id).modifiers.str);
   const { slots = [] } = m.restores_slot ? { slots: sheetOf(state, me.character)?.play.spell_slots } : {};
-  const spent = Math.max(0, ...slots.filter((slot) => slot.spent > 0 && slot.level <= m.restores_slot).map(({ level }) => level));
+  const spent = m.makes_slot ? 1 + above : Math.max(0, ...slots.filter((slot) => slot.spent > 0 && slot.level <= m.restores_slot).map(({ level }) => level));
   return {
     ...(m.cures || m.rests ? { cures: [...(m.cures ?? []), ...(m.rests ? ['exhaustion'] : [])] } : {}),
     ...(m.slays ? { slays: true, damage: { ...NOTHING, dice: average(m.slays.dice).dice } } : {}),
@@ -363,18 +363,66 @@ function summoned(state, { forms = [], count = 1, count_per_level: each = 0, ran
 function powerEffect(state, me, action) {
   const found = itemPowers(state, me.id).find(({ instance, power }) => instance.id === action.item && power.id === action.power);
   if (!found) return null;
-  const { power, spell, item } = found;
+  const { power, spell } = found;
+  if (power.recalls) return null;
   if (!spell) return found.on ? null : switchEffect(state, me, found);
+  // Its table is mostly small surprises, some of them unpleasant (page 251).
+  if (power.wonders) return { ...itemCost(state, me, action, {}), name: spell.name, roll: 'save', ability: 'dex', dc: power.dc, half: true, range: 120, area: { ...spell.mechanics.area }, damage: { dice: 6, flat: 0, types: ['fire'] } };
   const extra = Math.max(0, (action.charges ?? power.cost) - power.cost);
   const casting = itemCasting(state, me.id, power);
   const does = spellEffect(state, me, { spell: spell.id }, { casting, level: Math.max(spell.level, power.level ?? 0) + extra });
   if (!does) return null;
-  const isSpent = power.cost > 0 || power.uses !== undefined || power.uses_up;
-  const { backfires } = power;
+  return { ...itemCost(state, me, action, does), name: spell.name };
+}
+
+/**
+ * What a use of an item's power costs, instead of the slot that its spell would take. Charges that come
+ * back every day are cheaper than slots of the same level, but not when few are left (`charge`), and a
+ * scroll is gone for good.
+ */
+export function itemCost(state, me, action, { level: _level, above: _above, limited: _limited, ...does }) {
+  const { power, spell, item, charges: [least] } = itemPowers(state, me.id).find(({ instance, power: { id } }) => instance.id === action.item && id === action.power);
+  const paid = action.charges ?? power.cost;
+  const extra = Math.max(0, paid - (least ?? power.cost));
+  const { charges_left: left, magic } = item;
+  const { backfires, breaks } = power;
+  const isSpent = power.cost > 0 || power.uses !== undefined || power.uses_up || magic.consumable;
+  const written = magic.category === 'scroll' && spell.level > 0;
+  // An effect of its own counts as a spell of level 2, or of the charges it takes.
+  const cast = power.spell ? Math.max(spell.level, power.level ?? 0) + extra : Math.max(2, paid);
+  const charge = magic.regains && paid > 0 && left ? { level: cast, share: paid / left } : written ? { level: spell.level, gone: true } : null;
   return {
-    ...does, name: spell.name, level: 0, above: extra ? extra * 0.3 : 0, limited: isSpent || item.magic.consumable,
+    ...does, level: 0, above: extra && !charge ? extra * 0.3 : 0, limited: Boolean(isSpent && !charge),
+    ...(charge ? { charge } : {}),
     ...(backfires ? { backfires: (backfires.chance / 100) * average(backfires.dice).dice } : {}),
+    // Retributive Strike (page 245): half the time its user takes 16 Force damage for each charge.
+    ...(breaks ? { backfires: 8 * left, damage: { dice: 0, flat: breaks * left, types: ['force'] } } : {}),
   };
+}
+
+/**
+ * What the powers of a weapon would do more for a hit that has just been made (Staff of Striking), by
+ * the id of each answer, with what it costs.
+ */
+export function hitPowers(state, who, target) {
+  const me = memberOf(state, who);
+  const isCritical = me.last_hit?.target === target && me.last_hit.critical;
+  const found = {};
+  for (const { power, item, charges } of itemPowers(state, who).filter((x) => x.power.reacts === 'hit' && !x.blocked)) {
+    for (const n of charges) {
+      const effects = item.magic.on_hit.filter((hit) => hit.power === power.id).flatMap(({ dice, bonus, type, save }) => [
+        ...(dice ? [{ roll: 'none', range: 10_000, damage: { dice: average(dice).dice * Math.max(1, n) * (isCritical ? 2 : 1), flat: bonus, types: [type] } }] : []),
+        ...(save ? [{
+          roll: 'save', ability: save.ability, dc: save.dc, range: 10_000, half: Boolean(save.damage?.half),
+          damage: save.damage ? { dice: average(save.damage.dice).dice, flat: 0, types: [save.damage.type] } : { ...NOTHING },
+          ...(save.conditions.length ? { conditions: save.conditions.map((condition) => ({ condition, repeat_save: save.repeats, ...(save.rounds ? {} : { until: 'end_of_your_next_turn' }) })) } : {}),
+        }] : []),
+      ]);
+      const cost = n > 0 && item.magic.regains ? { charge: { level: n, share: n / item.charges_left } } : { limited: true };
+      found[power.cost ? `${power.id}:${n}` : power.id] = { effects, cost };
+    }
+  }
+  return found;
 }
 
 /** The attack bonus and save DC of an item's power: the item's own, or its holder's (page 205). */

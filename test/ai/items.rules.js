@@ -100,3 +100,48 @@ test('nobody throws Dust of Sneezing and Choking at their own feet, or takes off
   never(turnOf(carrying({ 'dust-of-sneezing-and-choking': 1 })), 'item:dust');
   never(turnOf(carrying({ 'winged-boots': 1 })), 'item:winged');
 });
+
+// --- charges against spell slots (P46) ---------------------------------------------------------------
+
+/** What a Wizard with a Wand of Fireballs that has so many charges left casts, and how many it spends. */
+function casts(charges, foe) {
+  const who = 'comparison-wizard';
+  const change = (copy) => { copy.characters[who].state.inventory.find((x) => x.item === 'wand-of-fireballs').charges_spent = 7 - charges; };
+  let now = carrying({ 'wand-of-fireballs': 1 }, { who, foe, change });
+  for (let n = 0; n < 20; n++) {
+    const next = decide(now);
+    if (next.who !== who) break;
+    if (['item', 'spell'].includes(next.kind)) return next.kind === 'item' ? next.action.charges : next.id.split(':')[1];
+    now = applyOption(now, next).state;
+  }
+  return null;
+}
+
+test('a Wizard weighs a wand\'s charges against its own spell slots', () => {
+  const bandits = 'bandit J3, bandit K3, bandit J4, bandit K4';
+  // A charge comes back with the dawn, and gives a better spell than the Wizard's best slot.
+  assert.equal(casts(7, bandits), 1);
+  // The last charge may cost it the wand. A slot is enough for Bandits, but not for Ogres.
+  assert.equal(casts(1, bandits), 'shatter');
+  assert.equal(casts(1, 'ogre J3, ogre J5'), 1);
+});
+
+test('more charges only go into enemies that are worth them, and none into one Bandit', () => {
+  assert.equal(casts(7, 'ogre J3, ogre L3, ogre J5, ogre L5'), 3);
+  assert.equal(casts(7, 'tough J3'), 1);
+  assert.equal(casts(7, 'bandit J3'), 'magic-missile');
+});
+
+test('a staff\'s power goes into a hit on someone who is still standing after it, and no charge into one who falls anyway', () => {
+  const spent = (hp) => {
+    let now = carrying({ 'staff-of-striking': 1 }, { foe: 'ogre D3', change: withHp('ogre', hp) });
+    for (let n = 0; n < 20 && !now.over; n++) {
+      const next = decide(now);
+      if (next.who !== 'fighter') break;
+      now = applyOption(now, next).state;
+    }
+    return now.characters.fighter.state.inventory.find((x) => x.item === 'staff-of-striking').charges_spent;
+  };
+  assert.ok(spent(68) >= 3);
+  assert.equal(spent(4), 0);
+});

@@ -179,6 +179,14 @@ export type RollNote =
       readonly from: { readonly x: number; readonly y: number };
       readonly to: { readonly x: number; readonly y: number };
     }
+  /** Not a roll: something that a magic item of `by` does by itself ("is destroyed"; P46). */
+  | {
+      readonly kind: "item_does";
+      readonly by: string | undefined;
+      readonly dice: readonly [];
+      readonly item: string;
+      readonly does: string;
+    }
   /** The spell that `by` is casting comes to nothing. */
   | {
       readonly kind: "fizzles";

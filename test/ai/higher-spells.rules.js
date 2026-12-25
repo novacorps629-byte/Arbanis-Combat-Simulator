@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { decide } from '../../src/ai/decide.js';
 import { applyOption, isOver, whyNot } from '../../src/rules/fight.js';
-import { content, fight } from '../rules/arena.js';
+import { changed, content, fight } from '../rules/arena.js';
 import { hero, mage } from '../rules/heroes.js';
 import { FAIL, later, scene, take, tough } from '../rules/spell-scenes.js';
 
@@ -118,7 +118,8 @@ test('Greater Invisibility, Blink, Mislead and Fire Shield are not cast twice', 
 
 test('whoever fears or is confused gets through its turns', () => {
   for (const spell of ['fear', 'confusion']) {
-    const state = near(9, spell, 'fire-bolt');
+    // `tough` only helps monsters. The two characters have to last for two rounds as well.
+    const state = changed(near(9, spell, 'fire-bolt'), ({ characters }) => { for (const id of ['mage', 'fighter']) characters[id].state.hp.temp = 500; });
     const { action } = casts(state, spell).done.find(({ id }) => id.startsWith(`spell:${spell}`));
     let { state: now } = take(state, `spell:${spell}`, { change: action, dice: [FAIL, FAIL] });
     const events = [];

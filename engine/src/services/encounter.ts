@@ -6219,7 +6219,13 @@ function run(
       const far = Math.max(Math.abs(next.x - at.x), Math.abs(next.y - at.y));
       const why = sweeps.leap
         ? ctx.grid?.standBlocked(next, size)
-        : far !== 1 || stepBlocked(terrainOf(e, ctx, c, c.altitude), at, next, size);
+        : far !== 1 ||
+          stepBlocked(
+            { ...terrainOf(e, ctx, c, c.altitude), creatures: new Map() },
+            at,
+            next,
+            size,
+          );
       if (why) fail(message("refusal.square_blocked", { x: next.x, y: next.y }));
       const inside = e.combatants.filter(
         (x) =>

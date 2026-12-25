@@ -53,6 +53,8 @@ function together(effects) {
     if (pull) does.pulls = pull;
     if (effect.controls) does.dominates = true;
     if (effect.regains) does.regains = true;
+    // Each touch takes 1 from the AC of its armor.
+    if (effect.corrodes) does.modifiers.push({ ac: -1 });
     // A maximum that has gone down can't be healed back, and Strength that is gone kills.
     if (effect.drains || effect.weakens) does.later += 2;
   }

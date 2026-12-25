@@ -271,6 +271,8 @@ function modifierWorth(target, modifiers, danger, foes = []) {
     if (rolls.includes('save')) sum += (target.friend ? shift : -shift) * 0.4 * worth(target) * lasts;
     // Haste is one more attack a turn, and Slow leaves an enemy one, without its Reactions.
     if (m.extra_action && target.friend) sum += (0.8 / Math.max(1, target.attacksPerAction)) * worth(target) - 0.5 * target.power;
+    // Slowing Breath and the like: no Reactions, and an action or a Bonus Action but not both.
+    if (!target.friend) sum += ((m.no_reactions ? 0.05 : 0) + (m.action_or_bonus || m.no_bonus ? 0.05 : 0) + (m.move_or_action ? 0.15 : 0)) * worth(target) * lasts * TURNS;
     if (m.one_attack && !target.friend) sum += (target.power >= 7 ? 0.4 : 0.1) * worth(target);
     // Mirror Image takes about three hits, Enlarge adds a die to each hit, and Reduce takes one off,
     // like Ray of Enfeeblement.

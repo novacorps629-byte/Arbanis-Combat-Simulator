@@ -174,6 +174,15 @@ function takeTurn(state, scene, ahead) {
     const gain = to.value - afoot[0].value + saved - price(scene, step.kind === 'ability' ? { limited: /\/Day|Recharge/.test(step.action.ability) } : step.action.type === 'steed' || step.kind === 'item' ? { limited: true } : { level: step.action.slot_level ?? 2 }) * (last ? 0.4 : 1);
     if (to.place !== spots[0]) add(gain, { ...step, action: { ...step.action, to: { ...to.place.space.position, ...(to.place.space.altitude ? { altitude: to.place.space.altitude } : {}) } } }, 'to be somewhere better at once');
   }
+  // Nobody it can walk to: a Charge or a Leap first, and then the rest of the way (P31).
+  if (mayAct && !runs && goal && mainBest <= LITTLE) {
+    const left = me.speed - me.moved + range[1];
+    for (const step of deeds.filter(({ cost }) => cost === 'bonus_action')) {
+      const near = step.choose.to.ways.map((way) => ({ way, feet: distance(scene.grid, { position: way.at, size: me.size, altitude: way.at.altitude }, goal.space) }))
+        .filter(({ feet }) => feet <= left).sort((a, b) => a.feet - b.feet || a.way.feet - b.way.feet)[0];
+      if (near) add(Math.max(best.value - here.value, 0) + 0.8 * me.power + LITTLE, { ...step, action: { ...step.action, to: near.way.at } }, `to get to ${goal.name}`);
+    }
+  }
   // Shut in by a wall that can be broken, it breaks it.
   const batter = others.find(({ action }) => action.type === 'batter');
   if (batter && scene.standing.length && mainBest <= LITTLE) add(0.5 * worth(me) / 12 + 0.1, batter, 'to break out');

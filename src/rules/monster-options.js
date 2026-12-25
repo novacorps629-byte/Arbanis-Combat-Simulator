@@ -259,7 +259,8 @@ function addSweeps(state, me, { cost, name, sweeps }, add) {
     }
   }
   const does = effectOf(state, { type: 'save_action', id: me.id, ability: name });
-  if (!does) return;
+  // Nobody leaps out of the ground.
+  if (!does || (sweeps.leap && me.altitude < 0)) return;
   for (const [group, paths] of groups) {
     const ids = group.split('+');
     const names = ids.map((id) => memberOf(state, id).name).join(' and ');
@@ -267,7 +268,7 @@ function addSweeps(state, me, { cost, name, sweeps }, add) {
     paths.sort((a, b) => a.length - b.length);
     paths.slice(0, TRIES).some((path) => add({
       kind: 'ability', named: `${name}:${group}`, cost, label: `${name} through ${names} to ${squareName(path.at(-1))}`,
-      does: { roll: 'save', damage: { ...NOTHING }, range: 0, limited: does.limited, lands: { ...path.at(-1) }, parts: ids.map((target) => ({ target, does: { ...does, range: 10_000 } })) },
+      does: { roll: 'save', damage: { ...NOTHING }, range: 0, limited: does.limited, far: feet, lands: { ...path.at(-1) }, parts: ids.map((target) => ({ target, does: { ...does, range: 10_000 } })) },
       action: { type: 'save_action', id: me.id, ability: name, path },
     }));
   }

@@ -268,6 +268,9 @@ function choicesFrom(scene, uses, space, closely) {
   const all = { main: [], bonus: [], free: [] };
   for (const use of uses) {
     if (use.entry.does.area) continue;
+    // Engulf and the like: only through someone it can get to from there.
+    const { far, parts } = use.entry.does;
+    if (far && !parts.every((part) => scene.foes.some(({ id, space: at }) => id === part.target && distance(scene.grid, space, at) <= far))) continue;
     const found = [];
     for (const target of use.targets) {
       const mode = aimFrom(scene, use, target, space, threatened);

@@ -189,6 +189,20 @@ export function offerHigher(state, me, { spell, slot, targets }, offer) {
     const { attacks_per_action: attacks = 1 } = viewOf(state, me.id);
     const boosts = (averageOf(m.zone.boosts.dice) + (slot - spell.level) * averageOf(m.zone.boosts.upcast)) * attacks;
     offer(undefined, { targets: [], area: {} }, { does: { roll: 'none', damage: nothing, range: 0, level: slot, concentration: true, lays: spell.name, boosts } });
+  } else if (m.compels) {
+    // Compulsion (SRD p. 117): each creature of your choice that you can see within 30 feet.
+    const range = feetOf(spell);
+    const seen = enemiesOf(state, me)
+      .filter((x) => !isDown(state, x) && feetTo(state, me.id, x.id) <= range && engine.canSee(state.encounter, context(state), me, x))
+      .map(({ id }) => id);
+    if (seen.length) {
+      const does = {
+        roll: 'save', ability: 'wis', dc: castingOf(state, me).save_dc ?? 10, half: false, range, level: slot,
+        concentration: true, damage: nothing, conditions: [{ condition: 'charmed', repeat_save: true }],
+        parts: seen.map((target) => ({ target, does: { roll: 'save', ability: 'wis', dc: castingOf(state, me).save_dc ?? 10, half: false, damage: nothing, conditions: [{ condition: 'charmed', repeat_save: true }] } })),
+      };
+      offer(undefined, { targets: seen }, { way: seen.map((id) => memberOf(state, id).name).join(', '), does, choose: { targets: seen } });
+    }
   } else if (m.forms) {
     // Fire Shield: a warm or a chill shield (page 132).
     for (const [word, modifiers] of Object.entries(m.forms)) {
@@ -209,7 +223,22 @@ export function addHigher(state, me, { add, canPay }) {
   for (const { kind, by, label, kept } of encounter.marks) {
     if (kind !== 'kept' || by !== me.id) continue;
     const spell = Object.values(spells).find(({ name }) => name === label);
-    const { again, attack } = spell.mechanics;
+    const { again, attack, compels } = spell.mechanics;
+    // Compulsion (SRD p. 117): Bonus Action to direct Charmed targets north, east, south, or west.
+    if (again && compels && canPay[again.economy]) {
+      const held = encounter.marks.filter((m) => m.by === me.id && m.label === label && m.modifier?.compelled && !isDown(state, memberOf(state, m.on)));
+      if (held.length) {
+        for (const word of ['north', 'east', 'south', 'west']) {
+          add({
+            id: `spell:again:${spell.id}:${word}`, kind: 'spell', cost: again.economy,
+            label: `${label}: direct ${word}`,
+            does: { roll: 'none', damage: nothing, range: 0, level: 0, compels: word },
+            action: { type: 'again', id: me.id, spell: spell.id, word },
+          });
+        }
+      }
+      continue;
+    }
     // Vampiric Touch: "you can make the attack again on each of your turns as a Magic action" (page 171).
     if (again && attack && canPay[again.economy]) {
       const does = { ...effectOf(state, { type: 'cast', id: me.id, spell: spell.id, slot_level: kept.slot_level }), level: 0, above: 0, concentration: false, keeps: undefined };

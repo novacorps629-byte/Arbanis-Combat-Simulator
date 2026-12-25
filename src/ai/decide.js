@@ -15,6 +15,7 @@ import { distance, parseSquare } from '../core/grid.js';
 import { coverFrom } from '../core/sight.js';
 import { fullProfile } from './profile.js';
 import { arcaneSteps, changesFor } from './arcane.js';
+import { bardWarlockSteps } from './bard-warlock.js';
 import { holySteps } from './holy.js';
 import { martialSteps } from './martial.js';
 import { wildSteps } from './wild.js';
@@ -236,6 +237,7 @@ function takeTurn(state, scene, ahead) {
       ...holySteps(scene, { options: others, wants, unsafe }),
       ...arcaneSteps(scene, { options: others, elsewhere: mainBest, wants }),
       ...wildSteps(scene, { options: others, elsewhere: mainBest, acted }),
+      ...bardWarlockSteps(scene, { options: others, elsewhere: mainBest }),
     ]) {
       add(first && value > LITTLE ? top + value : value, option, why);
     }

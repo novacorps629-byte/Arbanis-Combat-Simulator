@@ -16,6 +16,7 @@ import {
   type AdvantageTarget,
   type ConditionDef,
   DAMAGE_TYPES,
+  type DamageType,
   type FeatureRule,
   type MonsterDamage,
   type MonsterDef,
@@ -153,6 +154,11 @@ export interface Combatant {
   readonly disciplined_survivor?: boolean;
   readonly stroke_of_luck?: boolean;
   readonly peerless_aim?: boolean;
+  // Our additions, for the Bard and the Warlock (P26).
+  /** College of Lore level 14 (SRD p. 35): Bardic Die size while a use is left. */
+  readonly peerless_skill?: number | null;
+  /** Fiend Patron level 6 (SRD p. 76): add 1d10 to an ability check or saving throw while a use is left. */
+  readonly dark_ones_own_luck?: boolean;
 }
 
 /** An ability modifier added to the damage of matching spells, worked out (`bonus`). */
@@ -208,7 +214,11 @@ export interface Decision {
     | "peerless_aim"
     | "slow_fall"
     | "fall_into_water"
-    | "counterspell";
+    | "counterspell"
+    // Our additions, for the Bard and the Warlock (P26).
+    | "peerless_skill"
+    | "dark_ones_own_luck"
+    | "chain_resistance";
   /** Who decides. */
   readonly combatant: Combatant;
   /** The question for the table, with the roll: "Brakka: Dexterity saving throw 7 vs 15…". */
@@ -281,6 +291,8 @@ export interface ReactableRoll {
   readonly hits?: Combatant;
   /** Whom an attack is aimed at. */
   readonly at?: Combatant;
+  /** Conditions a saving throw avoids or ends (Countercharm, SRD p. 33; P26). */
+  readonly against?: readonly string[];
 }
 
 /** A d20 roll about to be made. */
@@ -347,6 +359,8 @@ export interface RollReaction {
   readonly bonus: number;
   /** Whether the reactor wants this roll to fail (an enemy's) or succeed (an ally's). */
   readonly against: boolean;
+  /** Countercharm (SRD p. 33; P26): reroll the failed save with Advantage. */
+  readonly reroll_advantage?: boolean;
   readonly used?: (amount: number, reroll?: HitReroll) => void;
 }
 
@@ -390,6 +404,72 @@ export function inspire(
   const rolled = rng.int(1, die);
   const why = "Bardic Inspiration";
   rng.note?.({ kind: "bonus_die", by: c.id, dice: [rolled], total: rolled, why });
+  return rolled;
+}
+
+/**
+ * Peerless Skill (College of Lore level 14, SRD p. 35; P26): when you fail an ability check or
+ * attack roll, roll your Bardic Inspiration die and add it to the d20. On a failure, the Bardic
+ * Inspiration use isn't expended (`succeeded: false`).
+ */
+export function peerlessSkill(
+  c: Combatant,
+  { kind, total, target, at }: Omit<ReactableRoll, "roller" | "hits" | "against">,
+  what: Message,
+  decide: Decide,
+  rng: Rng,
+): { rolled: number; succeeded: boolean } | null {
+  const die = c.peerless_skill;
+  if (!die || total >= target) return null;
+  const question = message("decision.peerless_skill", { name: c.name, what, total, target, die });
+  const about = {
+    moment: `${kind}_rolled`,
+    by: c.id ?? null,
+    target: at?.id ?? null,
+    feature: "Peerless Skill",
+    total,
+    amount: die,
+    die: true,
+  } as const;
+  if (!decide(decision("peerless_skill", c, question, target - total <= die, { about })))
+    return null;
+  const rolled = rng.int(1, die);
+  rng.note?.({ kind: "bonus_die", by: c.id, dice: [rolled], total: rolled, why: "Peerless Skill" });
+  return { rolled, succeeded: total + rolled >= target };
+}
+
+/**
+ * Dark One's Own Luck (Fiend Patron level 6, SRD p. 76; P26): add 1d10 to an ability check or
+ * saving throw after seeing the roll and before effects occur. Spending the use is the caller's.
+ */
+export function darkOnesOwnLuck(
+  c: Combatant,
+  { kind, total, target }: Omit<ReactableRoll, "roller" | "hits" | "at" | "against">,
+  what: Message,
+  decide: Decide,
+  rng: Rng,
+): number | null {
+  if (!c.dark_ones_own_luck || total >= target) return null;
+  const question = message("decision.dark_ones_own_luck", { name: c.name, what, total, target });
+  const about = {
+    moment: `${kind}_rolled`,
+    by: c.id ?? null,
+    target: null,
+    feature: "Dark One's Own Luck",
+    total,
+    amount: 10,
+    die: true,
+  } as const;
+  if (!decide(decision("dark_ones_own_luck", c, question, target - total <= 10, { about })))
+    return null;
+  const rolled = rng.int(1, 10);
+  rng.note?.({
+    kind: "bonus_die",
+    by: c.id,
+    dice: [rolled],
+    total: rolled,
+    why: "Dark One's Own Luck",
+  });
   return rolled;
 }
 
@@ -528,6 +608,7 @@ export function lastingDice(
 export function othersReact(roll: ReactableRoll, what: Message, decide: Decide, rng: Rng): number {
   let total = roll.total;
   for (const r of decide.reactions?.(roll) ?? []) {
+    if (r.reroll_advantage) continue;
     const succeeds = total >= roll.target;
     // Only on the outcome it changes: a subtraction on a success, an addition on a failure.
     if (r.sign < 0 !== succeeds) continue;
@@ -971,6 +1052,8 @@ export interface AttackResult {
   readonly decoy?: true;
   /** Peerless Aim made this miss a hit (our addition). */
   readonly peerless_aim?: boolean;
+  /** Peerless Skill (SRD p. 35; P26) was used; `true` if it turned a miss into a hit (spends BI). */
+  readonly peerless_skill?: boolean;
   /** The damage rolled on a hit. */
   readonly damage: RolledDamage | null;
   /** Names of the riders added to the damage. */
@@ -1041,6 +1124,8 @@ export interface AttackOptions {
   thrown?: boolean;
   /** The target's creature type, for what a weapon does to some (Dragon Slayer; our addition). */
   foe?: string;
+  /** Pact of the Blade / Chain Master (SRD pp. 73-74; P26): replace attack damage type. */
+  damage_type?: DamageType;
 }
 
 /**
@@ -1320,6 +1405,19 @@ export function makeAttack(
       ? null
       : inspire(attacker, total, target.armor_class, what, decide, rng);
   total += inspiration ?? 0;
+  // Peerless Skill (College of Lore level 14, SRD p. 35; P26): on a miss, roll Bardic Inspiration
+  // die and add it; use is only expended on success.
+  const peerless =
+    criticalRoll || critical_miss || total >= target.armor_class
+      ? null
+      : peerlessSkill(
+          attacker,
+          { kind: "attack", total, target: target.armor_class, at: target },
+          what,
+          decide,
+          rng,
+        );
+  if (peerless) total += peerless.rolled;
   if (!criticalRoll && !critical_miss) {
     total += othersReact(
       { kind: "attack", roller: attacker, total, target: target.armor_class, at: target },
@@ -1393,6 +1491,7 @@ export function makeAttack(
     reasons: effective.reasons,
     reason_messages: effective.reason_messages,
     inspiration,
+    ...(peerless ? { peerless_skill: hit } : {}),
     ...(heroic ? { heroic: { from: heroic.from, again: heroic.again } } : {}),
     ...(reroll ? { reroll } : {}),
     ...(parry ? { parry } : {}),
@@ -1406,6 +1505,13 @@ export function makeAttack(
   if (light_extra && line.light_extra_damage_parts) base_parts = line.light_extra_damage_parts;
   else if (cleave && line.cleave_damage_parts) base_parts = line.cleave_damage_parts;
   else if (two_handed && line.two_handed_damage_parts) base_parts = line.two_handed_damage_parts;
+  if (options.damage_type) {
+    // Pact of the Blade (SRD p. 74): weapon deals Necrotic, Psychic, or Radiant instead of normal type.
+    // Investment of the Chain Master (SRD p. 73): familiar B/P/S deals Necrotic or Radiant instead.
+    base_parts = base_parts.map((p) =>
+      line.pact_weapon || PHYSICAL.includes(p.type) ? { ...p, type: options.damage_type as string } : p,
+    );
+  }
   const whens = {
     advantage: roll.mode === "advantage",
     cursed: options.cursed,
@@ -1537,6 +1643,10 @@ export interface SaveResult {
   readonly indomitable?: boolean;
   /** The d20 rolled again with Heroic Inspiration: the die it replaced, and the new one. */
   readonly heroic?: { readonly from: number; readonly again: number };
+  /** Dark One's Own Luck (SRD p. 76; P26): 1d10 added to the saving throw. */
+  readonly dark_ones_own_luck?: number;
+  /** Countercharm (SRD p. 33; P26): the failed save was rerolled with Advantage. */
+  readonly countercharmed?: boolean;
 }
 
 /**
@@ -1658,6 +1768,38 @@ export function rollSavingThrow(
       total = roll.d20 + bonus + more + lasting;
     }
   }
+  // Countercharm (Bard level 7, SRD p. 33; P26): on a failed save against Charmed or Frightened,
+  // a Bard within 30 feet (including self) can take a Reaction to reroll the save with Advantage.
+  let countercharmed = false;
+  if (total < dc && against.length) {
+    const reactable: ReactableRoll = { kind: "save", roller: combatant, total, target: dc, against };
+    for (const r of decide.reactions?.(reactable) ?? []) {
+      if (!r.reroll_advantage) continue;
+      const question = message("decision.roll_reaction", {
+        name: r.by.name,
+        feature: r.name,
+        roller: combatant.name,
+        what,
+        total,
+        target: dc,
+      });
+      const about = {
+        moment: "save_rolled",
+        by: combatant.id ?? null,
+        target: null,
+        feature: r.name,
+        total,
+      } as const;
+      if (!decide(decision("roll_reaction", r.by, question, !r.against, { about }))) continue;
+      countercharmed = true;
+      roll = rollD20({ mode: "advantage", rng });
+      dice.push(...roll.rolls);
+      const more = indomitable ? (reroll ?? 0) : 0;
+      total = roll.d20 + bonus + more + lasting;
+      r.used?.(0);
+      break;
+    }
+  }
   const might = mightOf(combatant, ability, total, dc, rng);
   total += might;
   const heroic =
@@ -1668,9 +1810,19 @@ export function rollSavingThrow(
     ({ roll, total } = heroic);
     dice.push(heroic.again);
   }
+  const darkLuck =
+    total < dc
+      ? darkOnesOwnLuck(combatant, { kind: "save", total, target: dc }, what, decide, rng)
+      : null;
+  total += darkLuck ?? 0;
   const inspiration = inspire(combatant, total, dc, what, decide, rng);
   total += inspiration ?? 0;
-  total += othersReact({ kind: "save", roller: combatant, total, target: dc }, what, decide, rng);
+  total += othersReact(
+    { kind: "save", roller: combatant, total, target: dc, against },
+    what,
+    decide,
+    rng,
+  );
   const luck =
     total < dc ? lucky(combatant, roll, { kind: "save", total, target: dc }, what, decide) : null;
   if (luck) ({ roll, total } = luck);
@@ -1687,6 +1839,8 @@ export function rollSavingThrow(
     total,
     indomitable,
     ...(evaded ? { evaded } : {}),
+    ...(darkLuck !== null ? { dark_ones_own_luck: darkLuck } : {}),
+    ...(countercharmed ? { countercharmed: true } : {}),
     success: total >= dc || legendary || evaded,
     automatic_failure: null,
     legendary_resistance: legendary,
@@ -1751,6 +1905,10 @@ export function rollDeathSave(
   }
   // Nothing added to a natural 1 helps, and nothing taken off a natural 20 hurts.
   if (roll.d20 > 1 && roll.d20 < (defy ? 18 : 20) && !c.rules.includes("wound_closure")) {
+    // Dark One's Own Luck (SRD p. 76; D116): a Death Saving Throw is a saving throw.
+    if (fails()) {
+      bonus += darkOnesOwnLuck(c, { kind: "save", total: total(), target: dc }, what, decide, rng) ?? 0;
+    }
     bonus += othersReact(
       { kind: "save", roller: c, total: total(), target: dc },
       what,
@@ -1999,6 +2157,10 @@ export interface CheckResult {
   readonly heroic?: { readonly from: number; readonly again: number };
   /** Tactical Mind was used, and whether that made it a success, which takes a Second Wind. */
   readonly tactical_mind?: boolean;
+  /** Peerless Skill (SRD p. 35; P26): whether it made the check a success (spends BI only then). */
+  readonly peerless_skill?: boolean;
+  /** Dark One's Own Luck (SRD p. 76; P26): 1d10 added to the check. */
+  readonly dark_ones_own_luck?: number;
 }
 
 /**
@@ -2087,8 +2249,19 @@ export function rollAbilityCheck(
     ({ roll, total } = heroic);
     dice.push(heroic.again);
   }
+  const darkLuck =
+    dc !== null && total < dc
+      ? darkOnesOwnLuck(combatant, { kind: "check", total, target: dc }, rolled, decide, rng)
+      : null;
+  total += darkLuck ?? 0;
   const inspiration = dc === null ? null : inspire(combatant, total, dc, rolled, decide, rng);
   total += inspiration ?? 0;
+  // Peerless Skill (College of Lore level 14, SRD p. 35; P26): on a failed check, add Bardic Die.
+  const peerless =
+    dc !== null && total < dc
+      ? peerlessSkill(combatant, { kind: "check", total, target: dc }, rolled, decide, rng)
+      : null;
+  if (peerless) total += peerless.rolled;
   if (dc !== null) {
     total += othersReact(
       { kind: "check", roller: combatant, total, target: dc },
@@ -2107,6 +2280,8 @@ export function rollAbilityCheck(
     ability,
     skill,
     ...(tactical === null ? {} : { tactical_mind: tactical }),
+    ...(peerless === null ? {} : { peerless_skill: dc !== null && total >= dc }),
+    ...(darkLuck === null ? {} : { dark_ones_own_luck: darkLuck }),
     dc,
     bonus,
     roll,

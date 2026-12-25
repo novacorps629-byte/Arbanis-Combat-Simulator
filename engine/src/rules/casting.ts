@@ -28,6 +28,7 @@ import {
   overcomes,
   type ParryReaction,
   parryHit,
+  peerlessSkill,
   type RollMode,
   reactBefore,
   rerollHit,
@@ -157,6 +158,8 @@ export interface SpellAttackRoll {
   readonly decoy?: true;
   /** Peerless Aim made this miss a hit (our addition). */
   readonly peerless_aim?: boolean;
+  /** Peerless Skill (SRD p. 35; P26): `true` if it turned a miss into a hit (spends BI). */
+  readonly peerless_skill?: boolean;
 }
 
 export interface SpellTargetResult {
@@ -318,7 +321,15 @@ export function castSpell(
     : cantrip && m?.cantrip_scaling === "beams"
       ? tier
       : 1;
-  const maxTargets = m?.targets == null ? null : m.targets + (m.upcast?.targets ?? 0) * above;
+  // Words of Creation (Bard level 20, SRD p. 33; P26): target a second creature within 10 ft of the first.
+  const wordsOfCreation =
+    caster.rules.includes("words_of_creation") &&
+    (spell.id === "power-word-heal" || spell.id === "power-word-kill");
+  const maxTargets = wordsOfCreation
+    ? 2
+    : m?.targets == null
+      ? null
+      : m.targets + (m.upcast?.targets ?? 0) * above;
   if (by_hand) {
     // No targets to check.
   } else if (beams > 1) {
@@ -574,6 +585,18 @@ export function castSpell(
           ? null
           : inspire(caster, total, target.armor_class, what, decide, rng);
       total += inspiration ?? 0;
+      // Peerless Skill (College of Lore level 14, SRD p. 35; P26): on a missed spell attack roll.
+      const peerless =
+        roll.d20 === 20 || critical_miss || total >= target.armor_class
+          ? null
+          : peerlessSkill(
+              roller,
+              { kind: "attack", total, target: target.armor_class, at: target },
+              what,
+              decide,
+              rng,
+            );
+      if (peerless) total += peerless.rolled;
       if (roll.d20 !== 20 && !critical_miss) {
         total += othersReact(
           { kind: "attack", roller: caster, total, target: target.armor_class, at: target },
@@ -648,11 +671,13 @@ export function castSpell(
         critical_miss = false;
       }
       if (decoy) hit = false;
+      if (peerless && hit) roller = { ...roller, peerless_skill: null };
       const critical_hit = !decoy && (roll.d20 === 20 || (hit && critical_on_hit));
       const { reasons, reason_messages } = effective;
       const attack = {
         ...{ roll, total, hit, critical_hit, critical_miss },
         ...{ reasons, reason_messages, inspiration },
+        ...(peerless ? { peerless_skill: hit } : {}),
         ...(heroic ? { heroic: { from: heroic.from, again: heroic.again } } : {}),
         ...(sought ? { reroll: sought } : {}),
         ...(reroll ? { reroll } : {}),

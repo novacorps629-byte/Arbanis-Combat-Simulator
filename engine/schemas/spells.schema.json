@@ -1304,6 +1304,12 @@
                 ],
                 "additionalProperties": false
               },
+              "compelled": {
+                "type": "boolean"
+              },
+              "protector": {
+                "type": "string"
+              },
               "on": {
                 "default": "target",
                 "type": "string",
@@ -2083,6 +2089,12 @@
                     "dc"
                   ],
                   "additionalProperties": false
+                },
+                "compelled": {
+                  "type": "boolean"
+                },
+                "protector": {
+                  "type": "string"
                 },
                 "on": {
                   "default": "target",
@@ -2908,6 +2920,12 @@
           "items": {
             "type": "string"
           }
+        },
+        "flees_reaction": {
+          "type": "boolean"
+        },
+        "compels": {
+          "type": "boolean"
         },
         "no_combat_effect": {
           "type": "boolean"
@@ -4026,6 +4044,12 @@
                             "dc"
                           ],
                           "additionalProperties": false
+                        },
+                        "compelled": {
+                          "type": "boolean"
+                        },
+                        "protector": {
+                          "type": "string"
                         }
                       },
                       "additionalProperties": false

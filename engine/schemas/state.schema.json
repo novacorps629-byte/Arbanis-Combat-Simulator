@@ -199,6 +199,31 @@
     "prayed_for": {
       "type": "boolean"
     },
+    "pact_weapon": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "weapon": {
+              "type": "string"
+            },
+            "item": {
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "weapon"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "choices": {
       "default": {},
       "type": "object",

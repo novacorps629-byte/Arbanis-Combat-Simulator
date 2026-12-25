@@ -72,6 +72,8 @@ export interface Senses {
   readonly blindsight: number;
   readonly darkvision: number;
   readonly truesight: number;
+  /** Devil's Sight (SRD p. 72; P26): sees normally in Dim Light and Darkness, magical or not. */
+  readonly devils_sight?: number;
   /** It has the Blinded condition: only Blindsight helps. */
   readonly blinded?: boolean;
   /** What it looks at has the Invisible condition: only Blindsight or Truesight helps. */

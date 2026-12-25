@@ -82,6 +82,11 @@ export const CharacterStateSchema = z.object({
   uses_owed: z.record(z.string(), z.int().min(1)).optional(),
   /** A Prayer of Healing has helped it since its last Long Rest, and can't again (P22). */
   prayed_for: z.boolean().optional(),
+  /** Pact of the Blade's bonded weapon (SRD p. 74; P26): a conjured weapon id, or a carried magic item id. */
+  pact_weapon: z
+    .object({ weapon: z.string(), item: z.string().nullable().default(null) })
+    .nullable()
+    .optional(),
   /**
    * Today's picks for choices you can change after a rest (Cleric prepared spells, Weapon
    * Mastery…), by choice key. They replace the build's starting picks while playing.
@@ -233,6 +238,14 @@ export const PlayActionSchema = z
     z.object({ type: z.literal("leave_shape") }),
     /** A dead character is alive again, with this many Hit Points (Revivify; our addition). */
     z.object({ type: z.literal("revive"), hp: n.min(1) }),
+    /** Pact of the Blade (SRD p. 74; P26): conjure or bond a pact weapon, or end the bond (`null`). */
+    z.object({
+      type: z.literal("set_pact_weapon"),
+      weapon: id.nullable(),
+      item: id.nullable().optional(),
+    }),
+    /** Lifedrinker (SRD p. 73; P26): expend one Hit Point Die to roll it and regain Hit Points. */
+    z.object({ type: z.literal("spend_hit_die"), die: n.min(4).max(12).optional() }),
     /** Switch a toggle on (spending its use) or off: `barbarian:rage`. */
     z.object({ type: z.literal("activate"), key: z.string() }),
     z.object({ type: z.literal("deactivate"), key: z.string() }),

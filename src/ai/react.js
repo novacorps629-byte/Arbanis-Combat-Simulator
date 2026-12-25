@@ -4,6 +4,7 @@ import { distance } from '../core/grid.js';
 import { goalOf, likedRange, placesOf, placeWorth, usesOf, wayHarm } from './options.js';
 import { playFrom } from './ahead.js';
 import { arcaneAnswer } from './arcane.js';
+import { bardWarlockAnswer } from './bard-warlock.js';
 import { holyAnswer } from './holy.js';
 import { martialAnswer } from './martial.js';
 import { wildAnswer } from './wild.js';
@@ -18,7 +19,7 @@ export function answerFor(scene, options, ahead = false) {
   if (!ways.length) return no;
   const { asked } = scene.view;
   if (ways.every(({ to }) => to)) return stepAside(scene, ways) ?? no;
-  for (const answer of [holyAnswer, wildAnswer, martialAnswer, arcaneAnswer]) {
+  for (const answer of [holyAnswer, wildAnswer, martialAnswer, arcaneAnswer, bardWarlockAnswer]) {
     const own = answer(scene, ways);
     if (own !== undefined) return own ?? no;
   }

@@ -318,17 +318,20 @@ export function look(grid, viewer, senses, target, spellWalls = []) {
   }
 
   const pierces = within('truesight');
+  const devils = within('devils_sight');
   if (senses.blinded || (senses.invisible && !pierces)) return unseen;
+  // Devil's Sight (SRD p. 73): see normally in Dim Light and Darkness (magical and nonmagical) within 120 ft.
+  const seesDark = pierces || devils;
   const isOpaque = ({ x, y }) =>
-    grid.opaque.has(key(x, y)) || (!pierces && grid.magicalDark.has(key(x, y)));
+    grid.opaque.has(key(x, y)) || (!seesDark && grid.magicalDark.has(key(x, y)));
   if (spaceSquares(viewer).every(isOpaque)) return unseen;
 
-  const walls = [...grid.sightWalls, ...spellWalls, ...(pierces ? grid.smokeEdges : grid.murkEdges)];
+  const walls = [...grid.sightWalls, ...spellWalls, ...(seesDark ? grid.smokeEdges : grid.murkEdges)];
   const inner = eyes.map(inward);
   let best = unseen;
   for (const square of squares) {
     if (isOpaque(square) || !reaches(inner, targetCorners(grid, target, square).map(inward), walls)) continue;
-    let level = pierces ? 2 : LIGHT.indexOf(lightAt(grid, square.x, square.y));
+    let level = seesDark ? 2 : LIGHT.indexOf(lightAt(grid, square.x, square.y));
     // Darkvision sees in Dim Light as if it were bright, and in Darkness as if it were dim (page 180).
     if (within('darkvision')) level = Math.min(2, level + 1);
     if (level === 0) continue;

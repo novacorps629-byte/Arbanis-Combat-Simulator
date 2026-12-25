@@ -134,6 +134,8 @@ export interface AttackLine {
   readonly spell_attack?: boolean;
   /** A Monk weapon: Simple Melee, or Martial Melee with the Light property (p. 50). */
   readonly monk_weapon?: boolean;
+  /** Pact of the Blade (SRD p. 74; P26): bonded/conjured pact weapon. */
+  readonly pact_weapon?: boolean;
 }
 
 /** A feature used in a turn, with its numbers worked out for the character. */
@@ -157,14 +159,24 @@ export interface FeatureActionLine {
   readonly restores: {
     readonly key: string;
     readonly up_to: number | null;
+    readonly amount?: number | null;
     readonly for_slot: boolean;
+    readonly for_pact_slot?: boolean;
   } | null;
+  // Our additions, for the Bard and the Warlock (P26).
+  readonly binds_blade?: boolean;
+  readonly eldritch_smite?: boolean;
+  readonly lifedrinker?: boolean;
+  readonly hurls_through_hell?: boolean;
+  readonly magical_cunning?: boolean;
+  readonly protects?: boolean;
+  readonly commands_familiar?: "attack" | "bonus" | null;
   readonly temp_hp: { readonly dice: string; readonly bonus: number; readonly min: number } | null;
   readonly doubles_jump: boolean;
   readonly carries: boolean;
   readonly steadies: boolean;
   readonly vibrations: "sets" | "ends" | null;
-  readonly after_hit_with: "unarmed" | "monk" | null;
+  readonly after_hit_with: "unarmed" | "monk" | "pact" | null;
   readonly teleports: number | null;
   readonly vanishes: boolean;
   // Our additions, for the Druid and the Ranger.
@@ -271,6 +283,12 @@ export interface FeatureActionLine {
     readonly sees: boolean;
     /** The attacker rerolls a hit's d20 and the lower counts (Hagstone), instead of a change. */
     readonly reroll: boolean;
+    /** The saver rerolls a failed save with Advantage (Countercharm, SRD p. 33; P26). */
+    readonly reroll_advantage?: boolean;
+    /** Only saves against an effect applying one of these conditions (Countercharm; P26). */
+    readonly conditions?: readonly string[];
+    /** The reactor can also react to its own roll (Countercharm; P26). */
+    readonly self_ok?: boolean;
     /** The die rolled (8 for a d8), or `null`. */
     readonly die: number | null;
     /** How many of them (our addition). */
@@ -368,6 +386,8 @@ export interface PlayContext {
   readonly lasting?: readonly { readonly spell: string; readonly slot_level: number }[];
   /** It holds a weapon that isn't a Monk weapon (our addition). */
   readonly other_weapon?: boolean;
+  /** Pact of the Blade (SRD p. 74; P26): conjured weapon or bonded carried item. */
+  readonly pact_weapon?: { readonly weapon: string; readonly item: string | null } | null;
   /**
    * The Wild Shape form it is in, with the form's attacks, and where its own skills and saving
    * throw proficiencies come from (`wildShapeSheet`).
@@ -420,6 +440,8 @@ export interface DerivedSheet {
   readonly passive_perception: number;
   /** Attacks you make when you take the Attack action (Extra Attack and its upgrades). */
   readonly attacks_per_action: number;
+  /** Extra attacks for your pact weapon only (Thirsting Blade: 2, Devouring Blade: 3; SRD pp. 72, 74; P26). */
+  readonly pact_attacks?: number;
   /** The lowest d20 roll that's a Critical Hit (20, or 19 for a Champion). */
   readonly critical_hit_on: number;
   readonly attacks: readonly AttackLine[];
@@ -447,6 +469,20 @@ export interface DerivedSheet {
     /** Spells of other lists that count for it too: a Druid's Circle Spells (our addition). */
     readonly also?: readonly string[];
   })[];
+  /** Extra range on chosen spells (Eldritch Spear, SRD p. 73; P26). */
+  readonly spell_range?: readonly {
+    readonly spell: string;
+    readonly bonus: number;
+    readonly min_range: number;
+  }[];
+  /** Push on a hit with chosen spells (Repelling Blast, SRD p. 74; P26). */
+  readonly spell_push?: readonly {
+    readonly spell: string;
+    readonly feet: number;
+    readonly max_size: string;
+  }[];
+  /** Current Bardic Inspiration die size (6, 8, 10, 12) for Peerless Skill (SRD p. 35; P26). */
+  readonly bardic_die?: number | null;
   /** Features you can switch on in play. */
   readonly toggles: readonly ToggleLine[];
   /** Ids of every cantrip you know (a shortcut into `spells`). */
@@ -864,6 +900,8 @@ export function computeSheet(
   if (martialArtsDie && attackContext.martialArtsDie === 0) {
     warnings.push("Martial Arts doesn't work while you wear armor or wield a Shield.");
   }
+  const allRules = [...new Set([...res.sources, ...itemSources].flatMap((src) => src.grants.rules))];
+  const pactWeapon = allRules.includes("pact_of_the_blade") ? (play?.pact_weapon ?? null) : null;
   const attacks: AttackLine[] = [unarmedStrike(attackContext)];
   if (form) {
     // Its own Unarmed Strike goes by the form's Strength.
@@ -871,6 +909,7 @@ export function computeSheet(
   } else if (play) {
     // Every weapon carried (you wield it to attack); a magic weapon adds its bonus if you're
     // attuned to it when it needs Attunement.
+    let bondedFound = false;
     for (const item of play.items) {
       const plain = lookup(catalog.weapons, item.base);
       if (!plain) continue;
@@ -878,9 +917,24 @@ export function computeSheet(
       const magic = works ? item.magic : null;
       const weapon = magic ? changedWeapon(plain, magic, item.charges_left ?? null) : plain;
       const { attack, damage } = magic?.bonus ?? { attack: 0, damage: 0 };
-      const line = attackLine(weapon, attackContext, { name: item.name, attack, damage });
+      const isPact = pactWeapon !== null && pactWeapon.item === item.id;
+      if (isPact) bondedFound = true;
+      const line = attackLine(weapon, attackContext, { name: item.name, attack, damage, pact: isPact });
       const held = { ...line, item: item.id, base: plain.id };
       attacks.push(held, ...withAmmunition(held, plain, magic, play.items));
+    }
+    // Pact of the Blade (SRD p. 74; P26): conjured Simple or Martial Melee weapon.
+    if (pactWeapon && !bondedFound && pactWeapon.item === null) {
+      const conjured = lookup(catalog.weapons, pactWeapon.weapon);
+      if (conjured && conjured.kind === "melee") {
+        const line = attackLine(conjured, attackContext, {
+          name: `${conjured.name} (Pact Weapon)`,
+          attack: 0,
+          damage: 0,
+          pact: true,
+        });
+        attacks.push({ ...line, base: conjured.id });
+      }
     }
   } else {
     for (const itemId of Object.keys(equipment)) {
@@ -1015,6 +1069,11 @@ export function computeSheet(
     skills,
     passive_perception: 10 + perception.modifier,
     attacks_per_action: attacksPerAction,
+    ...(allRules.includes("devouring_blade")
+      ? { pact_attacks: 3 }
+      : allRules.includes("thirsting_blade")
+        ? { pact_attacks: 2 }
+        : {}),
     critical_hit_on: criticalHitOn,
     attacks,
     tools: Object.fromEntries(res.tools()),
@@ -1049,7 +1108,7 @@ export function computeSheet(
         return [{ target: grant.target, source: src.name }];
       }),
     ),
-    rules: [...new Set([...res.sources, ...itemSources].flatMap((src) => src.grants.rules))],
+    rules: allRules,
     // A later one of the same key takes the place of an earlier one (Flurry of Blows at level 10).
     actions: latest(
       // Items' too, such as Gloves of Missile Snaring.
@@ -1087,8 +1146,21 @@ export function computeSheet(
             first_attack: a.first_attack ?? false,
             turn_start: a.turn_start ?? false,
             restores: a.restores
-              ? { key: `${scope}:${a.restores.resource}`, up_to: a.restores.up_to ?? null, for_slot: a.restores.for_slot ?? false }
+              ? {
+                  key: `${scope}:${a.restores.resource}`,
+                  up_to: a.restores.up_to ?? null,
+                  ...(a.restores.amount !== undefined ? { amount: a.restores.amount } : {}),
+                  for_slot: a.restores.for_slot ?? false,
+                  ...(a.restores.for_pact_slot ? { for_pact_slot: true } : {}),
+                }
               : null,
+            ...(a.binds_blade ? { binds_blade: true } : {}),
+            ...(a.eldritch_smite ? { eldritch_smite: true } : {}),
+            ...(a.lifedrinker ? { lifedrinker: true } : {}),
+            ...(a.hurls_through_hell ? { hurls_through_hell: true } : {}),
+            ...(a.magical_cunning ? { magical_cunning: true } : {}),
+            ...(a.protects ? { protects: true } : {}),
+            ...(a.commands_familiar ? { commands_familiar: a.commands_familiar } : {}),
             temp_hp: a.temp_hp
               ? {
                   dice: scaled(a.temp_hp.dice, a.temp_hp.scaling),
@@ -1184,7 +1256,9 @@ export function computeSheet(
               rolls: a.modifies_roll.rolls,
               when: a.modifies_roll.when,
               sign:
-                ({ add: 1, subtract: -1, reroll: -1 } as const)[a.modifies_roll.sign as "add"] ?? 0,
+                ({ add: 1, subtract: -1, reroll: -1, reroll_advantage: 1 } as const)[
+                  a.modifies_roll.sign as "add"
+                ] ?? 0,
               mode:
                 a.modifies_roll.sign === "advantage" || a.modifies_roll.sign === "disadvantage"
                   ? a.modifies_roll.sign
@@ -1193,6 +1267,9 @@ export function computeSheet(
               against: a.modifies_roll.against,
               sees: a.modifies_roll.sees,
               reroll: a.modifies_roll.sign === "reroll",
+              ...(a.modifies_roll.sign === "reroll_advantage" ? { reroll_advantage: true } : {}),
+              ...(a.modifies_roll.conditions ? { conditions: a.modifies_roll.conditions } : {}),
+              ...(a.modifies_roll.self_ok ? { self_ok: true } : {}),
               die: (() => {
                 const p = a.modifies_roll.die?.progression;
                 const d = p ? /(\d+)$/.exec(String(column(p)))?.[1] : null;
@@ -1252,6 +1329,28 @@ export function computeSheet(
         ];
       }),
     ),
+    spell_range: [...res.sources, ...itemSources].flatMap((src) =>
+      (src.grants.spell_range ?? []).flatMap((sr) => {
+        const spell = res.resolveRef(src, sr.spell) ?? sr.spell;
+        if (!spell || spell.startsWith("$")) return [];
+        const classLevel = src.class_id ? (classLevels.get(src.class_id) ?? 0) : level;
+        return [{ spell, bonus: sr.per_class_level * classLevel, min_range: sr.min_range }];
+      }),
+    ),
+    spell_push: [...res.sources, ...itemSources].flatMap((src) =>
+      (src.grants.spell_push ?? []).flatMap((sp) => {
+        const spell = res.resolveRef(src, sp.spell) ?? sp.spell;
+        if (!spell || spell.startsWith("$")) return [];
+        return [{ spell, feet: sp.feet, max_size: sp.max_size }];
+      }),
+    ),
+    bardic_die: (() => {
+      const bardLevel = classLevels.get("bard") ?? 0;
+      if (!bardLevel) return null;
+      const val = lookup(catalog.classes, "bard")?.progression["Bardic Die"]?.[bardLevel - 1];
+      const m = /(\d+)$/.exec(String(val ?? ""));
+      return m ? Number(m[1]) : null;
+    })(),
     toggles: toggleDefs.map(({ key, toggle, src }) => {
       const armorBlock = toggle.blocked_when.find((c) => conditions.get(c));
       const conditionBlock = toggle.ends_on.find((c) => play?.conditions.has(c));
@@ -1709,19 +1808,30 @@ function unarmedStrike(ctx: AttackContext): AttackLine {
 function attackLine(
   w: WeaponDef,
   ctx: AttackContext,
-  magic: { name: string; attack: number; damage: number } = { name: w.name, attack: 0, damage: 0 },
+  magic: { name: string; attack: number; damage: number; pact?: boolean } = {
+    name: w.name,
+    attack: 0,
+    damage: 0,
+  },
 ): AttackLine {
   const strMod = abilityModifier(ctx.scores.str);
   const dexMod = abilityModifier(ctx.scores.dex);
+  const chaMod = abilityModifier(ctx.scores.cha);
   const martialArts = ctx.martialArtsDie > 0 && isMonkWeapon(w);
   // Finesse (and Martial Arts): the better of Strength and Dexterity.
   let ability: Ability;
   if (w.properties.includes("finesse") || martialArts) ability = dexMod > strMod ? "dex" : "str";
   else ability = w.kind === "ranged" ? "dex" : "str";
-  const abilityMod = ability === "dex" ? dexMod : strMod;
-  const proficient = isWeaponProficient(w, ctx.weaponProfs);
+  let abilityMod = ability === "dex" ? dexMod : strMod;
+  // Pact of the Blade (SRD p. 74; P26): proficiency and Charisma for attack and damage rolls.
+  if (magic.pact && chaMod >= abilityMod) {
+    ability = "cha";
+    abilityMod = chaMod;
+  }
+  const proficient = Boolean(magic.pact) || isWeaponProficient(w, ctx.weaponProfs);
   let bonus = abilityMod + (proficient ? ctx.pb : 0);
   const notes: string[] = [];
+  if (magic.pact) notes.push("Pact Weapon");
   if (w.kind === "ranged") bonus += ctx.rangedBonus.reduce((sum, [, v]) => sum + v, 0);
   bonus += ctx.weaponBonus.reduce((sum, [, v]) => sum + v, 0);
   if (!proficient) notes.push("not proficient");
@@ -1782,6 +1892,7 @@ function attackLine(
     reach: w.kind === "melee" ? (w.properties.includes("reach") ? 10 : 5) : null,
     range: parseRange(w.range),
     ...(isMonkWeapon(w) ? { monk_weapon: true } : {}),
+    ...(magic.pact ? { pact_weapon: true } : {}),
     ...(tooHeavy ? { too_heavy: needed } : {}),
   };
 }

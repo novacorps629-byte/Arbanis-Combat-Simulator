@@ -58,6 +58,7 @@ export function usualPicks(state, me, m) {
   if (m?.choose_condition) return { condition: m.conditions[0].condition };
   if (m?.choices?.includes('dodge')) return { choice: 'dodge' };
   if (m?.choose_ability && m.conditions?.some(({ tally }) => tally)) return { ability: 'con' };
+  if (m?.choose_ability && m.mark) return { ability: 'str' };
   return null;
 }
 

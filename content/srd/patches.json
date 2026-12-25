@@ -3280,5 +3280,12 @@
   {"target": "spells/mislead", "op": "set", "path": "mechanics", "value": {"targets": 1, "grants": {"condition": "invisible", "ends_on_acting": true}, "modifiers": [{"double": true}]}},
   {"target": "spells/passwall", "op": "set", "path": "mechanics", "value": {"area": {"shape": "line", "size": 20, "width": 5}, "zone": {"triggers": [], "on_cast": false, "passage": 20}}},
   {"target": "spells/phantom-steed", "op": "set", "path": "mechanics", "value": {"before_fight": true, "summon": {"forms": [{"id": "steed", "name": "Phantom Steed", "monster": "riding-horse"}], "ends": ["zero_hp", "damaged"], "unique": true, "mounts": true, "speed": 100}}},
-  {"target": "subclasses/draconic-sorcery", "op": "set", "path": "features.14.toggles.0.grants.effects.0.op", "value": "set"}
+  {"target": "subclasses/draconic-sorcery", "op": "set", "path": "features.14.toggles.0.grants.effects.0.op", "value": "set"},
+  {"target": "spells/dissonant-whispers", "op": "set", "path": "mechanics.flees_reaction", "value": true},
+  {"target": "spells/hellish-rebuke", "op": "set", "path": "mechanics.targets", "value": 1},
+  {"target": "spells/hex", "op": "set", "path": "mechanics.choose_ability", "value": ["str", "dex", "con", "int", "wis", "cha"]},
+  {"target": "spells/hex", "op": "set", "path": "mechanics.modifiers", "value": [{"rolls": ["check"], "mode": "disadvantage", "chosen_ability": true}]},
+  {"target": "spells/hex", "op": "set", "path": "mechanics.longer", "value": [{"level": 2, "duration": "Concentration, up to 4 hours", "concentration": true}, {"level": 3, "duration": "Concentration, up to 8 hours", "concentration": true}, {"level": 5, "duration": "Concentration, up to 24 hours", "concentration": true}]},
+  {"target": "spells/compulsion", "op": "set", "path": "mechanics.again", "value": {"economy": "bonus_action"}},
+  {"target": "spells/compulsion", "op": "set", "path": "mechanics.compels", "value": true}
 ]

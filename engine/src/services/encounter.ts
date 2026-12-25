@@ -346,13 +346,31 @@ export function encounterCombatant(
     );
     // An ability waiting to recharge can't be used.
     const ready = (name: string) => !c.expended.includes(name);
+    // Investment of the Chain Master (SRD p. 73; P26): familiar uses Warlock's spell save DC.
+    let ownerDc: number | null = null;
+    if (c.summon?.chain_master) {
+      const by = encounter.combatants.find((x) => x.id === c.summon?.by);
+      if (by && by.character !== null) {
+        const ref = characterRef(ctx, by);
+        const sc = computePlaySheet(ref.build, ref.state, ctx.catalog).spellcasting;
+        const dc = sc.find((x) => x.list === "warlock")?.save_dc ?? sc[0]?.save_dc ?? null;
+        if (dc !== null) ownerDc = dc;
+      } else if (typeof c.summon.vars.spell_dc === "number" && c.summon.vars.spell_dc > 0) {
+        ownerDc = c.summon.vars.spell_dc;
+      }
+    }
     const own = {
       ...base,
       id: c.id,
       name: c.name,
       inspiration_die: c.inspiration?.die ?? null,
       attacks: base.attacks.filter((a) => ready(a.name)),
-      save_actions: base.save_actions.filter((a) => ready(a.name)),
+      save_actions: base.save_actions
+        .filter((a) => ready(a.name))
+        .map((sa) => (ownerDc !== null ? { ...sa, dc: ownerDc } : sa)),
+      ...(ownerDc !== null
+        ? { spellcasting: base.spellcasting.map((sc) => ({ ...sc, save_dc: ownerDc as number })) }
+        : {}),
     };
     return withDodge(ctx, encounter, c, withItems(own, c, ctx.catalog));
   }
@@ -1060,13 +1078,15 @@ function run(
   };
   const answer = (d: Decision): boolean => {
     const yes = given(d) !== false;
-    // What a yes costs, for the martial classes' own (our addition).
+    // What a yes costs, for the martial classes' own and Dark One's Own Luck (P26, SRD p. 76).
     const cost =
       d.kind === "disciplined_survivor"
         ? "focus-points"
         : d.kind === "stroke_of_luck"
           ? "stroke-of-luck"
-          : null;
+          : d.kind === "dark_ones_own_luck"
+            ? "dark-ones-own-luck"
+            : null;
     if (cost && yes) spendUse(find(d.combatant.id as string), cost, d.kind);
     const c = d.kind === "heroic_inspiration" && yes ? find(d.combatant.id as string) : null;
     if (c) {
@@ -1089,6 +1109,7 @@ function run(
     amount: number;
     sign: number;
     reroll?: HitReroll;
+    reroll_advantage?: boolean;
     before?: boolean;
     /** It took no Reaction (Guided Strike on its user's own roll). */
     free?: boolean;
@@ -1103,7 +1124,7 @@ function run(
    */
   const reactors = (
     roll: Omit<RollToCome, "kind"> &
-      Pick<ReactableRoll, "hits"> & { kind: RollToCome["kind"] | "damage" },
+      Pick<ReactableRoll, "hits" | "against"> & { kind: RollToCome["kind"] | "damage" },
     before: boolean,
   ): {
     x: EncounterCombatant;
@@ -1139,6 +1160,9 @@ function run(
           return false;
         if (!reacts && !costless && !m.own_roll_free && !fateOf(a, sheet, fated)) return false;
         if ((m.when === "before") !== before || m.reroll !== !!struck) return false;
+        // Countercharm (SRD p. 33; P26): only saves against Charmed or Frightened.
+        if (m.conditions?.length && !m.conditions.some((cond) => roll.against?.includes(cond)))
+          return false;
         if (m.against !== "any" && roll.kind === "attack") {
           if (!aimedAt) return false;
           if (aimedAt.id !== x.id && (m.against === "you" || !alliesOf(e, x.id, aimedAt))) {
@@ -1147,7 +1171,7 @@ function run(
         }
         // A reroll protects the reactor or an ally that was hit, within range of the reactor.
         if (struck && struck.id !== x.id && !alliesOf(e, x.id, struck)) return false;
-        if (m.who === "ally" ? !ally : m.who === "enemy" ? ally : self) return false;
+        if (m.who === "ally" ? !ally : m.who === "enemy" ? ally : self && !m.self_ok) return false;
         // Only in the reactor's interest: spoiling an enemy's roll, helping an ally's.
         const helps = m.sign > 0 || m.mode === "advantage";
         if (!m.replaces && helps !== ally) return false;
@@ -1189,6 +1213,7 @@ function run(
       dice: m.dice,
       bonus: m.bonus,
       against: !ally,
+      ...(m.reroll_advantage ? { reroll_advantage: true } : {}),
       used: (amount, reroll) =>
         reacted.push({
           by: x.id,
@@ -1197,6 +1222,7 @@ function run(
           amount,
           sign: m.sign,
           reroll,
+          ...(m.reroll_advantage ? { reroll_advantage: true } : {}),
           free,
           fate,
         }),
@@ -1814,6 +1840,9 @@ function run(
           if (before.rules.includes("merge_with_shadows"))
             shadowy = shadowyForm(ctx, c, before.rules);
           shadowy = [...shadowy, ...(c.braced ?? []), ...shelteredBy(ctx, e, c)];
+        } else if (c.summon?.chain_master) {
+          // Investment of the Chain Master (SRD p. 73; P26): Warlock Reaction grants familiar Resistance.
+          if (chainResistance(c, before, instances)) shadowy = [...shadowy, "all"];
         }
         const resistances = [
           ...(t.defenses.resistances ?? []),
@@ -1825,7 +1854,7 @@ function run(
         const taken = takeDamage(vitals, instances, defenses, { critical: a.critical });
         dc = taken.concentration_dc;
         dealt = taken.dealt;
-        warded = t.hp > 0 && taken.hp === 0 ? wardOf(c) : null;
+        warded = t.hp > 0 && taken.hp === 0 && !taken.died ? wardOf(c) : null;
         if (warded) survives = true;
         else if (c.monster !== null && t.hp > 0 && taken.hp === 0) {
           survives = fortitude(c, t, instances, dealt, a.critical ?? false);
@@ -1834,7 +1863,11 @@ function run(
       }
       if (c.monster !== null) {
         const alive = !c.defeated;
-        notes.push(...monsterEffect(ctx, c, a, survives));
+        const applied =
+          a.type === "damage" && shadowy.length
+            ? { ...a, resistances: [...(a.resistances ?? []), ...shadowy] }
+            : a;
+        notes.push(...monsterEffect(ctx, c, applied, survives));
         if (alive && c.defeated) deathBurst(c);
       } else {
         const relentless = warded ? 1 : a.type === "damage" ? relentlessRage(c, a) : null;
@@ -1919,9 +1952,12 @@ function run(
         // "Taking damage can't break your Concentration on Hunter's Mark" (Ranger, SRD p. 59).
         notes.push(message("concentration.unbroken", { name: c.name, spell }));
       } else if (dc !== null && spell) {
-        // Extended Spell: "you have Advantage on any saving throw you make to maintain that
-        // Concentration".
-        const mode = c.extended_spell === spell ? "advantage" : "normal";
+        // Extended Spell (SRD p. 69) and Eldritch Mind (Warlock invocation, SRD p. 72; P26):
+        // Advantage on Constitution saving throws to maintain Concentration.
+        const mode =
+          c.extended_spell === spell || before.rules.includes("eldritch_mind")
+            ? "advantage"
+            : "normal";
         const save = rollSavingThrow(encounterCombatant(e, c.id, ctx), "con", dc, {
           rng,
           decide,
@@ -2043,8 +2079,45 @@ function run(
     notes.push(message("reaction.hunters_defense", told));
   };
   /**
-   * SRD "Death Ward" (p. 122): "The first time the target would drop to 0 Hit Points before the
-   * spell ends, the target instead drops to 1 Hit Point, and the spell ends."
+   * Investment of the Chain Master (SRD p. 73; P26): "When the familiar takes damage, you can take
+   * a Reaction to grant it Resistance against that damage."
+   */
+  const chainResistance = (
+    c: EncounterCombatant,
+    view: Combatant,
+    instances: readonly { amount: number; type?: string | null }[],
+  ): boolean => {
+    const owner = c.summon ? e.combatants.find((x) => x.id === c.summon?.by) : undefined;
+    if (!owner || !hasReaction(owner) || view.hp < 1) return false;
+    const safe = [...(view.defenses.resistances ?? []), ...(view.defenses.immunities ?? [])];
+    const [worst] = instances
+      .filter((d) => d.amount > 1 && (!d.type || (!safe.includes(d.type) && !safe.includes("all"))))
+      .sort((a, b) => b.amount - a.amount);
+    if (!worst) return false;
+    const ownerView = encounterCombatant(e, owner.id, ctx);
+    const told = { name: owner.name, target: c.name, type: worst.type ?? "incoming" };
+    const about = {
+      moment: "damage" as const,
+      by: owner.id,
+      target: c.id,
+      feature: "Investment of the Chain Master",
+    };
+    if (
+      !decide(
+        decision("chain_resistance", ownerView, message("decision.chain_resistance", told), true, {
+          about,
+        }),
+      )
+    ) {
+      return false;
+    }
+    owner.used.reaction = true;
+    notes.push(message("reaction.chain_resistance", told));
+    return true;
+  };
+  /**
+   * SRD "Death Ward" (p. 122) and "Gift of the Protectors" (p. 73; P26): "The first time the target
+   * would drop to 0 Hit Points ... the target instead drops to 1 Hit Point".
    */
   const wardOf = (c: EncounterCombatant): { label: string; end: () => void } | null => {
     if (c.character !== null) {
@@ -2060,14 +2133,38 @@ function run(
       }
     }
     const mark = e.marks.find((m) => m.on === c.id && m.modifier?.wards);
-    if (!mark) return null;
-    return {
-      label: mark.label,
-      end: () => {
-        e.marks = e.marks.filter((m) => m !== mark);
-        modifiersEnd([mark]);
-      },
-    };
+    if (mark) {
+      return {
+        label: mark.label,
+        end: () => {
+          e.marks = e.marks.filter((m) => m !== mark);
+          modifiersEnd([mark]);
+        },
+      };
+    }
+    // Gift of the Protectors (Warlock invocation, SRD p. 73; P26): once per Long Rest across all named creatures.
+    const prot = e.marks.find((m) => m.on === c.id && m.modifier?.protector);
+    if (prot?.modifier?.protector) {
+      const warlock = e.combatants.find((x) => x.id === prot.modifier?.protector);
+      if (warlock && warlock.character !== null) {
+        const ref = characterRef(ctx, warlock);
+        const use = computePlaySheet(ref.build, ref.state, ctx.catalog).play.uses.find(
+          (u) => u.key.endsWith(":gift-of-the-protectors") && u.spent < u.max,
+        );
+        if (use) {
+          return {
+            label: "Gift of the Protectors",
+            end: () => {
+              play(warlock, { type: "use", key: use.key });
+              const gone = e.marks.filter((m) => m.modifier?.protector === warlock.id);
+              e.marks = e.marks.filter((m) => !gone.includes(m));
+              modifiersEnd(gone);
+            },
+          };
+        }
+      }
+    }
+    return null;
   };
   /** What a damage action did to `c`, for `Rng.note`. */
   const noteTaken = (
@@ -3529,6 +3626,7 @@ function run(
     c.last_hit = null;
     c.features_used = [];
     delete c.monk_hits;
+    delete c.pact_hits;
     delete c.steady;
     delete c.long_jumps;
     delete c.carries;
@@ -4557,7 +4655,10 @@ function run(
       }
     }
     const view = encounterCombatant(e, c.id, ctx);
-    const limit = spellTargetRange(spell, view.level, reachesFar(view, spell));
+    const spear = spellRangeBonus(ctx, c, spell);
+    const baseLimit = spellTargetRange(spell, view.level, reachesFar(view, spell));
+    const limit =
+      baseLimit !== null && spear > 0 && baseLimit >= 10 ? baseLimit + spear : baseLimit;
     if (limit === null) return;
     for (const t of targets) {
       const d = checkedFeet(hands, t);
@@ -4748,6 +4849,8 @@ function run(
       brutal?: readonly ("forceful" | "hamstring" | "staggering" | "sundering")[];
       radiant?: boolean;
       element?: DamageType;
+      /** Pact of the Blade / Chain Master (SRD pp. 73-74; P26): replace attack damage type. */
+      damage_type?: "necrotic" | "psychic" | "radiant";
       /** What a spell makes of the attack (True Strike). */
       changed?: (line: AttackLine) => AttackLine;
     },
@@ -5015,6 +5118,12 @@ function run(
         parry: (melee ? parryOf(t) : null) ?? shieldOf(t),
         savage,
         cursed,
+        ...(options.damage_type &&
+        (line?.pact_weapon ||
+          (c.summon?.chain_master &&
+            (options.damage_type === "necrotic" || options.damage_type === "radiant")))
+          ? { damage_type: options.damage_type }
+          : {}),
         redirected: t !== announced,
         redirect: (total) => {
           const ally = redirectAttack(c, t, attackName, total);
@@ -5040,6 +5149,7 @@ function run(
     if (hit.hit) t.hit_by = [...(t.hit_by ?? []), c.id];
     if (steady) c.steady = { advantage: false };
     if (hit.peerless_aim) c.aimed = true;
+    if (hit.peerless_skill) spendUse(c, "bardic-inspiration", "peerless_skill");
     if (options.brutal?.length) c.riders_used.push("brutal-strike");
     if (options.cunning?.includes("stealth_attack") && c.hidden !== null) c.sneaking = true;
     else unhide(c, message("why.attack_roll"));
@@ -5066,11 +5176,15 @@ function run(
       if (unarmed || line?.monk_weapon) {
         c.monk_hits = [...(c.monk_hits ?? []), { on: t.id, unarmed }];
       }
+      if (line?.pact_weapon) {
+        c.pact_hits = [...(c.pact_hits ?? []), { on: t.id, critical: hit.critical_hit }];
+      }
       c.last_hit = {
         target: t.id,
         melee,
         critical: hit.critical_hit,
         weapon: line?.weapon === true,
+        ...(line?.pact_weapon ? { pact: true } : {}),
       };
       notes.push(
         message("attack.hit", {
@@ -6291,6 +6405,10 @@ function run(
       dispelled?: string;
       /** Squares its caster keeps out of its area (Plant Growth). */
       except?: readonly GridPoint[];
+      /** Fiendish Vigor (SRD p. 73; P26): maximize temp_hp dice. */
+      max_dice?: boolean;
+      /** Repelling Blast (SRD p. 74; P26): `false` opts out of pushing the target. */
+      push?: boolean;
       /** A spell it concentrates on already does this again (Telekinesis). */
       again?: boolean;
       /** No Material components, not even costly ones (Divine Intervention, P22). */
@@ -6658,6 +6776,9 @@ function run(
     if (brew === undefined || brew.spell) acted.add(c.id);
     if (spell.mechanics?.attack && current()?.id === c.id) c.attacked = true;
     if (r.targets.some((hit) => hit.attack?.peerless_aim)) c.aimed = true;
+    if (r.targets.some((hit) => hit.attack?.peerless_skill)) {
+      spendUse(c, "bardic-inspiration", "peerless_skill");
+    }
     const upcast = r.slot_level !== null && r.slot_level > spell.level ? r.slot_level : 0;
     notes.push(
       force?.zone || again
@@ -6699,6 +6820,11 @@ function run(
           endEffect(x, message("why.targeted"));
       }
     }
+    const pushRule =
+      options.push !== false && c.character !== null
+        ? characterRestSheet(c).spell_push?.find((sp) => sp.spell === spell.id)
+        : undefined;
+    const SIZES_ORDERED = ["tiny", "small", "medium", "large", "huge", "gargantuan"];
     for (const hit of r.targets) {
       const t = targets[hit.target] as EncounterCombatant;
       useInspiration(c, hit.attack?.inspiration);
@@ -6707,6 +6833,7 @@ function run(
       // Darts and rays after the one that defeated it (Magic Missile, Scorching Ray) are lost.
       if (struck.has(t.id) && t.monster !== null && t.defeated) continue;
       struck.add(t.id);
+      if (hit.attack?.hit) c.hits.push(t.id);
       const { rules } = encounterCombatant(e, t.id, ctx);
       // Ring of Spell Turning (our addition): "If you succeed on the save for a spell of level 7 or
       // lower, the spell has no effect on you."
@@ -6740,6 +6867,17 @@ function run(
         hexed(c, t, actions);
         if (t.rides && spell.level >= 1) lifeBond(t, actions);
         if (hit.attack?.hit && m?.attack === "melee") strikesBack(t, c);
+        // Repelling Blast (Warlock invocation, SRD p. 74; P26): push Large or smaller target up to 10 ft.
+        if (hit.attack?.hit && pushRule && !outOfFight(ctx, t)) {
+          const tSize = SIZES_ORDERED.indexOf(sizeOf(ctx, t) ?? "medium");
+          const maxSize = SIZES_ORDERED.indexOf(pushRule.max_size);
+          if (tSize >= 0 && maxSize >= 0 && tSize <= maxSize) {
+            const pushed = displace(t, c, pushRule.feet);
+            if (pushed && pushed > 0) {
+              notes.push(message("spell.repelling_blast", { target: t.name, feet: pushed }));
+            }
+          }
+        }
       }
       if (hit.on_hit.length && !outOfFight(ctx, t)) {
         e.marks = e.marks.filter((m) => !(m.on === t.id && m.label === spell.name));
@@ -7672,7 +7810,16 @@ function run(
     spell: SpellDef,
     key: string,
     level?: number,
-  ): { key: string; magic_action: boolean; at_will: boolean; rests: number } => {
+  ): {
+    key: string;
+    name: string;
+    magic_action: boolean;
+    at_will: boolean;
+    self_only: boolean;
+    max_dice: boolean;
+    in_shadow: boolean;
+    rests: number;
+  } => {
     const ref = c.character === null ? null : characterRef(ctx, c);
     const sheet = ref ? computePlaySheet(ref.build, ref.state, ctx.catalog) : null;
     const use = sheet?.limited_uses.find((x) => x.key === key);
@@ -7692,7 +7839,16 @@ function run(
     if (level !== undefined && level !== spell.level) {
       fail(message("refusal.fixed_level", { name: c.name, spell: spell.name, level: spell.level }));
     }
-    return { key, magic_action: casts.magic_action === true, at_will: !!casts.at_will, rests };
+    return {
+      key,
+      name: use.name,
+      magic_action: casts.magic_action === true,
+      at_will: !!casts.at_will,
+      self_only: !!casts.self_only,
+      max_dice: !!casts.max_dice,
+      in_shadow: !!casts.in_shadow,
+      rests,
+    };
   };
   const characterRestSheet = (t: EncounterCombatant) => {
     const ref = characterRef(ctx, t);
@@ -8131,7 +8287,10 @@ function run(
         const { count, sides } = m.temp_hp.dice
           ? parseDiceExpression(m.temp_hp.dice)
           : { count: 0, sides: 1 };
-        const dice = Array.from({ length: count }, () => rng.int(1, sides));
+        // Fiendish Vigor (Warlock invocation, SRD p. 73; P26): highest number on each die without rolling.
+        const dice = Array.from({ length: count }, () =>
+          options.max_dice ? sides : rng.int(1, sides),
+        );
         const amount =
           dice.reduce((sum, die) => sum + die, 0) +
           m.temp_hp.bonus +
@@ -8139,6 +8298,33 @@ function run(
         rng.note?.({ kind: "item", by: c.id, dice, total: amount, why: spell.name });
         notes.push(message("spell.temp_hp", { name: t.name, amount }));
         applyTo(t, [{ type: "set_temp_hp", amount, replace: false }]);
+      }
+      if (m.flees_reaction && failed && !outOfFight(ctx, t) && canReact(e, ctx, t.id)) {
+        // Dissonant Whispers (SRD p. 124; P26): target immediately uses its Reaction to move away.
+        t.used.reaction = true;
+        e.marks.push({
+          kind: "flee_reaction",
+          label: spell.name,
+          by: c.id,
+          on: t.id,
+          ends: { at: "end", of: current()?.id ?? c.id, count: 1, skip_current: false },
+          damage: null,
+        });
+      }
+      if (m.compels && failed && !outOfFight(ctx, t) && conditionsOf(ctx, t).has("charmed")) {
+        // Compulsion (SRD p. 117; P26): Charmed target moves in Bonus Action's direction, then repeats WIS save.
+        e.marks.push({
+          kind: "modifier",
+          label: spell.name,
+          by: c.id,
+          on: t.id,
+          ends: whole,
+          damage: null,
+          concentration: true,
+          dc: r.save_dc ?? spellDc(c, spell),
+          modifier: ModifierSchema.parse({ compelled: true }),
+          tied: true,
+        });
       }
       if (m.later_damage && (hit.attack?.hit || (hit.save && failed)) && !outOfFight(ctx, t)) {
         const { count, sides } = parseDiceExpression(m.later_damage.dice);
@@ -8531,9 +8717,31 @@ function run(
   ): void => {
     const base = spell.mechanics?.summon;
     if (!base) return;
-    const spec = { ...base, ...overrides };
+    let spec = { ...base, ...overrides };
     const slot = cast.slot_level ?? spell.level;
     const view = encounterCombatant(e, c.id, ctx);
+    // Pact of the Chain (SRD p. 74; P26): adds 7 special familiar forms to Find Familiar.
+    if (spell.id === "find-familiar" && view.rules.includes("pact_of_the_chain")) {
+      const chainForms = [
+        { id: "imp", name: "Imp" },
+        { id: "pseudodragon", name: "Pseudodragon" },
+        { id: "quasit", name: "Quasit" },
+        { id: "skeleton", name: "Skeleton" },
+        { id: "sphinx-of-wonder", name: "Sphinx of Wonder" },
+        { id: "sprite", name: "Sprite" },
+        { id: "venomous-snake", name: "Venomous Snake" },
+      ].map(({ id, name }) => ({
+        id,
+        name,
+        summon: null,
+        monster: id,
+        choices: {},
+        weight: 1,
+        min_level: null,
+        count_by_level: null,
+      }));
+      spec = { ...spec, forms: [...spec.forms, ...chainForms] };
+    }
     const casting =
       view.spellcasting.find((x) => x.source === cast.spellcasting) ?? view.spellcasting[0];
     const vars: SummonVars = {
@@ -8547,12 +8755,17 @@ function run(
     // Within a fight, only what lasts a minute or so runs out by itself.
     const timed = !spell.concentration && spec.ends.includes("spell") ? durationRounds(spell) : null;
     const lasts = timed !== null && timed <= 100 ? timed : null;
+    const chainMaster =
+      spell.id === "find-familiar" && view.rules.includes("chain_master")
+        ? { speed: request?.chain_speed ?? ("fly" as const) }
+        : undefined;
     const origin = {
       source: spell.id,
       label: spell.name,
       concentration: spell.concentration && spec.ends.includes("spell"),
       level: spell.level,
       ...(lasts ? { rounds: lasts } : {}),
+      ...(chainMaster ? { chain_master: chainMaster } : {}),
     };
     bringCreatures(c, spec, origin, vars, request);
     // Shared Resistances (Draconic Spirit, p. 167): "choose one of its Resistances. You have
@@ -8580,6 +8793,8 @@ function run(
       level: number;
       /** It lasts this many rounds, without Concentration. */
       rounds?: number;
+      /** Investment of the Chain Master (SRD p. 73; P26). */
+      chain_master?: { speed: "fly" | "swim" };
     },
     vars: SummonVars,
     request: SummonRequest | undefined,
@@ -8660,7 +8875,7 @@ function run(
         label: origin.label,
         form: form.id,
         template: form.summon,
-        vars: form.summon ? { ...vars } : {},
+        vars: form.summon ? { ...vars } : origin.chain_master ? { spell_dc: vars.spell_dc } : {},
         choices,
         creature_type: creatureType,
         turn: request?.turn ?? spec.turn,
@@ -8669,6 +8884,7 @@ function run(
         cannot_attack: spec.cannot_attack,
         ...(origin.rounds ? { rounds_left: origin.rounds } : {}),
         ...(spec.speed ? { speed: spec.speed } : {}),
+        ...(origin.chain_master ? { chain_master: origin.chain_master } : {}),
       };
       let def: MonsterDef;
       try {
@@ -9012,7 +9228,11 @@ function run(
       refuse(message("refusal.incapacitated", { name: c.name }));
   };
   /** One attack's place in the economy: the Attack action (and its extra attacks) or a reaction. */
-  const spendAttack = (c: EncounterCombatant, reaction: boolean | undefined): void => {
+  const spendAttack = (
+    c: EncounterCombatant,
+    reaction: boolean | undefined,
+    pactWeapon = false,
+  ): void => {
     if (releasing?.id === c.id) return; // the reaction, spent at the end
     if (reaction) {
       if (e.round === 0) fail(message("refusal.fight_hasnt_started"));
@@ -9028,12 +9248,16 @@ function run(
       c.extra_used = true; // Haste: "the Attack action (one attack only)"
     } else if (c.used.action) refuse(message("refusal.no_attacks_left_turn", { name: c.name }));
     else {
-      // The Attack action: Extra Attack or Multiattack give more attacks with it.
+      // The Attack action: Extra Attack, Multiattack, or Thirsting/Devouring Blade (SRD p. 74-75).
       c.used.action = true;
       c.first_action = "attack";
-      c.attacks_left = lastingSays(e, c.id, "one_attack")
-        ? 0
-        : encounterCombatant(e, c.id, ctx).attacks_per_action - 1;
+      const base = encounterCombatant(e, c.id, ctx).attacks_per_action;
+      const pact =
+        pactWeapon && c.character !== null
+          ? (computePlaySheet(characterRef(ctx, c).build, characterRef(ctx, c).state, ctx.catalog)
+              .pact_attacks ?? 0)
+          : 0;
+      c.attacks_left = lastingSays(e, c.id, "one_attack") ? 0 : Math.max(base, pact) - 1;
     }
   };
   /** "When you take the Attack action": what comes with it starts it, with every attack still to make. */
@@ -9087,9 +9311,10 @@ function run(
     );
     return { ...attacker, attacks };
   };
-  /** Tactical Mind on a check: "If the check still fails, this use … isn't expended". */
+  /** Tactical Mind / Peerless Skill on a check: expended only when the check succeeds (SRD p. 35). */
   const tacticalMind = (c: EncounterCombatant, check: CheckResult): void => {
     if (check.tactical_mind) spendUse(c, "second-wind", "tactical_mind");
+    if (check.peerless_skill) spendUse(c, "bardic-inspiration", "peerless_skill");
   };
   /**
    * Its own action is needed for something its additional one doesn't allow (Haste): what it did
@@ -9208,18 +9433,24 @@ function run(
   ): void => {
     if (f.while_active) c.extended = true; // "Take a Bonus Action to extend your Rage" (SRD p. 28)
     if (f.restores) {
-      const { key, up_to, for_slot } = f.restores;
+      const { key, up_to, for_slot, for_pact_slot, amount: fixed } = f.restores;
       const ref = characterRef(ctx, c);
       const use = computePlaySheet(ref.build, ref.state, ctx.catalog).play.uses.find(
         (u) => u.key === key,
       );
       const spent = use?.spent ?? 0;
-      const amount = up_to === null ? spent : Math.min(spent, up_to - ((use?.max ?? 0) - spent));
+      const amount =
+        fixed !== undefined
+          ? Math.min(spent, fixed)
+          : up_to === null
+            ? spent
+            : Math.min(spent, up_to - ((use?.max ?? 0) - spent));
       if (amount <= 0) fail(message("refusal.nothing_to_restore", { feature: f.name }));
-      // Wild Resurgence and Evergreen Wild Shape: only with no uses left.
-      if (up_to !== null && for_slot && level === undefined)
+      // Font of Inspiration (SRD p. 32), Wild Resurgence, Evergreen Wild Shape.
+      if (for_slot && level === undefined)
         fail(message("refusal.slot_level_needed", { feature: f.name }));
       if (for_slot) play(c, { type: "spend_slot", level: level as number });
+      if (for_pact_slot) play(c, { type: "spend_pact_slot" });
       play(c, { type: "restore_use", key, amount });
       notes.push(message("feature.restores", { name: c.name, amount, uses: use?.name ?? key }));
     }
@@ -10399,9 +10630,24 @@ function run(
       }
       canAct(c);
       const bonus = again.economy === "bonus_action";
-      // Heat Metal: "a Bonus Action on each of your later turns".
-      if (bonus && kept.round === e.round) {
+      // Heat Metal: "a Bonus Action on each of your later turns". Compulsion (SRD p. 117) allows
+      // using a Bonus Action on each of your turns (including the turn you cast it).
+      if (!spell.mechanics?.compels && bonus && kept.round === e.round) {
         fail(message("refusal.again_later", { spell: spell.name }));
+      }
+      if (spell.mechanics?.compels) {
+        const dir = action.word?.toLowerCase();
+        if (!dir || !["north", "east", "south", "west"].includes(dir)) {
+          fail(message("refusal.invalid_direction"));
+        }
+        takeAction(c, "Magic", bonus);
+        for (const m of e.marks) {
+          if (m.by === c.id && m.label === spell.name && m.modifier?.compelled) {
+            m.word = dir;
+          }
+        }
+        notes.push(message("spell.compulsion_direct", { name: c.name, direction: dir }));
+        break;
       }
       takeAction(c, "Magic", bonus);
       const how = { no_slot: true, slot_level: kept.slot_level, again: true };
@@ -11085,7 +11331,50 @@ function run(
       if (source) checkSpellRange(c, source, [t]);
       takeAction(c, `move ${mark.label}`, true);
       mark.on = t.id;
+      // Hex (SRD p. 140; P26): move the companion ability-check Disadvantage modifier too.
+      for (const m of e.marks) {
+        if (m.kind === "modifier" && m.by === c.id && m.label === mark.label && m.on === old.id) {
+          m.on = t.id;
+          if (action.ability && m.modifier) {
+            m.modifier = { ...m.modifier, abilities: [action.ability] };
+          }
+        }
+      }
       notes.push(message("mark.moved", { name: c.name, label: mark.label, target: t.name }));
+      break;
+    }
+    case "compulsion_save": {
+      // Compulsion (SRD p. 117; P26): after moving in the designated direction, repeat WIS save.
+      const c = find(action.id);
+      const mark =
+        e.marks.find((m) => m.on === c.id && m.modifier?.compelled) ??
+        fail(message("refusal.not_compelled", { name: c.name }));
+      delete mark.word;
+      const by = e.combatants.find((x) => x.id === mark.by);
+      const view = by ? guarded(by, c, encounterCombatant(e, c.id, ctx)) : encounterCombatant(e, c.id, ctx);
+      const save = rollSavingThrow(view, "wis", mark.dc ?? 10, {
+        rng,
+        decide,
+        against: ["charmed"],
+      });
+      result = save;
+      notes.push(
+        message("spell.compulsion_save", {
+          name: c.name,
+          success: save.success,
+          save: saveText(save),
+        }),
+      );
+      spendLegendaryResistance(c, save);
+      if (save.success) {
+        e.marks = e.marks.filter((m) => m !== mark);
+        for (const eff of [...e.effects]) {
+          if (eff.target === c.id && eff.source === mark.by && eff.label === mark.label) {
+            endEffect(eff, message("why.saved"));
+          }
+        }
+        if (by && !holdsSomeone(by.id, mark.label)) stopConcentrating(by, mark.label);
+      }
       break;
     }
     case "end_zone": {
@@ -11233,7 +11522,7 @@ function run(
             fail(message("refusal.disengaged_movement_doesnt_provoke", { target: t.name }));
           if (!provokes(t)) fail(message("refusal.doesnt_provoke", { target: t.name }));
         }
-        spendAttack(c, reaction);
+        spendAttack(c, reaction, line?.pact_weapon === true);
         if (light && !reaction) c.light_attacks.push(action.attack);
       }
       // Open Hand Technique: "Whenever you hit a creature with an attack granted by your Flurry
@@ -11536,6 +11825,12 @@ function run(
       if (f.most !== undefined && new Set(targets).size > f.most) {
         fail(message("refusal.too_many_targets", { feature: f.name, most: f.most }));
       }
+      if (f.protects) {
+        const cap = Math.max(1, whole.modifiers.cha);
+        if (new Set(targets).size > cap) {
+          fail(message("refusal.too_many_targets", { feature: f.name, most: cap }));
+        }
+      }
       const touched = action.cures ?? [];
       if (touched.length) {
         // Restoring Touch (Paladin, p. 56): "one or more of the following conditions", 5 points each.
@@ -11558,7 +11853,7 @@ function run(
             message("refusal.cant_see_target", { name: c.name, target: x.name, what: f.name }),
           );
         }
-        if (f.many && x === c)
+        if (f.many && !f.protects && x === c)
           fail(message("refusal.doesnt_affect", { feature: f.name, name: c.name }));
         // "in a 30-foot Emanation originating from you" (Intimidating Presence, SRD p. 30): Total
         // Cover keeps a creature out of an area (p. 177). A ranged redirect needs a creature "that
@@ -11623,8 +11918,8 @@ function run(
         }
       } else if (f.economy === "before_fight") {
         if (e.round !== 0) fail(message("refusal.before_fight", { feature: f.name }));
-      } else if (e.round === 0 && f.cast?.summon) {
-        // Wild Companion, used before the fight (our addition): nobody has a turn yet.
+      } else if (e.round === 0 && (f.cast?.summon || f.binds_blade)) {
+        // Wild Companion or Pact of the Blade, used before the fight (our addition): nobody has a turn yet.
       } else if (f.economy === "initiative") {
         if (e.round > 1) refuse(message("refusal.at_initiative", { feature: f.name }));
       } else if (step) {
@@ -11633,11 +11928,17 @@ function run(
         canAct(c);
       } else if (f.economy === "free") {
         // A redirect follows the reaction, on the attacker's turn; converting a spell slot needs
-        // no action at all (Font of Magic).
-        // Superior Hunter's Prey is "once per turn", also after an Opportunity Attack.
+        // no action at all (Font of Magic, Font of Inspiration, Restore Hurl Through Hell).
+        // Superior Hunter's Prey, Eldritch Smite, Lifedrinker, Hurl Through Hell work once per turn,
+        // including after an Opportunity Attack.
         if (
           !f.after_damage_reduced &&
           !f.spreads_mark &&
+          !f.eldritch_smite &&
+          !f.lifedrinker &&
+          !f.hurls_through_hell &&
+          !f.restores?.for_pact_slot &&
+          !(f.restores?.for_slot && f.restores?.amount) &&
           f.slot_exchange?.direction !== "to_uses"
         ) {
           onTurn(c, `use ${f.name}`);
@@ -11647,7 +11948,7 @@ function run(
         // "When you take the Attack action on your turn, you can replace one of your attacks".
         onTurn(c, `use ${f.name}`);
         canAct(c);
-        spendAttack(c, false);
+        spendAttack(c, false, f.commands_familiar === "attack" && !!ref.state.pact_weapon);
       } else {
         takeAction(c, f.name, f.economy === "bonus_action");
         // "As a Magic action": every feature that takes an action (Divine Spark, Turn Undead…).
@@ -11658,9 +11959,13 @@ function run(
       }
       if (f.after_hit && !c.hits.includes(t.id))
         fail(message("refusal.hasnt_hit_turn", { name: c.name, target: t.name }));
-      const struck = (c.monk_hits ?? []).some(
-        (x) => x.on === t.id && (x.unarmed || f.after_hit_with === "monk"),
-      );
+      const pactHit = (c.pact_hits ?? []).find((x) => x.on === t.id);
+      const struck =
+        f.after_hit_with === "pact"
+          ? !!pactHit
+          : (c.monk_hits ?? []).some(
+              (x) => x.on === t.id && (x.unarmed || f.after_hit_with === "monk"),
+            );
       if (f.after_hit_with && !struck)
         fail(message("refusal.hasnt_hit_turn", { name: c.name, target: t.name }));
       const vibrating = e.marks.find(
@@ -11682,8 +11987,15 @@ function run(
         if (f.uses) play(c, { type: "restore_use", key: f.uses });
         break;
       }
+      const pactBefore = whole.play.pact_magic?.spent ?? 0;
       if (!(touched.length && action.amount === undefined)) {
         play(c, { type: "use_feature", key: f.key, amount: action.amount, level: action.level });
+      }
+      if (f.magical_cunning) {
+        // Magical Cunning (Warlock, SRD p. 72; P26): regains half (round up) of Pact Magic slots (or all with Eldritch Master).
+        const pactAfter = computePlaySheet(ref.build, ref.state, ctx.catalog).play.pact_magic?.spent ?? 0;
+        const count = Math.max(0, pactBefore - pactAfter);
+        notes.push(message("feature.magical_cunning", { name: c.name, count }));
       }
       if (touched.length && f.uses) {
         play(c, { type: "use", key: f.uses, amount: 5 * touched.length });
@@ -11703,6 +12015,204 @@ function run(
       }
       if (f.once_per_turn) c.features_used.push(f.key);
       martialFeature(c, t, f, action.area?.point, action.level);
+      if (f.binds_blade) {
+        // Pact of the Blade (Warlock invocation, SRD p. 74; P26): conjure a Simple or Martial
+        // Melee weapon or bond with a carried magic melee weapon.
+        if (action.item) {
+          const line = whole.attacks.find((a) => a.item === action.item);
+          const inst = ref.state.inventory.find((i) => i.id === action.item);
+          const magic = inst ? lookup(ctx.catalog.magic_items, inst.item) : null;
+          const baseId = line?.base ?? inst?.base ?? (magic?.base?.ids?.length === 1 ? magic.base.ids[0] : inst?.item ?? "");
+          const plain = lookup(ctx.catalog.weapons, baseId);
+          if (!inst || !plain || plain.kind !== "melee") {
+            fail(message("refusal.not_melee_weapon", { weapon: action.item }));
+          }
+          play(c, { type: "set_pact_weapon", weapon: plain.id, item: inst.id });
+          notes.push(message("feature.pact_weapon", { name: c.name, weapon: line?.name ?? plain.name }));
+        } else {
+          const want = action.weapon ?? "longsword";
+          const plain =
+            lookup(ctx.catalog.weapons, want) ??
+            Object.values(ctx.catalog.weapons).find(
+              (w) => w.name.toLowerCase() === want.toLowerCase(),
+            );
+          if (!plain || plain.kind !== "melee") {
+            fail(message("refusal.not_melee_weapon", { weapon: want }));
+          }
+          play(c, { type: "set_pact_weapon", weapon: plain.id, item: null });
+          notes.push(message("feature.pact_weapon", { name: c.name, weapon: plain.name }));
+        }
+      }
+      if (f.protects) {
+        // Gift of the Protectors (Warlock invocation, SRD p. 73; P26): write up to CHA mod names.
+        e.marks = e.marks.filter((m) => !(m.by === c.id && m.modifier?.protector === c.id));
+        const modifier = ModifierSchema.parse({ protector: c.id });
+        for (const x of targets) {
+          e.marks.push({
+            kind: "modifier",
+            label: f.name,
+            by: c.id,
+            on: x.id,
+            ends: null,
+            damage: null,
+            modifier,
+          });
+        }
+        notes.push(
+          message("feature.protects", {
+            name: c.name,
+            targets: targets.map((x) => x.name).join(", "),
+          }),
+        );
+      }
+      if (f.eldritch_smite) {
+        // Eldritch Smite (Warlock invocation, SRD p. 73; P26): expend a Pact Magic slot to deal
+        // (1 + slot level)d8 Force damage and knock a Huge or smaller target Prone.
+        const slotLevel = whole.play.pact_magic?.slot_level ?? 0;
+        play(c, { type: "spend_pact_slot" });
+        const dice = `${1 + slotLevel}d8`;
+        const amount = rollDamage([{ dice, bonus: 0, type: "force" }], {
+          rng,
+          critical: pactHit?.critical,
+        }).total;
+        const canProne = action.prone !== false && sizeOf(ctx, t) !== "gargantuan";
+        applyTo(t, [{ type: "damage", instances: [{ amount, type: "force" }] }]);
+        const proned = canProne && !outOfFight(ctx, t);
+        if (proned) applyTo(t, [{ type: "add_condition", condition: "prone" }]);
+        notes.push(
+          message("feature.eldritch_smite", {
+            name: c.name,
+            target: t.name,
+            amount,
+            prone: proned ? "true" : "false",
+          }),
+        );
+      }
+      if (f.lifedrinker) {
+        // Lifedrinker (Warlock invocation, SRD p. 74; P26): 1d6 Necrotic/Psychic/Radiant damage
+        // and optionally expend one Hit Point Die to regain rolled + CON mod HP (min 1).
+        const allowed: DamageType[] = ["necrotic", "psychic", "radiant"];
+        const dtype = (action.damage_type ?? "necrotic") as DamageType;
+        if (!allowed.includes(dtype)) {
+          fail(message("refusal.damage_types", { feature: f.name, types: allowed }));
+        }
+        const amount = rollDamage([{ dice: "1d6", bonus: 0, type: dtype }], {
+          rng,
+          critical: pactHit?.critical,
+        }).total;
+        applyTo(t, [{ type: "damage", instances: [{ amount, type: dtype }] }]);
+        let healed = false;
+        let hp = 0;
+        const hasDice = whole.play.hit_dice.some((h) => h.spent < h.total);
+        const wantsHeal =
+          action.heal === true ||
+          (action.heal === undefined && hasDice && whole.play.hp.current < whole.play.hp.max);
+        if (wantsHeal) {
+          const before = computePlaySheet(ref.build, ref.state, ctx.catalog).play.hp.current;
+          play(c, { type: "spend_hit_die" });
+          const after = computePlaySheet(ref.build, ref.state, ctx.catalog).play.hp.current;
+          hp = Math.max(0, after - before);
+          healed = true;
+        }
+        notes.push(
+          message("feature.lifedrinker", {
+            name: c.name,
+            target: t.name,
+            amount,
+            type: dtype,
+            healed: healed ? "true" : "false",
+            hp,
+          }),
+        );
+      }
+      if (f.hurls_through_hell) {
+        // Hurl Through Hell (Fiend Patron L14, SRD p. 75; P26): CHA save vs spell save DC; on fail,
+        // 8d10 Psychic if non-Fiend, disappears and Incapacitated until the end of your next turn.
+        const dc =
+          encounterCombatant(e, c.id, ctx).spellcasting[0]?.save_dc ??
+          8 + whole.proficiency_bonus + whole.modifiers.cha;
+        const view = guarded(c, t, encounterCombatant(e, t.id, ctx));
+        const save = rollSavingThrow(view, "cha", dc, { rng, decide });
+        result = save;
+        spendLegendaryResistance(t, save);
+        if (save.success) {
+          notes.push(
+            message("feature.save", {
+              name: t.name,
+              success: true,
+              save: saveText(save),
+              damage: false,
+              amount: 0,
+              type: "",
+            }),
+          );
+        } else {
+          const isFiend = creatureTypeOf(ctx, t).toLowerCase() === "fiend";
+          const amount = isFiend
+            ? 0
+            : rollDamage([{ dice: "8d10", bonus: 0, type: "psychic" }], { rng }).total;
+          notes.push(
+            message("feature.hurl_through_hell", {
+              name: c.name,
+              target: t.name,
+              damaged: !isFiend ? "true" : "false",
+              amount,
+            }),
+          );
+          if (amount > 0) {
+            applyTo(t, [{ type: "damage", instances: [{ amount, type: "psychic" }] }]);
+          }
+          if (!t.defeated) {
+            sendAway(c, t, f.name);
+            const ends = {
+              at: "end" as const,
+              of: c.id,
+              count: 1,
+              skip_current: current()?.id === c.id,
+            };
+            applyTo(t, [{ type: "add_condition", condition: "incapacitated" }]);
+            addEffects(t, ["incapacitated"], {
+              source: c.id,
+              label: f.name,
+              concentration: false,
+              ends,
+            });
+          }
+        }
+      }
+      if (f.commands_familiar) {
+        // Pact of the Chain (SRD p. 74; P26): forgo 1 attack + familiar uses Reaction to attack;
+        // Investment of the Chain Master: Bonus Action commands familiar to take the Attack action.
+        const fam = action.familiar
+          ? find(action.familiar)
+          : e.combatants.find(
+              (x) =>
+                x.summon?.by === c.id &&
+                x.summon.source === "find-familiar" &&
+                !outOfFight(ctx, x),
+            );
+        if (
+          !fam ||
+          fam.summon?.by !== c.id ||
+          fam.summon.source !== "find-familiar" ||
+          outOfFight(ctx, fam)
+        ) {
+          fail(message("refusal.no_familiar", { name: c.name }));
+        }
+        canAct(fam);
+        if (f.commands_familiar === "attack") {
+          if (!canReact(e, ctx, fam.id)) {
+            fail(message("refusal.familiar_no_reaction", { familiar: fam.name }));
+          }
+          fam.used.reaction = true;
+        }
+        const famView = encounterCombatant(e, fam.id, ctx);
+        const attackName =
+          action.attack ??
+          famView.attacks[0]?.name ??
+          fail(message("refusal.no_attack", { name: fam.name }));
+        result = attackOn(fam, t, attackName, { damage_type: action.damage_type });
+      }
       // A spell cast through the feature, its uses spent instead of a slot (Wild Companion).
       if (f.cast) {
         const spell =
@@ -11993,6 +12503,9 @@ function run(
       // Divine Intervention and the like cast it with a use of their own, not with a slot (P22).
       const free = action.free ? freeCast(c, spell, action.free, slot_level) : null;
       if (free?.magic_action) what = "action";
+      if (free?.in_shadow && !inShadow(ctx, c)) {
+        refuse(message("refusal.not_in_shadow", { name: c.name, feature: free.name }));
+      }
       const longer = spell.mechanics?.longer
         ?.filter((x) => x.level <= (slot_level ?? spell.level))
         .at(-1);
@@ -12032,6 +12545,7 @@ function run(
       }
       if (!outside && !through) {
         if (what !== "reaction") onTurn(c, "cast");
+        if (what === "reaction" && !released) checkReaction(ctx, e, c, refuse);
         if (what === "action") freeAction(c);
         if (!released && c.used[what]) {
           fail(message("refusal.economy_used", { name: c.name, what }));
@@ -12163,16 +12677,28 @@ function run(
       if (silent && !through && /\bV\b/.test(said) && !(released && releasing?.held)) {
         fail(message("refusal.silenced", { name: c.name, label: silent.label }));
       }
-      // A spell on its caster alone needs nobody named (Divine Favor).
+      // A spell on its caster alone needs nobody named (Divine Favor, Ascendant Step, Otherworldly Leap, One with Shadows).
       const onSelf =
         /^Self$/i.test(cast.range) &&
         cast.mechanics?.targets === 1 &&
         !cast.mechanics.weapon_attack &&
         !smite;
+      const selfOnly = free?.self_only === true;
       const harmful =
         cast.mechanics?.attack || cast.mechanics?.save || cast.mechanics?.damage.length;
       const named = action.targets?.length ? action.targets : null;
-      const struckAt = caught ?? named ?? (onSelf ? [c.id] : []);
+      const struckAt = caught ?? named ?? (onSelf || selfOnly ? [c.id] : []);
+      if (selfOnly && (struckAt.length !== 1 || struckAt[0] !== c.id)) {
+        fail(message("refusal.self_only", { feature: free.name, name: c.name }));
+      }
+      // Words of Creation (Bard L20, SRD p. 33; P26): second target must be within 10 feet of the first.
+      if (
+        struckAt.length === 2 &&
+        (spell.id === "power-word-heal" || spell.id === "power-word-kill")
+      ) {
+        const gap = feetApart(ctx, find(struckAt[0]), find(struckAt[1]));
+        if (gap !== null && gap > 10) fail(message("refusal.words_of_creation_apart"));
+      }
       const foes = struckAt.filter((x) => x !== c.id && !alliesOf(e, x, c));
       if (harmful && foes[0] && indifferent(c)) {
         const target = find(foes[0]).name;
@@ -12237,7 +12763,8 @@ function run(
         ability: action.ability,
         choice: action.choice,
         creature_types: action.creature_types,
-        ...(free ? { no_slot: true, no_materials: free.magic_action } : {}),
+        ...(free ? { no_slot: true, no_materials: free.magic_action, max_dice: free.max_dice } : {}),
+        push: action.push,
         to: action.to,
         dispelled: action.zone,
         careful: protectedIds.length ? protectedIds : undefined,
@@ -12436,16 +12963,18 @@ function run(
     if (r.fate) play(x, { type: "use", key: r.fate });
     play(x, { type: "use_feature", key: r.key });
     notes.push(
-      r.reroll
-        ? message("reaction.reroll", {
-            name: x.name,
-            feature: r.name,
-            from: r.reroll.from,
-            again: r.reroll.again,
-          })
-        : r.before
-          ? message("reaction.before", { name: x.name, feature: r.name })
-          : message("reaction.roll", { name: x.name, feature: r.name, amount: r.sign * r.amount }),
+      r.reroll_advantage
+        ? message("reaction.reroll_advantage", { name: x.name, feature: r.name })
+        : r.reroll
+          ? message("reaction.reroll", {
+              name: x.name,
+              feature: r.name,
+              from: r.reroll.from,
+              again: r.reroll.again,
+            })
+          : r.before
+            ? message("reaction.before", { name: x.name, feature: r.name })
+            : message("reaction.roll", { name: x.name, feature: r.name, amount: r.sign * r.amount }),
     );
   }
   // Invisibility: "The spell ends early immediately after the target makes an attack roll, deals
@@ -12659,8 +13188,10 @@ export function speedOf(
       (id) => lookup(ctx.catalog.conditions, id)?.speed_zero,
     );
     const lent = (which: SpeedKind) => (which === "walk" ? c.summon?.speed : undefined);
+    const chain = (which: SpeedKind) =>
+      c.summon?.chain_master?.speed === which ? 40 : 0;
     const plain = (which: SpeedKind) =>
-      stopped ? 0 : (lent(which) ?? monsterDef(ctx, c).speed[which] ?? 0);
+      stopped ? 0 : Math.max(lent(which) ?? monsterDef(ctx, c).speed[which] ?? 0, chain(which));
     own = c.items?.length ? (which) => speedWithItems(c, ctx.catalog, which, plain) : plain;
   }
   // Our additions, for magic items: doubled by Boots of Speed, and never slowed by magic with a Ring
@@ -13108,6 +13639,27 @@ export function spellTargetRange(spell: SpellDef, level: number, far = false): n
     : range;
 }
 
+/**
+ * Extra spell range in feet from character features such as Eldritch Spear (SRD p. 73; P26):
+ * "When you cast that spell, its range increases by a number of feet equal to 30 times your Warlock level."
+ */
+export function spellRangeBonus(
+  ctx: EncounterContext,
+  c: EncounterCombatant,
+  spell: SpellDef,
+): number {
+  if (c.character === null) return 0;
+  const ref = characterRef(ctx, c);
+  const sheet = computePlaySheet(ref.build, ref.state, ctx.catalog);
+  const base = spellRangeFeet(spell);
+  if (base === null) return 0;
+  let bonus = 0;
+  for (const r of sheet.spell_range ?? []) {
+    if (r.spell === spell.id && base >= r.min_range) bonus += r.bonus;
+  }
+  return bonus;
+}
+
 /** Feet between two positioned combatants (nearest squares of their spaces), else `null`. */
 export function feetApart(
   ctx: EncounterContext,
@@ -13158,7 +13710,8 @@ function ownSenses(ctx: EncounterContext, c: EncounterCombatant): Senses {
   const sheet = computePlaySheet(ref.build, ref.state, ctx.catalog);
   const { darkvision, truesight } = sheet;
   const blindsight = Math.max(senses.blindsight, sheet.blindsight);
-  return { blindsight, darkvision, truesight };
+  const devils_sight = sheet.rules.includes("devils_sight") ? 120 : 0;
+  return devils_sight ? { blindsight, darkvision, truesight, devils_sight } : { blindsight, darkvision, truesight };
 }
 
 /**
@@ -13315,8 +13868,8 @@ export function castableWith(casts: NonNullable<ResourceDef["casts"]>, spell: Sp
 function usually(casts: NonNullable<ResourceDef["casts"]>, spell: SpellDef): boolean {
   if (spell.level > casts.max_level || spell.level < 1) return false;
   if (casts.magic_action && /^Reaction/i.test(spell.casting_time)) return false;
-  // Spell Mastery: spells "that have a casting time of an action" (Wizard, p. 79; P24).
-  if (casts.at_will && !/^Action/i.test(spell.casting_time)) return false;
+  // Spell Mastery: chosen spells "that have a casting time of an action" (Wizard, p. 79; P24).
+  if (casts.at_will && casts.chosen && !/^Action/i.test(spell.casting_time)) return false;
   if (casts.spells) return casts.spells.includes(spell.id);
   return !casts.list || spell.lists.includes(casts.list);
 }

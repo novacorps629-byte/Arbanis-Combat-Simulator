@@ -29,7 +29,8 @@ export function summonMonster(
   chosen: Readonly<Record<string, string>> = {},
 ): MonsterDef {
   const choices = { ...chosen };
-  for (const [key, other] of Object.entries(summon.same_as ?? {})) choices[key] ??= choices[other] as string;
+  for (const [key, other] of Object.entries(summon.same_as ?? {}))
+    choices[key] ??= choices[other] as string;
   for (const [key, values] of Object.entries(summon.choices)) {
     const value = choices[key];
     if (value === undefined || !values.includes(value)) {

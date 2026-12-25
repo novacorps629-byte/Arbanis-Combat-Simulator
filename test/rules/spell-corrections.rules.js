@@ -188,6 +188,28 @@ test('Mass Suggestion, p. 148: harm from its caster\'s side ends all of it, and 
   assert.deepEqual([has(struck, 'bandit', 'charmed'), marks(struck, 'bandit', 'Mass Suggestion').length], [true, 1]);
 });
 
+test('Summon Dragon, p. 167: its Multiattack is its Rends and its breath, of a type chosen apart from the Resistance', () => {
+  mage(13, 'summon-dragon');
+  const state = scene(['mage C3'], ['ogre K3', 'bandit K5'], 'mage', tough('ogre', 'bandit'));
+  const option = find(state, 'spell:summon-dragon:spirit');
+  assert.deepEqual(option.choose.breath, option.choose.resistance);
+  const cast = take(state, option, { change: { slot_level: 6, summon: { forms: ['spirit'], choices: { resistance: 'cold', breath: 'acid' } } } }).state;
+  const { id: dragon } = cast.encounter.combatants.find(({ summon }) => summon);
+  assert.ok(marks(cast, 'mage', 'Summon Dragon').some(({ modifier }) => modifier.resists.includes('cold') && !modifier.resists.includes('acid')));
+  // Half of level 6: three Rends, and the breath, in one action and in any order.
+  let turn = later(cast, dragon, (copy, get) => { get(dragon).position = { x: 8, y: 2 }; });
+  const breathe = (from) => ids(from).find((id) => id.startsWith('ability:Breath Weapon'));
+  for (let i = 0; i < 2; i++) turn = take(turn, 'attack:Rend:ogre', { dice: [[20, 15]] }).state;
+  const blown = take(turn, breathe(turn), { dice: [FAIL] });
+  assert.match(formulas(blown.events).join(), /2d6 acid/);
+  assert.equal(breathe(blown.state), undefined, 'once');
+  const last = take(blown.state, 'attack:Rend:ogre', { dice: [[20, 15]] }).state;
+  assert.ok(!ids(last).some((id) => id.startsWith('attack:Rend')));
+  // The type of the breath is the Resistance's when nobody says.
+  const same = take(state, option, { change: { summon: { forms: ['spirit'], choices: { resistance: 'poison' } } } }).state;
+  assert.ok(viewOf(same, same.encounter.combatants.find(({ summon }) => summon).id));
+});
+
 // --- Warrior of the Weird Sisterhood ------------------------------------------------------------------
 
 const sister = (level) => hero('monk', level, { name: `sister-${level}`, wanted: ['warrior-of-the-weird-sisterhood'] });

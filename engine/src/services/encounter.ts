@@ -1376,8 +1376,7 @@ function run(
       const f = sheet.actions.find((a) => {
         const m = a.modifies_roll;
         const costless = a.economy === "free";
-        if (!m || !(a.economy === "reaction" || costless) || !m.rolls.includes(kind))
-          return false;
+        if (!m || !(a.economy === "reaction" || costless) || !m.rolls.includes(kind)) return false;
         if (!reacts && !costless && !m.own_roll_free && !fateOf(a, sheet, fated)) return false;
         if ((m.when === "before") !== before || m.reroll !== !!struck) return false;
         if (m.against !== "any" && roll.kind === "attack") {

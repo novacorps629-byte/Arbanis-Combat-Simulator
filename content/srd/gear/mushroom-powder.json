@@ -1,0 +1,7 @@
+{
+  "id": "mushroom-powder",
+  "name": "Mushroom Powder (25 GP)",
+  "source": "srd-5.2.1",
+  "cost": "25 GP",
+  "description": "Mushroom powder worth 25 GP, which the True Seeing spell consumes."
+}

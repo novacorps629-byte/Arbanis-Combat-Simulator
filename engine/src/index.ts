@@ -506,7 +506,9 @@ export {
   encounterCombatant,
   extraAction,
   feetApart,
+  formLimit,
   jumpLimit,
+  keepsShape,
   type MapCover,
   mapCover,
   monsterDef,
@@ -560,3 +562,4 @@ export {
   reachableSquares,
 } from "./services/previews";
 export { refusalCode } from "./services/refusals";
+export { canBeContingent, FORCE_SPELLS } from "./services/highest-spells";

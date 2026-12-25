@@ -395,7 +395,11 @@ export interface PlayContext {
   /** What its ability scores lost (P31, our addition). */
   readonly ability_lost?: Partial<Record<Ability, number>>;
   /** Spells on it that last for hours (Mage Armor, Aid). */
-  readonly lasting?: readonly { readonly spell: string; readonly slot_level: number }[];
+  readonly lasting?: readonly {
+    readonly spell: string;
+    readonly slot_level: number;
+    readonly rolled?: number;
+  }[];
   /** It holds a weapon that isn't a Monk weapon (our addition). */
   readonly other_weapon?: boolean;
   /** Pact of the Blade (SRD p. 74; P26): conjured weapon or bonded carried item. */
@@ -428,8 +432,10 @@ export interface DerivedSheet {
   readonly untrained_armor: string | null;
   readonly initiative: Stat;
   readonly speed: Stat;
-  /** Climb, Fly and Swim Speeds in feet; 0 without one (our addition). */
-  readonly special_speeds: Readonly<Record<"climb" | "fly" | "swim", number>>;
+  /** Climb, Fly and Swim Speeds in feet; 0 without one (our addition). Only a form can burrow. */
+  readonly special_speeds: Readonly<Record<"climb" | "fly" | "swim", number>> & {
+    readonly burrow?: number;
+  };
   readonly size: Size | null;
   readonly darkvision: number;
   /** Feet of Truesight, 0 without it (Boon of Truesight; our addition). */
@@ -763,15 +769,21 @@ export function computeSheet(
       const classLevel = from.class_id ? (classLevels.get(from.class_id) ?? 0) : 0;
       if (op === "add") parts.push({ source, value: value * classLevel });
     }
-    for (const { spell: id, slot_level } of play?.lasting ?? []) {
+    for (const { spell: id, slot_level, rolled } of play?.lasting ?? []) {
       const spell = lookup(catalog.spells, id);
       const lasts = spell?.mechanics?.lasts;
+      if (spell && rolled) parts.push({ source: spell.name, value: rolled });
       if (!spell || !lasts?.hit_points) continue;
       const more = (lasts.upcast ?? 0) * (slot_level - spell.level);
       parts.push({ source: spell.name, value: lasts.hit_points + more });
     }
     maxHp = stat(parts);
   }
+
+  // What spells that last for hours give besides (Heroes' Feast; P27)
+  const lastingSpells = (play?.lasting ?? []).map(
+    ({ spell }) => lookup(catalog.spells, spell)?.mechanics?.lasts,
+  );
 
   // Initiative
   const initiative = stat([
@@ -816,11 +828,11 @@ export function computeSheet(
   // SRD "Changes to Your Speeds": what lowers the Speed lowers the special speeds as much.
   const speedNow = speedParts.reduce((total, p) => total + p.value, 0);
   const slowed = speedParts.reduce((total, p) => total + Math.min(0, p.value), 0);
-  const specialSpeed = (kind: "climb" | "fly" | "swim"): number =>
+  const specialSpeed = (kind: "climb" | "fly" | "swim" | "burrow"): number =>
     Math.max(
       0,
       form?.speed[kind] && !stopped ? form.speed[kind] + slowed : 0,
-      ...effects(`speed.${kind}`).map(([op, value]) =>
+      ...(kind === "burrow" ? [] : effects(`speed.${kind}`)).map(([op, value]) =>
         stopped ? 0 : op === "add" ? speedNow + value : value + slowed,
       ),
     );
@@ -1075,6 +1087,7 @@ export function computeSheet(
       climb: specialSpeed("climb"),
       fly: specialSpeed("fly"),
       swim: specialSpeed("swim"),
+      ...(form?.speed.burrow ? { burrow: specialSpeed("burrow") } : {}),
     },
     size,
     overwhelming_strike: overwhelming ? scores[overwhelming] : null,
@@ -1105,6 +1118,7 @@ export function computeSheet(
         ...res.granted("resistances"),
         ...(form?.resistances ?? []),
         ...itemSources.flatMap((s) => s.grants.resistances),
+        ...lastingSpells.flatMap((x) => x?.resists ?? []),
       ]),
     ],
     immunities: itemSources.flatMap((s) => s.grants.immunities ?? []),
@@ -1118,6 +1132,7 @@ export function computeSheet(
             .map((x) => x.condition),
         ),
         ...(form?.condition_immunities ?? []),
+        ...lastingSpells.flatMap((x) => x?.prevents ?? []),
         // Petrified: "You have Immunity to the Poisoned condition" (SRD p. 186).
         ...(play?.conditions.has("petrified") ? ["poisoned"] : []),
       ]),

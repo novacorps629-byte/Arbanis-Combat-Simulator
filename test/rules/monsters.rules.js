@@ -197,6 +197,12 @@ test('spells are cast for the right part of the turn, as often as the stat block
       if (!offered(state, spell)) continue;
       cast += 1;
       assert.equal(offered(state, spell).cost, cost, `${key}, ${spell}`);
+      // Plane Shift, Teleport and the like (P27): it is gone, so there is no second time.
+      if (offered(state, spell).does?.leaves) {
+        const { fled } = calmly(state, offered(state, spell)).state;
+        assert.ok(fled.some((x) => x.id === id), `${key}, ${spell}`);
+        continue;
+      }
       const uses = ability.recharge ? 1 : each ?? ability.per_day;
       for (let i = 0; i < (uses ?? 1); i++) state = fresh(calmly(state, offered(state, spell)).state);
       assert.equal(Boolean(offered(state, spell)), uses === null, `${key}, ${spell} after ${uses ?? 1}`);

@@ -39,7 +39,7 @@ import { roll } from "../rules/dice";
 import { spaceForSize } from "../rules/grid";
 import { message, texts, toMessage } from "../rules/messages";
 import { mathRng, type Rng } from "../rules/rng";
-import { polymorphSheet, wildShapeSheet } from "../rules/shapes";
+import { polymorphSheet, shapechangeSheet, wildShapeSheet } from "../rules/shapes";
 import {
   type CarriedItem,
   computeSheet,
@@ -328,7 +328,9 @@ function playedSheet(
     ? trueForm
     : shape.source === "polymorph"
       ? polymorphSheet(trueForm, form, context)
-      : wildShapeSheet(trueForm, form, played, catalog, res, context);
+      : shape.source === "shapechange"
+        ? shapechangeSheet(trueForm, form, context)
+        : wildShapeSheet(trueForm, form, played, catalog, res, context);
   const made = { sheet, items, restKeys: restChoiceKeys(res) };
   if (!keep) return made;
   deepFreeze(sheet);
@@ -954,7 +956,7 @@ function attunementBlocker(res: Resolution, magic: MagicItemDef): Message | null
 
 /** Back to its true form. Polymorph's Temporary Hit Points "vanish if any remain". */
 function leaveShape(s: CharacterState): void {
-  if (s.shape?.source === "polymorph") s.hp.temp = 0;
+  if (s.shape && s.shape.source !== "wild-shape") s.hp.temp = 0;
   delete s.shape;
 }
 
@@ -1059,8 +1061,11 @@ export function applyAction(
       const slot_level = Math.max(action.slot_level, old?.slot_level ?? 0);
       const more = (slot: number) =>
         lasts.hit_points ? lasts.hit_points + (lasts.upcast ?? 0) * (slot - spell.level) : 0;
-      const gained = more(slot_level) - (old ? more(old.slot_level) : 0);
-      s.lasting = [...(s.lasting ?? []).filter((x) => x !== old), { spell: spell.id, slot_level }];
+      const rolled = Math.max(action.rolled ?? 0, old?.rolled ?? 0);
+      const gained =
+        more(slot_level) - (old ? more(old.slot_level) : 0) + rolled - (old?.rolled ?? 0);
+      const added = { spell: spell.id, slot_level, ...(rolled ? { rolled } : {}) };
+      s.lasting = [...(s.lasting ?? []).filter((x) => x !== old), added];
       if (gained > 0) {
         // Aid: "Each target's Hit Point maximum and current Hit Points increase".
         s.hp.current = current >= p.hp.max ? null : current + gained;
@@ -1081,11 +1086,13 @@ export function applyAction(
         lookup(catalog.monsters, action.form) ??
         fail(message("refusal.unknown_monster", { monster: action.form }));
       if (s.dead) fail(message("refusal.character_dead"));
+      const { temp } = s.hp;
       leaveShape(s);
       s.shape = { form: form.id, source: action.source };
       // "you gain a number of Temporary Hit Points equal to your Druid level" (p. 43); "The target
       // gains a number of Temporary Hit Points equal to the Hit Points of the Beast form" (p. 153).
-      if (action.source === "polymorph") s.hp.temp = form.hit_points;
+      if (action.again) s.hp.temp = temp;
+      else if (action.source !== "wild-shape") s.hp.temp = form.hit_points;
       else s.hp.temp = Math.max(s.hp.temp, sheet.wild_shape?.temp_hp ?? 0);
       break;
     }

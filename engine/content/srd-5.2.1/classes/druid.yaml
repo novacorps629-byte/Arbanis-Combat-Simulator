@@ -269,7 +269,7 @@ features:
               rules: [far_cantrips]
       - id: primal-strike
         name: Primal Strike
-        description: Once per turn, a weapon or Beast-form hit deals an extra 1d8 Cold, Fire, Lightning,
+        description: Once on each of your turns, a weapon or Beast-form hit deals an extra 1d8 Cold, Fire, Lightning,
           or Thunder damage.
         grants:
           damage_riders:
@@ -279,6 +279,7 @@ features:
             type: [cold, fire, lightning, thunder]
             applies_to: {weapon: true, beast_form: true}
             once_per_turn: true
+            own_turn: true
           at_class_level:
           - level: 15
             grants:
@@ -289,6 +290,7 @@ features:
                 type: [cold, fire, lightning, thunder]
                 applies_to: {weapon: true, beast_form: true}
                 once_per_turn: true
+                own_turn: true
   '8':
     choices:
     - id: feat

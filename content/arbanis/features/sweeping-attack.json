@@ -1,0 +1,18 @@
+{
+  "id": "sweeping-attack",
+  "name": "Sweeping Attack",
+  "source": "arbanis",
+  "category": "maneuver",
+  "description": "When you hit with a melee attack roll, spend a Superiority Die on a second creature within 5 feet of the target and within your reach. If the roll would hit it too, it takes the die in damage, of the attack's type. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "grants": {
+    "rules": [
+      "maneuver_sweeping_attack"
+    ],
+    "traits": [
+      {
+        "name": "Sweeping Attack",
+        "text": "When you hit with a melee attack roll, spend a Superiority Die on a second creature within 5 feet of the target and within your reach. If the roll would hit it too, it takes the die in damage, of the attack's type."
+      }
+    ]
+  }
+}

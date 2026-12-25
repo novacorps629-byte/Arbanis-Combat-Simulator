@@ -1,0 +1,147 @@
+{
+  "id": "oath-of-vengeance",
+  "name": "Oath of Vengeance",
+  "source": "arbanis",
+  "class": "paladin",
+  "description": "A Paladin who hunts down one sworn enemy at a time. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "spells": [
+        "bane",
+        "hunters-mark"
+      ],
+      "actions": [
+        {
+          "id": "vow-of-enmity",
+          "name": "Vow of Enmity",
+          "economy": "free",
+          "subclass": "vow_of_enmity",
+          "uses": "channel-divinity",
+          "target": "other",
+          "range": 30,
+          "needs_sight": true
+        }
+      ],
+      "traits": [
+        {
+          "name": "Oath of Vengeance Spells",
+          "text": "Always prepared: Bane and Hunter's Mark at level 3, Hold Person and Misty Step at 5, Haste and Protection from Energy at 9, Banishment and Dimension Door at 13, Hold Monster and Scrying at 17."
+        },
+        {
+          "name": "Vow of Enmity",
+          "text": "When you take the Attack action, you can spend one use of Channel Divinity on a creature you can see within 30 feet. You have Advantage on attack rolls against it for 1 minute. If it drops to 0 Hit Points first, you can move the vow to another creature within 30 feet."
+        }
+      ],
+      "at_class_level": [
+        {
+          "level": 5,
+          "grants": {
+            "spells": [
+              "hold-person",
+              "misty-step"
+            ]
+          }
+        },
+        {
+          "level": 9,
+          "grants": {
+            "spells": [
+              "haste",
+              "protection-from-energy"
+            ]
+          }
+        },
+        {
+          "level": 13,
+          "grants": {
+            "spells": [
+              "banishment",
+              "dimension-door"
+            ]
+          }
+        },
+        {
+          "level": 17,
+          "grants": {
+            "spells": [
+              "hold-monster",
+              "scrying"
+            ]
+          }
+        }
+      ]
+    },
+    "7": {
+      "rules": [
+        "relentless_avenger"
+      ],
+      "traits": [
+        {
+          "name": "Relentless Avenger",
+          "text": "When you hit a creature with an Opportunity Attack, its Speed is 0 until the end of the turn. You can then move up to half your Speed as part of the same Reaction, without provoking Opportunity Attacks."
+        }
+      ]
+    },
+    "15": {
+      "rules": [
+        "soul_of_vengeance"
+      ],
+      "traits": [
+        {
+          "name": "Soul of Vengeance",
+          "text": "Right after the creature under your Vow of Enmity makes an attack roll, hit or miss, you can use your Reaction to make a melee attack against it, if it is within reach."
+        }
+      ]
+    },
+    "20": {
+      "resources": [
+        {
+          "id": "avenging-angel",
+          "name": "Avenging Angel",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "actions": [
+        {
+          "id": "avenging-angel",
+          "name": "Avenging Angel",
+          "economy": "bonus_action",
+          "activates": "avenging-angel"
+        },
+        {
+          "id": "avenging-angel-restore",
+          "name": "Avenging Angel (restore with a spell slot)",
+          "economy": "free",
+          "uses": "avenging-angel",
+          "slot_restores": 5
+        }
+      ],
+      "toggles": [
+        {
+          "id": "avenging-angel",
+          "name": "Avenging Angel",
+          "uses": "avenging-angel",
+          "rounds": 100,
+          "grants": {
+            "effects": [
+              {
+                "target": "speed.fly",
+                "op": "max",
+                "value": 60
+              }
+            ]
+          }
+        }
+      ],
+      "traits": [
+        {
+          "name": "Avenging Angel",
+          "text": "As a Bonus Action, for 10 minutes, you grow wings (Fly Speed 60 feet, and you can hover) and your Aura of Protection frightens enemies. One who enters it or starts its turn there makes a Wisdom save or is Frightened for 1 minute or until it takes damage, and attack rolls against it have Advantage. Once per Long Rest, or again for a level 5 spell slot."
+        }
+      ]
+    }
+  }
+}

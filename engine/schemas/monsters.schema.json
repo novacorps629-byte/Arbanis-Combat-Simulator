@@ -1437,6 +1437,9 @@
                                   "only_against_source": {
                                     "type": "boolean"
                                   },
+                                  "spares_source": {
+                                    "type": "boolean"
+                                  },
                                   "suffers": {
                                     "type": "object",
                                     "properties": {
@@ -2209,6 +2212,9 @@
                                     "type": "boolean"
                                   },
                                   "only_against_source": {
+                                    "type": "boolean"
+                                  },
+                                  "spares_source": {
                                     "type": "boolean"
                                   },
                                   "suffers": {
@@ -3845,6 +3851,9 @@
                                   "only_against_source": {
                                     "type": "boolean"
                                   },
+                                  "spares_source": {
+                                    "type": "boolean"
+                                  },
                                   "suffers": {
                                     "type": "object",
                                     "properties": {
@@ -4617,6 +4626,9 @@
                                     "type": "boolean"
                                   },
                                   "only_against_source": {
+                                    "type": "boolean"
+                                  },
+                                  "spares_source": {
                                     "type": "boolean"
                                   },
                                   "suffers": {
@@ -6009,6 +6021,9 @@
                                   "only_against_source": {
                                     "type": "boolean"
                                   },
+                                  "spares_source": {
+                                    "type": "boolean"
+                                  },
                                   "suffers": {
                                     "type": "object",
                                     "properties": {
@@ -6781,6 +6796,9 @@
                                     "type": "boolean"
                                   },
                                   "only_against_source": {
+                                    "type": "boolean"
+                                  },
+                                  "spares_source": {
                                     "type": "boolean"
                                   },
                                   "suffers": {
@@ -8030,6 +8048,9 @@
                               "type": "boolean"
                             },
                             "only_against_source": {
+                              "type": "boolean"
+                            },
+                            "spares_source": {
                               "type": "boolean"
                             },
                             "suffers": {
@@ -9297,6 +9318,9 @@
                                 "only_against_source": {
                                   "type": "boolean"
                                 },
+                                "spares_source": {
+                                  "type": "boolean"
+                                },
                                 "suffers": {
                                   "type": "object",
                                   "properties": {
@@ -10069,6 +10093,9 @@
                                   "type": "boolean"
                                 },
                                 "only_against_source": {
+                                  "type": "boolean"
+                                },
+                                "spares_source": {
                                   "type": "boolean"
                                 },
                                 "suffers": {
@@ -11922,6 +11949,9 @@
                                   "only_against_source": {
                                     "type": "boolean"
                                   },
+                                  "spares_source": {
+                                    "type": "boolean"
+                                  },
                                   "suffers": {
                                     "type": "object",
                                     "properties": {
@@ -12694,6 +12724,9 @@
                                     "type": "boolean"
                                   },
                                   "only_against_source": {
+                                    "type": "boolean"
+                                  },
+                                  "spares_source": {
                                     "type": "boolean"
                                   },
                                   "suffers": {
@@ -14974,6 +15007,9 @@
                                   "only_against_source": {
                                     "type": "boolean"
                                   },
+                                  "spares_source": {
+                                    "type": "boolean"
+                                  },
                                   "suffers": {
                                     "type": "object",
                                     "properties": {
@@ -15746,6 +15782,9 @@
                                     "type": "boolean"
                                   },
                                   "only_against_source": {
+                                    "type": "boolean"
+                                  },
+                                  "spares_source": {
                                     "type": "boolean"
                                   },
                                   "suffers": {
@@ -17382,6 +17421,9 @@
                                   "only_against_source": {
                                     "type": "boolean"
                                   },
+                                  "spares_source": {
+                                    "type": "boolean"
+                                  },
                                   "suffers": {
                                     "type": "object",
                                     "properties": {
@@ -18154,6 +18196,9 @@
                                     "type": "boolean"
                                   },
                                   "only_against_source": {
+                                    "type": "boolean"
+                                  },
+                                  "spares_source": {
                                     "type": "boolean"
                                   },
                                   "suffers": {
@@ -19546,6 +19591,9 @@
                                   "only_against_source": {
                                     "type": "boolean"
                                   },
+                                  "spares_source": {
+                                    "type": "boolean"
+                                  },
                                   "suffers": {
                                     "type": "object",
                                     "properties": {
@@ -20318,6 +20366,9 @@
                                     "type": "boolean"
                                   },
                                   "only_against_source": {
+                                    "type": "boolean"
+                                  },
+                                  "spares_source": {
                                     "type": "boolean"
                                   },
                                   "suffers": {
@@ -21567,6 +21618,9 @@
                               "type": "boolean"
                             },
                             "only_against_source": {
+                              "type": "boolean"
+                            },
+                            "spares_source": {
                               "type": "boolean"
                             },
                             "suffers": {
@@ -22834,6 +22888,9 @@
                                 "only_against_source": {
                                   "type": "boolean"
                                 },
+                                "spares_source": {
+                                  "type": "boolean"
+                                },
                                 "suffers": {
                                   "type": "object",
                                   "properties": {
@@ -23606,6 +23663,9 @@
                                   "type": "boolean"
                                 },
                                 "only_against_source": {
+                                  "type": "boolean"
+                                },
+                                "spares_source": {
                                   "type": "boolean"
                                 },
                                 "suffers": {
@@ -25459,6 +25519,9 @@
                                   "only_against_source": {
                                     "type": "boolean"
                                   },
+                                  "spares_source": {
+                                    "type": "boolean"
+                                  },
                                   "suffers": {
                                     "type": "object",
                                     "properties": {
@@ -26231,6 +26294,9 @@
                                     "type": "boolean"
                                   },
                                   "only_against_source": {
+                                    "type": "boolean"
+                                  },
+                                  "spares_source": {
                                     "type": "boolean"
                                   },
                                   "suffers": {
@@ -28511,6 +28577,9 @@
                                   "only_against_source": {
                                     "type": "boolean"
                                   },
+                                  "spares_source": {
+                                    "type": "boolean"
+                                  },
                                   "suffers": {
                                     "type": "object",
                                     "properties": {
@@ -29283,6 +29352,9 @@
                                     "type": "boolean"
                                   },
                                   "only_against_source": {
+                                    "type": "boolean"
+                                  },
+                                  "spares_source": {
                                     "type": "boolean"
                                   },
                                   "suffers": {
@@ -30919,6 +30991,9 @@
                                   "only_against_source": {
                                     "type": "boolean"
                                   },
+                                  "spares_source": {
+                                    "type": "boolean"
+                                  },
                                   "suffers": {
                                     "type": "object",
                                     "properties": {
@@ -31691,6 +31766,9 @@
                                     "type": "boolean"
                                   },
                                   "only_against_source": {
+                                    "type": "boolean"
+                                  },
+                                  "spares_source": {
                                     "type": "boolean"
                                   },
                                   "suffers": {
@@ -33083,6 +33161,9 @@
                                   "only_against_source": {
                                     "type": "boolean"
                                   },
+                                  "spares_source": {
+                                    "type": "boolean"
+                                  },
                                   "suffers": {
                                     "type": "object",
                                     "properties": {
@@ -33855,6 +33936,9 @@
                                     "type": "boolean"
                                   },
                                   "only_against_source": {
+                                    "type": "boolean"
+                                  },
+                                  "spares_source": {
                                     "type": "boolean"
                                   },
                                   "suffers": {
@@ -35104,6 +35188,9 @@
                               "type": "boolean"
                             },
                             "only_against_source": {
+                              "type": "boolean"
+                            },
+                            "spares_source": {
                               "type": "boolean"
                             },
                             "suffers": {
@@ -36371,6 +36458,9 @@
                                 "only_against_source": {
                                   "type": "boolean"
                                 },
+                                "spares_source": {
+                                  "type": "boolean"
+                                },
                                 "suffers": {
                                   "type": "object",
                                   "properties": {
@@ -37143,6 +37233,9 @@
                                   "type": "boolean"
                                 },
                                 "only_against_source": {
+                                  "type": "boolean"
+                                },
+                                "spares_source": {
                                   "type": "boolean"
                                 },
                                 "suffers": {
@@ -38996,6 +39089,9 @@
                                   "only_against_source": {
                                     "type": "boolean"
                                   },
+                                  "spares_source": {
+                                    "type": "boolean"
+                                  },
                                   "suffers": {
                                     "type": "object",
                                     "properties": {
@@ -39768,6 +39864,9 @@
                                     "type": "boolean"
                                   },
                                   "only_against_source": {
+                                    "type": "boolean"
+                                  },
+                                  "spares_source": {
                                     "type": "boolean"
                                   },
                                   "suffers": {
@@ -42048,6 +42147,9 @@
                                   "only_against_source": {
                                     "type": "boolean"
                                   },
+                                  "spares_source": {
+                                    "type": "boolean"
+                                  },
                                   "suffers": {
                                     "type": "object",
                                     "properties": {
@@ -42820,6 +42922,9 @@
                                     "type": "boolean"
                                   },
                                   "only_against_source": {
+                                    "type": "boolean"
+                                  },
+                                  "spares_source": {
                                     "type": "boolean"
                                   },
                                   "suffers": {
@@ -44456,6 +44561,9 @@
                                   "only_against_source": {
                                     "type": "boolean"
                                   },
+                                  "spares_source": {
+                                    "type": "boolean"
+                                  },
                                   "suffers": {
                                     "type": "object",
                                     "properties": {
@@ -45228,6 +45336,9 @@
                                     "type": "boolean"
                                   },
                                   "only_against_source": {
+                                    "type": "boolean"
+                                  },
+                                  "spares_source": {
                                     "type": "boolean"
                                   },
                                   "suffers": {
@@ -46620,6 +46731,9 @@
                                   "only_against_source": {
                                     "type": "boolean"
                                   },
+                                  "spares_source": {
+                                    "type": "boolean"
+                                  },
                                   "suffers": {
                                     "type": "object",
                                     "properties": {
@@ -47392,6 +47506,9 @@
                                     "type": "boolean"
                                   },
                                   "only_against_source": {
+                                    "type": "boolean"
+                                  },
+                                  "spares_source": {
                                     "type": "boolean"
                                   },
                                   "suffers": {
@@ -48641,6 +48758,9 @@
                               "type": "boolean"
                             },
                             "only_against_source": {
+                              "type": "boolean"
+                            },
+                            "spares_source": {
                               "type": "boolean"
                             },
                             "suffers": {
@@ -49908,6 +50028,9 @@
                                 "only_against_source": {
                                   "type": "boolean"
                                 },
+                                "spares_source": {
+                                  "type": "boolean"
+                                },
                                 "suffers": {
                                   "type": "object",
                                   "properties": {
@@ -50680,6 +50803,9 @@
                                   "type": "boolean"
                                 },
                                 "only_against_source": {
+                                  "type": "boolean"
+                                },
+                                "spares_source": {
                                   "type": "boolean"
                                 },
                                 "suffers": {
@@ -52533,6 +52659,9 @@
                                   "only_against_source": {
                                     "type": "boolean"
                                   },
+                                  "spares_source": {
+                                    "type": "boolean"
+                                  },
                                   "suffers": {
                                     "type": "object",
                                     "properties": {
@@ -53305,6 +53434,9 @@
                                     "type": "boolean"
                                   },
                                   "only_against_source": {
+                                    "type": "boolean"
+                                  },
+                                  "spares_source": {
                                     "type": "boolean"
                                   },
                                   "suffers": {
@@ -55659,6 +55791,9 @@
                                   "only_against_source": {
                                     "type": "boolean"
                                   },
+                                  "spares_source": {
+                                    "type": "boolean"
+                                  },
                                   "suffers": {
                                     "type": "object",
                                     "properties": {
@@ -56431,6 +56566,9 @@
                                     "type": "boolean"
                                   },
                                   "only_against_source": {
+                                    "type": "boolean"
+                                  },
+                                  "spares_source": {
                                     "type": "boolean"
                                   },
                                   "suffers": {
@@ -58067,6 +58205,9 @@
                                   "only_against_source": {
                                     "type": "boolean"
                                   },
+                                  "spares_source": {
+                                    "type": "boolean"
+                                  },
                                   "suffers": {
                                     "type": "object",
                                     "properties": {
@@ -58839,6 +58980,9 @@
                                     "type": "boolean"
                                   },
                                   "only_against_source": {
+                                    "type": "boolean"
+                                  },
+                                  "spares_source": {
                                     "type": "boolean"
                                   },
                                   "suffers": {
@@ -60231,6 +60375,9 @@
                                   "only_against_source": {
                                     "type": "boolean"
                                   },
+                                  "spares_source": {
+                                    "type": "boolean"
+                                  },
                                   "suffers": {
                                     "type": "object",
                                     "properties": {
@@ -61003,6 +61150,9 @@
                                     "type": "boolean"
                                   },
                                   "only_against_source": {
+                                    "type": "boolean"
+                                  },
+                                  "spares_source": {
                                     "type": "boolean"
                                   },
                                   "suffers": {
@@ -62252,6 +62402,9 @@
                               "type": "boolean"
                             },
                             "only_against_source": {
+                              "type": "boolean"
+                            },
+                            "spares_source": {
                               "type": "boolean"
                             },
                             "suffers": {
@@ -63519,6 +63672,9 @@
                                 "only_against_source": {
                                   "type": "boolean"
                                 },
+                                "spares_source": {
+                                  "type": "boolean"
+                                },
                                 "suffers": {
                                   "type": "object",
                                   "properties": {
@@ -64291,6 +64447,9 @@
                                   "type": "boolean"
                                 },
                                 "only_against_source": {
+                                  "type": "boolean"
+                                },
+                                "spares_source": {
                                   "type": "boolean"
                                 },
                                 "suffers": {
@@ -66144,6 +66303,9 @@
                                   "only_against_source": {
                                     "type": "boolean"
                                   },
+                                  "spares_source": {
+                                    "type": "boolean"
+                                  },
                                   "suffers": {
                                     "type": "object",
                                     "properties": {
@@ -66916,6 +67078,9 @@
                                     "type": "boolean"
                                   },
                                   "only_against_source": {
+                                    "type": "boolean"
+                                  },
+                                  "spares_source": {
                                     "type": "boolean"
                                   },
                                   "suffers": {
@@ -69513,6 +69678,9 @@
                                     "only_against_source": {
                                       "type": "boolean"
                                     },
+                                    "spares_source": {
+                                      "type": "boolean"
+                                    },
                                     "suffers": {
                                       "type": "object",
                                       "properties": {
@@ -70285,6 +70453,9 @@
                                       "type": "boolean"
                                     },
                                     "only_against_source": {
+                                      "type": "boolean"
+                                    },
+                                    "spares_source": {
                                       "type": "boolean"
                                     },
                                     "suffers": {
@@ -71921,6 +72092,9 @@
                                     "only_against_source": {
                                       "type": "boolean"
                                     },
+                                    "spares_source": {
+                                      "type": "boolean"
+                                    },
                                     "suffers": {
                                       "type": "object",
                                       "properties": {
@@ -72693,6 +72867,9 @@
                                       "type": "boolean"
                                     },
                                     "only_against_source": {
+                                      "type": "boolean"
+                                    },
+                                    "spares_source": {
                                       "type": "boolean"
                                     },
                                     "suffers": {
@@ -74085,6 +74262,9 @@
                                     "only_against_source": {
                                       "type": "boolean"
                                     },
+                                    "spares_source": {
+                                      "type": "boolean"
+                                    },
                                     "suffers": {
                                       "type": "object",
                                       "properties": {
@@ -74857,6 +75037,9 @@
                                       "type": "boolean"
                                     },
                                     "only_against_source": {
+                                      "type": "boolean"
+                                    },
+                                    "spares_source": {
                                       "type": "boolean"
                                     },
                                     "suffers": {
@@ -76106,6 +76289,9 @@
                                 "type": "boolean"
                               },
                               "only_against_source": {
+                                "type": "boolean"
+                              },
+                              "spares_source": {
                                 "type": "boolean"
                               },
                               "suffers": {
@@ -77373,6 +77559,9 @@
                                   "only_against_source": {
                                     "type": "boolean"
                                   },
+                                  "spares_source": {
+                                    "type": "boolean"
+                                  },
                                   "suffers": {
                                     "type": "object",
                                     "properties": {
@@ -78145,6 +78334,9 @@
                                     "type": "boolean"
                                   },
                                   "only_against_source": {
+                                    "type": "boolean"
+                                  },
+                                  "spares_source": {
                                     "type": "boolean"
                                   },
                                   "suffers": {
@@ -79998,6 +80190,9 @@
                                     "only_against_source": {
                                       "type": "boolean"
                                     },
+                                    "spares_source": {
+                                      "type": "boolean"
+                                    },
                                     "suffers": {
                                       "type": "object",
                                       "properties": {
@@ -80770,6 +80965,9 @@
                                       "type": "boolean"
                                     },
                                     "only_against_source": {
+                                      "type": "boolean"
+                                    },
+                                    "spares_source": {
                                       "type": "boolean"
                                     },
                                     "suffers": {
@@ -83050,6 +83248,9 @@
                                     "only_against_source": {
                                       "type": "boolean"
                                     },
+                                    "spares_source": {
+                                      "type": "boolean"
+                                    },
                                     "suffers": {
                                       "type": "object",
                                       "properties": {
@@ -83822,6 +84023,9 @@
                                       "type": "boolean"
                                     },
                                     "only_against_source": {
+                                      "type": "boolean"
+                                    },
+                                    "spares_source": {
                                       "type": "boolean"
                                     },
                                     "suffers": {
@@ -85458,6 +85662,9 @@
                                     "only_against_source": {
                                       "type": "boolean"
                                     },
+                                    "spares_source": {
+                                      "type": "boolean"
+                                    },
                                     "suffers": {
                                       "type": "object",
                                       "properties": {
@@ -86230,6 +86437,9 @@
                                       "type": "boolean"
                                     },
                                     "only_against_source": {
+                                      "type": "boolean"
+                                    },
+                                    "spares_source": {
                                       "type": "boolean"
                                     },
                                     "suffers": {
@@ -87622,6 +87832,9 @@
                                     "only_against_source": {
                                       "type": "boolean"
                                     },
+                                    "spares_source": {
+                                      "type": "boolean"
+                                    },
                                     "suffers": {
                                       "type": "object",
                                       "properties": {
@@ -88394,6 +88607,9 @@
                                       "type": "boolean"
                                     },
                                     "only_against_source": {
+                                      "type": "boolean"
+                                    },
+                                    "spares_source": {
                                       "type": "boolean"
                                     },
                                     "suffers": {
@@ -89643,6 +89859,9 @@
                                 "type": "boolean"
                               },
                               "only_against_source": {
+                                "type": "boolean"
+                              },
+                              "spares_source": {
                                 "type": "boolean"
                               },
                               "suffers": {
@@ -90910,6 +91129,9 @@
                                   "only_against_source": {
                                     "type": "boolean"
                                   },
+                                  "spares_source": {
+                                    "type": "boolean"
+                                  },
                                   "suffers": {
                                     "type": "object",
                                     "properties": {
@@ -91682,6 +91904,9 @@
                                     "type": "boolean"
                                   },
                                   "only_against_source": {
+                                    "type": "boolean"
+                                  },
+                                  "spares_source": {
                                     "type": "boolean"
                                   },
                                   "suffers": {
@@ -93535,6 +93760,9 @@
                                     "only_against_source": {
                                       "type": "boolean"
                                     },
+                                    "spares_source": {
+                                      "type": "boolean"
+                                    },
                                     "suffers": {
                                       "type": "object",
                                       "properties": {
@@ -94307,6 +94535,9 @@
                                       "type": "boolean"
                                     },
                                     "only_against_source": {
+                                      "type": "boolean"
+                                    },
+                                    "spares_source": {
                                       "type": "boolean"
                                     },
                                     "suffers": {
@@ -96587,6 +96818,9 @@
                                     "only_against_source": {
                                       "type": "boolean"
                                     },
+                                    "spares_source": {
+                                      "type": "boolean"
+                                    },
                                     "suffers": {
                                       "type": "object",
                                       "properties": {
@@ -97359,6 +97593,9 @@
                                       "type": "boolean"
                                     },
                                     "only_against_source": {
+                                      "type": "boolean"
+                                    },
+                                    "spares_source": {
                                       "type": "boolean"
                                     },
                                     "suffers": {
@@ -98995,6 +99232,9 @@
                                     "only_against_source": {
                                       "type": "boolean"
                                     },
+                                    "spares_source": {
+                                      "type": "boolean"
+                                    },
                                     "suffers": {
                                       "type": "object",
                                       "properties": {
@@ -99767,6 +100007,9 @@
                                       "type": "boolean"
                                     },
                                     "only_against_source": {
+                                      "type": "boolean"
+                                    },
+                                    "spares_source": {
                                       "type": "boolean"
                                     },
                                     "suffers": {
@@ -101159,6 +101402,9 @@
                                     "only_against_source": {
                                       "type": "boolean"
                                     },
+                                    "spares_source": {
+                                      "type": "boolean"
+                                    },
                                     "suffers": {
                                       "type": "object",
                                       "properties": {
@@ -101931,6 +102177,9 @@
                                       "type": "boolean"
                                     },
                                     "only_against_source": {
+                                      "type": "boolean"
+                                    },
+                                    "spares_source": {
                                       "type": "boolean"
                                     },
                                     "suffers": {
@@ -103180,6 +103429,9 @@
                                 "type": "boolean"
                               },
                               "only_against_source": {
+                                "type": "boolean"
+                              },
+                              "spares_source": {
                                 "type": "boolean"
                               },
                               "suffers": {
@@ -104447,6 +104699,9 @@
                                   "only_against_source": {
                                     "type": "boolean"
                                   },
+                                  "spares_source": {
+                                    "type": "boolean"
+                                  },
                                   "suffers": {
                                     "type": "object",
                                     "properties": {
@@ -105219,6 +105474,9 @@
                                     "type": "boolean"
                                   },
                                   "only_against_source": {
+                                    "type": "boolean"
+                                  },
+                                  "spares_source": {
                                     "type": "boolean"
                                   },
                                   "suffers": {
@@ -107072,6 +107330,9 @@
                                     "only_against_source": {
                                       "type": "boolean"
                                     },
+                                    "spares_source": {
+                                      "type": "boolean"
+                                    },
                                     "suffers": {
                                       "type": "object",
                                       "properties": {
@@ -107844,6 +108105,9 @@
                                       "type": "boolean"
                                     },
                                     "only_against_source": {
+                                      "type": "boolean"
+                                    },
+                                    "spares_source": {
                                       "type": "boolean"
                                     },
                                     "suffers": {
@@ -110124,6 +110388,9 @@
                                     "only_against_source": {
                                       "type": "boolean"
                                     },
+                                    "spares_source": {
+                                      "type": "boolean"
+                                    },
                                     "suffers": {
                                       "type": "object",
                                       "properties": {
@@ -110896,6 +111163,9 @@
                                       "type": "boolean"
                                     },
                                     "only_against_source": {
+                                      "type": "boolean"
+                                    },
+                                    "spares_source": {
                                       "type": "boolean"
                                     },
                                     "suffers": {
@@ -112532,6 +112802,9 @@
                                     "only_against_source": {
                                       "type": "boolean"
                                     },
+                                    "spares_source": {
+                                      "type": "boolean"
+                                    },
                                     "suffers": {
                                       "type": "object",
                                       "properties": {
@@ -113304,6 +113577,9 @@
                                       "type": "boolean"
                                     },
                                     "only_against_source": {
+                                      "type": "boolean"
+                                    },
+                                    "spares_source": {
                                       "type": "boolean"
                                     },
                                     "suffers": {
@@ -114696,6 +114972,9 @@
                                     "only_against_source": {
                                       "type": "boolean"
                                     },
+                                    "spares_source": {
+                                      "type": "boolean"
+                                    },
                                     "suffers": {
                                       "type": "object",
                                       "properties": {
@@ -115468,6 +115747,9 @@
                                       "type": "boolean"
                                     },
                                     "only_against_source": {
+                                      "type": "boolean"
+                                    },
+                                    "spares_source": {
                                       "type": "boolean"
                                     },
                                     "suffers": {
@@ -116717,6 +116999,9 @@
                                 "type": "boolean"
                               },
                               "only_against_source": {
+                                "type": "boolean"
+                              },
+                              "spares_source": {
                                 "type": "boolean"
                               },
                               "suffers": {
@@ -117984,6 +118269,9 @@
                                   "only_against_source": {
                                     "type": "boolean"
                                   },
+                                  "spares_source": {
+                                    "type": "boolean"
+                                  },
                                   "suffers": {
                                     "type": "object",
                                     "properties": {
@@ -118756,6 +119044,9 @@
                                     "type": "boolean"
                                   },
                                   "only_against_source": {
+                                    "type": "boolean"
+                                  },
+                                  "spares_source": {
                                     "type": "boolean"
                                   },
                                   "suffers": {
@@ -120609,6 +120900,9 @@
                                     "only_against_source": {
                                       "type": "boolean"
                                     },
+                                    "spares_source": {
+                                      "type": "boolean"
+                                    },
                                     "suffers": {
                                       "type": "object",
                                       "properties": {
@@ -121381,6 +121675,9 @@
                                       "type": "boolean"
                                     },
                                     "only_against_source": {
+                                      "type": "boolean"
+                                    },
+                                    "spares_source": {
                                       "type": "boolean"
                                     },
                                     "suffers": {
@@ -123735,6 +124032,9 @@
                                     "only_against_source": {
                                       "type": "boolean"
                                     },
+                                    "spares_source": {
+                                      "type": "boolean"
+                                    },
                                     "suffers": {
                                       "type": "object",
                                       "properties": {
@@ -124507,6 +124807,9 @@
                                       "type": "boolean"
                                     },
                                     "only_against_source": {
+                                      "type": "boolean"
+                                    },
+                                    "spares_source": {
                                       "type": "boolean"
                                     },
                                     "suffers": {
@@ -126143,6 +126446,9 @@
                                     "only_against_source": {
                                       "type": "boolean"
                                     },
+                                    "spares_source": {
+                                      "type": "boolean"
+                                    },
                                     "suffers": {
                                       "type": "object",
                                       "properties": {
@@ -126915,6 +127221,9 @@
                                       "type": "boolean"
                                     },
                                     "only_against_source": {
+                                      "type": "boolean"
+                                    },
+                                    "spares_source": {
                                       "type": "boolean"
                                     },
                                     "suffers": {
@@ -128307,6 +128616,9 @@
                                     "only_against_source": {
                                       "type": "boolean"
                                     },
+                                    "spares_source": {
+                                      "type": "boolean"
+                                    },
                                     "suffers": {
                                       "type": "object",
                                       "properties": {
@@ -129079,6 +129391,9 @@
                                       "type": "boolean"
                                     },
                                     "only_against_source": {
+                                      "type": "boolean"
+                                    },
+                                    "spares_source": {
                                       "type": "boolean"
                                     },
                                     "suffers": {
@@ -130328,6 +130643,9 @@
                                 "type": "boolean"
                               },
                               "only_against_source": {
+                                "type": "boolean"
+                              },
+                              "spares_source": {
                                 "type": "boolean"
                               },
                               "suffers": {
@@ -131595,6 +131913,9 @@
                                   "only_against_source": {
                                     "type": "boolean"
                                   },
+                                  "spares_source": {
+                                    "type": "boolean"
+                                  },
                                   "suffers": {
                                     "type": "object",
                                     "properties": {
@@ -132367,6 +132688,9 @@
                                     "type": "boolean"
                                   },
                                   "only_against_source": {
+                                    "type": "boolean"
+                                  },
+                                  "spares_source": {
                                     "type": "boolean"
                                   },
                                   "suffers": {
@@ -134220,6 +134544,9 @@
                                     "only_against_source": {
                                       "type": "boolean"
                                     },
+                                    "spares_source": {
+                                      "type": "boolean"
+                                    },
                                     "suffers": {
                                       "type": "object",
                                       "properties": {
@@ -134992,6 +135319,9 @@
                                       "type": "boolean"
                                     },
                                     "only_against_source": {
+                                      "type": "boolean"
+                                    },
+                                    "spares_source": {
                                       "type": "boolean"
                                     },
                                     "suffers": {

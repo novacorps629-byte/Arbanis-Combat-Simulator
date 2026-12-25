@@ -1,0 +1,18 @@
+{
+  "id": "distracting-strike",
+  "name": "Distracting Strike",
+  "source": "arbanis",
+  "category": "maneuver",
+  "description": "When you hit with an attack roll, spend a Superiority Die and add it to the damage. The next attack roll against the target by someone other than you has Advantage, if it comes before the start of your next turn. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "grants": {
+    "rules": [
+      "maneuver_distracting_strike"
+    ],
+    "traits": [
+      {
+        "name": "Distracting Strike",
+        "text": "When you hit with an attack roll, spend a Superiority Die and add it to the damage. The next attack roll against the target by someone other than you has Advantage, if it comes before the start of your next turn."
+      }
+    ]
+  }
+}

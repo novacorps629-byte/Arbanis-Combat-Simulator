@@ -612,3 +612,22 @@ The rules of a Rogue subclass that isn't in the SRD, from the sheet Allen checke
 - `schemas/`: regenerated with `npm run content`.
 
 The tests are in `test/rules/assassin.rules.js`, outside the engine.
+
+### The Battle Master, Gloom Stalker, Oath of Vengeance, Path of the Zealot and College of Valor (P50, P51 and P53, 2026-12-25)
+
+The rules of five subclasses that aren't in the SRD, from the sheets Allen checked. The subclasses and the maneuvers are in `content/arbanis`, outside the engine. `src/services/subclasses.ts` is new and holds what they do. `encounter.ts` calls it where an attack, a save, a turn or a fall to 0 Hit Points needs it.
+
+- **New `rules`**, one for each maneuver (`maneuver_...`) and for the features that a fight has to know of, such as `umbral_sight`, `fanatical_focus` and `rage_of_the_gods`. An action's `subclass` says which of these features it starts.
+- **A damage rider can add half a level** (`half_level`), for Divine Fury.
+- **A question about any of these** is a `feature_choice`, with the best way first.
+- **New marks:** `vowed`, `feinted`, `lunging`, `known`, and `others` (Distracting Strike). `known` lasts for the whole fight.
+- **`free_move`** is a move that a feature gives outside a turn: Relentless Avenger, Maneuvering Attack.
+- **A cantrip in place of an attack** (`in_attack` on `cast`), for the College of Valor.
+- **Simplified:** whoever moves by Maneuvering Attack provokes no Opportunity Attack from anyone, not only from the target.
+
+- `src/models/content.ts`, `src/models/encounter.ts`: the new values.
+- `src/rules/sheet.ts`, `src/rules/combatant.ts`, `src/services/encounter.ts`, `src/services/lifetimes.ts`: the rules.
+- `src/messages/en.ts`: the questions and the lines in the log. `src/index.ts`: `superiorityOf`.
+- `schemas/`: regenerated with `npm run content`.
+
+The tests are in `test/rules` (one file for each subclass) and `test/ai/phb-martial.rules.js`, outside the engine.

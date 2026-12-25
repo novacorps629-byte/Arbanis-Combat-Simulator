@@ -54,7 +54,7 @@ export interface Way {
   readonly climbs?: boolean;
   readonly flies?: boolean;
   readonly swims?: boolean;
-  /** Difficult Terrain costs it no extra movement (Freedom of Movement; our addition). */
+  /** Difficult Terrain costs it no extra movement (Freedom of Movement, Ring of Free Action; our addition). */
   readonly sure?: boolean;
 }
 
@@ -242,16 +242,18 @@ export function stepBlocked(
 /** Feet a step costs: 5, or 10 when a square it enters is Difficult Terrain. */
 export function stepCost(terrain: Terrain, from: AirPoint, to: AirPoint, size = 1): number {
   const before = new Set(spaceSquares(from, size).map(key));
+  const way = terrain.way ?? {};
   // Rough ground doesn't slow down someone in the air above it.
   const entered = to.altitude
     ? []
     : spaceSquares(to, size).filter((s) => from.altitude || !before.has(key(s)));
-  const difficult = entered.some(
-    (s) => terrain.difficult.has(key(s)) || terrain.creatures?.get(key(s)) === "difficult",
-  );
+  const difficult =
+    !way.sure &&
+    entered.some(
+      (s) => terrain.difficult.has(key(s)) || terrain.creatures?.get(key(s)) === "difficult",
+    );
   // A square that costs more per foot (Wall of Thorns) replaces Difficult Terrain's doubling.
-  const times = Math.max(1, ...entered.map((s) => terrain.costs?.get(key(s)) ?? 1));
-  const way = terrain.way ?? {};
+  const times = way.sure ? 1 : Math.max(1, ...entered.map((s) => terrain.costs?.get(key(s)) ?? 1));
   const { clear } = terrain;
   if (terrain.grid) {
     return terrain.grid.stepCost(from, to, size, { difficult, times, ...(clear ? { clear } : {}), ...way });

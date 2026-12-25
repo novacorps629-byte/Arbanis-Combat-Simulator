@@ -13,6 +13,8 @@ import {
   type Ability,
   DAMAGE_TYPES,
   type DamageType,
+  type ItemHit,
+  type ItemPower,
   type Modifier,
   ModifierSchema,
   type MonsterDef,
@@ -111,7 +113,7 @@ import {
   rollDamage,
   takeDamage,
 } from "../rules/damage";
-import { parseDiceExpression, roll } from "../rules/dice";
+import { abilityModifier, parseDiceExpression, roll } from "../rules/dice";
 import {
   type AirPoint,
   type CallerGrid,
@@ -134,6 +136,7 @@ import {
   straightPath,
   type Terrain,
 } from "../rules/grid";
+import { withBonus } from "../rules/items";
 import { message, plainMessage, ruleReason, texts, toMessage } from "../rules/messages";
 import { mathRng, passNotes, type Rng } from "../rules/rng";
 import {
@@ -157,6 +160,14 @@ import {
 } from "./by-hand";
 import { encounterEvents } from "./events";
 import {
+  type CarriedPower,
+  type Carrier,
+  carriedPowers,
+  grantsOf,
+  speedWithItems,
+  withItems,
+} from "./items";
+import {
   countDown,
   effectEnding,
   type SweepCombatant,
@@ -166,10 +177,12 @@ import {
 } from "./lifetimes";
 import {
   applyAction,
+  carriedItems,
   combatantFromCharacter,
   computePlaySheet,
   PlayError,
   playedSize,
+  spendPower,
 } from "./play";
 import { refusalCode } from "./refusals";
 import { afterCast, castTurnRefusals, dazeRefusal, planMetamagic, turnUses } from "./spell-turn";
@@ -278,6 +291,15 @@ export function currentCombatant(encounter: Encounter): EncounterCombatant | nul
   return encounter.combatants.find((c) => c.id === id) ?? null;
 }
 
+/** What a combatant carries its magic items with (our addition). */
+export function carrierOf(ctx: EncounterContext, c: EncounterCombatant): Carrier {
+  if (c.character === null)
+    return { inventory: c.items ?? [], active: c.active ?? [], classes: [] };
+  const { build, state } = characterRef(ctx, c);
+  const { classes } = computePlaySheet(build, state, ctx.catalog);
+  return { ...state, classes: classes.map((x) => x.class_id) };
+}
+
 /** A combatant as combat sees it (for `makeAttack`, `castSpell`, `useSaveAction`). */
 export function encounterCombatant(
   encounter: Encounter,
@@ -303,14 +325,15 @@ export function encounterCombatant(
     );
     // An ability waiting to recharge can't be used.
     const ready = (name: string) => !c.expended.includes(name);
-    return withDodge(ctx, encounter, c, {
+    const own = {
       ...base,
       id: c.id,
       name: c.name,
       inspiration_die: c.inspiration?.die ?? null,
       attacks: base.attacks.filter((a) => ready(a.name)),
       save_actions: base.save_actions.filter((a) => ready(a.name)),
-    });
+    };
+    return withDodge(ctx, encounter, c, withItems(own, c, ctx.catalog));
   }
   const ref = characterRef(ctx, c);
   const base = combatantFromCharacter(ref.build, ref.state, ctx.catalog);
@@ -340,6 +363,28 @@ export function encounterCombatant(
         }
       : {}),
   });
+}
+
+/** Without a charge or its Reaction, a Ring of Evasion doesn't help (our addition). */
+function withReaction(
+  ctx: EncounterContext,
+  e: Encounter,
+  c: EncounterCombatant,
+  view: Combatant,
+): Combatant {
+  if (!view.rules.includes("evasion_charges")) return view;
+  const charged = carrierOf(ctx, c).inventory.some((x) => {
+    const magic = lookup(ctx.catalog.magic_items, x.item);
+    if (!magic?.grants.rules.includes("evasion_charges")) return false;
+    return (magic.charges ?? 0) > x.charges_spent;
+  });
+  const free =
+    !c.used.reaction &&
+    !conditionSays(ctx, c, "no_reactions") &&
+    !lastingSays(e, c.id, "no_reactions") &&
+    !conditionsOf(ctx, c).has("incapacitated");
+  if (charged && free) return view;
+  return { ...view, rules: view.rules.filter((r) => r !== "evasion_charges") };
 }
 
 /** The Nature's Sanctuary of its side that a creature stands in, if any (SRD p. 46). */
@@ -527,6 +572,29 @@ function withWeaponBonus(line: AttackLine, bonus: number): AttackLine {
   };
 }
 
+/** A new Strength score for a while (Potion of Giant Strength; our addition). */
+function withStrength(view: Combatant, on: readonly { modifier: Modifier }[]): Combatant {
+  const score = Math.max(0, ...on.map(({ modifier: m }) => m.strength ?? 0));
+  const up = score ? Math.max(0, abilityModifier(score) - view.modifiers.str) : 0;
+  if (!up) return view;
+  // Finesse with a better Dexterity already counts that.
+  const gain = (a: AttackLine) => {
+    if (a.kind === "melee" && a.ability === "dex")
+      return Math.max(0, abilityModifier(score) - view.modifiers.dex);
+    return a.kind === "melee" ? up : 0;
+  };
+  return {
+    ...view,
+    modifiers: { ...view.modifiers, str: view.modifiers.str + up },
+    saving_throws: { ...view.saving_throws, str: view.saving_throws.str + up },
+    ability_checks: { ...view.ability_checks, str: view.ability_checks.str + up },
+    attacks: view.attacks.map((line) => {
+      const more = gain(line);
+      return more ? withBonus(line, more, more) : line;
+    }),
+  };
+}
+
 type Imbued = NonNullable<NonNullable<Modifier["weapon"]>["imbued"]>;
 /** A melee weapon's line with another ability and other dice (Shillelagh). */
 function imbuedLine(line: AttackLine, how: Imbued | undefined): AttackLine {
@@ -580,25 +648,41 @@ function withModifiers(e: Encounter, c: EncounterCombatant, view: Combatant): Co
     on.flatMap(({ modifier: m }) => m[what] ?? []);
   const nothing = all("unaffected_by");
   const conditions = [...new Set([...view.conditions, ...all("gives")])];
+  const each = <T>(list: (m: Modifier) => readonly T[] | undefined) =>
+    on.flatMap(({ modifier: m }) => list(m) ?? []);
   const fists = on.find(({ modifier: m }) => m.unarmed)?.modifier.unarmed;
-  const attacks = weapons.size
-    ? view.attacks.map((a) =>
-        withWeaponBonus(imbuedLine(a, imbued.get(a.name)), weapons.get(a.name) ?? 0),
-      )
-    : view.attacks;
+  const strong = withStrength(view, on);
+  const attacks =
+    weapons.size || imbued.size
+      ? strong.attacks.map((a) =>
+          withWeaponBonus(imbuedLine(a, imbued.get(a.name)), weapons.get(a.name) ?? 0),
+        )
+      : strong.attacks;
   const size = c.resized && view.size ? resizedTo(view.size, c.resized) : view.size;
   return {
-    ...view,
+    ...strong,
     size,
     space: size === view.size ? view.space : spaceForSize(size),
     defenses: {
       ...view.defenses,
-      resistances: [...view.defenses.resistances, ...all("resists")],
-      immunities: [...view.defenses.immunities, ...all("immune")],
+      resistances: [
+        ...(view.defenses.resistances ?? []),
+        ...all("resists"),
+        ...each((m) => m.resistances),
+      ],
+      immunities: [
+        ...(view.defenses.immunities ?? []),
+        ...all("immune"),
+        ...each((m) => m.immunities),
+      ],
     },
     conditions: conditions.filter((x) => !nothing.includes(x)),
     condition_rolls: nothing.reduce(withoutCondition, view.condition_rolls),
-    condition_immunities: [...view.condition_immunities, ...nothing],
+    condition_immunities: [
+      ...view.condition_immunities,
+      ...nothing,
+      ...each((m) => m.condition_immunities),
+    ],
     save_against: all("save_against"),
     heals_most: on.some(({ modifier: m }) => m.heals_most),
     attacks: (fists ? attacks.map((a) => withClaws(a, fists)) : attacks).map((a) => {
@@ -662,7 +746,7 @@ function withDodge(
   c: EncounterCombatant,
   plain: Combatant,
 ): Combatant {
-  let modified = withModifiers(encounter, c, plain);
+  let modified = withModifiers(encounter, c, withReaction(ctx, encounter, c, plain));
   // Conjure Animals: Advantage on Strength saves "while you're within 5 feet of the pack".
   const { position } = c;
   if (position) {
@@ -1371,9 +1455,10 @@ function run(
       const save = rollSavingThrow(target, "con", way.dc, {
         rng,
         decide,
-        modes: target.magic_resistance
-          ? [modeReason("advantage", message("reason.magic_resistance", { name: c.name }))]
-          : [],
+        modes:
+          target.magic_resistance || target.rules.includes("spell_resistance")
+            ? [modeReason("advantage", message("reason.magic_resistance", { name: c.name }))]
+            : [],
         why: way.spell.name,
       });
       spendLegendaryResistance(c, save);
@@ -1437,6 +1522,16 @@ function run(
       if (c.monster !== null) c.concentration = null;
       else play(c, { type: "set_concentration", spell: null });
     }
+  };
+  /**
+   * Concentrating on a spell that `c` concentrates on already: what the first casting keeps up
+   * ends now. Afterwards the two couldn't be told apart, because both have the same label.
+   */
+  const startAnew = (c: EncounterCombatant, spell: SpellDef): void => {
+    if (concentrationOf(c) !== spell.name) return;
+    if (c.monster !== null) c.concentration = null;
+    else play(c, { type: "set_concentration", spell: null });
+    sweep();
   };
   /**
    * Redirect Attack: `t` may swap places with an ally next to it, who becomes the target of `c`'s
@@ -1611,10 +1706,52 @@ function run(
   };
   const concentrationOf = (c: EncounterCombatant): string | null =>
     c.monster !== null ? c.concentration : characterRef(ctx, c).state.concentration;
+  /** Damage with what a potion or an item does about it (our addition). */
+  const withDefenses = (
+    c: EncounterCombatant,
+    a: Extract<PlayAction, { type: "damage" }>,
+  ): Extract<PlayAction, { type: "damage" }> => {
+    const { defenses, rules } = encounterCombatant(e, c.id, ctx);
+    let instances = a.instances;
+    if (rules.includes("warmth") && instances?.some((d) => d.type === "cold" && d.amount > 0)) {
+      // Ring of Warmth: "the ring reduces the damage you take by 2d8".
+      const off = roll("2d8", rng);
+      rng.note?.({
+        kind: "item",
+        by: c.id,
+        dice: off.rolls,
+        total: off.total,
+        why: "Ring of Warmth",
+      });
+      instances = instances.map((d) =>
+        d.type === "cold" ? { ...d, amount: Math.max(0, d.amount - off.total) } : d,
+      );
+    }
+    return {
+      ...a,
+      ...(instances ? { instances } : {}),
+      resistances: [...(a.resistances ?? []), ...(defenses.resistances ?? [])],
+      immunities: [...(a.immunities ?? []), ...(defenses.immunities ?? [])],
+    };
+  };
+  /** Whether an item or a potion keeps a condition off it (Periapt of Proof against Poison). */
+  const keptOff = (c: EncounterCombatant, id: string): boolean => {
+    const lent = modifiersOn(e, c.id).some(({ modifier: m }) =>
+      m.condition_immunities?.includes(id),
+    );
+    const worn = grantsOf(c, ctx.catalog).some(({ grants }) =>
+      grants.condition_immunities.some((x) => x.condition === id),
+    );
+    if (!lent && !worn) return false;
+    const condition = lookup(ctx.catalog.conditions, id)?.name ?? id;
+    notes.push(message("monster.immune", { name: c.name, condition }));
+    return true;
+  };
   /** Apply play actions to a combatant; a concentrating one saves against damage. */
   const applyTo = (c: EncounterCombatant, actions: readonly PlayAction[]): void => {
     for (const given of actions) {
-      const a = given.type === "damage" ? softened(c, given) : given;
+      const a = given.type === "damage" ? withDefenses(c, softened(c, given)) : given;
+      if (a.type === "add_condition" && keptOff(c, a.condition)) continue;
       // Heroism, Aura of Courage: "immune to the Frightened condition".
       if (a.type === "add_condition" && shrugsOff(e, c.id, a.condition)) {
         const condition = lookup(ctx.catalog.conditions, a.condition)?.name ?? a.condition;
@@ -1643,9 +1780,13 @@ function run(
             shadowy = shadowyForm(ctx, c, before.rules);
           shadowy = [...shadowy, ...(c.braced ?? []), ...shelteredBy(ctx, e, c)];
         }
-        const defenses = shadowy.length
-          ? { ...t.defenses, resistances: [...(t.defenses.resistances ?? []), ...shadowy] }
-          : t.defenses;
+        const resistances = [
+          ...(t.defenses.resistances ?? []),
+          ...(a.resistances ?? []),
+          ...shadowy,
+        ];
+        const immunities = [...(t.defenses.immunities ?? []), ...(a.immunities ?? [])];
+        const defenses = { ...t.defenses, resistances, immunities };
         const taken = takeDamage(vitals, instances, defenses, { critical: a.critical });
         dc = taken.concentration_dc;
         dealt = taken.dealt;
@@ -1663,7 +1804,12 @@ function run(
       } else {
         const relentless = warded ? 1 : a.type === "damage" ? relentlessRage(c, a) : null;
         if (relentless === null)
-          play(c, a.type === "damage" && shadowy.length ? { ...a, resistances: shadowy } : a);
+          play(
+            c,
+            a.type === "damage" && shadowy.length
+              ? { ...a, resistances: [...(a.resistances ?? []), ...shadowy] }
+              : a,
+          );
         else {
           // "your Hit Points instead change to a number equal to twice your Barbarian level":
           // the damage takes its Temporary Hit Points, then its Hit Points become that number.
@@ -1687,7 +1833,11 @@ function run(
           if (t?.rounds) c.toggle_rounds[a.key] = t.rounds;
         }
       }
-      if (a.type === "damage") noteTaken(c, before, a);
+      if (a.type === "damage")
+        noteTaken(c, before, { ...a, resistances: [...(a.resistances ?? []), ...shadowy] });
+      // Cloak of Displacement: "If you take damage, the property ceases to function until the start
+      // of your next turn."
+      if (dealt > 0 && before.rules.includes("displaced")) c.seen_through = true;
       if (warded) {
         notes.push(message("death_ward.saves", { name: c.name, label: warded.label }));
         warded.end();
@@ -1894,6 +2044,13 @@ function run(
     const after = encounterCombatant(e, c.id, ctx);
     const instances = a.instances ?? [{ amount: a.amount ?? 0, type: a.damage_type ?? null }];
     const absorbs = c.monster !== null && monsterDef(ctx, c).traits.find((t) => t.absorbs)?.absorbs;
+    // With what only counted for this damage (Shield of Missile Attraction; our addition).
+    const { resistances = [], immunities = [] } = a;
+    const defenses = {
+      ...before.defenses,
+      resistances: [...(before.defenses.resistances ?? []), ...resistances],
+      immunities: [...(before.defenses.immunities ?? []), ...immunities],
+    };
     const takenOf = ({ amount, applied }: ReturnType<typeof adjustDamage>) => ({
       taken: amount,
       defenses: applied,
@@ -1903,7 +2060,7 @@ function run(
       amount: d.amount,
       ...(absorbs && d.type === absorbs
         ? { taken: 0, defenses: [] }
-        : takenOf(adjustDamage(d, before.defenses))),
+        : takenOf(adjustDamage(d, defenses))),
     }));
     rng.note({
       kind: "taken",
@@ -2121,6 +2278,9 @@ function run(
   /** `t`'s view for something `c` does to it: conditions its protection keeps `c` from giving. */
   const guarded = (c: EncounterCombatant, t: EncounterCombatant, view: Combatant): Combatant => {
     const prevented = guardsAgainst(t, c).flatMap((g) => g.prevents);
+    // Ring of Free Action (our addition): magic can't "cause you to have the Paralyzed or
+    // Restrained condition".
+    if (view.rules.includes("free_action")) prevented.push("paralyzed", "restrained");
     const plain = prevented.length
       ? { ...view, condition_immunities: [...view.condition_immunities, ...prevented] }
       : view;
@@ -2153,6 +2313,12 @@ function run(
         ? [modeReason(g.mode, message("reason.protected", { label: g.label, target: t.name }))]
         : [],
     ),
+    // Cloak of Displacement (our addition): "suppressed while your Speed is 0".
+    ...(!t.seen_through &&
+    encounterCombatant(e, t.id, ctx).rules.includes("displaced") &&
+    speedOf(ctx, t, e) > 0
+      ? [modeReason("disadvantage", message("reason.displaced", { name: t.name }))]
+      : []),
     // Blur: "An attacker is immune to this effect if it perceives you with Blindsight or Truesight."
     ...modifiersOn(e, t.id).flatMap(({ label, modifier: m }) =>
       m.mode && m.against && m.unless_senses && !perceives(c, t, m.unless_senses)
@@ -2160,6 +2326,322 @@ function run(
         : [],
     ),
   ];
+  /** Toggles of a stat block's items that end, or count down, as its turn starts (our addition). */
+  const itemToggles = (c: EncounterCombatant): void => {
+    if (!c.items || !c.active?.length) return;
+    for (const { item, power, toggle } of powersOf(c)) {
+      if (!toggle || !c.active.includes(toggle)) continue;
+      const def = item.magic?.grants.toggles.find((x) => x.id === power.toggles);
+      const left = c.toggle_rounds[toggle];
+      if (!def?.ends_at_turn_start && left === undefined) continue;
+      if (left !== undefined && left > 1) c.toggle_rounds[toggle] = left - 1;
+      else switchToggle(c, toggle, false);
+    }
+  };
+  /** The powers of everything it carries (our addition). */
+  const powersOf = (c: EncounterCombatant): CarriedPower[] =>
+    carriedPowers(carrierOf(ctx, c), ctx.catalog);
+  /** Switches an item's toggle: a character's in its state, a stat block's in the encounter. */
+  const switchToggle = (c: EncounterCombatant, key: string, on: boolean): void => {
+    if (c.character !== null) {
+      applyTo(c, [{ type: on ? "activate" : "deactivate", key }]);
+      return;
+    }
+    c.active = (c.active ?? []).filter((x) => x !== key);
+    if (!on) {
+      delete c.toggle_rounds[key];
+      return;
+    }
+    c.active.push(key);
+    const [, id, toggle] = key.split(":");
+    const item = c.items?.find((x) => x.id === id)?.item;
+    const def = lookup(ctx.catalog.magic_items, item)?.grants.toggles.find((x) => x.id === toggle);
+    if (def?.rounds) c.toggle_rounds[key] = def.rounds;
+  };
+  /** What using a power takes on its turn (our addition). */
+  const payEconomy = (c: EncounterCombatant, power: ItemPower, name: string): void => {
+    if (power.economy === "free") {
+      onTurn(c, "act");
+      canAct(c);
+    } else if (power.economy === "bonus_action") takeAction(c, name, true);
+    else {
+      // SRD p. 205: activating a magic item takes the Magic action, unless it says Utilize.
+      const magic = power.economy === "action";
+      if (magic && c.surged) fail(message("refusal.action_surge_additional_action"));
+      takeAction(c, magic ? "Magic" : "Utilize");
+    }
+  };
+  /** The power that is filed among the spells under this id (`feather-token--whip`). */
+  const powerOfSpell = (id: string): ItemPower => {
+    const [item, power] = id.split("--");
+    return lookup(ctx.catalog.magic_items, item)?.powers?.find((x) => x.id === power) as ItemPower;
+  };
+  /**
+   * The save DC and attack bonus of an item's power: its own, or else its holder's. SRD p. 205: "If
+   * you don't have a spellcasting ability, your spellcasting ability modifier is +0 for the item,
+   * and your Proficiency Bonus applies" (our addition).
+   */
+  const itemNumbers = (c: EncounterCombatant, power: ItemPower, spell: boolean) => {
+    const view = encounterCombatant(e, c.id, ctx);
+    const own = [...view.spellcasting].sort((a, b) => b.save_dc - a.save_dc)[0];
+    return {
+      dc: power.dc ?? own?.save_dc ?? 8 + view.proficiency_bonus,
+      attack_bonus:
+        power.attack_bonus ??
+        (power.attack_ability
+          ? view.modifiers[power.attack_ability] + view.proficiency_bonus
+          : (own?.attack_bonus ?? view.proficiency_bonus)),
+      modifier: own?.modifier ?? 0,
+      spell,
+    };
+  };
+  /** Pays for a power of an item it carries. */
+  const payPower = (
+    c: EncounterCombatant,
+    item: string,
+    power: string | undefined,
+    charges: number,
+  ) => {
+    if (c.character !== null) {
+      play(c, { type: "spend_power", id: item, ...(power ? { power } : {}), charges });
+      return;
+    }
+    const carried = c.items?.find((x) => x.id === item);
+    const magic = lookup(ctx.catalog.magic_items, carried?.item);
+    if (!c.items || !carried || !magic) return;
+    const bag = { inventory: c.items };
+    spendPower(bag, carried, magic, power, charges, fail);
+    c.items = bag.inventory;
+  };
+  /** One less of something it carries: magic ammunition, a weapon that was thrown. */
+  const useUp = (c: EncounterCombatant, id: string): void => {
+    if (c.character !== null) {
+      play(c, { type: "remove_item", id, qty: 1 });
+      return;
+    }
+    const item = c.items?.find((x) => x.id === id);
+    if (item && item.qty > 1) item.qty -= 1;
+    else c.items = c.items?.filter((x) => x.id !== id);
+  };
+  /** The power an action names, or why it can't be used (our addition). */
+  const powerFor = (
+    c: EncounterCombatant,
+    item: string,
+    power: string | undefined,
+  ): CarriedPower => {
+    const all = powersOf(c).filter((x) => x.instance.id === item || x.instance.item === item);
+    const found =
+      all.find((x) => x.power.id === power) ??
+      fail(message("refusal.no_power", { item, power: power ?? "" }));
+    if (found.blocked === "charges") {
+      fail(message("refusal.no_charges_left", { item: found.item.name }));
+    }
+    if (found.blocked === "uses") {
+      fail(message("refusal.no_uses_left", { toggle: found.power.name }));
+    }
+    if (found.blocked) {
+      fail(message("refusal.power_blocked", { name: c.name, power: found.power.name }));
+    }
+    return found;
+  };
+  /**
+   * What a hit with a magic weapon does besides its damage (our addition): saves, and what comes
+   * with a 20 on the d20.
+   */
+  const itemHits = (
+    c: EncounterCombatant,
+    t: EncounterCombatant,
+    line: AttackLine,
+    hit: AttackResult,
+    hpBefore: number,
+    thrown: boolean,
+  ): void => {
+    for (const h of line.on_hit ?? []) {
+      const type = creatureTypeOf(ctx, t).toLowerCase();
+      const counts =
+        (!h.versus.length || h.versus.includes(type)) &&
+        !h.not_versus.includes(type) &&
+        (!h.thrown || thrown) &&
+        (!h.on_20 || hit.roll.d20 === 20) &&
+        (h.hp_before === undefined || hpBefore <= h.hp_before);
+      const [owner] = [line.ammunition, line.item].filter((x) => x !== undefined);
+      const left = powerCharges(c, line.item);
+      if (!counts || (h.charge && !left)) continue;
+      if (h.ends_toggle && h.while_active && owner) {
+        switchToggle(c, `item:${owner}:${h.while_active}`, false);
+      }
+      if (h.drains && !outOfFight(ctx, c)) {
+        const rolled = hit.damage?.parts.find((p) => p.extra && p.type === h.type)?.total ?? 0;
+        const { defenses } = encounterCombatant(e, t.id, ctx);
+        const amount = Math.min(
+          hpBefore,
+          adjustDamage({ amount: rolled, type: h.type }, defenses).amount,
+        );
+        applyTo(c, [{ type: "set_temp_hp", amount, replace: false }]);
+        notes.push(message("item.drains", { name: c.name, item: h.name, amount }));
+      }
+      const save = h.save;
+      if (save) {
+        const near = save.radius
+          ? e.combatants.filter(
+              (x) =>
+                x !== t &&
+                x !== c &&
+                !outOfFight(ctx, x) &&
+                (feetApart(ctx, x, t) ?? 999) <= (save.radius ?? 0),
+            )
+          : [];
+        for (const x of [t, ...near]) itemSave(c, x, h);
+        continue;
+      }
+      if (outOfFight(ctx, t)) continue;
+      const view = encounterCombatant(e, t.id, ctx);
+      if (h.hp_at_most !== undefined && view.hp > h.hp_at_most) continue;
+      if (h.exhaustion) tire(t, h.exhaustion);
+      if (h.kills) slay(t, h.name);
+      if (h.beheads) behead(t, h.name, h.beheads, line);
+    }
+  };
+  /** Charges left in something it carries. */
+  const powerCharges = (c: EncounterCombatant, id: string | undefined): number => {
+    const item = carrierOf(ctx, c).inventory.find((x) => x.id === id);
+    const magic = lookup(ctx.catalog.magic_items, item?.item);
+    return item && magic?.charges != null ? magic.charges - item.charges_spent : 0;
+  };
+  const tire = (t: EncounterCombatant, levels: number): void => {
+    if (t.character === null) {
+      // "the roll is reduced by 2 times your Exhaustion level", and its Speed by 5 feet for each.
+      const had = e.marks.find((m) => m.on === t.id && m.label === "Exhaustion")?.modifier;
+      const level = (had?.bonus ?? 0) / 2 + levels;
+      const rolls = ["attack", "save", "check"];
+      const change = { rolls, bonus: 2 * level, sign: "subtract", speed: -5 * level };
+      const modifier = ModifierSchema.parse(change);
+      notes.push(message("item.tires", { name: t.name, count: levels }));
+      if (level >= 6) slay(t, "Exhaustion");
+      else addModifiers(t, t.id, "Exhaustion", [{ modifier, ends: null }], false);
+      return;
+    }
+    const level = Math.min(6, characterRef(ctx, t).state.exhaustion + levels);
+    applyTo(t, [{ type: "set_exhaustion", level }]);
+    notes.push(message("item.tires", { name: t.name, count: levels }));
+  };
+  /** It dies, whatever its Hit Points. */
+  const slay = (t: EncounterCombatant, label: string): void => {
+    notes.push(message("item.slays", { name: t.name, item: label }));
+    rng.note?.({ kind: "because", by: t.id, dice: [], why: label });
+    const { hp, temp_hp, max_hp } = encounterCombatant(e, t.id, ctx);
+    // Twice as much, for a creature with Resistance to everything.
+    const amount = 2 * (hp + temp_hp + (t.monster === null ? max_hp : 0));
+    applyTo(t, [{ type: "damage", instances: [{ amount, type: null }] }]);
+    if (t.monster !== null) t.defeated = true;
+  };
+  /**
+   * Vorpal Sword: "The creature dies if it can't survive without the lost head." What has no head,
+   * needs none, has several or is too big takes more damage instead (the GM's to say).
+   */
+  const behead = (t: EncounterCombatant, label: string, amount: number, line: AttackLine): void => {
+    const view = encounterCombatant(e, t.id, ctx);
+    const type = creatureTypeOf(ctx, t).toLowerCase();
+    const def = t.monster !== null ? monsterDef(ctx, t) : null;
+    const spared =
+      view.defenses.immunities?.includes("slashing") ||
+      ["construct", "elemental", "ooze", "plant", "undead"].includes(type) ||
+      sizeOf(ctx, t) === "gargantuan" ||
+      /\b(heads|headed|swarm|ettin|chimera|hydra)\b/i.test(
+        def ? `${def.name} ${def.creature_type} ${def.traits.map((x) => x.text).join(" ")}` : "",
+      );
+    const resists = !spared && view.legendary_resistance > 0;
+    if (resists) t.legendary_resistance_used += 1;
+    if (!spared && !resists) {
+      slay(t, label);
+      return;
+    }
+    const instances = [
+      {
+        amount,
+        type: line.damage_type,
+        ...(line.ignores_resistance ? { ignores_resistance: true } : {}),
+      },
+    ];
+    applyTo(t, [{ type: "damage", instances }]);
+  };
+  /** One creature's saving throw against what a magic weapon's hit does. */
+  const itemSave = (c: EncounterCombatant, t: EncounterCombatant, h: ItemHit): void => {
+    const save = h.save;
+    if (!save || outOfFight(ctx, t)) return;
+    const before = encounterCombatant(e, t.id, ctx);
+    if (h.hp_at_most !== undefined && before.hp > h.hp_at_most) return;
+    const { ability, dc } = save;
+    const modes =
+      before.rules.includes("spell_resistance") || before.magic_resistance
+        ? [modeReason("advantage", message("reason.magic_resistance", { name: t.name }))]
+        : [];
+    const rolled = rollSavingThrow(before, ability, dc, {
+      rng,
+      decide,
+      modes,
+      against: save.conditions,
+      why: h.name,
+    });
+    spendLegendaryResistance(t, rolled);
+    notes.push(message("item.save", { name: t.name, item: h.name, save: saveText(rolled) }));
+    const mine = { at: "end" as const, of: c.id, count: 1, skip_current: current()?.id === c.id };
+    const ends = save.rounds
+      ? { at: "start" as const, of: c.id, count: save.rounds, skip_current: false }
+      : mine;
+    if (save.damage && (!rolled.success || save.damage.half)) {
+      const { dice, type } = save.damage;
+      const total = rollDamage([{ dice, bonus: 0, type }], { rng }).total;
+      const amount = rolled.success ? Math.floor(total / 2) : total;
+      applyTo(t, [{ type: "damage", instances: [{ amount, type }] }]);
+    }
+    if (outOfFight(ctx, t)) return;
+    if (rolled.success) {
+      for (const condition of save.on_success) {
+        applyTo(t, [{ type: "add_condition", condition }]);
+        addEffects(t, [condition], {
+          source: c.id,
+          label: h.name,
+          concentration: false,
+          ends: mine,
+        });
+      }
+      return;
+    }
+    if (save.kills) {
+      if (h.charge) payPower(c, chargedItem(c, h.name) ?? "", undefined, 1);
+      slay(t, h.name);
+      return;
+    }
+    const again = save.repeats ? { ability, dc } : null;
+    for (const condition of save.conditions) {
+      applyTo(t, [{ type: "add_condition", condition }]);
+      // Prone lasts until it stands up.
+      if (condition === "prone") continue;
+      addEffects(t, [condition], {
+        source: c.id,
+        label: h.name,
+        concentration: false,
+        ends,
+        repeat_save: again,
+        ends_on: save.ends_on_damage ? ["damage"] : [],
+      });
+    }
+    if (save.no_healing) {
+      e.marks = e.marks.filter((m) => !(m.on === t.id && m.label === h.name));
+      const mark = { kind: "no_healing" as const, label: h.name, by: c.id, on: t.id, damage: null };
+      e.marks.push({ ...mark, ends, ...(again ? { repeat_save: again } : {}) });
+      notes.push(message("mark.no_healing", { label: h.name, target: t.name }));
+    }
+    if (save.pushes) displace(t, c, save.pushes);
+  };
+  /** The item with this effect on a hit that still has a charge. */
+  const chargedItem = (c: EncounterCombatant, effect: string): string | undefined =>
+    carrierOf(ctx, c).inventory.find(
+      (x) =>
+        powerCharges(c, x.id) > 0 &&
+        lookup(ctx.catalog.magic_items, x.item)?.on_hit?.some((h) => h.name === effect),
+    )?.id;
   /** Whether `c` has one of these senses, and `t` is within its range. */
   const perceives = (
     c: EncounterCombatant,
@@ -2490,7 +2972,7 @@ function run(
         ...what,
         ends,
         modifier,
-        ...(concentration ? { concentration } : {}),
+        ...(concentration || ends === null ? { concentration } : {}),
         ...(repeat_save ? { repeat_save } : {}),
         ...(tied ? { tied } : {}),
       });
@@ -2998,6 +3480,8 @@ function run(
   /** The start of `c`'s turn: effects, recharges; once-per-turn riders reset for everyone. */
   const startTurn = (c: EncounterCombatant): void => {
     starting = c.id;
+    delete c.seen_through;
+    itemToggles(c);
     regenerate(c);
     delete c.aimed;
     for (const m of e.marks) delete m.spent;
@@ -3147,6 +3631,16 @@ function run(
       if (use) play(c, { type: "use", key: use.key });
       notes.push(message("indomitable.used", { name: c.name }));
     }
+    if (save?.evaded) {
+      const ring = carrierOf(ctx, c).inventory.find(
+        (x) =>
+          powerCharges(c, x.id) > 0 &&
+          lookup(ctx.catalog.magic_items, x.item)?.grants.rules.includes("evasion_charges"),
+      );
+      if (ring) payPower(c, ring.id, undefined, 1);
+      c.used.reaction = true;
+      notes.push(message("item.power", { name: c.name, power: "Ring of Evasion" }));
+    }
     useInspiration(c, save?.inspiration);
     if (!save?.legendary_resistance || c.monster === null) return;
     c.legendary_resistance_used += 1;
@@ -3254,7 +3748,8 @@ function run(
   const fall = (c: EncounterCombatant, feet: number): void => {
     const dice = Math.min(20, Math.floor(feet / 10));
     if (!dice) return;
-    if (featherFall(c, feet)) return;
+    // Ring of Feather Falling (our addition).
+    if (rulesOf(ctx, c).includes("feather_fall") || featherFall(c, feet)) return;
     notes.push(message("move.falls", { name: c.name, feet }));
     rng.note?.({ kind: "because", by: c.id, dice: [], why: "Falling" });
     // Nobody's damage roll, even when someone's push made it fall.
@@ -3547,6 +4042,7 @@ function run(
       within_5ft?: boolean;
       ally_adjacent?: boolean;
       opportunity?: boolean;
+      bonus?: boolean;
     },
   ) => {
     const modes: ModeReason[] = [];
@@ -3567,7 +4063,9 @@ function run(
     within_5ft ??= distance <= 5;
     if (!ranged) {
       // An Opportunity Attack happens just before the target leaves the reach.
-      const reach = line.reach ?? 5;
+      // Dancing Sword: it flies to its target (our addition).
+      const flies = (options.bonus && line.bonus_attack) || 0;
+      const reach = Math.max(line.reach ?? 5, flies);
       if (!options.opportunity && distance > reach) {
         refuse(
           message("refusal.feet_away_out_reach", {
@@ -3736,6 +4234,7 @@ function run(
     const picks = spell.mechanics?.picks === true;
     // "Each Humanoid in a 20-foot-radius Sphere" (Calm Emotions).
     const kinds = spell.mechanics?.only_types?.map((x) => x.toLowerCase());
+    if (spell.mechanics?.includes_self && !ids.includes(c.id)) ids.push(c.id);
     const reached = ids.filter(
       (id) =>
         (!kinds || kinds.includes(creatureTypeOf(ctx, find(id)).toLowerCase())) &&
@@ -3816,11 +4315,18 @@ function run(
     return sheet.actions.find((a) => a.halves_attack_damage)?.name ?? null;
   };
   /** `t`'s feature that reduces an attack's damage as its reaction (Deflect Attacks), if usable. */
-  const reactionThatReduces = (t: EncounterCombatant) => {
+  /**
+   * Whether an attack is made with a weapon. A stat block's attack only has the weapon's name, such
+   * as "Light Crossbow" (our addition).
+   */
+  const withWeapon = (line: AttackLine): boolean =>
+    line.weapon || Object.values(ctx.catalog.weapons).some((w) => w.name === line.name);
+  const reactionThatReduces = (t: EncounterCombatant, weapon: boolean, melee: boolean) => {
     if (t.character === null || !hasReaction(t)) return null;
     const ref = characterRef(ctx, t);
+    // Gloves of Missile Snaring only catch what is shot or thrown (our addition).
     const f = computePlaySheet(ref.build, ref.state, ctx.catalog).actions.find(
-      (a) => a.reduces_attack_damage,
+      (a) => a.reduces_attack_damage && (!a.key.startsWith("item:") || (weapon && !melee)),
     );
     return f?.reduces_attack_damage ? { name: f.name, ...f.reduces_attack_damage } : null;
   };
@@ -4005,8 +4511,13 @@ function run(
         fail(message("refusal.used_own_turns", { rider: rider.name, name: c.name }));
       }
     }
-    const targetView = () =>
-      withCover(encounterCombatant(e, t.id, ctx), coverFor(c, t, options.cover));
+    const targetView = () => {
+      const view = withCover(encounterCombatant(e, t.id, ctx), coverFor(c, t, options.cover));
+      // Arrow-Catching Shield: "+2 bonus to Armor Class against ranged attack rolls" (our addition).
+      return !melee && view.ranged_ac
+        ? { ...view, armor_class: view.armor_class + view.ranged_ac }
+        : view;
+    };
     if (line && !alliesOf(e, t.id, c) && indifferent(c)) {
       fail(message("refusal.indifferent", { name: c.name, target: t.name }));
     }
@@ -4110,6 +4621,10 @@ function run(
       modes.push(modeReason("advantage", outlinedReason(m)));
     }
     modes.push(...guardModes(c, t));
+    // Boots of Speed (our addition).
+    if (options.opportunity && target.rules.includes("quick_heels")) {
+      modes.push(modeReason("disadvantage", message("reason.quick_heels", { name: t.name })));
+    }
     // Our additions, for the Ranger (SRD pp. 59 and 61).
     if (
       attacker.rules.includes("precise_hunter") &&
@@ -4151,11 +4666,35 @@ function run(
     }
     // Hunter's Mark, Hex: extra damage when its caster hits the marked creature.
     const quarry = e.marks.filter(
-      (m) => m.kind === "quarry" && m.by === c.id && m.on === t.id && m.damage,
+      (m) =>
+        m.kind === "quarry" &&
+        m.by === c.id &&
+        m.on === t.id &&
+        m.damage &&
+        (!m.item || m.item === line?.item),
     );
+    // Oathbow (our addition): Advantage against its sworn enemy, and "While your sworn enemy lives,
+    // you have Disadvantage on attack rolls with all other weapons."
+    for (const m of e.marks) {
+      if (m.kind !== "quarry" || m.by !== c.id || !m.item || outOfFight(ctx, find(m.on))) continue;
+      if (m.item !== line?.item) {
+        const why = message("reason.other_enemy", { name: c.name, item: m.label });
+        if (line && withWeapon(line)) modes.push(modeReason("disadvantage", why));
+      } else if (m.on === t.id) {
+        modes.push(modeReason("advantage", message("reason.sworn_enemy", { name: c.name })));
+      }
+    }
     // Sundering Blow: +5 to the next attack roll against it by another creature.
     const sundered = e.marks.find((m) => m.on === t.id && m.kind === "sundered" && m.by !== c.id);
     if (sundered) notes.push(message("brutal.sundered_bonus", { name: c.name, target: t.name }));
+    // What a magic weapon does only to some creatures (Dragon Slayer; our addition).
+    const foe = creatureTypeOf(ctx, t).toLowerCase();
+    const thrown = line?.kind === "melee" && (options.thrown ?? false);
+    const versus = (line?.on_hit ?? [])
+      .filter((h) => (!h.versus.length || h.versus.includes(foe)) && !h.not_versus.includes(foe))
+      .filter((h) => (h.versus.length || h.not_versus.length || h.thrown) && (!h.thrown || thrown))
+      .reduce((sum, h) => sum + h.attack, 0);
+    if (thrown && line?.throw_charge && line.item) payPower(c, line.item, undefined, 1);
     // Enlarge: "The target's attacks with its enlarged weapons or Unarmed Strikes deal an extra 1d4".
     const larger = modifiersOn(e, c.id).flatMap(({ modifier: m }) =>
       m.weapon_dice?.sign === "add" ? [{ dice: m.weapon_dice.dice, type: "weapon" }] : [],
@@ -4189,7 +4728,8 @@ function run(
         ],
         decoy: () => duplicateHit(c, t),
         forgo_advantage: strikes.forgo_advantage,
-        bonus: sundered ? 5 : 0,
+        bonus: (sundered ? 5 : 0) + versus,
+        foe,
         parry: (melee ? parryOf(t) : null) ?? shieldOf(t),
         savage,
         cursed,
@@ -4287,7 +4827,7 @@ function run(
         notes.push(message("reaction.halves", { name: t.name, reaction: dodge }));
       }
       // Deflect Attacks: the target's reaction takes 1d10 + modifiers off the attack's damage.
-      const deflect = reactionThatReduces(t);
+      const deflect = reactionThatReduces(t, !!line && withWeapon(line), melee);
       if (
         deflect &&
         (!deflect.types.length || instances.some((d) => deflect.types.includes(d.type ?? "")))
@@ -4322,10 +4862,18 @@ function run(
           }
         }
       }
-      applyTo(t, [{ type: "damage", instances, critical: hit.critical_hit }]);
+      // Shield of Missile Attraction (our addition).
+      const shot = line?.kind === "ranged" && withWeapon(line);
+      const halved = shot && target.rules.includes("missile_resistance");
+      const resistances = halved ? { resistances: ["all"] } : {};
+      applyTo(t, [{ type: "damage", instances, critical: hit.critical_hit, ...resistances }]);
+      if (line?.on_hit) itemHits(c, t, line, hit, target.hp, thrown);
       // Superior Hunter's Prey: "when you deal damage to a creature marked by your Hunter's Mark".
       if (quarry.some((m) => m.label === "Hunter's Mark")) c.prey = t.id;
     }
+    // "Once it hits a target, the ammunition is no longer magical", and half of what misses is
+    // lost: each shot takes one (our addition).
+    if (line?.ammunition) useUp(c, line.ammunition);
     if (line?.mastery && options.mastery !== false && !hit.decoy) {
       applyMastery(c, t, attacker, line, hit, options.cleave ?? false);
     }
@@ -5258,8 +5806,13 @@ function run(
       form?: string;
       /** Spiritual Weapon: where its force attacks from, and the zone on its later attacks. */
       force?: { at: GridPoint; zone: Zone | null };
-      /** The save DC of a thrown brew that does what this spell does. */
-      brew?: number;
+      /**
+       * A magic item's own numbers: a thrown brew, or an item's power (our addition). `spell`: it is
+       * a spell, cast with the item.
+       */
+      brew?: { dc: number; attack_bonus?: number; modifier?: number; spell?: boolean };
+      /** The item in its inventory that casts it. */
+      item?: string;
       /** Where the caster or the target goes (Misty Step, Telekinesis, Levitate). */
       to?: AirPoint;
       /** What Dispel Magic ends, when it isn't on a creature. */
@@ -5361,6 +5914,10 @@ function run(
         }
       }
     }
+    for (const [i, t] of targets.entries()) {
+      const type = creatureTypeOf(ctx, t);
+      if (casting?.succeed_types?.includes(type.toLowerCase())) succeed.set(i, type);
+    }
     const saveModesFor = (index: number): ModeReason[] => {
       const t = targets[index] as EncounterCombatant;
       const type = creatureTypeOf(ctx, t);
@@ -5438,6 +5995,10 @@ function run(
       }
       const fresh = (m: MasteryMark) => !used.masteries.includes(m);
       out.push(...guardModes(c, t), ...curseModes(c, t));
+      // Spellguard Shield (our addition): "spell attack rolls have Disadvantage against you".
+      if (encounterCombatant(e, t.id, ctx).rules.includes("spell_guard")) {
+        out.push(modeReason("disadvantage", message("reason.spell_guard", { name: t.name })));
+      }
       for (const m of onceMarks(c).filter((x) => !used.marks.includes(x))) {
         used.marks.push(m);
         out.push(onceReason(c, m));
@@ -5530,16 +6091,17 @@ function run(
         ...(brew === undefined
           ? {}
           : {
-              no_spells: false,
+              // "You can't cast spells" (Rage) says nothing about an item that isn't casting one.
+              ...(brew.spell ? {} : { no_spells: false }),
               spell_damage: [],
               spellcasting: [
                 {
                   source: spell.name,
                   list: null,
                   ability: "wis" as const,
-                  save_dc: brew,
-                  attack_bonus: 0,
-                  modifier: 0,
+                  save_dc: brew.dc,
+                  attack_bonus: brew.attack_bonus ?? 0,
+                  modifier: brew.modifier ?? 0,
                 },
               ],
             }),
@@ -5599,7 +6161,7 @@ function run(
     e.masteries = e.masteries.filter((x) => !used.masteries.includes(x));
     e.marks = e.marks.filter((x) => !used.marks.includes(x));
     c.extended = true;
-    if (brew === undefined) acted.add(c.id);
+    if (brew === undefined || brew.spell) acted.add(c.id);
     if (spell.mechanics?.attack && current()?.id === c.id) c.attacked = true;
     const upcast = r.slot_level !== null && r.slot_level > spell.level ? r.slot_level : 0;
     notes.push(
@@ -5609,9 +6171,14 @@ function run(
             spell: spell.name,
             target: targets[0]?.name ?? "",
           })
-        : message("spell.cast", { name: c.name, spell: spell.name, level: upcast }),
+        : spell.item_power
+          ? message("item.power", { name: c.name, power: spell.name })
+          : message("spell.cast", { name: c.name, spell: spell.name, level: upcast }),
       ...r.messages,
     );
+    // "You lose Concentration on an effect the moment you start casting a spell that requires
+    // Concentration" (p. 179), also when it is the same spell again.
+    if (r.caster_actions.some((a) => a.type === "set_concentration") && !held) startAnew(c, spell);
     // A held spell's slot was spent when it was readied.
     applyTo(
       c,
@@ -5633,9 +6200,26 @@ function run(
       // Darts and rays after the one that defeated it (Magic Missile, Scorching Ray) are lost.
       if (struck.has(t.id) && t.monster !== null && t.defeated) continue;
       struck.add(t.id);
-      applyTo(t, hit.actions);
-      hexed(c, t, hit.actions);
-      if (t.rides && spell.level >= 1) lifeBond(t, hit.actions);
+      const { rules } = encounterCombatant(e, t.id, ctx);
+      // Ring of Spell Turning (our addition): "If you succeed on the save for a spell of level 7 or
+      // lower, the spell has no effect on you."
+      const turned =
+        rules.includes("spell_turning") &&
+        !spell.item_power &&
+        hit.save?.success &&
+        (r.slot_level ?? 0) <= 7;
+      // Brooch of Shielding: "Immunity to damage from the Magic Missile spell".
+      const proof = spell.id === "magic-missile" && rules.includes("missile_proof");
+      if (!turned) {
+        const actions = hit.actions.map((a) =>
+          a.type === "damage" && proof
+            ? { ...a, immunities: [...(a.immunities ?? []), "force"] }
+            : a,
+        );
+        applyTo(t, actions);
+        hexed(c, t, actions);
+        if (t.rides && spell.level >= 1) lifeBond(t, actions);
+      }
       if (hit.on_hit.length && !outOfFight(ctx, t)) {
         e.marks = e.marks.filter((m) => !(m.on === t.id && m.label === spell.name));
         for (const kind of hit.on_hit) {
@@ -5743,6 +6327,8 @@ function run(
           by: c.id,
           on: t.id,
           ends: null,
+          ...(spell.concentration ? {} : { concentration: false }),
+          ...(options.item ? { item: options.item } : {}),
           // Foe Slayer (Ranger, SRD p. 59; our addition): "a d10 rather than a d6".
           damage:
             spell.id === "hunters-mark" &&
@@ -5973,10 +6559,10 @@ function run(
         if ([...(zoneSquares(z) ?? [])].some((x) => bright.has(x))) endSpell(z.by, z.label);
       }
     }
-    if (placedWall) wallRises(c, spell, placedWall, r.save_dc ?? spellDc(c, spell));
+    if (placedWall) wallRises(c, spell, placedWall, r.save_dc ?? brew?.dc ?? spellDc(c, spell));
     // What Dispel Magic can end later: "Any ongoing spell".
     if (
-      brew === undefined &&
+      (brew === undefined || brew.spell) &&
       !spell.mechanics?.undispellable &&
       spell.duration !== "Instantaneous"
     ) {
@@ -6144,7 +6730,7 @@ function run(
     if (m.modifiers?.some((x) => x.shares_damage) && targets.includes(c)) {
       fail(message("refusal.used_another_creature", { feature: spell.name }));
     }
-    for (const t of m.rests ? targets : []) {
+    for (const t of m.short_rest ? targets : []) {
       // "A creature can't be affected by this spell again until that creature finishes a Long Rest."
       if (t.character !== null && characterRef(ctx, t).state.prayed_for)
         fail(message("refusal.prayed_for", { spell: spell.name, name: t.name }));
@@ -6247,6 +6833,10 @@ function run(
       const type = creatureTypeOf(ctx, t).toLowerCase();
       if (m.only_types && !m.only_types.some((x) => x.toLowerCase() === type)) {
         fail(message("refusal.not_creature_type", { name: t.name, types: m.only_types }));
+      }
+      if (m.only_monsters && !m.only_monsters.includes(t.monster ?? "")) {
+        const types = m.only_monsters.map((x) => lookup(ctx.catalog.monsters, x)?.name ?? x);
+        fail(message("refusal.not_creature_type", { name: t.name, types }));
       }
       if (m.stabilizes && !dying(t)) fail(message("refusal.not_at_zero", { name: t.name }));
       if (m.weapon_bonus && !plainWeapon(t, options.weapon)) {
@@ -6664,6 +7254,13 @@ function run(
       if (item) play(c, { type: "remove_item", id: item.id, qty: 1 });
     }
     if (m.teleports && options.to) teleport(c, options.to);
+    if (m.restores_slot && c.character !== null) {
+      const { spell_slots_spent: spent } = characterRef(ctx, c).state;
+      const best = [...spent.slice(0, m.restores_slot).keys()].reverse().find((i) => spent[i]);
+      if (best === undefined)
+        fail(message("refusal.no_spent_level_slot", { level: m.restores_slot }));
+      play(c, { type: "restore_slot", level: (best as number) + 1 });
+    }
     const lasting = durationRounds(spell);
     const ends = lasting
       ? { at: "start" as const, of: c.id, count: lasting, skip_current: false }
@@ -6757,6 +7354,19 @@ function run(
       const whole = rounds
         ? { at: "start" as const, of: c.id, count: rounds, skip_current: false }
         : null;
+      for (const id of m.cures ?? []) {
+        if (conditionsOf(ctx, t).has(id)) cure(t, id, message("why.cured", { label: spell.name }));
+      }
+      if (m.rests && t.character !== null) applyTo(t, [{ type: "set_exhaustion", level: 0 }]);
+      if (m.rests) e.marks = e.marks.filter((x) => !(x.on === t.id && x.label === "Exhaustion"));
+      if (m.slays && hit.save && !outOfFight(ctx, t)) {
+        if (!hit.save.success) slay(t, spell.name);
+        else if (m.slays.dice) {
+          const { dice, type } = m.slays;
+          const amount = rollDamage([{ dice, bonus: 0, type }], { rng }).total;
+          applyTo(t, [{ type: "damage", instances: [{ amount, type }] }]);
+        }
+      }
       if (m.grants) {
         applyTo(t, [{ type: "add_condition", condition: m.grants.condition }]);
         addEffects(t, [m.grants.condition], {
@@ -6793,8 +7403,10 @@ function run(
           changed: trueStrike(c, spell, options.weapon, options.damage_type ?? null),
         });
       }
-      if (m.temp_hp) {
-        const { count, sides } = parseDiceExpression(m.temp_hp.dice);
+      if (m.temp_hp && !outOfFight(ctx, t)) {
+        const { count, sides } = m.temp_hp.dice
+          ? parseDiceExpression(m.temp_hp.dice)
+          : { count: 0, sides: 1 };
         const dice = Array.from({ length: count }, () => rng.int(1, sides));
         const amount =
           dice.reduce((sum, die) => sum + die, 0) +
@@ -6904,11 +7516,7 @@ function run(
           notes.push(message("spell.less_exhaustion", { name: t.name, level: exhaustion - 1 }));
         } else cure(t, condition, why);
       }
-      for (const condition of m.cures ?? []) {
-        if (conditionsOf(ctx, t).has(condition))
-          cure(t, condition, message("why.restored", { spell: spell.name }));
-      }
-      if (m.rests && t.character !== null && !outOfFight(ctx, t)) {
+      if (m.short_rest && t.character !== null && !outOfFight(ctx, t)) {
         // Prayer of Healing (p. 154): "gain the benefits of a Short Rest". It spends the Hit Point
         // Dice that it has a use for.
         const { play: now, modifiers } = characterRestSheet(t);
@@ -7226,7 +7834,18 @@ function run(
     vars: SummonVars,
     request: SummonRequest | undefined,
   ): void => {
-    const formIds = request?.forms ?? [spec.forms[0]?.id as string];
+    const first = spec.forms[0]?.id as string;
+    const rolled = () => {
+      const die = rng.int(1, spec.forms.length);
+      rng.note?.({ kind: "item", by: c.id, dice: [die], total: die, why: origin.label });
+      return spec.forms[die - 1]?.id as string;
+    };
+    const every = spec.all
+      ? summonLimit(spec, origin.level, vars.spell_level, vars.ability_mod, [])
+      : 1;
+    const formIds = spec.random
+      ? [rolled()]
+      : (request?.forms ?? Array.from({ length: every }, () => first));
     const forms = formIds.map(
       (id) =>
         spec.forms.find((f) => f.id === id) ??
@@ -7967,6 +8586,7 @@ function run(
           side: action.side,
           hp,
           in_lair: action.in_lair ?? false,
+          ...(action.items?.length ? { items: action.items } : {}),
           auto_legendary_resistance: action.auto_legendary_resistance ?? true,
         }),
       );
@@ -8792,12 +9412,27 @@ function run(
     case "use_item": {
       const c = find(action.id);
       const t = action.target ? find(action.target) : c;
-      if (c.character === null) fail(message("refusal.no_class_features", { name: c.name }));
-      const { build, state } = characterRef(ctx, c);
-      const item =
-        computePlaySheet(build, state, ctx.catalog).play.inventory.find(
-          (i) => i.id === action.item || i.item === action.item,
-        ) ?? fail(message("refusal.no_item_inventory", { id: action.item }));
+      if (action.power !== undefined) {
+        // Flame Tongue, Boots of Speed (our addition): one of the item's toggles, on or off.
+        const found = powerFor(c, action.item, action.power);
+        const { toggle, power, on, instance } = found;
+        if (!toggle) return fail(message("refusal.cast_power", { power: power.name }));
+        payEconomy(c, power, power.name);
+        notes.push(message("item.switches", { name: c.name, power: power.name, on: !on }));
+        switchToggle(c, toggle, !on);
+        if (!on) payPower(c, instance.id, power.id, power.cost);
+        break;
+      }
+      // A stat block's creature can drink a potion too (our addition).
+      const carried = carriedItems({ inventory: carrierOf(ctx, c).inventory }, ctx.catalog);
+      const held =
+        carrierOf(ctx, c).inventory.find((i) => i.id === action.item || i.item === action.item) ??
+        fail(message("refusal.no_item_inventory", { id: action.item }));
+      const item = { ...held, name: carried.find((i) => i.id === held.id)?.name ?? held.item };
+      const spend = () =>
+        c.character === null
+          ? useUp(c, item.id)
+          : play(c, { type: "use_item", id: item.id, spend_only: true });
       const potion = lookup(ctx.catalog.magic_items, item.item);
       const gear = lookup(ctx.catalog.gear, item.item);
       if (potion?.throws) {
@@ -8812,9 +9447,14 @@ function run(
         if (placed) checkZonePoint(c, spell, point);
         const targets = placed ? [] : spellArea(c, spell, { point });
         notes.push(message("item.used", { name: c.name, item: item.name, on: "none" }));
-        play(c, { type: "use_item", id: item.id, spend_only: true });
+        spend();
         const brew = potion.throws.dc;
-        result = castBy(c, spell, targets, { no_slot: true, area: true, point, brew });
+        result = castBy(c, spell, targets, {
+          no_slot: true,
+          area: true,
+          point,
+          brew: { dc: brew },
+        });
         break;
       }
       const d = checkedFeet(c, t);
@@ -8840,7 +9480,7 @@ function run(
       } else fail(message("refusal.not_a_usable_item", { item: item.name }));
       const on = t === c ? "none" : t.name;
       notes.push(message("item.used", { name: c.name, item: item.name, on }));
-      play(c, { type: "use_item", id: item.id, spend_only: true });
+      spend();
       if (gear?.stabilizes) {
         applyTo(t, [{ type: "stabilize" }]);
         notes.push(message("spell.stabilizes", { name: t.name }));
@@ -9020,7 +9660,7 @@ function run(
         damage_type: wields.damage_type,
         ...(area ? { area: true } : {}),
         // Dragon's Breath uses the caster's save DC, whoever breathes.
-        ...(m.save ? { brew: wields.dc } : {}),
+        ...(m.save ? { brew: { dc: wields.dc } } : {}),
       });
       break;
     }
@@ -9151,6 +9791,7 @@ function run(
         no_slot: true,
         slot_level: force.slot_level,
         force: { at: to, zone: zone as Zone },
+        ...(spell.item_power ? { brew: itemNumbers(c, powerOfSpell(spell.id), false) } : {}),
       });
       break;
     }
@@ -9338,6 +9979,7 @@ function run(
             );
           }
           if (stopped) break;
+          startAnew(c, spell);
           play(c, { type: "set_concentration", spell: spell.name });
         } else {
           const line =
@@ -9355,6 +9997,7 @@ function run(
             castInVain(c, spell, components);
             break;
           }
+          startAnew(c, spell);
           c.concentration = spell.name;
         }
         held = true;
@@ -9538,7 +10181,9 @@ function run(
           m.kind === "quarry" &&
           m.by === c.id &&
           (!action.spell ||
-            m.label.toLowerCase() === action.spell.toLowerCase().replace(/-/g, " ")),
+            m.label.toLowerCase() === action.spell.toLowerCase().replace(/-/g, " ")) &&
+          // The sworn enemy of an Oathbow stays the same (our addition).
+          !Object.values(ctx.catalog.spells).some((x) => x.item_power && x.name === m.label),
       );
       const mark = marks[0] ?? fail(message("refusal.no_hunter_mark_hex", { name: c.name }));
       const old = find(mark.on);
@@ -9676,6 +10321,11 @@ function run(
         } else {
           c.used.bonus_action = true;
         }
+      } else if (action.bonus) {
+        // Scimitar of Speed (our addition): "you can make one attack with it as a Bonus Action".
+        const reach = line?.bonus_attack;
+        if (!reach) fail(message("refusal.no_bonus_attack", { attack: action.attack }));
+        takeAction(c, action.attack, true);
       } else {
         const reaction = action.reaction || action.opportunity;
         if (action.opportunity) {
@@ -10343,6 +10993,18 @@ function run(
       const spell =
         lookup(ctx.catalog.spells, action.spell) ??
         fail(message("refusal.unknown_spell", { spell: action.spell }));
+      // Through a magic item (our addition): no slot, no components, and the item pays.
+      const through = action.item ? powerFor(c, action.item, action.power) : null;
+      if (through && through.spell !== spell) {
+        fail(message("refusal.cant_cast", { name: c.name, spell: spell.name }));
+      }
+      if (!through && spell.item_power) {
+        fail(message("refusal.cant_cast", { name: c.name, spell: spell.name }));
+      }
+      const charges = through ? (action.charges ?? through.power.cost) : 0;
+      if (through && !through.charges.includes(charges)) {
+        fail(message("refusal.no_charges_left", { item: through.item.name }));
+      }
       let what: "action" | "bonus_action" | "reaction" = "action";
       // Outside a fight there are no turns: any casting time, no action economy (a ritual, Find
       // Familiar's hour).
@@ -10350,7 +11012,12 @@ function run(
       let slot_level = action.slot_level;
       let spellcasting: string | undefined;
       let line: ReturnType<typeof monsterSpells>[number] | undefined;
-      if (c.character !== null) {
+      if (through) {
+        const { power } = through;
+        const lowest = Math.max(spell.level, power.level ?? 0);
+        slot_level = spell.level === 0 ? undefined : lowest + charges - power.cost;
+        if (!outside) payEconomy(c, power, spell.name);
+      } else if (c.character !== null) {
         const ref = characterRef(ctx, c);
         const known = computePlaySheet(ref.build, ref.state, ctx.catalog).spells;
         if (!action.free && !known.some((x) => x.id === spell.id))
@@ -10418,12 +11085,12 @@ function run(
         play(c, { type: "use", key: "druid:natural-recovery-spell" });
       }
       const slotted =
-        c.character !== null && spell.level > 0 && !free && !recovery && !(released && releasing?.held);
+        !through && c.character !== null && spell.level > 0 && !free && !recovery && !(released && releasing?.held);
       const thisCast = { level: spell.level, slotted, quickened };
-      if (!outside) {
+      if (!outside && !through) {
         for (const why of castTurnRefusals(c.name, c.cast_this_turn, thisCast)) refuse(why);
       }
-      if (!outside) {
+      if (!outside && !through) {
         if (what !== "reaction") onTurn(c, "cast");
         if (what === "action") freeAction(c);
         if (!released && c.used[what]) {
@@ -10544,7 +11211,7 @@ function run(
       };
       const said = line ? lineComponents(c, line, cast) : cast.components;
       const silent = modifiersOn(e, c.id).find(({ modifier: m }) => m.no_verbal);
-      if (silent && /\bV\b/.test(said) && !(released && releasing?.held)) {
+      if (silent && !through && /\bV\b/.test(said) && !(released && releasing?.held)) {
         fail(message("refusal.silenced", { name: c.name, label: silent.label }));
       }
       // A spell on its caster alone needs nobody named (Divine Favor).
@@ -10567,7 +11234,7 @@ function run(
         play(c, { type: "use", key, ...(rests ? { long_rests: rests } : {}) });
       }
       let aimed = struckAt;
-      if (!(released && releasing?.held)) {
+      if (!(released && releasing?.held) && !through) {
         const components = said;
         if (slotted) slotting.add(c.id);
         const stopped = spellStopped(c, cast, components);
@@ -10649,7 +11316,30 @@ function run(
         except: action.except,
         unaffected: action.unaffected,
         held: released && releasing?.held,
+        ...(through
+          ? {
+              no_slot: true,
+              brew: itemNumbers(c, through.power, !!through.power.spell),
+              item: through.instance.id,
+            }
+          : {}),
       });
+      if (through) {
+        payPower(c, through.instance.id, through.power.id, charges);
+        const risk = through.power.backfires;
+        const total = risk && !ctx.trial ? rng.int(1, 100) : 101;
+        if (risk && !ctx.trial) {
+          const why = `${through.item.name} (it explodes on ${risk.chance} or lower)`;
+          rng.note?.({ kind: "chance", by: c.id, dice: [total], total, why });
+        }
+        if (risk && total <= risk.chance) {
+          const amount = rollDamage([{ dice: risk.dice, bonus: 0, type: risk.type }], {
+            rng,
+          }).total;
+          useUp(c, through.instance.id);
+          applyTo(c, [{ type: "damage", instances: [{ amount, type: risk.type }] }]);
+        }
+      }
       // Careful, Heightened and Sculpted creatures must be the spell's targets.
       const chosen = [...(meta?.targets ?? []), ...(action.sculpt ?? [])];
       if (chosen.length) {
@@ -10666,7 +11356,7 @@ function run(
         );
         if (meta?.option === "extended" && spell.concentration) c.extended_spell = spell.name;
       } else if (spell.concentration && c.extended_spell === spell.name) c.extended_spell = null;
-      if (!outside) c.cast_this_turn = afterCast(c.cast_this_turn, thisCast);
+      if (!outside && !through) c.cast_this_turn = afterCast(c.cast_this_turn, thisCast);
       afterCasting(c, spell, result as SpellCastResult, action.vitality);
       if (spell.mechanics?.summon) {
         summonCreatures(c, spell, result as SpellCastResult, action.summon);
@@ -10677,7 +11367,7 @@ function run(
       } else if (action.summon) {
         fail(message("refusal.summon_choice", { spell: spell.name, detail: "it summons nothing" }));
       }
-      if (!released && !outside) {
+      if (!released && !outside && !through) {
         c.used[what] = true;
         if (what === "action") delete c.first_action;
       }
@@ -10973,6 +11663,13 @@ export function conditionsOf(ctx: EncounterContext, c: EncounterCombatant): Set<
   return out;
 }
 
+/** Rules in code that its features and items switch on. */
+function rulesOf(ctx: EncounterContext, c: EncounterCombatant): readonly string[] {
+  if (c.character === null) return grantsOf(c, ctx.catalog).flatMap(({ grants }) => grants.rules);
+  const ref = characterRef(ctx, c);
+  return computePlaySheet(ref.build, ref.state, ctx.catalog).rules;
+}
+
 /** One of a creature's speeds. */
 export type SpeedKind = "walk" | "climb" | "fly" | "swim";
 
@@ -10998,8 +11695,13 @@ export function speedOf(
     const stopped = [...conditionsOf(ctx, c)].some(
       (id) => lookup(ctx.catalog.conditions, id)?.speed_zero,
     );
-    own = (which) => (stopped ? 0 : (monsterDef(ctx, c).speed[which] ?? 0));
+    const plain = (which: SpeedKind) => (stopped ? 0 : (monsterDef(ctx, c).speed[which] ?? 0));
+    own = c.items?.length ? (which) => speedWithItems(c, ctx.catalog, which, plain) : plain;
   }
+  // Our additions, for magic items: doubled by Boots of Speed, and never slowed by magic with a Ring
+  // of Free Action.
+  const rules = rulesOf(ctx, c);
+  const free = rules.includes("free_action");
   let speed = own(kind);
   if (kind !== "walk") {
     // A special speed for a while (Fly), if anything lets it move at all.
@@ -11017,14 +11719,15 @@ export function speedOf(
   // A longer Speed for a while doesn't help someone who can't move at all (Grappled).
   const lasting = modifiersOn(e, c.id);
   const flat = lasting.reduce(
-    (sum, { modifier: m }) => sum + (proof ? Math.max(0, m.speed) : m.speed),
+    (sum, { modifier: m }) => sum + (proof || free ? Math.max(0, m.speed) : m.speed),
     0,
   );
   // Haste: "Speed is doubled", and "any special speed you have increases … by an equal amount".
-  const doubled = lasting.some(({ modifier: m }) => (m.speed_times ?? 1) > 1);
+  const doubled =
+    rules.includes("quick_heels") || lasting.some(({ modifier: m }) => (m.speed_times ?? 1) > 1);
   const changed = flat + (doubled ? Math.max(0, own("walk") + flat) : 0);
   const moved = speed > 0 ? speed + changed : 0;
-  const after = Math.max(0, moved - (slowed ? 10 : 0) - (frosted ? 10 : 0));
+  const after = Math.max(0, moved - (slowed ? 10 : 0) - (frosted && !free ? 10 : 0));
   // Halved (Stunning Strike's successful save), however many times.
   // Hamstring Blow: −15 feet (only the most recent counts).
   const hamstrung = e.marks.some((m) => m.kind === "hamstrung" && m.on === c.id);
@@ -11033,9 +11736,9 @@ export function speedOf(
   if (c.steady) return 0;
   const halved =
     e.marks.some((m) => m.kind === "speed_halved" && m.on === c.id) ||
-    (!proof && lasting.some(({ modifier: m }) => (m.speed_times ?? 1) < 1)) ||
+    (!(proof || free) && lasting.some(({ modifier: m }) => (m.speed_times ?? 1) < 1)) ||
     conditionSays(ctx, c, "speed_halved") ||
-    (!proof && inSlowingZone(e, ctx, c));
+    (!(proof || free) && inSlowingZone(e, ctx, c));
   return halved ? Math.floor(slower / 2) : slower;
 }
 
@@ -11213,9 +11916,13 @@ function monsterEffect(
         { hp, temp: c.temp_hp, max: def.hit_points },
         taken,
         {
-          resistances: petrified ? [...def.resistances, "all"] : def.resistances,
+          resistances: [
+            ...def.resistances,
+            ...(petrified ? ["all"] : []),
+            ...(a.resistances ?? []),
+          ],
           vulnerabilities: def.vulnerabilities,
-          immunities: def.immunities,
+          immunities: [...def.immunities, ...(a.immunities ?? [])],
         },
         { critical: a.critical },
       );
@@ -11452,10 +12159,20 @@ function sensesOf(e: Encounter, ctx: EncounterContext, c: EncounterCombatant): S
 
 function ownSenses(ctx: EncounterContext, c: EncounterCombatant): Senses {
   const text = statBlockOf(ctx, c)?.senses ?? "";
+  // A stat block's creature sees with its items too (Gem of Seeing).
+  const lent = (sense: string) =>
+    c.monster === null
+      ? []
+      : grantsOf(c, ctx.catalog).flatMap(({ grants }) =>
+          grants.effects.flatMap((x) =>
+            x.target === sense.toLowerCase() && typeof x.value === "number" ? [x.value] : [],
+          ),
+        );
+  const feet = (sense: string) => Math.max(senseFeet(text, sense), ...lent(sense));
   const senses = {
-    blindsight: senseFeet(text, "Blindsight"),
-    darkvision: senseFeet(text, "Darkvision"),
-    truesight: senseFeet(text, "Truesight"),
+    blindsight: feet("Blindsight"),
+    darkvision: feet("Darkvision"),
+    truesight: feet("Truesight"),
   };
   if (c.monster !== null) return senses;
   const ref = characterRef(ctx, c);
@@ -11828,7 +12545,10 @@ export function terrainOf(
     costs,
     grid: ctx.grid,
     ...(clear.size ? { clear } : {}),
-    way: { crawls: conditionsOf(ctx, c).has("prone"), ...(sure ? { sure: true } : {}) },
+    way: {
+      crawls: conditionsOf(ctx, c).has("prone"),
+      sure: sure || rulesOf(ctx, c).includes("sure_footed"),
+    },
   };
 }
 

@@ -62,7 +62,7 @@ const COMPANION = 'druid:wild-companion';
 /** A spell that brings a creature needs a free place for it that its caster can see, within range. */
 export function arrivalRefusal(state, action) {
   const spell = around(state).catalog.spells[action.type === 'cast' ? action.spell : action.feature === COMPANION && 'find-familiar'];
-  if (!spell?.mechanics?.summon) return null;
+  if (!spell?.mechanics?.summon || action.item || spell.item_power) return null;
   const { to } = action;
   const size = broughtBy(spell);
   if (!to) return `Say where the creature of ${spell.name} appears, with "to".`;

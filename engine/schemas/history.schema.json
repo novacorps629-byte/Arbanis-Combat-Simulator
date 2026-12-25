@@ -335,6 +335,85 @@
                           "maximum": 9007199254740991
                         }
                       },
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "item": {
+                              "type": "string"
+                            },
+                            "base": {
+                              "default": null,
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "variant": {
+                              "default": null,
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "qty": {
+                              "default": 1,
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            },
+                            "equipped": {
+                              "default": false,
+                              "type": "boolean"
+                            },
+                            "attuned": {
+                              "default": false,
+                              "type": "boolean"
+                            },
+                            "charges_spent": {
+                              "default": 0,
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "powers_spent": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "expires": {
+                              "type": "boolean"
+                            },
+                            "notes": {
+                              "default": "",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "item"
+                          ]
+                        }
+                      },
+                      "active": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "seen_through": {
+                        "type": "boolean"
+                      },
                       "shape": {
                         "type": "string"
                       },
@@ -758,6 +837,9 @@
                                         "type": "boolean"
                                       },
                                       "opportunity": {
+                                        "type": "boolean"
+                                      },
+                                      "bonus": {
                                         "type": "boolean"
                                       },
                                       "light_extra": {
@@ -1206,6 +1288,17 @@
                                       },
                                       "weapon": {
                                         "type": "string"
+                                      },
+                                      "item": {
+                                        "type": "string"
+                                      },
+                                      "power": {
+                                        "type": "string"
+                                      },
+                                      "charges": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
                                       },
                                       "word": {
                                         "type": "string"
@@ -2635,6 +2728,59 @@
                             ],
                             "additionalProperties": false
                           },
+                          "resistances": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "acid",
+                                "bludgeoning",
+                                "cold",
+                                "fire",
+                                "force",
+                                "lightning",
+                                "necrotic",
+                                "piercing",
+                                "poison",
+                                "psychic",
+                                "radiant",
+                                "slashing",
+                                "thunder"
+                              ]
+                            }
+                          },
+                          "immunities": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "acid",
+                                "bludgeoning",
+                                "cold",
+                                "fire",
+                                "force",
+                                "lightning",
+                                "necrotic",
+                                "piercing",
+                                "poison",
+                                "psychic",
+                                "radiant",
+                                "slashing",
+                                "thunder"
+                              ]
+                            }
+                          },
+                          "condition_immunities": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "strength": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
                           "darkvision": {
                             "type": "integer",
                             "minimum": 5,
@@ -2837,6 +2983,9 @@
                       },
                       "tied": {
                         "type": "boolean"
+                      },
+                      "item": {
+                        "type": "string"
                       },
                       "dc": {
                         "type": "integer",
@@ -3925,6 +4074,59 @@
                                 ],
                                 "additionalProperties": false
                               },
+                              "resistances": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": [
+                                    "acid",
+                                    "bludgeoning",
+                                    "cold",
+                                    "fire",
+                                    "force",
+                                    "lightning",
+                                    "necrotic",
+                                    "piercing",
+                                    "poison",
+                                    "psychic",
+                                    "radiant",
+                                    "slashing",
+                                    "thunder"
+                                  ]
+                                }
+                              },
+                              "immunities": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": [
+                                    "acid",
+                                    "bludgeoning",
+                                    "cold",
+                                    "fire",
+                                    "force",
+                                    "lightning",
+                                    "necrotic",
+                                    "piercing",
+                                    "poison",
+                                    "psychic",
+                                    "radiant",
+                                    "slashing",
+                                    "thunder"
+                                  ]
+                                }
+                              },
+                              "condition_immunities": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "strength": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
                               "darkvision": {
                                 "type": "integer",
                                 "minimum": 5,
@@ -4254,6 +4456,7 @@
                             "hunters_defense",
                             "zone_force",
                             "indomitable",
+                            "ring_of_evasion",
                             "deflect_attacks",
                             "relentless_rage",
                             "roll_reaction",
@@ -4843,6 +5046,17 @@
                           "minimum": 0,
                           "maximum": 9007199254740991
                         },
+                        "powers_spent": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          }
+                        },
                         "expires": {
                           "type": "boolean"
                         },
@@ -4971,6 +5185,76 @@
             },
             "roll_hp": {
               "type": "boolean"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "item": {
+                    "type": "string"
+                  },
+                  "base": {
+                    "default": null,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "variant": {
+                    "default": null,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "qty": {
+                    "default": 1,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "equipped": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "attuned": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "charges_spent": {
+                    "default": 0,
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "powers_spent": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "expires": {
+                    "type": "boolean"
+                  },
+                  "notes": {
+                    "default": "",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "item"
+                ]
+              }
             },
             "in_lair": {
               "type": "boolean"
@@ -6274,6 +6558,9 @@
             "item": {
               "type": "string"
             },
+            "power": {
+              "type": "string"
+            },
             "bonus_action": {
               "type": "boolean"
             },
@@ -6624,6 +6911,9 @@
                       "type": "boolean"
                     },
                     "opportunity": {
+                      "type": "boolean"
+                    },
+                    "bonus": {
                       "type": "boolean"
                     },
                     "light_extra": {
@@ -7072,6 +7362,17 @@
                     },
                     "weapon": {
                       "type": "string"
+                    },
+                    "item": {
+                      "type": "string"
+                    },
+                    "power": {
+                      "type": "string"
+                    },
+                    "charges": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
                     },
                     "word": {
                       "type": "string"
@@ -8038,6 +8339,59 @@
                     ],
                     "additionalProperties": false
                   },
+                  "resistances": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "acid",
+                        "bludgeoning",
+                        "cold",
+                        "fire",
+                        "force",
+                        "lightning",
+                        "necrotic",
+                        "piercing",
+                        "poison",
+                        "psychic",
+                        "radiant",
+                        "slashing",
+                        "thunder"
+                      ]
+                    }
+                  },
+                  "immunities": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "acid",
+                        "bludgeoning",
+                        "cold",
+                        "fire",
+                        "force",
+                        "lightning",
+                        "necrotic",
+                        "piercing",
+                        "poison",
+                        "psychic",
+                        "radiant",
+                        "slashing",
+                        "thunder"
+                      ]
+                    }
+                  },
+                  "condition_immunities": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "strength": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
                   "darkvision": {
                     "type": "integer",
                     "minimum": 5,
@@ -8292,6 +8646,9 @@
               "type": "boolean"
             },
             "opportunity": {
+              "type": "boolean"
+            },
+            "bonus": {
               "type": "boolean"
             },
             "light_extra": {
@@ -8937,6 +9294,17 @@
             "weapon": {
               "type": "string"
             },
+            "item": {
+              "type": "string"
+            },
+            "power": {
+              "type": "string"
+            },
+            "charges": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
             "word": {
               "type": "string"
             },
@@ -9390,6 +9758,12 @@
               }
             },
             "resistances": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "immunities": {
               "type": "array",
               "items": {
                 "type": "string"
@@ -10093,6 +10467,30 @@
             "type",
             "id",
             "spent"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "spend_power"
+            },
+            "id": {
+              "type": "string"
+            },
+            "power": {
+              "type": "string"
+            },
+            "charges": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "type",
+            "id"
           ]
         },
         {

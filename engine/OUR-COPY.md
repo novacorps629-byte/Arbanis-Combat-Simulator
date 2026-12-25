@@ -291,6 +291,23 @@ These are in `src/services/encounter.ts`, `src/models/encounter.ts` and `src/rul
 
 These are in `src/services/encounter.ts`, `src/rules/casting.ts`, `src/rules/sheet.ts`, `src/models/` and `content/srd-5.2.1/classes/cleric.yaml`. `schemas/` and the bundled content are regenerated. The tests are in `test/rules/p07-corrections.rules.js`, outside the engine.
 
+### Magic weapons, armor, potions and worn items (P45, 2026-12-24)
+
+The engine had all 275 magic items of the SRD, with Attunement, charges and plain bonuses. What an item does besides that was only text. The data for the 240 that aren't wands, staffs, rods or scrolls is outside the engine, in `content/srd/magic-items.json`, with the page of each. The code reads these new fields:
+
+- **Powers.** An item can have `powers`: a spell it casts with its own DC, attack bonus and level (`spell`), something of its own that works as a spell does (`does`), or a switch (`toggles`). A power has a cost (`economy`, `charges`, `uses`), and can use the item up. What `does` is filed among the spells as `item--power`, with `item_power`, so everything that lists spells has to leave those out. The actions `cast` and `use_item` name the item and the `power`.
+- **Hits.** `on_hit` says what a magic weapon does besides its bonus: more damage, only against some creature types or on a 20, a save, healing itself, taking off a head. Some only count while a switch is on.
+- **Weapons.** `weapon` changes the weapon itself: its damage type, properties and range, a Bonus Action attack, or no ammunition.
+- **Kinds.** `variants` for items that come in kinds, such as a Potion of Resistance.
+- **Rules.** New rules for armor, rings and cloaks, such as `no_criticals`, `spell_resistance`, `displaced`, `free_action` and `evasion_charges`. They are listed at `FEATURE_RULES`.
+- **Creatures carry items.** A combatant with a stat block can have `items`, worn, held and attuned to. A magic weapon takes the place of an attack of its own with such a weapon. Potions work for them too.
+- **Exhaustion of a monster**, from a Sword of Sharpness, is a mark that lowers its D20 Tests and its Speed.
+- **Damage.** `resistances` and `immunities` can come with one instance of damage, and the notes for the log count them.
+- A mark or a modifier without an end and without Concentration now lasts. Before, it was swept away at once.
+- A monster's attack counts as one with a weapon when it has the name of one, such as "Light Crossbow", for the Shield of Missile Attraction and the Gloves of Missile Snaring.
+
+`FIRES`, `carrierOf`, `carriedPowers` and `carriedItems` are new exports, so the snapshot in `tests/api.test.ts` has them. The code is in `src/models`, `src/content/catalog.ts`, `src/rules` (`items.ts` is new), `src/services` (`items.ts` is new) and `src/messages/en.ts`. `schemas/` is regenerated. The tests are in `test/rules/items-weapons.rules.js`, `items-armor-potions.rules.js` and `items-worn.rules.js`, outside the engine.
+
 ### Corrections after the review of P08 (2026-12-24)
 
 - A monster's or summoned creature's attack can say `spell_attack`, as Crann's Ill-Wishing does. It can't be an Opportunity Attack, which is made with a weapon or an Unarmed Strike (p. 185).
@@ -337,6 +354,12 @@ The features of both classes and their SRD subclasses that were only text have d
 
 The code is in `src/services` (`encounter.ts`, `lifetimes.ts`, `options.ts`, `play.ts`), `src/models`, `src/rules` (`casting.ts`, `combatant.ts`, `damage.ts`, `grid.ts`, `rng.ts`, `sheet.ts`) and `src/messages/en.ts`. `schemas/` and the bundled content are regenerated. The tests are in `test/rules/holy-spells.rules.js` and `test/rules/holy-classes.rules.js`, outside the engine.
 
+### Corrections after the review of the tactics (2026-12-24)
+
+- Casting or readying a spell that needs Concentration ends the one before it also when it is the same spell again (p. 179). A second Hold Person left whoever the first one held Paralyzed, because both have the same label.
+
+This is `startAnew` in `src/services/encounter.ts`. The tests are in `test/rules/same-concentration.rules.js`, outside the engine.
+
 ## Problems found in the engine, not fixed
 
 - Darkness can't be cast on an object that is then carried around, only on a place.
@@ -345,7 +368,7 @@ The code is in `src/services` (`encounter.ts`, `lifetimes.ts`, `options.ts`, `pl
 - Spells with `lasts` work only on characters, not on monsters.
 - Heroic Inspiration isn't offered for a Death Saving Throw, a check or a damage roll.
 - Arrows and other ammunition aren't counted down. The engine doesn't enforce the Loading rule or changing weapons between attacks. Our `src/rules/hands.js` does, for characters.
-- A monster can't have Exhaustion. Only characters can.
+- A monster can't have Exhaustion. Only characters can. A Sword of Sharpness gives it a mark with the same numbers.
 - A few spells in stat blocks are only text, because the importer doesn't read "casts the _..._ spell" and some other wordings. The Cultist Fanatic's Spiritual Weapon is corrected in `content/srd/patches.json`. Still to do, none of them in stage 1: Cloaker, Cloud Giant (Misty Step), Dust Mephit, Ghost, Pit Fiend, Stone Golem, Succubus, Unicorn and the hags' Coven Magic.
 - The number of attacks in a Multiattack is wrong for a few creatures, none of them in stage 1. It adds up alternatives for the Barbed Devil, Clay Golem and Medusa, which is corrected in `content/srd/patches.json`. The Clay Golem has 2, because its Hasten is only text: when Hasten works, it needs 3 in the turns it uses it. It is missing for five more. The Oni and Vampire have theirs, 2, in the same file. The Dryad, Hydra and Mummy Lord are left to P29. For the Dryad and Mummy Lord that makes no difference, but the Hydra makes one attack instead of one for each head.
 - The Storm Giant's Lightning Storm had no area, and the Giant Ape's Boulder Toss no range. Both are corrected in `content/srd/patches.json`. Two saves still have no area, because they last and an area alone wouldn't make them work: the Djinni's Create Whirlwind and the Pit Fiend's Fear Aura.

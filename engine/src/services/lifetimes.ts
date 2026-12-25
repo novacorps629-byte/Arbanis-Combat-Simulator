@@ -127,6 +127,8 @@ export function sweepOutcome(facts: {
     if (m.kind !== "quarry" && m.ends !== null && !m.concentration) return [i];
     // Longer than any fight, such as Contagion's 7 days, or "until dispelled".
     if (m.kind === "modifier" && !m.concentration) return [i];
+    // The sworn enemy of an Oathbow and a monster's Exhaustion last (our addition).
+    if (m.concentration === false) return [i];
     return byId.get(m.by)?.concentration === m.label ? [i] : [];
   });
   const zones: { id: string; reason: SweepReason }[] = [];

@@ -58,6 +58,7 @@ export const MESSAGES_EN = {
   "zone.ends": "{label} ends ({why}).",
   "why.zone_save": "{count, plural, one {saves} other {save}}",
   "why.in_its_way": "is in its way",
+  "why.cured": "{label}",
   "why.saved": "it succeeded on the save",
   "trait.fortitude":
     "{trait}: {name} {success, select, true {drops to 1 Hit Point instead} other {fails}} ({save}).",
@@ -89,6 +90,13 @@ export const MESSAGES_EN = {
   "spell.stabilizes": "{name} is Stable.",
   "spell.commanded": "{target} must follow the command: {word}.",
   "spell.strikes": "{name}'s {spell} attacks {target}.",
+  "item.power": "{name} uses {power}",
+  "item.switches": "{name} switches {power} {on, select, true {on} other {off}}",
+  "item.drains": "{name} gains {amount} Temporary Hit Points ({item})",
+  "item.tires":
+    "{name} gains {count, plural, one {an Exhaustion level} other {# Exhaustion levels}}",
+  "item.slays": "{name} dies ({item})",
+  "item.save": "{name} against {item}: {save}",
   "item.used": "{name} uses {item}{on, select, none {} other { on {on}}}.",
   "heroic_inspiration.used": "{name} spends Heroic Inspiration.",
   "effect.repeat_save": "{name} repeats the save against {label} ({save}).",
@@ -371,6 +379,11 @@ export const MESSAGES_EN = {
   "roll.reason": "{mode, select, advantage {Advantage} other {Disadvantage}}: {why}",
   "reason.features": "{name}'s features",
   "reason.reckless": "{name} attacks recklessly",
+  "reason.spell_guard": "{name} is guarded against spells",
+  "reason.displaced": "{name} isn't where it seems to be",
+  "reason.quick_heels": "{name} is too quick",
+  "reason.sworn_enemy": "{name}'s sworn enemy",
+  "reason.other_enemy": "{name} has sworn to use the {item}",
   "reason.is": "{name} is {condition}",
   "reason.is_at":
     "{name} is {condition} ({within_5ft, select, true {within 5 ft} other {beyond 5 ft}})",
@@ -732,6 +745,11 @@ export const MESSAGES_EN = {
   "refusal.say_which_base": "{item}: say which {kind} it is (base)",
   "refusal.you_attuned_most_magic": "You can be attuned to at most {max_attuned} magic items",
   "refusal.no_charges_left": "{item} has no charges left",
+  "refusal.not_magic": "{item} isn't a magic item",
+  "refusal.cast_power": "{power} is used like a spell",
+  "refusal.no_bonus_attack": "{attack} can't attack as a Bonus Action",
+  "refusal.power_blocked": "{name} can't use {power} now",
+  "refusal.no_power": "{item} has no power '{power}'",
   "refusal.item_no_charges": "This item has no charges",
   "refusal.no_listed_price_give": '{item} has no listed price: give one (`price`, like "10 GP")',
   "refusal.no_item": "No item '{id}'",
@@ -952,6 +970,8 @@ export const MESSAGES_EN = {
   "reaction.roll": "{name} uses {feature}: {amount} to the roll.",
   "reaction.reroll":
     "{name} uses {feature}: the d20 is rolled again, {from} then {again}, and the lower counts.",
+  "decision.ring_of_evasion":
+    "{name}: {what} {total} vs {dc}. Take a Reaction and spend a charge of the Ring of Evasion?",
   "decision.legendary_resistance":
     "{name} fails a {ability} saving throw{rolled, select, true { ({total} vs DC {dc})} other {}}. Use Legendary Resistance ({left} left)?",
   "decision.tactical_mind":
@@ -1095,6 +1115,7 @@ export const MESSAGES_EN = {
   "label.damage": "{dice} {type}",
   "label.attack_thrown": "{attack} (thrown, {normal}/{long} ft)",
   "label.attack_opportunity": "{attack} (Opportunity Attack)",
+  "label.attack_bonus": "{attack}, as a Bonus Action",
   "label.attack_light": "{attack} (Light extra attack)",
   "label.attack_horde": "{attack} (Horde Breaker)",
   "label.attack_cleave": "{attack} (Cleave)",
@@ -1104,6 +1125,7 @@ export const MESSAGES_EN = {
   "label.cost_reckless": "Reckless Attack's Advantage",
   "label.spell": "{spell} ({level, plural, =0 {cantrip} other {level #}})",
   "label.spell_via": "{spell} via {via}",
+  "label.item_power": "{item}: {on, select, true {end } other {}}{power}",
   "label.ends_concentration": "Casting it ends Concentration on {spell}",
   "label.save_action": "{action}: DC {dc} {ability} save",
   "label.once_per_round": "Once per round",

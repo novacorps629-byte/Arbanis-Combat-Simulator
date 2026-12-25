@@ -4,20 +4,22 @@
 
 import { placeArea } from '../core/area.js';
 import { distance, key, parseSquare, spaceSquares } from '../core/grid.js';
-import { coverFrom, look } from '../core/sight.js';
+import { coverFrom, lineClear, look } from '../core/sight.js';
 import { auraWorth } from './holy.js';
 import { formsOf } from './martial.js';
-import { bestWeapon, caution, dangerAt, feetLeft, feetTo, getsThrough, harm, looksImmune, modeOf, price, ruleWorth, suffers, typeFor, wanted, worth, worthOn } from './score.js';
+import { bestWeapon, caution, dangerAt, feetLeft, feetTo, getsThrough, harm, looksImmune, modeOf, price, ruleWorth, seenAhead, suffers, typeFor, wanted, worth, worthOn } from './score.js';
 
 /** How many places are looked at closely. */
 const CLOSER = 8;
+/** The part of what a place promised that cover may take away before more places are looked at. */
+const SPOILT = 0.5;
 const COVER = { none: 0, half: 2, 'three-quarters': 5 };
 
 /** What a use costs, and which of the two actions of a turn it takes. */
 const slotOf = ({ cost }) => (cost === 'bonus_action' ? 'bonus' : cost === 'free' ? 'free' : 'main');
 
 /** Whether something only does good, so that it is for one's own side. */
-const isHelp = (does) => Boolean(does.heal || does.temporary || does.removes || does.weaponBonus || does.hides || does.arms || does.veils || does.wards || does.revives || does.strike || does.shell || does.summons
+const isHelp = (does) => Boolean(does.heal || does.temporary || does.removes || does.weaponBonus || does.hides || does.arms || does.veils || does.wards || does.revives || does.cures || does.boost || does.summons || does.restores || does.flies || does.hastens || does.reveals || does.strike || does.shell
   || (does.roll === 'none' && does.modifiers?.length && !(does.damage.dice + does.damage.flat)));
 
 /**
@@ -113,7 +115,7 @@ export function usesOf(scene, extras = []) {
       const by = fits.roll === 'attack' ? [how(-1), usual, how(1)] : [usual, usual, usual];
       const chosen = chosenFor(scene, entry, x);
       targets.push({
-        x, by: by.map((value) => value - cost + rule), change: chosen ?? forms?.[1].change, does: fits, attacks, ...(forms ? { forms } : {}), extra: rule - cost,
+        x, by: by.map((value) => value - cost + rule), change: chosen ?? forms?.[1].change, does: fits, attacks, ...(forms ? { forms } : {}), extra: rule - cost, ahead: seenAhead(scene, does),
         // For looking ahead (ahead.js), which rolls instead of taking the average.
         ...(x.friend ? {} : { dulls: getsThrough(scene, fits, x), immune: looksImmune(scene, fits, x) }),
       });
@@ -198,7 +200,7 @@ function aimFrom(scene, use, target, space, threatened) {
   if (feet > use.reach && !(target.x === scene.me)) return null;
   if (target.does.roll !== 'attack') return 0;
   const ally = scene.friends.some((y) => y !== scene.me && !y.down && y.space && distance(scene.grid, y.space, target.x.space) <= 5);
-  return modeOf(scene, target.x, feet, { melee: target.does.melee, normal: target.does.range ?? 0, threatened, ally, tooHeavy: target.does.tooHeavy, ability: target.does.ability });
+  return modeOf(scene, target.x, feet, { melee: target.does.melee, normal: target.does.range ?? 0, threatened, ally, tooHeavy: target.does.tooHeavy, ability: target.does.ability, attack: target.does.attack });
 }
 
 /**
@@ -265,44 +267,107 @@ function closer(scene, use, target, space, mode) {
   return { value: worthOn(scene, does, target.x, { mode: now, cover: behind, attacks: target.attacks }) + target.extra, behind, mode: now };
 }
 
+/**
+ * What it costs that an area catches a friend, or itself. Enemies count for more when the profile
+ * is after them, so friends count for more in the same way. Someone at 0 Hit Points fails a Death
+ * Saving Throw by any damage (page 18).
+ */
+function regret(scene, does, x) {
+  const { me, profile, standing } = scene;
+  const keen = Math.max(1, standing.reduce((sum, y) => sum + wanted(scene, y), 0) / Math.max(1, standing.length));
+  const care = (1.5 + 2 * profile.teamwork) * keen;
+  const power = Math.max(x.power, 4);
+  if (x.down) return does.damage.dice + does.damage.flat > 0 && does.roll !== 'none' ? care * worth({ power }) / 3 : 0;
+  const lost = worthOn(scene, does, { ...x, power, friend: false, damage: x.max - x.left, save: 1 }) / wanted(scene, { ...x, damage: 0 });
+  return care * Math.max(0, lost) * (x === me ? Math.max(1, profile.priorities.survive / 3) : 1);
+}
+
+/** How many of the likeliest places for one area are worked out exactly. */
+const AREAS = 12;
+
+/**
+ * Where an area could be placed so that it reaches one of these enemies. A Sphere or Cylinder is
+ * centred on a corner between squares or on the middle of one (D25), and a Cube starts at a
+ * square. The places on the enemies themselves come first.
+ */
+function pointsFor(area, enemies) {
+  const points = new Map();
+  const add = (x, y) => points.set(key(x, y), { x, y });
+  const reach = Math.ceil(area.size / 5);
+  const cube = area.shape === 'cube';
+  const middle = Math.floor(area.size / 10);
+  for (const { space: { position: { x, y } } } of enemies) {
+    if (!cube) add(x + 0.5, y + 0.5);
+    add(x, y);
+    if (cube) add(x - middle, y - middle);
+  }
+  for (const { space: { position: { x, y }, size } } of enemies) {
+    for (let i = cube ? 1 - reach : -reach; i < reach + size; i++) {
+      for (let j = cube ? 1 - reach : -reach; j < reach + size; j++) {
+        if (!cube) add(x + i + 0.5, y + j + 0.5);
+        add(x + i, y + j);
+      }
+    }
+  }
+  return [...points.values()];
+}
+
+/** Whether a square is inside an area with this point, on an open field. */
+const covers = ({ shape, size }, point, { x, y }) => {
+  const reach = size / 5;
+  if (shape === 'cube') return x >= point.x && x < point.x + reach && y >= point.y && y < point.y + reach;
+  return Math.hypot(x + 0.5 - point.x, y + 0.5 - point.y) <= reach + 1e-9;
+};
+
 /** The best place for an area of effect used from a space: where it catches enemies and no friends. */
 export function bestArea(scene, uses, space) {
   const { grid, me, standing, friends } = scene;
   const best = { main: null, bonus: null, free: null };
+  const from = { x: space.position.x + space.size / 2, y: space.position.y + space.size / 2 };
   for (const use of uses) {
-    const { area, range, everyone } = use.entry.does;
+    const { does } = use.entry;
+    const { area, range, everyone } = does;
     if (!area || everyone) continue;
-    const pointed = ['sphere', 'cylinder', 'cube'].includes(area.shape);
-    const spots = area.shape === 'emanation' ? [{}] : standing.flatMap(({ space: { position: { x, y } } }) => {
-      if (!pointed) {
-        // Straight up or down isn't a way to aim: that is someone flying right above it.
-        const middle = (at) => at + space.size / 2 - 0.5;
-        return x === middle(space.position.x) && y === middle(space.position.y) ? [] : [{ toward: { x, y } }];
-      }
-      return area.shape === 'cube' ? [{ point: { x, y } }, { point: { x: x - Math.floor(area.size / 10), y: y - Math.floor(area.size / 10) } }] : [{ point: { x: x + 0.5, y: y + 0.5 } }, { point: { x, y } }];
-    });
-    for (const spot of spots) {
-      const { point } = spot;
-      if (point && (point.x < 0 || point.y < 0 || distance(grid, space, { position: { x: Math.floor(point.x), y: Math.floor(point.y) }, size: 1 }) > range)) continue;
-      const { squares } = placeArea(grid, area, space, spot);
-      const isIn = (at) => spaceSquares(at).some(({ x, y }) => squares.has(key(x, y)));
-      let value = 0;
-      let caught = 0;
-      const ids = [];
-      for (const { x, by, extra } of use.targets) {
-        if (!isIn(x.space)) continue;
-        value += by[1] - (caught ? extra : 0);
-        caught++;
-        ids.push(x.id);
-      }
-      if (!caught) continue;
-      for (const x of friends) {
-        if (use.entry.does.sparesFriends || x.down || !x.space || !isIn(x === me ? space : x.space)) continue;
-        if (use.entry.does.roll !== 'none') ids.push(x.id);
-        value -= (1.5 + 2 * scene.profile.teamwork) * worthOn(scene, use.entry.does, { ...x, friend: false, damage: x.max - x.left, save: 1 }) / wanted(scene, { ...x, damage: 0 });
-      }
-      if (value > 0 && (!best[use.slot] || value > best[use.slot].value)) best[use.slot] = { use, target: use.targets[0], targets: [], area: spot, caught: ids, value };
+    const own = does.sparesFriends ? [] : friends.filter((x) => x.space).map((x) => ({ x, space: x === me ? space : x.space, cost: regret(scene, does, x) }));
+    const blow = does.damage.dice + does.damage.flat;
+    /** What an area is worth that has these squares in it. */
+    const valueOf = (has) => {
+      const isIn = (at) => spaceSquares(at).some(has);
+      const caught = use.targets.filter(({ x }) => isIn(x.space));
+      if (!caught.length) return null;
+      const hurt = own.filter((one) => isIn(one.space) || (one.x === me && does.onSelf));
+      // A Fireball bead is kept for a group, when most of it would be wasted on the only one it reaches.
+      const used = use.entry.kind === 'item' && caught.length === 1 && blow ? Math.min(1, caught[0].x.left / blow) : 1;
+      const value = used * caught.reduce((sum, { by, extra }, i) => sum + by[1] - (i ? extra : 0), 0) - hurt.reduce((sum, { cost }) => sum + cost, 0);
+      return { value, ids: [...caught, ...(does.roll !== 'none' ? hurt : [])].map(({ x }) => x.id) };
+    };
+    let spots;
+    if (['sphere', 'cylinder', 'cube'].includes(area.shape)) {
+      const near = (point) => point.x >= 0 && point.y >= 0 && point.x <= grid.width && point.y <= grid.height
+        && distance(grid, space, { position: { x: Math.floor(point.x), y: Math.floor(point.y) }, size: 1 }) <= range;
+      // First as if there were no walls, which is quick. Only the likeliest are placed exactly.
+      spots = pointsFor(area, standing).filter(near)
+        .map((point) => ({ spot: { point }, hoped: valueOf((square) => covers(area, point, square))?.value ?? 0 }))
+        .filter(({ hoped }) => hoped > 0)
+        .sort((a, b) => b.hoped - a.hoped)
+        .filter(({ spot: { point } }) => lineClear(from, point, grid.solidWalls))
+        .slice(0, AREAS);
+    } else if (area.shape === 'emanation') spots = [{ spot: {}, hoped: Infinity }];
+    else {
+      // Straight up or down isn't a way to aim: that is someone flying right above it.
+      const middle = (at) => at + space.size / 2 - 0.5;
+      spots = standing.map(({ space: { position: { x, y } } }) => ({ x, y }))
+        .filter(({ x, y }) => x !== middle(space.position.x) || y !== middle(space.position.y))
+        .map((toward) => ({ spot: { toward }, hoped: Infinity }));
     }
+    let top = null;
+    for (const { spot, hoped } of spots) {
+      if (top && top.value >= hoped) break;
+      const { squares } = placeArea(grid, area, space, spot);
+      const found = valueOf(({ x, y }) => squares.has(key(x, y)));
+      if (found?.value > 0 && !(top?.value >= found.value)) top = { ...found, spot };
+    }
+    if (top && !(best[use.slot]?.value >= top.value)) best[use.slot] = { use, target: use.targets[0], targets: [], area: top.spot, caught: top.ids, value: top.value };
   }
   return best;
 }
@@ -344,14 +409,25 @@ export function plansFor(scene, uses, places, worthOf, { disengaged = false } = 
   });
   const [here] = rough;
   rough.sort((a, b) => b.value - a.value);
-  const looked = rough.slice(0, CLOSER);
-  if (!looked.includes(here)) looked.push(here);
   // An area is only worth working out from here and from the likeliest places.
-  const plans = looked.map(({ place, stand }) => {
+  const closely = ({ place, stand }) => {
     const single = bestFrom(scene, uses, place.space, true);
     const does = areas.length ? better(single, bestArea(scene, areas, place.space)) : single;
     return { place, stand, does, value: stand + sumOf(does) };
-  });
+  };
+  const looked = rough.slice(0, CLOSER);
+  if (!looked.includes(here)) looked.push(here);
+  const plans = looked.map(closely);
+  // The first look sees through walls. When one of them spoils much of what the likeliest places
+  // promised, the next ones are looked at too, until one keeps enough of its promise.
+  let most = Math.max(...plans.map(({ value }) => value));
+  for (const next of rough.slice(CLOSER)) {
+    if (next.value - most <= SPOILT * (next.value - next.stand)) break;
+    if (next === here) continue;
+    looked.push(next);
+    plans.push(closely(next));
+    most = Math.max(most, plans.at(-1).value);
+  }
   return { here: plans[looked.indexOf(here)], plans: plans.sort((a, b) => b.value - a.value) };
 }
 

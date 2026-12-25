@@ -22,6 +22,8 @@ export const ItemInstanceSchema = z.object({
   equipped: z.boolean().default(false),
   attuned: z.boolean().default(false),
   charges_spent: z.int().min(0).default(0),
+  /** Uses spent of its powers with a limit, by the power's id or its `shares` (our addition). */
+  powers_spent: z.record(z.string(), z.int().min(1)).optional(),
   /** A spell made it, and it disappears with the next Long Rest (Goodberry; our addition). */
   expires: z.boolean().optional(),
   notes: z.string().default(""),
@@ -154,8 +156,9 @@ export const PlayActionSchema = z
           }),
         )
         .optional(),
-      /** Resistances it has just now, besides its own (Shadowy Form; our addition). */
+      /** Resistances and Immunities it has just now, besides its own (our addition). */
       resistances: z.array(z.string()).optional(),
+      immunities: z.array(z.string()).optional(),
       critical: z.boolean().optional(),
     }),
     z.object({ type: z.literal("heal"), amount: n.min(0) }),
@@ -257,6 +260,13 @@ export const PlayActionSchema = z
       spend_only: z.boolean().optional(),
     }),
     z.object({ type: z.literal("set_charges"), id, spent: n.min(0) }),
+    /** Pays for a magic item's power: `charges` of it, a use, or the item itself (our addition). */
+    z.object({
+      type: z.literal("spend_power"),
+      id,
+      power: z.string().optional(),
+      charges: n.min(0).optional(),
+    }),
     /**
      * Buy an item at its price (`qty` times its bundle: 20 Arrows for 1 GP), paying from the coins
      * with change; `price` overrides it (`"40 GP"`: a deal, or an item without a listed price).

@@ -131,7 +131,7 @@ export function shortRest(party, catalog, seed, { healers = [] } = {}) {
       const tired = -2 * all[who].state.exhaustion;
       const [d20] = act(who, { type: 'death_save' });
       const sums = tired ? { mods: [{ source: 'Exhaustion', value: tired }], total: d20 + tired } : {};
-      tell('death-save', who, { dice: [d20], d20, ...sums, success: d20 === 20 || (d20 > 1 && d20 + tired >= 10) });
+      tell('death-save', who, { dice: [d20], d20, ...sums, success: d20 === 20 || (d20 > 1 && d20 + tired >= 10) || sheet(who).rules.includes('wound_closure') });
       const { dead, stable } = all[who].state;
       if (dead || stable) tell('status', who, { status: dead ? 'dead' : 'stable' });
     }
@@ -167,7 +167,9 @@ export function shortRest(party, catalog, seed, { healers = [] } = {}) {
 
   /** What a Short Rest gives someone back. */
   const restOf = (id) => {
-    const { play, modifiers } = sheet(id);
+    const { play, modifiers, rules } = sheet(id);
+    // Periapt of Wound Closure: Hit Dice restore twice as much.
+    const twice = rules.includes('wound_closure') ? 2 : 1;
     const before = spentBy(id);
     const from = play.hp.current;
     let now = from;
@@ -175,9 +177,9 @@ export function shortRest(party, catalog, seed, { healers = [] } = {}) {
     for (const { die, total, spent } of play.hit_dice) {
       for (let left = total - spent; left > 0; left--) {
         // The average of the die, rounded up, with the Constitution modifier.
-        if (play.hp.max - now < Math.max(1, die / 2 + 1 + modifiers.con)) break;
+        if (play.hp.max - now < twice * Math.max(1, die / 2 + 1 + modifiers.con)) break;
         const roll = rollDie(rng, die);
-        now = Math.min(play.hp.max, now + Math.max(1, roll + modifiers.con));
+        now = Math.min(play.hp.max, now + twice * Math.max(1, roll + modifiers.con));
         spend.push({ die, roll });
       }
     }
@@ -185,7 +187,7 @@ export function shortRest(party, catalog, seed, { healers = [] } = {}) {
     act(id, { type: 'short_rest', hit_dice: spend, ...(slots.length ? { recover_slots: slots } : {}) });
     if (slots.length) tell('action', id, { does: name });
     if (spend.length) {
-      tell('hit-dice', id, { dice: spend.map(({ roll }) => roll), sides: spend[0].die, each: modifiers.con });
+      tell('hit-dice', id, { dice: spend.map(({ roll }) => roll), sides: spend[0].die, each: modifiers.con, ...(twice > 1 ? { times: twice } : {}) });
       healed(id, id, 'Hit Dice', from);
     }
     const after = new Map(spentBy(id));

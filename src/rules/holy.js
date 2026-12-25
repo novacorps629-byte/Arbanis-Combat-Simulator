@@ -509,7 +509,7 @@ function freePlace(state, x, me) {
  */
 export function holyEffect(state, me, spell, { free, above, casting }) {
   const m = spell.mechanics;
-  if (m.before_fight || m.rests || isPlaced(m)) return null;
+  if (m.before_fight || m.short_rest || isPlaced(m)) return null;
   const picks = usualPicks(state, me, m);
   const type = picksType(m) ? likelyType(state, me.side, m.damage_types) : null;
   const fill = (x) => ({

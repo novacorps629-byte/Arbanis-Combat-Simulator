@@ -53,7 +53,8 @@ export function tallyFight(events) {
   const people = new Map();
   const person = (id) => {
     if (!people.has(id)) {
-      const known = everyone.find((c) => c.id === id);
+      const called = events.find(({ type, who }) => type === 'joins' && who === id);
+      const known = everyone.find((c) => c.id === id) ?? called;
       people.set(id, {
         name: known?.name ?? id, side: known?.side ?? null, ...(known?.owner ? { owner: known.owner } : {}),
         hp: known?.hp ?? 0, max: known?.max ?? 0,
@@ -250,7 +251,7 @@ export function tallyFight(events) {
           used(e.who, e.does, { n: e.n, target: e.target ?? e.targets?.[0] });
         }
         // The log has no event of its own for an item that is used up, or for a familiar's spell.
-        const [, item] = Object.entries(has[e.who] ?? {}).find(([key, own]) => /^(item|daily):/.test(key) && own.name === plain(e.does)) ?? [];
+        const [, item] = Object.entries(has[e.who] ?? {}).find(([key, own]) => /^(item|daily):/.test(key) && !own.charges && plain(own.name) === plain(e.does)) ?? [];
         if (item) spend(e.who, item, 1);
         break;
       }

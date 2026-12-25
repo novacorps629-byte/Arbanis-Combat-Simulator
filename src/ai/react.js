@@ -8,6 +8,8 @@ import { martialAnswer } from './martial.js';
 import { wildAnswer } from './wild.js';
 import { dangerAt, failChance, hitChance, price, shareLost, wanted, worth, worthOn } from './score.js';
 
+const HELPLESS = ['paralyzed', 'stunned', 'unconscious', 'petrified', 'incapacitated'];
+
 /** @param {object[]} options from legalOptions: ways to say yes, and one to say no */
 export function answerFor(scene, options, ahead = false) {
   const no = options.find(({ id }) => id === 'decline') ?? options.at(-1);
@@ -60,7 +62,27 @@ function strikeBack(scene, ways) {
 }
 
 /** What someone's hit does on average, judged by how dangerous it is. */
-const hitOf = ({ power }) => power / 0.6 / (power >= 7 ? 2 : 1);
+const hitOf = ({ power, tiny, looks }) => (power / 0.6 / (power >= 7 ? 2 : 1)) * (tiny && !looks ? 0.35 : 1);
+
+/**
+ * Whether a Reaction that spoils one hit, such as Parry or Uncanny Dodge, is better kept for someone
+ * worse who is still to act before this creature's next turn. Never when this hit could drop it.
+ */
+function worseToCome(scene, roller) {
+  const { me, standing, view, profile } = scene;
+  if (!roller || profile.cunning < 0.25) return false;
+  const now = hitOf(roller);
+  if (me.left <= 1.5 * now) return false;
+  const { order, turn } = view;
+  const at = Math.max(0, order.indexOf(turn));
+  const next = [...order.slice(at + 1), ...order.slice(0, at)];
+  const before = next.slice(0, Math.max(0, next.indexOf(me.id)));
+  return standing.some((x) => {
+    if (x.id === roller.id || !before.includes(x.id) || x.near > 5 || x.conditions.some((id) => HELPLESS.includes(id))) return false;
+    const attacks = x.power >= 7 ? 2 : 1;
+    return (1 - (1 - hitChance(x.hit, me.ac)) ** attacks) * hitOf(x) > now;
+  });
+}
 
 /**
  * Whether a hit is worth a charm charge, as with Hagstone: a reroll that keeps the lower die. How
@@ -121,6 +143,11 @@ function afterRoll(scene, { kind, by, target, total, amount, die, moment, featur
   }
   if (kind === 'roll_reaction') {
     const roller = find(by);
+    if (moment === 'damage_rolled') {
+      // Worth it when all of it is likely to count, or when it keeps a friend up.
+      const swing = die ? (amount + 1) / 2 : amount;
+      return total >= swing || friends.some((x) => !x.down && x.left <= total) ? yes : null;
+    }
     const aimed = find(target);
     if (total !== undefined && amount !== undefined && moment?.startsWith('attack') && aimed) {
       const swing = die ? (amount + 1) / 2 : amount;
@@ -157,7 +184,8 @@ function afterRoll(scene, { kind, by, target, total, amount, die, moment, featur
   if (kind === 'counterspell') return worthCountering(scene, find(by), level) ? yes : null;
   if (kind === 'before_roll') return profile.spending >= 0.5 ? yes : null;
   if (kind === 'parry' && feature === 'Shield') return worthShielding(scene, find(by)) ? yes : null;
-  // Parry, Uncanny Dodge, Legendary Resistance and the like cost little and are always good.
+  if ((kind === 'parry' || kind === 'uncanny_dodge') && worseToCome(scene, find(by ?? scene.view.turn))) return null;
+  // Legendary Resistance and the like cost little and are always good.
   return yes;
 }
 

@@ -1,6 +1,6 @@
 {
   "name": "arbanis-combat-simulator",
-  "version": "0.36.0",
+  "version": "0.37.0",
   "description": "Runs D&D fights on a grid under the 2024 rules (SRD 5.2.1)",
   "private": true,
   "license": "UNLICENSED",
@@ -20,6 +20,8 @@
     "test:rules": "node --test \"test/rules/*.rules.js\" \"test/log/*.rules.js\" \"test/ai/*.rules.js\" \"test/run/*.rules.js\"",
     "official": "node --max-semi-space-size=96 src/run/official.js",
     "tactics:speed": "node test/ai/speed.js",
+    "start": "node bin/start.js",
+    "windows:pack": "node bin/pack-windows.js",
     "trial": "node --test test/engine-trial/engine.trial.js test/core/engine-grid.trial.js",
     "trial:speed": "node test/engine-trial/speed.js",
     "trial:options": "node test/engine-trial/options.js"

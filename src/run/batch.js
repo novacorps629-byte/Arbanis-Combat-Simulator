@@ -28,9 +28,10 @@ export const FIGHTS_PER_JOB = 5;
  * @param {string} [how.name] the result's name, when it shouldn't be made from the fight's
  * @param {string} [how.contentRoot] where the content is read from, as in loadContent
  * @param {(done: number) => void} [how.onProgress]
+ * @param {AbortSignal} [how.signal] stops the batch, which then leaves nothing behind
  * @returns {Promise<{ name: string, folder: string, summary: object, seconds: number, cores: number }>}
  */
-export async function runBatch(plan, { fights, seed, tactics: asked, cores = availableParallelism(), root = RESULTS, name, contentRoot, onProgress }) {
+export async function runBatch(plan, { fights, seed, tactics: asked, cores = availableParallelism(), root = RESULTS, name, contentRoot, onProgress, signal }) {
   const side = ourSide(plan.parts[0].setup);
   const tactics = tacticsFor(fights, asked, plan.settings);
   const summary = {
@@ -59,6 +60,7 @@ export async function runBatch(plan, { fights, seed, tactics: asked, cores = ava
     const waiting = new Map();
     let written = 0;
     const workers = [];
+    signal?.throwIfAborted();
     const take = (job) => {
       waiting.set(job.index, job);
       for (let ready; (ready = waiting.get(written)); written++) {
@@ -79,6 +81,7 @@ export async function runBatch(plan, { fights, seed, tactics: asked, cores = ava
         worker.on('message', (job) => (job.problem ? reject(new Error(job.problem)) : take(job)));
         worker.on('error', reject);
         worker.on('exit', resolve);
+        signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
       })));
     } catch (error) {
       await Promise.all(workers.map((worker) => worker.terminate()));

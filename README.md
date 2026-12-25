@@ -30,6 +30,18 @@ npm run test:rules
 
 `node bin/sim.js check` checks every content file and says what is wrong in plain words. `npm test` runs the tests that don't need the rules engine, `npm run test:content` runs the ones for the content and `npm run test:rules` the ones for the rules, the log, the tactics and whole batches, which do. All of them run on Windows and Linux for each pull request.
 
+## The Windows folder
+
+One folder that runs on a Windows PC without the internet and with nothing installed, not even Node.js. Double-clicking `Start Arbanis.cmd` in it opens a page in the browser, where a saved fight can be chosen, played and watched. To make it, after the steps under Install:
+
+```
+npm run windows:pack
+```
+
+This downloads Node.js for Windows, checks that it is the right file, and writes a zip file in `windows`, which isn't part of the repository. Extract all of it before starting it. `Read me.txt` in the folder says the rest.
+
+`npm start` opens the same page from the repository, on any computer. `src/run/serve.js` is the small server behind it, which only this computer can reach, and `web/start.html` is the page. Results of the folder are in its own `results`. The page always uses the same address, because the browser keeps the marks of a replay by address.
+
 ## Playing fights and asking about them
 
 Each command first says one sentence that can be read aloud, then the details. Add `--json` for the same as data. `sim` here stands for `node bin/sim.js`.

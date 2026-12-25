@@ -92,6 +92,20 @@ export function createStartServer({ results = RESULTS, contentRoot } = {}) {
       throw error instanceof Refused || error instanceof TypeError || error instanceof RangeError || error instanceof ReferenceError || error.code ? error : new Refused(400, error.message);
     }
   }
+  /** Does something with the content as it is on disk now, and with the character screen's own code. */
+  async function character(act) {
+    const [screen, { loadContent }] = await Promise.all([import('./character-screen.js'), import('./content.js')]);
+    const content = await loadContent(contentRoot);
+    if (content.problems.length) {
+      const [{ file, message }] = content.problems;
+      throw new Refused(500, `Some content has problems, so nothing can be made or saved. The first is in ${file}: ${message}`);
+    }
+    try {
+      return act(screen, content);
+    } catch (error) {
+      throw error instanceof Refused || error instanceof TypeError || error instanceof RangeError || error instanceof ReferenceError || error.code ? error : new Refused(400, error.message);
+    }
+  }
   const picture = (id) => build((_, { maps }) => {
     const map = maps.get(id);
     if (!map?.picture) throw new Refused(404, 'There is no such picture.');
@@ -108,11 +122,16 @@ export function createStartServer({ results = RESULTS, contentRoot } = {}) {
       job,
     }),
     'GET /fight': () => ({ html: pageText('fight.html') }),
+    'GET /character': () => ({ html: readFileSync(join(HOME, 'web/character.html')) }),
     'GET /api/parts': () => build((builder, content) => builder.partsOf(content)),
     'GET /api/fight': () => build((builder, content) => builder.changeFight(builder.newFight(), null, content)),
     'POST /api/fight': ({ setup, step }) => build((builder, content) => builder.changeFight(setup, step, content)),
     'POST /api/fight/save': (sent) => build((builder, content) => builder.saveFight(sent, content, contentRoot)),
     'POST /api/strategy/save': (sent) => build((builder, content) => builder.saveStrategy(sent, content, contentRoot)),
+    'GET /api/character-parts': () => character((screen, content) => screen.partsOfCharacter(content)),
+    'GET /api/character': () => character((screen, content) => screen.viewCharacter(screen.newCharacter(), {}, content)),
+    'POST /api/character': ({ build: raw, carry, step }) => character((screen, content) => screen.changeCharacter(raw, carry, step, content)),
+    'POST /api/character/save': (sent) => character((screen, content) => screen.saveCharacter(sent, content, contentRoot)),
     'GET /api/run': () => job ?? { state: 'none' },
     'POST /api/run': startRun,
     'POST /api/stop': () => {
@@ -125,6 +144,7 @@ export function createStartServer({ results = RESULTS, contentRoot } = {}) {
   const named = {
     replay: async (name) => ({ html: await replayOf(name) }),
     'api/fight': (id) => build((builder, content) => builder.openFight(id, content)),
+    'api/character': (id) => character((screen, content) => screen.openCharacter(id, content)),
     'map-picture': picture,
   };
 
@@ -136,7 +156,7 @@ export function createStartServer({ results = RESULTS, contentRoot } = {}) {
     try {
       refuseOthers(request);
       const { pathname } = new URL(request.url, `http://${ADDRESS}`);
-      const [, kind, name] = (request.method === 'GET' && /^\/(replay|api\/fight|map-picture)\/([a-z0-9-]+)$/.exec(pathname)) || [];
+      const [, kind, name] = (request.method === 'GET' && /^\/(replay|api\/fight|api\/character|map-picture)\/([a-z0-9-]+)$/.exec(pathname)) || [];
       const act = kind ? () => named[kind](name) : answers[`${request.method} ${pathname}`];
       if (!act) throw new Refused(404, 'There is no such page.');
       const answer = await act(request.method === 'POST' ? await readBody(request) : undefined);

@@ -257,11 +257,21 @@ export function ourParty(content) {
   return found.members.map(({ use }) => ({ use, ...asSaved(use, content) }));
 }
 
-/** The tactics and extra items that someone with a sheet has in the saved fights. */
-export function asSaved(use, { setups, profiles }) {
-  const member = [...setups.values()].filter(({ characters }) => !characters).flatMap(({ sides }) => sides.flatMap(({ members }) => members)).find((x) => x.use === use);
-  const profile = member?.profile ?? (profiles.has(`careful-${use}`) ? `careful-${use}` : undefined);
-  return { ...(profile ? { profile } : {}), ...(member?.carry ? { carry: { ...member.carry } } : {}) };
+const SAVED_TACTICS = {
+  bard: 'careful-healer', cleric: 'careful-healer', druid: 'careful-healer',
+  sorcerer: 'careful-caster', warlock: 'careful-caster', wizard: 'careful-caster', witch: 'careful-caster',
+  ranger: 'archer', rogue: 'archer',
+  barbarian: 'front-line', fighter: 'front-line', monk: 'front-line', paladin: 'front-line',
+};
+
+/** The tactics and extra items that someone with a sheet has in the saved fights, or on its own sheet. */
+export function asSaved(use, { setups, profiles, characters }) {
+  const member = [...setups.values()].filter(({ characters: own }) => !own).flatMap(({ sides }) => sides.flatMap(({ members }) => members)).find((x) => x.use === use);
+  const sheet = characters?.get(use);
+  const byClass = sheet?.source === 'the character screen' ? SAVED_TACTICS[sheet.class_id] : undefined;
+  const profile = member?.profile ?? (profiles.has(`careful-${use}`) ? `careful-${use}` : (byClass && profiles.has(byClass) ? byClass : undefined));
+  const carry = member?.carry ?? sheet?.carry;
+  return { ...(profile ? { profile } : {}), ...(carry && Object.keys(carry).length ? { carry: { ...carry } } : {}) };
 }
 
 const FILLER = ['a', 'an', 'the', 'of', 'human', 'character', 'characters', 'adventurer', 'adventurers', 'domain', 'path', 'college', 'circle', 'oath', 'warrior', 'patron', 'sorcery', 'way'];

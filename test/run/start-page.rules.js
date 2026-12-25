@@ -3,6 +3,7 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { createServer } from 'node:net';
@@ -126,6 +127,9 @@ test('the Windows folder has everything it needs, wherever it stands', async () 
     assert.equal(dataIn(await (await fetch(new URL(`replay/${job.result}`, at))).text()).fights.length, 1);
     assert.ok(existsSync(join(folder, 'results', job.result, 'summary.json')));
   } finally {
+    // Windows can't delete the folder that a running program works in.
+    const ended = child.exitCode === null && child.signalCode === null ? once(child, 'exit') : null;
     child.kill();
+    await ended;
   }
 });

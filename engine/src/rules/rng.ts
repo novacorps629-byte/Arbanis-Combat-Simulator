@@ -52,6 +52,8 @@ export type RollNote =
       readonly total: number;
       readonly mode: RollMode;
       readonly reasons: readonly string[];
+      /** What put a number in the place of the d20 (Prescience). */
+      readonly replaced?: string;
     }
   /** A single die or two with their own meaning: a Death Saving Throw, a Recharge, a bonus die. */
   | {

@@ -1722,6 +1722,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -2462,6 +2465,9 @@
                                     "additionalProperties": false
                                   },
                                   "vapor": {
+                                    "type": "boolean"
+                                  },
+                                  "hover": {
                                     "type": "boolean"
                                   },
                                   "blinks": {
@@ -4066,6 +4072,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -4806,6 +4815,9 @@
                                     "additionalProperties": false
                                   },
                                   "vapor": {
+                                    "type": "boolean"
+                                  },
+                                  "hover": {
                                     "type": "boolean"
                                   },
                                   "blinks": {
@@ -6166,6 +6178,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -6906,6 +6921,9 @@
                                     "additionalProperties": false
                                   },
                                   "vapor": {
+                                    "type": "boolean"
+                                  },
+                                  "hover": {
                                     "type": "boolean"
                                   },
                                   "blinks": {
@@ -8123,6 +8141,9 @@
                               "additionalProperties": false
                             },
                             "vapor": {
+                              "type": "boolean"
+                            },
+                            "hover": {
                               "type": "boolean"
                             },
                             "blinks": {
@@ -9358,6 +9379,9 @@
                                 "vapor": {
                                   "type": "boolean"
                                 },
+                                "hover": {
+                                  "type": "boolean"
+                                },
                                 "blinks": {
                                   "type": "boolean"
                                 },
@@ -10098,6 +10122,9 @@
                                   "additionalProperties": false
                                 },
                                 "vapor": {
+                                  "type": "boolean"
+                                },
+                                "hover": {
                                   "type": "boolean"
                                 },
                                 "blinks": {
@@ -11919,6 +11946,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -12659,6 +12689,9 @@
                                     "additionalProperties": false
                                   },
                                   "vapor": {
+                                    "type": "boolean"
+                                  },
+                                  "hover": {
                                     "type": "boolean"
                                   },
                                   "blinks": {
@@ -14907,6 +14940,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -15647,6 +15683,9 @@
                                     "additionalProperties": false
                                   },
                                   "vapor": {
+                                    "type": "boolean"
+                                  },
+                                  "hover": {
                                     "type": "boolean"
                                   },
                                   "blinks": {
@@ -17251,6 +17290,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -17991,6 +18033,9 @@
                                     "additionalProperties": false
                                   },
                                   "vapor": {
+                                    "type": "boolean"
+                                  },
+                                  "hover": {
                                     "type": "boolean"
                                   },
                                   "blinks": {
@@ -19351,6 +19396,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -20091,6 +20139,9 @@
                                     "additionalProperties": false
                                   },
                                   "vapor": {
+                                    "type": "boolean"
+                                  },
+                                  "hover": {
                                     "type": "boolean"
                                   },
                                   "blinks": {
@@ -21308,6 +21359,9 @@
                               "additionalProperties": false
                             },
                             "vapor": {
+                              "type": "boolean"
+                            },
+                            "hover": {
                               "type": "boolean"
                             },
                             "blinks": {
@@ -22543,6 +22597,9 @@
                                 "vapor": {
                                   "type": "boolean"
                                 },
+                                "hover": {
+                                  "type": "boolean"
+                                },
                                 "blinks": {
                                   "type": "boolean"
                                 },
@@ -23283,6 +23340,9 @@
                                   "additionalProperties": false
                                 },
                                 "vapor": {
+                                  "type": "boolean"
+                                },
+                                "hover": {
                                   "type": "boolean"
                                 },
                                 "blinks": {
@@ -25104,6 +25164,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -25844,6 +25907,9 @@
                                     "additionalProperties": false
                                   },
                                   "vapor": {
+                                    "type": "boolean"
+                                  },
+                                  "hover": {
                                     "type": "boolean"
                                   },
                                   "blinks": {
@@ -28092,6 +28158,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -28832,6 +28901,9 @@
                                     "additionalProperties": false
                                   },
                                   "vapor": {
+                                    "type": "boolean"
+                                  },
+                                  "hover": {
                                     "type": "boolean"
                                   },
                                   "blinks": {
@@ -30436,6 +30508,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -31176,6 +31251,9 @@
                                     "additionalProperties": false
                                   },
                                   "vapor": {
+                                    "type": "boolean"
+                                  },
+                                  "hover": {
                                     "type": "boolean"
                                   },
                                   "blinks": {
@@ -32536,6 +32614,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -33276,6 +33357,9 @@
                                     "additionalProperties": false
                                   },
                                   "vapor": {
+                                    "type": "boolean"
+                                  },
+                                  "hover": {
                                     "type": "boolean"
                                   },
                                   "blinks": {
@@ -34493,6 +34577,9 @@
                               "additionalProperties": false
                             },
                             "vapor": {
+                              "type": "boolean"
+                            },
+                            "hover": {
                               "type": "boolean"
                             },
                             "blinks": {
@@ -35728,6 +35815,9 @@
                                 "vapor": {
                                   "type": "boolean"
                                 },
+                                "hover": {
+                                  "type": "boolean"
+                                },
                                 "blinks": {
                                   "type": "boolean"
                                 },
@@ -36468,6 +36558,9 @@
                                   "additionalProperties": false
                                 },
                                 "vapor": {
+                                  "type": "boolean"
+                                },
+                                "hover": {
                                   "type": "boolean"
                                 },
                                 "blinks": {
@@ -38289,6 +38382,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -39029,6 +39125,9 @@
                                     "additionalProperties": false
                                   },
                                   "vapor": {
+                                    "type": "boolean"
+                                  },
+                                  "hover": {
                                     "type": "boolean"
                                   },
                                   "blinks": {
@@ -41277,6 +41376,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -42017,6 +42119,9 @@
                                     "additionalProperties": false
                                   },
                                   "vapor": {
+                                    "type": "boolean"
+                                  },
+                                  "hover": {
                                     "type": "boolean"
                                   },
                                   "blinks": {
@@ -43621,6 +43726,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -44361,6 +44469,9 @@
                                     "additionalProperties": false
                                   },
                                   "vapor": {
+                                    "type": "boolean"
+                                  },
+                                  "hover": {
                                     "type": "boolean"
                                   },
                                   "blinks": {
@@ -45721,6 +45832,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -46461,6 +46575,9 @@
                                     "additionalProperties": false
                                   },
                                   "vapor": {
+                                    "type": "boolean"
+                                  },
+                                  "hover": {
                                     "type": "boolean"
                                   },
                                   "blinks": {
@@ -47678,6 +47795,9 @@
                               "additionalProperties": false
                             },
                             "vapor": {
+                              "type": "boolean"
+                            },
+                            "hover": {
                               "type": "boolean"
                             },
                             "blinks": {
@@ -48913,6 +49033,9 @@
                                 "vapor": {
                                   "type": "boolean"
                                 },
+                                "hover": {
+                                  "type": "boolean"
+                                },
                                 "blinks": {
                                   "type": "boolean"
                                 },
@@ -49653,6 +49776,9 @@
                                   "additionalProperties": false
                                 },
                                 "vapor": {
+                                  "type": "boolean"
+                                },
+                                "hover": {
                                   "type": "boolean"
                                 },
                                 "blinks": {
@@ -51474,6 +51600,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -52214,6 +52343,9 @@
                                     "additionalProperties": false
                                   },
                                   "vapor": {
+                                    "type": "boolean"
+                                  },
+                                  "hover": {
                                     "type": "boolean"
                                   },
                                   "blinks": {
@@ -54536,6 +54668,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -55276,6 +55411,9 @@
                                     "additionalProperties": false
                                   },
                                   "vapor": {
+                                    "type": "boolean"
+                                  },
+                                  "hover": {
                                     "type": "boolean"
                                   },
                                   "blinks": {
@@ -56880,6 +57018,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -57620,6 +57761,9 @@
                                     "additionalProperties": false
                                   },
                                   "vapor": {
+                                    "type": "boolean"
+                                  },
+                                  "hover": {
                                     "type": "boolean"
                                   },
                                   "blinks": {
@@ -58980,6 +59124,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -59720,6 +59867,9 @@
                                     "additionalProperties": false
                                   },
                                   "vapor": {
+                                    "type": "boolean"
+                                  },
+                                  "hover": {
                                     "type": "boolean"
                                   },
                                   "blinks": {
@@ -60937,6 +61087,9 @@
                               "additionalProperties": false
                             },
                             "vapor": {
+                              "type": "boolean"
+                            },
+                            "hover": {
                               "type": "boolean"
                             },
                             "blinks": {
@@ -62172,6 +62325,9 @@
                                 "vapor": {
                                   "type": "boolean"
                                 },
+                                "hover": {
+                                  "type": "boolean"
+                                },
                                 "blinks": {
                                   "type": "boolean"
                                 },
@@ -62912,6 +63068,9 @@
                                   "additionalProperties": false
                                 },
                                 "vapor": {
+                                  "type": "boolean"
+                                },
+                                "hover": {
                                   "type": "boolean"
                                 },
                                 "blinks": {
@@ -64733,6 +64892,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -65473,6 +65635,9 @@
                                     "additionalProperties": false
                                   },
                                   "vapor": {
+                                    "type": "boolean"
+                                  },
+                                  "hover": {
                                     "type": "boolean"
                                   },
                                   "blinks": {
@@ -68038,6 +68203,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -68778,6 +68946,9 @@
                                       "additionalProperties": false
                                     },
                                     "vapor": {
+                                      "type": "boolean"
+                                    },
+                                    "hover": {
                                       "type": "boolean"
                                     },
                                     "blinks": {
@@ -70382,6 +70553,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -71122,6 +71296,9 @@
                                       "additionalProperties": false
                                     },
                                     "vapor": {
+                                      "type": "boolean"
+                                    },
+                                    "hover": {
                                       "type": "boolean"
                                     },
                                     "blinks": {
@@ -72482,6 +72659,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -73222,6 +73402,9 @@
                                       "additionalProperties": false
                                     },
                                     "vapor": {
+                                      "type": "boolean"
+                                    },
+                                    "hover": {
                                       "type": "boolean"
                                     },
                                     "blinks": {
@@ -74439,6 +74622,9 @@
                                 "additionalProperties": false
                               },
                               "vapor": {
+                                "type": "boolean"
+                              },
+                              "hover": {
                                 "type": "boolean"
                               },
                               "blinks": {
@@ -75674,6 +75860,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -76414,6 +76603,9 @@
                                     "additionalProperties": false
                                   },
                                   "vapor": {
+                                    "type": "boolean"
+                                  },
+                                  "hover": {
                                     "type": "boolean"
                                   },
                                   "blinks": {
@@ -78235,6 +78427,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -78975,6 +79170,9 @@
                                       "additionalProperties": false
                                     },
                                     "vapor": {
+                                      "type": "boolean"
+                                    },
+                                    "hover": {
                                       "type": "boolean"
                                     },
                                     "blinks": {
@@ -81223,6 +81421,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -81963,6 +82164,9 @@
                                       "additionalProperties": false
                                     },
                                     "vapor": {
+                                      "type": "boolean"
+                                    },
+                                    "hover": {
                                       "type": "boolean"
                                     },
                                     "blinks": {
@@ -83567,6 +83771,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -84307,6 +84514,9 @@
                                       "additionalProperties": false
                                     },
                                     "vapor": {
+                                      "type": "boolean"
+                                    },
+                                    "hover": {
                                       "type": "boolean"
                                     },
                                     "blinks": {
@@ -85667,6 +85877,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -86407,6 +86620,9 @@
                                       "additionalProperties": false
                                     },
                                     "vapor": {
+                                      "type": "boolean"
+                                    },
+                                    "hover": {
                                       "type": "boolean"
                                     },
                                     "blinks": {
@@ -87624,6 +87840,9 @@
                                 "additionalProperties": false
                               },
                               "vapor": {
+                                "type": "boolean"
+                              },
+                              "hover": {
                                 "type": "boolean"
                               },
                               "blinks": {
@@ -88859,6 +89078,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -89599,6 +89821,9 @@
                                     "additionalProperties": false
                                   },
                                   "vapor": {
+                                    "type": "boolean"
+                                  },
+                                  "hover": {
                                     "type": "boolean"
                                   },
                                   "blinks": {
@@ -91420,6 +91645,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -92160,6 +92388,9 @@
                                       "additionalProperties": false
                                     },
                                     "vapor": {
+                                      "type": "boolean"
+                                    },
+                                    "hover": {
                                       "type": "boolean"
                                     },
                                     "blinks": {
@@ -94408,6 +94639,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -95148,6 +95382,9 @@
                                       "additionalProperties": false
                                     },
                                     "vapor": {
+                                      "type": "boolean"
+                                    },
+                                    "hover": {
                                       "type": "boolean"
                                     },
                                     "blinks": {
@@ -96752,6 +96989,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -97492,6 +97732,9 @@
                                       "additionalProperties": false
                                     },
                                     "vapor": {
+                                      "type": "boolean"
+                                    },
+                                    "hover": {
                                       "type": "boolean"
                                     },
                                     "blinks": {
@@ -98852,6 +99095,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -99592,6 +99838,9 @@
                                       "additionalProperties": false
                                     },
                                     "vapor": {
+                                      "type": "boolean"
+                                    },
+                                    "hover": {
                                       "type": "boolean"
                                     },
                                     "blinks": {
@@ -100809,6 +101058,9 @@
                                 "additionalProperties": false
                               },
                               "vapor": {
+                                "type": "boolean"
+                              },
+                              "hover": {
                                 "type": "boolean"
                               },
                               "blinks": {
@@ -102044,6 +102296,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -102784,6 +103039,9 @@
                                     "additionalProperties": false
                                   },
                                   "vapor": {
+                                    "type": "boolean"
+                                  },
+                                  "hover": {
                                     "type": "boolean"
                                   },
                                   "blinks": {
@@ -104605,6 +104863,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -105345,6 +105606,9 @@
                                       "additionalProperties": false
                                     },
                                     "vapor": {
+                                      "type": "boolean"
+                                    },
+                                    "hover": {
                                       "type": "boolean"
                                     },
                                     "blinks": {
@@ -107593,6 +107857,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -108333,6 +108600,9 @@
                                       "additionalProperties": false
                                     },
                                     "vapor": {
+                                      "type": "boolean"
+                                    },
+                                    "hover": {
                                       "type": "boolean"
                                     },
                                     "blinks": {
@@ -109937,6 +110207,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -110677,6 +110950,9 @@
                                       "additionalProperties": false
                                     },
                                     "vapor": {
+                                      "type": "boolean"
+                                    },
+                                    "hover": {
                                       "type": "boolean"
                                     },
                                     "blinks": {
@@ -112037,6 +112313,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -112777,6 +113056,9 @@
                                       "additionalProperties": false
                                     },
                                     "vapor": {
+                                      "type": "boolean"
+                                    },
+                                    "hover": {
                                       "type": "boolean"
                                     },
                                     "blinks": {
@@ -113994,6 +114276,9 @@
                                 "additionalProperties": false
                               },
                               "vapor": {
+                                "type": "boolean"
+                              },
+                              "hover": {
                                 "type": "boolean"
                               },
                               "blinks": {
@@ -115229,6 +115514,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -115969,6 +116257,9 @@
                                     "additionalProperties": false
                                   },
                                   "vapor": {
+                                    "type": "boolean"
+                                  },
+                                  "hover": {
                                     "type": "boolean"
                                   },
                                   "blinks": {
@@ -117790,6 +118081,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -118530,6 +118824,9 @@
                                       "additionalProperties": false
                                     },
                                     "vapor": {
+                                      "type": "boolean"
+                                    },
+                                    "hover": {
                                       "type": "boolean"
                                     },
                                     "blinks": {
@@ -120852,6 +121149,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -121592,6 +121892,9 @@
                                       "additionalProperties": false
                                     },
                                     "vapor": {
+                                      "type": "boolean"
+                                    },
+                                    "hover": {
                                       "type": "boolean"
                                     },
                                     "blinks": {
@@ -123196,6 +123499,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -123936,6 +124242,9 @@
                                       "additionalProperties": false
                                     },
                                     "vapor": {
+                                      "type": "boolean"
+                                    },
+                                    "hover": {
                                       "type": "boolean"
                                     },
                                     "blinks": {
@@ -125296,6 +125605,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -126036,6 +126348,9 @@
                                       "additionalProperties": false
                                     },
                                     "vapor": {
+                                      "type": "boolean"
+                                    },
+                                    "hover": {
                                       "type": "boolean"
                                     },
                                     "blinks": {
@@ -127253,6 +127568,9 @@
                                 "additionalProperties": false
                               },
                               "vapor": {
+                                "type": "boolean"
+                              },
+                              "hover": {
                                 "type": "boolean"
                               },
                               "blinks": {
@@ -128488,6 +128806,9 @@
                                   "vapor": {
                                     "type": "boolean"
                                   },
+                                  "hover": {
+                                    "type": "boolean"
+                                  },
                                   "blinks": {
                                     "type": "boolean"
                                   },
@@ -129228,6 +129549,9 @@
                                     "additionalProperties": false
                                   },
                                   "vapor": {
+                                    "type": "boolean"
+                                  },
+                                  "hover": {
                                     "type": "boolean"
                                   },
                                   "blinks": {
@@ -131049,6 +131373,9 @@
                                     "vapor": {
                                       "type": "boolean"
                                     },
+                                    "hover": {
+                                      "type": "boolean"
+                                    },
                                     "blinks": {
                                       "type": "boolean"
                                     },
@@ -131789,6 +132116,9 @@
                                       "additionalProperties": false
                                     },
                                     "vapor": {
+                                      "type": "boolean"
+                                    },
+                                    "hover": {
                                       "type": "boolean"
                                     },
                                     "blinks": {

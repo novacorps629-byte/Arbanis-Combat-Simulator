@@ -2949,6 +2949,7 @@
                             "save": null,
                             "range": 30,
                             "many": false,
+                            "presents": true,
                             "creature_types": [],
                             "removes": [],
                             "reduces_attack_damage": null,
@@ -4633,6 +4634,7 @@
                             "needs_sight": true,
                             "range": 30,
                             "many": false,
+                            "presents": true,
                             "creature_types": [],
                             "removes": [],
                             "reduces_attack_damage": null,
@@ -4692,6 +4694,7 @@
                             "needs_sight": true,
                             "range": 30,
                             "many": false,
+                            "presents": true,
                             "creature_types": [],
                             "removes": [],
                             "reduces_attack_damage": null,
@@ -4734,6 +4737,7 @@
                             },
                             "range": 30,
                             "many": true,
+                            "presents": true,
                             "creature_types": [
                                 "undead"
                             ],
@@ -12148,6 +12152,7 @@
                             "many": true,
                             "most": "cha",
                             "sees": true,
+                            "presents": true,
                             "creature_types": [],
                             "removes": [],
                             "reduces_attack_damage": null,
@@ -131053,7 +131058,7 @@
             "id": "draconic-spirit",
             "name": "Draconic Spirit",
             "source": "srd-5.2.1",
-            "description": "Summon Dragon's spirit. The damage type of its Breath Weapon is chosen when it's summoned, among its Resistances.",
+            "description": "Summon Dragon's spirit. The damage type of its Breath Weapon, and the Resistance it shares, are chosen when it's summoned, among its Resistances.",
             "choices": {
                 "resistance": [
                     "acid",
@@ -131061,7 +131066,17 @@
                     "fire",
                     "lightning",
                     "poison"
+                ],
+                "breath": [
+                    "acid",
+                    "cold",
+                    "fire",
+                    "lightning",
+                    "poison"
                 ]
+            },
+            "same_as": {
+                "breath": "resistance"
             },
             "stat_block": {
                 "size": "Large",
@@ -131140,7 +131155,7 @@
                     },
                     {
                         "name": "Breath Weapon",
-                        "text": "_Dexterity Saving Throw:_ DC {spell_dc}, each creature in a 30-foot Cone. _Failure:_ 7 (2d6) {resistance} damage. _Success:_ Half damage.",
+                        "text": "_Dexterity Saving Throw:_ DC {spell_dc}, each creature in a 30-foot Cone. _Failure:_ 7 (2d6) {breath} damage. _Success:_ Half damage.",
                         "save": {
                             "ability": "dex",
                             "dc": "=spell_dc",
@@ -131148,7 +131163,7 @@
                                 {
                                     "average": 7,
                                     "dice": "2d6",
-                                    "type": "{resistance}"
+                                    "type": "{breath}"
                                 }
                             ],
                             "on_success": "half",

@@ -222,6 +222,8 @@ export interface Decision {
     | "slow_fall"
     | "fall_into_water"
     | "counterspell"
+    /** Where to come back (Blink), one of several places (P24). */
+    | "returns"
     // Our additions, for the Bard and the Warlock (P26).
     | "peerless_skill"
     | "dark_ones_own_luck"
@@ -260,6 +262,7 @@ export interface DecisionAbout {
     | "save_declared"
     | "save_rolled"
     | "check_declared"
+    | "initiative_declared"
     | "check_rolled"
     | "damage_rolled"
     | "damage"
@@ -307,7 +310,9 @@ export interface ReactableRoll {
 }
 
 /** A d20 roll about to be made. */
-export type RollToCome = Pick<ReactableRoll, "kind" | "roller" | "at"> & {
+export type RollToCome = Pick<ReactableRoll, "roller" | "at"> & {
+  /** An Initiative roll is a check too, but nothing depends on whether it succeeds. */
+  readonly kind: ReactableRoll["kind"] | "initiative";
   /** What it has to reach, for a save (P37). */
   readonly dc?: number;
 };
@@ -527,7 +532,7 @@ export function reactBefore(roll: RollToCome, what: Message, decide: Decide): Be
       const die = r.die ? `1d${r.die}` : null;
       dice.push({
         label: r.name,
-        rolls: [roll.kind],
+        rolls: roll.kind === "initiative" ? [] : [roll.kind],
         abilities: [],
         dice: die,
         bonus: r.bonus,

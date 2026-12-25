@@ -8,7 +8,7 @@ import { coverFrom, lineClear, look } from '../core/sight.js';
 import { sparing, transmuted, twins } from './arcane.js';
 import { auraWorth } from './holy.js';
 import { formsOf } from './martial.js';
-import { bestWeapon, caution, dangerAt, feetLeft, feetTo, getsThrough, groundHarm, harm, looksImmune, modeOf, price, ruleWorth, seenAhead, suffers, typeFor, wanted, worth, worthOn } from './score.js';
+import { brokenWorth, bestWeapon, caution, dangerAt, feetLeft, feetTo, getsThrough, groundHarm, harm, looksImmune, modeOf, price, ruleWorth, seenAhead, suffers, typeFor, wanted, worth, worthOn } from './score.js';
 
 /** How many places are looked at closely. */
 const CLOSER = 8;
@@ -433,7 +433,10 @@ export function bestArea(scene, uses, space) {
       const found = valueOf(({ x, y }) => squares.has(key(x, y)));
       if (found?.value > 0 && !(top?.value >= found.value)) top = { ...found, spot };
     }
-    if (top && !(best[use.slot]?.value >= top.value)) best[use.slot] = { use, target: use.targets[0], targets: [], area: top.spot, caught: top.ids, value: top.value, ...(top.change ? { change: top.change } : {}) };
+    // What an area takes from an enemy that looking ahead doesn't see.
+    const broken = !top || !does.breaks ? 0 : use.targets.filter(({ x }) => top.ids.includes(x.id)).reduce((sum, { x }) => sum + brokenWorth(scene, does, x), 0);
+    const [first] = use.targets;
+    if (top && !(best[use.slot]?.value >= top.value)) best[use.slot] = { use, target: broken ? { ...first, ahead: (first.ahead ?? 0) + broken } : first, targets: [], area: top.spot, caught: top.ids, value: top.value, ...(top.change ? { change: top.change } : {}) };
   }
   return best;
 }

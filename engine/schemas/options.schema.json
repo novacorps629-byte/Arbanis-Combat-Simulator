@@ -8696,6 +8696,9 @@
                   "vapor": {
                     "type": "boolean"
                   },
+                  "hover": {
+                    "type": "boolean"
+                  },
                   "blinks": {
                     "type": "boolean"
                   },

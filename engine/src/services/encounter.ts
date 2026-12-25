@@ -102,6 +102,8 @@ import {
   type RollToCome,
   resolveMode,
   rollAbilityCheck,
+  d20Or,
+  reactBefore,
   rollD20,
   rollD20Test,
   rollDeathSave,
@@ -717,7 +719,8 @@ const lastingSays = (
     | "aloft"
     | "wards"
     | "sees_invisible"
-    | "vapor",
+    | "vapor"
+    | "hover",
 ): boolean => e.marks.some((m) => m.on === id && m.modifier?.[rule] !== undefined);
 
 /** What a spell lets it do with an action more on its turn, while it still has it (Haste). */
@@ -1365,7 +1368,9 @@ function run(
     free: boolean;
     fate: string | null;
   }[] => {
-    if (e.round === 0 || !roll.roller.id) return [];
+    const { kind } = roll;
+    // On Initiative rolls only Prescience is used (D138).
+    if (e.round === 0 || kind === "initiative" || !roll.roller.id) return [];
     const roller = e.combatants.find((x) => x.id === roll.roller.id);
     if (!roller) return [];
     const struck = roll.hits && e.combatants.find((x) => x.id === roll.hits?.id);
@@ -1392,10 +1397,11 @@ function run(
       const f = sheet.actions.find((a) => {
         const m = a.modifies_roll;
         const costless = a.economy === "free";
-        if (!m || !(a.economy === "reaction" || costless) || !m.rolls.includes(roll.kind))
-          return false;
+        if (!m || !(a.economy === "reaction" || costless) || !m.rolls.includes(kind)) return false;
         if (!reacts && !costless && !m.own_roll_free && !fateOf(a, sheet, fated)) return false;
         if ((m.when === "before") !== before || m.reroll !== !!struck) return false;
+        // Its notes and words are more than a cloud can give (Gaseous Form, SRD p. 135).
+        if (a.presents && lastingSays(e, x.id, "vapor")) return false;
         // Countercharm (SRD p. 33; P26): only saves against Charmed or Frightened.
         if (m.conditions?.length && !m.conditions.some((cond) => roll.against?.includes(cond)))
           return false;
@@ -1582,7 +1588,8 @@ function run(
    */
   const foretellings = (roll: RollToCome): BeforeReaction[] => {
     const roller = e.combatants.find((x) => x.id === roll.roller.id);
-    if (e.round === 0 || !roller) return [];
+    // Initiative is "a Dexterity check" (p. 13), and rolling it for everyone counts as one turn.
+    if ((e.round === 0 && roll.kind !== "initiative") || !roller) return [];
     const now = `${e.round}:${e.turn}`;
     return inTurnOrder().flatMap((x) => {
       if (x.character === null || x.foretold_on === now) return [];
@@ -1611,6 +1618,15 @@ function run(
         },
       }));
     });
+  };
+  /** Whether a class feature attacks, casts, or takes something in hand, which mist can't do (P24). */
+  const needsHands = (c: EncounterCombatant, feature: string): boolean => {
+    if (c.character === null) return false;
+    const ref = characterRef(ctx, c);
+    const f = computePlaySheet(ref.build, ref.state, ctx.catalog).actions.find(
+      (a) => a.key === feature || a.name === feature,
+    );
+    return !!f && !!(f.attacks || f.cast || f.hallows || f.presents);
   };
   /** It could take a Reaction now: it has one left, and nothing stops it. */
   const hasReaction = (x: EncounterCombatant): boolean =>
@@ -1694,7 +1710,7 @@ function run(
   };
   /** A monster's Parry, while it can react. */
   const parryOf = (t: EncounterCombatant): ParryReaction | null => {
-    if (t.monster === null || e.round === 0) return null;
+    if (t.monster === null || e.round === 0 || lastingSays(e, t.id, "vapor")) return null;
     // "… is hit by a melee attack roll while holding a weapon".
     if (ctx.empty_handed?.includes(t.id)) return null;
     const found = monsterDef(ctx, t).reactions.find(
@@ -1720,7 +1736,7 @@ function run(
     // "On a turn, you can expend only one spell slot to cast a spell."
     if (t.cast_this_turn.slot || slotting.has(t.id)) return null;
     // Raging, for example, or in armor it isn't trained for.
-    if (encounterCombatant(e, t.id, ctx).no_spells) return null;
+    if (encounterCombatant(e, t.id, ctx).no_spells || lastingSays(e, t.id, "vapor")) return null;
     const ref = characterRef(ctx, t);
     const sheet = computePlaySheet(ref.build, ref.state, ctx.catalog);
     const spell = sheet.spells
@@ -1772,7 +1788,7 @@ function run(
       return spell?.mechanics?.counters ? spell : undefined;
     };
     const view = encounterCombatant(e, x.id, ctx);
-    if (view.no_spells) return null;
+    if (view.no_spells || lastingSays(e, x.id, "vapor")) return null;
     if (x.character === null) {
       const line = monsterSpells(monsterDef(ctx, x)).find(
         (y) => y.section === "reactions" && counters(y.spell),
@@ -4026,7 +4042,10 @@ function run(
           ...(z.level === undefined || z.until ? {} : { level: z.level }),
         });
       }
-      if (z.on_fail.includes("no_actions") && current()?.id === t.id) {
+      // "While Poisoned in this way": nothing for whoever is immune to it.
+      const has = conditionsOf(ctx, t);
+      const idles = z.on_fail.includes("no_actions") && z.conditions.every((x) => has.has(x));
+      if (idles && current()?.id === t.id) {
         t.used.action = true;
         t.used.bonus_action = true;
         notes.push(message("zone.no_actions", { name: t.name }));
@@ -4929,7 +4948,11 @@ function run(
         !has.has("prone") &&
         !!traitWith(defOf(ctx, c), "clings") &&
         groundUnder(ctx, c)?.wall === true;
-      const hovers = (c.monster !== null && monsterDef(ctx, c).hover) || clings;
+      const hovers =
+        (c.monster !== null && monsterDef(ctx, c).hover) ||
+        clings ||
+        lastingSays(e, c.id, "hover") ||
+        lastingSays(e, c.id, "vapor");
       if (!gone && (!stopped || hovers)) continue;
       // Levitate and Telekinesis hold it up.
       const up = e.effects.some((x) => x.target === c.id && x.suspended);
@@ -5343,9 +5366,10 @@ function run(
     spell: SpellDef,
     placement: AreaPlacement,
     unaffected: readonly string[] = [],
+    slot?: number | null,
   ): string[] => {
-    const area =
-      spell.mechanics?.area ?? fail(message("refusal.no_area_place", { spell: spell.name }));
+    if (!spell.mechanics?.area) fail(message("refusal.no_area_place", { spell: spell.name }));
+    const area = spellSize(spell, slot);
     const ids = areaTargets(c, area, placement, spellRangeFeet(spell), spell.name);
     notes.push(areaNote(spell.name, area, ids));
     // Entangle spares its caster and creatures in the air; Sleep, those its caster doesn't choose.
@@ -6893,7 +6917,9 @@ function run(
       refuse(message("refusal.no_teleport", { name: c.name }));
     // Dimension Door (p. 123) goes wherever its caster says, and fails if someone is there.
     const unseen = spell.mechanics?.brings !== undefined;
-    if (!unseen || !spaceTaken(c, to)) checkFree(c, to);
+    if (!unseen) checkFree(c, to);
+    // Off the map there is nowhere to arrive. In a wall the spell fails, as in someone's space.
+    else if (ctx.grid?.offMap?.(to, spaceOf(ctx, c))) checkFree(c, to);
     const there = spaceAt(c, to);
     const d = feetApart(ctx, c, there) ?? 0;
     if (d > feet) refuse(message("refusal.point_feet_away_out_2", { d, spell: spell.name }));
@@ -6946,8 +6972,9 @@ function run(
   };
   /**
    * Dimension Door (p. 123): along with a creature that "teleports to a space within 5 feet of your
-   * destination space". Into someone's space, "you and any creature traveling with you each take
-   * 4d6 Force damage, and the teleportation fails".
+   * destination space". If either "would arrive in a space occupied by a creature or completely
+   * filled by one or more objects, you and any creature traveling with you each take 4d6 Force
+   * damage, and the teleportation fails": also when no space near it is free for the companion.
    */
   const doorway = (
     c: EncounterCombatant,
@@ -6955,7 +6982,21 @@ function run(
     other: EncounterCombatant | undefined,
     to: AirPoint,
   ): void => {
-    if (spaceTaken(c, to)) {
+    const place = { x: to.x, y: to.y };
+    const altitude = to.altitude ?? 0;
+    const blocked = e.map.blocked.some((p) => squareKey(p) === squareKey(place));
+    const filled = ctx.grid?.standBlocked(to, spaceOf(ctx, c)) || blocked || spaceTaken(c, to);
+    // Its companion gets the free place nearest to that. Where they are now is free by then.
+    let beside: GridPoint | null = null;
+    if (other && !filled) {
+      const were = [c, other].map((x) => ({ x, position: x.position, altitude: x.altitude }));
+      for (const x of [c, other]) Object.assign(x, { position: place, altitude });
+      beside = nearestPlace(other, 5 * (spaceOf(ctx, c) + spaceOf(ctx, other)), (at) => {
+        return (feetApart(ctx, c, { ...other, position: at }) ?? 99) <= 5;
+      });
+      for (const { x, ...was } of were) Object.assign(x, was);
+    }
+    if (filled || (other && !beside)) {
       notes.push(message("move.door_fails", { spell: spell.name, name: c.name }));
       for (const t of other ? [c, other] : [c]) {
         rng.note?.({ kind: "because", by: t.id, dice: [], why: spell.name });
@@ -6966,16 +7007,7 @@ function run(
       return;
     }
     teleport(c, to);
-    if (!other?.position) return;
-    const from = other.position;
-    // The nearest free place to its new companion.
-    other.position = { x: to.x, y: to.y };
-    const beside = nearestPlace(other, 5 * (spaceOf(ctx, other) + 1), (at) => {
-      const there = { ...other, position: at, altitude: to.altitude ?? 0 };
-      return (feetApart(ctx, c, there) ?? 99) <= 5;
-    });
-    other.position = from;
-    if (beside) teleport(other, { ...beside, altitude: to.altitude ?? 0 });
+    if (other && beside) teleport(other, { ...beside, altitude });
   };
   /** Feet from a creature to the nearest part of a lasting area or wall. */
   const feetToZone = (c: EncounterCombatant, z: Zone): number | null => {
@@ -8599,6 +8631,12 @@ function run(
       const item = lookup(ctx.catalog.gear, m.consumes)?.name ?? m.consumes;
       fail(message("refusal.needs_item", { spell: spell.name, item }));
     }
+    // "… that can hear and understand you" (Suggestion, p. 166; Mass Suggestion, p. 148).
+    for (const t of m.heard ? targets : []) {
+      if (!hears(t)) fail(message("refusal.cant_hear", { name: t.name, caster: c.name }));
+      const knows = t.monster === null || !/^(none)?$/i.test(monsterDef(ctx, t).languages.trim());
+      if (!knows) fail(message("refusal.cant_understand", { name: t.name, caster: c.name }));
+    }
     if (m.teleports) checkTeleport(c, spell, options.to);
     for (const t of m.brings ? targets.filter((x) => x !== c) : []) {
       // "one willing creature … within 5 feet of you" (Dimension Door, p. 123).
@@ -8761,6 +8799,33 @@ function run(
     if (t.summon) leave(t);
     else t.defeated = true;
   };
+  /** Where someone who blinked away chooses to come back, if it can see a free space near there. */
+  const returnsTo = (t: EncounterCombatant, away: AirPoint): GridPoint | null => {
+    const has = conditionsOf(ctx, t);
+    if (has.has("incapacitated") || has.has("blinded") || outOfFight(ctx, t)) return null;
+    const { altitude = 0 } = away;
+    const there = { ...t, position: { x: away.x, y: away.y }, altitude };
+    const size = spaceOf(ctx, t);
+    const blocked = new Set(e.map.blocked.map(squareKey));
+    const free: { at: GridPoint; far: number }[] = [];
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        const at = { x: away.x + dx, y: away.y + dy };
+        const to = { ...at, altitude };
+        if (ctx.grid?.standBlocked(to, size) || blocked.has(squareKey(at))) continue;
+        if (at.x < 0 || at.y < 0 || spaceTaken(t, to)) continue;
+        if (!seesSpace(e, ctx, there, spaceAt(t, to))) continue;
+        free.push({ at, far: Math.max(Math.abs(dx), Math.abs(dy)) + Math.hypot(dx, dy) / 100 });
+      }
+    }
+    if (free.length < 2) return free[0]?.at ?? null;
+    free.sort((a, b) => a.far - b.far);
+    const options = free.map(({ at }) => ({ id: squareKey(at), label: squareKey(at) }));
+    const question = message("decision.returns", { name: t.name, spell: "Blink" });
+    const view = encounterCombatant(e, t.id, ctx);
+    const picked = pick(decision("returns", view, question, true, { options }));
+    return free.find(({ at }) => squareKey(at) === picked)?.at ?? (free[0]?.at as GridPoint);
+  };
   /**
    * "When the spell ends, the target reappears in the space it left or in the nearest unoccupied
    * space". One from another plane doesn't, "if the spell lasts for 1 minute".
@@ -8775,8 +8840,12 @@ function run(
       goneForGood(t, away.spell);
       return;
     }
+    // Blink (p. 114): "you return to an unoccupied space of your choice that you can see within 10
+    // feet of the space you vanished from. If no unoccupied space is available within that range,
+    // you appear in the nearest unoccupied space."
+    const chosen = id?.mechanics?.modifiers?.some((m) => m.blinks) ? returnsTo(t, away) : null;
     delete t.away;
-    const left = { x: away.x, y: away.y };
+    const left = chosen ?? { x: away.x, y: away.y };
     t.position = left;
     t.altitude = away.altitude;
     if (spaceTaken(t, { ...left, altitude: t.altitude })) {
@@ -8854,6 +8923,9 @@ function run(
     if (!steed || steed.defeated) fail(message("refusal.no_steed", { name: c.name }));
     return steed;
   };
+  /** Not Deafened, by a Silence either. */
+  const hears = (t: EncounterCombatant): boolean =>
+    !encounterCombatant(e, t.id, ctx).conditions.includes("deafened");
   /** Whether this use casts everything with a Magic action, however long it usually takes. */
   const freeCastAs = (c: EncounterCombatant, key: string | undefined): boolean =>
     !!key &&
@@ -9853,7 +9925,7 @@ function run(
       ...(chainMaster ? { chain_master: chainMaster } : {}),
     };
     bringCreatures(c, spec, origin, vars, request);
-    // Shared Resistances (Draconic Spirit, p. 167): "choose one of its Resistances. You have
+    // Shared Resistances (Draconic Spirit, p. 166): "choose one of its Resistances. You have
     // Resistance to the chosen damage type until the spell ends."
     const shared = spec.shares && request?.choices?.[spec.shares];
     if (shared) {
@@ -10837,6 +10909,13 @@ function run(
     for (const hold of e.effects.filter((x) => x.condition === "grappled" && x.source)) {
       const by = e.combatants.find((x) => x.id === hold.source);
       const held = e.combatants.find((x) => x.id === hold.target);
+      // Arcane Hand (p. 110) holds "a creature within 5 feet of it", wherever its caster is.
+      const hand = e.zones.find((z) => z.by === hold.source && z.label === hold.label && z.force);
+      if (hand?.point && held?.position) {
+        const far = gridDistance(hand.point, hand.space, held.position, spaceOf(ctx, held));
+        if (far > 5) endEffect(hold, message("why.out_of_reach"));
+        continue;
+      }
       const apart = by && held ? feetApart(ctx, by, held) : null;
       if (
         by &&
@@ -11314,8 +11393,11 @@ function run(
   // A spell cast "immediately after hitting" comes before anything else its caster does.
   const doer = "id" in action ? e.combatants.find((x) => x.id === action.id) : undefined;
   // Gaseous Form: it "can't attack or cast spells", nor "manipulate objects" (P24).
-  if (doer && SOLID.has(action.type) && lastingSays(e, doer.id, "vapor"))
-    fail(message("refusal.vapor", { name: doer.name }));
+  if (doer && lastingSays(e, doer.id, "vapor")) {
+    const does = action.type === "ready" ? action.action : action;
+    if (SOLID.has(does.type) || (does.type === "feature" && needsHands(doer, does.feature)))
+      fail(message("refusal.vapor", { name: doer.name }));
+  }
   if (doer?.last_hit && TOO_LATE.has(action.type)) {
     const rides =
       action.type === "cast" && lookup(ctx.catalog.spells, action.spell)?.mechanics?.after_hit;
@@ -11408,8 +11490,15 @@ function run(
           if (surprised.has(c.id)) {
             reasons.push(modeReason("disadvantage", message("reason.surprised")));
           }
-          const resolved = resolveMode("normal", reasons);
-          const rolled = rollD20({ mode: resolved.mode, rng });
+          const before = reactBefore(
+            { kind: "initiative", roller: view },
+            message("roll.initiative"),
+            decide,
+          );
+          const resolved = before.d20
+            ? { mode: "normal" as const, reasons: [] }
+            : resolveMode("normal", reasons);
+          const rolled = d20Or(before.d20, resolved.mode, rng);
           d20 = rolled.d20;
           if (key !== null) groupRolls.set(key, d20);
           rng.note?.({
@@ -11420,6 +11509,7 @@ function run(
             total: d20 + bonus,
             mode: resolved.mode,
             reasons: resolved.reasons,
+            ...(rolled.replaced ? { replaced: rolled.replaced } : {}),
           });
         }
         c.initiative = d20 + bonus;
@@ -13614,7 +13704,7 @@ function run(
           lookup(ctx.catalog.spells, cast.spell) ??
           fail(message("refusal.unknown_spell", { spell: cast.spell }));
         const slot_level = spell.level === 0 ? undefined : (cast.level ?? spell.level);
-        const area = action.area ? spellArea(c, spell, action.area) : null;
+        const area = action.area ? spellArea(c, spell, action.area, [], slot_level) : null;
         const targets = area ?? action.targets ?? (action.target ? [action.target] : []);
         result = castBy(c, spell, targets, {
           slot_level,
@@ -14431,9 +14521,7 @@ function run(
       }
       // "provided that you can speak, and the target can hear you" (P37)
       if (free?.heard) {
-        const deaf = (action.targets ?? [])
-          .map(find)
-          .find((t) => conditionsOf(ctx, t).has("deafened"));
+        const deaf = (action.targets ?? []).map(find).find((t) => !hears(t));
         if (deaf) fail(message("refusal.cant_hear", { name: deaf.name, caster: c.name }));
       }
       const longer = spell.mechanics?.longer
@@ -14572,7 +14660,7 @@ function run(
             : placeOnly
               ? []
               : action.area
-                ? spellArea(c, spell, action.area, action.unaffected)
+                ? spellArea(c, spell, action.area, action.unaffected, slot_level)
                 : null;
       const channel = action.overchannel
         ? checkOverchannel(c, spell, slot_level ?? spell.level)
@@ -16773,8 +16861,8 @@ function wholeZone(e: Encounter, ctx: EncounterContext, z: Zone): Set<string> | 
     ...(z.toward ? { toward: { x: x + z.toward.x, y: y + z.toward.y } } : {}),
   };
   // An Emanation leaves out the space it comes from, but whoever a Flaming Sphere has rolled into
-  // stands "within 5 feet of the sphere" all the same.
-  const own = (z.ram || z.seizes) && z.point ? spaceKeys(z.point, z.space) : [];
+  // stands "within 5 feet of the sphere" all the same, as does whoever is in the Faithful Hound's.
+  const own = (z.ram || z.seizes || z.bites) && z.point ? spaceKeys(z.point, z.space) : [];
   if (ctx.grid) {
     return new Set([...ctx.grid.area(z.area, origin, placement, mapWalls(e)).squares, ...own]);
   }

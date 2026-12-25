@@ -52,6 +52,11 @@ export function foreseenWorth(scene, { moment, by, target, d20, dc, does }) {
     const chance = does.wary ? fails ** 2 : fails;
     return (Number(d20 + save < need) - chance) * (failed - made);
   }
+  if (moment === 'initiative_declared') {
+    // Acting before the others is worth about a third of a turn's fighting, and acting last costs it.
+    const early = (d20 - 10.5) / 9.5;
+    return (roller.friend ? early * care(roller) : -early) * 0.12 * worth({ power: Math.max(roller.power, roller.friend ? 4 : 0) });
+  }
   // An ability check, such as to get out of a grapple.
   return roller.friend && d20 >= 16 ? 0.08 * worth({ power: Math.max(roller.power, 4) }) : 0;
 }

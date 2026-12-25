@@ -139,6 +139,13 @@ export type RollNote =
       readonly dice: readonly [];
       readonly why: string;
     }
+  /** Two d20s kept for later rolls (P37). */
+  | {
+      readonly kind: "foretold";
+      readonly by?: string;
+      readonly dice: readonly number[];
+      readonly why: string;
+    }
   /** A roll of a d100 that can make a spell fail (Slow). */
   | {
       readonly kind: "chance";

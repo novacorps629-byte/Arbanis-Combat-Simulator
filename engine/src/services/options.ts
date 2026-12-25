@@ -37,6 +37,7 @@ import {
   applyEncounterAction,
   carrierOf,
   castableWith,
+  usesFor,
   castingEconomy,
   characterRef,
   conditionsOf,
@@ -607,6 +608,14 @@ export function combatantOptions(
         if (!m || m.no_combat_effect || m.counters) continue;
         if ((m.before_fight || m.short_rest) && !casts.magic_action) continue;
         if (!castableWith(casts, spell)) continue;
+        // The levels its uses left can pay for (P37).
+        const levels = casts.costs
+          ? [...Array(10).keys()].filter((level) => {
+              const uses = usesFor(casts, spell, level, ctx.settings?.raised);
+              return uses !== null && uses <= left;
+            })
+          : null;
+        if (levels && !levels.length) continue;
         const targets = spellTargets(spell);
         spells.push(
           entry(
@@ -621,7 +630,11 @@ export function combatantOptions(
             message("label.spell_via", { spell: spellLabel(spell), via: use.name }),
             casts.magic_action ? "action" : spellCost(spell),
             targets,
-            { uses: { left, max: use.max }, ...noted(spellNote(spell)) },
+            {
+              uses: { left, max: use.max },
+              ...(levels ? { slot_levels: levels } : {}),
+              ...noted(spellNote(spell)),
+            },
           ),
         );
       }

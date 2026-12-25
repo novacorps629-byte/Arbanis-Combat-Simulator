@@ -3842,6 +3842,8 @@
   {"target": "spells/charm-person", "op": "set", "path": "mechanics.conditions", "value": [{"condition": "charmed", "on": "failed_save", "rounds": 600}]},
   {"target": "spells/charm-person", "op": "set", "path": "mechanics.modifiers", "value": [{"on": "failed_save", "charmed": "friend"}]},
   {"target": "spells/suggestion", "op": "set", "path": "mechanics.modifiers", "value": [{"on": "failed_save", "charmed": "leaves"}]},
+  {"target": "spells/mass-suggestion", "op": "set", "path": "mechanics.modifiers", "value": [{"on": "failed_save", "charmed": "leaves"}]},
+  {"target": "spells/dissonant-whispers", "op": "set", "path": "mechanics.bolts", "value": true},
   {"target": "spells/chromatic-orb", "op": "set", "path": "mechanics.leaps", "value": 30},
   {"target": "spells/expeditious-retreat", "op": "set", "path": "mechanics", "value": {"targets": 1, "dashes": true, "modifiers": [{"dashes": true}]}},
   {"target": "spells/false-life", "op": "set", "path": "mechanics", "value": {"targets": 1, "temp_hp": {"dice": "2d4", "bonus": 4, "upcast": 5}}},

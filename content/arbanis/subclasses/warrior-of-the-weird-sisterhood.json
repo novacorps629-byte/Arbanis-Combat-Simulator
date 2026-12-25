@@ -1,0 +1,79 @@
+{
+  "id": "warrior-of-the-weird-sisterhood",
+  "name": "Warrior of the Weird Sisterhood",
+  "source": "arbanis",
+  "class": "monk",
+  "description": "A Monk who casts spells of the voice with Focus Points and foresees some rolls (Chapter 5, Making a Character, 24 December 2026).",
+  "features": {
+    "3": {
+      "spellcasting": { "list": null, "ability": "wis", "progression": null },
+      "resources": [
+        {
+          "id": "focus-points",
+          "name": "Focus Points",
+          "max": { "progression": "Focus Points" },
+          "recharge": "short",
+          "casts": {
+            "magic_action": true,
+            "heard": true,
+            "costs": [
+              { "spells": ["command", "charm-person", "dissonant-whispers"], "uses": 2, "level": 3 },
+              { "spells": ["suggestion", "hold-person", "zone-of-truth"], "uses": 3, "level": 6, "later": true },
+              { "spells": ["geas", "mass-suggestion"], "uses": 6, "level": 17, "later": true }
+            ],
+            "raises": [
+              { "level": 6, "most": 3 },
+              { "level": 9, "most": 4 },
+              { "level": 13, "most": 5 },
+              { "level": 17, "most": 6 }
+            ]
+          }
+        }
+      ],
+      "traits": [
+        {
+          "name": "Truth Sense",
+          "text": "You have Advantage on Wisdom (Insight) checks to determine whether a creature is lying or to discern its motives."
+        },
+        {
+          "name": "Weird Words",
+          "text": "As a Magic action, you can spend 2 Focus Points to cast Command, Charm Person or Dissonant Whispers without Material components, if you can speak and the target can hear you. The save DC is 8 plus your Wisdom modifier and Proficiency Bonus."
+        }
+      ]
+    },
+    "6": {
+      "rules": ["uncanny_observation"],
+      "traits": [
+        {
+          "name": "Empowered Words",
+          "text": "Each additional Focus Point you spend raises the level of a Weird Words spell by 1, if the spell has an enhanced effect at a higher level. One spell can take 3 Focus Points in all, 4 from level 9, 5 from level 13 and 6 from level 17."
+        },
+        {
+          "name": "Uncanny Observation",
+          "text": "You have a bonus to Passive Perception equal to your Proficiency Bonus."
+        },
+        {
+          "name": "Weird Vocabulary",
+          "text": "You can spend 3 Focus Points to duplicate the effects of Suggestion, Hold Person or Zone of Truth."
+        }
+      ]
+    },
+    "11": {
+      "rules": ["prescience"],
+      "traits": [
+        {
+          "name": "Prescience",
+          "text": "When you finish a Long Rest, roll two d20s and record them. You can replace any attack roll, saving throw or ability check made by you or a creature you can see with one of them. You choose before the roll, and only once per turn. Each is used once, and is lost at your next Long Rest."
+        }
+      ]
+    },
+    "17": {
+      "traits": [
+        {
+          "name": "Weird Mastery",
+          "text": "You can spend 6 Focus Points to duplicate the effects of Geas or Mass Suggestion."
+        }
+      ]
+    }
+  }
+}

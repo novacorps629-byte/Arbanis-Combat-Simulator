@@ -1,0 +1,65 @@
+{
+  "id": "college-of-valor",
+  "name": "College of Valor",
+  "source": "arbanis",
+  "class": "bard",
+  "description": "A Bard who fights in the front line and whose inspiration wins battles. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "rules": [
+        "combat_inspiration"
+      ],
+      "weapon_proficiencies": [
+        "martial"
+      ],
+      "armor_training": [
+        "medium",
+        "shield"
+      ],
+      "traits": [
+        {
+          "name": "Combat Inspiration",
+          "text": "A creature with a Bardic Inspiration die from you can also use it in a fight. Defense: when an attack hits it, it can use its Reaction to add the die to its AC against that attack. Offense: right after it hits with an attack roll, it can add the die to the damage."
+        },
+        {
+          "name": "Martial Training",
+          "text": "You gain proficiency with Martial weapons and training with Medium armor and Shields. A Simple or Martial weapon can be your focus for Bard spells."
+        }
+      ]
+    },
+    "6": {
+      "rules": [
+        "cantrip_attack"
+      ],
+      "effects": [
+        {
+          "target": "attacks",
+          "op": "max",
+          "value": 2
+        }
+      ],
+      "traits": [
+        {
+          "name": "Extra Attack",
+          "text": "You attack twice when you take the Attack action, and can cast one of your cantrips that takes an action in place of one of those attacks."
+        }
+      ]
+    },
+    "14": {
+      "actions": [
+        {
+          "id": "battle-magic",
+          "name": "Battle Magic",
+          "economy": "bonus_action",
+          "subclass": "battle_magic"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Battle Magic",
+          "text": "After you cast a spell that takes an action, you can make one attack with a weapon as a Bonus Action."
+        }
+      ]
+    }
+  }
+}

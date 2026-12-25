@@ -127,7 +127,7 @@ export function sweepOutcome(facts: {
   // Concentration (Hunter's Mark) ends with it.
   const marks = facts.marks.flatMap((m, i) => {
     if (!present(m.on)) return [];
-    if (m.kind === "curse_resisted" || m.kind === "immune" || m.kind === "vibrations") return [i];
+    if (["curse_resisted", "immune", "vibrations", "known"].includes(m.kind)) return [i];
     if (m.kind !== "quarry" && m.ends !== null && !m.concentration) return [i];
     // Longer than any fight, such as Contagion's 7 days, or "until dispelled".
     if (m.kind === "modifier" && !m.concentration) return [i];

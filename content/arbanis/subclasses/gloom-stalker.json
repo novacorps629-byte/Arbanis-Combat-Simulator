@@ -1,0 +1,172 @@
+{
+  "id": "gloom-stalker",
+  "name": "Gloom Stalker",
+  "source": "arbanis",
+  "class": "ranger",
+  "description": "A Ranger of the dark, at their deadliest in the first moments of a fight. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "spells": [
+        "disguise-self"
+      ],
+      "effects": [
+        {
+          "target": "initiative",
+          "value": "wis"
+        },
+        {
+          "target": "darkvision",
+          "op": "add",
+          "value": 60
+        }
+      ],
+      "rules": [
+        "dread_ambusher",
+        "dreadful_strike",
+        "umbral_sight"
+      ],
+      "resources": [
+        {
+          "id": "dreadful-strike",
+          "name": "Dreadful Strike",
+          "max": {
+            "ability": "wis",
+            "min": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Dread Ambusher",
+          "text": "Add your Wisdom modifier to Initiative rolls. Your Speed is 10 feet higher on your first turn of each fight. When you hit with a weapon, you can deal 2d6 extra Psychic damage: once per turn, and as many times per Long Rest as your Wisdom modifier (at least once)."
+        },
+        {
+          "name": "Umbral Sight",
+          "text": "You have Darkvision out to 60 feet, or 60 feet more than you had. While entirely in Darkness, you are Invisible to creatures who need Darkvision to see you there."
+        }
+      ],
+      "at_class_level": [
+        {
+          "level": 5,
+          "grants": {
+            "spells": [
+              "rope-trick"
+            ]
+          }
+        },
+        {
+          "level": 9,
+          "grants": {
+            "spells": [
+              "fear"
+            ]
+          }
+        },
+        {
+          "level": 13,
+          "grants": {
+            "spells": [
+              "greater-invisibility"
+            ]
+          }
+        },
+        {
+          "level": 17,
+          "grants": {
+            "spells": [
+              "seeming"
+            ]
+          }
+        }
+      ]
+    },
+    "7": {
+      "choices": [
+        {
+          "id": "iron_mind",
+          "label": "Iron Mind (saving throws)",
+          "kind": "option",
+          "hint": "Wisdom. Take one of the others only if you already have proficiency in Wisdom saves.",
+          "options": [
+            {
+              "id": "wis",
+              "name": "Wisdom",
+              "description": "Proficiency in Wisdom saving throws.",
+              "grants": {
+                "saving_throws": [
+                  "wis"
+                ]
+              }
+            },
+            {
+              "id": "int",
+              "name": "Intelligence",
+              "description": "Proficiency in Intelligence saving throws.",
+              "grants": {
+                "saving_throws": [
+                  "int"
+                ]
+              }
+            },
+            {
+              "id": "cha",
+              "name": "Charisma",
+              "description": "Proficiency in Charisma saving throws.",
+              "grants": {
+                "saving_throws": [
+                  "cha"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "traits": [
+        {
+          "name": "Iron Mind",
+          "text": "You gain proficiency in Wisdom saves, or in Intelligence or Charisma saves if you already had it."
+        }
+      ]
+    },
+    "11": {
+      "rules": [
+        "stalkers_flurry"
+      ],
+      "traits": [
+        {
+          "name": "Stalker's Flurry",
+          "text": "Dreadful Strike deals 2d8, and brings one of two things each time. Sudden Strike: another attack with the same weapon against a different creature within 5 feet of the first. Mass Fear: the target and each creature within 10 feet of it make a Wisdom save against your spell save DC or are Frightened until the start of your next turn."
+        }
+      ]
+    },
+    "15": {
+      "rules": [
+        "shadowy_dodge"
+      ],
+      "actions": [
+        {
+          "id": "shadowy-dodge",
+          "name": "Shadowy Dodge",
+          "economy": "reaction",
+          "modifies_roll": {
+            "rolls": [
+              "attack"
+            ],
+            "when": "before",
+            "sign": "disadvantage",
+            "against": "you",
+            "sees": false,
+            "who": "any"
+          }
+        }
+      ],
+      "traits": [
+        {
+          "name": "Shadowy Dodge",
+          "text": "When a creature attacks you, you can use your Reaction to give the roll Disadvantage. Whether it hits or misses, you can then teleport up to 30 feet to a space you can see."
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "id": "maneuvering-attack",
+  "name": "Maneuvering Attack",
+  "source": "arbanis",
+  "category": "maneuver",
+  "description": "When you hit with an attack roll, spend a Superiority Die and add it to the damage. An ally who can see or hear you can use its Reaction to move up to half its Speed, without provoking an Opportunity Attack from the target. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "grants": {
+    "rules": [
+      "maneuver_maneuvering_attack"
+    ],
+    "traits": [
+      {
+        "name": "Maneuvering Attack",
+        "text": "When you hit with an attack roll, spend a Superiority Die and add it to the damage. An ally who can see or hear you can use its Reaction to move up to half its Speed, without provoking an Opportunity Attack from the target."
+      }
+    ]
+  }
+}

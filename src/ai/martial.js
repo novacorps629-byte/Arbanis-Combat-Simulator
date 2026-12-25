@@ -146,6 +146,8 @@ export function martialSteps(scene, { options, strikes, elsewhere, acted, reache
     if ((me.aimsMoving || steady > strikes()) && gain > 0) steps.push({ first: true, value: gain, option: aim, why: 'to attack with Advantage' });
   }
 
+  steps.push(...subclassSteps(scene, { options, strikes, acted, reached }));
+
   const superior = find('monk:superior-defense');
   if (superior) {
     const gain = 0.4 * threat * TURNS - 3 * price(scene, { limited: true, share: 1 / Math.max(1, me.focus?.left) });
@@ -167,6 +169,53 @@ export function martialSteps(scene, { options, strikes, elsewhere, acted, reache
   }
   const merge = find('fighter:merge-with-shadows') ?? options.find(({ action }) => action.feature?.endsWith(':merge-with-shadows'));
   if (merge && acted && profile.cunning >= 0.25) steps.push({ value: 0.1 * worth(me) + 0.3 * threat, option: merge, why: 'to be hard to see' });
+  return steps;
+}
+
+/**
+ * The Battle Master, Zealot and Oath of Vengeance (P50 to P53, from Allen's sheets). Rally, Evasive
+ * Footwork and Warrior of the Gods are weighed like spells, by what effects.js says of them.
+ */
+function subclassSteps(scene, { options, strikes, acted, reached }) {
+  const { me, friends, standing } = scene;
+  const steps = [];
+  const all = (name) => options.filter(({ action }) => action.feature?.endsWith(`:${name}`));
+  const at = ({ target }) => [...standing, ...friends].find(({ id }) => id === target);
+  const best = (list, valueOf) => list.map((option) => ({ option, x: at(option) })).filter(({ x }) => x)
+    .map((one) => ({ ...one, value: valueOf(one.x) })).sort((a, b) => b.value - a.value)[0];
+  const extra = (x) => strikes({ sureOf: [...(me.sureOf ?? []), x.id] }) - strikes();
+  const die = price(scene, { limited: true, share: 1 / Math.max(1, me.dice?.left) });
+
+  // It lasts a minute, and goes on to the next enemy: more than this one turn.
+  const vow = best(all('vow-of-enmity'), (x) => 2 * extra(x) - 0.5 * price(scene, { limited: true }));
+  if (vow?.value > 0 && !(me.sureOf ?? []).includes(vow.x.id)) steps.push({ first: true, value: vow.value, option: vow.option, why: `to hunt down ${vow.x.name}` });
+  const feint = best(all('feinting-attack'), (x) => extra(x) - 0.5 * die);
+  if (feint?.value > 0 && !acted) steps.push({ first: true, value: feint.value, option: feint.option, why: 'to attack with Advantage' });
+  const [lunge] = all('lunging-attack');
+  if (lunge && !reached) steps.push({ value: 0.03 * worth(me) + 0.1, option: lunge, why: 'to get there and strike harder' });
+  // An ally who hits much harder than it does itself.
+  const own = Math.max(0, ...me.strikes.map(({ damage }) => damage));
+  const strongest = (x) => Math.max(0, ...x.strikes.map(({ damage }) => damage));
+  const order = best(all('commanders-strike'), strongest);
+  if (order && reached && order.value + me.dice.die / 2 > 1.7 * own) steps.push({ value: strikes() + 0.1, option: order.option, why: `because ${order.x.name} hits harder` });
+  const know = best(all('know-your-enemy'), worth);
+  if (know && acted) steps.push({ value: 0.2, option: know.option, why: 'to learn what hurts it' });
+
+  const [divine] = all('rage-of-the-gods');
+  if (divine) steps.push({ first: true, value: 0.2 * worth(me) + 0.2, option: divine, why: 'to fly and be hurt less' });
+  // Advantage on attacks and saves for a round, for everyone near.
+  const [zeal] = all('zealous-presence');
+  if (zeal) {
+    const near = friends.filter((x) => x !== me && !x.down && x.space && distance(scene.grid, me.space, x.space) <= 60);
+    const gain = near.reduce((sum, x) => sum + 0.32 * x.power, 0) - 0.5 * price(scene, { limited: true });
+    if (gain > 0) steps.push({ value: gain, option: zeal, why: 'to spur its friends on' });
+  }
+  const [angel] = all('avenging-angel');
+  if (angel && me.aura) {
+    const near = standing.filter((x) => distance(scene.grid, me.space, x.space) <= me.aura.feet + 10 && !looksImmune(scene, { conditions: [{ condition: 'frightened' }] }, x));
+    const gain = near.reduce((sum, x) => sum + 0.12 * worth(x), 0) + 0.1 * worth(me) - price(scene, { limited: true });
+    if (gain > 0) steps.push({ first: true, value: gain, option: angel, why: 'to fly and to frighten whoever comes near' });
+  }
   return steps;
 }
 

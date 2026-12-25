@@ -1550,6 +1550,11 @@ function limitedUses(
       else if (r.max.per_class_level !== null) max = r.max.per_class_level * classLevel;
       max = Math.max(max, r.max.min);
       const previous = byKey.get(key);
+      const { chosen } = r.casts ?? {};
+      const pick = chosen ? res.choice(`${src.key}#${chosen.choice}`) : undefined;
+      const spell = pick && res.selected(pick)[chosen?.second ? 1 : 0];
+      const casts =
+        r.casts && chosen ? { ...r.casts, spells: spell ? [spell] : [] } : r.casts;
       if (!previous || src.level >= previous.level) {
         byKey.set(key, {
           line: {
@@ -1558,7 +1563,7 @@ function limitedUses(
             max,
             recharge: r.recharge,
             short_rest_regain: r.short_rest_regain,
-            ...(r.casts ? { casts: r.casts } : {}),
+            ...(casts ? { casts } : {}),
             long_rest_regain: r.long_rest_regain,
           },
           level: src.level,

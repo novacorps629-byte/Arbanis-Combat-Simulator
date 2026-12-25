@@ -161,6 +161,8 @@ The same file offers jumps and dragging. An option with `jumps: true` is a leap,
 
 `src/rules/arcane-options.js` does the same for spells of the Wizard and Sorcerer: a weapon for True Strike, a place for an image or a Flaming Sphere, the breath of Dragon's Breath, the blade of Flame Blade, a Study action to see through an image, and touch spells that a familiar delivers. The tactics don't cast Darkness, Darkvision, Spider Climb or Jump by themselves.
 
+`src/rules/higher-options.js` offers the Wizard's and Sorcerer's spells of levels 3 to 5 that need more than a target: where a spirit, a hound or an Arcane Hand appears, what the hand does, whom a Resilient Sphere closes around, and where Passwall opens. `src/rules/metamagic.js` says which Metamagic a spell can have, and `src/handlers/lost-control.js` plays the turns of whoever Fear or Confusion has hold of. Someone dominated is on its master's side until the spell ends. Phantom Steed is cast before the fight, by a profile rule with `before-fight`. The tactics don't cast Passwall or Gaseous Form by themselves.
+
 `src/rules/familiars.js` puts a familiar on the map before the fight starts: a witch's, or that of a character who knows Find Familiar. For the second, a setup says `"familiar": { "form": "owl", "type": "fey", "at": "D8" }`.
 
 `src/handlers` holds the few rules that data can't describe. `knotted-cord.js` is the witch's charm. `command.js` carries out the word of a Command at the start of the target's turn, and `critical-move.js` offers the Champion's move after a Critical Hit. The Barbarian, Fighter, Monk and Rogue have `free-moves.js` (moves that come with something else, such as Tactical Shift), `retaliation.js`, `monk.js` (Deflect Attacks' redirect and Self-Restoration) and `initiative.js` (what comes back when Initiative is rolled). A creature that dropped its weapons picks them up again as `src/rules/hands.js` says.
@@ -174,6 +176,8 @@ The same file offers jumps and dragging. An option with `jumps: true` is a leap,
 Everything is scored in one unit, the harm a creature would still do in the fight (`src/ai/score.js`). Hitting, healing, holding someone still and staying out of danger can then be compared. Only the few best places to stand are looked at closely, and more of them when walls spoil those.
 
 There are two kinds. The **fast** tactics take the whole turn with the best score. The **full** ones take up to eight of the best whole turns and play each of them forward for two rounds, 40 times, on a small board of their own (`src/ai/ahead.js`). That board holds only what the side has seen, and has its own dice, so the fight's dice never change. It is simpler than the real rules: walls, cover and Opportunity Attacks count when the turns are first scored, and not on the board. Reactions such as Hagstone are weighed the same way (`src/ai/react.js`).
+
+`src/ai/arcane.js` has what the Sorcerer and the Wizard do to their spells: which Metamagic goes with one, whom Sculpt Spells spares, when to overchannel, and when Innate Sorcery and Dragon Wings are worth a Bonus Action. `test/ai/higher-spells.rules.js` has their test positions.
 
 `src/ai/holy.js` has what the Cleric and the Paladin do besides their attacks and spells: Holy Nimbus, a steed's own action, where an Aura of Protection does the most good, and whom to attack instead of someone in Sanctuary. `test/ai/holy.rules.js` has their test positions.
 

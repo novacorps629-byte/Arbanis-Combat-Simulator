@@ -176,7 +176,7 @@ export function effectEnding(
 
 /** What ends a summoned creature, as the sweep sees it. */
 export interface SummonFacts {
-  readonly ends: readonly ("zero_hp" | "spell" | "caster_dies")[];
+  readonly ends: readonly ("zero_hp" | "spell" | "caster_dies" | "damaged")[];
   /** It lasts while its caster concentrates on `label`. */
   readonly concentration: boolean;
   readonly label: string;

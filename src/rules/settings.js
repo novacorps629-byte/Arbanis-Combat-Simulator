@@ -42,11 +42,11 @@ const SETTINGS = {
   'counterspell.knows': { value: 'unknown', isRight: (value) => ['unknown', 'known'].includes(value) },
   // Q47: whether Dispel Magic ends a spell on its target alone, or on everyone it is on.
   'dispel.ends': { value: 'target', isRight: (value) => ['target', 'everywhere'].includes(value) },
-  // Q52: whom a Shield Guardian is bound to: the first ally on its side wears the amulet, or nobody.
+  // D134: whom a Shield Guardian is bound to: the first ally on its side wears the amulet, or nobody.
   'guardian.amulet': { value: 'first_ally', isRight: (value) => ['first_ally', 'nobody'].includes(value) },
-  // Q53: whether a Mimic starts as the 'object' it looks like, so that whoever touches it sticks.
+  // D135: whether a Mimic starts as the 'object' it looks like, so that whoever touches it sticks.
   'mimic.form': { value: 'object', isRight: (value) => ['object', 'own_form'].includes(value) },
-  // Q54: whether a 'melee_hit' with a Piercing weapon goes through an Incapacitated vampire's heart.
+  // D136: whether a 'melee_hit' with a Piercing weapon goes through an Incapacitated vampire's heart.
   'vampire.stake': { value: 'melee_hit', isRight: (value) => ['melee_hit', 'never'].includes(value) },
   // D100: a Swarm of Insects climbs or flies, "GM's choice" (page 361).
   'insects.speed': { value: 'climb', isRight: (value) => ['climb', 'fly'].includes(value) },
@@ -57,6 +57,9 @@ const SETTINGS = {
   // D91: a Gust of Wind that is turned makes those it now blows on save at the end of their turn, or
   // 'at_once' as well.
   'wind.turned': { value: 'end_of_turn', isRight: (value) => ['end_of_turn', 'at_once'].includes(value) },
+  // D132: whether a side has 'lost' once everyone of it who still stands is dominated by the other, or
+  // the fight goes on until the spell ends.
+  'dominated.alone': { value: 'lost', isRight: (value) => ['lost', 'fights_on'].includes(value) },
   // D38: whether the tactics can tell roughly how dangerous an enemy is by looking at it.
   'tactics.looks': { value: 'rough', isRight: (value) => ['rough', 'nothing'].includes(value) },
   // D9: a run of at most this many fights looks ahead, and a larger one uses the fast tactics.

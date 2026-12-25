@@ -105,6 +105,8 @@ export function planMetamagic(
       // "a spell that has a duration of 1 minute or longer"
       if (!/\b(minute|hour|day)s?\b/i.test(spell.duration))
         return not(message("metamagic.needs_duration"));
+      // "double its duration to a maximum duration of 24 hours" (our addition).
+      changed = { ...spell, duration: doubled(spell.duration) };
       break;
     case "quickened":
       break;
@@ -154,6 +156,15 @@ export function planMetamagic(
       break;
   }
   return { ok: true, spell: changed, damage_type, cost, pool: facts.points.key, name, short };
+}
+
+/** "up to 1 minute" becomes "up to 2 minutes", and nothing becomes more than 24 hours. */
+function doubled(duration: string): string {
+  return duration.replace(/(\d+) (minute|hour|day)s?/i, (_, n: string, unit: string) => {
+    if (/day/i.test(unit)) return `${n} ${unit}${n === "1" ? "" : "s"}`;
+    const twice = 2 * Number(n);
+    return `${/hour/i.test(unit) ? Math.min(24, twice) : twice} ${unit}s`;
+  });
 }
 
 /** The spells a creature cast on the current turn (its own or another's). */

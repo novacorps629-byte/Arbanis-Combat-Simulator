@@ -10,6 +10,7 @@ import { key, spaceSquares } from '../core/grid.js';
 import { effectOf, itemCasting } from './effects.js';
 import { around, context, engineCheck, isDead, memberOf, viewOf } from './fight.js';
 import { otherWeapons } from './hands.js';
+import { handWords } from './higher-options.js';
 import { canShine, holyWays, offerLayOnHands, offerSacredWeapon } from './holy.js';
 import { inventoryOf, quickly } from './item-options.js';
 import { feetBetween, spaceOf } from './movement.js';
@@ -84,12 +85,12 @@ export function castWays(state, mechanics, target) {
   return [{ change: {} }];
 }
 
-/** The squares beside a target, or its own, where a spell's force can attack it, nearest first. */
-export function forcePoints(state, target, from) {
+/** The squares beside a target, or its own, where a spell's force so `wide` can attack it, nearest first. */
+export function forcePoints(state, target, from, wide = 1) {
   const space = spaceOf(state, target);
   const { x, y } = space.position;
   const points = [];
-  for (let dx = -1; dx <= space.size; dx++) for (let dy = -1; dy <= space.size; dy++) points.push({ x: x + dx, y: y + dy });
+  for (let dx = -wide; dx <= space.size; dx++) for (let dy = -wide; dy <= space.size; dy++) points.push({ x: x + dx, y: y + dy });
   const feet = (at) => Math.max(Math.abs(at.x - from.x), Math.abs(at.y - from.y));
   return points.sort((a, b) => feet(a) - feet(b));
 }
@@ -384,9 +385,10 @@ function moveAreas(state, me, { add, canPay }) {
     for (const x of others(state, me, { ally: false }).filter((y) => !already(y))) {
       const { position, size } = spaceOf(state, x.id);
       // A Flaming Sphere rolls into its space, or as far that way as it gets.
-      const point = zone.ram ? towards(zone.point, position, feet / 5) : { x: position.x + size / 2, y: position.y + size / 2 };
+      const point = zone.ram || zone.bites ? towards(zone.point, position, feet / 5) : { x: position.x + size / 2, y: position.y + size / 2 };
       const isIn = zone.ram ? (y) => inSpace(state, y, point) : reaches(point);
-      if (sideOf(state, me, true).some(reaches(point))) continue;
+      if (!zone.bites && sideOf(state, me, true).some(reaches(point))) continue;
+      if (zone.bites && !isIn(x)) continue;
       const parts = others(state, me, { ally: false }).filter((y) => isIn(y) && !already(y)).map(({ id }) => ({ target: id, does }));
       add({
         kind: 'spell', cost: quick ? 'bonus_action' : 'action', label: `Move ${zone.label} to ${x.name}`, target: x.id, does: { ...does, parts },
@@ -537,7 +539,19 @@ export function addMore(state, me, { add, canPay }) {
     }
   }
   for (const zone of encounter.zones.filter(({ by, force, point }) => by === me.id && force && point)) {
-    const does = forceDoes(state, me, catalog.spells[zone.spell], zone);
+    const spell = catalog.spells[zone.spell];
+    if (spell.mechanics.acts) {
+      for (const x of enemies) {
+        for (const { word, name, does } of handWords(state, me, zone, spell, x.id)) {
+          const spots = [zone.point, ...forcePoints(state, x.id, zone.point, zone.space)];
+          // It crushes from where it is.
+          (word === 'crush' ? spots.slice(0, 1) : spots).some((point) =>
+            add({ kind: 'spell', cost: 'bonus_action', label: `${zone.label} (${name}) at ${x.name}`, target: x.id, does, choose: { area: { point: true } }, action: { type: 'strike', id: me.id, zone: zone.id, target: x.id, point, ...(word ? { word } : {}) } }));
+        }
+      }
+      continue;
+    }
+    const does = forceDoes(state, me, spell, zone);
     for (const x of enemies) {
       const from = zone.point;
       // It stays where it is if it can.

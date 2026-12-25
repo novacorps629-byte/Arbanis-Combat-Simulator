@@ -104,6 +104,7 @@ export function boardOf(scene) {
     if (!p) continue;
     const mod = modOf(modifier, by);
     p.mods.push(mod);
+    if (modifier.flees || modifier.enclosed) p.holds.push(heldBy(modifier, by));
     const tame = p.holds.find(({ condition }) => condition === 'tamed');
     if (modifier.charmed && modifier.charmed !== 'charmer' && tame) tame.by = by;
     // A friend's AC has it in already.
@@ -227,6 +228,8 @@ function strike(board, dice, p, target, { bonus, damage, dice: rolled = damage *
     return false;
   }
   damage += p.mods.reduce((sum, m) => sum + m.adds, 0);
+  // Fire Shield.
+  if (melee) hurt(board, dice, p, target.mods.reduce((sum, m) => sum + (m.burns ?? 0), 0));
   const crit = face >= critical || (melee && isHeld(target, ['paralyzed', 'unconscious']));
   hurt(board, dice, target, dice.about(damage + (crit ? rolled : 0)) + (p.id === board.pieces[board.me].id ? target.marked : 0));
   return true;
@@ -251,9 +254,10 @@ function lay(board, me, p, does, only) {
   const by = does.concentration ? me.id : null;
   for (const c of does.conditions ?? []) {
     if (only && !only.includes(c.condition)) continue;
-    if (p.holds.some(({ condition }) => condition === c.condition)) continue;
+    const condition = c.idles ? 'incapacitated' : c.condition;
+    if (p.holds.some((h) => h.condition === condition)) continue;
     p.holds.push({
-      condition: c.condition, dc: does.dc, by, repeats: Boolean(c.repeat_save), fragile: Boolean(c.ends_on_damage), dazes: Boolean(c.dazes), onDamage: Boolean(c.repeat_on_damage),
+      condition: condition === 'enclosed' ? 'gone' : condition, dc: does.dc, by, repeats: Boolean(c.repeat_save), fragile: Boolean(c.ends_on_damage), dazes: Boolean(c.dazes), onDamage: Boolean(c.repeat_on_damage),
       turns: c.until ? 1 : c.rounds ?? 9, first: Boolean(c.curse), worsens: c.worsens_to ?? null,
     });
   }
@@ -264,19 +268,30 @@ function lay(board, me, p, does, only) {
     // Someone charmed leaves the fight alone until it is hurt.
     if (m.charmed && m.charmed !== 'charmer') p.holds.push({ condition: 'tamed', dc: does.dc, by, repeats: false, fragile: true, onDamage: false, turns: 9, first: false, worsens: null });
     p.mods.push(modOf(m, by, does.dc));
+    if (m.flees || m.enclosed) p.holds.push(heldBy(m, by, does.dc));
+  }
+  if (does.dominates) {
+    p.holds.push({ condition: 'tamed', dc: does.dc, by, repeats: false, fragile: false, onDamage: true, turns: 9, first: false, worsens: null });
+    board.turns = [...board.turns, board.pieces.length];
+    board.pieces.push({ ...me, id: `called-${board.pieces.length}`, x: p.x, y: p.y, left: p.left, max: p.max, ac: p.ac, save: p.save, power: p.power, attacks: p.attacks, bonus: p.bonus, damage: p.damage, reach: p.reach, range: p.range, afar: p.afar, concentrates: false, under: [], holds: [], mods: [], struck: 0, told: 0, lost: 0, marked: 0, cares: 0.4 });
   }
 }
 
+/** Fear makes it run instead of fighting, and nothing reaches whoever is in a Resilient Sphere. */
+const heldBy = ({ enclosed, repeat_save: repeats }, by, dc = 13) => ({ condition: enclosed ? 'gone' : 'calm', dc, by, repeats: Boolean(repeats), fragile: false, onDamage: false, turns: 9, first: false, worsens: null });
+
 /** A changed roll or AC as the board keeps it. `by` is whose Concentration it needs, or null. */
 const modOf = (m, by, dc = 0) => ({
-  copies: m.duplicates ?? 0,
+  copies: m.duplicates ?? (m.double ? 1 : 0),
   adds: m.weapon_dice ? averageOf(m.weapon_dice.dice) * (m.weapon_dice.sign === 'subtract' ? -1 : 1) : m.weaker ? -averageOf(m.weaker) : 0,
-  by, rolls: m.rolls ?? [], ac: m.ac ?? 0, against: Boolean(m.against), from_types: m.from_types, once: Boolean(m.once),
+  by, rolls: m.rolls ?? [], ac: m.ac ?? 0, against: Boolean(m.against || m.blinks), from_types: m.from_types, once: Boolean(m.once),
   shift: ((m.dice ? averageOf(m.dice) : 0) + (m.bonus ?? 0)) * (m.sign === 'subtract' ? -1 : 1),
   quick: Boolean(m.extra_action) ? 1 : m.one_attack ? -1 : 0,
-  mode: m.mode === 'advantage' ? 1 : m.mode === 'disadvantage' ? -1 : 0,
+  mode: m.mode === 'advantage' ? 1 : m.mode === 'disadvantage' || m.blinks ? -1 : 0,
   turns: m.until ? 2 : 9,
-  halves: Boolean(m.resists?.includes('all') || (m.resists?.length && m.known)),
+  halves: Boolean(m.resists?.includes('all') || m.resists?.includes('slashing') || (m.resists?.length && m.known)),
+  burns: m.strikes_back ? averageOf(m.strikes_back.dice) : 0,
+  strays: Boolean(m.confused),
   more: m.weapon_damage ? averageOf(m.weapon_damage.dice) : 0,
   renews: m.temp_hp ?? 0,
   dodges: m.forced_dodge ? dc : 0,
@@ -292,6 +307,13 @@ function join(board, p, looks) {
     reach: 5, range: 0, afar: 0, dodging: false, concentrates: false, holds: [], mods: [], struck: 0, told: 0, lost: 0, marked: 0, cares: 0.4,
   });
 }
+
+/** A spirit with numbers of its own, such as the Draconic Spirit. */
+function call(board, p, { bonus, damage, attacks, hp }) {
+  join(board, p, 3);
+  Object.assign(board.pieces.at(-1), { left: hp ?? 40, max: hp ?? 40, bonus, damage, attacks, power: damage * attacks * 0.6 });
+}
+const unseen = (by) => ({ by, rolls: ['attack'], ac: 0, against: false, once: false, shift: 0, quick: 0, copies: 0, adds: 0, more: 0, renews: 0, dodges: 0, halves: false, turns: 9 });
 
 /** One use of the turn that is being compared, as decide() would do it. */
 function carryOut(board, dice, me, { use, target, targets, caught }) {
@@ -346,6 +368,9 @@ function carryOut(board, dice, me, { use, target, targets, caught }) {
       }
       if (does.cures) p.holds = p.holds.filter(({ condition }) => !does.cures.includes(condition));
       if (Array.isArray(does.summons)) for (const looks of does.summons) join(board, p, looks);
+      else if (does.summons) call(board, p, does.summons);
+      if (does.boosts) p.damage += (does.boosts / p.attacks) * 0.8;
+      if (does.unseen) p.mods.push({ ...unseen(by), against: true, mode: -1 }, { ...unseen(by), mode: 1 });
       lay(board, me, p, does);
       continue;
     }
@@ -403,6 +428,8 @@ function quickTurn(board, dice, p) {
     more += m.more;
     // Heroism's Temporary Hit Points, and Bestow Curse's save at the start of each turn.
     p.left += m.renews;
+    // Confusion leaves it one turn in five.
+    if (m.strays && dice.d20() > 4) cursed = true;
     if (m.dodges && dice.d20() + p.save < m.dodges) cursed = true;
   }
   if (p.told || cursed || isHeld(p, HELPLESS)) {

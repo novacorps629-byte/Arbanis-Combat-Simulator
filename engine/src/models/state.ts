@@ -153,6 +153,8 @@ export const PlayActionSchema = z
             lent: z.enum(["resistance", "immunity"]).optional(),
             /** Overcome Defenses (our addition). */
             ignores_resistance: z.boolean().optional(),
+            /** Overchannel (our addition). */
+            unstoppable: z.boolean().optional(),
           }),
         )
         .optional(),
@@ -181,6 +183,8 @@ export const PlayActionSchema = z
       hit_dice: z.array(z.object({ die: n, roll: n.min(1).optional() })).optional(),
       /** The levels of the spell slots Arcane Recovery gives back (our addition). */
       recover_slots: z.array(n.min(1).max(9)).optional(),
+      /** Sorcerous Restoration is used at the end of it (our addition). */
+      recover_points: z.boolean().optional(),
     }),
     z.object({ type: z.literal("long_rest") }),
     z.object({ type: z.literal("spend_slot"), level: n.min(1).max(9) }),

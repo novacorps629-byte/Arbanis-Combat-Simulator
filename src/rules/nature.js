@@ -235,7 +235,7 @@ export function offerNature(state, me, { action, targets }, offer) {
   else if (m.tends_plants) tends(state, me, offer);
   else if (m.zone?.plants) growth(state, me, about, offer);
   else if (m.zone?.bars_except) offer(undefined, { targets: [], area: {} }, { does: { roll: 'none', damage: nothing, range: 0, level: about.slot, concentration: true, shell: { size: m.area.size, except: m.zone.bars_except.map((type) => type.toLowerCase()) } } });
-  else if (m.summon?.forms.some(({ summon }) => summon)) summons(state, me, about, offer);
+  else if (spell.id === 'giant-insect' && m.summon?.forms.some(({ summon }) => summon)) summons(state, me, about, offer);
   else return false;
   return true;
 }

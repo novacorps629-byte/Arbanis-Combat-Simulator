@@ -81,7 +81,7 @@ export function boardOf(scene) {
     ...habitsOf(scene, x),
     dodging: x.dodging,
     holds: x.conditions.map((condition) => ({ condition, dc: 13, repeats: true, by: null, turns: 9 })),
-    mods: x.curses ? [CURSED] : [],
+    mods: x.friend && x.curses ? [CURSED] : [],
     told: 0,
     lost: 0,
     marked: me.quarry.some(({ on }) => on === x.id) ? me.quarry[0].damage : 0,

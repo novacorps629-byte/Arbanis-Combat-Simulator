@@ -271,9 +271,9 @@ test('a feature that is only unfinished for some choices is named for those who 
   // Since P21 every Fighting Style feat works, and so does the second Action Surge. What is left are the cantrips.
   assert.ok(!missing('a level 5 fighter with two weapon fighting against a bandit').includes('Fighting Style'));
   assert.ok(!missing('a level 17 fighter against a bandit').includes('Action Surge'));
-  // Since P22 the Paladin's cantrips work, and the Ranger's come with P25.
+  // Since P22 and P25 both the Paladin's and the Ranger's cantrips work.
   assert.ok(!missing('a level 5 paladin against a bandit', 'blessed-warrior').includes('Fighting Style'));
-  assert.ok(missing('a level 5 ranger against a bandit', 'druidic-warrior').includes('Fighting Style'));
+  assert.ok(!missing('a level 5 ranger against a bandit', 'druidic-warrior').includes('Fighting Style'));
 });
 
 test('unfinished abilities of creatures come from their stat blocks', () => {

@@ -1832,6 +1832,21 @@ function riderApplies(rider: DamageRider, line: AttackLine, beastly: boolean): b
 }
 
 /**
+ * An attack line with the damage that something it wears adds, as text such as "+2" or "1d6" (our
+ * addition): Bracers of Archery on a creature with a stat block.
+ */
+export function withPlainRiders(line: AttackLine, defs: readonly DamageRider[]): AttackLine {
+  const riders = defs.flatMap((def): ResolvedRider[] => {
+    if (typeof def.damage !== "string") return [];
+    const dice = /^\d+d\d+$/.test(def.damage) ? def.damage : null;
+    return [{ def, source: def.name, dice, bonus: dice ? 0 : Number(def.damage) }];
+  });
+  return riders.length
+    ? { ...withRiders(line, riders), base: line.base, riders: line.riders }
+    : line;
+}
+
+/**
  * Add riders to the attack lines they apply to: automatic ones (Rage Damage) become a damage part
  * of the weapon's type; the others are listed for `makeAttack`.
  */

@@ -1,0 +1,42 @@
+{
+  "id": "bulls-brew",
+  "name": "Bull's Brew",
+  "source": "arbanis",
+  "category": "potion",
+  "rarity": "Potent",
+  "consumable": true,
+  "description": "A witch's brew. As a Bonus Action you drink it, or give it to a creature within 5 feet, which has Advantage on Strength checks and Strength saving throws for 1 minute (10 minutes from witch level 15).",
+  "brew": [
+    {
+      "level": 1,
+      "modifiers": [
+        {
+          "rolls": [
+            "check",
+            "save"
+          ],
+          "abilities": [
+            "str"
+          ],
+          "mode": "advantage"
+        }
+      ]
+    },
+    {
+      "level": 15,
+      "modifiers": [
+        {
+          "rolls": [
+            "check",
+            "save"
+          ],
+          "abilities": [
+            "str"
+          ],
+          "mode": "advantage"
+        }
+      ],
+      "rounds": 100
+    }
+  ]
+}

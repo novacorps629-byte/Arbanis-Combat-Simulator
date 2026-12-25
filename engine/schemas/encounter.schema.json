@@ -6055,11 +6055,31 @@
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
+              },
+              "reach": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
               }
             },
             "required": [
               "slot_level",
               "moves"
+            ]
+          },
+          "starts": {
+            "type": "object",
+            "properties": {
+              "dice": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "dice",
+              "type"
             ]
           },
           "level": {
@@ -7259,6 +7279,7 @@
                 "instead",
                 "monster_reaction",
                 "charm",
+                "crown",
                 "new_target",
                 "feather_fall",
                 "leap",

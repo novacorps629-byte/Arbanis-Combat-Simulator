@@ -1,0 +1,35 @@
+{
+  "id": "grasping-vine",
+  "name": "Grasping Vine",
+  "source": "arbanis",
+  "level": 4,
+  "school": "conjuration",
+  "lists": [
+    "witch"
+  ],
+  "casting_time": "Bonus Action",
+  "range": "30 feet",
+  "components": "V, S",
+  "duration": "Concentration, up to 1 minute",
+  "concentration": true,
+  "description": "Our own summary of the 2014 wording (this spell isn't in the SRD). A vine sprouts from the ground in an unoccupied space you can see within range. When you cast the spell, and as a Bonus Action on each of your later turns, you can direct it at a creature within 30 feet of it that you can see. That creature makes a Dexterity saving throw or is pulled 20 feet directly toward the vine.",
+  "mechanics": {
+    "save": {
+      "ability": "dex"
+    },
+    "targets": 1,
+    "drags": 20,
+    "force": {
+      "moves": 0,
+      "reach": 30
+    },
+    "area": {
+      "shape": "cube",
+      "size": 5
+    },
+    "zone": {
+      "triggers": [],
+      "on_cast": false
+    }
+  }
+}

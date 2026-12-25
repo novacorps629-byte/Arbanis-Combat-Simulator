@@ -1,0 +1,8 @@
+{
+  "id": "wasting",
+  "name": "cursed with Wasting",
+  "source": "arbanis",
+  "description": "A witch's greater curse. The creature can't regain Hit Points and loses any Resistance to Necrotic damage.",
+  "wastes": true,
+  "curse": true
+}

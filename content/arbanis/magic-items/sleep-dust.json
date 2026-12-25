@@ -5,9 +5,32 @@
   "category": "potion",
   "rarity": "Common",
   "consumable": true,
-  "description": "A witch's brew. As an action you throw it up to 30 feet. Each creature in a 10-foot-radius Sphere makes a DC 13 Wisdom saving throw or is Unconscious for 2 rounds.",
+  "description": "A witch's brew. As an action you throw it up to 30 feet. Each creature in a 10-foot-radius Sphere makes a Wisdom saving throw or is Unconscious for 2 rounds (3 from witch level 9). The DC is 13, or 15 from witch level 15.",
   "throws": {
     "spell": "sleep-dust",
     "dc": 13
-  }
+  },
+  "brew": [
+    {
+      "level": 1,
+      "throws": {
+        "spell": "sleep-dust",
+        "dc": 13
+      }
+    },
+    {
+      "level": 9,
+      "throws": {
+        "spell": "sleep-dust-strong",
+        "dc": 13
+      }
+    },
+    {
+      "level": 15,
+      "throws": {
+        "spell": "sleep-dust-strong",
+        "dc": 15
+      }
+    }
+  ]
 }

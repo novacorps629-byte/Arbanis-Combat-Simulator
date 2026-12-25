@@ -1,0 +1,8 @@
+{
+  "id": "hag-ridden",
+  "name": "cursed with Hag-Ridden",
+  "source": "arbanis",
+  "description": "A witch's greater curse. When the creature takes the Attack action or uses Multiattack, it makes one fewer attack, to a minimum of one.",
+  "fewer_attacks": true,
+  "curse": true
+}

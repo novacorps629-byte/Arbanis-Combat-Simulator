@@ -465,7 +465,8 @@ function shines(state, me, zone, spell, add) {
 export function formsUnder(state, rules, id) {
   const { catalog } = around(state);
   const c = memberOf(state, id);
-  const most = rules.most_cr ?? (c.monster === null ? viewOf(state, id).level : engine.challenge(engine.monsterDef(context(state), c).cr));
+  if (engine.keepsShape(context(state), c)) return [];
+  const most = rules.most_cr ?? engine.formLimit(context(state), c);
   const sizes = ['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan'];
   const room = rules.max_size ? sizes.indexOf(rules.max_size) : 5;
   return Object.values(catalog.monsters).filter((form) => (rules.any || engine.isBeast(form)) && engine.challenge(form.cr) <= most

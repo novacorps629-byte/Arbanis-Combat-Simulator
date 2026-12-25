@@ -1065,3 +1065,12 @@ test('Everyone can leave at once, and each of the ways to do it has a name of it
   const gone = take(dragon, legalOptions(dragon).find(({ action }) => action.spell === 'teleport'));
   assert.ok(!gone.events.some(({ type, status }) => type === 'status' && status === 'dead'), 'nobody dies of it');
 });
+
+test('True Polymorph and Animal Shapes leave a golem as it is, which can’t shape-shift', () => {
+  mage(17, 'true-polymorph');
+  const state = scene(['mage C5'], ['stone-golem H5', 'ogre H8'], 'mage');
+  const offered = ids(state).filter((id) => id.startsWith('spell:true-polymorph'));
+  assert.ok(offered.some((id) => id.endsWith(':ogre')) && !offered.some((id) => id.endsWith(':stone-golem')), offered.join());
+  const option = legalOptions(state).find(({ id }) => id.startsWith('spell:true-polymorph') && id.endsWith(':ogre'));
+  assert.ok(whyNot(state, { ...option, target: 'stone-golem', action: { ...option.action, targets: ['stone-golem'] } }).length);
+});

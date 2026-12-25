@@ -546,7 +546,7 @@ export function abilitiesOf(state, who, listed, idOf) {
   const { economy } = listed;
   const pays = { action: economy.action, bonus_action: economy.bonus_action, attack: economy.action || economy.attacks_left > 0 || economy.extra_action.includes('attack'), free: true };
   const attacks = listed.attacks.filter(({ action }) => holdsWeapon(state, who, action));
-  const groups = [['item', listedPowers(state, who, listed)], ['attack', attacks], ['spell', [...listed.spells, ...recoverable(state, memberOf(state, who), listed.spells)]], ['feature', listed.features], ['ability', listed.save_actions],
+  const groups = [['item', listedPowers(state, who, listed)], ['attack', attacks], ['spell', [...listed.spells, ...recoverable(state, memberOf(state, who), listed.free)]], ['feature', listed.features], ['ability', listed.save_actions],
     ['spell', wieldsOf(state, memberOf(state, who))],
     ['feature', brewsToThrow(state, memberOf(state, who)).map((brew) => ({ ...brew, targets: { kind: 'area' } }))]];
   return groups.flatMap(([kind, entries]) =>

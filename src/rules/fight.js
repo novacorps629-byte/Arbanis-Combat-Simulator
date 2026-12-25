@@ -437,6 +437,7 @@ export const context = (state, rng) => ({
     mimic: state.settings['mimic.form'],
     stake: state.settings['vampire.stake'],
     split_maximum: state.settings['split.maximum'],
+    unrated: state.settings['polymorph.unrated'],
     suffocating: state.settings['suffocating.starts'],
     images: state.settings['images.caster'] === 'knows' ? 'caster_knows' : 'caster_fooled',
     wind: state.settings['wind.turned'],
@@ -1019,7 +1020,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     addShapes(state, me, { add, canPay });
     addNature(state, me, { add, canPay });
     addMonster(state, me, { add, canPay });
-    const spells = payable([...listed.spells, ...recoverable(state, me, listed.spells)]);
+    const spells = payable([...listed.spells, ...recoverable(state, me, listed.free)]);
     addArcane(state, me, payable(listed.spells), { add, canPay });
     addHigher(state, me, { add, canPay });
     addHighest(state, me, { add, canPay });
@@ -1144,6 +1145,8 @@ function listedFor(state, who) {
   listed.attacks = listed.attacks.map((entry) => (entry.action.light_extra && entry.cost === 'attack' ? { ...entry, cost: 'free' } : entry));
   // Those it may cast on a later turn as well, to see how near a hurt friend it has to be by then.
   listed.known = listed.spells;
+  // What Natural Recovery casts needs no slot, so it can come from all of them (page 46).
+  listed.free = [...listed.spells, ...quickened(state, memberOf(state, who), listed.spells)];
   // A spell without a slot left for it can't be cast, and only one a turn may take a slot (page 186).
   const { slot: slotted } = memberOf(state, who).cast_this_turn;
   listed.spells = listed.spells.filter(({ action, slot_levels: levels, uses, pact_slot: pact }) =>

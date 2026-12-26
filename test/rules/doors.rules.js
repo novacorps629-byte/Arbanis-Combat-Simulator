@@ -2,11 +2,14 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyOption, legalOptions, observe, whyNot } from '../../src/rules/fight.js';
+import { applyOption, follow, legalOptions, observe, whyNot } from '../../src/rules/fight.js';
 import { opensDoors } from '../../src/rules/doors.js';
 import { readableLog } from '../../src/log/readable.js';
 import { drawnMap } from '../core/drawn-map.js';
 import { attack, content, endTurn, fight, onTurnOf } from './arena.js';
+import { hero } from './heroes.js';
+
+const rogue = (level) => hero('rogue', level);
 
 /** Two rooms with a wall between columns D and E, and doors in it at the rows given. */
 const rooms = (doors, extra = {}) => {
@@ -107,4 +110,48 @@ test('who can open a door: hands or wits, or everyone with the setting', () => {
   assert.equal(can('wolf', { 'doors.who': 'anyone' }), true);
   const wolf = start(['wolf D3'], ['bandit H3'], [{ row: 3 }]);
   assert.deepEqual(opens(wolf), []);
+});
+
+/** The first creature with some of its turn spent. */
+const spend = (state, { moved, action }) => {
+  const encounter = structuredClone(state.encounter);
+  const [me] = encounter.combatants;
+  if (moved !== undefined) me.moved = moved;
+  if (action) me.used.action = true;
+  return follow({ ...state, encounter }, state);
+};
+
+test('the free opening is part of a move or an action, so it is gone when both are', () => {
+  const state = start(['bandit D3'], ['bandit H3'], [{ row: 3 }]);
+  const door = { action: { type: 'open', id: 'bandit-1', door: 0, free: true } };
+  assert.deepEqual(opens(spend(state, { action: true })).map(({ cost }) => cost), ['free'], 'on its move');
+  assert.deepEqual(opens(spend(state, { moved: 30 })).map(({ cost }) => cost), ['free'], 'with its action');
+  const spent = spend(state, { moved: 30, action: true });
+  assert.deepEqual(opens(spent), []);
+  assert.deepEqual(whyNot(spent, door), ['Bandit 1 has no move or action left to open a door in.']);
+});
+
+test('after a Dash there is movement again to open a door in', () => {
+  const state = spend(start(['bandit D3'], ['bandit H3'], [{ row: 3 }]), { moved: 30 });
+  const dash = legalOptions(state).find(({ action }) => action.type === 'dash');
+  const after = applyOption(state, dash).state;
+  assert.deepEqual(opens(after).map(({ cost }) => cost), ['free']);
+});
+
+test('Fast Hands: a Thief opens a second door as a Bonus Action (page 64)', () => {
+  const thief = (level) => {
+    let state = start([`${rogue(level)} D3`], ['bandit H3'], [{ row: 3 }, { row: 4 }, { row: 2 }]);
+    state = applyOption(state, opens(state)[0]).state;
+    return state;
+  };
+  const state = thief(3);
+  assert.deepEqual([...new Set(opens(state).map(({ cost }) => cost))], ['bonus_action', 'action']);
+  const quick = opens(state).find(({ cost }) => cost === 'bonus_action');
+  const after = applyOption(state, quick).state;
+  assert.deepEqual([after.encounter.combatants[0].used.action, after.encounter.combatants[0].used.bonus_action], [false, true]);
+  assert.deepEqual(opens(after).map(({ cost }) => cost), ['action'], 'the third door');
+  assert.deepEqual(opens(spend(state, { action: true })).map(({ cost }) => cost), ['bonus_action', 'bonus_action']);
+  const younger = thief(2);
+  assert.ok(opens(younger).every(({ cost }) => cost === 'action'));
+  assert.equal(whyNot(younger, { action: { ...opens(younger)[0].action, bonus_action: true } }).length, 1);
 });

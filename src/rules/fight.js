@@ -750,7 +750,7 @@ const ALLOWED = {
   let_go: ['effect'],
   move: ['path', 'drags'],
   land: [],
-  open: ['door', 'free'],
+  open: ['door', 'free', 'bonus_action'],
   help: ['target', 'stabilize', 'bonus_action'],
   escape: ['effect', 'target', 'slip'],
   invoke: ['spell', 'use', 'target'],
@@ -824,8 +824,8 @@ function refusal(state, action) {
   if (isSentAway(state, who) && !GOING.includes(action.type)) return `${me.name} only wants to leave.`;
   const heeds = beastRefusal(state, me, action);
   if (heeds) return heeds;
-  // Fast Hands is the engine's to check, for an item used so.
-  if (action.bonus_action && !['use_item', 'cast'].includes(action.type) && !quickActions(state, who).includes(action.type)) {
+  // Fast Hands is the engine's to check, for an item or a door.
+  if (action.bonus_action && !['use_item', 'cast', 'open'].includes(action.type) && !quickActions(state, who).includes(action.type)) {
     return `${me.name} can't take the ${capital(action.type)} action as a Bonus Action.`;
   }
   if (action.type === 'move' && !(Array.isArray(action.path) && action.path.length)) return 'A move needs a "path" of squares.';

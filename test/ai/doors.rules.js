@@ -65,3 +65,22 @@ test('whoever runs away opens the door that is in the way', () => {
   assert.equal(state.over.reason, 'fled');
   assert.deepEqual(events.filter(({ type, who }) => type === 'door' && who === 'bandit').map(({ door }) => door), [0, 1]);
 });
+
+for (const tactics of ['fast', 'full']) {
+  test(`an ogre too big for a door still opens it, and throws its javelins through (${tactics})`, () => {
+    for (const from of ['C3', 'A5']) {
+      const { events, state } = playOut(scene([`ogre ${from}`], ['wolf G3'], { map: shut() }), () => {}, tactics);
+      const door = events.findIndex(({ type, who }) => type === 'door' && who === 'ogre');
+      assert.ok(door > -1, from);
+      assert.ok(events.slice(door).some(({ type, attack, attacker, who }) => type === 'attack' && [attacker, who].includes('ogre')), JSON.stringify(events.find(({ type }) => type === 'attack')));
+      assert.notEqual(state.over.reason, 'rounds');
+    }
+  });
+}
+
+test('an ogre leaves a door alone that is locked, or that leads to nobody', () => {
+  const locked = playOut(scene(['ogre B3'], ['wolf G3'], { map: shut('locked'), changes: { 'limits.maxRounds': 5 } }));
+  assert.ok(!locked.events.some(({ type }) => type === 'door'));
+  const { events } = turn(scene(['ogre B3'], ['bandit A1'], { map: shut() }), 'fast');
+  assert.ok(!events.some(({ type }) => type === 'door'));
+});

@@ -2,7 +2,8 @@
 //
 // "You can interact with one object or feature of the environment for free, during either your move
 // or action. For example, you could open a door during your move as you stride toward a foe" (SRD
-// 5.2.1 page 13). A second one in the same turn takes the Utilize action. Drawing or stowing a weapon
+// 5.2.1 page 13). So it is too late for it once both are spent. A second one in the same turn takes the
+// Utilize action, which is a Bonus Action for a Thief with Fast Hands (page 64). Drawing or stowing a weapon
 // is that same free interaction, so hands.js is asked whether it is still there.
 //
 // A closed door opens for whoever stands beside it, with nothing in between. A locked one doesn't
@@ -12,7 +13,7 @@
 import { besideDoor, doorName, doorState } from '../core/doors.js';
 import { around, blockOf, engineCheck, memberOf, viewOf } from './fight.js';
 import { freeHand, useFreeHand } from './hands.js';
-import { spaceOf } from './movement.js';
+import { hasFeetLeft, spaceOf } from './movement.js';
 import { kindOf } from './effects.js';
 
 /** Beasts with hands. */
@@ -40,8 +41,15 @@ export function opensDoors(state, id) {
 /** The numbers of the doors that are closed and not locked, for the tactics. */
 export const hasShutDoors = (state) => (mapOf(state).doors ?? []).some((door, i) => doorState(door, state.map.doors[i]) === 'closed');
 
+const utilize = (id, quick) => ({ type: 'utilize', id, ...(quick ? { bonus_action: true } : {}) });
+
+/** Whether some of its move or its action is still to come, for the free interaction to be part of. */
+const isUnderWay = (state, me) => me.attacks_left > 0
+  || hasFeetLeft(state, me)
+  || !engineCheck(state, utilize(me.id)).length;
+
 /** Why a creature can't open this door now, or null. Without `free` it takes the Utilize action. */
-export function openRefusal(state, me, { door: number, free }) {
+export function openRefusal(state, me, { door: number, free, bonus_action: quick }) {
   const door = mapOf(state).doors?.[number];
   if (!door) return `There is no door number ${number}.`;
   const now = doorState(door, state.map.doors[number]);
@@ -51,35 +59,44 @@ export function openRefusal(state, me, { door: number, free }) {
   if (!opensDoors(state, me.id)) return `${me.name} can't open doors.`;
   if (state.encounter.effects.some(({ target, place }) => target === me.id && place === 'inside')) return `${me.name} can't get at the door.`;
   if (!besideDoor(around(state).map, door, spaceOf(state, me.id))) return `${me.name} isn't beside that door.`;
-  if (free) return freeHand(state, me.id) ? null : `${me.name} has used its free interaction this turn.`;
-  return engineCheck(state, { type: 'utilize', id: me.id })[0] ?? null;
+  if (!free) return engineCheck(state, utilize(me.id, quick))[0] ?? null;
+  if (!freeHand(state, me.id)) return `${me.name} has used its free interaction this turn.`;
+  return isUnderWay(state, me) ? null : `${me.name} has no move or action left to open a door in.`;
 }
+
+const HOW = { free: '', action: ' (Utilize action)', bonus_action: ' (Utilize as a Bonus Action)' };
 
 /** The doors a creature can open from where it stands. */
 export function addDoors(state, me, { add, canPay }) {
   const { doors = [] } = mapOf(state);
   if (!doors.length || !me.position) return;
-  const free = freeHand(state, me.id);
-  if (!free && !canPay.utilize) return;
+  const free = freeHand(state, me.id) && isUnderWay(state, me);
+  // The cheapest first.
+  const costs = free ? ['free'] : [
+    ...(canPay.bonus_action && viewOf(state, me.id).rules.includes('fast_hands') ? ['bonus_action'] : []),
+    ...(canPay.utilize ? ['action'] : []),
+  ];
   doors.forEach((door, number) => {
     if (doorState(door, state.map.doors[number]) !== 'closed') return;
     const { size } = mapOf(state);
-    add({
-      id: `open:door-${number + 1}`,
-      kind: 'door',
-      cost: free ? 'free' : 'action',
-      label: `Open the door ${doorName(door, size)}${free ? '' : ' (Utilize action)'}`,
-      door: number,
-      action: { type: 'open', id: me.id, door: number, ...(free ? { free: true } : {}) },
-    });
+    for (const cost of costs) {
+      add({
+        id: `open:door-${number + 1}${cost === 'bonus_action' ? ':quick' : ''}`,
+        kind: 'door',
+        cost,
+        label: `Open the door ${doorName(door, size)}${HOW[cost]}`,
+        door: number,
+        action: { type: 'open', id: me.id, door: number, ...(cost === 'free' ? { free: true } : cost === 'action' ? {} : { bonus_action: true }) },
+      });
+    }
   });
 }
 
 /** Opens a door. `redraw` puts the changed map in the state's place (fight.js). */
-export function openDoor(work, { id, door: number, free }, redraw) {
+export function openDoor(work, { id, door: number, free, bonus_action: quick }, redraw) {
   const { state } = work;
   if (free) useFreeHand(state, id);
-  else work.act({ type: 'utilize', id });
+  else work.act(utilize(id, quick));
   state.map = { ...state.map, doors: { ...state.map.doors, [number]: 'open' } };
   redraw(state);
   work.events.push({ type: 'door', who: id, door: number, state: 'open', where: doorName(mapOf(state).doors[number], mapOf(state).size) });

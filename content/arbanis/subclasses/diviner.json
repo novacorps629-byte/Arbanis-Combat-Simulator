@@ -57,7 +57,7 @@
       "traits": [
         {
           "name": "Expert Divination",
-          "text": "When you cast a Divination spell of level 2 or higher with a spell slot, you regain one spent slot of a lower level, and no higher than level 5."
+          "text": "When you cast a Divination spell with a spell slot of level 2 or higher, you regain one spent slot of a lower level, and no higher than level 5."
         }
       ]
     },

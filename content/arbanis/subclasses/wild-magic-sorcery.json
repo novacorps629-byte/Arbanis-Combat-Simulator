@@ -74,7 +74,8 @@
               "count": 1,
               "sides": 4
             },
-            "who": "ally"
+            "who": "ally",
+            "others_only": true
           }
         },
         {

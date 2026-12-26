@@ -372,10 +372,15 @@ const SECOND = {
       const { hp, max_hp: whole } = viewOf(state, x.id);
       return whole - hp;
     };
-    const heals = (at) => side.filter((x) => x.id === me.id || touches(at, 6, spaceOf(state, x.id))).reduce((sum, x) => sum + lost(x), 0);
+    const inside = (at) => side.filter((x) => x.id === me.id || touches(at, 6, spaceOf(state, x.id)));
+    const heals = (at) => inside(at).reduce((sum, x) => sum + lost(x), 0);
     const cubes = side.flatMap((x) => cubesBeside(state, me, 6, spaceOf(state, x.id).position).map(({ point }) => point));
     const [best] = cubes.map((at) => ({ at, heal: Math.min(100, heals(at)) })).sort((a, b) => b.heal - a.heal);
-    if (best?.heal) offer({ to: best.at }, { does: doing({ heal: best.heal, range: 30, limited: true, share: 1 }) });
+    if (!best?.heal) return;
+    // Whoever is worst off gets the most of it.
+    const part = Math.min(1, 100 / heals(best.at));
+    const parts = inside(best.at).filter(lost).map((x) => ({ target: x.id, does: doing({ heal: Math.round(part * lost(x)) }) }));
+    offer({ to: best.at }, { does: doing({ heal: parts[0].does.heal, range: 30, limited: true, share: 1, parts }) });
   },
   healing_light({ state, me, sheet, entry, offer }) {
     // As many d6s as it takes for each to be whole again, on average, up to the Charisma modifier.

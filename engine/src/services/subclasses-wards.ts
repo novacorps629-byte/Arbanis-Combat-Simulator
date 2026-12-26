@@ -133,13 +133,13 @@ export function wardingSubclasses(tools: SubclassTools, kit: SubclassKit) {
   };
 
   // --- Clockwork Sorcery -----------------------------------------------------------------------
-  /** The spells on `t` that the other side put there, up to the level the spirits can end. */
-  const spellsOn = (t: C): { by: string; label: string }[] => {
+  /** The spells on `t` that the other side of `c` put there, up to the level the spirits can end. */
+  const spellsOn = (c: C, t: C): { by: string; label: string }[] => {
     const found = new Map<string, { by: string; label: string }>();
     const add = (by: string | null, label: string, level: number | undefined) => {
       if (level === undefined || level > MOST || by === null) return;
       const from = e.combatants.find((x) => x.id === by);
-      if (from && !tools.allied(by, t)) found.set(`${by} ${label}`, { by, label });
+      if (from && !tools.allied(by, c)) found.set(`${by} ${label}`, { by, label });
     };
     for (const x of e.effects) if (x.target === t.id) add(x.source, x.label, x.level);
     for (const m of e.marks) if (m.on === t.id) add(m.by, m.label, m.level);
@@ -187,7 +187,7 @@ export function wardingSubclasses(tools: SubclassTools, kit: SubclassKit) {
       notes.push(message("feature.heals", { name: x.name, amount: gains }));
     }
     for (const x of new Set([...mine, ...inside])) {
-      for (const { by, label } of spellsOn(x)) {
+      for (const { by, label } of spellsOn(c, x)) {
         notes.push(message("dispel.ends", { label }));
         tools.endSpell(by, label, x.id);
       }
@@ -205,7 +205,8 @@ export function wardingSubclasses(tools: SubclassTools, kit: SubclassKit) {
       case "arcane_ward": {
         // "you can expend a spell slot as a Bonus Action", as `amount` says.
         const level = amount ?? 1;
-        if (!poolOf(c, "arcane-ward-made")?.spent)
+        // Without a ward, or with one that has all its Hit Points, the slot would be for nothing.
+        if (!poolOf(c, "arcane-ward-made")?.spent || !poolOf(c, "arcane-ward")?.spent)
           tools.fail(message("refusal.none_left", { name: c.name, feature: f.name }));
         tools.play(c, { type: "spend_slot", level });
         mendWard(c, 2 * level);

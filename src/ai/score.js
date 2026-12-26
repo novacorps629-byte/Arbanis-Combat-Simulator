@@ -827,7 +827,7 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
   if (does.conditions) sum += control * conditionWorth(target, does.conditions, chance, scene.standing.length - 1) * (does.level ? outlasts(scene, target) : 1);
   sum += brokenWorth(scene, does, target);
   // A scratch would only wake it.
-  if (target.wakes && expected > 0 && expected < left) sum -= chance * HOLDS.unconscious * target.power * (onlyHeld(scene) ? 1 - strengthOf(scene, expected) : 1);
+  if (target.wakes && expected > 0 && expected < left) sum -= chance * HOLDS.unconscious * target.power * (onlyHeld(scene) ? 1 - strengthOf(scene, expected, target) : 1);
   // Whoever is paralyzed as well stays helpless when the laughing stops (P28).
   if (target.rouses && !has(target, 'paralyzed', 'stunned', 'petrified') && expected > 0 && expected < left) sum -= control * rousedWorth(scene, does, target, { chance, expected, attacks });
   // Whoever a Hypnotic Pattern holds can wait, as long as someone else is still fighting.
@@ -880,8 +880,19 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
  * those who hit hard finish them one by one, and only what was summoned leaves them be.
  */
 const onlyHeld = ({ me, standing }) => !me.summoned && !me.huntsFor && standing.every((x) => x.wakes || x.tamed || x.rouses || x.dazed);
-/** How hard a blow is, from 0 to 1, beside what the strongest of its side does in a turn. */
-const strengthOf = ({ me, friends }, expected) => Math.min(1, expected / Math.max(1, me.power, ...friends.filter((x) => !x.down).map(({ power }) => power)));
+/** Friends who can act, and get at this enemy on their next turn. */
+function othersFor({ me, friends, grid }, target) {
+  const gets = ({ space, strikes, speed }) => strikes.some(({ melee, reach, range }) => distance(grid, space, target.space) <= (melee ? speed + reach : range));
+  return friends.filter((x) => x !== me && !x.down && x.space && !x.summoned && !x.huntsFor && !has(x, ...IDLE) && gets(x));
+}
+/**
+ * How hard a blow is, from 0 to 1, beside what a stronger friend could do to the same enemy on its
+ * next turn. When there is none who can act and get at it, there is nobody to wait for.
+ */
+function strengthOf(scene, expected, target) {
+  const better = othersFor(scene, target).filter(({ power }) => power > scene.me.power);
+  return better.length ? Math.min(1, expected / Math.max(1, ...better.map(({ power }) => power))) : 1;
+}
 
 /**
  * What it costs to hurt someone who gets a new save with each blow, with Advantage (Hideous Laughter):
@@ -889,13 +900,14 @@ const strengthOf = ({ me, friends }, expected) => Math.min(1, expected / Math.ma
  * fight, those who hit the hardest go ahead, because waiting wins nothing. The others leave it be, and
  * so do a familiar and whatever else was summoned, unless it is nearly dead.
  */
-function rousedWorth({ me, friends, standing }, { roll, half, festers }, target, { chance, expected, attacks }) {
+function rousedWorth(scene, { roll, half, festers }, target, { chance, expected, attacks }) {
+  const { me, standing } = scene;
   const mine = (me.keeps ?? []).some(({ on, condition }) => on === target.id && condition);
   const alone = !me.summoned && !me.huntsFor && standing.every((x) => x === target || x.rouses);
-  const strength = strengthOf({ me, friends }, expected);
+  const strength = strengthOf(scene, expected, target);
   // Half damage is damage too, and a Festering Hex hurts again and again.
   const wakes = 1 - (1 - 0.6) ** (Math.max(1, attacks) + (festers ? 1 : 0));
-  return (roll === 'none' || half ? 1 : chance) * wakes * 1.5 * (mine ? 1.5 : alone ? 1 - 0.9 * strength ** 2 : 1) * HOLDS.incapacitated * target.power;
+  return (roll === 'none' || half ? 1 : chance) * wakes * 1.5 * (mine && !(alone && !othersFor(scene, target).length) ? 1.5 : alone ? 1 - 0.9 * strength ** 2 : 1) * HOLDS.incapacitated * target.power;
 }
 
 /** What the best of its attacks is worth against whoever it would hurt most. */
@@ -919,7 +931,7 @@ export function dangerAt(scene, who, space) {
     const reached = feet <= 5 ? 1 : feet <= 35 ? 0.75 : feet <= 65 ? 0.45 : 0.3;
     // Up in the air it is out of reach of whoever stands on the ground, and has only that to fear
     // that flies too or shoots.
-    const above = space.altitude >= 10 && !(x.altitude > 0) && feet > 5 && feet <= 35;
+    const above = !scene.mustLand && space.altitude >= 10 && !(x.altitude > 0) && feet > 5 && feet <= 35;
     sum += x.power * (above ? 0.45 : reached);
   }
   // They won't all go for the same one.

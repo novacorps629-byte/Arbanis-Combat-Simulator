@@ -89,7 +89,7 @@ const falls = (changes, id = 'griffon') => duel([`${id} C3`, 'bandit A9'], ['ogr
   change: (_, find) => { put(find, id, 5, 2, 10); find(id).conditions.push('prone'); },
 });
 
-test('whoever falls on someone stays in that space, where whoever ends a turn is Prone (page 14, D234)', () => {
+test('whoever falls on someone stays in that space, where whoever ends a turn is Prone (page 14, D235)', () => {
   const { state } = take(falls(), 'action:dodge');
   assert.equal(get(state, 'griffon').altitude, 0);
   assert.ok(together(state, 'griffon', 'ogre'));

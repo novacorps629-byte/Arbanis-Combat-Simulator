@@ -990,9 +990,6 @@
             }
           ]
         },
-        "preys": {
-          "type": "boolean"
-        },
         "costs_hp": {
           "type": "object",
           "properties": {
@@ -3234,6 +3231,18 @@
             "radiant",
             "slashing",
             "thunder"
+          ]
+        },
+        "senses_moving": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 9007199254740991
+        },
+        "preys": {
+          "type": "string",
+          "enum": [
+            "dreaming",
+            "marked"
           ]
         },
         "charged": {

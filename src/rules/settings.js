@@ -109,6 +109,12 @@ const SETTINGS = {
   'whisperer.fewer': { value: 0, isRight: (value) => Number.isInteger(value) && value >= 0 && value <= 6 },
   'whisperer.fed': { value: true, isRight: yesNo },
   'whisperer.face': { value: true, isRight: yesNo },
+  // P38: who has slept within hearing of the Deep Mother's hum, by how far it has gone: the ids of
+  // creatures, with commas between them. All of them have Disadvantage against her Hum, and her brood
+  // notices the last two also when they stay still.
+  'hum.dreaming': { value: [], isRight: someone },
+  'hum.humming': { value: [], isRight: someone },
+  'hum.answering': { value: [], isRight: someone },
   // D38: whether the tactics can tell roughly how dangerous an enemy is by looking at it.
   'tactics.looks': { value: 'rough', isRight: (value) => ['rough', 'nothing'].includes(value) },
   // D9: a run of at most this many fights looks ahead, and a larger one uses the fast tactics.

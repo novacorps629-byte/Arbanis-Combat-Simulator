@@ -518,6 +518,8 @@ export const context = (state, rng) => ({
     undeceived: listed(state.settings['falseFace.immune']),
     champion: state.settings['champion.home'],
     whisperer: { resistance: state.settings['whisperer.fewer'], fed: state.settings['whisperer.fed'], face: state.settings['whisperer.face'] },
+    dreaming: ['hum.dreaming', 'hum.humming', 'hum.answering'].flatMap((name) => listed(state.settings[name])),
+    humming: ['hum.humming', 'hum.answering'].flatMap((name) => listed(state.settings[name])),
     images: state.settings['images.caster'] === 'knows' ? 'caster_knows' : 'caster_fooled',
     wind: state.settings['wind.turned'],
     raised: state.settings['weirdWords.covers'] === 'all' ? 'all' : 'first',

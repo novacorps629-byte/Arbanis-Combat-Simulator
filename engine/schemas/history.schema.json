@@ -10717,68 +10717,74 @@
         "split_maximum": {
           "$ref": "#/$defs/__schema211"
         },
-        "banner": {
+        "dreaming": {
           "$ref": "#/$defs/__schema212"
         },
-        "home": {
+        "humming": {
           "$ref": "#/$defs/__schema213"
         },
-        "marked": {
+        "banner": {
           "$ref": "#/$defs/__schema214"
         },
-        "sworn": {
+        "home": {
           "$ref": "#/$defs/__schema215"
         },
-        "undeceived": {
+        "marked": {
           "$ref": "#/$defs/__schema216"
         },
-        "champion": {
+        "sworn": {
           "$ref": "#/$defs/__schema217"
         },
-        "whisperer": {
+        "undeceived": {
           "$ref": "#/$defs/__schema218"
         },
-        "weak_spot": {
+        "champion": {
           "$ref": "#/$defs/__schema219"
         },
-        "unrated": {
+        "whisperer": {
           "$ref": "#/$defs/__schema220"
         },
-        "suffocating": {
+        "weak_spot": {
           "$ref": "#/$defs/__schema221"
         },
-        "origin": {
+        "unrated": {
           "$ref": "#/$defs/__schema222"
         },
-        "insects": {
+        "suffocating": {
           "$ref": "#/$defs/__schema223"
         },
-        "amulet": {
+        "origin": {
           "$ref": "#/$defs/__schema224"
         },
-        "mimic": {
+        "insects": {
           "$ref": "#/$defs/__schema225"
         },
-        "shapes": {
+        "amulet": {
           "$ref": "#/$defs/__schema226"
         },
-        "stake": {
+        "mimic": {
           "$ref": "#/$defs/__schema227"
         },
-        "images": {
+        "shapes": {
           "$ref": "#/$defs/__schema228"
         },
-        "wind": {
+        "stake": {
           "$ref": "#/$defs/__schema229"
         },
-        "raised": {
+        "images": {
           "$ref": "#/$defs/__schema230"
         },
-        "charms_hurt": {
+        "wind": {
           "$ref": "#/$defs/__schema231"
         },
-        "corn_dolly": {
+        "raised": {
           "$ref": "#/$defs/__schema232"
+        },
+        "charms_hurt": {
+          "$ref": "#/$defs/__schema233"
+        },
+        "corn_dolly": {
+          "$ref": "#/$defs/__schema234"
         }
       }
     },
@@ -10872,30 +10878,30 @@
       ]
     },
     "__schema212": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "__schema213": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "__schema214": {
       "type": "string",
       "enum": [
         "none",
         "flying"
       ]
     },
-    "__schema213": {
+    "__schema215": {
       "type": "string",
       "enum": [
         "away",
         "home"
       ]
-    },
-    "__schema214": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
-    },
-    "__schema215": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
     },
     "__schema216": {
       "type": "array",
@@ -10904,13 +10910,25 @@
       }
     },
     "__schema217": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "__schema218": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "__schema219": {
       "type": "string",
       "enum": [
         "home",
         "away"
       ]
     },
-    "__schema218": {
+    "__schema220": {
       "type": "object",
       "properties": {
         "resistance": {
@@ -10932,28 +10950,28 @@
       ],
       "additionalProperties": false
     },
-    "__schema219": {
+    "__schema221": {
       "type": "string",
       "enum": [
         "secret",
         "known"
       ]
     },
-    "__schema220": {
+    "__schema222": {
       "type": "string",
       "enum": [
         "zero",
         "spell_level"
       ]
     },
-    "__schema221": {
+    "__schema223": {
       "type": "string",
       "enum": [
         "at_once",
         "holds_breath"
       ]
     },
-    "__schema222": {
+    "__schema224": {
       "type": "string",
       "enum": [
         "acid",
@@ -10963,70 +10981,70 @@
         "poison"
       ]
     },
-    "__schema223": {
+    "__schema225": {
       "type": "string",
       "enum": [
         "climb",
         "fly"
       ]
     },
-    "__schema224": {
+    "__schema226": {
       "type": "string",
       "enum": [
         "first_ally",
         "nobody"
       ]
     },
-    "__schema225": {
+    "__schema227": {
       "type": "string",
       "enum": [
         "object",
         "own_form"
       ]
     },
-    "__schema226": {
+    "__schema228": {
       "type": "string",
       "enum": [
         "own",
         "fighting"
       ]
     },
-    "__schema227": {
+    "__schema229": {
       "type": "string",
       "enum": [
         "melee_hit",
         "never"
       ]
     },
-    "__schema228": {
+    "__schema230": {
       "type": "string",
       "enum": [
         "caster_knows",
         "caster_fooled"
       ]
     },
-    "__schema229": {
+    "__schema231": {
       "type": "string",
       "enum": [
         "end_of_turn",
         "at_once"
       ]
     },
-    "__schema230": {
+    "__schema232": {
       "type": "string",
       "enum": [
         "all",
         "first"
       ]
     },
-    "__schema231": {
+    "__schema233": {
       "type": "string",
       "enum": [
         "before",
         "after"
       ]
     },
-    "__schema232": {
+    "__schema234": {
       "type": "string",
       "enum": [
         "turn",

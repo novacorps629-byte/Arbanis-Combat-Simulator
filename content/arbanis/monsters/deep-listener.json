@@ -2,7 +2,7 @@
   "id": "deep-listener",
   "name": "Deep Listener",
   "source": "arbanis",
-  "description": "It feels every step through the rock, and tells its pack where to go. From the sheets Allen approved on 25 December 2026 (D178).",
+  "description": "It feels every step through the rock, and tells its pack where to go. From the sheets Allen approved on 25 December 2026 (D178), with the two changes of 26 December.",
   "size": "Large",
   "creature_type": "Aberration",
   "alignment": "Unaligned",
@@ -50,6 +50,11 @@
       "name": "Spider Climb",
       "text": "The listener can climb difficult surfaces, including along ceilings, without needing to make an ability check.",
       "clings": true
+    },
+    {
+      "name": "Senses Vibration",
+      "text": "The listener notices a creature that stays completely still only within 10 feet. Staying still doesn't hide a spell, or a creature that has begun to hum.",
+      "senses_moving": 10
     }
   ],
   "actions": [

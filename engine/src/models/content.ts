@@ -4137,8 +4137,6 @@ const MonsterActionObject = z.strictObject({
     .enum(["death", "turn_start", "own_turn_start", "own_turn_end"])
     .nullable()
     .default(null),
-  /** The creatures marked for it before the fight have Disadvantage on their saves (Old Vampire; P38). */
-  preys: z.boolean().optional(),
   /** Hit Points that each use costs it, after so many that are free (Failing Breath; P38). */
   costs_hp: z.strictObject({ hp: z.int().min(1), free: z.int().min(0).default(0) }).optional(),
   /** Never on two of its turns in a row (Failing Breath; P38). */
@@ -4368,6 +4366,16 @@ const MonsterActionObject = z.strictObject({
    * Vulnerable to this type of damage from them (P38).
    */
   worded: z.enum(DAMAGE_TYPES).optional(),
+  /**
+   * It senses vibration: whoever stays completely still it notices only within so many feet, whatever
+   * its other senses are (The Humming; P38). Not someone who hums along with it, by the setting.
+   */
+  senses_moving: z.int().min(5).optional(),
+  /**
+   * Those that a setting names have Disadvantage on their saves: in any stage of the hum (Hum), or
+   * marked before the fight (the Old Vampire; P38).
+   */
+  preys: z.enum(["dreaming", "marked"]).optional(),
   /** Once per turn, a hit of its deals this much more damage (Charged; P38). */
   charged: z.strictObject({ dice: Dice, type: z.enum(DAMAGE_TYPES) }).optional(),
   /** Its `save`, at the end of its turn, is for one enemy, with damage of one of these types at random (Spell-Flowers; P38). */

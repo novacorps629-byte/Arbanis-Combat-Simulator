@@ -756,8 +756,32 @@ const isSnowed = (ctx: EncounterContext, c: EncounterCombatant): boolean =>
  */
 function isFelt(e: Encounter, ctx: EncounterContext, t: EncounterCombatant): boolean {
   if (t.altitude || groundUnder(ctx, t)?.bare) return false;
+  return hasStirred(e, t);
+}
+
+/** Whether someone has moved or acted since the start of its own last turn, or hasn't had one. */
+function hasStirred(e: Encounter, t: EncounterCombatant): boolean {
   const waits = e.round <= 1 && e.order.indexOf(t.id) > e.turn;
   return waits || t.moved > 0 || t.used.action || t.used.bonus_action || t.used.reaction;
+}
+
+/**
+ * Whether `c`, which goes by vibration, doesn't notice `t` (The Humming; P38): too far away, and
+ * completely still since the start of its own last turn. A spell that it keeps up gives it away.
+ */
+export function isUnnoticed(
+  e: Encounter,
+  ctx: EncounterContext,
+  c: EncounterCombatant,
+  t: EncounterCombatant,
+): boolean {
+  const feet = traitWith(defOf(ctx, c), "senses_moving")?.senses_moving;
+  if (feet === undefined || c.side === t.side || (feetApart(ctx, c, t) ?? 0) <= feet) return false;
+  if (hasStirred(e, t) || ctx.settings?.humming?.includes(t.id)) return false;
+  // Whoever it holds it doesn't lose.
+  if (e.effects.some((x) => x.source === c.id && x.target === t.id && x.condition === "grappled"))
+    return false;
+  return !(t.monster === null ? characterRef(ctx, t).state.concentration : t.concentration);
 }
 
 /** Whether a creature is underwater: all of it in the water, by the caller's map (our addition). */
@@ -4247,17 +4271,18 @@ function run(
       : view;
     return subclasses.defied(c, t, preyedOn(t, warded(c.id, t, plain)));
   };
-  /** What a monster does now is worse for those it has marked (the Old Vampire's Charm; P38). */
-  let preys = false;
+  /** What a monster does now is worse for those of this setting (Hum; P38). */
+  let preys: MonsterAction["preys"];
   const preyedOn = (t: EncounterCombatant, view: Combatant): Combatant => {
-    if (!preys || !ctx.settings?.marked?.includes(t.id)) return view;
-    const mode = { label: "Marked", mode: "disadvantage" as const, rolls: ["save" as const] };
+    if (!preys || !ctx.settings?.[preys]?.includes(t.id)) return view;
+    const mode = { label: preys, mode: "disadvantage" as const, rolls: ["save" as const] };
     const modes = [...(view.roll_modes ?? []), { ...mode, abilities: [], against: false }];
     return { ...view, roll_modes: modes };
   };
-  const preysWith = (c: EncounterCombatant, name: string | undefined): boolean => {
+  const preysWith = (c: EncounterCombatant, name: string | undefined): MonsterAction["preys"] => {
     const def = c.monster === null ? null : monsterDef(ctx, c);
-    return !!def && [...def.actions, ...def.bonus_actions, ...def.legendary_actions].some((a) => a.name === name && a.preys);
+    const all = def ? [...def.actions, ...def.bonus_actions, ...def.legendary_actions] : [];
+    return all.find((a) => a.name === name)?.preys;
   };
   /** Holy Ward: "Advantage on any saving throw you are forced to make by a Fiend or an Undead". */
   const warded = (
@@ -20654,7 +20679,7 @@ function seesSnow(
 ): boolean | null {
   if (c.id === t.id) return null;
   if (e.marks.some((m) => m.on === c.id && m.by === t.id && m.modifier?.overlooks)) return false;
-  if (isSnowed(ctx, t)) return false;
+  if (isSnowed(ctx, t) || isUnnoticed(e, ctx, c, t)) return false;
   const feels = traitWith(defOf(ctx, c), "feels")?.feels;
   if (feels === undefined || !c.position || !t.position) return null;
   const feet = feetApart(ctx, c, t) ?? 0;

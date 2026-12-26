@@ -201,7 +201,7 @@
         ],
         "attack_bonus": null
       },
-      "preys": true
+      "preys": "marked"
     },
     {
       "name": "Shape-Shift",
@@ -277,7 +277,7 @@
     {
       "name": "Payment Due",
       "once_per_round": true,
-      "preys": true,
+      "preys": "marked",
       "text": "_Constitution Saving Throw:_ DC 18, one creature within 60 feet. _Failure:_ 14 (4d6) Necrotic damage, and the vampire regains Hit Points equal to half the damage dealt. A creature that was marked for the vampire before the fight has Disadvantage on the saving throw. _Failure or Success:_ The vampire can't take this action again until the start of its next turn.",
       "save": {
         "ability": "con",

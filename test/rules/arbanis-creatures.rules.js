@@ -7,10 +7,11 @@ import { readdirSync } from 'node:fs';
 import { decide } from '../../src/ai/decide.js';
 import { applyOption, isOver, legalOptions, viewOf } from '../../src/rules/fight.js';
 import { speedsOf } from '../../src/rules/movement.js';
+import { canSee, isHiddenFrom } from '../../src/rules/senses.js';
 import { afterFight } from '../../src/rules/rest.js';
 import { unfinishedIn } from '../../src/run/unfinished.js';
 import {
-  attackWith, change, conditionsOf, dice, feetApart, fight, find, from, hitting, hold, hurtBy, roll, standing, taking, turnOf, untilTurnOf, uses, yes,
+  attackWith, away, change, conditionsOf, dice, feetApart, fight, find, from, hitting, hold, hurtBy, roll, standing, taking, turnOf, untilTurnOf, uses, yes,
 } from './dummies.js';
 
 const ids = readdirSync(new URL('../../content/arbanis/monsters/', import.meta.url)).map((file) => file.replace('.json', ''));
@@ -300,7 +301,7 @@ test('Command the Pack: a stalker or chewer attacks, or moves, with its own Reac
   assert.ok(find(state, 'deep-stalker').used.reaction);
   assert.ok(find(state, 'deep-listener').used.bonus_action);
   assert.equal(uses(change(state, (_, get) => { get('deep-listener').used.bonus_action = false; }), 'Command the Pack').length, 0, 'it has no other Reaction');
-  const far = standing(fight(['deep-listener A1', 'deep-stalker A3'], ['weak M3']), 'deep-listener');
+  const far = standing(fight(['deep-listener A1', 'deep-stalker A3'], ['weak M3']), 'deep-listener', (_, get) => { get('weak').moved = 5; });
   const move = uses(far, 'Command the Pack').find(({ action }) => !action.attack);
   const moved = taking(far, move).state;
   assert.equal(feetApart(far, 'deep-stalker', 'weak') - feetApart(moved, 'deep-stalker', 'weak'), 40);
@@ -420,7 +421,11 @@ const brood = (weak, friends = [], more = () => {}) => change(fight(['deep-mothe
 });
 const endOf = (state) => legalOptions(state, { moves: false, tried: false }).at(-1);
 /** What she is asked after this creature's turn. */
-const after = (state, who = 'weak') => applyOption(turnOf(state, who), endOf(turnOf(state, who))).state;
+const after = (state, who = 'weak') => {
+  // Someone who stood completely still she wouldn't notice.
+  const turn = turnOf(state, who, (_, get) => { get(who).moved = 5; });
+  return applyOption(turn, endOf(turn)).state;
+};
 const calls = (state, name) => legalOptions(state).filter(({ line }) => line === name);
 
 test('Hum: every enemy who can hear her, and none of her brood', () => {
@@ -429,6 +434,37 @@ test('Hum: every enemy who can hear her, and none of her brood', () => {
   const { events } = taking(start, hum);
   assert.deepEqual(events.filter(({ type }) => type === 'save').map(({ who, dc }) => `${who} ${dc}`), ['weak 17']);
   assert.ok(hurtBy(events) >= 4);
+});
+test('Hum: Disadvantage on the save in any stage of the hum, and against nothing else she does', () => {
+  const rolled = (changes) => {
+    const start = standing(fight(['deep-mother F5'], ['weak J5', 'strong O11'], { changes }), 'deep-mother');
+    return ['weak', 'strong'].map((who) => roll(taking(start, uses(start, 'Hum')[0]).events, 'save', who).dice.length);
+  };
+  assert.deepEqual(rolled({}), [1, 1]);
+  assert.deepEqual(rolled({ 'hum.dreaming': 'weak' }), [2, 1]);
+  assert.deepEqual(rolled({ 'hum.humming': 'weak', 'hum.answering': ['strong'] }), [2, 2]);
+  const asked = after(fight(['deep-mother F5'], ['weak L5', 'strong O11'], { changes: { 'hum.dreaming': 'weak' } }));
+  assert.equal(roll(taking(asked, calls(asked, 'Collapse')[0]).events, 'save', 'weak').dice.length, 1);
+});
+test('Senses Vibration: whoever stays completely still isn\'t noticed from farther than 10 feet, whatever they sense with', () => {
+  const notices = (id, at, more = () => {}, changes = {}) => {
+    // Everyone has had a turn, and did nothing in it.
+    const start = change(fight([`${id} A1`], [`weak ${at}`, 'strong T12'], { changes }), (copy, get) => { copy.encounter.round = 3; more(get, copy); });
+    const mine = turnOf(start, id);
+    assert.equal(!isHiddenFrom(mine, id, 'weak'), canSee(mine, id, 'weak'));
+    return canSee(mine, id, 'weak');
+  };
+  for (const id of ['deep-chewer', 'deep-stalker', 'deep-listener', 'deep-mother']) {
+    assert.ok(notices(id, away(id, 10)), `${id}, 10 feet away`);
+    assert.ok(!notices(id, away(id, 15)), `${id}, 15 feet away`);
+    assert.ok(notices(id, away(id, 15), (get) => { get('weak').moved = 5; }), `${id}, moving`);
+    assert.ok(notices(id, away(id, 15), (get) => { get('weak').used.action = true; }), `${id}, acting`);
+    assert.ok(notices(id, away(id, 15), (get) => { get('weak').concentration = 'bless'; }), `${id}, keeping up a spell`);
+    assert.ok(!notices(id, away(id, 15), undefined, { 'hum.dreaming': 'weak' }));
+    for (const stage of ['hum.humming', 'hum.answering']) assert.ok(notices(id, away(id, 15), undefined, { [stage]: 'weak' }), `${id}, ${stage}`);
+  }
+  assert.ok(notices('deep-mother', away('deep-mother', 15), (get, copy) => hold(copy, 'deep-mother', 'weak')), 'whoever she holds');
+  assert.ok(notices('ogre', away('ogre', 15)), 'nobody else is fooled');
 });
 test('Grasp and Bite: she pulls whom she grasps, and bites harder what she holds', () => {
   const start = standing(brood('L5'), 'deep-mother');

@@ -512,6 +512,7 @@ export {
   hasSwimSpeed,
   inShadow,
   isUnderwater,
+  isUnnoticed,
   isWeaponAttack,
   jumpLimit,
   keepsShape,

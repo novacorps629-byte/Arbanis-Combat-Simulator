@@ -86,7 +86,7 @@ const WORKING_KEYS = [
   'corrodes', 'barbed', 'berserk', 'averse_to', 'slowed_by', 'rough_ground',
   'blurred', 'always_has', 'reactive', 'magic_proof', 'opened_by', 'bound',
   'adhesive', 'origin', 'deed', 'reacts', 'heads', 'head_reactions', 'limbs',
-  'reflects_spells', 'stores', 'escapes', 'save_against', 'breaks', 'easily_stopped', 'doused_by', 'hive', 'shatters', 'under_snow', 'feels', 'wary', 'worded', 'immovable', 'charged', 'flowers', 'startles', 'hushed', 'one_mind', 'saves_from', 'sleepless', 'more_reactions', 'foresees', 'attuned', 'bloodied_open', 'upsets', 'last_stand', 'fog_sight', 'save_aura', 'weak_spot', 'stoops', 'lucky', 'focused', 'together', 'honors', 'stands_guard', 'undaunted', 'feigns', 'estranged', 'weakening',
+  'reflects_spells', 'stores', 'escapes', 'save_against', 'breaks', 'easily_stopped', 'doused_by', 'hive', 'shatters', 'under_snow', 'feels', 'wary', 'worded', 'immovable', 'charged', 'flowers', 'startles', 'hushed', 'one_mind', 'senses_moving', 'saves_from', 'sleepless', 'more_reactions', 'foresees', 'attuned', 'bloodied_open', 'upsets', 'last_stand', 'fog_sight', 'save_aura', 'weak_spot', 'stoops', 'lucky', 'focused', 'together', 'honors', 'stands_guard', 'undaunted', 'feigns', 'estranged', 'weakening',
 ];
 
 const modifier = (score) => Math.floor((score - 10) / 2);
@@ -1098,7 +1098,7 @@ function parseSave(text, origin, { isTrait = false } = {}) {
 }
 
 /**
- * What the text of a great foe (P38) says in words that this reader doesn't know, as ones that it does
+ * What the text of a creature of Arbanis (P38) says in words that this reader doesn't know, as ones that it does
  * know: `count`, `costs_hp`, `preys`, `feeds_share` and the marks on its targets hold them.
  */
 function inKnownWords({ text, costs_hp: costs, preys, save }) {
@@ -1106,6 +1106,7 @@ function inKnownWords({ text, costs_hp: costs, preys, save }) {
   const said = [
     [targets?.count, /Up to \w+ creatures (within \d+ feet) that can hear [^.]+\. (_[^_]+_ DC \d+)\./, '$2, one creature $1.'],
     [costs, / The [^.]+? can't take this action two turns in a row\. Each use after the first costs it \d+ Hit Points\./, ''],
+    [preys, / A creature in any stage of the hum has Disadvantage on this save\./, ''],
     [preys, / A creature that was marked for [^.]+? before the fight has Disadvantage on the saving throw\./, ''],
     [effects.some((x) => x.feeds_share), /, and the [^.]+? regains Hit Points equal to half the damage dealt/, ''],
     [effects.some((x) => x.modifiers?.some((m) => m.no_reactions)), /, and the target can't take Reactions until the end of its next turn/, ''],

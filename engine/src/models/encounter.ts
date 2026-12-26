@@ -1284,6 +1284,9 @@ export const EncounterSettingsSchema = z
      * default), or the stat block's `whole` maximum (P31, our addition).
      */
     split_maximum: z.enum(["half", "whole"]).optional(),
+    /** Who is in any stage of the Deep Mother's hum, and who hums already, so that its brood knows where they are (P38). */
+    dreaming: z.array(z.string()).optional(),
+    humming: z.array(z.string()).optional(),
     /** Whether a company fights in sight of its banner (P38). */
     banner: z.enum(["none", "flying"]).optional(),
     /** Whether a fight is at an archmage's home (P38). */

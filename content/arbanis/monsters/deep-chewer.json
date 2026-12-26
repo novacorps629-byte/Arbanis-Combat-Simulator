@@ -2,7 +2,7 @@
   "id": "deep-chewer",
   "name": "Deep Chewer",
   "source": "arbanis",
-  "description": "A blind thing that gnaws its way through stone. From the sheets Allen approved on 25 December 2026 (D178).",
+  "description": "A blind thing that gnaws its way through stone. From the sheets Allen approved on 25 December 2026 (D178), with the two changes of 26 December.",
   "size": "Medium",
   "creature_type": "Aberration",
   "alignment": "Unaligned",
@@ -52,6 +52,11 @@
       "name": "Stone Eater",
       "text": "The chewer burrows through solid rock and deals double damage to objects.",
       "burrows_rock": "full"
+    },
+    {
+      "name": "Senses Vibration",
+      "text": "The chewer notices a creature that stays completely still only within 10 feet. Staying still doesn't hide a spell, or a creature that has begun to hum.",
+      "senses_moving": 10
     }
   ],
   "actions": [

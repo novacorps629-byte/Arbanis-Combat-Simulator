@@ -15,7 +15,7 @@ const COVER = { half: '½', 'three-quarters': '¾', total: '■' };
 /** What never changes during a fight. */
 export function ground(map) {
   const [w, h] = map.size;
-  const { wall = [], difficult = [], raised = {}, obscured = {}, cover = {}, water = [] } = map.squares ?? {};
+  const { wall = [], difficult = [], raised = {}, obscured = {}, cover = {}, water = [], shallow = [] } = map.squares ?? {};
   let out = `<rect width="${w * SIZE}" height="${h * SIZE}" fill="var(--ground)"/>`;
   if (map.picture) {
     // The picture is drawn at its own size: so many of its pixels go in a square.
@@ -23,7 +23,8 @@ export function ground(map) {
     out += `<image id="picture" href="${esc(href)}" data-pixels="${Number(pixels)}" x="${-offset[0] / pixels * SIZE}" y="${-offset[1] / pixels * SIZE}" width="${w * SIZE}" height="${h * SIZE}" preserveAspectRatio="none"/>`;
   }
   out += difficult.map((s) => box(s, 'fill="url(#rough)"')).join('');
-  out += water.map((s) => box(s, 'fill="var(--ours)" fill-opacity=".22"')).join('');
+  out += shallow.map((s) => box(s, 'fill="var(--ours)" fill-opacity=".12"')).join('');
+  out += water.map((s) => box(s, 'fill="var(--ours)" fill-opacity=".3"')).join('');
   out += Object.entries(raised).map(([s, feet]) => box(s, `fill="var(--rough)" fill-opacity="${Math.min(.5, .14 + feet / 60)}"`)).join('');
   out += Object.entries(obscured).map(([s, how]) => box(s, `fill="var(--soft)" fill-opacity="${how === 'heavy' ? .5 : .25}"`)).join('');
   for (let x = 0; x <= w; x++) out += `<path d="M${x * SIZE} 0V${h * SIZE}" stroke="var(--grid)"/>`;

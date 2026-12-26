@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Mark a map</title>
-<meta name="claude:search" content="A tool for marking a battle map for a combat simulator. Choose a picture of a map, line up the grid, then draw walls, doors, windows, furniture, trees, Difficult Terrain, cover and height on it, and save the map. Also called a map editor or battle map builder.">
+<meta name="claude:search" content="A tool for marking a battle map for a combat simulator. Choose a picture of a map, line up the grid, then draw walls, doors, windows, furniture, trees, water, Difficult Terrain, cover and height on it, and save the map. Also called a map editor or battle map builder.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0f1217);--ink:light-dark(#10131a,#e9ecf1);--soft:light-dark(#565d69,#a4acb8);--line:light-dark(#d4d8df,#2e3541);--panel:light-dark(#f3f5f8,#181d25);--ours:light-dark(#0b4f8a,#5aa9ea);--on:light-dark(#fff,#0f1217);--ground:light-dark(#fbfbfa,#141922)}
@@ -66,6 +66,7 @@ label{display:grid;gap:2px;font-size:15px}
       <label data-for="line door">Ends go to <select id="snap"><option value="1">corners</option><option value="2">half squares</option><option value="0">anywhere</option></select></label>
       <label data-for="door">The door is <select id="state"><option>open</option><option>closed</option></select></label>
       <label data-for="cover">Cover <select id="cover"><option value="half">Half</option><option value="three-quarters">Three-Quarters</option><option value="total">Total</option></select></label>
+      <label data-for="water">The water is <select id="depth"><option value="shallow">shallow, up to the waist</option><option value="water">deep</option><option value="running">deep, with a current</option></select></label>
       <label data-for="raised">Feet up <input id="feet" type="number" min="1" max="1000" step="5" value="5"></label>
     </div>
   </section>
@@ -182,12 +183,23 @@ function addLine(map, kind, from, to, { box = false, state = 'open' } = {}) {
 
 /** What a square tool has put on a square, or undefined. */
 function markOn(map, kind, name) {
+  if (kind === 'water') return ['shallow', 'running', 'water'].find((depth) => map.squares[depth]?.includes(name));
   const marks = map.squares[kind];
   return Array.isArray(marks) ? marks.includes(name) || undefined : marks?.[name];
 }
 /** Marks a square, or takes the mark away when value is null. A tree is one that nobody can enter or fly over, with Half Cover (D11, D35). */
 function markSquare(map, kind, name, value) {
   const { squares } = map;
+  if (kind === 'water') {
+    // Shallow, deep ("water") or a deep current ("running", which the format wants in "water" too).
+    for (const depth of ['shallow', 'water', 'running']) {
+      const isThis = depth === value || (depth === 'water' && value === 'running');
+      const others = (squares[depth] ?? []).filter((other) => other !== name);
+      if (isThis || others.length) squares[depth] = isThis ? [...others, name] : others;
+      else delete squares[depth];
+    }
+    return;
+  }
   const isList = kind === 'difficult' || kind === 'trees';
   squares[kind] ??= isList ? [] : {};
   if (kind === 'trees') {
@@ -227,7 +239,7 @@ function eraseAt(map, point) {
     map[best.kind].splice(best.i, 1);
     return true;
   }
-  const kinds = ['trees', 'difficult', 'cover', 'raised'].filter((kind) => markOn(map, kind, name) !== undefined);
+  const kinds = ['trees', 'water', 'difficult', 'cover', 'raised'].filter((kind) => markOn(map, kind, name) !== undefined);
   for (const kind of kinds) markSquare(map, kind, name, null);
   return kinds.length > 0;
 }
@@ -277,6 +289,7 @@ const TOOLS = {
   furniture: ['Furniture', 'line', 'Drag along it, or draw a box around it. It can be seen past and gives Half Cover. Nobody walks through it, but someone 10 feet up can fly over it.'],
   trees: ['Tree', 'square', 'Click the square of the trunk. It gives Half Cover, and nobody can enter it or fly over it.'],
   difficult: ['Difficult Terrain', 'square', 'Click squares, or drag over them. Click a marked one to take the mark away.'],
+  water: ['Water', 'water', 'Click squares, or drag over them. Shallow water is Difficult Terrain. In deep water, everyone without a Swim Speed moves at half speed. Leave the squares of a bridge unmarked. Click a marked one to take the mark away.'],
   cover: ['Cover', 'cover', 'Click squares, or drag over them. Whoever stands there has this cover. Click a marked one to take the mark away.'],
   raised: ['Height', 'raised', 'Click squares, or drag over them. This is how many feet the ground is above the lowest ground.'],
   erase: ['Eraser', '', 'Click a line, or a square to clear it. A door leaves a gap: draw the wall there again.'],
@@ -316,9 +329,11 @@ function resize() {
   $('map').classList.toggle('move', tool === 'move');
 }
 function drawMarks() {
-  const { difficult = [], cover = {}, raised = {}, trees = [] } = marks.squares;
+  const { difficult = [], cover = {}, raised = {}, trees = [], shallow = [], water = [], running = [] } = marks.squares;
   const words = { half: 'Half', 'three-quarters': '3/4', total: 'Total' };
   $('marks').innerHTML = [
+    ...shallow.map((name) => fill(name, 'rgba(90,200,255,.35)', 'Shallow', 1)),
+    ...water.map((name) => fill(name, 'rgba(0,60,200,.45)', running.includes(name) ? 'Current' : 'Deep', 1)),
     ...difficult.map((name) => fill(name, 'rgba(200,120,0,.4)', 'Rough', 2)),
     ...Object.entries(raised).map(([name, feet]) => fill(name, 'rgba(150,60,255,.35)', `${Number(feet)} ft`, 1)),
     ...Object.entries(cover).filter(([name]) => !trees.includes(name)).map(([name, kind]) => fill(name, 'rgba(0,110,255,.35)', words[kind])),
@@ -346,7 +361,7 @@ const point = (event) => {
 const nameUnder = ([x, y]) => { const [w, h] = size(); return squareName(Math.min(w - 1, Math.floor(x)), Math.min(h - 1, Math.floor(y))); };
 const snapped = (at) => { const n = Number($('snap').value); return at.map((v) => (n ? Math.round(v * n) / n : +v.toFixed(3))); };
 const isLine = () => ['line', 'door'].includes(TOOLS[tool][1]);
-const valueOf = () => ({ cover: $('cover').value, raised: Math.min(1000, Math.max(1, Number($('feet').value) || 5)) })[tool] ?? true;
+const valueOf = () => ({ water: $('depth').value, cover: $('cover').value, raised: Math.min(1000, Math.max(1, Number($('feet').value) || 5)) })[tool] ?? true;
 const isBox = () => TOOLS[tool][1] === 'line' && $('shape').value === 'box';
 
 $('board').addEventListener('pointerdown', (event) => {

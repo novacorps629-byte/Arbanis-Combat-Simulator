@@ -147,6 +147,8 @@ const mapFormat = group(
     squares: group({}, {
       wall: listOf(square),
       difficult: listOf(square),
+      // Water between shin- and waist-deep: Difficult Terrain (page 181).
+      shallow: listOf(square),
       // Deep enough to swim in (page 189).
       water: listOf(square),
       // The part of the water that flows, such as a river: a vampire can't bear it (page 334).
@@ -203,6 +205,9 @@ export function checkMap(map) {
       if (names.indexOf(name) !== i) problems.push(`${name} is listed twice in "${kind}".`);
       if (kind === 'running' && !squares.water?.includes(name)) {
         problems.push(`${name} is in "running" but not in "water". List it in both.`);
+      }
+      if (kind === 'shallow' && squares.water?.includes(name)) {
+        problems.push(`${name} is in "shallow" and in "water", which is deep. Keep one of them.`);
       }
       // A tree or solid rock can fill its square, so that it is a wall too.
       if (!['wall', 'trees', 'plants', 'rock'].includes(kind) && squares.wall?.includes(name)) {

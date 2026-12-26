@@ -3,16 +3,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createGrid, parseSquare, stepBlocked } from '../../src/core/grid.js';
+import { createGrid, parseSquare, stepBlocked, stepCost } from '../../src/core/grid.js';
 import { look } from '../../src/core/sight.js';
 import { checkMap } from '../../src/run/formats.js';
 import { canStep, fromMarked } from '../../src/run/import-map.js';
+import { placesFor } from '../../src/run/places.js';
 
 // The page is one file that opens without a server, so its script is taken out of it here.
 const page = readFileSync(new URL('../../web/mark.html', import.meta.url), 'utf8');
 const [, script] = /<script id="marking">([\s\S]*?)<\/script>/.exec(page);
-const { startMap, addLine, markSquare, eraseAt, finishMap, guessGrid, squareName, squareAt, idFor } = new Function(
-  `${script}\nreturn { startMap, addLine, markSquare, eraseAt, finishMap, guessGrid, squareName, squareAt, idFor };`,
+const { startMap, addLine, markSquare, markOn, eraseAt, finishMap, guessGrid, squareName, squareAt, idFor } = new Function(
+  `${script}\nreturn { startMap, addLine, markSquare, markOn, eraseAt, finishMap, guessGrid, squareName, squareAt, idFor };`,
 )();
 
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
@@ -44,6 +45,44 @@ test('a map with every kind of mark is one the simulator accepts', () => {
   assert.deepEqual(map.squares, { trees: ['K6'], cover: { K6: 'half', B2: 'three-quarters' }, difficult: ['C4'], raised: { H1: 10 } });
   assert.deepEqual(map.picture, { file: 'old-barn.png', pixelsPerSquare: 68.182, offset: [3, 0] });
   assert.equal(image.toString('base64'), PNG.split(',')[1]);
+});
+
+test('the water brush marks shallow water, deep water and a current, one at a time', () => {
+  const marks = startMap();
+  markSquare(marks, 'water', 'B2', 'shallow');
+  markSquare(marks, 'water', 'C2', 'water');
+  markSquare(marks, 'water', 'D2', 'running');
+  markSquare(marks, 'water', 'E2', 'running');
+  markSquare(marks, 'water', 'E2', 'shallow');
+  assert.deepEqual(['A2', 'B2', 'C2', 'D2'].map((name) => markOn(marks, 'water', name)), [undefined, 'shallow', 'water', 'running']);
+  const map = finish(marks);
+  assert.deepEqual(checkMap(map), []);
+  assert.deepEqual(map.squares, { shallow: ['B2', 'E2'], water: ['C2', 'D2'], running: ['D2'] });
+
+  // SRD pages 181 and 189: shallow water is Difficult Terrain, and a Swim Speed only helps in deep water.
+  const grid = createGrid(map);
+  const cost = (to, mover) => stepCost(grid, at('B3'), at(to), 1, mover);
+  assert.deepEqual(['A3', 'B2', 'C2'].map((to) => cost(to)), [5, 10, 10]);
+  assert.deepEqual(['A3', 'B2', 'C2'].map((to) => cost(to, { swims: true })), [5, 10, 5]);
+
+  for (const point of [[1.5, 1.5], [3.5, 1.5]]) eraseAt(marks, point);
+  markSquare(marks, 'water', 'C2', null);
+  assert.deepEqual(finish(marks).squares, { shallow: ['E2'] });
+});
+
+test('a square is not shallow and deep at once', () => {
+  const map = { ...finish(startMap()), squares: { shallow: ['B2'], water: ['B2'] } };
+  assert.deepEqual(checkMap(map), ['B2 is in "shallow" and in "water", which is deep. Keep one of them.']);
+});
+
+test('in a quick fight, only swimmers start in deep water while there is dry ground', () => {
+  const water = Array.from({ length: 8 }, (_, y) => [2, 3, 8, 9].map((x) => squareName(x, y))).flat();
+  const map = { ...finish(startMap()), squares: { water } };
+  const one = (more) => ({ size: 'Medium', back: false, ...more });
+  const [[walker], [swimmer]] = placesFor(map, [[one()], [one({ swims: true })]]);
+  assert.ok(!water.includes(walker) && water.includes(swimmer), `${walker} and ${swimmer}`);
+  const lake = { ...map, squares: { water: Array.from({ length: 96 }, (_, i) => squareName(i % 12, Math.floor(i / 12))) } };
+  assert.equal(placesFor(lake, [[one()], [one()]]).flat().length, 2);
 });
 
 test('a wall stops sight; a window and furniture do not, and only the window stops flyers (D35)', () => {

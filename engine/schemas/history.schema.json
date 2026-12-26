@@ -4170,6 +4170,9 @@
                                   "own"
                                 ]
                               },
+                              "after": {
+                                "type": "string"
+                              },
                               "ends": {
                                 "default": [],
                                 "type": "array",

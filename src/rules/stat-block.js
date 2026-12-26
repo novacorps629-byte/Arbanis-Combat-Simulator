@@ -86,7 +86,7 @@ const WORKING_KEYS = [
   'corrodes', 'barbed', 'berserk', 'averse_to', 'slowed_by', 'rough_ground',
   'blurred', 'always_has', 'reactive', 'magic_proof', 'opened_by', 'bound',
   'adhesive', 'origin', 'deed', 'reacts', 'heads', 'head_reactions', 'limbs',
-  'reflects_spells', 'stores', 'escapes', 'save_against', 'breaks', 'easily_stopped', 'doused_by', 'hive', 'shatters', 'under_snow', 'feels', 'wary', 'worded',
+  'reflects_spells', 'stores', 'escapes', 'save_against', 'breaks', 'easily_stopped', 'doused_by', 'hive', 'shatters', 'under_snow', 'feels', 'wary', 'worded', 'immovable',
 ];
 
 const modifier = (score) => Math.floor((score - 10) / 2);
@@ -1123,7 +1123,7 @@ export function unreadPart(entry, origin = null) {
 const MOVES_FIRST = /^The [^.]+? (?:can )?moves? up to (half )?its (Fly )?Speed( without provoking Opportunity Attacks)?(?:,? and |\.\s*|$)/i;
 const TELEPORTS_FIRST = /^The [^.]+? (?:can )?teleports? up to (\d+) feet to an unoccupied space (?:that )?it can see(?:,? and |\.\s*|$)/i;
 const FLIES_LAST = /, and it can fly up to half its Fly Speed(?=\.)/i;
-const ONCE = /(?:Failure or Success:\s*)?The [^.]+? can't take this action again until the start of its next turn\.?/i;
+const ONCE = /(?:Failure or Success:\s*)?The [^.]+? can't take this action again until the start of (?:its|her|his) next turn\.?/i;
 
 /** The words of a Legendary Action, without the ones that say how often. */
 const legendaryWords = (text) => asciiDash(stripInlineMd(text)).replace(/\s+/g, ' ').replace(ONCE, '').trim();
@@ -1142,6 +1142,8 @@ function legendaryMove(text) {
 export function unreadLegendary(entry, origin = null) {
   const words = legendaryWords(entry.text).replace(entry.deed_last ? FLIES_LAST : /$^/, '');
   const rest = entry.deed && !entry.deed_last ? words.replace(MOVES_FIRST, '').replace(TELEPORTS_FIRST, '') : words;
+  // Chewers from the Wall, Call the Stalkers (P38): `deed` has the monster, the distance and who comes.
+  if (['summon', 'command'].includes(entry.deed?.do)) return '';
   if (entry.save) return parseSave(entry.text.replace(/\s+/g, ' ').replace(ONCE, ''), origin)?.left ?? '';
   if (entry.casts) return rest.split(/(?<=\.) /).filter((x) => !/\bcasts?\b/i.test(x)).join(' ');
   if (entry.attacks?.length) return rest.replace(/^(?:it|the [^.]+?) makes? (?:one|a|an) [A-Z][^.,]*? attack\.?/i, '').trim();

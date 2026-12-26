@@ -6445,6 +6445,8 @@ function run(
     along?: { x: number; y: number },
   ): number | null => {
     if (!t.position || !from.position) return null;
+    // Not to Be Moved (P38): against her will nothing moves her.
+    if (t.side !== from.side && traitWith(defOf(ctx, t), "immovable")) return 0;
     const size = spaceOf(ctx, t);
     const start = { ...t.position };
     const middle = (c: EncounterCombatant) => {
@@ -7617,7 +7619,7 @@ function run(
         ? chargedFeet([...c.run], spaceOf(ctx, c), t.position, spaceOf(ctx, t))
         : 0;
     const holds = new Set<DamageWhen>();
-    if (heldBySomeone(c, t)) holds.add("grappled");
+    holds.add(heldBySomeone(c, t) ? "grappled" : "unless_grappled");
     // "If the target is a Large or smaller creature and the boar moved 20+ feet straight toward it":
     // the size counts for the extra damage as it does for falling Prone.
     const most = line?.brings?.find((x) => x.charge && x.max_size)?.max_size;
@@ -13448,9 +13450,20 @@ function run(
       case "command": {
         // The attack uses the Reaction itself, and the caller makes the move right after this.
         const x = find(action.ally ?? "");
-        if (!action.attack) x.used.reaction = true;
+        if (!action.attack && !deed.called) x.used.reaction = true;
         const told = { name: c.name, reaction: line.name, ally: x.name };
         notes.push(message("reaction.calls", told));
+        break;
+      }
+      case "summon": {
+        const to = action.to;
+        const spot = to && { ...c, position: { x: to.x, y: to.y }, altitude: 0, size: "medium" };
+        if (!spot || (feetApart(ctx, c, spot) ?? 0) > deed.feet) {
+          no();
+          return;
+        }
+        const after = currentCombatant(e)?.id;
+        bringOne(c, deed.monster, spot.position, line.name, { turn: "after_caster", after });
         break;
       }
       case "bind": {
@@ -19123,7 +19136,8 @@ function reorder(e: Encounter, ctx: EncounterContext): void {
     if (f.initiative === null) continue;
     // After the caster and the creatures already following it.
     let at = e.order.indexOf(leaderOf(f) as string);
-    while (at + 1 < e.order.length && followers.some((x) => x.id === e.order[at + 1])) at++;
+    // "Acts at once" (P38): before whoever else follows that creature.
+    while (!f.summon?.after && at + 1 < e.order.length && followers.some((x) => x.id === e.order[at + 1])) at++;
     e.order.splice(at + 1, 0, f.id);
   }
   // Thief's Reflexes (SRD p. 64; our addition): "You can take two turns during the first round of
@@ -19156,7 +19170,7 @@ function followsCaster(e: Encounter, c: EncounterCombatant): boolean {
 }
 /** After whom it takes its turns. A simulacrum "acts on your turn in combat" (p. 162; P27). */
 const leaderOf = (c: EncounterCombatant): string | undefined =>
-  c.summon?.turn === "after_caster" ? c.summon.by : c.simulacrum?.by;
+  c.summon?.turn === "after_caster" ? (c.summon.after ?? c.summon.by) : c.simulacrum?.by;
 
 /**
  * Move to the next combatant who can take a turn (from the current one if `advance` is false),
@@ -19839,7 +19853,7 @@ export function dailyUses(
 ): number | null {
   const def = statBlockOf(ctx, c);
   if (!def) return null;
-  const all = [...def.actions, ...def.bonus_actions, ...def.reactions];
+  const all = [...def.actions, ...def.bonus_actions, ...def.reactions, ...def.legendary_actions];
   return all.find((a) => a.name === name)?.per_day ?? null;
 }
 

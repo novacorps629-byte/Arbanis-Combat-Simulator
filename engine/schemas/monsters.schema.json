@@ -3145,6 +3145,9 @@
                           "enemies": {
                             "type": "boolean"
                           },
+                          "hears": {
+                            "type": "boolean"
+                          },
                           "sees": {
                             "type": "boolean"
                           },
@@ -11536,11 +11539,37 @@
                         "items": {
                           "type": "string"
                         }
+                      },
+                      "called": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
                       "do",
                       "monsters"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "do": {
+                        "type": "string",
+                        "const": "summon"
+                      },
+                      "monster": {
+                        "type": "string"
+                      },
+                      "feet": {
+                        "type": "integer",
+                        "minimum": 5,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "do",
+                      "monster",
+                      "feet"
                     ],
                     "additionalProperties": false
                   },
@@ -22147,6 +22176,9 @@
                   "slashing",
                   "thunder"
                 ]
+              },
+              "immovable": {
+                "type": "boolean"
               },
               "wary": {
                 "type": "boolean"
@@ -25157,6 +25189,9 @@
                           "enemies": {
                             "type": "boolean"
                           },
+                          "hears": {
+                            "type": "boolean"
+                          },
                           "sees": {
                             "type": "boolean"
                           },
@@ -33548,11 +33583,37 @@
                         "items": {
                           "type": "string"
                         }
+                      },
+                      "called": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
                       "do",
                       "monsters"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "do": {
+                        "type": "string",
+                        "const": "summon"
+                      },
+                      "monster": {
+                        "type": "string"
+                      },
+                      "feet": {
+                        "type": "integer",
+                        "minimum": 5,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "do",
+                      "monster",
+                      "feet"
                     ],
                     "additionalProperties": false
                   },
@@ -44159,6 +44220,9 @@
                   "slashing",
                   "thunder"
                 ]
+              },
+              "immovable": {
+                "type": "boolean"
               },
               "wary": {
                 "type": "boolean"
@@ -47169,6 +47233,9 @@
                           "enemies": {
                             "type": "boolean"
                           },
+                          "hears": {
+                            "type": "boolean"
+                          },
                           "sees": {
                             "type": "boolean"
                           },
@@ -55560,11 +55627,37 @@
                         "items": {
                           "type": "string"
                         }
+                      },
+                      "called": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
                       "do",
                       "monsters"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "do": {
+                        "type": "string",
+                        "const": "summon"
+                      },
+                      "monster": {
+                        "type": "string"
+                      },
+                      "feet": {
+                        "type": "integer",
+                        "minimum": 5,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "do",
+                      "monster",
+                      "feet"
                     ],
                     "additionalProperties": false
                   },
@@ -66171,6 +66264,9 @@
                   "slashing",
                   "thunder"
                 ]
+              },
+              "immovable": {
+                "type": "boolean"
               },
               "wary": {
                 "type": "boolean"
@@ -69181,6 +69277,9 @@
                           "enemies": {
                             "type": "boolean"
                           },
+                          "hears": {
+                            "type": "boolean"
+                          },
                           "sees": {
                             "type": "boolean"
                           },
@@ -77572,11 +77671,37 @@
                         "items": {
                           "type": "string"
                         }
+                      },
+                      "called": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
                       "do",
                       "monsters"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "do": {
+                        "type": "string",
+                        "const": "summon"
+                      },
+                      "monster": {
+                        "type": "string"
+                      },
+                      "feet": {
+                        "type": "integer",
+                        "minimum": 5,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "do",
+                      "monster",
+                      "feet"
                     ],
                     "additionalProperties": false
                   },
@@ -88183,6 +88308,9 @@
                   "slashing",
                   "thunder"
                 ]
+              },
+              "immovable": {
+                "type": "boolean"
               },
               "wary": {
                 "type": "boolean"
@@ -91267,6 +91395,9 @@
                           "enemies": {
                             "type": "boolean"
                           },
+                          "hears": {
+                            "type": "boolean"
+                          },
                           "sees": {
                             "type": "boolean"
                           },
@@ -99658,11 +99789,37 @@
                         "items": {
                           "type": "string"
                         }
+                      },
+                      "called": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
                       "do",
                       "monsters"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "do": {
+                        "type": "string",
+                        "const": "summon"
+                      },
+                      "monster": {
+                        "type": "string"
+                      },
+                      "feet": {
+                        "type": "integer",
+                        "minimum": 5,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "do",
+                      "monster",
+                      "feet"
                     ],
                     "additionalProperties": false
                   },
@@ -110269,6 +110426,9 @@
                   "slashing",
                   "thunder"
                 ]
+              },
+              "immovable": {
+                "type": "boolean"
               },
               "wary": {
                 "type": "boolean"
@@ -113596,6 +113756,9 @@
                             "enemies": {
                               "type": "boolean"
                             },
+                            "hears": {
+                              "type": "boolean"
+                            },
                             "sees": {
                               "type": "boolean"
                             },
@@ -121987,11 +122150,37 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "called": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
                         "do",
                         "monsters"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "do": {
+                          "type": "string",
+                          "const": "summon"
+                        },
+                        "monster": {
+                          "type": "string"
+                        },
+                        "feet": {
+                          "type": "integer",
+                          "minimum": 5,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "do",
+                        "monster",
+                        "feet"
                       ],
                       "additionalProperties": false
                     },
@@ -132598,6 +132787,9 @@
                     "slashing",
                     "thunder"
                   ]
+                },
+                "immovable": {
+                  "type": "boolean"
                 },
                 "wary": {
                   "type": "boolean"
@@ -135608,6 +135800,9 @@
                             "enemies": {
                               "type": "boolean"
                             },
+                            "hears": {
+                              "type": "boolean"
+                            },
                             "sees": {
                               "type": "boolean"
                             },
@@ -143999,11 +144194,37 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "called": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
                         "do",
                         "monsters"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "do": {
+                          "type": "string",
+                          "const": "summon"
+                        },
+                        "monster": {
+                          "type": "string"
+                        },
+                        "feet": {
+                          "type": "integer",
+                          "minimum": 5,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "do",
+                        "monster",
+                        "feet"
                       ],
                       "additionalProperties": false
                     },
@@ -154610,6 +154831,9 @@
                     "slashing",
                     "thunder"
                   ]
+                },
+                "immovable": {
+                  "type": "boolean"
                 },
                 "wary": {
                   "type": "boolean"
@@ -157620,6 +157844,9 @@
                             "enemies": {
                               "type": "boolean"
                             },
+                            "hears": {
+                              "type": "boolean"
+                            },
                             "sees": {
                               "type": "boolean"
                             },
@@ -166011,11 +166238,37 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "called": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
                         "do",
                         "monsters"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "do": {
+                          "type": "string",
+                          "const": "summon"
+                        },
+                        "monster": {
+                          "type": "string"
+                        },
+                        "feet": {
+                          "type": "integer",
+                          "minimum": 5,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "do",
+                        "monster",
+                        "feet"
                       ],
                       "additionalProperties": false
                     },
@@ -176622,6 +176875,9 @@
                     "slashing",
                     "thunder"
                   ]
+                },
+                "immovable": {
+                  "type": "boolean"
                 },
                 "wary": {
                   "type": "boolean"
@@ -179632,6 +179888,9 @@
                             "enemies": {
                               "type": "boolean"
                             },
+                            "hears": {
+                              "type": "boolean"
+                            },
                             "sees": {
                               "type": "boolean"
                             },
@@ -188023,11 +188282,37 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "called": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
                         "do",
                         "monsters"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "do": {
+                          "type": "string",
+                          "const": "summon"
+                        },
+                        "monster": {
+                          "type": "string"
+                        },
+                        "feet": {
+                          "type": "integer",
+                          "minimum": 5,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "do",
+                        "monster",
+                        "feet"
                       ],
                       "additionalProperties": false
                     },
@@ -198634,6 +198919,9 @@
                     "slashing",
                     "thunder"
                   ]
+                },
+                "immovable": {
+                  "type": "boolean"
                 },
                 "wary": {
                   "type": "boolean"
@@ -201718,6 +202006,9 @@
                             "enemies": {
                               "type": "boolean"
                             },
+                            "hears": {
+                              "type": "boolean"
+                            },
                             "sees": {
                               "type": "boolean"
                             },
@@ -210109,11 +210400,37 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "called": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
                         "do",
                         "monsters"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "do": {
+                          "type": "string",
+                          "const": "summon"
+                        },
+                        "monster": {
+                          "type": "string"
+                        },
+                        "feet": {
+                          "type": "integer",
+                          "minimum": 5,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "do",
+                        "monster",
+                        "feet"
                       ],
                       "additionalProperties": false
                     },
@@ -220720,6 +221037,9 @@
                     "slashing",
                     "thunder"
                   ]
+                },
+                "immovable": {
+                  "type": "boolean"
                 },
                 "wary": {
                   "type": "boolean"

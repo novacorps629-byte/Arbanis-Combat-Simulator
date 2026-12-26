@@ -1510,6 +1510,7 @@ export const MESSAGES_EN = {
   "refusal.lacks_condition_for": "{name} doesn't have a condition that {label} needs",
   "refusal.enemies_only": "{label} is for enemies: not {name}",
   "refusal.must_see_it": "{name} can't see {by}",
+  "refusal.must_hear_it": "{name} can't hear {by}",
   "refusal.unseen_target": "{by} can't see {name}",
   "refusal.must_be_down": "{name} isn't at 0 Hit Points",
   "refusal.already_affected": "{name} is under {label} already",

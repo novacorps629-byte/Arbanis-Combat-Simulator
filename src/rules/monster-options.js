@@ -336,7 +336,7 @@ function addDeed(state, me, deed, { cost, action }, add) {
 }
 
 /** What so many creatures that fight for it are worth, for the tactics. */
-function coming(def, count) {
+export function coming(def, count) {
   const strikes = def.actions.filter(({ attack }) => attack).map(({ attack: { bonus, damage } }) => ({ bonus, damage: damage.reduce((sum, { average }) => sum + average, 0) }));
   const best = strikes.reduce((a, b) => (b.damage > a.damage ? b : a), { bonus: 0, damage: 0 });
   return { roll: 'none', damage: { ...NOTHING }, range: 0, summons: { ...best, attacks: (def.multiattack ?? 1) * count, hp: def.hit_points * count } };

@@ -22,10 +22,10 @@ export const averageOf = (dice) => {
 };
 const nothing = { dice: 0, flat: 0, types: [] };
 
-/** The squares it can teleport to: free, on the ground, near enough and in sight. */
-export function squaresToAppear(state, me, feet, unseen = false, viewer = me) {
+/** The squares it can teleport to: free, on the ground, near enough and in sight. `size`: for another creature. */
+export function squaresToAppear(state, me, feet, unseen = false, viewer = me, size = spaceOf(state, me.id).size) {
   const { map } = around(state);
-  const { position, size } = spaceOf(state, me.id);
+  const { position } = spaceOf(state, me.id);
   const taken = new Set(state.encounter.combatants
     .filter((x) => x.id !== me.id && x.position && !x.altitude && !isDead(state, x) && !(unseen && isHiddenFrom(state, me.id, x.id)))
     .flatMap((x) => spaceSquares(spaceOf(state, x.id)).map(({ x: a, y: b }) => key(a, b))));

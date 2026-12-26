@@ -21,7 +21,7 @@ for (const id of ids) {
   test(`${id}: everything in its stat block works, and it finishes a fight`, () => {
     const { missing } = unfinishedIn({ sides: [{ members: [{ use: id }] }] }, from);
     assert.deepEqual(missing, []);
-    let state = fight([`${id} C4`, `${id} C7`], ['ogre M4', 'bandit M7'], { seed: 3 });
+    let state = fight([`${id} C4`, `${id} C8`], ['ogre M4', 'bandit M7'], { seed: 3 });
     for (let i = 0; i < 1500 && !isOver(state).over; i++) state = applyOption(state, decide(state, from.profiles, 'fast')).state;
     assert.ok(isOver(state).over);
   });
@@ -408,4 +408,83 @@ test("Forget Me: whoever fails can't see the lurker until the end of its next tu
   };
   assert.equal(modeOf('weak'), 'disadvantage');
   assert.notEqual(modeOf('strong'), 'disadvantage');
+});
+
+// --- Deep Mother ----------------------------------------------------------------------------------
+
+/** The mother in the middle, with someone on either side of her and whoever else is there for her. */
+const brood = (weak, friends = [], more = () => {}) => change(fight(['deep-mother F5', ...friends], [`weak ${weak}`, 'strong O11']), (copy, get) => {
+  copy.encounter.order = ['weak', 'strong', ...friends.map((one) => one.split(' ')[0]), 'deep-mother'];
+  more(copy, get);
+});
+const endOf = (state) => legalOptions(state, { moves: false, tried: false }).at(-1);
+/** What she is asked after this creature's turn. */
+const after = (state, who = 'weak') => applyOption(turnOf(state, who), endOf(turnOf(state, who))).state;
+const calls = (state, name) => legalOptions(state).filter(({ line }) => line === name);
+
+test('Hum: every enemy who can hear her, and none of her brood', () => {
+  const start = standing(brood('J5', ['deep-chewer K9'], (_, get) => get('strong').conditions.push('deafened')), 'deep-mother');
+  const hum = uses(start, 'Hum')[0];
+  const { events } = taking(start, hum);
+  assert.deepEqual(events.filter(({ type }) => type === 'save').map(({ who, dc }) => `${who} ${dc}`), ['weak 17']);
+  assert.ok(hurtBy(events) >= 4);
+});
+test('Grasp and Bite: she pulls whom she grasps, and bites harder what she holds', () => {
+  const start = standing(brood('L5'), 'deep-mother');
+  const grasp = hitting(start, 'deep-mother', 'Grasp');
+  assert.ok(conditionsOf(grasp.state, 'weak').includes('grappled'));
+  assert.ok(feetApart(grasp.state, 'deep-mother', 'weak') < feetApart(start, 'deep-mother', 'weak'));
+  const formula = (state) => roll(hitting(state, 'deep-mother', 'Bite').events, 'damage').parts[0].formula;
+  assert.equal(formula(grasp.state), '5d10');
+  assert.equal(formula(standing(brood('J5'), 'deep-mother')), '3d10');
+});
+test('Not to Be Moved: nothing pulls her', () => {
+  const start = turnOf(fight(['roper A1'], ['deep-mother H1']), 'roper');
+  const held = change(start, (copy) => hold(copy, 'roper', 'deep-mother', { label: 'Tentacle' }));
+  const [reel] = uses(standing(held, 'roper'), 'Reel');
+  assert.ok(reel);
+  assert.equal(feetApart(taking(held, reel).state, 'roper', 'deep-mother'), feetApart(held, 'roper', 'deep-mother'));
+  const other = change(turnOf(fight(['roper A1'], ['weak H1']), 'roper'), (copy) => hold(copy, 'roper', 'weak', { label: 'Tentacle' }));
+  assert.ok(feetApart(taking(other, uses(standing(other, 'roper'), 'Reel')[0]).state, 'roper', 'weak') < feetApart(other, 'roper', 'weak'), 'anyone else it moves');
+});
+test('Chewers from the Wall and Split Cocoon: what comes out acts at once, and once a round', () => {
+  for (const [name, id] of [['Chewers from the Wall', 'deep-chewer'], ['Split Cocoon', 'deep-stalker']]) {
+    const asked = after(brood('L5'));
+    const ways = calls(asked, name);
+    assert.ok(ways.length > 20, 'she says where');
+    const { state } = taking(asked, ways[0]);
+    assert.equal(find(state, id).side, find(state, 'deep-mother').side);
+    assert.ok(feetApart(state, 'deep-mother', id) <= 60);
+    assert.equal(state.encounter.order[state.encounter.turn], id, 'before the next in the order');
+    assert.equal(find(state, 'deep-mother').legendary_used, 1);
+    const next = applyOption(state, endOf(state)).state;
+    assert.equal(calls(next, name).length, 0, 'not again until her next turn');
+  }
+});
+test('Split Cocoon: three times a day', () => {
+  const cocoons = (n) => calls(after(brood('L5', [], (_, get) => { get('deep-mother').daily_used = { 'Split Cocoon': n }; })), 'Split Cocoon').length;
+  assert.ok(cocoons(2));
+  assert.equal(cocoons(3), 0);
+});
+test('Collapse: a 10-foot square, Prone on a failure', () => {
+  const asked = after(brood('L5'));
+  const { state, events } = taking(asked, calls(asked, 'Collapse')[0]);
+  assert.equal(roll(events, 'save', 'weak').dc, 17);
+  assert.ok(conditionsOf(state, 'weak').includes('prone'));
+});
+test('Call the Stalkers: one of them moves its Speed toward her, and keeps its Reaction', () => {
+  const asked = after(brood('L5', ['deep-stalker S1']));
+  const [call] = calls(asked, 'Call the Stalkers');
+  const { state } = taking(asked, call);
+  const went = feetApart(asked, 'deep-mother', 'deep-stalker') - feetApart(state, 'deep-mother', 'deep-stalker');
+  assert.ok(went > 20 && went <= 40, `${went} feet`);
+  assert.ok(!find(state, 'deep-stalker').used.reaction);
+  assert.equal(calls(after(brood('L5', ['deep-chewer T1'])), 'Call the Stalkers').length, 0, 'there is no stalker');
+});
+test("the Mimic of the SRD bites the same way: 7 (1d8 + 3) Piercing, or 12 (2d8 + 3) against whom it holds (page 308)", () => {
+  const free = standing(fight(['mimic A1'], ['weak B1'], { changes: { 'mimic.form': 'own_form' } }), 'mimic');
+  const held = change(free, (copy) => hold(copy, 'mimic', 'weak'));
+  const pierces = (state) => hitting(state, 'mimic', 'Bite').events.find(({ type }) => type === 'damage').parts.find(({ type }) => type === 'piercing').formula;
+  assert.equal(pierces(free), '1d8');
+  assert.equal(pierces(held), '2d8');
 });

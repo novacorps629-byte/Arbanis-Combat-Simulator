@@ -3591,6 +3591,8 @@ export const MonsterTargetsSchema = z.strictObject({
   or_charmed: z.string().optional(),
   /** "each enemy": its own side is left out. */
   enemies: z.boolean().optional(),
+  /** It isn't Deafened (Hum; P38). */
+  hears: z.boolean().optional(),
   /** It can see the monster, or the monster can see it. */
   sees: z.boolean().optional(),
   seen: z.boolean().optional(),
@@ -3742,9 +3744,19 @@ const MonsterDeedSchema = z.discriminatedUnion("do", [
   }),
   /**
    * One of these monsters on its side uses its Reaction to move up to its Speed or make one attack
-   * (Command the Pack; P38). The caller makes the move or the attack.
+   * (Command the Pack; P38). The caller makes the move or the attack. `called`: it only moves, toward
+   * the one that calls, and without its Reaction (Call the Stalkers).
    */
-  z.strictObject({ do: z.literal("command"), monsters: z.array(z.string()).min(1) }),
+  z.strictObject({
+    do: z.literal("command"),
+    monsters: z.array(z.string()).min(1),
+    called: z.boolean().optional(),
+  }),
+  /**
+   * One of these appears within so many feet, fights for it, and takes its turns right after the
+   * creature whose turn it is now, so at once (Chewers from the Wall, Split Cocoon; P38).
+   */
+  z.strictObject({ do: z.literal("summon"), monster: z.string(), feet: z.int().min(5) }),
   /**
    * It lets go of a wall at least `from` feet up and lands on a creature under it or beside the
    * wall, which costs it nothing (Drop from Above; P38). `effect` has the save.
@@ -4208,6 +4220,8 @@ const MonsterActionObject = z.strictObject({
    * Vulnerable to this type of damage from them (P38).
    */
   worded: z.enum(DAMAGE_TYPES).optional(),
+  /** Nobody else's side pushes or pulls it (Not to Be Moved; P38). */
+  immovable: z.boolean().optional(),
   /** Advantage on saves against any spell that it has been a target of already (Not Twice; P38). */
   wary: z.boolean().optional(),
   /** Immune to these conditions while an ally with this stat block is still up (Hive Mind; P38). */

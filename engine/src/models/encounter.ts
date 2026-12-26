@@ -37,6 +37,8 @@ const SummonedSchema = z.object({
   /** Its creature type instead of the stat block's (a familiar: Celestial, Fey or Fiend). */
   creature_type: z.string().nullable().default(null),
   turn: z.enum(["after_caster", "own"]).default("after_caster"),
+  /** It takes its turns right after this creature's, whoever brought it (Split Cocoon; P38). */
+  after: z.string().optional(),
   ends: z.array(z.enum(["zero_hp", "spell", "caster_dies", "damaged"])).default([]),
   /** Turns of its caster it has left, without Concentration (P24). */
   rounds_left: z.int().optional(),

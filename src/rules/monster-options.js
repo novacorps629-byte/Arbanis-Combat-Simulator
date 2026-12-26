@@ -539,10 +539,11 @@ function addBursts(state, me, { cost, name, feet, others, does, within }, add) {
   const own = spaceOf(state, me.id);
   const far = Math.floor(feet / 5);
   const groups = new Map();
+  const ways = engine.waysUnder(state.encounter, context(state), me);
   for (let dx = -far; dx <= far; dx++) {
     for (let dy = -far; dy <= far; dy++) {
       const to = { x: own.position.x + dx, y: own.position.y + dy };
-      if (to.x < 0 || to.y < 0 || to.x + own.size > grid.width || to.y + own.size > grid.height) continue;
+      if (!ways.has(`${to.x},${to.y}`) || to.x < 0 || to.y < 0 || to.x + own.size > grid.width || to.y + own.size > grid.height) continue;
       const near = others.filter((x) => !x.altitude && feetBetween(state, spaceOf(state, me.id, to), spaceOf(state, x.id)) <= within);
       if (!near.length || near.some((x) => x.side === me.side)) continue;
       const group = near.map(({ id }) => id).join('+');

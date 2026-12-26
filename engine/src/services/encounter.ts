@@ -784,6 +784,41 @@ export function isUnnoticed(
   return !(t.monster === null ? characterRef(ctx, t).state.concentration : t.concentration);
 }
 
+/**
+ * The squares that a creature gets to under the snow with its Speed (From Below; P38): beneath
+ * whoever stands there, but not through a wall, rock, ice or water.
+ */
+export function waysUnder(
+  e: Encounter,
+  ctx: EncounterContext,
+  c: EncounterCombatant,
+): ReadonlySet<string> {
+  const start = c.position;
+  if (!start) return new Set();
+  const size = spaceOf(ctx, c);
+  const ground = { ...terrainOf(e, ctx, c, 0), creatures: new Map() };
+  const bare = (at: AirPoint) => ctx.grid?.ground?.(at, size).bare === true;
+  const found = new Set([squareKey(start)]);
+  let edge: AirPoint[] = [{ x: start.x, y: start.y, altitude: 0 }];
+  for (let left = speedOf(ctx, c, e); left >= 5 && edge.length; left -= 5) {
+    const next: AirPoint[] = [];
+    for (const at of edge)
+      for (const [dx, dy] of AROUND) {
+        const to = { x: at.x + dx, y: at.y + dy, altitude: 0 };
+        if (found.has(squareKey(to)) || bare(to) || stepBlocked(ground, at, to, size)) continue;
+        found.add(squareKey(to));
+        next.push(to);
+      }
+    edge = next;
+  }
+  return found;
+}
+
+/** The eight squares around one. */
+const AROUND = [-1, 0, 1].flatMap((dx) =>
+  [-1, 0, 1].filter((dy) => dx || dy).map((dy) => [dx, dy] as const),
+);
+
 /** Whether a creature is underwater: all of it in the water, by the caller's map (our addition). */
 export function isUnderwater(ctx: EncounterContext, c: EncounterCombatant): boolean {
   if (ctx.settings?.swimming === "surface" || !c.position || c.altitude) return false;
@@ -1274,6 +1309,7 @@ function withDodge(
       defOf(ctx, c),
       () => groundUnder(ctx, c),
       () => lightOn(ctx, c),
+      () => isUnderwater(ctx, c),
     ),
   );
   const steady = steadiedAgainst(ctx, encounter, c);
@@ -5316,6 +5352,23 @@ function run(
     const { amount: _, damage_type: __, ...rest } = a;
     return { ...rest, instances: [{ amount: total - amount, type: null }] };
   };
+  /** "until the end of its next turn" */
+  const nextTurnOf = (c: EncounterCombatant): EffectEnd => ({
+    ...{ at: "end" as const, of: c.id, count: 1 },
+    skip_current: current()?.id === c.id,
+  });
+  /** Cold damage or water puts out what it does with fire, until the end of its next turn (Doused; P38). */
+  const douse = (c: EncounterCombatant): void => {
+    const doused = traitWith(defOf(ctx, c), "doused_by");
+    if (!doused || outOfFight(ctx, c)) return;
+    const ends = nextTurnOf(c);
+    const mark = e.marks.find((m) => m.modifier?.locks && m.on === c.id && m.label === doused.name);
+    if (mark) mark.ends = ends;
+    else {
+      const modifier = ModifierSchema.parse({ locks: doused.doused_by.ability });
+      addModifiers(c, c.id, doused.name, [{ modifier, ends }], false);
+    }
+  };
   /** What damage of a type leaves on a monster (Aversion to Fire, Freeze; our additions). */
   const hurtBy = (
     c: EncounterCombatant,
@@ -5333,11 +5386,7 @@ function run(
       burst(c, glass);
     }
     if (outOfFight(ctx, c)) return;
-    // "until the end of its next turn"
-    const ends = {
-      ...{ at: "end" as const, of: c.id, count: 1 },
-      skip_current: current()?.id === c.id,
-    };
+    const ends = nextTurnOf(c);
     const averse = traitWith(def, "averse_to");
     if (averse && took(averse.averse_to)) {
       const modifier = ModifierSchema.parse({ rolls: ["attack", "check"], mode: "disadvantage" });
@@ -5349,10 +5398,7 @@ function run(
       addModifiers(c, c.id, slowed.name, [{ modifier, ends }], false);
     }
     const doused = traitWith(def, "doused_by");
-    if (doused && took(doused.doused_by.type)) {
-      const modifier = ModifierSchema.parse({ locks: doused.doused_by.ability });
-      addModifiers(c, c.id, doused.name, [{ modifier, ends }], false);
-    }
+    if (doused && took(doused.doused_by.type)) douse(c);
   };
   /** Damage from a monster's trait, rolled. */
   const traitDamage = (
@@ -6672,6 +6718,7 @@ function run(
       }
     }
     delete c.seen_through;
+    if (isUnderwater(ctx, c)) douse(c);
     shunsLight(c);
     itemToggles(c);
     regenerate(c);
@@ -6986,6 +7033,7 @@ function run(
       steed.altitude = c.altitude;
     }
     lendAuras();
+    if (isUnderwater(ctx, c)) douse(c);
   };
   /**
    * Moves `t` up to `feet` feet straight away from `from` (or toward it), square by square, until
@@ -9158,6 +9206,8 @@ function run(
       if (taken || bare) fail(message("refusal.square_blocked", { x: to.x, y: to.y }));
       if (gridDistance(c.position, 1, to, 1) > own)
         refuse(message("refusal.move_more_feet_turn", { name: c.name, left: own }));
+      if (!waysUnder(e, ctx, c).has(squareKey(to)))
+        fail(message("refusal.square_blocked", { x: to.x, y: to.y }));
       const before = zoneOccupants();
       putAt(c, { x: to.x, y: to.y, altitude: 0 });
       zoneEntries(before);

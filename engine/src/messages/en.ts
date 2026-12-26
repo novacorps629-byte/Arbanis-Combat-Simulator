@@ -982,6 +982,8 @@ export const MESSAGES_EN = {
   "decision.before_roll": "{name}: use {feature} before {roller}'s {what}?",
   "decision.parry":
     "{name} is hit by {roller}'s {what} ({total} vs AC {ac}). Use {feature} (+{bonus} AC against it)?",
+  "decision.parry_misses":
+    "{name} is hit by {roller}'s {what} ({total} vs AC {ac}). Use {feature}, so that it misses?",
   "decision.redirect":
     "{name}: {roller} attacks with {attack}{hits, select, true {, and it hits} other {}}. Use {feature} to swap places with an ally, who becomes the target?",
   "reaction.parry": "{name} uses {feature}: +{bonus} AC against this attack.",

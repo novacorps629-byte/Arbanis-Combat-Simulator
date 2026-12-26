@@ -529,6 +529,7 @@ export {
   standsGuard,
   statBlockOf,
   usesFor,
+  waysUnder,
   zoneArea,
   zoneEntrance,
   zoneSquares,

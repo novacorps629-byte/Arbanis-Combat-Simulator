@@ -25,7 +25,17 @@ const WORKING = ['attack', 'save', 'casts', 'aura', 'save_advantage', 'attack_ad
   // The creatures of Arbanis (P38).
   'save_against', 'breaks', 'easily_stopped', 'doused_by', 'hive', 'shatters', 'under_snow', 'feels', 'wary', 'worded', 'immovable', 'charged', 'flowers', 'startles', 'hushed', 'one_mind', 'senses_moving', 'saves_from', 'sleepless', 'more_reactions', 'foresees', 'attuned', 'bloodied_open', 'upsets', 'last_stand', 'fog_sight', 'save_aura', 'weak_spot', 'stoops', 'lucky', 'focused', 'together', 'honors', 'stands_guard', 'undaunted', 'feigns', 'estranged', 'weakening'];
 /** Text that changes nothing in a fight on these maps, or that is handled without data. */
-const NOTHING_LOST = /^(?:Amphibious|Limited Amphibiousness|Hold Breath|Water Breathing|Illumination|Mimicry|Legendary Resistance|Evasion|Beast of Burden|Compression|Treasure Sense|Sense Magic|Iron Scent|Ethereal Sight|Telepathic Bond|Probing Telepathy|Shark Telepathy|Shielded Mind|Divine Awareness|Speak with Beasts and Plants|Siege Monster|Soul Bag|Spirit Jar|Wishes|Troll Spawn|Training|Vampiric Connection|Forbiddance|Bonded Weapon|Grey Wounds|Fog Walker|Shies from Flame|Shies from Light|Hive Node|Nothing Else to Eat|Stone Eater|Trained Nose|Ricochet|Borrowed Voice|Shared Dream|Secrets|Heart Sight|Truth Sense|Never Dies|Uncanny Observation|Inscrutable|.* Restoration)(?: \(.*)?$/;
+const NOTHING_LOST = /^(?:Amphibious|Limited Amphibiousness|Hold Breath|Water Breathing|Illumination|Mimicry|Legendary Resistance|Evasion|Beast of Burden|Compression|Treasure Sense|Sense Magic|Iron Scent|Ethereal Sight|Telepathic Bond|Probing Telepathy|Shark Telepathy|Shielded Mind|Divine Awareness|Speak with Beasts and Plants|Siege Monster|Soul Bag|Spirit Jar|Wishes|Troll Spawn|Training|Vampiric Connection|Forbiddance|Bonded Weapon|Grey Wounds|Hive Node|Nothing Else to Eat|Stone Eater|Trained Nose|Ricochet|Borrowed Voice|Shared Dream|Secrets|Heart Sight|Truth Sense|Uncanny Observation|Inscrutable|.* Restoration)(?: \(.*)?$/;
+/** What was left out of a creature that Allen approved (P38, D236), and is told instead of missed. */
+const LEFT_OUT = {
+  'loose-shadow:Shies from Light': 'Nobody carries a light in the simulator, so nobody can drive it away with one.',
+  'fog-wight:Fog Walker': 'Fog gives it no Advantage on Stealth checks.',
+  'fog-wight:Shies from Flame': 'Open flames are left out, so its attacks have no Disadvantage near one.',
+  'ember-drake:Brand': 'The ground that it sets alight is left out.',
+  'deep-chewer:Hive Mind': 'It decides by itself when to retreat.',
+  'pain-giver:Never Dies': 'At 0 Hit Points they are out of the fight like any monster, so healing does not bring them back.',
+  'pain-taker:Never Dies': 'At 0 Hit Points they are out of the fight like any monster, so healing does not bring them back.',
+};
 /** "The goblin takes the Disengage or Hide action.", which movement.js reads. */
 const QUICK_ACTION = /^The [\w -]+ takes the [\w, ]+ action\.$/;
 /** What an attack's text says after its damage. The goblins' extra damage is in the data. */
@@ -145,6 +155,8 @@ function ofCreature(monster, { coverage, catalog }, found) {
       const isListed = base === monster || Boolean(base?.[section].some((x) => x.name === entry.name));
       if (!isListed && (isChoice(entry, monster[section][i + 1]) || (!entry.save && tooSlow(entry)))) continue;
       const name = clean(entry.name);
+      const leftOut = LEFT_OUT[`${monster.id}:${name}`];
+      if (leftOut) found.simplified.push({ who, what: name, note: leftOut });
       if (isListed) {
         const { mark, note, simple } = coverage.monsters[abilityId(base, section, entry.name)] ?? {};
         if (mark === 'simplified') found.simplified.push({ who, what: name, note: simple });
@@ -185,7 +197,7 @@ function ofCreature(monster, { coverage, catalog }, found) {
         if (!readMultiattack(entry.text, attacks, 'same', monster.multiattack, namedAbilities(monster, catalog.spells))) add('Multiattack', entry.text);
         continue;
       }
-      add(name);
+      if (!leftOut) add(name);
     }
   }
   for (const spell of new Set(engine.monsterSpells(monster).map((line) => line.spell))) {

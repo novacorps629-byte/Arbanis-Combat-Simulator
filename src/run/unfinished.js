@@ -23,9 +23,9 @@ const WORKING = ['attack', 'save', 'casts', 'aura', 'save_advantage', 'attack_ad
   // The end of a Legendary Action.
   'wave', 'regains',
   // The creatures of Arbanis (P38).
-  'save_against', 'breaks', 'easily_stopped', 'doused_by', 'hive', 'shatters', 'under_snow', 'feels', 'wary', 'worded', 'immovable'];
+  'save_against', 'breaks', 'easily_stopped', 'doused_by', 'hive', 'shatters', 'under_snow', 'feels', 'wary', 'worded', 'immovable', 'charged', 'flowers', 'startles', 'hushed', 'one_mind'];
 /** Text that changes nothing in a fight on these maps, or that is handled without data. */
-const NOTHING_LOST = /^(?:Amphibious|Limited Amphibiousness|Hold Breath|Water Breathing|Illumination|Mimicry|Legendary Resistance|Evasion|Beast of Burden|Compression|Treasure Sense|Sense Magic|Iron Scent|Ethereal Sight|Telepathic Bond|Probing Telepathy|Shark Telepathy|Shielded Mind|Divine Awareness|Speak with Beasts and Plants|Siege Monster|Soul Bag|Spirit Jar|Wishes|Troll Spawn|Training|Vampiric Connection|Forbiddance|Bonded Weapon|Grey Wounds|Fog Walker|Shies from Flame|Shies from Light|Hive Node|Nothing Else to Eat|Stone Eater|Trained Nose|Ricochet|Heart Sight|Inscrutable|.* Restoration)(?: \(.*)?$/;
+const NOTHING_LOST = /^(?:Amphibious|Limited Amphibiousness|Hold Breath|Water Breathing|Illumination|Mimicry|Legendary Resistance|Evasion|Beast of Burden|Compression|Treasure Sense|Sense Magic|Iron Scent|Ethereal Sight|Telepathic Bond|Probing Telepathy|Shark Telepathy|Shielded Mind|Divine Awareness|Speak with Beasts and Plants|Siege Monster|Soul Bag|Spirit Jar|Wishes|Troll Spawn|Training|Vampiric Connection|Forbiddance|Bonded Weapon|Grey Wounds|Fog Walker|Shies from Flame|Shies from Light|Hive Node|Nothing Else to Eat|Stone Eater|Trained Nose|Ricochet|Borrowed Voice|Shared Dream|Secrets|Heart Sight|Inscrutable|.* Restoration)(?: \(.*)?$/;
 /** "The goblin takes the Disengage or Hide action.", which movement.js reads. */
 const QUICK_ACTION = /^The [\w -]+ takes the [\w, ]+ action\.$/;
 /** What an attack's text says after its damage. The goblins' extra damage is in the data. */
@@ -137,14 +137,16 @@ function ofCreature(monster, { coverage, catalog }, found) {
   const who = `the ${monster.name}`;
   const add = (what, note) => found.missing.push({ who, what, ...(note ? { note } : {}) });
   const clean = (name) => name.replace(/ \(.*\)$/, '');
-  const isListed = monster.source === 'srd-5.2.1';
+  const base = monster.source === 'srd-5.2.1' ? monster : catalog.monsters[monster.made_from];
   const attacks = monster.actions.filter(({ attack }) => attack).map(({ name }) => clean(name));
   for (const section of ['traits', 'actions', 'bonus_actions', 'reactions', 'legendary_actions']) {
     for (const [i, entry] of monster[section].entries()) {
+      // A template (P38) leaves what the SRD's creature had as it was.
+      const isListed = base === monster || Boolean(base?.[section].some((x) => x.name === entry.name));
       if (!isListed && (isChoice(entry, monster[section][i + 1]) || (!entry.save && tooSlow(entry)))) continue;
       const name = clean(entry.name);
       if (isListed) {
-        const { mark, note, simple } = coverage.monsters[abilityId(monster, section, entry.name)] ?? {};
+        const { mark, note, simple } = coverage.monsters[abilityId(base, section, entry.name)] ?? {};
         if (mark === 'simplified') found.simplified.push({ who, what: name, note: simple });
         if (!mark) found.unlisted.push({ who, what: name });
         if (mark !== 'missing' || NOTHING_LOST.test(entry.name)) continue;
@@ -190,5 +192,5 @@ function ofCreature(monster, { coverage, catalog }, found) {
     const entry = coverage.spells[spell];
     if (entry?.mark === 'missing') add(`the spell ${catalog.spells[spell].name}`, entry.note);
   }
-  if (!isListed) found.unchecked.push(monster.name);
+  if (monster.source !== 'srd-5.2.1') found.unchecked.push(monster.name);
 }

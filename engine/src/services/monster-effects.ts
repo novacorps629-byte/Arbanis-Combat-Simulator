@@ -156,6 +156,8 @@ export interface MonsterTools {
   ): void;
   endEffect(effect: EncounterEffect, why: Message): void;
   displace(t: C, from: C, feet: number, way: "push" | "pull"): number | null;
+  /** Straight up to this altitude. */
+  raise(t: C, altitude: number): void;
   putAt(c: C, to: AirPoint): void;
   /** Why it can't stand there: a wall, or someone else. */
   isFree(c: C, to: AirPoint): boolean;
@@ -702,6 +704,7 @@ export function monsterEffects(tools: MonsterTools) {
         );
         e.marks.push({ ...markOf(c, t, label, kind, ends), ...(x.dries ? { dries: true } : {}) });
       }
+      if (x.lifts && t.position) tools.raise(t, t.altitude + x.lifts);
       if (x.push) tools.displace(t, c, x.push, "push");
       if (x.pull) tools.displace(t, c, x.pull, "pull");
       if (x.banishes) tools.banish(c, t, label, x.banishes);

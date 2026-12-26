@@ -722,13 +722,15 @@ export function castSpell(
         parry = parryHit(caster, target, { d20: roll.d20, total }, what, way, decide);
         lasts = !!way.lasts;
       }
-      if (parry) {
+      const dodged = parry?.misses === true;
+      if (dodged) hit = false;
+      else if (parry) {
         if (lasts) raised.set(index, parry.bonus);
         target = { ...target, armor_class: target.armor_class + parry.bonus };
         hit = lands();
         tryLuck();
       }
-      const aimed_true = !hit && !thwarted && aimTrue(roller, target, total, what, decide);
+      const aimed_true = !hit && !thwarted && !dodged && aimTrue(roller, target, total, what, decide);
       if (aimed_true) {
         roller = { ...roller, peerless_aim: false };
         hit = true;
@@ -739,7 +741,7 @@ export function castSpell(
         const uses = (roller.peerless_uses ?? 1) - 1;
         roller = { ...roller, peerless_uses: uses, ...(uses > 0 ? {} : { peerless_skill: null }) };
       }
-      const natural = roll.d20 === 20 && !target.magic_proof && !thwarted;
+      const natural = roll.d20 === 20 && !target.magic_proof && !thwarted && !dodged;
       const doomed = hit && decide.dooms?.(caster, target) === true;
       const critical_hit = !decoy && (natural || (hit && (critical_on_hit || doomed)));
       decide.attacked?.(caster, target, { hit, melee: m.attack === "melee" });

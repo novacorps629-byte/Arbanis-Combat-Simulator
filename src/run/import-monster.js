@@ -15,7 +15,7 @@ import { HOME } from './quick.js';
  *
  * @param {string} rawText
  * @param {object} content from loadContent
- * @param {{ save?: boolean, replace?: boolean, name?: string, id?: string, contentRoot?: string, fileLabel?: string }} [options]
+ * @param {{ save?: boolean, replace?: boolean, name?: string, id?: string, contentRoot?: string, fileLabel?: string, made?: object }} [options] `made`: a creature that a template made, instead of a text
  * @returns {Promise<{
  *   saved: boolean,
  *   file: string | null,
@@ -43,9 +43,13 @@ export async function importMonsterText(rawText, content, options = {}) {
     id: customId,
     contentRoot = HOME,
     fileLabel = '<file>',
+    made = null,
   } = options;
 
-  const result = readStatBlock(rawText, content.catalog);
+  // What a template made (templates.js) is no text to read: its numbers are right already.
+  const result = made
+    ? { ok: true, format: 'made', monster: made, missing: [], notes: [], read: [], doubtful: [], unfinished: [] }
+    : readStatBlock(rawText, content.catalog);
   const monster = result.monster ? structuredClone(result.monster) : null;
 
   if (monster) {

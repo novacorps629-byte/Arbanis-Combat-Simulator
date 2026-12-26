@@ -14,8 +14,9 @@ main{max-width:1280px;margin:auto;padding:16px max(16px,2vw) 24px}
 h1{font-size:28px;line-height:1.1;margin:0}h2{font-size:22px;line-height:1.2;margin:0}h3{font-size:18px;margin:20px 0 0;border-bottom:3px solid var(--theirs);padding-bottom:4px}p{margin:0}
 .soft{color:var(--soft);font-size:15px}
 a{color:var(--ours)}
-button,input,textarea{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:6px 12px}
-button,input{min-height:44px}
+button,input,select,textarea{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:6px 12px}
+button,input,select{min-height:44px}select{width:100%}
+.make{display:grid;gap:10px;margin-top:20px;border-top:1px solid var(--line);padding-top:16px}
 input[type=checkbox]{min-height:0;width:20px;height:20px;margin:0;accent-color:var(--ours);flex:none}
 button{cursor:pointer}button:hover{border-color:var(--ink)}button:disabled{opacity:.4;cursor:default}
 button.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -24,7 +25,7 @@ label{display:grid;gap:4px;font-size:15px}
 .top{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
 .both{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:28px;align-items:start}
 .paste{position:sticky;top:16px}
-textarea{width:100%;height:calc(100vh - 270px);min-height:300px;padding:12px;resize:vertical;font-size:15px}
+textarea{width:100%;height:calc(100vh - 640px);min-height:220px;padding:12px;resize:vertical;font-size:15px}
 .numbers{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:2px 16px;margin:12px 0}
 .numbers dt{font-weight:700}.numbers dd{margin:0;overflow-wrap:anywhere}
 .scores{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;text-align:center;background:var(--panel);border-radius:8px;padding:10px 6px}
@@ -57,6 +58,14 @@ summary{cursor:pointer;color:var(--soft);font-size:15px}
       <label>The text of one creature
         <textarea id="text" spellcheck="false" placeholder="Copy a creature's whole stat block, from its name to its last ability, and paste it here."></textarea></label>
       <p class="soft" style="margin-top:6px">The 2024 and 2014 layouts can both be read. If something was read wrong, change the text here.</p>
+      <form id="make" class="make">
+        <h2>Or change a Beast</h2>
+        <label>Into a <select id="template"></select></label>
+        <label>Beast <select id="beast"></select></label>
+        <label id="mark-row">Mark <select id="mark"></select></label>
+        <p class="soft" id="mark-does"></p>
+        <div class="tick"><button class="main">Make it</button><button type="button" id="roll">Roll a mark</button></div>
+      </form>
     </section>
     <section id="found" aria-live="off"><p class="soft">What the simulator reads appears here, so that you can check it before you save.</p></section>
   </div>
@@ -96,7 +105,8 @@ let saved = null; // the creature that was saved, until the text or the name cha
 let isChanged = false;
 let turn = 0;
 let timer;
-const sent = () => ({ text: $('text').value, name: $('name').value });
+let make = null; // a template to put on a Beast, instead of the text
+const sent = () => ({ ...(make ? { make } : { text: $('text').value }), name: $('name').value });
 
 const STATES = { all: 'Works', part: 'Works in part', none: "Doesn't work", outside: 'Not for a fight' };
 const box = (title, items) => (items.length ? `<div class="warn"><b>${title}</b><ul>${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '');
@@ -153,7 +163,7 @@ async function read() {
   }
 }
 function changed() {
-  isChanged = Boolean($('text').value.trim());
+  isChanged = Boolean(make || $('text').value.trim());
   saved = null;
   found = null;
   turn += 1;
@@ -178,7 +188,7 @@ $('found').addEventListener('submit', async (event) => {
     complain(error);
   }
 });
-$('text').addEventListener('input', changed);
+$('text').addEventListener('input', () => { make = null; changed(); });
 $('name').addEventListener('input', changed);
 $('replace').addEventListener('change', ready);
 $('save').addEventListener('click', async () => {
@@ -201,6 +211,42 @@ $('save').addEventListener('click', async () => {
 });
 $('fight').addEventListener('click', () => { location.href = `/fight#add=${saved.id}`; });
 addEventListener('beforeunload', (e) => { if (isChanged) e.preventDefault(); });
+// --- changing a Beast ---
+let offered = null;
+const options = (items) => items.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
+const isChangedBeast = () => $('template').value === 'changed';
+function tellMark() {
+  $('mark-row').hidden = $('roll').hidden = !isChangedBeast();
+  $('mark-does').textContent = isChangedBeast() ? offered.marks.find(({ id }) => id === $('mark').value).does : "It can't be Charmed or Frightened, and its kind share what they see.";
+}
+function drawBeasts() {
+  const was = $('beast').value;
+  $('beast').innerHTML = options(offered.templates.find(({ id }) => id === $('template').value).beasts);
+  if (was) $('beast').value = was;
+  if ($('beast').selectedIndex < 0) $('beast').selectedIndex = 0;
+  tellMark();
+}
+function makeIt() {
+  make = { template: $('template').value, beast: $('beast').value, ...(isChangedBeast() ? { mark: $('mark').value } : {}) };
+  $('text').value = $('name').value = '';
+  changed();
+}
+$('template').addEventListener('change', drawBeasts);
+$('mark').addEventListener('change', tellMark);
+$('make').addEventListener('submit', (event) => { event.preventDefault(); makeIt(); });
+$('roll').addEventListener('click', () => {
+  $('mark').selectedIndex = Math.floor(Math.random() * offered.marks.length);
+  tellMark();
+  makeIt();
+});
+$('make').hidden = true;
+fetch('/api/creature/templates').then((x) => x.json()).then((answer) => {
+  offered = answer;
+  $('template').innerHTML = options(answer.templates);
+  $('mark').innerHTML = options(answer.marks);
+  drawBeasts();
+  $('make').hidden = false;
+}).catch(() => {});
 // A browser can bring the text back by itself after going back to this page.
 if ($('text').value) changed();
 }

@@ -409,6 +409,8 @@ export interface RollModeEffect {
 export interface ParryReaction {
   readonly name: string;
   readonly bonus: number;
+  /** The hit misses, a Critical Hit too (Stutter; P38). */
+  readonly misses?: boolean;
   /** The AC stays for later attacks (Shield). */
   readonly lasts?: boolean;
   /** The bonus is a die that `used` rolls, about this much (Combat Inspiration; our addition). */
@@ -817,8 +819,8 @@ export function parryHit(
   what: Message,
   parry: ParryReaction | null | undefined,
   decide: Decide,
-): { feature: string; bonus: number } | null {
-  if (!parry || d20 === 20) return null;
+): { feature: string; bonus: number; misses?: boolean } | null {
+  if (!parry || (d20 === 20 && !parry.misses)) return null;
   const question = message("decision.parry", {
     name: target.name,
     feature: parry.name,
@@ -834,11 +836,12 @@ export function parryHit(
     target: target.id ?? null,
     feature: parry.name,
   } as const;
-  const wise = total < target.armor_class + (parry.likely ?? parry.bonus);
+  const wise = !!parry.misses || total < target.armor_class + (parry.likely ?? parry.bonus);
   if (!decide(decision("parry", target, question, wise, { about }))) return null;
   const paid = parry.used();
   if (paid === false) return null;
-  return { feature: parry.name, bonus: typeof paid === "number" ? paid : parry.bonus };
+  const bonus = typeof paid === "number" ? paid : parry.bonus;
+  return { feature: parry.name, bonus, ...(parry.misses ? { misses: true } : {}) };
 }
 
 /** A legendary action: an attack it makes, an action it uses, a saving throw effect, or text. */
@@ -1660,12 +1663,15 @@ export function makeAttack(
   const thwarted = hit && decide.thwarts?.(attacker, target, total) === true;
   if (thwarted) hit = false;
   const decoy = hit && options.decoy?.() === true;
-  const canParry = hit && !decoy && !criticalRoll && !instead;
+  const canParry = hit && !decoy && !instead;
   let parry: ReturnType<typeof parryHit> = null;
   for (const way of canParry ? [options.parry ?? []].flat() : []) {
+    if (criticalRoll && !way.misses) continue;
     parry ??= parryHit(attacker, target, { d20: roll.d20, total }, what, way, decide);
   }
-  if (parry) {
+  const dodged = parry?.misses === true;
+  if (dodged) hit = false;
+  else if (parry) {
     target = { ...target, armor_class: target.armor_class + parry.bonus };
     hit = lands();
     tryLuck();
@@ -1673,6 +1679,7 @@ export function makeAttack(
   const aimed_true =
     !hit &&
     !thwarted &&
+    !dodged &&
     (aimTrue(attacker, target, total, what, decide) || options.certain?.() === true);
   if (aimed_true) {
     hit = true;
@@ -1684,6 +1691,7 @@ export function makeAttack(
   const critical_hit =
     !decoy &&
     !thwarted &&
+    !dodged &&
     (criticalRoll || (hit && (critical_on_hit || doomed))) &&
     !target.rules.includes("no_criticals");
   decide.attacked?.(attacker, target, { hit, melee: line.kind === "melee" && !options.thrown });

@@ -3547,6 +3547,8 @@ export const MonsterEffectSchema = z.strictObject({
   /** Feet straight away from the monster, or toward it. */
   push: z.int().optional(),
   pull: z.int().optional(),
+  /** Feet straight up, where an `aloft` modifier keeps it (Loose Gravity; P38). */
+  lifts: z.int().min(5).optional(),
   /** Rolls and Speed that change for the target, or for the monster itself, until `until`. */
   modifiers: z.array(ModifierSchema).default([]),
   own: z.array(ModifierSchema).default([]),
@@ -3794,7 +3796,9 @@ const MonsterReactionSchema = z.discriminatedUnion("to", [
   /** More AC against any attack that hit it; `parry` is for melee attacks only. */
   z.strictObject({
     to: z.literal("hit"),
-    ac: z.int(),
+    ac: z.int().default(0),
+    /** The hit misses, whatever the roll was (Stutter; P38). */
+    misses: z.boolean().optional(),
     melee: z.boolean().default(false),
     /** Then: it teleports this far and blinds those beside it; or, on a miss, it makes this attack. */
     teleports: z.int().optional(),
@@ -4207,12 +4211,13 @@ const MonsterActionObject = z.strictObject({
   /**
    * The first damage of one of these types breaks something of its body: its `save` hits everyone
    * near it, and its attack `attack` no longer deals damage of the type `loses` (Glass Antlers; P38).
+   * What it is `charged` with is lost as well.
    */
   shatters: z
     .strictObject({
       types: z.array(z.enum(DAMAGE_TYPES)).min(1),
-      attack: z.string(),
-      loses: z.enum(DAMAGE_TYPES),
+      attack: z.string().optional(),
+      loses: z.enum(DAMAGE_TYPES).optional(),
     })
     .optional(),
   /**
@@ -4230,6 +4235,16 @@ const MonsterActionObject = z.strictObject({
    * Vulnerable to this type of damage from them (P38).
    */
   worded: z.enum(DAMAGE_TYPES).optional(),
+  /** Once per turn, a hit of its deals this much more damage (Charged; P38). */
+  charged: z.strictObject({ dice: Dice, type: z.enum(DAMAGE_TYPES) }).optional(),
+  /** Its `save`, at the end of its turn, is for one enemy, with damage of one of these types at random (Spell-Flowers; P38). */
+  flowers: z.array(z.enum(DAMAGE_TYPES)).min(1).optional(),
+  /** Whoever hits it with a melee attack roll makes its `save` (Quicksilver; P38). */
+  startles: z.boolean().optional(),
+  /** There is no sound within so many feet of it, as in the Silence spell (Hollow; P38). */
+  hushed: z.int().min(5).optional(),
+  /** A creature with this trait on its side that sees someone tells it where they are (Of One Mind; P38). */
+  one_mind: z.boolean().optional(),
   /** Nobody else's side pushes or pulls it (Not to Be Moved; P38). */
   immovable: z.boolean().optional(),
   /** Advantage on saves against any spell that it has been a target of already (Not Twice; P38). */
@@ -4238,8 +4253,8 @@ const MonsterActionObject = z.strictObject({
   hive: z.strictObject({ monster: z.string(), conditions: z.array(z.string()).min(1) }).optional(),
   /** The ground in an Emanation of so many feet is Difficult Terrain (Aberrant Ground). */
   rough_ground: z.int().min(5).optional(),
-  /** Attack rolls against it have Disadvantage unless it's Incapacitated (Blurred Form). */
-  blurred: z.boolean().optional(),
+  /** Attack rolls against it have Disadvantage unless it's Incapacitated (Blurred Form); `dim`: in Dim Light (No Shadow; P38). */
+  blurred: z.union([z.boolean(), z.literal("dim")]).optional(),
   /**
    * Advantage on saves against these conditions while an ally is within so many feet, or while it
    * sees its company's `banner`, which the setting of that name says (P38).
@@ -4296,6 +4311,8 @@ export const MonsterSchema = z.strictObject({
   ...entity,
   /** The SRD heading it's listed under, when several stat blocks share one (Animated Objects). */
   group: z.string().nullable().default(null),
+  /** The SRD creature that a template changed (P38): what it had before works as it does there. */
+  made_from: z.string().optional(),
   /** `Large`, or `Medium or Small`. */
   size: z.string(),
   /** `Dragon (Chromatic)`. */

@@ -187,3 +187,29 @@ test('every SRD monster can be shown, and pasted under another name it has the s
   }
   assert.equal(shown, 329);
 });
+
+// --- changing a Beast (P38) -------------------------------------------------------------------------
+
+test('a Beast can be changed on the page, looked at, saved, and used in a fight', async () => {
+  assert.match(await (await fetch(new URL('creature', url))).text(), /Or change a Beast/);
+  const { templates, marks } = await get('api/creature/templates');
+  assert.deepEqual(templates.map(({ id }) => id), ['changed', 'flower-marked']);
+  assert.equal(marks.length, 10);
+  const has = (i, id) => templates[i].beasts.some((x) => x.id === id);
+  assert.deepEqual([has(0, 'wolf'), has(0, 'ogre'), has(1, 'mirror-jaguar')], [true, false, true]);
+
+  const make = { template: 'changed', beast: 'wolf', mark: 'stutter' };
+  const found = await post('api/creature', { make });
+  assert.ok(found.isRead && found.canSave);
+  assert.equal(found.name, 'Changed Wolf (Stutter)');
+  assert.deepEqual(Object.values(abilities(found)).filter(({ works }) => works === 'none' || works === 'part'), []);
+  const { id } = await post('api/creature/save', { make, name: 'Stuttering Wolf' });
+  assert.equal(id, 'stuttering-wolf');
+  assert.equal(JSON.parse(readFileSync(file(id), 'utf8')).made_from, 'wolf');
+  assert.equal((await check(contentRoot)).ok, true);
+  assert.ok((await loadContent(contentRoot)).catalog.monsters[id]);
+  assert.ok(!(await get('api/creature/templates')).templates[1].beasts.some((x) => x.id === id), 'what was made is not made again');
+
+  assert.match((await post('api/creature', { make: { ...make, beast: 'ogre' } }, 400)).problem, /isn't a Beast/);
+  assert.match((await post('api/creature', { make: 'wolf' }, 400)).problem, /Choose a Beast/);
+});

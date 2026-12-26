@@ -1403,6 +1403,7 @@ function run(
     addModifiers: (t, by, label, list, on) => addModifiers(t, by, label, list, on),
     endEffect: (effect, why) => endEffect(effect, why),
     displace: (t, from, feet, way) => displace(t, from, feet, way),
+    raise: (t, altitude) => raise(t, altitude),
     putAt: (c, to) => putAt(c, to),
     isFree: (c, to) => {
       const size = spaceOf(ctx, c);
@@ -2374,13 +2375,19 @@ function run(
     const own = t.monster !== null && hasReaction(t) ? monsterDef(ctx, t).reactions : [];
     for (const { name, reacts } of own) {
       if (reacts?.to !== "hit" || reacts.melee) continue;
+      const most = dailyUses(ctx, t, name);
+      if (most !== null && (t.daily_used[name] ?? 0) >= most) continue;
       return {
         name,
         bonus: reacts.ac,
+        ...(reacts.misses ? { misses: true } : {}),
         used: () => {
           t.used.reaction = true;
+          if (most !== null) t.daily_used[name] = (t.daily_used[name] ?? 0) + 1;
           if (reacts.teleports) t.owed = name;
-          notes.push(message("reaction.parry", { name: t.name, feature: name, bonus: reacts.ac }));
+          if (reacts.misses) notes.push(message("reaction.uses", { name: t.name, reaction: name }));
+          else
+            notes.push(message("reaction.parry", { name: t.name, feature: name, bonus: reacts.ac }));
         },
       };
     }
@@ -5062,6 +5069,9 @@ function run(
     }
     const heat = traitWith(def, "scorches");
     if (heat && melee) traitDamage(c, heat.name, heat.scorches);
+    const startles = traitWith(def, "startles");
+    if (startles?.save && melee && !outOfFight(ctx, c))
+      monsterSave(t, startles.name, startles.save, c);
     if (melee && !armed) sticks(c, t);
     const stake = traitWith(def, "stake");
     if (
@@ -5244,7 +5254,11 @@ function run(
   const lendAuras = (): void => {
     const paladins = paladinAuras();
     const zones = e.zones.filter((z) => z.aura);
-    if (!paladins.length && !zones.length && !e.marks.some((m) => m.aura)) return;
+    const hushed = e.combatants.flatMap((c) => {
+      const feet = c.monster === null || c.defeated ? 0 : traitWith(defOf(ctx, c), "hushed")?.hushed;
+      return feet ? [{ c, feet }] : [];
+    });
+    if (!paladins.length && !zones.length && !hushed.length && !e.marks.some((m) => m.aura)) return;
     e.marks = e.marks.filter((m) => !m.aura);
     const lend = (on: string, by: string, label: string, modifier: Modifier): void => {
       const what = { kind: "modifier" as const, label, by, on, ends: null, damage: null };
@@ -5263,6 +5277,15 @@ function run(
         const inside = z.point === null && x.id === z.by;
         if (inside || standsIn(squares, x, aura.entirely)) lend(x.id, z.by, z.label, aura.modifier);
       }
+    }
+    // Hollow (P38): what Silence says of its Sphere (SRD p. 162), around the creature itself.
+    for (const { c, feet } of hushed) {
+      const modifier = ModifierSchema.parse({
+        immune: ["thunder"],
+        gives: ["deafened"],
+        no_verbal: true,
+      });
+      for (const x of [c, ...(emanationAround(c, feet) ?? [])]) lend(x.id, c.id, "Hollow", modifier);
     }
     if (!paladins.length) return;
     for (const x of e.combatants) {
@@ -7670,6 +7693,11 @@ function run(
     const once = onceMarks(c, line?.item);
     modes.push(...once.map((m) => onceReason(c, m)));
     modes.push(...curseModes(c, t));
+    // Charged (P38): "once per turn", and no longer once Glass Antlers have shattered.
+    const force =
+      !c.shattered && !c.riders_used.includes("charged")
+        ? traitWith(defOf(ctx, c), "charged")
+        : undefined;
     // Radiant Strikes (p. 56): "a Melee weapon or an Unarmed Strike"; Divine Favor: "Your attacks
     // with weapons deal an extra 1d4 Radiant damage on a hit."
     const more = [
@@ -7689,6 +7717,7 @@ function run(
             m.melee_damage && (!m.once || current()?.id === c.id) ? [m.melee_damage] : [],
           )
         : []),
+      ...(force?.charged ? [force.charged] : []),
       ...suffered(c, t),
       ...boosted(c, t, options.element),
     ];
@@ -7845,6 +7874,7 @@ function run(
     if (!hit.hit) study(c, t);
     e.marks = e.marks.filter((m) => m !== mark && m !== sundered && !once.includes(m));
     if (hit.hit && savage) c.riders_used.push("savage-attacker");
+    if (hit.hit && force) c.riders_used.push("charged");
     const rollMsg = message("attack.roll", {
       total: hit.total,
       ac: hit.target_ac,
@@ -12901,6 +12931,25 @@ function run(
       y: y - aside + Math.floor(i / size),
     }));
   };
+  /** Spell-Flowers (P38): one enemy that it sees, the nearest, and damage of a type at random. */
+  const bloom = (
+    c: EncounterCombatant,
+    name: string,
+    save: NonNullable<MonsterAction["save"]>,
+    types: readonly DamageType[],
+  ): void => {
+    const feet = (x: EncounterCombatant) => feetApart(ctx, c, x) ?? Number.POSITIVE_INFINITY;
+    const [t] = e.combatants
+      .filter((x) => !alliesOf(e, x.id, c) && x.id !== c.id && !outOfFight(ctx, x))
+      .filter((x) => feet(x) <= (save.area?.size ?? 0) && canSee(e, ctx, c, x))
+      .filter((x) => !swallowedApart(e, c.id, x.id) && encounterCombatant(e, x.id, ctx).hp > 0)
+      .sort((a, b) => feet(a) - feet(b));
+    if (!t) return;
+    const n = rng.int(1, types.length);
+    rng.note?.({ kind: "chance", by: c.id, dice: [n], total: n, why: name });
+    const type = types[n - 1] as DamageType;
+    monsterSave(c, name, { ...save, damage: save.damage.map((d) => ({ ...d, type })) }, t);
+  };
   /** What surrounds a monster at the end of its own turns (Mucus Cloud, in the water; P31). */
   const ownTurnAuras = (c: EncounterCombatant, at: "start" | "end"): void => {
     if (c.monster === null || c.defeated) return;
@@ -12909,6 +12958,10 @@ function run(
     for (const trait of monsterDef(ctx, c).traits) {
       const { save, trigger, underwater } = trait;
       if (trigger !== `own_turn_${at}` || !save?.area || (underwater && !inWater(c))) continue;
+      if (trait.flowers) {
+        bloom(c, trait.name, save, trait.flowers);
+        continue;
+      }
       for (const t of [...e.combatants]) {
         if (t.id === c.id || outOfFight(ctx, t) || swallowedApart(e, c.id, t.id)) continue;
         if (starts && t.id === c.summon?.by) continue;

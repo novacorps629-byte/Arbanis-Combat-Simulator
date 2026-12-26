@@ -5,6 +5,7 @@
 
 import * as engine from '../../engine/dist/index.js';
 import { isChoice, tooSlow } from '../rules/stat-block.js';
+import { beastsFor, madeFrom, marks } from '../rules/templates.js';
 import { NOT_ON_WINDOWS } from './builder.js';
 import { problemsIn } from './fight.js';
 import { importMonsterText } from './import-monster.js';
@@ -206,15 +207,24 @@ function clashOf({ conflict, monster }) {
 
 const setupsWith = (id, { setups }) => [...setups.values()].filter(({ sides }) => sides.some(({ members }) => members.some(({ use }) => use === id)));
 
-async function read({ text, name }, content, root) {
+/** What the page offers under "Change a Beast": the two templates, the Beasts for each, and the ten marks. */
+export const templatesFor = ({ catalog }) => ({
+  templates: [{ id: 'changed', name: 'Changed Beast' }, { id: 'flower-marked', name: 'Flower-Marked Beast' }].map((x) => ({ ...x, beasts: beastsFor(x.id, catalog.monsters) })),
+  marks,
+});
+
+async function read({ text, name, make }, content, root) {
+  const how = { contentRoot: root, ...(tidy(name) ? { name: tidy(name) } : {}) };
+  if (make) return importMonsterText('', content, { ...how, made: madeFrom(Object(make), content.catalog.monsters) });
   if (typeof text !== 'string' || !text.trim()) refuse('Paste the text of a stat block first.');
   if (text.length > LONGEST_TEXT) refuse('That is too long for one stat block. Paste one creature at a time.');
-  return importMonsterText(text, content, { contentRoot: root, ...(tidy(name) ? { name: tidy(name) } : {}) });
+  return importMonsterText(text, content, how);
 }
 
 /**
  * Reads the text of a stat block. Nothing is saved.
- * @param {{ text: string, name?: string }} sent `name` instead of the one in the text
+ * @param {{ text?: string, make?: { template: string, beast: string, mark?: string }, name?: string }} sent `make`:
+ *   a template to put on a Beast, instead of a text; `name` instead of the creature's own
  */
 export async function readCreature(sent, content, root) {
   const found = await read(sent, content, root);
@@ -258,7 +268,7 @@ function spellsMissing(monster, content) {
 
 /**
  * Saves a creature for any fight.
- * @param {{ text: string, name?: string, replace?: boolean }} sent `replace` writes over one that was pasted before
+ * @param {{ text?: string, make?: object, name?: string, replace?: boolean }} sent `replace` writes over one that was pasted before
  * @returns {Promise<{ id: string, name: string }>}
  */
 export async function saveCreature(sent, content, root) {
@@ -277,6 +287,7 @@ export async function saveCreature(sent, content, root) {
       if (problem) refuse(`The saved fight "${setup.name ?? setup.id}" wouldn't work any more: ${problem} Take another name, or change that fight first.`);
     }
   }
-  await importMonsterText(sent.text, content, { contentRoot: root, save: true, replace: conflict === 'pasted', ...(tidy(sent.name) ? { name: tidy(sent.name) } : {}) });
+  const made = sent.make ? { made: madeFrom(Object(sent.make), content.catalog.monsters) } : {};
+  await importMonsterText(sent.text ?? '', content, { contentRoot: root, save: true, replace: conflict === 'pasted', ...made, ...(tidy(sent.name) ? { name: tidy(sent.name) } : {}) });
   return { id, name };
 }

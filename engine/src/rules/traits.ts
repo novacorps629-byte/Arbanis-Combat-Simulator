@@ -124,7 +124,8 @@ export function withTraits(
     modes.push({ label: weak.name, mode: "disadvantage", rolls, abilities: [], against: false });
   }
   const blurred = traitWith(def, "blurred");
-  if (blurred && !view.conditions.includes("incapacitated")) {
+  const shows = blurred?.blurred !== "dim" || light() === "dim";
+  if (blurred && shows && !view.conditions.includes("incapacitated")) {
     const what = { mode: "disadvantage", rolls: ["attack"], abilities: [], against: true } as const;
     modes.push({ label: blurred.name, ...what });
   }

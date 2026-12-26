@@ -308,7 +308,7 @@
               "properties": {
                 "uses": {
                   "type": "integer",
-                  "minimum": 1,
+                  "minimum": 0,
                   "maximum": 9007199254740991
                 },
                 "in_lair": {
@@ -323,6 +323,11 @@
                       "type": "null"
                     }
                   ]
+                },
+                "hp": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
                 }
               },
               "required": [
@@ -837,6 +842,11 @@
                     "hears": {
                       "type": "boolean"
                     },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 2,
+                      "maximum": 9007199254740991
+                    },
                     "sees": {
                       "type": "boolean"
                     },
@@ -979,6 +989,32 @@
               "type": "null"
             }
           ]
+        },
+        "preys": {
+          "type": "boolean"
+        },
+        "costs_hp": {
+          "type": "object",
+          "properties": {
+            "hp": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "free": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "hp"
+          ],
+          "additionalProperties": false
+        },
+        "rests": {
+          "type": "boolean"
         },
         "at_home": {
           "type": "boolean"
@@ -1261,6 +1297,9 @@
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 9007199254740991
+                },
+                "follows": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -1584,6 +1623,25 @@
                 "do",
                 "from",
                 "effect"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "do": {
+                  "type": "string",
+                  "const": "stabilize"
+                },
+                "feet": {
+                  "type": "integer",
+                  "minimum": 5,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "do",
+                "feet"
               ],
               "additionalProperties": false
             },
@@ -2064,6 +2122,57 @@
                 "to",
                 "within",
                 "against"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "to": {
+                  "type": "string",
+                  "const": "rerolls"
+                },
+                "within": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "hit": {
+                  "type": "boolean"
+                },
+                "hears": {
+                  "type": "boolean"
+                },
+                "save": {
+                  "type": "object",
+                  "properties": {
+                    "ability": {
+                      "type": "string",
+                      "enum": [
+                        "str",
+                        "dex",
+                        "con",
+                        "int",
+                        "wis",
+                        "cha"
+                      ]
+                    },
+                    "dc": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "ability",
+                    "dc"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "to",
+                "within"
               ],
               "additionalProperties": false
             },
@@ -3258,6 +3367,96 @@
           ],
           "additionalProperties": false
         },
+        "honors": {
+          "type": "boolean"
+        },
+        "stands_guard": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 9007199254740991
+        },
+        "undaunted": {
+          "type": "boolean"
+        },
+        "feigns": {
+          "type": "boolean"
+        },
+        "estranged": {
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": "string",
+              "enum": [
+                "acid",
+                "bludgeoning",
+                "cold",
+                "fire",
+                "force",
+                "lightning",
+                "necrotic",
+                "piercing",
+                "poison",
+                "psychic",
+                "radiant",
+                "slashing",
+                "thunder"
+              ]
+            },
+            "to": {
+              "type": "string",
+              "enum": [
+                "acid",
+                "bludgeoning",
+                "cold",
+                "fire",
+                "force",
+                "lightning",
+                "necrotic",
+                "piercing",
+                "poison",
+                "psychic",
+                "radiant",
+                "slashing",
+                "thunder"
+              ]
+            }
+          },
+          "required": [
+            "from",
+            "to"
+          ],
+          "additionalProperties": false
+        },
+        "weakening": {
+          "type": "object",
+          "properties": {
+            "heals": {
+              "type": "string"
+            },
+            "attack": {
+              "type": "string"
+            },
+            "average": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "dice": {
+              "$ref": "#/$defs/__schema4"
+            },
+            "face": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "heals",
+            "attack",
+            "average",
+            "dice",
+            "face"
+          ],
+          "additionalProperties": false
+        },
         "fog_sight": {
           "type": "integer",
           "minimum": 5,
@@ -4066,6 +4265,10 @@
             "thunder"
           ]
         },
+        "feeds_share": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
         "once_a_turn": {
           "type": "boolean"
         },
@@ -4157,7 +4360,8 @@
           "source_down",
           "source_incapacitated",
           "target_down",
-          "out_of_sight"
+          "out_of_sight",
+          "source_damage"
         ]
       }
     },

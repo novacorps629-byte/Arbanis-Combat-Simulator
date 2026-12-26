@@ -163,13 +163,75 @@ export const awayFromHome = (def: MonsterDef): MonsterDef => {
 };
 const AWAY = new WeakMap<MonsterDef, MonsterDef>();
 
+/** The settings that change a stat block of Arbanis (P38). */
+export interface Places {
+  readonly home?: "away" | "home" | undefined;
+  readonly champion?: "away" | "home" | undefined;
+  readonly whisperer?: { resistance: number; fed: boolean; face: boolean } | undefined;
+}
+const TURNED = new WeakMap<MonsterDef, MonsterDef>();
+/** Away from home all its damage of one type is of another (Undead Champion; P38). */
+function changedInto(
+  def: MonsterDef,
+  { from, to }: { from: DamageType; to: DamageType },
+): MonsterDef {
+  const swap = <T extends { type: DamageType }>(parts: readonly T[]) =>
+    parts.map((p) => (p.type === from ? { ...p, type: to } : p));
+  const made = TURNED.get(def) ?? {
+    ...def,
+    actions: def.actions.map((a) => ({
+      ...a,
+      attack: a.attack && { ...a.attack, damage: swap(a.attack.damage) },
+      save: a.save && { ...a.save, damage: swap(a.save.damage) },
+    })),
+  };
+  TURNED.set(def, made);
+  return made;
+}
+const SAPPED = new WeakMap<MonsterDef, Map<string, MonsterDef>>();
+/** The ways to weaken the Whisperer before a fight (P38). */
+function weakenedBy(
+  def: MonsterDef,
+  { heals, attack, average, dice, face }: NonNullable<MonsterAction["weakening"]>,
+  how: NonNullable<Places["whisperer"]>,
+): MonsterDef {
+  if (how.fed && how.face && !how.resistance) return def;
+  const known = SAPPED.get(def) ?? new Map<string, MonsterDef>();
+  SAPPED.set(def, known);
+  const key = `${how.resistance} ${how.fed} ${how.face}`;
+  const gone = [...(how.fed ? [] : [heals]), ...(how.face ? [] : [face])];
+  const left = Math.max(0, (def.legendary_resistance?.uses ?? 0) - how.resistance);
+  const made = known.get(key) ?? {
+    ...def,
+    traits: def.traits.filter((t) => !gone.includes(t.name)),
+    legendary_resistance: def.legendary_resistance && { ...def.legendary_resistance, uses: left },
+    actions: def.actions.map((a) =>
+      a.name === attack && a.attack && !how.fed
+        ? {
+            ...a,
+            attack: {
+              ...a.attack,
+              damage: a.attack.damage.map((d, i) => (i ? d : { ...d, average, dice })),
+            },
+          }
+        : a,
+    ),
+  };
+  known.set(key, made);
+  return made;
+}
+
 export function withChoices(
   def: MonsterDef,
   origin: DamageType | undefined,
   insects: "climb" | "fly" | undefined,
-  home?: "away" | "home",
+  places: Places = {},
 ): MonsterDef {
-  if (home !== "home" && def.actions.some((a) => a.at_home)) return awayFromHome(def);
+  if (places.home !== "home" && def.actions.some((a) => a.at_home)) return awayFromHome(def);
+  const estranged = traitWith(def, "estranged")?.estranged;
+  if (estranged && places.champion === "away") return changedInto(def, estranged);
+  const weakening = traitWith(def, "weakening")?.weakening;
+  if (weakening && places.whisperer) return weakenedBy(def, weakening, places.whisperer);
   const written = traitWith(def, "origin")?.origin;
   const feet = traitWith(def, "climbs_or_flies")?.climbs_or_flies;
   if (!written && !feet) return def;

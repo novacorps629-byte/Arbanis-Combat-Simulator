@@ -4,6 +4,9 @@
 import { gridSettings } from '../core/grid.js';
 
 const yesNo = (value) => typeof value === 'boolean';
+/** The ids of creatures in the fight, as a list or with commas between them. */
+const someone = (value) => typeof value === 'string' || (Array.isArray(value) && value.every((id) => typeof id === 'string'));
+export const listed = (value) => (typeof value === 'string' ? value.split(',').map((id) => id.trim()).filter(Boolean) : value);
 const SETTINGS = {
   // D16: identical creatures share one Initiative roll in the SRD (page 13), but not here.
   'initiative.groups': { value: false, isRight: yesNo },
@@ -94,6 +97,18 @@ const SETTINGS = {
   'archmage.home': { value: 'away', isRight: (value) => ['away', 'home'].includes(value) },
   // P38: whether the enemies of a creature with a Weak Spot know its secret ('known'), or not ('secret').
   'weakSpot.known': { value: 'secret', isRight: (value) => ['secret', 'known'].includes(value) },
+  // P38: whom an old vampire has marked before the fight, who has sworn to a dying dragon to leave, and
+  // whom a false face doesn't fool: the ids of creatures, with commas between them.
+  'vampire.marked': { value: [], isRight: someone },
+  'dragon.sworn': { value: [], isRight: someone },
+  'falseFace.immune': { value: [], isRight: someone },
+  // P38: whether the Undead Champion fights at 'home', or 'away', where his Radiant damage is Necrotic.
+  'champion.home': { value: 'home', isRight: (value) => ['home', 'away'].includes(value) },
+  // P38: what was done against the Whisperer before the fight: up to 6 fewer uses of Legendary Resistance,
+  // whether it is still fed, and whether it still has its false face.
+  'whisperer.fewer': { value: 0, isRight: (value) => Number.isInteger(value) && value >= 0 && value <= 6 },
+  'whisperer.fed': { value: true, isRight: yesNo },
+  'whisperer.face': { value: true, isRight: yesNo },
   // D38: whether the tactics can tell roughly how dangerous an enemy is by looking at it.
   'tactics.looks': { value: 'rough', isRight: (value) => ['rough', 'nothing'].includes(value) },
   // D9: a run of at most this many fights looks ahead, and a larger one uses the fast tactics.

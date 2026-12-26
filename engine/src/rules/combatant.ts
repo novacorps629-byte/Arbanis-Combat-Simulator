@@ -474,6 +474,12 @@ export type Decide = ((decision: Decision) => boolean) & {
   readonly dooms?: (attacker: Combatant, target: Combatant) => boolean;
   /** An attack roll that misses is made again: who allows it, and with what (Rally the Corps; P38). */
   readonly rallies?: (attacker: Combatant) => { by: string; feature: string } | null;
+  /** A success on a D20 Test is rolled again: who has it so (Are You Sure?; P38). */
+  readonly again?: (
+    roller: Combatant,
+    kind: ReactableRoll["kind"],
+    hits?: Combatant,
+  ) => { by: string; feature: string } | null;
   /** How an attack roll came out. */
   readonly attacked?: (
     attacker: Combatant,
@@ -1349,6 +1355,24 @@ function lowDie(roll: D20Roll) {
   return { low, counts };
 }
 
+/** Rolls the die that counts again, and only that one of the two (SRD p. 8). */
+export function rollAgain(
+  roll: D20Roll,
+  total: number,
+  rng: Rng,
+): { roll: D20Roll; total: number; again: number; from: number } {
+  const kept = roll.rolls.indexOf(roll.d20);
+  const again = rng.int(1, 20);
+  const rolls = roll.rolls.map((d, i) => (i === kept ? again : d));
+  const d20 =
+    kept < 0 || roll.mode === "normal"
+      ? again
+      : roll.mode === "advantage"
+        ? Math.max(...rolls)
+        : Math.min(...rolls);
+  return { roll: { ...roll, rolls, d20 }, total: total - roll.d20 + d20, again, from: roll.d20 };
+}
+
 /** Rolls the lower die again: with Advantage "you can reroll only one" of the two (SRD p. 8). */
 export function rollLowAgain(
   roll: D20Roll,
@@ -1662,9 +1686,14 @@ export function makeAttack(
   };
   tryRally();
   let critical_on_hit = effective.critical_on_hit;
-  const reroll = hit
+  let reroll = hit
     ? rerollHit(attacker, target, { d20: roll.d20, total }, what, decide, rng)
     : null;
+  const doubted = hit && !reroll ? (decide.again?.(attacker, "attack", target) ?? null) : null;
+  if (doubted) {
+    const { again, from, ...now } = rollAgain(roll, total, rng);
+    reroll = { ...doubted, from, again, d20: now.roll.d20 };
+  }
   if (reroll) {
     total += reroll.d20 - roll.d20;
     roll = { ...roll, d20: reroll.d20 };
@@ -2144,6 +2173,11 @@ export function rollSavingThrow(
     total = roll.d20 + change;
   }
   const undone = undoing === "fail";
+  if (total >= dc && !undone && decide.again?.(combatant, "save")) {
+    const now = rollAgain(roll, total, rng);
+    ({ roll, total } = now);
+    dice.push(now.again);
+  }
   const fails = total < dc || undone;
   const legendary = fails && resist(total);
   // Ring of Evasion (our addition): "When you fail a Dexterity saving throw while wearing the ring,
@@ -2658,6 +2692,11 @@ export function rollAbilityCheck(
       rng,
     );
   }
+  if (dc !== null && total >= dc && decide.again?.(combatant, "check")) {
+    const now = rollAgain(roll, total, rng);
+    ({ roll, total } = now);
+    dice.push(now.again);
+  }
   const luck =
     dc !== null && total < dc
       ? lucky(combatant, roll, { kind: "check", total, target: dc }, rolled, decide)
@@ -2960,6 +2999,8 @@ export function combatantFromMonster(
       : Math.max(0, resistanceUses - (state.legendary_resistance_used ?? 0));
   const max = Math.max(0, (state.max_hp ?? monster.hit_points) - (state.max_hp_lost ?? 0));
   const hp = Math.min(state.hp ?? max, max);
+  // It doesn't spend its last Hit Points on it (Dying Elder Dragon; P38).
+  const affordable = !resistance?.hp || hp > resistance.hp ? resistanceLeft : 0;
   const petrified = !!state.conditions?.includes("petrified");
   return {
     name: monster.name,
@@ -3000,7 +3041,7 @@ export function combatantFromMonster(
     save_actions: saveActions,
     condition_rolls: table ? conditionRolls(state.conditions ?? [], table) : NO_CONDITION_ROLLS,
     legendary_actions: legendaryActions,
-    legendary_resistance: resistanceLeft,
+    legendary_resistance: affordable,
     size: monster.size.split(" ")[0]?.toLowerCase() || null,
     space: spaceForSize(monster.size.split(" ")[0]),
     // The Assassin's Evasion trait works like the Rogue's feature.

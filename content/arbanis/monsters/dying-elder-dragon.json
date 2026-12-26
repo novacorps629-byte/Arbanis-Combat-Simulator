@@ -1,0 +1,205 @@
+{
+  "id": "dying-elder-dragon",
+  "name": "Dying Elder Dragon",
+  "source": "arbanis",
+  "description": "The last of its age, with one fight left in it. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Gargantuan",
+  "creature_type": "Dragon",
+  "alignment": "Neutral",
+  "armor_class": 18,
+  "initiative": 5,
+  "hit_points": 217,
+  "hit_dice": "14d20+70",
+  "speed": {
+    "walk": 30,
+    "fly": 60,
+    "swim": 30
+  },
+  "abilities": {
+    "str": 25,
+    "dex": 10,
+    "con": 20,
+    "int": 18,
+    "wis": 18,
+    "cha": 20
+  },
+  "saving_throws": {
+    "str": 7,
+    "dex": 5,
+    "con": 5,
+    "int": 4,
+    "wis": 9,
+    "cha": 5
+  },
+  "skills": {
+    "history": 9,
+    "insight": 14,
+    "perception": 9
+  },
+  "immunities": [
+    "acid"
+  ],
+  "senses": "Blindsight 60 ft., Darkvision 120 ft.; Passive Perception 19",
+  "passive_perception": 19,
+  "languages": "Common, Draconic",
+  "cr": "14",
+  "xp": 11500,
+  "proficiency_bonus": 5,
+  "multiattack": 2,
+  "traits": [
+    {
+      "name": "Legendary Resistance (2/Day)",
+      "text": "If the dragon fails a saving throw, it can choose to succeed instead. Each use costs it 20 Hit Points."
+    },
+    {
+      "name": "One Fight Left",
+      "text": "The dragon can't regain Hit Points.",
+      "no_healing": true
+    },
+    {
+      "name": "At Their Word",
+      "text": "The dragon can't attack a creature that has sworn to leave, unless that creature attacks or damages the dragon or its allies. Then the dragon has Advantage on attack rolls against it.",
+      "honors": true
+    },
+    {
+      "name": "When It Dies",
+      "trigger": "death",
+      "text": "_Constitution Saving Throw:_ DC 18, each creature in a 120-foot Emanation originating from the dragon. _Failure:_ 45 (10d8) Force damage. _Success:_ Half damage.",
+      "save": {
+        "ability": "con",
+        "dc": 18,
+        "on_success": "half",
+        "damage": [
+          {
+            "average": 45,
+            "dice": "10d8",
+            "type": "force"
+          }
+        ],
+        "area": {
+          "shape": "emanation",
+          "size": 120,
+          "width": 5
+        }
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "Multiattack",
+      "text": "The dragon makes two Rend attacks."
+    },
+    {
+      "name": "Rend",
+      "text": "_Melee Attack Roll:_ +12, reach 15 ft. _Hit:_ 16 (2d8 + 7) Slashing damage plus 7 (2d6) Acid damage.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 12,
+        "reach": 15,
+        "damage": [
+          {
+            "average": 16,
+            "dice": "2d8",
+            "bonus": 7,
+            "type": "slashing"
+          },
+          {
+            "average": 7,
+            "dice": "2d6",
+            "type": "acid"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Failing Breath",
+      "costs_hp": {
+        "hp": 25,
+        "free": 1
+      },
+      "rests": true,
+      "text": "_Dexterity Saving Throw:_ DC 18, each creature in a 90-foot Cone. _Failure:_ 54 (12d8) Acid damage. _Success:_ Half damage. The dragon can't take this action two turns in a row. Each use after the first costs it 25 Hit Points.",
+      "save": {
+        "ability": "dex",
+        "dc": 18,
+        "on_success": "half",
+        "damage": [
+          {
+            "average": 54,
+            "dice": "12d8",
+            "type": "acid"
+          }
+        ],
+        "area": {
+          "shape": "cone",
+          "size": 90,
+          "width": 5
+        }
+      }
+    }
+  ],
+  "legendary_text": "Legendary Action Uses: 2. Immediately after another creature's turn, the dragon can expend a use to take one of the following actions. The dragon regains all expended uses at the start of each of its turns.",
+  "legendary_uses": {
+    "uses": 2
+  },
+  "legendary_resistance": {
+    "uses": 2,
+    "hp": 20
+  },
+  "legendary_actions": [
+    {
+      "name": "\"Go Back\"",
+      "once_per_round": true,
+      "text": "_Strength Saving Throw:_ DC 20, each creature of the dragon's choice in a 15-foot Emanation originating from it. _Failure:_ 14 (2d6 + 7) Bludgeoning damage, and the target is pushed up to 30 feet straight away from the dragon. _Failure or Success:_ The dragon can't take this action again until the start of its next turn.",
+      "save": {
+        "ability": "str",
+        "dc": 20,
+        "damage": [
+          {
+            "average": 14,
+            "dice": "2d6",
+            "bonus": 7,
+            "type": "bludgeoning"
+          }
+        ],
+        "area": {
+          "shape": "emanation",
+          "size": 15,
+          "width": 5
+        },
+        "targets": {
+          "enemies": true
+        },
+        "effects": [
+          {
+            "push": 30
+          }
+        ]
+      }
+    },
+    {
+      "name": "Rend",
+      "text": "The dragon makes one Rend attack.",
+      "attacks": [
+        "Rend"
+      ]
+    },
+    {
+      "name": "\"Why Did You Come?\"",
+      "once_per_round": true,
+      "text": "_Wisdom Saving Throw:_ DC 18, one creature within 60 feet. _Failure:_ 18 (4d8) Psychic damage. _Failure or Success:_ The dragon can't take this action again until the start of its next turn.",
+      "save": {
+        "ability": "wis",
+        "dc": 18,
+        "range": 60,
+        "damage": [
+          {
+            "average": 18,
+            "dice": "4d8",
+            "type": "psychic"
+          }
+        ]
+      }
+    }
+  ]
+}

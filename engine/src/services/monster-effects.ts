@@ -567,7 +567,8 @@ export function monsterEffects(tools: MonsterTools) {
       // Ricochet (P38): the rest of its own turn's movement provokes nothing.
       if (x.slips_away && tools.current()?.id === c.id) c.disengaged = true;
       // Dace's Bite (P38): what it drank it keeps, whether the target lives or not.
-      const fed = x.feeds ? (cause.taken?.[x.feeds] ?? 0) : 0;
+      const drunk = x.feeds ? (cause.taken?.[x.feeds] ?? 0) : 0;
+      const fed = Math.floor(drunk * (x.feeds_share ?? 1));
       if (fed > 0 && !tools.outOfFight(c)) {
         tools.mends(c, fed);
         notes.push(message("monster.feeds", { name: c.name, amount: fed }));

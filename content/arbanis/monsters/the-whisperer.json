@@ -1,0 +1,223 @@
+{
+  "id": "the-whisperer",
+  "name": "The Whisperer",
+  "source": "arbanis",
+  "description": "The one the shadow belongs to. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Medium",
+  "creature_type": "Celestial",
+  "alignment": "Neutral Evil",
+  "armor_class": 24,
+  "initiative": 24,
+  "hit_points": 522,
+  "hit_dice": "36d8+360",
+  "speed": {
+    "walk": 30,
+    "fly": 30
+  },
+  "hover": true,
+  "abilities": {
+    "str": 10,
+    "dex": 22,
+    "con": 30,
+    "int": 24,
+    "wis": 24,
+    "cha": 30
+  },
+  "saving_throws": {
+    "str": 0,
+    "dex": 6,
+    "con": 19,
+    "int": 7,
+    "wis": 16,
+    "cha": 19
+  },
+  "skills": {
+    "deception": 28,
+    "persuasion": 28,
+    "insight": 25,
+    "perception": 16
+  },
+  "immunities": [
+    "necrotic",
+    "psychic"
+  ],
+  "condition_immunities": [
+    "charmed",
+    "exhaustion",
+    "frightened",
+    "grappled",
+    "poisoned",
+    "prone",
+    "restrained"
+  ],
+  "senses": "Truesight 120 ft.; Passive Perception 26",
+  "passive_perception": 26,
+  "languages": "All",
+  "cr": "30",
+  "xp": 155000,
+  "proficiency_bonus": 9,
+  "multiattack": 3,
+  "traits": [
+    {
+      "name": "Legendary Resistance (6/Day)",
+      "text": "If the whisperer fails a saving throw, it can choose to succeed instead."
+    },
+    {
+      "name": "False Face",
+      "trigger": "turn_start",
+      "feigns": true,
+      "text": "_Wisdom Saving Throw:_ DC 27, any enemy that starts its turn within 60 feet of the whisperer and can see it. _Failure:_ Until the start of its next turn or until the whisperer damages it, the target can't attack the whisperer or target it with harmful magic. Creatures that were told before the fight are immune.",
+      "save": {
+        "ability": "wis",
+        "dc": 27,
+        "area": {
+          "shape": "emanation",
+          "size": 60,
+          "width": 5
+        },
+        "targets": {
+          "sees": true,
+          "enemies": true
+        },
+        "effects": [
+          {
+            "conditions": [
+              "false-face"
+            ],
+            "until": "start_of_its",
+            "ends_on": [
+              "source_damage"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "Fed",
+      "text": "The whisperer regains 50 Hit Points at the start of each of its turns.",
+      "regeneration": {
+        "amount": 50,
+        "stopped_by": [],
+        "needs_life": true
+      }
+    },
+    {
+      "name": "Ways to Weaken It",
+      "text": "What was done before the fight can take uses of its Legendary Resistance, Fed (its Cold Hand then deals 31 (6d6 + 10) Necrotic damage) or False Face.",
+      "weakening": {
+        "heals": "Fed",
+        "attack": "Cold Hand",
+        "average": 31,
+        "dice": "6d6",
+        "face": "False Face"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "Multiattack",
+      "text": "The whisperer makes three Cold Hand attacks."
+    },
+    {
+      "name": "Cold Hand",
+      "text": "_Melee Attack Roll:_ +19, reach 10 ft. _Hit:_ 45 (10d6 + 10) Necrotic damage.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 19,
+        "reach": 10,
+        "damage": [
+          {
+            "average": 45,
+            "dice": "10d6",
+            "bonus": 10,
+            "type": "necrotic"
+          }
+        ]
+      }
+    },
+    {
+      "name": "The Offer",
+      "recharge": "5–6",
+      "text": "Up to three creatures within 60 feet that can hear the whisperer are offered its help, and refuse. _Wisdom Saving Throw:_ DC 27. _Failure:_ 82 (15d10) Psychic damage. _Success:_ Half damage.",
+      "save": {
+        "ability": "wis",
+        "dc": 27,
+        "on_success": "half",
+        "range": 60,
+        "damage": [
+          {
+            "average": 82,
+            "dice": "15d10",
+            "type": "psychic"
+          }
+        ],
+        "targets": {
+          "hears": true,
+          "enemies": true,
+          "count": 3
+        }
+      }
+    }
+  ],
+  "legendary_text": "Legendary Action Uses: 3. Immediately after another creature's turn, the whisperer can expend a use to take one of the following actions. The whisperer regains all expended uses at the start of each of its turns.",
+  "legendary_uses": {
+    "uses": 3
+  },
+  "legendary_resistance": {
+    "uses": 6
+  },
+  "legendary_actions": [
+    {
+      "name": "Beside You",
+      "text": "The whisperer teleports up to 60 feet to an unoccupied space it can see, and it makes one Cold Hand attack.",
+      "attacks": [
+        "Cold Hand"
+      ],
+      "deed": {
+        "do": "teleport",
+        "feet": 60
+      }
+    },
+    {
+      "name": "The Dead Listen",
+      "once_per_round": true,
+      "text": "A Humanoid corpse within 60 feet of the whisperer rises as a **Wight** on its side, which acts right after the whisperer's turns. The whisperer can't take this action again until the start of its next turn.",
+      "deed": {
+        "do": "raise",
+        "monster": "wight",
+        "type": "humanoid",
+        "feet": 60,
+        "rounds": 1000,
+        "most": 100,
+        "follows": true
+      }
+    },
+    {
+      "name": "\"You Know I'm Right\"",
+      "once_per_round": true,
+      "text": "_Wisdom Saving Throw:_ DC 27, one creature within 60 feet. _Failure:_ 18 (4d8) Psychic damage, and the target can't take Reactions until the end of its next turn. _Failure or Success:_ The whisperer can't take this action again until the start of its next turn.",
+      "save": {
+        "ability": "wis",
+        "dc": 27,
+        "range": 60,
+        "damage": [
+          {
+            "average": 18,
+            "dice": "4d8",
+            "type": "psychic"
+          }
+        ],
+        "effects": [
+          {
+            "until": "end_of_its",
+            "modifiers": [
+              {
+                "no_reactions": true
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

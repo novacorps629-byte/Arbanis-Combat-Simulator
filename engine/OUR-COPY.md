@@ -1004,3 +1004,28 @@ What the 19 people of the third batch (D178) and the six that Allen approved on 
 - `schemas/`: regenerated with `npm run content`.
 
 The tests are in `test/rules/arbanis-people.rules.js` and `test/rules/arbanis-creatures.rules.js`, outside the engine.
+
+### The creatures of Arbanis, batch 4 (P38, 2026-12-26)
+
+What the great foes of the fourth batch (D178) do that nothing before them did. Their stat blocks are in `content/arbanis/monsters`.
+
+- **Traits:** `honors` (At Their Word), `stands_guard`, `undaunted`, `feigns` (False Face), `estranged` (Radiant damage that is Necrotic away from home) and `weakening`.
+- **Actions:** `costs_hp`, `rests` (never two turns in a row) and `preys` (Disadvantage for those who were marked). `legendary_resistance.hp` is what each use costs.
+- **Deeds:** `stabilize`, and `raise` with `follows`, for whoever acts right after its turn.
+- **Reactions:** `rerolls`, for a hit or for any success on a D20 Test. With Advantage or Disadvantage only the die that counted is rolled again (SRD p. 8).
+- **On a failed save:** `feeds_share`, `ends_on: source_damage`, `count` for several targets, and the condition flag `spares_source`.
+- **Settings:** `marked`, `sworn`, `undeceived`, `champion` and `whisperer`, set outside the engine with `vampire.marked`, `dragon.sworn`, `falseFace.immune`, `champion.home`, and `whisperer.fewer`, `whisperer.fed` and `whisperer.face`.
+- **Simplified:**
+  - The Old Vampire is out of the fight at 0 Hit Points, as the sheet says.
+  - Everyone refuses The Offer, and everyone makes the save against "Why Did You Come?".
+  - The Dying Elder Dragon doesn't spend its last 20 Hit Points on Legendary Resistance.
+  - The Undead Champion always leaves whom he drops alive.
+  - "Are You Sure?" and the brass dragon's Reaction come at the first success they fit.
+
+- `src/models/content.ts`, `src/models/encounter.ts`: the new values.
+- `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/traits.ts`, `src/services/encounter.ts`, `src/services/monster-effects.ts`, `src/services/options.ts`: the rules.
+- `src/index.ts`: `standsGuard`, for Opportunity Attacks.
+- `src/messages/en.ts`: the lines in the log.
+- `schemas/`: regenerated with `npm run content`.
+
+The tests are in `test/rules/arbanis-great-foes.rules.js` and `test/rules/arbanis-creatures.rules.js`, outside the engine.

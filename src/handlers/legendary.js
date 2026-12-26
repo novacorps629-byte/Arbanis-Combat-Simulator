@@ -13,7 +13,7 @@
 import { squareName } from '../core/grid.js';
 import * as engine from '../../engine/dist/index.js';
 import { effectOf, legendaryLeft, NOTHING } from '../rules/effects.js';
-import { around, blockOf, context, engineCheck, follow, isDead, isDown, memberOf, plain, targetRefusal } from '../rules/fight.js';
+import { around, blockOf, context, engineCheck, follow, isDead, isDown, memberOf, plain, targetRefusal, viewOf } from '../rules/fight.js';
 import { addReaction, addTask, ask, doNext, noteOnMoment, wouldAsk } from '../rules/moments.js';
 import { coming, placesFor, wayNearer } from '../rules/monster-options.js';
 import { castWays } from '../rules/more-options.js';
@@ -118,6 +118,17 @@ function deedWays(state, me, line, { title, base, others, can }) {
     const does = coming(def, 1);
     return squaresToAppear(state, me, deed.feet, true, me, engine.spaceForSize(def.size)).map((to) => ({ to, action: { ...action, to } })).filter((way) => can(way.action))
       .map(({ to, action: put }) => ({ id: `${title}:${squareName(to)}`, label: `${title}: ${def.name} at ${squareName(to)}`, to: squareName(to), does, action: put }));
+  }
+  // The Dead Listen (P38): from which corpse.
+  if (deed.do === 'raise') {
+    const does = coming(around(state).catalog.monsters[deed.monster], 1);
+    return state.encounter.combatants.filter((x) => x.position && isDead(state, x) && can({ ...action, target: x.id }))
+      .map((x) => ({ id: `${title}:${x.id}`, label: `${title}: ${x.name} rises`, to: squareName(x.position), does, action: { ...action, target: x.id } }));
+  }
+  // Mercy (P38): whoever is dying, friend or enemy.
+  if (deed.do === 'stabilize') {
+    return others.filter((x) => isDown(state, x) && !viewOf(state, x.id).stable && can({ ...action, target: x.id }))
+      .map((x) => ({ id: `${title}:${x.id}`, label: `${title} for ${x.name}`, target: x.id, spares: true, action: { ...action, target: x.id } }));
   }
   // Drink (P38): from which of its people.
   if (deed.do === 'drink') {

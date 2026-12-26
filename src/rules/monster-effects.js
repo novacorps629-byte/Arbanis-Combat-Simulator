@@ -94,6 +94,7 @@ export function abilityEffect(state, me, line, damageOf) {
     ...(weak ? { below: { hp: weak.hp_at_most, conditions: conditionsOf(weak), slays: Boolean(weak.kills) } } : {}),
     ...(asks.enemies ? { sparesFriends: true } : {}),
     ...(asks.down ? { down: true } : {}),
+    ...(asks.count ? { count: asks.count } : {}),
     ...(asks.each ? { everyone: true } : {}),
     ...(effects?.some(({ concentrates }) => concentrates) ? { concentration: true } : {}),
     ...(picky ? { only: state.encounter.combatants.filter((x) => x.id !== me.id && x.position && !isDead(state, x) && works(x)).map(({ id }) => id) } : {}),

@@ -467,7 +467,6 @@ export {
   type TemplateValue,
   type TemplateVars,
 } from "./rules/templates";
-// Monsters' traits (our addition)
 export { depthOf, groundBetween, isBuried, sharesSpace, traitWith } from "./rules/traits";
 // Workflows
 export * as builder from "./services/builder";
@@ -486,6 +485,7 @@ export {
   type DeclaredRolls,
   rollByHand,
 } from "./services/by-hand";
+// Monsters' traits (our addition)
 export {
   applyEncounterAction,
   boundsOf,
@@ -525,6 +525,7 @@ export {
   seesSpace,
   spaceTakenBy,
   spellRangeBonus,
+  standsGuard,
   statBlockOf,
   usesFor,
   zoneArea,

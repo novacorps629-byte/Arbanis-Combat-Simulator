@@ -208,3 +208,20 @@ test('Cleave is for someone within 5 feet of the first target, and the tactics k
   const seen = observe(hit, 'left').can.find(({ action }) => action.cleave);
   assert.deepEqual(seen.does.only, ['bandit']);
 });
+
+test('Cleave also comes after a hit that drops the first target, and not once that one has left the map (page 90)', () => {
+  const barbarian = hero('barbarian', 5, { wanted: ['berserker', 'greataxe'], name: 'cleaving-berserker' });
+  const start = (hitPoints) => duel([`${barbarian} C5`], ['guard D5', 'bandit D4', 'commoner B5'], { change: (_, find) => { find('guard').hp = hitPoints; } });
+  const cleaves = (state) => legalOptions(state).filter(({ action }) => action.cleave).map(({ target }) => target);
+  const dropped = take(start(1), 'attack:Greataxe:guard', { dice: [[20, 19]] }).state;
+  assert.ok(get(dropped, 'guard').defeated);
+  assert.deepEqual([...new Set(cleaves(dropped))], ['bandit']);
+  const again = take(dropped, legalOptions(dropped).find(({ action }) => action.cleave), { dice: [[20, 19]] });
+  assert.ok(hp(again.state, 'bandit') < 500);
+  assert.deepEqual(cleaves(again.state), [], 'once a turn');
+  const stands = take(start(500), 'attack:Greataxe:guard', { dice: [[20, 19]] }).state;
+  const option = legalOptions(stands).find(({ action }) => action.cleave);
+  const gone = changed(stands, (_, find) => { find('guard').position = null; });
+  assert.deepEqual(cleaves(gone), []);
+  assert.throws(() => take(gone, option));
+});

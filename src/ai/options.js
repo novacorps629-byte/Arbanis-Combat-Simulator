@@ -259,6 +259,8 @@ export function placeWorth(scene, space, goal, range = likedRange(scene), aid = 
   if (space.altitude < 0 && me.legendaryLeft) sum -= me.legendaryLeft * LOST_USE * bestBlow(scene);
   const unit = worth({ power: Math.max(me.power, 4) }) / TURNS_TO_MATTER;
   const nearest = Math.min(...standing.map((x) => distance(grid, space, x.space)));
+  // When neither side can get at the other, somebody has to come to the ground first (P28).
+  if (scene.mustMeet && (space.altitude < 0 || space.altitude >= 10) && nearest > 5) sum -= unit;
   // Too close is judged by the nearest enemy, and too far by the one it wants to get at.
   if (nearest < range[0]) sum -= ((range[0] - nearest) / 5) * unit * Math.min(1, caution(scene) + 0.2);
   if (goal) {
@@ -507,7 +509,9 @@ export function goalOf(scene, uses) {
   let best = null;
   for (const x of scene.standing) {
     const most = Math.max(0.5 * wanted(scene, x), ...uses.flatMap(({ targets }) => targets.filter((t) => t.x === x).map((t) => Math.min(t.by[1], 200))));
-    const value = most / (1 + feetLeft(scene, x, scene.me.space.position) / Math.max(20, scene.me.speed));
+    // Whoever has burrowed is out of reach of everyone above, who does better to go for another one (P28).
+    const hidden = x.space.altitude < 0 && !(scene.me.space.altitude < 0) ? 0.1 : 1;
+    const value = (hidden * most) / (1 + feetLeft(scene, x, scene.me.space.position) / Math.max(20, scene.me.speed));
     if (!best || value > best.value) best = { x, value };
   }
   return best?.x ?? null;

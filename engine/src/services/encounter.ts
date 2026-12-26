@@ -8507,6 +8507,12 @@ function run(
       }
       return;
     }
+    // "If you hit a creature" (SRD p. 90): Cleave is against a second one, so it also comes after a
+    // hit that dropped the first (our change).
+    if (mastery === "cleave" && line.kind === "melee" && !cleaving && !c.cleave_used) {
+      c.cleave = { attack: line.name, target: t.id };
+      notes.push(message("mastery.cleave", { name: c.name, target: t.name, attack: line.name }));
+    }
     if (outOfFight(ctx, t) || t.defeated) return;
     if (mastery === "vex" && dealt) {
       e.masteries.push({ mastery: "vex", by: c.id, on: t.id, ends: until("end") });
@@ -8535,9 +8541,6 @@ function run(
         notes.push(message("mastery.push", { name: c.name, target: t.name }));
         displace(t, c, 10);
       }
-    } else if (mastery === "cleave" && line.kind === "melee" && !cleaving && !c.cleave_used) {
-      c.cleave = { attack: line.name, target: t.id };
-      notes.push(message("mastery.cleave", { name: c.name, target: t.name, attack: line.name }));
     }
   };
   /** Leading Evasion covers whoever makes the same save beside a Bard (P53; our addition). */
@@ -16741,7 +16744,7 @@ function run(
         if (from.target === t.id) fail(message("refusal.cleave_attack_against_second"));
         // "a second creature within 5 feet of the first" (SRD p. 90; our addition).
         const first = e.combatants.find((x) => x.id === from.target);
-        if (!first || (feetApart(ctx, first, t) ?? 0) > 5)
+        if (!first || !isBeside(ctx, first, t))
           fail(message("refusal.cleave_attack_beside_first"));
         c.cleave = null;
         c.cleave_used = true;
@@ -16761,7 +16764,7 @@ function run(
           fail(message("refusal.no_horde", told));
         const near = same.some((x) => {
           const first = e.combatants.find((y) => y.id === x.target);
-          return first && first.id !== t.id && (feetApart(ctx, first, t) ?? 0) <= 5;
+          return first && first.id !== t.id && isBeside(ctx, first, t);
         });
         if (!near || c.attacked_ids?.includes(t.id)) fail(message("refusal.horde_target"));
         c.features_used.push("horde-breaker");
@@ -19601,6 +19604,16 @@ export function feetApart(
   if (!a.position || !b.position) return null;
   if (ctx.grid) return ctx.grid.distance(gridSpace(ctx, a), gridSpace(ctx, b));
   return gridDistance(a.position, spaceOf(ctx, a), b.position, spaceOf(ctx, b));
+}
+
+/** Whether one is within 5 feet of the other. Someone who has left the map is beside nobody on it. */
+export function isBeside(
+  ctx: EncounterContext,
+  a: EncounterCombatant,
+  b: EncounterCombatant,
+): boolean {
+  if (!a.position !== !b.position) return false;
+  return (feetApart(ctx, a, b) ?? 0) <= 5;
 }
 
 /** The space of a combatant that has a position. */

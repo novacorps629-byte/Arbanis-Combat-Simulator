@@ -133,6 +133,20 @@ for (const tactics of ['fast', 'full']) {
     assert.ok(state.encounter.round < 15, `round ${state.encounter.round}`);
   });
 
+  for (const [says, left, right, under, over] of [
+    ['a burrower with a rock to throw comes up, because it can\'t throw from there', ['earth-elemental I2'], [`${fighter} F4`, `${cleric} E5`], ['earth-elemental', -10], null],
+    ['so does an Ankheg, whose acid doesn\'t go through the ground', ['ankheg M1'], ['troll K2', 'troll J4'], ['ankheg', -10], null],
+    ['nobody stands above a burrowed Badger while its friend is in reach', ['badger I1', 'baboon A2'], ['cat I2', 'commoner J1', 'crab J2', 'deer K1'], ['badger', -5], null],
+    ['a burrower and a flyer who both fight up close meet on the ground', ['giant-badger C2'], ['giant-owl A1'], ['giant-badger', -5], ['giant-owl', 10]],
+  ]) {
+    test(`with the ${tactics} tactics, ${says}`, () => {
+      const made = between(left, right, (_, get) => { for (const [id, altitude] of [under, over].filter(Boolean)) get(id).altitude = altitude; }, 1);
+      const { state } = playOut(made, () => {}, tactics);
+      assert.ok(state.over.winner);
+      assert.ok(state.encounter.round <= 20, `round ${state.encounter.round}`);
+    });
+  }
+
   test(`the ${tactics} tactics bring the last enemy back from its Banishment, and win`, () => {
     const made = between([`${cleric} C5`, `${rogue} D7`], ['stone-golem H5'], (copy, get) => {
       seenHurt(copy, get, 'stone-golem', 60, 220);

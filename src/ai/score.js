@@ -239,6 +239,8 @@ const HOLDS = {
   // fire or poison does later is counted as damage.
   swallowed: 0.8, possessed: 1.2, engulfed: 0.4, babbling: 0.8, cursed: 0.2, attached: 0.15, voiceless: 0.1, 'held-fast': 0.1,
   burning: 0, 'infernal-wound': 0, weakened: 0,
+  // Raw magic hurts whoever is nearest, throws it down, or helps it once (Force the Spark, P38).
+  sparked: 0.25, upset: 0,
 };
 
 function conditionWorth(target, conditions, chance, others = 1) {

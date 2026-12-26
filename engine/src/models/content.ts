@@ -1932,6 +1932,8 @@ export const ModifierSchema = z.object({
   weapon_damage: z
     .strictObject({ dice: Dice, type: z.string(), unarmed: z.boolean().optional() })
     .optional(),
+  /** Its next hit deals this much more (a forced spark; P38). */
+  next_hit: z.strictObject({ dice: Dice, type: z.string() }).optional(),
   /** Its melee hits of any kind deal this much more (Fount of Moonlight; P53). */
   melee_damage: z.strictObject({ dice: Dice, type: z.string() }).optional(),
   /** Dice that heal it count as their highest number (Beacon of Hope). */
@@ -3483,7 +3485,7 @@ export const MonsterEffectSchema = z.strictObject({
   undo: z
     .strictObject({
       by: z.enum(["target", "others", "anyone"]),
-      skill: z.enum(["athletics", "medicine", "sleight-of-hand"]).optional(),
+      skill: z.enum(["athletics", "medicine", "sleight-of-hand", "persuasion"]).optional(),
       dc: z.int().optional(),
       /** Another way to do it: whichever is the likelier for whoever tries (Manacles; P38). */
       or: z.strictObject({ skill: z.enum(["athletics"]), dc: z.int() }).optional(),
@@ -3757,7 +3759,13 @@ const MonsterDeedSchema = z.discriminatedUnion("do", [
    */
   z.strictObject({
     do: z.literal("command"),
-    monsters: z.array(z.string()).min(1),
+    /** Only these; without it anyone on its side, within `feet` feet, who isn't Deafened ("Earn Your Keep"). */
+    monsters: z.array(z.string()).min(1).optional(),
+    feet: z.int().min(5).optional(),
+    /** The part of its Speed that the one who is told can move, if not all of it. */
+    share: z.number().positive().optional(),
+    /** So many of them, one after the other. */
+    count: z.int().min(2).optional(),
     called: z.boolean().optional(),
   }),
   /** It goes into a magic item that a creature beside it carries (Nestle; P38). `dice`: a dispelling's Force damage. */
@@ -3831,7 +3839,15 @@ const MonsterReactionSchema = z.discriminatedUnion("to", [
    * An ally it sees within `within` feet is hit: it moves up to `share` of its Speed there without
    * provoking anyone, and takes the hit instead when it gets within 5 feet (Into the Wind).
    */
-  z.strictObject({ to: z.literal("ally_hit"), within: z.int(), share: z.number().positive() }),
+  z.strictObject({ to: z.literal("ally_hit"), within: z.int(), share: z.number().nonnegative() }),
+  /** It is hit: an ally within so many feet is hit instead (Someone Else's Blood). */
+  z.strictObject({ to: z.literal("passes_hit"), within: z.int() }),
+  /** An ally it sees within `within` feet drops to 0 Hit Points: it moves up to its Speed toward whoever did it and makes one attack with `uses` (Answer for It). */
+  z.strictObject({ to: z.literal("ally_drops"), within: z.int(), uses: z.string() }),
+  /** Someone within so many feet is hurt: it takes all of that damage instead, down to 1 Hit Point (Take the Wound). */
+  z.strictObject({ to: z.literal("wound"), within: z.int() }),
+  /** Someone it sees within so many feet hurts someone else: its `save` for them, with as much damage as they dealt, up to `most` (Feel It). */
+  z.strictObject({ to: z.literal("wounds"), within: z.int(), most: z.int() }),
   /** Resistance to one of these types, and more damage on its next melee hit (Absorb Elements). */
   z.strictObject({
     to: z.literal("element"),
@@ -4277,6 +4293,13 @@ const MonsterActionObject = z.strictObject({
   foresees: z.int().min(1).optional(),
   /** The Heart Answers does nothing to it (P38). */
   attuned: z.boolean().optional(),
+  /** Attack rolls against it have Advantage while it is Bloodied (Bloodied Hand; P38). */
+  bloodied_open: z.boolean().optional(),
+  /**
+   * It is upset once it is Bloodied, or sees another one with this trait hurt. Then it saves against
+   * this DC whenever its Reaction could be used, or has to use it (Can't Stop; P38).
+   */
+  upsets: z.strictObject({ dc: z.int(), calm: z.int() }).optional(),
   /** Nobody else's side pushes or pulls it (Not to Be Moved; P38). */
   immovable: z.boolean().optional(),
   /** Advantage on saves against any spell that it has been a target of already (Not Twice; P38). */

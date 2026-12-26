@@ -86,7 +86,7 @@ const WORKING_KEYS = [
   'corrodes', 'barbed', 'berserk', 'averse_to', 'slowed_by', 'rough_ground',
   'blurred', 'always_has', 'reactive', 'magic_proof', 'opened_by', 'bound',
   'adhesive', 'origin', 'deed', 'reacts', 'heads', 'head_reactions', 'limbs',
-  'reflects_spells', 'stores', 'escapes', 'save_against', 'breaks', 'easily_stopped', 'doused_by', 'hive', 'shatters', 'under_snow', 'feels', 'wary', 'worded', 'immovable', 'charged', 'flowers', 'startles', 'hushed', 'one_mind', 'saves_from', 'sleepless', 'more_reactions', 'foresees', 'attuned',
+  'reflects_spells', 'stores', 'escapes', 'save_against', 'breaks', 'easily_stopped', 'doused_by', 'hive', 'shatters', 'under_snow', 'feels', 'wary', 'worded', 'immovable', 'charged', 'flowers', 'startles', 'hushed', 'one_mind', 'saves_from', 'sleepless', 'more_reactions', 'foresees', 'attuned', 'bloodied_open', 'upsets',
 ];
 
 const modifier = (score) => Math.floor((score - 10) / 2);
@@ -1110,7 +1110,8 @@ export function unreadPart(entry, origin = null) {
   if ((here?.length ?? 0) > (read?.length ?? 0)) return '';
   // Glass Antlers (P38): `shatters` says when its save comes, and what is lost. The marks of a Changed
   // Beast (templates.js) say the same of theirs.
-  if (entry.shatters || entry.flowers || entry.startles) return '';
+  // Feel It (P38): `reacts.most` is how much of the damage it gives back.
+  if (entry.shatters || entry.flowers || entry.startles || entry.reacts?.to === 'wounds') return '';
   // From Below (P38): `sweeps.bursts` has where it goes and whom it catches there.
   if (entry.save?.sweeps?.bursts) return again.left.replace(/The [\w -]+ burrows up to its Speed and bursts out of the snow\.\s*/, '').replace(/Whom it targets: "each creature on snow within \d+ feet of where it comes up\.?"\.?/, '').trim();
   // Ring Bite (P38): `busy` and `advantage` hold what the reader leaves as text.

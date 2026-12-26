@@ -343,6 +343,27 @@
                           "maximum": 20
                         }
                       },
+                      "orders": {
+                        "type": "object",
+                        "properties": {
+                          "ability": {
+                            "type": "string"
+                          },
+                          "told": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "ability",
+                          "told"
+                        ]
+                      },
+                      "worn_out": {
+                        "type": "boolean"
+                      },
                       "more_reactions": {
                         "type": "integer",
                         "minimum": -9007199254740991,
@@ -902,7 +923,8 @@
                                       "enum": [
                                         "athletics",
                                         "medicine",
-                                        "sleight-of-hand"
+                                        "sleight-of-hand",
+                                        "persuasion"
                                       ]
                                     },
                                     "dc": {
@@ -1669,6 +1691,23 @@
                                         },
                                         "unarmed": {
                                           "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "dice",
+                                        "type"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "next_hit": {
+                                      "type": "object",
+                                      "properties": {
+                                        "dice": {
+                                          "type": "string",
+                                          "pattern": "^\\d+d\\d+$"
+                                        },
+                                        "type": {
+                                          "type": "string"
                                         }
                                       },
                                       "required": [
@@ -4678,7 +4717,8 @@
                             "enum": [
                               "athletics",
                               "medicine",
-                              "sleight-of-hand"
+                              "sleight-of-hand",
+                              "persuasion"
                             ]
                           },
                           "dc": {
@@ -5561,6 +5601,23 @@
                               },
                               "unarmed": {
                                 "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "dice",
+                              "type"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "next_hit": {
+                            "type": "object",
+                            "properties": {
+                              "dice": {
+                                "type": "string",
+                                "pattern": "^\\d+d\\d+$"
+                              },
+                              "type": {
+                                "type": "string"
                               }
                             },
                             "required": [
@@ -7239,6 +7296,23 @@
                                   },
                                   "unarmed": {
                                     "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "dice",
+                                  "type"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "next_hit": {
+                                "type": "object",
+                                "properties": {
+                                  "dice": {
+                                    "type": "string",
+                                    "pattern": "^\\d+d\\d+$"
+                                  },
+                                  "type": {
+                                    "type": "string"
                                   }
                                 },
                                 "required": [
@@ -12401,6 +12475,23 @@
                       },
                       "unarmed": {
                         "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "dice",
+                      "type"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "next_hit": {
+                    "type": "object",
+                    "properties": {
+                      "dice": {
+                        "type": "string",
+                        "pattern": "^\\d+d\\d+$"
+                      },
+                      "type": {
+                        "type": "string"
                       }
                     },
                     "required": [

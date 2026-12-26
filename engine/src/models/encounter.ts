@@ -148,6 +148,10 @@ export const EncounterCombatantSchema = z.object({
   foretold_on: z.string().optional(),
   /** A monster's own foretelling rolls that are left (Prescience; P38). */
   foretold: z.array(z.int().min(1).max(20)).optional(),
+  /** Whom it has told to act with this ability this turn ("Earn Your Keep"; P38). */
+  orders: z.object({ ability: z.string(), told: z.array(z.string()) }).optional(),
+  /** Take the Wound left it at 1 Hit Point: not again until a Long Rest (P38). */
+  worn_out: z.boolean().optional(),
   /** How many Reactions more it has taken this round (P38). */
   more_reactions: z.int().optional(),
   /** The turn Witch's Brand last hurt it, as "round:turn", and Death Knock's last round (P35). */

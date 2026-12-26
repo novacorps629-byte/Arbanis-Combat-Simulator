@@ -56,6 +56,7 @@ import '../handlers/hellish-rebuke.js';
 import '../handlers/on-hit.js';
 import '../handlers/legendary.js';
 import '../handlers/no-farther.js';
+import '../handlers/answer-for-it.js';
 import '../handlers/take-them.js';
 import '../handlers/dissonant-whispers.js';
 import { atInitiative } from '../handlers/initiative.js';

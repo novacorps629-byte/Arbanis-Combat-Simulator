@@ -141,3 +141,135 @@ test("The Heart Answers: once Bloodied, it hurts and pushes those within 10 feet
   assert.equal(find(state, 'weak').position.x, 4);
   assert.ok(find(state, 'desert-raider-leader').used.reaction);
 });
+
+// --- Steward Pollens and Commander Holm -----------------------------------------------------------
+
+test('"Earn Your Keep": two allies act with their own Reactions, for one Bonus Action', () => {
+  const start = standing(fight(['steward-pollens A1', 'ogre A3', 'desert-husk B7', 'scout S12'], ['weak C2']), 'steward-pollens');
+  const tells = (state) => uses(state, '"Earn Your Keep"');
+  assert.ok(!tells(start).some(({ orders }) => orders === 'scout'), 'nobody farther away than 60 feet');
+  const one = taking(start, tells(start).find(({ orders }) => orders === 'ogre'));
+  assert.equal(one.events.find(({ type }) => type === 'attack').who, 'ogre');
+  assert.ok(find(one.state, 'ogre').used.reaction && find(one.state, 'steward-pollens').used.bonus_action);
+  assert.ok(!tells(one.state).some(({ orders }) => orders === 'ogre'));
+  const second = tells(one.state).find(({ orders, action }) => orders === 'desert-husk' && action.to);
+  assert.equal(second.cost, 'free');
+  assert.ok(second.nearer <= 10, 'half its Speed at most');
+  const two = taking(one.state, second);
+  assert.notDeepEqual(find(two.state, 'desert-husk').position, find(start, 'desert-husk').position);
+  assert.ok(find(two.state, 'desert-husk').used.reaction);
+  assert.equal(tells(two.state).length, 0);
+  const deaf = change(start, (_, get) => get('ogre').conditions.push('deafened'));
+  assert.ok(!tells(deaf).some(({ orders }) => orders === 'ogre'));
+});
+
+test("Someone Else's Blood: a hit on Pollens hits an ally beside him instead", () => {
+  const start = turnOf(fight(['steward-pollens B2', 'bandit B1', 'scout F1'], ['weak C2']), 'weak');
+  const strike = attackWith('weak', 'fire', 'steward-pollens');
+  const { state, events } = taking(dice(start, [20, 15]), strike, (answers) => {
+    assert.ok(!answers.some(({ label }) => label.includes('Scout')), 'only within 5 feet');
+    return answers.find(({ id }) => id !== 'decline' && !id.endsWith(':none'));
+  });
+  assert.equal(find(state, 'steward-pollens').hp, 136);
+  assert.equal(hurtBy(events, 'bandit'), 10);
+  assert.ok(find(state, 'steward-pollens').used.reaction);
+});
+
+test("The Steward's Word: allies who see or hear him, and not himself", () => {
+  const saves = (state, who) => {
+    const start = standing(state, 'weird-sister');
+    return roll(taking(start, spellAt(start, 'suggestion', who)).events, 'save', who).dice.length;
+  };
+  const state = fight(['weird-sister A1'], ['bandit C1', 'steward-pollens E1']);
+  assert.equal(saves(state, 'bandit'), 2);
+  assert.equal(saves(state, 'steward-pollens'), 1);
+});
+
+test('Bloodied Hand: Bloodied, Holm attacks with Advantage and is attacked with Advantage', () => {
+  const dicesOf = (hp) => {
+    const start = change(fight(['commander-holm A1'], ['weak B1']), (_, get) => { get('commander-holm').hp = hp; });
+    return [['commander-holm', 'Mace', 'weak'], ['weak', 'fire', 'commander-holm']]
+      .map(([who, attack, target]) => taking(turnOf(start, who), attackWith(who, attack, target)).events.find(({ type }) => type === 'attack').dice.length);
+  };
+  assert.deepEqual(dicesOf(127), [1, 1]);
+  assert.deepEqual(dicesOf(63), [2, 2]);
+});
+
+test('Answer for It: Holm goes to whoever dropped an ally, and strikes', () => {
+  const start = turnOf(fight(['commander-holm A1', 'bandit F1'], ['weak G1']), 'weak', (_, get) => { get('bandit').hp = 5; });
+  const { state, events } = taking(dice(start, [20, 15]), attackWith('weak', 'fire', 'bandit'), only('Answer for It'));
+  assert.ok(find(state, 'bandit').defeated);
+  assert.equal(events.filter(({ type, who }) => type === 'attack' && who === 'commander-holm').length, 1);
+  assert.ok(find(state, 'commander-holm').used.reaction);
+  // Too far away to strike: he comes nearer, and his Reaction is gone.
+  const far = turnOf(fight(['commander-holm A1', 'bandit F1'], ['weak S1']), 'weak', (_, get) => { get('bandit').hp = 5; });
+  const other = taking(dice(far, [20, 15], [20, 15]), attackWith('weak', 'arrow', 'bandit'), only('Answer for It'));
+  if (find(other.state, 'bandit').defeated) {
+    assert.ok(find(other.state, 'commander-holm').position.x > 0 && find(other.state, 'commander-holm').used.reaction);
+  }
+});
+
+// --- the Lightning Scholar ------------------------------------------------------------------------
+
+const sparked = (...faces) => {
+  const start = standing(fight(['lightning-scholar A1'], ['weak D3', 'tough D4']), 'lightning-scholar');
+  const { state } = taking(dice(start, [20, 1]), uses(start, 'Force the Spark').find(({ target }) => target === 'weak'));
+  assert.ok(conditionsOf(state, 'weak').includes('sparked'));
+  return untilTurnOf(dice(state, ...faces), 'weak');
+};
+test('Force the Spark: a failed save wakes raw magic, which a d6 speaks for at the start of each turn', () => {
+  const leaps = sparked([6, 1]);
+  assert.ok(hurtBy(leaps.events, 'tough') >= 3, 'the nearest other creature');
+  const thrown = sparked([6, 3], [8, 8]);
+  assert.ok(conditionsOf(thrown.state, 'weak').includes('prone'));
+  assert.deepEqual(find(thrown.state, 'weak').position, { x: 6, y: 5 });
+  const floats = sparked([6, 5]);
+  assert.equal(hurtBy(floats.events, 'tough'), 0);
+  assert.ok(!conditionsOf(floats.state, 'weak').includes('prone'));
+  const works = sparked([6, 6]);
+  const hit = taking(dice(works.state, [20, 15]), attackWith('weak', 'arrow', 'lightning-scholar'));
+  assert.ok(hurtBy(hit.events, 'lightning-scholar') >= 14, 'its own 10 and 4d6');
+});
+
+// --- the Pain-Taker and the Pain-Giver ------------------------------------------------------------
+
+test("Take the Wound: it takes a friend's damage, down to 1 Hit Point, and then no more", () => {
+  const start = turnOf(fight(['pain-taker A1', 'ogre C1'], ['weak E1']), 'weak');
+  const strike = attackWith('weak', 'fire', 'ogre');
+  const one = taking(dice(start, [20, 15]), strike, only('Take the Wound'));
+  assert.equal(hurtBy(one.events, 'ogre'), 0);
+  assert.equal(find(one.state, 'pain-taker').hp, 23);
+  const low = change(start, (_, get) => { get('pain-taker').hp = 6; });
+  const two = taking(dice(low, [20, 15]), strike, only('Take the Wound'));
+  assert.equal(find(two.state, 'pain-taker').hp, 1);
+  assert.equal(hurtBy(two.events, 'ogre'), 0, 'all of it');
+  assert.ok(find(two.state, 'pain-taker').worn_out);
+});
+
+test("Can't Stop: upset, it saves or takes even an enemy's damage, until someone calms it", () => {
+  const start = turnOf(fight(['pain-taker A1', 'ogre C1'], ['weak E1']), 'ogre', (_, get) => { get('pain-taker').hp = 20; });
+  const strike = attackWith('ogre', 'Greatclub', 'weak');
+  assert.equal(find(taking(dice(start, [20, 15]), strike, yes).state, 'pain-taker').hp, 20, 'calm, it lets an enemy suffer');
+  // Hurt to half of its Hit Points, it is upset.
+  const hurt = taking(dice(turnOf(start, 'weak'), [20, 15]), attackWith('weak', 'arrow', 'pain-taker')).state;
+  assert.ok(conditionsOf(hurt, 'pain-taker').includes('upset'));
+  const again = turnOf(hurt, 'ogre', (_, get) => { get('pain-taker').used.reaction = false; });
+  const forced = taking(dice(again, [20, 15], [20, 1]), strike);
+  assert.equal(hurtBy(forced.events, 'weak'), 0);
+  assert.ok(hurtBy(forced.events, 'pain-taker') > 0);
+  const calmer = turnOf(change(hurt, (_, get) => { get('ogre').position = { x: 1, y: 1 }; }), 'ogre');
+  const calm = legalOptions(calmer, { moves: false }).find(({ label }) => label === 'Calm Pain-Taker');
+  assert.ok(!conditionsOf(taking(dice(calmer, [20, 20]), calm).state, 'pain-taker').includes('upset'));
+});
+
+test('Feel It: whoever hurts someone else feels it, 20 at most and half on a success', () => {
+  const start = turnOf(fight(['pain-giver A1', 'tough C1'], ['weak D1']), 'weak');
+  const strike = attackWith('weak', 'fire', 'tough');
+  const failed = taking(dice(start, [20, 15], [20, 1]), strike, only('Feel It'));
+  assert.equal(hurtBy(failed.events, 'weak'), 10);
+  const own = taking(dice(start, [20, 15]), attackWith('weak', 'arrow', 'pain-giver'), only('Feel It'));
+  assert.equal(hurtBy(own.events, 'weak'), 0, 'not for its own wounds');
+  const seen = turnOf(fight(['pain-giver A1', 'pain-taker A3'], ['weak D1']), 'weak');
+  const { state } = taking(dice(seen, [20, 15]), attackWith('weak', 'arrow', 'pain-taker'));
+  assert.ok(conditionsOf(state, 'pain-giver').includes('upset'), 'it saw the other one hurt');
+});

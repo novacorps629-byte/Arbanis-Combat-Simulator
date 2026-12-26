@@ -664,6 +664,23 @@
                       ],
                       "additionalProperties": false
                     },
+                    "next_hit": {
+                      "type": "object",
+                      "properties": {
+                        "dice": {
+                          "type": "string",
+                          "pattern": "^\\d+d\\d+$"
+                        },
+                        "type": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "dice",
+                        "type"
+                      ],
+                      "additionalProperties": false
+                    },
                     "melee_damage": {
                       "type": "object",
                       "properties": {
@@ -1895,6 +1912,23 @@
                             },
                             "unarmed": {
                               "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "dice",
+                            "type"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "next_hit": {
+                          "type": "object",
+                          "properties": {
+                            "dice": {
+                              "type": "string",
+                              "pattern": "^\\d+d\\d+$"
+                            },
+                            "type": {
+                              "type": "string"
                             }
                           },
                           "required": [
@@ -3213,6 +3247,23 @@
                         ],
                         "additionalProperties": false
                       },
+                      "next_hit": {
+                        "type": "object",
+                        "properties": {
+                          "dice": {
+                            "type": "string",
+                            "pattern": "^\\d+d\\d+$"
+                          },
+                          "type": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "dice",
+                          "type"
+                        ],
+                        "additionalProperties": false
+                      },
                       "melee_damage": {
                         "type": "object",
                         "properties": {
@@ -4444,6 +4495,23 @@
                               },
                               "unarmed": {
                                 "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "dice",
+                              "type"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "next_hit": {
+                            "type": "object",
+                            "properties": {
+                              "dice": {
+                                "type": "string",
+                                "pattern": "^\\d+d\\d+$"
+                              },
+                              "type": {
+                                "type": "string"
                               }
                             },
                             "required": [
@@ -9184,6 +9252,23 @@
                 ],
                 "additionalProperties": false
               },
+              "next_hit": {
+                "type": "object",
+                "properties": {
+                  "dice": {
+                    "type": "string",
+                    "pattern": "^\\d+d\\d+$"
+                  },
+                  "type": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dice",
+                  "type"
+                ],
+                "additionalProperties": false
+              },
               "melee_damage": {
                 "type": "object",
                 "properties": {
@@ -10076,6 +10161,23 @@
                     },
                     "unarmed": {
                       "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "dice",
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                "next_hit": {
+                  "type": "object",
+                  "properties": {
+                    "dice": {
+                      "type": "string",
+                      "pattern": "^\\d+d\\d+$"
+                    },
+                    "type": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -12364,6 +12466,23 @@
                             },
                             "unarmed": {
                               "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "dice",
+                            "type"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "next_hit": {
+                          "type": "object",
+                          "properties": {
+                            "dice": {
+                              "type": "string",
+                              "pattern": "^\\d+d\\d+$"
+                            },
+                            "type": {
+                              "type": "string"
                             }
                           },
                           "required": [

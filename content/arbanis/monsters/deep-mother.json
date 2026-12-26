@@ -1,0 +1,218 @@
+{
+  "id": "deep-mother",
+  "name": "Deep Mother",
+  "source": "arbanis",
+  "description": "Huge and slow, half buried in the rock, with a brood that comes when she hums. From the sheets Allen approved on 25 December 2026 (D178), with the two changes of 26 December.",
+  "size": "Gargantuan",
+  "creature_type": "Aberration",
+  "alignment": "Unaligned",
+  "armor_class": 17,
+  "initiative": -2,
+  "hit_points": 261,
+  "hit_dice": "18d20+72",
+  "speed": {
+    "walk": 5,
+    "burrow": 5
+  },
+  "abilities": {
+    "str": 24,
+    "dex": 6,
+    "con": 18,
+    "int": 16,
+    "wis": 18,
+    "cha": 20
+  },
+  "saving_throws": {
+    "str": 7,
+    "dex": -2,
+    "con": 9,
+    "int": 3,
+    "wis": 9,
+    "cha": 5
+  },
+  "condition_immunities": [
+    "frightened",
+    "prone"
+  ],
+  "senses": "Blindsight 60 ft., Tremorsense 300 ft.; Passive Perception 14",
+  "passive_perception": 14,
+  "languages": "None",
+  "cr": "13",
+  "xp": 10000,
+  "proficiency_bonus": 5,
+  "multiattack": 2,
+  "traits": [
+    {
+      "name": "Legendary Resistance (3/Day, or 4/Day in Lair)",
+      "text": "If the mother fails a saving throw, she can choose to succeed instead."
+    },
+    {
+      "name": "Not to Be Moved",
+      "text": "The mother can't be moved against her will.",
+      "immovable": true
+    },
+    {
+      "name": "Senses Vibration",
+      "text": "The mother notices a creature that stays completely still only within 10 feet. Staying still doesn't hide a spell, or a creature that has begun to hum.",
+      "senses_moving": 10
+    }
+  ],
+  "actions": [
+    {
+      "name": "Multiattack",
+      "text": "The mother makes one Bite attack and one Grasp attack, and uses Hum."
+    },
+    {
+      "name": "Bite",
+      "text": "_Melee Attack Roll:_ +12, reach 15 ft. _Hit:_ 23 (3d10 + 7) Piercing damage—or 34 (5d10 + 7) Piercing damage if the target is Grappled by the mother.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 12,
+        "reach": 15,
+        "damage": [
+          {
+            "average": 23,
+            "dice": "3d10",
+            "bonus": 7,
+            "type": "piercing",
+            "when": "unless_grappled"
+          },
+          {
+            "average": 34,
+            "dice": "5d10",
+            "bonus": 7,
+            "type": "piercing",
+            "when": "grappled"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Grasp",
+      "text": "_Melee Attack Roll:_ +12, reach 20 ft. _Hit:_ 14 (2d6 + 7) Bludgeoning damage. The target has the Grappled condition (escape DC 17), and the mother pulls the target up to 15 feet straight toward herself.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 12,
+        "reach": 20,
+        "damage": [
+          {
+            "average": 14,
+            "dice": "2d6",
+            "bonus": 7,
+            "type": "bludgeoning"
+          }
+        ],
+        "on_hit": [
+          {
+            "conditions": [
+              "grappled"
+            ],
+            "escape_dc": 17,
+            "pull": 15
+          }
+        ]
+      }
+    },
+    {
+      "name": "Hum",
+      "text": "_Wisdom Saving Throw:_ DC 17, each enemy within 120 feet that can hear the mother. _Failure:_ 22 (4d10) Psychic damage. _Success:_ Half damage. A creature in any stage of the hum has Disadvantage on this save.",
+      "save": {
+        "ability": "wis",
+        "dc": 17,
+        "on_success": "half",
+        "damage": [
+          {
+            "average": 22,
+            "dice": "4d10",
+            "type": "psychic"
+          }
+        ],
+        "area": {
+          "shape": "emanation",
+          "size": 120,
+          "width": 5
+        },
+        "targets": {
+          "enemies": true,
+          "hears": true
+        }
+      },
+      "preys": "dreaming"
+    }
+  ],
+  "legendary_text": "Legendary Action Uses: 3 (4 in Lair). Immediately after another creature's turn, the mother can expend a use to take one of the following actions. The mother regains all expended uses at the start of each of her turns.",
+  "legendary_uses": {
+    "uses": 3,
+    "in_lair": 4
+  },
+  "legendary_resistance": {
+    "uses": 3,
+    "in_lair": 4
+  },
+  "legendary_actions": [
+    {
+      "name": "Chewers from the Wall",
+      "text": "A Deep Chewer appears in an unoccupied space within 60 feet of the mother and acts at once. The mother can't take this action again until the start of her next turn.",
+      "once_per_round": true,
+      "deed": {
+        "do": "summon",
+        "monster": "deep-chewer",
+        "feet": 60
+      }
+    },
+    {
+      "name": "Collapse",
+      "text": "_Dexterity Saving Throw:_ DC 17, each creature in a 10-foot Cube within 60 feet. _Failure:_ 14 (4d6) Bludgeoning damage, and the target has the Prone condition. _Success:_ Half damage only.",
+      "save": {
+        "ability": "dex",
+        "dc": 17,
+        "on_success": "half",
+        "range": 60,
+        "damage": [
+          {
+            "average": 14,
+            "dice": "4d6",
+            "type": "bludgeoning"
+          }
+        ],
+        "area": {
+          "shape": "cube",
+          "size": 10,
+          "width": 5
+        },
+        "conditions": [
+          "prone"
+        ],
+        "effects": [
+          {
+            "conditions": [
+              "prone"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "Split Cocoon",
+      "per_day": 3,
+      "text": "A Deep Stalker appears in an unoccupied space within 60 feet of the mother and acts at once. The mother can do this three times a day, and can't take this action again until the start of her next turn.",
+      "once_per_round": true,
+      "deed": {
+        "do": "summon",
+        "monster": "deep-stalker",
+        "feet": 60
+      }
+    },
+    {
+      "name": "Call the Stalkers",
+      "text": "One Deep Stalker within 1 mile of the mother moves up to its Speed toward her.",
+      "deed": {
+        "do": "command",
+        "called": true,
+        "monsters": [
+          "deep-stalker"
+        ]
+      }
+    }
+  ]
+}

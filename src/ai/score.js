@@ -677,6 +677,12 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
   // A scroll that is hard to read may do nothing at all.
   if (given.works < 1) return given.works * worthOn(scene, { ...given, works: 1 }, target, { mode, cover, attacks });
   const { below } = given;
+  // Weird Words reach a Pale Lurker as a Humanoid, with Disadvantage, and their Psychic damage doubles (P38).
+  if (given.words && target.minds?.words) {
+    const { creatureTypes: _, words: __, damage, ...rest } = given;
+    const twice = damage && { ...damage, dice: 2 * damage.dice, flat: 2 * damage.flat };
+    return worthOn(scene, { ...rest, ...(twice ? { damage: twice } : {}), dire: true }, target, { mode, cover, attacks });
+  }
   const does = given.heeds && !target.friend ? heeded(given, target)
     : below && !target.friend && target.left <= below.hp ? { ...given, damage: { ...given.damage, dice: 0, flat: 0 }, ...below } : given;
   const { priorities, teamwork } = scene.profile;

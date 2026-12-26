@@ -1,0 +1,150 @@
+{
+  "id": "fog-wight",
+  "name": "Fog Wight",
+  "source": "arbanis",
+  "description": "The Wight of the SRD, at home in the fog. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Medium",
+  "creature_type": "Undead",
+  "alignment": "Neutral Evil",
+  "armor_class": 14,
+  "initiative": 4,
+  "hit_points": 82,
+  "hit_dice": "11d8+33",
+  "speed": {
+    "walk": 30
+  },
+  "abilities": {
+    "str": 15,
+    "dex": 14,
+    "con": 16,
+    "int": 10,
+    "wis": 13,
+    "cha": 15
+  },
+  "saving_throws": {
+    "str": 2,
+    "dex": 2,
+    "con": 3,
+    "int": 0,
+    "wis": 1,
+    "cha": 2
+  },
+  "skills": {
+    "perception": 3,
+    "stealth": 4
+  },
+  "resistances": [
+    "necrotic"
+  ],
+  "immunities": [
+    "poison"
+  ],
+  "condition_immunities": [
+    "exhaustion",
+    "poisoned"
+  ],
+  "gear": "Studded Leather Armor",
+  "senses": "Darkvision 60 ft.; Passive Perception 13",
+  "passive_perception": 13,
+  "languages": "Common plus one other language",
+  "cr": "3",
+  "xp": 700,
+  "proficiency_bonus": 2,
+  "multiattack": 2,
+  "traits": [
+    {
+      "name": "Fog Walker",
+      "text": "The wight has Advantage on Dexterity (Stealth) checks made in fog."
+    },
+    {
+      "name": "Shies from Flame",
+      "text": "The wight has Disadvantage on attack rolls while it is within 10 feet of an open flame."
+    },
+    {
+      "name": "Sunlight Sensitivity",
+      "text": "While in sunlight, the wight has Disadvantage on ability checks and attack rolls.",
+      "light_weakness": {
+        "light": "sunlight",
+        "rolls": [
+          "attack",
+          "check"
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "Multiattack",
+      "text": "The wight makes two attacks, using Necrotic Sword or Necrotic Bow in any combination. It can replace one attack with a use of Life Drain."
+    },
+    {
+      "name": "Necrotic Sword",
+      "text": "_Melee Attack Roll:_ +4, reach 5 ft. _Hit:_ 6 (1d8 + 2) Slashing damage plus 4 (1d8) Necrotic damage.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 4,
+        "reach": 5,
+        "damage": [
+          {
+            "average": 6,
+            "dice": "1d8",
+            "bonus": 2,
+            "type": "slashing"
+          },
+          {
+            "average": 4,
+            "dice": "1d8",
+            "bonus": 0,
+            "type": "necrotic"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Necrotic Bow",
+      "text": "_Ranged Attack Roll:_ +4, range 150/600 ft. _Hit:_ 6 (1d8 + 2) Piercing damage plus 4 (1d8) Necrotic damage.",
+      "attack": {
+        "kind": "ranged",
+        "bonus": 4,
+        "range": "150/600",
+        "damage": [
+          {
+            "average": 6,
+            "dice": "1d8",
+            "bonus": 2,
+            "type": "piercing"
+          },
+          {
+            "average": 4,
+            "dice": "1d8",
+            "bonus": 0,
+            "type": "necrotic"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Life Drain",
+      "text": "_Constitution Saving Throw:_ DC 13, one creature within 5 feet. _Failure:_ 6 (1d8 + 2) Necrotic damage, and the target's Hit Point maximum decreases by an amount equal to the damage taken.\nA Humanoid slain by this attack rises 24 hours later as a **Zombie** under the wight's control, unless the Humanoid is restored to life or its body is destroyed. The wight can have no more than twelve zombies under its control at a time.",
+      "save": {
+        "ability": "con",
+        "dc": 13,
+        "damage": [
+          {
+            "average": 6,
+            "dice": "1d8",
+            "bonus": 2,
+            "type": "necrotic"
+          }
+        ],
+        "on_success": "none",
+        "range": 5,
+        "effects": [
+          {
+            "drains": "all"
+          }
+        ]
+      }
+    }
+  ]
+}

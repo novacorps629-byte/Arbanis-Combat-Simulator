@@ -72,6 +72,8 @@ export interface Ground {
   readonly inside: boolean;
   /** It is beside something as high as a wall that it could cling to. */
   readonly wall: boolean;
+  /** Some of it is on ice, in water or on a floor of rock: no snow to go under (P38). */
+  readonly bare?: boolean;
 }
 
 /** What changes the cost of a step: crawling, a Climb Speed, flying. */

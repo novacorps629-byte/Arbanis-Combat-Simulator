@@ -51,7 +51,7 @@ const CREATURE_TYPES = [
 const TYPE_RE = new RegExp(`\\b(${CREATURE_TYPES.join('|')})s?\\b`, 'i');
 
 // SRD 5.2.1 p. 256: Challenge Rating -> XP and Proficiency Bonus.
-const CR_XP = {
+export const CR_XP = {
   '0': 10, '1/8': 25, '1/4': 50, '1/2': 100,
   '1': 200, '2': 450, '3': 700, '4': 1100, '5': 1800, '6': 2300, '7': 2900,
   '8': 3900, '9': 5000, '10': 5900, '11': 7200, '12': 8400, '13': 10000,
@@ -86,7 +86,7 @@ const WORKING_KEYS = [
   'corrodes', 'barbed', 'berserk', 'averse_to', 'slowed_by', 'rough_ground',
   'blurred', 'always_has', 'reactive', 'magic_proof', 'opened_by', 'bound',
   'adhesive', 'origin', 'deed', 'reacts', 'heads', 'head_reactions', 'limbs',
-  'reflects_spells', 'stores', 'escapes', 'save_against', 'breaks', 'easily_stopped',
+  'reflects_spells', 'stores', 'escapes', 'save_against', 'breaks', 'easily_stopped', 'doused_by', 'hive', 'shatters', 'under_snow', 'feels', 'wary', 'worded', 'immovable', 'charged', 'flowers', 'startles', 'hushed', 'one_mind', 'senses_moving',
 ];
 
 const modifier = (score) => Math.floor((score - 10) / 2);
@@ -1097,17 +1097,29 @@ function parseSave(text, origin, { isTrait = false } = {}) {
   };
 }
 
+/** What the text of a creature of Arbanis (P38) says in words that this reader doesn't know: `preys` holds them. */
+const inKnownWords = ({ text, preys }) => (preys ? text.replace(/ A creature in any stage of the hum has Disadvantage on this save\./, '') : text);
+
 /**
  * What the text of an attack or a saving throw effect says that its data doesn't do, or ''. Only for
  * data that this reader made: whoever wrote more by hand knows better.
  */
 export function unreadPart(entry, origin = null) {
   const isTrait = Boolean(entry.trigger);
-  const again = entry.attack ? parseAttack(entry.text, origin, []) : entry.save ? parseSave(entry.text, origin, { isTrait }) : null;
+  const again = entry.attack ? parseAttack(entry.text, origin, []) : entry.save ? parseSave(inKnownWords(entry), origin, { isTrait }) : null;
   if (!again) return traitLeft(entry);
   const here = entry.attack ? entry.attack.on_hit : entry.save.effects;
   const read = entry.attack ? again.attack.on_hit : again.save.effects;
-  return (here?.length ?? 0) > (read?.length ?? 0) ? '' : again.left;
+  if ((here?.length ?? 0) > (read?.length ?? 0)) return '';
+  // Glass Antlers (P38): `shatters` says when its save comes, and what is lost. The marks of a Changed
+  // Beast (templates.js) say the same of theirs.
+  if (entry.shatters || entry.flowers || entry.startles) return '';
+  // From Below (P38): `sweeps.bursts` has where it goes and whom it catches there.
+  if (entry.save?.sweeps?.bursts) return again.left.replace(/The [\w -]+ burrows up to its Speed and bursts out of the snow\.\s*/, '').replace(/Whom it targets: "each creature on snow within \d+ feet of where it comes up\.?"\.?/, '').trim();
+  // Ring Bite (P38): `busy` and `advantage` hold what the reader leaves as text.
+  const { busy, advantage } = entry.attack ?? {};
+  if (!busy?.others) return again.left;
+  return again.left.replace(advantage === 'grappled' ? /While grappling, the [\w -]+ can bite only that target, and has Advantage on attack rolls against it\.\s*/ : /While grappling, the [\w -]+ can bite only that target\.\s*/, '').trim();
 }
 
 // How a Legendary Action begins that moves: "The dragon moves up to half its Speed, and it makes ...",
@@ -1115,7 +1127,7 @@ export function unreadPart(entry, origin = null) {
 const MOVES_FIRST = /^The [^.]+? (?:can )?moves? up to (half )?its (Fly )?Speed( without provoking Opportunity Attacks)?(?:,? and |\.\s*|$)/i;
 const TELEPORTS_FIRST = /^The [^.]+? (?:can )?teleports? up to (\d+) feet to an unoccupied space (?:that )?it can see(?:,? and |\.\s*|$)/i;
 const FLIES_LAST = /, and it can fly up to half its Fly Speed(?=\.)/i;
-const ONCE = /(?:Failure or Success:\s*)?The [^.]+? can't take this action again until the start of its next turn\.?/i;
+const ONCE = /(?:Failure or Success:\s*)?The [^.]+? can't take this action again until the start of (?:its|her|his) next turn\.?/i;
 
 /** The words of a Legendary Action, without the ones that say how often. */
 const legendaryWords = (text) => asciiDash(stripInlineMd(text)).replace(/\s+/g, ' ').replace(ONCE, '').trim();
@@ -1134,6 +1146,8 @@ function legendaryMove(text) {
 export function unreadLegendary(entry, origin = null) {
   const words = legendaryWords(entry.text).replace(entry.deed_last ? FLIES_LAST : /$^/, '');
   const rest = entry.deed && !entry.deed_last ? words.replace(MOVES_FIRST, '').replace(TELEPORTS_FIRST, '') : words;
+  // Chewers from the Wall, Call the Stalkers (P38): `deed` has the monster, the distance and who comes.
+  if (['summon', 'command'].includes(entry.deed?.do)) return '';
   if (entry.save) return parseSave(entry.text.replace(/\s+/g, ' ').replace(ONCE, ''), origin)?.left ?? '';
   if (entry.casts) return rest.split(/(?<=\.) /).filter((x) => !/\bcasts?\b/i.test(x)).join(' ');
   if (entry.attacks?.length) return rest.replace(/^(?:it|the [^.]+?) makes? (?:one|a|an) [A-Z][^.,]*? attack\.?/i, '').trim();
@@ -1145,7 +1159,7 @@ export function unreadLegendary(entry, origin = null) {
 function traitLeft({ text, ...entry }) {
   const said = asciiDash(stripInlineMd(text)).split(/(?<=[.!?]) +/);
   if (entry.aura) return said.slice(said.findIndex((x) => /\bdamage\b/i.test(x)) + 1).join(' ');
-  const isRead = ['entering', 'incorporeal', 'harmed_by_water', 'corrodes', 'barbed', 'light_weakness', 'berserk'].some((key) => entry[key]);
+  const isRead = ['entering', 'incorporeal', 'harmed_by_water', 'corrodes', 'barbed', 'light_weakness', 'berserk', 'charged'].some((key) => entry[key]) || entry.deed?.do === 'drop';
   if (isRead || !isWorkingAction(entry)) return '';
   return said.filter((x) => /\btakes?\b[^.]*\d+d\d+[^.]*\bdamage\b/i.test(x)).join(' ');
 }

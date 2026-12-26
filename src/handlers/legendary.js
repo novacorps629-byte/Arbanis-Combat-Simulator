@@ -15,11 +15,11 @@ import * as engine from '../../engine/dist/index.js';
 import { effectOf, legendaryLeft, NOTHING } from '../rules/effects.js';
 import { around, blockOf, context, engineCheck, follow, isDead, isDown, memberOf, plain, targetRefusal } from '../rules/fight.js';
 import { addReaction, addTask, ask, doNext, noteOnMoment, wouldAsk } from '../rules/moments.js';
-import { placesFor } from '../rules/monster-options.js';
+import { coming, placesFor, wayNearer } from '../rules/monster-options.js';
 import { castWays } from '../rules/more-options.js';
 import { startMove } from '../rules/movement.js';
 import { isHiddenFrom } from '../rules/senses.js';
-import { averageOf } from '../rules/spell-options.js';
+import { averageOf, squaresToAppear } from '../rules/spell-options.js';
 
 /** What a Legendary Action does, in order: its move or shield, its attack, spell or save, its shock wave. */
 export const partsOf = ({ deed, deed_last: last, attacks, uses, casts, save, wave }) => [
@@ -89,7 +89,7 @@ function waysOf(state, me, line, part) {
     // Shown aimed at the first enemy it can reach. Any other place will do as well.
     const { shape } = targets.area;
     const spots = shape === 'emanation' ? [{}] : others.filter((x) => x.side !== me.side)
-      .flatMap(({ position: { x, y } }) => (['cone', 'line'].includes(shape) ? [{ toward: { x, y } }] : [{ point: { x: x + 0.5, y: y + 0.5 } }]));
+      .flatMap(({ position: { x, y } }) => (['cone', 'line'].includes(shape) ? [{ toward: { x, y } }] : [{ point: shape === 'cube' ? { x, y } : { x: x + 0.5, y: y + 0.5 } }]));
     const area = spots.find((spot) => can({ ...action, targets: [], area: spot }));
     return area ? [{ id: `${title}:area`, label, does, choose: { area: targets.area }, action: { ...action, targets: [], area } }] : [];
   }
@@ -111,6 +111,21 @@ function deedWays(state, me, line, { title, base, others, can }) {
     const does = { roll: 'none', damage: { ...NOTHING }, temporary: averageOf(deed.temp_hp.dice) + deed.temp_hp.bonus, modifiers: deed.modifiers.map((m) => ({ ...m, until: true })), lays: title, range: deed.feet };
     return others.filter((x) => x.side === me.side && can({ ...action, target: x.id }))
       .map((x) => ({ id: `${title}:${x.id}`, label: `${title} for ${x.name}`, target: x.id, does, action: { ...action, target: x.id } }));
+  }
+  // Chewers from the Wall, Split Cocoon (P38): where one of them comes out.
+  if (deed.do === 'summon') {
+    const def = around(state).catalog.monsters[deed.monster];
+    const does = coming(def, 1);
+    return squaresToAppear(state, me, deed.feet, true, me, engine.spaceForSize(def.size)).map((to) => ({ to, action: { ...action, to } })).filter((way) => can(way.action))
+      .map(({ to, action: put }) => ({ id: `${title}:${squareName(to)}`, label: `${title}: ${def.name} at ${squareName(to)}`, to: squareName(to), does, action: put }));
+  }
+  // Call the Stalkers (P38): one of them moves up to its Speed toward her.
+  if (deed.do === 'command') {
+    return others.filter((x) => deed.monsters.includes(x.monster) && x.side === me.side && !isDown(state, x)).flatMap((x) => {
+      const way = wayNearer(state, x, [me]);
+      return !way ? [] : [{ id: `${title}:${x.id}`, label: `${title}: ${x.name} moves to ${way.to}`, orders: x.id, nearer: way.nearer, ...(way.provokes ? { provokes: way.provokes } : {}),
+        action: { ...action, ally: x.id }, path: way.action.path }];
+    });
   }
   const teleports = deed.do === 'teleport';
   const verb = teleports ? 'teleport' : 'move';
@@ -219,8 +234,9 @@ const goesOn = (state, who) => {
 
 function perform(work, who, { action, path, stays }) {
   if (stays) return;
+  if (action.ally) doNext(work, { kind: 'told', id: action.ally, path });
   work.act(action);
-  if (!path) return;
+  if (!path || action.ally) return;
   const { deed } = lineOf(work.state, memberOf(work.state, who), action.ability);
   if (deed.safe) doNext(work, { kind: 'deed-moves', move: { type: 'move', id: who, path, apart: 0 } });
   else startMove(work, { id: who, path }, 0);

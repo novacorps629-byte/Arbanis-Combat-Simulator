@@ -4,17 +4,17 @@
 
 import { distance, inWater, squareName } from '../core/grid.js';
 import * as engine from '../../engine/dist/index.js';
-import { effectOf, NOTHING, ownPart } from './effects.js';
+import { dropping, effectOf, NOTHING, ownPart } from './effects.js';
 import { around, blockOf, context, engineCheck, follow, isDead, isDown, memberOf, multiattackOf, plain, viewOf } from './fight.js';
 import { attacksOpen } from './multiattack.js';
 import { feetBetween, moveOptions, speedsOf, spaceOf } from './movement.js';
-import { isHiddenFrom } from './senses.js';
+import { canReact, isHiddenFrom } from './senses.js';
 import { averageOf, squaresToAppear } from './spell-options.js';
 
 /** The action, Bonus Action, Reaction or Legendary Action of a creature's stat block with this name. */
 export const abilityOf = (state, me, name) => {
   const def = blockOf(state, me);
-  return def && [...def.actions, ...def.bonus_actions, ...def.reactions, ...def.legendary_actions].find((line) => line.name === name);
+  return def && [...def.actions, ...def.bonus_actions, ...def.reactions, ...def.legendary_actions, ...def.traits].find((line) => line.name === name);
 };
 
 // --- abilities inside a Multiattack ---------------------------------------------------------------
@@ -72,7 +72,7 @@ export function withMultiattack(state, me, entry) {
 
 /** Why an ability can't be used as part of the Multiattack as the option says, or null. */
 export function abilityRefusal(state, me, action) {
-  if (action.type === 'deed' && action.to && !placesFor(state, me, action).some(({ to }) => to === squareName(action.to))) {
+  if (action.type === 'deed' && action.to && !action.ally && !placesFor(state, me, action).some(({ to }) => to === squareName(action.to))) {
     return `${me.name} can't get to ${squareName(action.to)} with ${plain(action.ability)}.`;
   }
   // "touches another creature with its horn" (Unicorn's Blessing).
@@ -208,6 +208,8 @@ export function addMonster(state, me, { add, canPay }) {
       }
     }
     // Prowl: "At the end of this movement, the weretiger can take the Hide action."
+    // Drop from Above (P38): a trait that is something to do, once it is up a wall.
+    for (const { name, deed } of def.traits) if (deed) addDeed(state, me, deed, { cost: 'free', action: { type: 'deed', id: me.id, ability: name } }, add);
     if (me.owed === 'Hide') add({ kind: 'action', named: 'hide-after', cost: 'free', label: 'Hide', action: { type: 'hide', id: me.id } });
   }
   addEndings(state, me, { add, canPay });
@@ -274,6 +276,46 @@ function addDeed(state, me, deed, { cost, action }, add) {
       }
       return;
     }
+    // Drop from Above: whoever is under it, or beside the wall.
+    case 'drop': {
+      if (me.altitude < deed.from) return;
+      for (const x of enemies) {
+        const change = { target: x.id };
+        if (!engineCheck(state, { ...action, ...change }).length) offer({ label: `${label} on ${x.name}`, target: x.id, does: dropping(deed) }, change);
+      }
+      return;
+    }
+    // Command the Pack: each attack that one of its pack could make now, or its way to the nearest enemy.
+    case 'command':
+      for (const x of state.encounter.combatants) {
+        if (!deed.monsters.includes(x.monster) || x.side !== me.side || !x.position || isDown(state, x) || !canReact(state, x.id)) continue;
+        const strikes = [...new Set(viewOf(state, x.id).attacks.map(({ name }) => name))].flatMap((attack) => enemies.map((y) => ({ attack, y })))
+          .filter(({ attack, y }) => !engineCheck(state, { type: 'attack', id: x.id, attack, target: y.id, reaction: true }).length);
+        for (const { attack, y } of strikes) {
+          offer({ named: `${action.ability}:${x.id}:${attack}`, label: `${label}: ${x.name} attacks ${y.name} with ${attack}`, target: y.id, orders: x.id, does: effectOf(state, { type: 'attack', id: x.id, attack }) }, { ally: x.id, attack, target: y.id });
+        }
+        const way = strikes.length ? null : wayNearer(state, x, enemies);
+        if (way) offer({ named: `${action.ability}:${x.id}:move`, label: `${label}: ${x.name} moves to ${way.to}`, orders: x.id, nearer: way.nearer, ...(way.provokes ? { provokes: way.provokes } : {}) }, { ally: x.id, to: way.action.path.at(-1) });
+      }
+      return;
+    // The magic items of whoever stands beside it, or the one that it is in (Nestle, Gnaw, Prank; P38).
+    case 'nestle':
+    case 'gnaw':
+    case 'prank': {
+      const nest = nestOf(state, me.id);
+      if (deed.do === 'nestle' ? nest : deed.do === 'prank' && !nest) return;
+      for (const x of nest ? enemies.filter(({ id }) => id === nest.target) : enemies) {
+        for (const item of magicOn(state, x).filter(({ id }) => !nest || id === nest.item)) {
+          const change = { target: x.id, item: item.id };
+          const isWeapon = Boolean(around(state).catalog.weapons[item.base]);
+          // Only an attack is a roll made with an item, so a prank with anything else does nothing.
+          if (deed.do === 'prank' && !isWeapon) continue;
+          if (engineCheck(state, { ...action, ...change }).length) continue;
+          offer({ named: `${action.ability}:${x.id}:${item.id}`, label: `${label}: ${x.name}'s ${item.name}`, target: x.id, trick: { does: deed.do, weapon: isWeapon, charges: Boolean(item.charges_left), dc: deed.dc } }, change);
+        }
+      }
+      return;
+    }
     case 'swallow':
       for (const x of enemies) offer({ label: `${label} ${x.name}`, target: x.id, does: swallowing(deed.effect) }, { target: x.id });
       return;
@@ -289,6 +331,7 @@ function addDeed(state, me, deed, { cost, action }, add) {
     }
     case 'shift': {
       const now = engine.formOf(context(state), me);
+      if (deed.stays && now === deed.forms[0].is) return;
       for (const { is, name } of deed.forms) if (is !== now) offer({ label: `${label}: ${name}`, becomes: inForm(state, me, is), now: inForm(state, me, now) }, { form: is });
       return;
     }
@@ -311,7 +354,7 @@ function addDeed(state, me, deed, { cost, action }, add) {
 }
 
 /** What so many creatures that fight for it are worth, for the tactics. */
-function coming(def, count) {
+export function coming(def, count) {
   const strikes = def.actions.filter(({ attack }) => attack).map(({ attack: { bonus, damage } }) => ({ bonus, damage: damage.reduce((sum, { average }) => sum + average, 0) }));
   const best = strikes.reduce((a, b) => (b.damage > a.damage ? b : a), { bonus: 0, damage: 0 });
   return { roll: 'none', damage: { ...NOTHING }, range: 0, summons: { ...best, attacks: (def.multiattack ?? 1) * count, hp: def.hit_points * count } };
@@ -333,6 +376,11 @@ function inForm(state, me, form) {
   return { near: does(true), far: does(false), speed, flies };
 }
 
+/** The effect that says in whose magic item a creature is (Nestle; P38). */
+export const nestOf = (state, id) => state.encounter.effects.find(({ source, condition }) => source === id && condition === 'nestled');
+/** The magic items of a creature that work now. */
+const magicOn = (state, x) => engine.carriedItems(engine.carrierOf(context(state), x), around(state).catalog).filter(({ magic, active }) => magic && active);
+
 /** The trees that a treant can animate: near enough, in sight, and still rooted. */
 function treesNear(state, me, { ability }) {
   const { deed } = abilityOf(state, me, ability) ?? {};
@@ -349,6 +397,15 @@ function treesNear(state, me, { ability }) {
 const plainAt = ({ x, y, altitude }) => ({ x, y, ...(altitude ? { altitude } : {}) });
 
 /** What being swallowed without a save does, for the tactics. */
+/** The way of someone who uses its Reaction to move its Speed that ends nearest to one of these. */
+export function wayNearer(state, x, them) {
+  const near = (at) => Math.min(Infinity, ...them.map((y) => feetBetween(state, spaceOf(state, x.id, at), spaceOf(state, y.id))));
+  const now = near();
+  const ways = moveOptions(state, x, null, { apart: true }).map((way) => ({ ...way, left: near(way.action.path.at(-1)) }))
+    .sort((a, b) => a.left - b.left || (a.provokes?.length ?? 0) - (b.provokes?.length ?? 0) || a.feet - b.feet);
+  return ways[0]?.left < now ? { ...ways[0], nearer: now - ways[0].left } : null;
+}
+
 const swallowing = (effect) => ({
   roll: 'none', range: 5, damage: { ...NOTHING },
   conditions: effect.conditions.map((condition) => ({ condition, until: true })),
@@ -390,6 +447,7 @@ function addSweeps(state, me, { cost, name, sweeps }, add) {
     }
   }
   const does = effectOf(state, { type: 'save_action', id: me.id, ability: name });
+  if (sweeps.bursts && does) return addBursts(state, me, { cost, name, feet, others, does, within: sweeps.bursts }, add);
   // Nobody leaps out of the ground.
   if (!does || (sweeps.leap && me.altitude < 0)) return;
   for (const [group, paths] of groups) {
@@ -401,6 +459,34 @@ function addSweeps(state, me, { cost, name, sweeps }, add) {
       kind: 'ability', named: `${name}:${group}`, cost, label: `${name} through ${names} to ${squareName(path.at(-1))}`,
       does: { roll: 'save', damage: { ...NOTHING }, range: 0, limited: does.limited, far: feet, lands: { ...path.at(-1) }, parts: ids.map((target) => ({ target, does: { ...does, range: 10_000 } })) },
       action: { type: 'save_action', id: me.id, ability: name, path },
+    }));
+  }
+}
+
+/** From Below (P38): one option for each group that it can burst out among, with no friend in it. */
+function addBursts(state, me, { cost, name, feet, others, does, within }, add) {
+  const { grid } = around(state);
+  const own = spaceOf(state, me.id);
+  const far = Math.floor(feet / 5);
+  const groups = new Map();
+  const ways = engine.waysUnder(state.encounter, context(state), me);
+  for (let dx = -far; dx <= far; dx++) {
+    for (let dy = -far; dy <= far; dy++) {
+      const to = { x: own.position.x + dx, y: own.position.y + dy };
+      if (!ways.has(`${to.x},${to.y}`) || to.x < 0 || to.y < 0 || to.x + own.size > grid.width || to.y + own.size > grid.height) continue;
+      const near = others.filter((x) => !x.altitude && feetBetween(state, spaceOf(state, me.id, to), spaceOf(state, x.id)) <= within);
+      if (!near.length || near.some((x) => x.side === me.side)) continue;
+      const group = near.map(({ id }) => id).join('+');
+      groups.set(group, [...(groups.get(group) ?? []), { to, away: Math.max(Math.abs(dx), Math.abs(dy)) }]);
+    }
+  }
+  for (const [group, places] of groups) {
+    const ids = group.split('+');
+    places.sort((a, b) => a.away - b.away);
+    places.slice(0, 4 * TRIES).some(({ to }) => add({
+      kind: 'ability', named: `${name}:${group}`, cost, label: `${name} at ${squareName(to)}, among ${ids.map((id) => memberOf(state, id).name).join(' and ')}`,
+      does: { roll: 'save', damage: { ...NOTHING }, range: 0, limited: does.limited, far: feet, lands: to, parts: ids.map((target) => ({ target, does: { ...does, range: 10_000 } })) },
+      action: { type: 'save_action', id: me.id, ability: name, path: [to] },
     }));
   }
 }
@@ -436,7 +522,7 @@ function addEndings(state, me, { add, canPay }) {
     if (me.monster !== null && x.source === me.id && (x.condition === 'grappled' || x.object || ['attached', 'possessing'].includes(x.place))) {
       const bonus = x.object || x.place === 'possessing';
       if (bonus && !canPay.bonus_action) continue;
-      add({ kind: 'action', cost: bonus ? 'bonus_action' : x.place ? 'movement' : 'free', label: `Let go of ${t.name}${x.place || x.object ? ` (${x.label})` : ''}`, target: x.target, action: { type: 'let_go', id: me.id, effect: x.id } });
+      add({ kind: 'action', cost: bonus ? 'bonus_action' : x.place ? 'movement' : 'free', label: x.condition === 'nestled' ? `${x.label}: come out of ${t.name}'s item` : `Let go of ${t.name}${x.place || x.object ? ` (${x.label})` : ''}`, target: x.target, action: { type: 'let_go', id: me.id, effect: x.id } });
     }
   }
 }

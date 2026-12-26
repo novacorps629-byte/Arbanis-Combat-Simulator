@@ -468,6 +468,7 @@ export function groundIn(grid, position, size = 1) {
     inside: !under && (standBlocked(grid, position, size, altitude) !== null
       || (!passesOver(grid, altitude) && squares.some(({ x, y }) => grid.furniture.has(key(x, y))))),
     wall: !under && besideWall(grid, position, size),
+    bare: squares.some((square) => isIn(grid.rock, square) || grid.ice.has(key(square.x, square.y)) || grid.water.has(key(square.x, square.y))),
   };
 }
 

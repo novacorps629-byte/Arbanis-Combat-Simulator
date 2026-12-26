@@ -59,6 +59,8 @@ export function swallowedApart(e: Encounter, a: string, b: string): boolean {
     )
   )
     return true;
+  // Total Cover inside an item, and nothing it could reach from there (Nestle; P38).
+  if (a !== b && (nestledIn(e, a) || nestledIn(e, b))) return true;
   // Its own jaws are outside its stomach too.
   if (e.effects.some((z) => z.target === b && z.source === a && z.condition === "swallowed"))
     return true;
@@ -69,6 +71,10 @@ export function swallowedApart(e: Encounter, a: string, b: string): boolean {
 /** An effect that takes its source along with its target, not the other way round. */
 export const hangsOn = (x: EncounterEffect): boolean =>
   x.place === "attached" || x.place === "possessing";
+
+/** The magic item that a creature has nestled in, and who carries it (Nestle; P38). */
+export const nestledIn = (e: Encounter, id: string): EncounterEffect | undefined =>
+  e.effects.find((x) => x.source === id && x.condition === "nestled");
 
 /** Whether a creature hangs on to another one, whose space it shares. */
 export const attachedTo = (e: Encounter, id: string): string | null =>
@@ -150,6 +156,8 @@ export interface MonsterTools {
   ): void;
   endEffect(effect: EncounterEffect, why: Message): void;
   displace(t: C, from: C, feet: number, way: "push" | "pull"): number | null;
+  /** Straight up to this altitude. */
+  raise(t: C, altitude: number): void;
   putAt(c: C, to: AirPoint): void;
   /** Where `t` is in the space of `c`, which it shares, without getting in a third one's way. */
   placeWith(c: C, t: C, place: EncounterEffect["place"]): { x: number; y: number };
@@ -237,7 +245,20 @@ export function monsterEffects(tools: MonsterTools) {
       const fits = charmed || rule.conditions.some((id) => (rule.mine ? own(id) : has.has(id)));
       if (!fits) return no("refusal.lacks_condition_for");
     }
+    if (
+      rule.held_before &&
+      !e.effects.some(
+        (x) =>
+          x.target === t.id &&
+          x.source === c.id &&
+          x.condition === "grappled" &&
+          Number(x.id.replace("effect-", "")) < (c.turn_from ?? 0),
+      )
+    )
+      return no("refusal.lacks_condition_for");
     if (rule.enemies && (t.id === c.id || t.side === c.side)) return no("refusal.enemies_only");
+    if (rule.hears && tools.view(t.id).conditions.includes("deafened"))
+      return no("refusal.must_hear_it");
     if (rule.sees && !tools.canSee(t, c)) return no("refusal.must_see_it");
     if (rule.seen && !tools.canSee(c, t)) return no("refusal.unseen_target");
     if (rule.down && tools.view(t.id).hp > 0) return no("refusal.must_be_down");
@@ -692,6 +713,7 @@ export function monsterEffects(tools: MonsterTools) {
         );
         e.marks.push({ ...markOf(c, t, label, kind, ends), ...(x.dries ? { dries: true } : {}) });
       }
+      if (x.lifts && t.position) tools.raise(t, t.altitude + x.lifts);
       if (x.push) tools.displace(t, c, x.push, "push");
       if (x.pull) tools.displace(t, c, x.pull, "pull");
       if (x.banishes) tools.banish(c, t, label, x.banishes);
@@ -747,7 +769,7 @@ export function monsterEffects(tools: MonsterTools) {
     if (effect.suffocates) breathe(effect.target);
     if (effect.place) comeOut(effect);
     // "the target is immune to this ghost's Possession for 24 hours"
-    if (effect.place === "possessing" && effect.source) {
+    if (effect.place === "possessing" && effect.source && effect.condition !== "nestled") {
       const [c, t] = [effect.source, effect.target].map((id) =>
         e.combatants.find((x) => x.id === id),
       );
@@ -867,7 +889,7 @@ export function monsterEffects(tools: MonsterTools) {
 }
 
 /** An effect that does nothing yet. */
-const EMPTY: MonsterEffect = {
+export const EMPTY: MonsterEffect = {
   conditions: [],
   ends_on: [],
   modifiers: [],

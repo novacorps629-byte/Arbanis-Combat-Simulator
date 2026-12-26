@@ -392,7 +392,7 @@ function pointsFor(state, me, spell, free, level) {
     return { points: true, limited: true, share: level / Math.max(1, pool.max - pool.spent) };
   }
   if (!use?.casts?.costs) return {};
-  return { points: true, limited: true, share: engine.usesFor(use.casts, spell, level) / Math.max(1, poolOf(state, me, free).left) };
+  return { points: true, limited: true, ...(free.endsWith(':focus-points') ? { words: true } : {}), share: engine.usesFor(use.casts, spell, level) / Math.max(1, poolOf(state, me, free).left) };
 }
 
 /** What only the powers of magic items do. */
@@ -940,6 +940,9 @@ function traitPart(state, c) {
     water: has('harmed_by_water') && average(has('harmed_by_water').dice).dice,
     inside: has('incorporeal') && average(has('incorporeal').dice).dice,
     burns: has('entering') && average(has('entering').dice).dice,
+    words: has('worded'),
+    snow: has('under_snow') && { under: Boolean(c.snowed) },
+    drops: has('deed')?.do === 'drop' && { from: has('deed').from, does: dropping(has('deed')) },
   };
   const known = Object.fromEntries(Object.entries(minds).filter(([, value]) => value));
   return { ...(Object.keys(known).length ? { minds: known } : {}), ...burstOf(def), ...shieldCost(def) };
@@ -950,6 +953,13 @@ function burstOf(def) {
   const { save } = def?.traits.find(({ trigger, save: x }) => trigger === 'death' && x?.area && x.damage.length) ?? {};
   return save ? { bursts: { feet: save.area.size, damage: 0.7 * save.damage.reduce((sum, part) => sum + part.average, 0) } } : {};
 }
+
+/** The save and the damage of a Drop from Above (P38). */
+export const dropping = ({ effect: { save, damage, conditions } }) => ({
+  roll: 'save', ability: save.ability, dc: save.dc, half: false, range: 5,
+  damage: { dice: damage.reduce((sum, { average: amount }) => sum + amount, 0), flat: 0, types: damage.map(({ type }) => type) },
+  conditions: conditions.map((condition) => ({ condition })),
+});
 
 /** What Shield costs a stat block that casts it (Protective Magic): one of its uses, or nothing. */
 function shieldCost(def) {

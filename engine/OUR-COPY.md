@@ -661,6 +661,7 @@ The rules are Allen's (the build kit V4, and the War Domain sheet, D177), so non
 - **Choices.** Choices of one class with the same `tag` never offer the same option twice.
 - **Settings.** `charms_hurt` and `corn_dolly`.
 - **Changing shape.** Whoever had burrowed in a form that ends, and can't burrow itself, comes up out of the ground. The rules don't say what happens to it.
+- **After Antigravity's review of pull request 69.** `fixed_hit_points` on a class refuses a rolled level. `force.unoccupied` has a force appear in a free space its caster can see (Grasping Vine). `needs_melee_weapon` asks for the Material component of Steel Wind Strike. The modifier `lends_temp_hp` takes a brew's Temporary Hit Points away when its time is over, unless others have taken their place. A save against the last of a brew still counts as one against a brew.
 
 The code is in `src/models`, `src/rules` (`build-resolution.ts`, `casting.ts`, `combatant.ts`, `sheet.ts`), `src/services` (`encounter.ts`, `play.ts`, `witchcraft.ts`), `src/index.ts` and `src/messages/en.ts`. `schemas/` and the saved list of public names are regenerated. The tests are in `test/rules/witch-levels.rules.js`, `witch-charms.rules.js`, `war-domain.rules.js` and `test/ai/arbanis.rules.js`, outside the engine.
 

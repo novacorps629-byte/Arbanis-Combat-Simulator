@@ -491,6 +491,7 @@ export {
   boundsOf,
   type CharacterRef,
   type Cover,
+  canMove,
   canReact,
   canSee,
   carrierOf,
@@ -498,7 +499,6 @@ export {
   coverBetween,
   createEncounter,
   creatureTypeOf,
-  canMove,
   currentCombatant,
   type DeclaredResult,
   type EncounterContext,
@@ -568,5 +568,6 @@ export {
 } from "./services/previews";
 export { refusalCode } from "./services/refusals";
 export { superiorityOf } from "./services/subclasses";
+export { isWarlocks } from "./services/subclasses-fifth";
 export { celestialResilience } from "./services/subclasses-fourth";
 export { brewDose } from "./services/witchcraft";

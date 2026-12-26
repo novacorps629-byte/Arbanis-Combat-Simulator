@@ -3,6 +3,12 @@
   "name": "Beast of the Sea",
   "source": "arbanis",
   "description": "The companion of a Beast Master, in our own words. It takes no action but the Dodge action unless its Ranger commands it.",
+  "choices": {
+    "strike": [
+      "piercing",
+      "bludgeoning"
+    ]
+  },
   "stat_block": {
     "size": "Medium",
     "creature_type": "Beast",
@@ -33,11 +39,25 @@
     },
     "skills": {
       "acrobatics": "=pb + 2",
+      "animal-handling": "=pb + 2",
+      "arcana": "=pb - 1",
       "athletics": "=pb + 2",
+      "deception": "=pb + 0",
+      "history": "=pb - 1",
+      "insight": "=pb + 2",
+      "intimidation": "=pb + 0",
+      "investigation": "=pb - 1",
+      "medicine": "=pb + 2",
+      "nature": "=pb - 1",
       "perception": "=pb + 2",
-      "stealth": "=pb + 2"
+      "performance": "=pb + 0",
+      "persuasion": "=pb + 0",
+      "religion": "=pb - 1",
+      "sleight-of-hand": "=pb + 2",
+      "stealth": "=pb + 2",
+      "survival": "=pb + 2"
     },
-    "senses": "Darkvision 60 ft.; Passive Perception 12",
+    "senses": "Darkvision 90 ft.; Passive Perception 12",
     "passive_perception": 12,
     "languages": "Understands the languages you know",
     "cr": "None",
@@ -62,7 +82,7 @@
       },
       {
         "name": "Beast's Strike",
-        "text": "_Melee Attack Roll:_ +{spell_attack}, reach 5 ft. _Hit:_ 1d6 + {2 + ability_mod} Piercing damage. The target is Grappled (escape DC {spell_dc}).",
+        "text": "_Melee Attack Roll:_ +{spell_attack}, reach 5 ft. _Hit:_ 1d6 + {2 + ability_mod} {strike} damage. The target is Grappled (escape DC {spell_dc}).",
         "attack": {
           "kind": "melee",
           "bonus": "=spell_attack",
@@ -72,7 +92,7 @@
               "average": "=5 + ability_mod",
               "dice": "1d6",
               "bonus": "=2 + ability_mod",
-              "type": "piercing"
+              "type": "{strike}"
             }
           ],
           "on_hit": [

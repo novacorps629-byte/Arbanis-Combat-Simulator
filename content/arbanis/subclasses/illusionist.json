@@ -58,6 +58,9 @@
         "summon-beast",
         "summon-fey"
       ],
+      "rules": [
+        "phantasmal_creatures"
+      ],
       "resources": [
         {
           "id": "phantasmal-beast",

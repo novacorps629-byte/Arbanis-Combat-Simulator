@@ -887,3 +887,13 @@ From Antigravity's review of group 4. The disputed points were checked against R
 - **Left as it was:** a potted plant keeps the Hit Points it had, as Allen approved. A Dispel Magic or Counterspell that fails still mends the Arcane Ward, because it was cast with a slot.
 
 The code is in `src/services/encounter.ts`, `monster-effects.ts`, `subclasses-fourth.ts`, `subclasses-fifth.ts`, `subclasses-sorcerers.ts`, `subclasses-wards.ts` and `wild-magic.ts`, `src/rules/sheet.ts` and `src/models/content.ts`. The tests are in `test/rules/fourth-corrections.rules.js`.
+
+From the review of group 5, checked the same way:
+
+- **Great Old One.** Psychic Spells takes the patron's spells for Warlock spells too (`isWarlocks`), and changes the damage of Hex and of all of Hunger of Hadar. What Create Thrall adds from Hex is Psychic damage.
+- **Illusionist.** Phantasmal Creatures calls both spirits as Illusions (rule `phantasmal_creatures`, `schoolOf`), so Improved Illusions counts for them. A Wizard who knows Minor Illusion already doesn't get to pick another cantrip instead.
+- **Trickery.** Blessing of the Trickster needs a living creature. The illusion only distracts who can see its space, and whoever can't teleport can still make and move it (`checkPlace`).
+- **Beast Master.** The beast vanishes when its Ranger dies. The beasts add the Proficiency Bonus to all skills, the Beast of the Sea has Darkvision 90 feet, and a beast of the land or the sea can strike with another kind of damage (more forms).
+- **Spirits.** A Tricksy spirit's Darkness is right beside it. Summon Fey isn't on the Sorcerer's list.
+
+The tests are in `test/rules/fifth-corrections.rules.js`, and those of the tactics in `test/ai/phb-fourth.rules.js` and `phb-fifth.rules.js`.

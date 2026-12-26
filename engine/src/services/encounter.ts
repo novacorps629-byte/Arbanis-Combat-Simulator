@@ -244,7 +244,14 @@ import {
   subclassFeatures,
   superiorityOf,
 } from "./subclasses";
-import { neededComponents, psychicSpell, UNBOUND } from "./subclasses-fifth";
+import {
+  canTurnPsychic,
+  isWarlocks,
+  neededComponents,
+  psychicSpell,
+  schoolOf,
+  UNBOUND,
+} from "./subclasses-fifth";
 import { ELEMENTS, isRooted, SMITTEN } from "./subclasses-second";
 import { burnsOf } from "./subclasses-third";
 import { brewDose, hexedBy, type SaveSource, witchcraft } from "./witchcraft";
@@ -1558,10 +1565,13 @@ function run(
     auraOf: (c) => paladinAuras().find(({ by }) => by === c)?.squares ?? null,
     fail: (why) => fail(why),
     sees: (c, t) => canSee(e, ctx, c, t),
+    seesSpace: (c, t) => seesSpace(e, ctx, c, t),
     seesAt: (c, t, at) => seesSpace(e, ctx, c, { ...t, position: at, altitude: c.altitude }),
     inShadow: (c) => inShadow(ctx, c),
     checkTeleport: (c, name, feet, to) =>
       checkTeleport(c, { name, mechanics: { teleports: feet } } as unknown as SpellDef, to),
+    checkPlace: (c, name, feet, to) =>
+      checkTeleport(c, { name, mechanics: { teleports: feet } } as unknown as SpellDef, to, false),
     teleport: (c, to) => teleport(c, to),
     comesBack: (c) => comeBack(c, false),
     isDead: (c) => c.character !== null && characterRef(ctx, c).state.dead,
@@ -8628,11 +8638,13 @@ function run(
     c: EncounterCombatant,
     spell: SpellDef,
     to: AirPoint | undefined,
+    /** `false`: something appears there, and `c` stays where it is. */
+    goes = true,
   ): void => {
     const feet = spell.mechanics?.teleports ?? 0;
     if (!to || !c.position)
       fail(message("refusal.teleport_where", { spell: spell.name, example: "`to: {x, y}`" }));
-    if (conditionSays(ctx, c, "no_teleport"))
+    if (goes && conditionSays(ctx, c, "no_teleport"))
       refuse(message("refusal.no_teleport", { name: c.name }));
     // Dimension Door (p. 123) goes wherever its caster says, and fails if someone is there.
     const unseen = spell.mechanics?.brings !== undefined;
@@ -17312,9 +17324,17 @@ function run(
         !!characterRestSheet(c).limited_uses.find((x) => x.key === action.free)?.casts?.silent;
       // Nor has the Darkness of Shadow Arts (Warrior of Shadow).
       const wordless = mute || !!action.free?.endsWith(":shadow-arts");
+      // Psychic Spells (Great Old One; P53) is for Warlock spells, not for an item's or a Wish.
+      const ofPact =
+        c.character !== null && !action.item && isWarlocks(characterRestSheet(c), spell.id);
+      const { rules: unspoken } = encounterCombatant(e, c.id, ctx);
       if (
         !wordless &&
-        /\bV\b/.test((wish ?? spell).components) &&
+        /\bV\b/.test(
+          wish || action.item
+            ? (wish ?? spell).components
+            : neededComponents(spell, unspoken, ofPact),
+        ) &&
         conditionSays(ctx, c, "no_verbal")
       )
         refuse(message("refusal.no_verbal", { name: c.name, spell: spell.name }));
@@ -17449,16 +17469,12 @@ function run(
       const quickened = !!metaOf("quickened");
       const changed: SpellDef = second?.spell ?? first?.spell ?? spell;
       // Psychic Spells (Great Old One; P53): "you can change its damage type to Psychic".
-      const ofPact =
-        c.character !== null &&
-        !outside &&
-        !through &&
-        characterRestSheet(c).spells.some((x) => x.id === spell.id && x.source === "Warlock");
       const minds =
         ofPact &&
+        !outside &&
+        !through &&
         action.damage_type === "psychic" &&
-        !!spell.mechanics?.damage.length &&
-        !spell.mechanics.damage_types.includes("psychic") &&
+        canTurnPsychic(spell) &&
         encounterCombatant(e, c.id, ctx).rules.includes("psychic_spells");
       const plainCast = minds ? psychicSpell(changed) : changed;
       // Divine Intervention and the like cast it with a use of their own, not with a slot (P22).
@@ -19028,7 +19044,7 @@ export function spellRangeBonus(
     if (r.spell === spell.id && base >= r.min_range) bonus += r.bonus;
   }
   // Improved Illusions (P53): "an Illusion spell … has a range of 10+ feet": 60 feet more.
-  if (sheet.rules.includes("improved_illusions") && spell.school.toLowerCase() === "illusion")
+  if (sheet.rules.includes("improved_illusions") && schoolOf(spell, sheet.rules) === "illusion")
     bonus += base >= 10 ? 60 : 0;
   return bonus;
 }

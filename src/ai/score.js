@@ -383,8 +383,14 @@ export function heldWorth(scene) {
   // Animal Shapes don't end with Concentration.
   const { shape, concentrating } = scene.me;
   const form = shape && concentrating && !['wild-shape', 'animal-shapes'].includes(shape.source) ? worth(scene.me) : 0;
-  scene.held ??= Math.max(level > 5 ? HELD_PER_LEVEL * level : HELD, form, keptWorth(scene) + highWorth(scene));
+  scene.held ??= Math.max(level > 5 ? HELD_PER_LEVEL * level : HELD, form, keptWorth(scene) + highWorth(scene) + spiritWorth(scene));
   return scene.held;
+}
+/** What the spirits still do that would go with it: as much as a new one would, less for one that is hurt. */
+function spiritWorth({ me, friends, profile: { priorities }, standing }) {
+  if (!standing.length) return 0;
+  return friends.filter(({ id, down }) => !down && me.holding?.spirits?.includes(id))
+    .reduce((sum, x) => sum + (priorities.kill / 3) * x.power * TURNS * 0.8 * Math.min(1, 0.4 + x.left / x.max), 0);
 }
 /** What a spell of level 6 to 9 does that isn't a condition or a changed roll. Looking ahead doesn't see it. */
 function highWorth(scene) {
@@ -759,6 +765,8 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
   sum += brokenWorth(scene, does, target);
   // A scratch would only wake it.
   if (target.wakes && expected > 0 && expected < left) sum -= chance * HOLDS.unconscious * target.power;
+  // Whoever a Hypnotic Pattern holds can wait, as long as someone else is still fighting.
+  if (target.dazed && expected > 0 && expected < left && scene.standing.some(({ dazed, wakes }) => !dazed && !wakes)) sum -= chance * HOLDS.incapacitated * target.power;
   if (does.also) {
     // It only matters for someone the hit itself doesn't drop.
     const stays = clamp(0, 2 * (1.25 - full(does.damage) * dulls / left), 1);

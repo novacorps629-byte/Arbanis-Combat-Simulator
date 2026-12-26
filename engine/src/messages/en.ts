@@ -1016,11 +1016,13 @@ export const MESSAGES_EN = {
   "curse.dooms": "Death Knock: the hit on {name} is a Critical Hit.",
   "curse.brands": "Witch's Brand: {name} takes {amount} more Necrotic damage.",
   "curse.too_soon": "{label}: the save at the end of {name}'s first turn can't end it.",
-  "curse.bursts": "{label} bursts out of {name}: each enemy within 10 feet makes a Constitution save.",
+  "curse.bursts":
+    "{label} bursts out of {name}: each enemy within 10 feet makes a Constitution save.",
   "curse.burst": "{label}: {name} saves ({save}) and takes {amount} Necrotic damage.",
   "curse.passed": "{by} passes {label} from {name} to {target}: {save}.",
   "brew.transmuted": "{name} turns a {item} into a {other}.",
-  "decision.passed_down": "{name} died under your curses. Use your Reaction to pass one of them on?",
+  "decision.passed_down":
+    "{name} died under your curses. Use your Reaction to pass one of them on?",
   "curse.resisted_legendary":
     "{name} resists {label} with Legendary Resistance: the Curse Point is spent, and it can't be tried again yet.",
   "familiar.recalled": "{name} calls {familiar} back.",
@@ -1299,7 +1301,8 @@ export const MESSAGES_EN = {
   "issue.background_for_bonuses": "Choose a background to apply its bonuses",
   "issue.apply_bonuses": "Apply your {background} bonuses",
   "issue.max_level": "Characters can't go past level {level}",
-  "issue.fixed_hit_points": "A {class} always takes the fixed Hit Points for a level, and never rolls them",
+  "issue.fixed_hit_points":
+    "A {class} always takes the fixed Hit Points for a level, and never rolls them",
   "issue.hp_roll_too_high": "Hit Die roll {hp} is higher than a d{die}",
   "issue.multiclass": "Can't multiclass into {class}: {unmet, list, semicolon}",
   "issue.multiclass_needs":

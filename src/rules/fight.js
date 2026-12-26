@@ -1196,7 +1196,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
         // Hunger of Hadar: which of its two kinds of damage a higher slot adds to.
         const { starts } = mechanics?.zone ?? {};
         const types = picked?.damage_type ? { damage_type: mechanics.damage_types }
-          : starts?.upcast && levels.length > 1 ? { damage_type: [starts.type, ...mechanics.damage.map(({ type }) => type)] } : {};
+          : starts?.upcast && levels.length > 1 ? { damage_type: [starts.type, ...mechanics.damage.map(({ type }) => type), ...(more.damage_type ?? [])] } : {};
         const spared = picked ?? (mechanics?.save?.spares === 'chosen' ? { unaffected: state.encounter.combatants.filter(({ side }) => side === me.side).map(({ id }) => id) } : {});
         // Shown aimed at the first enemy it can reach.
         const aims = state.encounter.combatants.filter((x) => x.side !== me.side && x.position && !isDead(state, x) && !isHiddenFrom(state, who, x.id));
@@ -1650,6 +1650,8 @@ export function observe(state, side) {
       opened: encounter.marks.some(({ kind, on, by, others }) => on === c.id && ['advantage_against', 'outlined'].includes(kind) && !(others && by === encounter.order[encounter.turn])) || isReckless(state, c),
       // Anyone can see that a blow would wake it, as after the Rogue's Knock Out or Sleep.
       wakes: encounter.effects.some(({ target, condition, ends_on: ends }) => target === c.id && condition === 'unconscious' && ends.includes('damage')),
+      // And a Hypnotic Pattern ends for whoever is hurt.
+      dazed: encounter.effects.some(({ target, condition, ends_on: ends }) => target === c.id && condition === 'incapacitated' && ends.includes('damage')),
       // Unseen isn't unknown: only someone who has hidden can't be placed (page 14).
       // Charmed by this side, so that it leaves everyone on it alone, until they hurt it.
       tamed: encounter.marks.some(({ on, by, modifier }) => on === c.id && modifier?.charmed && modifier.charmed !== 'charmer' && memberOf(state, by)?.side === side),

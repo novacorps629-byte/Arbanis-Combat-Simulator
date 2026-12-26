@@ -596,6 +596,7 @@ export const FEATURE_RULES = [
   "thought_shield",
   "create_thrall",
   "improved_illusions",
+  "phantasmal_creatures",
   "illusory_self",
   "dreadful_strikes",
   "beguiling_twist",

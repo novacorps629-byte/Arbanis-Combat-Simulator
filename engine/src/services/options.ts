@@ -49,6 +49,7 @@ import {
   extraAction,
   feetApart,
   hasOwnAction,
+  limitOf,
   monsterDef,
   outOfFight,
   reachesFar,
@@ -685,6 +686,8 @@ export function combatantOptions(
             })
           : null;
         if (levels && !levels.length) continue;
+        const limit = limitOf(casts, spell, play.uses);
+        if (limit && limit.spent >= limit.max) continue;
         const targets: TargetSpec = casts.self_only
           ? { kind: "self", count: null, range: null, ids: [c.id], area: null }
           : spellTargets(spell);

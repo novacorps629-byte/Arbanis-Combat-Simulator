@@ -858,6 +858,9 @@
                         },
                         "later": {
                           "type": "boolean"
+                        },
+                        "limit": {
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -892,6 +895,9 @@
                     }
                   },
                   "heard": {
+                    "type": "boolean"
+                  },
+                  "ki": {
                     "type": "boolean"
                   },
                   "withers": {

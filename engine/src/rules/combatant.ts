@@ -474,8 +474,8 @@ export type Decide = ((decision: Decision) => boolean) & {
   readonly undoes?: (roller: Combatant, total: number, dc: number) => "fail" | "reroll" | null;
   /** A save that fails is made to succeed (Wishbone). */
   readonly rescues?: (roller: Combatant, total: number, dc: number) => boolean;
-  /** How a save came out in the end. */
-  readonly saved?: (roller: Combatant, success: boolean) => void;
+  /** How a save came out in the end, and the conditions it was to avoid or end. */
+  readonly saved?: (roller: Combatant, success: boolean, against: readonly string[]) => void;
 };
 const recommend: Decide = (d) => d.recommended;
 
@@ -1881,7 +1881,7 @@ export function rollSavingThrow(
 ): SaveResult {
   const noted = (result: SaveResult, dice: readonly number[]): SaveResult => {
     rng.note?.({ kind: "save", by: combatant.id, dice, result, why });
-    decide.saved?.(combatant, result.success);
+    decide.saved?.(combatant, result.success, against);
     return result;
   };
   const bonus = combatant.saving_throws[ability];

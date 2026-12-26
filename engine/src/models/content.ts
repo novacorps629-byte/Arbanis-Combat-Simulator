@@ -170,12 +170,15 @@ export type EffectTarget =
   | (typeof EFFECT_TARGET_NAMES)[number]
   | `skill.${Skill}`
   | `save.${Ability}`
+  /** Checks with one ability, skills or not (Otherworldly Glamour; our addition). */
+  | `checks.${Ability}`
   | `score.${Ability}`;
 /** Every effect target the sheet understands; content using any other target is rejected. */
 export const EFFECT_TARGETS: readonly EffectTarget[] = [
   ...EFFECT_TARGET_NAMES,
   ...SKILLS.map((s) => `skill.${s}` as const),
   ...ABILITIES.map((a) => `save.${a}` as const),
+  ...ABILITIES.map((a) => `checks.${a}` as const),
   ...ABILITIES.map((a) => `score.${a}` as const),
 ];
 
@@ -587,6 +590,22 @@ export const FEATURE_RULES = [
   "spell_shell",
   "wild_magic_surge",
   "controlled_chaos",
+  // P53, group 5.
+  "psychic_spells",
+  "eldritch_hex",
+  "thought_shield",
+  "create_thrall",
+  "improved_illusions",
+  "illusory_self",
+  "dreadful_strikes",
+  "beguiling_twist",
+  "fey_reinforcements",
+  "misty_wanderer",
+  "invoke_duplicity",
+  "tricksters_transposition",
+  "improved_duplicity",
+  "bestial_fury",
+  "share_spells",
 ] as const;
 export type FeatureRule = (typeof FEATURE_RULES)[number];
 
@@ -775,6 +794,13 @@ export const SUBCLASS_FEATURES = [
   "clockwork_cavalcade",
   "arcane_ward",
   "surge_teleport",
+  "clairvoyant_combatant",
+  "blessing_of_the_trickster",
+  "invoke_duplicity",
+  "move_duplicity",
+  "end_duplicity",
+  "command_beast",
+  "beast_strikes",
 ] as const;
 
 /**
@@ -3581,6 +3607,8 @@ const MonsterDeedSchema = z.discriminatedUnion("do", [
     or_ally: z.string().optional(),
     /** From one tree to another, which it needn't see (the dryad's Tree Stride): the caller knows where they are. */
     trees: z.boolean().optional(),
+    /** What a Fey Spirit does right after it (Summon Fey, P53): its mood. */
+    then: z.enum(["fuming", "mirthful", "tricksy"]).optional(),
   }),
   /** A move of part of its Speed. */
   z.strictObject({

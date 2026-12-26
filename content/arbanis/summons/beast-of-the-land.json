@@ -1,0 +1,137 @@
+{
+  "id": "beast-of-the-land",
+  "name": "Beast of the Land",
+  "source": "arbanis",
+  "description": "The companion of a Beast Master, in our own words. It takes no action but the Dodge action unless its Ranger commands it.",
+  "stat_block": {
+    "size": "Medium",
+    "creature_type": "Beast",
+    "alignment": "Neutral",
+    "armor_class": "=13 + ability_mod",
+    "initiative": 2,
+    "hit_points": "=5 + 5 * class_level",
+    "hit_dice": null,
+    "speed": {
+      "walk": 40,
+      "climb": 40
+    },
+    "abilities": {
+      "str": 14,
+      "dex": 14,
+      "con": 15,
+      "int": 8,
+      "wis": 14,
+      "cha": 11
+    },
+    "saving_throws": {
+      "str": "=pb + 2",
+      "dex": "=pb + 2",
+      "con": "=pb + 2",
+      "int": "=pb - 1",
+      "wis": "=pb + 2",
+      "cha": "=pb + 0"
+    },
+    "skills": {
+      "acrobatics": "=pb + 2",
+      "athletics": "=pb + 2",
+      "perception": "=pb + 2",
+      "stealth": "=pb + 2"
+    },
+    "senses": "Darkvision 60 ft.; Passive Perception 12",
+    "passive_perception": 12,
+    "languages": "Understands the languages you know",
+    "cr": "None",
+    "xp": 0,
+    "proficiency_bonus": "=pb",
+    "multiattack": "=if(class_level >= 11, 2, 1)",
+    "traits": [
+      {
+        "name": "Primal Bond",
+        "text": "The beast adds its Ranger's Proficiency Bonus to its ability checks and saving throws."
+      }
+    ],
+    "actions": [
+      {
+        "only": "class_level >= 11",
+        "name": "Multiattack",
+        "text": "The beast makes two attacks, using Beast's Strike and Beast's Strike (Force) in any combination."
+      },
+      {
+        "name": "Beast's Strike",
+        "text": "_Melee Attack Roll:_ +{spell_attack}, reach 5 ft. _Hit:_ 1d8 + {2 + ability_mod} Slashing damage. After moving 20 feet straight toward the target it deals 1d6 Slashing damage more, and a Large or smaller target falls Prone.",
+        "attack": {
+          "kind": "melee",
+          "bonus": "=spell_attack",
+          "reach": 5,
+          "damage": [
+            {
+              "average": "=6 + ability_mod",
+              "dice": "1d8",
+              "bonus": "=2 + ability_mod",
+              "type": "slashing"
+            },
+            {
+              "average": 3,
+              "dice": "1d6",
+              "bonus": 0,
+              "type": "slashing",
+              "when": "charge"
+            }
+          ],
+          "charge": 20,
+          "on_hit": [
+            {
+              "max_size": "large",
+              "conditions": [
+                "prone"
+              ],
+              "charge": 20
+            }
+          ]
+        }
+      },
+      {
+        "only": "class_level >= 7",
+        "name": "Beast's Strike (Force)",
+        "text": "_Melee Attack Roll:_ +{spell_attack}, reach 5 ft. _Hit:_ 1d8 + {2 + ability_mod} Force damage. After moving 20 feet straight toward the target it deals 1d6 Force damage more, and a Large or smaller target falls Prone.",
+        "attack": {
+          "kind": "melee",
+          "bonus": "=spell_attack",
+          "reach": 5,
+          "damage": [
+            {
+              "average": "=6 + ability_mod",
+              "dice": "1d8",
+              "bonus": "=2 + ability_mod",
+              "type": "force"
+            },
+            {
+              "average": 3,
+              "dice": "1d6",
+              "bonus": 0,
+              "type": "force",
+              "when": "charge"
+            }
+          ],
+          "charge": 20,
+          "on_hit": [
+            {
+              "max_size": "large",
+              "conditions": [
+                "prone"
+              ],
+              "charge": 20
+            }
+          ]
+        }
+      }
+    ],
+    "bonus_actions": [
+      {
+        "only": "class_level >= 7",
+        "name": "Exceptional Training",
+        "text": "The beast takes the Dash, Disengage, Dodge, or Help action."
+      }
+    ]
+  }
+}

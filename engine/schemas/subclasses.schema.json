@@ -738,6 +738,12 @@
                   "save.int",
                   "save.wis",
                   "save.cha",
+                  "checks.str",
+                  "checks.dex",
+                  "checks.con",
+                  "checks.int",
+                  "checks.wis",
+                  "checks.cha",
                   "score.str",
                   "score.dex",
                   "score.con",
@@ -1330,7 +1336,22 @@
               "spell_breaker",
               "spell_shell",
               "wild_magic_surge",
-              "controlled_chaos"
+              "controlled_chaos",
+              "psychic_spells",
+              "eldritch_hex",
+              "thought_shield",
+              "create_thrall",
+              "improved_illusions",
+              "illusory_self",
+              "dreadful_strikes",
+              "beguiling_twist",
+              "fey_reinforcements",
+              "misty_wanderer",
+              "invoke_duplicity",
+              "tricksters_transposition",
+              "improved_duplicity",
+              "bestial_fury",
+              "share_spells"
             ]
           }
         },
@@ -1560,7 +1581,14 @@
                   "bastion_of_law",
                   "clockwork_cavalcade",
                   "arcane_ward",
-                  "surge_teleport"
+                  "surge_teleport",
+                  "clairvoyant_combatant",
+                  "blessing_of_the_trickster",
+                  "invoke_duplicity",
+                  "move_duplicity",
+                  "end_duplicity",
+                  "command_beast",
+                  "beast_strikes"
                 ]
               },
               "activates": {

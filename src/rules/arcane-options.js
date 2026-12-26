@@ -6,7 +6,7 @@
 import * as engine from '../../engine/dist/index.js';
 import { parseDice } from '../core/dice.js';
 import { distance, key } from '../core/grid.js';
-import { effectOf } from './effects.js';
+import { effectOf, typesOf } from './effects.js';
 import { around, context, isDead, isDown, memberOf, viewOf } from './fight.js';
 import { castWays, isHelpful } from './more-options.js';
 import { spaceOf } from './movement.js';
@@ -71,7 +71,7 @@ function images(state, me, spell, slot, offer) {
   const { size } = spell.mechanics.area;
   const side = size / 5;
   const enemies = enemiesOf(state, me);
-  const choose = { area: { ...spell.mechanics.area, range: Number.parseInt(spell.range, 10) } };
+  const choose = { area: { ...spell.mechanics.area, range: Number.parseInt(spell.range, 10) + engine.spellRangeBonus(context(state), me, spell) } };
   const { width, height } = around(state).map;
   for (const x of enemies) {
     const { position: from, size: own } = spaceOf(state, me.id);
@@ -175,8 +175,9 @@ export function offerArcane(state, me, { action, targets }, offer) {
       // Dragon's Breath is given to a friend, and the others go at an enemy.
       if (own !== Boolean(m.wielded) || (!own && isHiddenFrom(state, me.id, id))) continue;
       const enemy = own ? enemiesOf(state, me)[0]?.id : id;
-      const type = typeFor(state, me, m.damage_types, enemy);
-      offer(id, { targets: [id], damage_type: type }, { way: type, choose: { damage_type: [...m.damage_types] } });
+      const types = typesOf(state, me, spell);
+      const type = typeFor(state, me, types, enemy);
+      offer(id, { targets: [id], damage_type: type }, { way: type, choose: { damage_type: types } });
     }
   } else return offerHigher(state, me, { action, targets, spell, slot }, offer);
   return true;

@@ -7,6 +7,7 @@ import * as engine from '../../engine/dist/index.js';
 import { placeArea } from '../core/area.js';
 import { parseDice } from '../core/dice.js';
 import { key, spaceSquares, squareName } from '../core/grid.js';
+import { fromDouble } from './double.js';
 import { offerCauldron } from './cauldron.js';
 import { effectOf, itemCasting } from './effects.js';
 import { around, context, engineCheck, isDead, memberOf, viewOf } from './fight.js';
@@ -325,6 +326,10 @@ const clear = (state, me, at) => Math.min(60, ...others(state, me, { ally: false
 const touches = (at, side, { position: { x, y }, size }) => x < at.x + side && x + size > at.x && y < at.y + side && y + size > at.y;
 /** What a Wild Magic Surge has left going on for someone. */
 const surging = (state, { id }, word) => state.encounter.marks.some((m) => m.kind === 'surge' && m.on === id && m.word === word);
+/** A Beast Master's companion, while it is up, and what it has been told to do on its turn. */
+export const beastOf = (state, me) => state.encounter.combatants.find((x) => x.summon?.by === me.id && x.summon.source.endsWith(':primal-companion') && !isDead(state, x));
+export const heeds = (state, beast) => state.encounter.marks.find(({ kind, on }) => kind === 'heeding' && on === beast.id)?.word;
+
 const SECOND = {
   surge_teleport({ state, me, offer }) {
     if (!surging(state, me, 'hops')) return;
@@ -411,6 +416,33 @@ const SECOND = {
     const point = viewOf(state, me.id).rules.includes('improved_shadow_step') && sheet.play.uses.some(({ key: id, max, spent }) => id === 'monk:focus-points' && max > spent);
     if (shaded.length) offer({ to: shaded[0] }, { choose: { to: { feet: 60, squares: shaded.map(squareName) } } });
     if (point && all.length) offer({ to: all[0], amount: 1 }, { label: `${entry.label} (1 Focus Point, in any light, with an Unarmed Strike)`, choose: { to: { feet: 60, squares: all.map(squareName) } } });
+  },
+  command_beast({ state, me, entry, offer }) {
+    const beast = beastOf(state, me);
+    if (beast && heeds(state, beast) !== 'any') offer({}, { label: `${entry.label} (any action)`, target: beast.id });
+  },
+  beast_strikes({ state, me, entry, offer }) {
+    const beast = beastOf(state, me);
+    if (beast && !heeds(state, beast)) offer({}, { label: entry.label, target: beast.id });
+  },
+  blessing_of_the_trickster({ state, me, entry, offer, on }) {
+    const { on: has } = state.encounter.marks.find(({ kind, by }) => kind === 'sly' && by === me.id) ?? {};
+    if (has !== me.id) offer({ target: me.id }, { label: `${entry.label} on ${me.name}`, target: me.id });
+    on(others(state, me, { ally: true }).filter(({ id }) => id !== has));
+  },
+  invoke_duplicity({ state, me, entry, offer }) {
+    const squares = toEnemies(state, me, squaresToAppear(state, me, 30));
+    if (squares.length) offer({ to: squares[0] }, { label: `${entry.label}, within 30 feet`, choose: { to: { feet: 30, squares: squares.map(squareName) } } });
+  },
+  move_duplicity({ state, me, entry, offer }) {
+    const there = fromDouble(state, me);
+    if (!there) return;
+    const near = (position) => feetBetween(state, spaceOf(state, me.id), { ...spaceOf(state, me.id), position, altitude: 0 }) <= 120;
+    const squares = toEnemies(there, me, squaresToAppear(there, me, 30, false, me)).filter(near);
+    if (squares.length) offer({ to: squares[0] }, { label: `${entry.label}, up to 30 feet`, choose: { to: { squares: squares.map(squareName) } } });
+  },
+  end_duplicity({ state, me, offer }) {
+    if (fromDouble(state, me)) offer();
   },
   move_darkness({ state, me, offer }) {
     const zone = state.encounter.zones.find(({ by, spell, point }) => by === me.id && spell === 'darkness' && point);
@@ -523,9 +555,9 @@ export function swiftly(state, me, spells) {
   const { rules } = viewOf(state, me.id);
   // A Wild Magic Surge (wild-magic-sorcery.json) makes every spell that quick for a minute.
   const quick = surging(state, me, 'quick');
-  if (me.character === null || !(quick || ['swift_spells', 'spell_breaker'].some((id) => rules.includes(id)))) return [];
+  if (me.character === null || !(quick || ['swift_spells', 'spell_breaker', 'improved_illusions'].some((id) => rules.includes(id)))) return [];
   // Dispel Magic for an Abjurer (abjurer.json).
-  const swift = (id) => quick || rules.includes('swift_spells') || (rules.includes('spell_breaker') && id === 'dispel-magic');
+  const swift = (id) => quick || rules.includes('swift_spells') || (rules.includes('spell_breaker') && id === 'dispel-magic') || (rules.includes('improved_illusions') && id === 'minor-illusion');
   return spells
     .filter(({ cost, action }) => cost === 'action' && !action.metamagic && swift(action.spell))
     .map((entry) => ({ ...entry, cost: 'bonus_action', label: `${entry.label} as a Bonus Action`, action: { ...entry.action, bonus_action: true } }));

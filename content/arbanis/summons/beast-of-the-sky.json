@@ -1,0 +1,108 @@
+{
+  "id": "beast-of-the-sky",
+  "name": "Beast of the Sky",
+  "source": "arbanis",
+  "description": "The companion of a Beast Master, in our own words. It takes no action but the Dodge action unless its Ranger commands it.",
+  "stat_block": {
+    "size": "Small",
+    "creature_type": "Beast",
+    "alignment": "Neutral",
+    "armor_class": "=13 + ability_mod",
+    "initiative": 3,
+    "hit_points": "=4 + 4 * class_level",
+    "hit_dice": null,
+    "speed": {
+      "walk": 10,
+      "fly": 60
+    },
+    "abilities": {
+      "str": 6,
+      "dex": 16,
+      "con": 13,
+      "int": 8,
+      "wis": 14,
+      "cha": 11
+    },
+    "saving_throws": {
+      "str": "=pb - 2",
+      "dex": "=pb + 3",
+      "con": "=pb + 1",
+      "int": "=pb - 1",
+      "wis": "=pb + 2",
+      "cha": "=pb + 0"
+    },
+    "skills": {
+      "acrobatics": "=pb + 3",
+      "athletics": "=pb - 2",
+      "perception": "=pb + 2",
+      "stealth": "=pb + 3"
+    },
+    "senses": "Darkvision 60 ft.; Passive Perception 12",
+    "passive_perception": 12,
+    "languages": "Understands the languages you know",
+    "cr": "None",
+    "xp": 0,
+    "proficiency_bonus": "=pb",
+    "multiattack": "=if(class_level >= 11, 2, 1)",
+    "traits": [
+      {
+        "name": "Flyby",
+        "text": "The beast doesn't provoke Opportunity Attacks when it flies out of an enemy's reach.",
+        "no_opportunity_attacks": "flying"
+      },
+      {
+        "name": "Primal Bond",
+        "text": "The beast adds its Ranger's Proficiency Bonus to its ability checks and saving throws."
+      }
+    ],
+    "actions": [
+      {
+        "only": "class_level >= 11",
+        "name": "Multiattack",
+        "text": "The beast makes two attacks, using Beast's Strike and Beast's Strike (Force) in any combination."
+      },
+      {
+        "name": "Beast's Strike",
+        "text": "_Melee Attack Roll:_ +{spell_attack}, reach 5 ft. _Hit:_ 1d4 + {3 + ability_mod} Slashing damage.",
+        "attack": {
+          "kind": "melee",
+          "bonus": "=spell_attack",
+          "reach": 5,
+          "damage": [
+            {
+              "average": "=5 + ability_mod",
+              "dice": "1d4",
+              "bonus": "=3 + ability_mod",
+              "type": "slashing"
+            }
+          ]
+        }
+      },
+      {
+        "only": "class_level >= 7",
+        "name": "Beast's Strike (Force)",
+        "text": "_Melee Attack Roll:_ +{spell_attack}, reach 5 ft. _Hit:_ 1d4 + {3 + ability_mod} Force damage.",
+        "attack": {
+          "kind": "melee",
+          "bonus": "=spell_attack",
+          "reach": 5,
+          "damage": [
+            {
+              "average": "=5 + ability_mod",
+              "dice": "1d4",
+              "bonus": "=3 + ability_mod",
+              "type": "force"
+            }
+          ]
+        }
+      }
+    ],
+    "bonus_actions": [
+      {
+        "only": "class_level >= 7",
+        "name": "Exceptional Training",
+        "text": "The beast takes the Dash, Disengage, Dodge, or Help action."
+      }
+    ]
+  }
+}

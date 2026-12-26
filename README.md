@@ -54,6 +54,13 @@ This downloads Node.js for Windows, checks that it is the right file, and writes
 
 The map is drawn by `web/ground.js`, for this screen and the replay page. Both pages have it and `web/frames.js` copied in where they say `/* SHARED */`.
 
+## The character screen
+
+"Make or change a character" on the start page opens `web/character.html`, with `src/run/character-screen.js` behind it. The engine's character builder decides what may be chosen.
+
+- Characters are saved in `content/arbanis/characters` with `"source": "the character screen"`. Those that came with the simulator are never written over, but can be copied.
+- `carry` on a saved character is the extra gear it brings to a new fight. A saved fight keeps the gear it was saved with, and uses the character's newest class, level, abilities and spells.
+
 ## The paste screen
 
 "Paste a stat block" on the start page, and "Paste its stat block" where monsters are added to a fight, open a screen for the text of a creature. `src/run/creature-screen.js` does the work, with the same reader as `sim import-monster` below.
@@ -198,7 +205,7 @@ A state is plain JSON and never changes. After reading one from a file, give it 
 
 When someone may react, the fight stops and `legalOptions` gives that creature's choices, one of them to do nothing. `src/rules/moments.js` holds the moments between actions, such as a turn ending or a creature falling to 0 Hit Points. The ones inside a roll come from the engine. `src/rules/senses.js` says who can see whom and who can still react.
 
-The settings, with the rulings they come from, are in `src/rules/settings.js` (including `split.maximum` and `suffocating.starts` for monsters' special abilities, and `guardian.amulet`, `mimic.form`, `vampire.stake`, `insects.speed` and `halfDragon.origin` for monster traits, and `polymorph.unrated` for what a spell called) and `src/core/grid.js` (including `burrow.under`, whether a burrower passes under thin walls and doors).
+The settings, with the rulings they come from, are in `src/rules/settings.js` (including `split.maximum` and `suffocating.starts` for monsters' special abilities, and `guardian.amulet`, `mimic.form`, `vampire.stake`, `insects.speed` and `halfDragon.origin` for monster traits, `shapes.start` for the form a lycanthrope starts in, `guardian.stores` for the spell in a Shield Guardian, and `polymorph.unrated` for what a spell called) and `src/core/grid.js` (including `burrow.under`, whether a burrower passes under thin walls and doors).
 
 `src/rules/movement.js` has everything about moving. A move stops whenever another creature may react, such as with an Opportunity Attack. `legalOptions` then gives that creature's choices, each with `kind: 'reaction'`, and always one to do nothing. The move goes on after the answer. A move option goes the safest way. When it isn't safe, `provokes` names the enemies whose reach it leaves, and a cheaper but more dangerous way is an option of its own, with an `id` that ends in `:short`. `src/rules/moments.js` explains how other rules can add Reactions.
 
@@ -216,7 +223,7 @@ The same file offers jumps and dragging. An option with `jumps: true` is a leap,
 
 `src/rules/higher-options.js` offers the Wizard's and Sorcerer's spells of levels 3 to 5 that need more than a target: where a spirit, a hound or an Arcane Hand appears, what the hand does, whom a Resilient Sphere closes around, and where Passwall opens. `src/rules/metamagic.js` says which Metamagic a spell can have, and `src/handlers/lost-control.js` plays the turns of whoever Fear or Confusion has hold of. Someone dominated is on its master's side until the spell ends. Phantom Steed is cast before the fight, by a profile rule with `before-fight`. The tactics don't cast Passwall or Gaseous Form by themselves.
 
-`src/rules/highest-options.js` offers the spells of levels 6 to 9 that need more than a target: where walls, cages and several areas go, who leaves the fight along with a Teleport, which spell a Wish stands in for, and what goes on in later turns, such as a new target for Eyebite. Contingency, Create Undead, Forbiddance, Foresight, Heroes' Feast, Magic Jar, Mind Blank, Regenerate, Simulacrum and Symbol are cast before the fight, by a profile rule with `before-fight`. `content/srd/coverage.json` says for each spell what was left out. The tactics seldom cast Earthquake or Storm of Vengeance by themselves, because on most maps these would hit their own side too.
+`src/rules/highest-options.js` offers the spells of levels 6 to 9 that need more than a target: where walls, cages and several areas go, who leaves the fight along with a Teleport, which spell a Wish stands in for, and what goes on in later turns, such as a new target for Eyebite. Contingency, Create Undead, Forbiddance, Foresight, Heroes' Feast, Magic Jar, Regenerate, Simulacrum and Symbol are cast before the fight, by a profile rule with `before-fight`. Mind Blank can be cast either way. Symbol is only placed where it leaves its caster's own side more than 60 feet away. `content/srd/coverage.json` says for each spell what was left out. The tactics seldom cast Earthquake or Storm of Vengeance by themselves, because on most maps these would hit their own side too.
 
 `src/rules/familiars.js` puts a familiar on the map before the fight starts: a witch's, or that of a character who knows Find Familiar. For the second, a setup says `"familiar": { "form": "owl", "type": "fey", "at": "D8" }`.
 

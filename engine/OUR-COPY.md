@@ -456,7 +456,6 @@ A stat block's own text now works from structured fields, on `attack`, `save`, t
 - A few spells in stat blocks are only text, because the importer doesn't read "casts the _..._ spell" and some other wordings. The Cultist Fanatic's Spiritual Weapon is corrected in `content/srd/patches.json`. Still to do, none of them in stage 1: Cloaker, Cloud Giant (Misty Step), Dust Mephit, Ghost, Pit Fiend, Stone Golem, Succubus, Unicorn and the hags' Coven Magic.
 - The number of attacks in a Multiattack is wrong for a few creatures, none of them in stage 1. It adds up alternatives for the Barbed Devil, Clay Golem and Medusa, which is corrected in `content/srd/patches.json`. The Clay Golem has 2, and 3 in the turns it uses Hasten. It is missing for five more. The Oni and Vampire have theirs, 2, in the same file. The Dryad, Hydra and Mummy Lord are left to P29. For the Dryad and Mummy Lord that makes no difference, but the Hydra makes one attack instead of one for each head.
 - The Storm Giant's Lightning Storm had no area, and the Giant Ape's Boulder Toss no range. Both are corrected in `content/srd/patches.json`.
-- A Multiattack that can replace an attack with a use of Spellcasting still can't: that waits for P32. What else a Multiattack does besides attacks works since P31.
 - A dead character still makes the save at the end of its last turn against an effect such as Hold Person. It changes nothing.
 
 - A thin wall gives no cover to someone right behind it: two creatures on either side of one have no cover from each other, and further back it can count as Half. Our own grid gets this right, so it only matters without a `grid`.
@@ -701,6 +700,30 @@ The rules are Allen's (the build kit V4, and the War Domain sheet, D177), so non
 - **Changing shape.** Whoever had burrowed in a form that ends, and can't burrow itself, comes up out of the ground. The rules don't say what happens to it.
 
 The code is in `src/models`, `src/rules` (`build-resolution.ts`, `casting.ts`, `combatant.ts`, `sheet.ts`), `src/services` (`encounter.ts`, `play.ts`, `witchcraft.ts`), `src/index.ts` and `src/messages/en.ts`. `schemas/` and the saved list of public names are regenerated. The tests are in `test/rules/witch-levels.rules.js`, `witch-charms.rules.js`, `war-domain.rules.js` and `test/ai/arbanis.rules.js`, outside the engine.
+
+### Casters, shape-changers and summoners (P32, 2026-12-25)
+
+What monsters do with spells, forms and other creatures, as data in `content/srd/patches.json`. Pages are from the SRD 5.2.1.
+
+- **What a stat block can say.** `casts.twice` (Hellfire Spellcasting: two spells with one action, one of them this one), `casts.shuns_light` (Phantasms), the note "another creature" on a spell (Unicorn's Blessing), `stores` (Spell Storing), `escapes` (Misty Escape), `targets.or_charmed` (a vampire's Bite), and the deeds `shift`, `raise`, `animate` and `ethereal` with `brings`.
+- **Casting in a Multiattack.** `cast` takes `multiattack` and `replaces`, like `save_action`: the spell is one of the attacks, or goes beside them. Which spells may do that is for the caller, who reads the text.
+- **Shape-Shift.** A combatant's `form` is one of the forms of its own stat block. `formedMonster` in `src/rules/shapes.ts` gives that form's size, Speeds and abilities ("Bite (Wolf or Hybrid Form Only)"), and `formOf` says which it is. Hit Points and everything else stay. A vampire's mist takes no actions and resists everything but sunlight. The settings `mimic` and `shapes` say which form a creature starts in.
+- **Moonbeam (p. 151)** gives a shape-shifted creature that fails its save the true form back, also from Wild Shape and Polymorph, and keeps it so until it has left the light (`beamed`).
+- **Create Specter and Animate Trees.** `bring` has become `bringOne`, which can also say what the new creature lacks, its scores, and how far from its maker it lasts (`leash`). The caller says where the trees are.
+- **Shield as a monster's Reaction.** `shieldOf` and the Counterspell of a stat block share one count of uses (`reactionSpell`).
+- **The new action `store`** puts a spell in a Shield Guardian before the fight starts, with its caster's numbers. It keeps the caster's ability modifier (`casts.modifier`) and the spell's own casting time.
+- **After Antigravity's review of pull request 68.** The deed `ethereal` can be a spell (`spell`, the ghost's), can't be done in an Antimagic Field (p. 109) or while befuddled, and needs a save in a Forcecage (p. 134). Moonbeam holds only whoever was shape-shifted when it failed the save, and a vampire that it holds is destroyed at 0 Hit Points. A cloud of mist can't be on a water square, only above it (p. 336). The dryad's Charm Monster ends when it casts the spell again (p. 282).
+
+The code is in `src/models` (`content.ts`, `encounter.ts`), `src/rules` (`shapes.ts`, `rng.ts`), `src/services` (`encounter.ts`, `monster-effects.ts`, `options.ts`), `src/index.ts` and `src/messages/en.ts`. `schemas/` and the bundled content are regenerated. The tests are in `test/rules/casters-shapes.rules.js` and `test/ai/casters-shapes.rules.js`, outside the engine.
+
+### Corrections to the spells of levels 6 to 9 (P27, 2026-12-25)
+
+Found by a review of P27 and checked against the SRD 5.2.1. Tests: `test/rules/p27-corrections.rules.js`.
+
+- `services/highest-spells.ts`: what a globe or an Antimagic Field keeps out is now also left out of the Power Words, Maze, Mass Heal, Heal's cure and Conjure Celestial. Disintegrate reaches 60 feet when aimed at a creation of force, and makes a hole in a caged Forcecage (`breached`) instead of ending it. Mass Heal cures only whom it heals (`restores.cures`). Whoever falls into a fissure of an Earthquake has to climb out (modifier `pit`). Tsunami lasts six rounds. Storm of Vengeance is a circle, and its wind disperses gas from the fifth turn on (`gusts`). Prismatic Wall blinds only who sees it, and sheds light. An Antimagic Field lets time go on for what it suppresses, and puts forms and lasting spells aside too (`suppressed.shape`, `suppressed.lasting`).
+- `services/encounter.ts`: an effect that becomes permanent as its time runs out stays (Flesh to Stone). A simulacrum shares its caster's Initiative and can't cast Simulacrum. The target of Animal Shapes can end it with a Bonus Action. Reverse Gravity asks a save only of whoever has something fixed beside it. True Polymorph gives the creature type of the new form.
+- `rules/shapes.ts`, `services/play.ts`: Animal Shapes keeps Intelligence, Wisdom and Charisma. A form knows which spell it came from (`shape_source`).
+- `services/options.ts`: more spells among those that Wish is offered for.
 
 ### The Eldritch Knight, Arcane Trickster, Light, Glamour, Moon, Sea and Stars (P53, group 3, 2026-12-25)
 

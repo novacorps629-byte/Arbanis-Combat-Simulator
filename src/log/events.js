@@ -264,7 +264,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
       }),
     severed: ({ by, target, why, dealt, left }) => add({ type: 'wall-damage', who: by, target, label: why, dealt, left }),
     // What damage does to a body: a pudding splits, a Hydra loses a head and grows two (P31).
-    changes: ({ by, what, count }) => add({ type: 'body', who: by, what, count }),
+    changes: ({ by, what, count, label }) => add({ type: 'body', who: by, what, count, label }),
     because({ by, why }) {
       cause = why;
       // Coming down from the air is told before what it did.

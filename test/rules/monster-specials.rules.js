@@ -186,7 +186,7 @@ test('Rampage comes after damage to someone Bloodied: half the Speed and an atta
 });
 
 test('Prowl: its Speed without Opportunity Attacks, and then it can Hide', () => {
-  const start = turnOf(fight(['weretiger A1'], ['weak B1']), 'weretiger');
+  const start = turnOf(fight(['weretiger A1'], ['weak C1']), 'weretiger');
   const [option] = uses(start, 'Prowl (Tiger or Hybrid Form Only)').filter(({ choose }) => choose);
   const longest = placesOf(option).reduce((a, b) => (b.feet > a.feet ? b : a));
   assert.equal(longest.feet, Math.max(...Object.values(from.catalog.monsters.weretiger.speed).filter(Number.isFinite)));

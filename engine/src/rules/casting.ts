@@ -82,7 +82,12 @@ export interface CastOptions {
    */
   modesFor?: (target: number, shot: number) => readonly ModeReason[];
   /** The reaction to a melee hit that `targets[target]` has (Parry). */
-  parryFor?: (target: number) => ParryReaction | null;
+  parryFor?: (target: number) => readonly ParryReaction[];
+  /**
+   * What a feature does with one attack roll, asked for each roll in order (Precision Attack,
+   * Combat Inspiration; ours). `aim` says whom it is at, which a reaction can change.
+   */
+  strikeFor?: (aim: () => number) => SpellStrike;
   /**
    * Another target for a spell attack roll at `targets[target]`, by index (it can be added to
    * `targets`), or `null`: asked with `total: null` before the roll and with the total once it
@@ -162,6 +167,16 @@ export interface SpellAttackRoll {
   readonly peerless_aim?: boolean;
   /** Peerless Skill (SRD p. 35; P26): `true` if it turned a miss into a hit (spends BI). */
   readonly peerless_skill?: boolean;
+}
+
+/** What a feature adds to a spell's attack roll (our addition). */
+export interface SpellStrike {
+  /** Added to a roll that misses. */
+  boost(total: number, ac: number): number;
+  /** More damage on a hit. */
+  on_hit(total: number, critical: boolean): readonly DamagePart[];
+  /** Told how the roll went. */
+  rolled(attack: SpellAttackRoll): void;
 }
 
 export interface SpellTargetResult {
@@ -277,6 +292,7 @@ export function castSpell(
     modes = [],
     modesFor,
     parryFor,
+    strikeFor,
     redirect,
     within_5ft,
     nearby = [],
@@ -547,6 +563,7 @@ export function castSpell(
       const more = raised.get(index);
       if (more) target = { ...target, armor_class: target.armor_class + more };
       const what = message("roll.spell_attack_with", { spell: spell.name });
+      const strike = strikeFor?.(() => index);
       const before = reactBefore({ kind: "attack", roller: caster, at: target }, what, decide);
       const shot = shots.get(index) ?? 0;
       shots.set(index, shot + 1);
@@ -600,6 +617,8 @@ export function castSpell(
               rng,
             );
       if (peerless) total += peerless.rolled;
+      if (strike && roll.d20 !== 20 && !critical_miss && total < target.armor_class)
+        total += strike.boost(total, target.armor_class);
       if (roll.d20 !== 20 && !critical_miss) {
         total += othersReact(
           { kind: "attack", roller: caster, total, target: target.armor_class, at: target },
@@ -616,7 +635,9 @@ export function castSpell(
       // and you must use the new roll."
       const again = hit ? null : (seek?.(index, total, target.armor_class) ?? null);
       const sought =
-        again === null ? null : {
+        again === null
+          ? null
+          : {
               by: caster.id ?? caster.name,
               feature: "Seeking Spell",
               from: roll.d20,
@@ -663,10 +684,15 @@ export function castSpell(
       const thwarted = hit && decide.thwarts?.(caster, target, total) === true;
       if (thwarted) hit = false;
       const decoy = hit && decoyFor?.(index) === true;
-      const canParry = hit && !decoy ? parryFor?.(index) : null;
-      const parry = parryHit(caster, target, { d20: roll.d20, total }, what, canParry, decide);
+      let parry: ReturnType<typeof parryHit> = null;
+      let lasts = false;
+      for (const way of hit && !decoy ? (parryFor?.(index) ?? []) : []) {
+        if (parry) break;
+        parry = parryHit(caster, target, { d20: roll.d20, total }, what, way, decide);
+        lasts = !!way.lasts;
+      }
       if (parry) {
-        if (canParry?.lasts) raised.set(index, parry.bonus);
+        if (lasts) raised.set(index, parry.bonus);
         target = { ...target, armor_class: target.armor_class + parry.bonus };
         hit = lands();
         tryLuck();
@@ -710,7 +736,11 @@ export function castSpell(
       rng.note?.({ kind: "attack", by: caster.id, target: target.id, dice, result });
       if (hit) landed?.(index);
       else missed?.(index);
-      const more_on_hit: DamagePart[] = [...(hit ? (extraOnHit?.(index) ?? []) : [])];
+      const more_on_hit: DamagePart[] = [
+        ...(hit ? (extraOnHit?.(index) ?? []) : []),
+        ...(hit ? (strike?.on_hit(total, critical_hit) ?? []) : []),
+      ];
+      strike?.rolled(attack);
       // Overwhelming Strike (p. 88): "When you roll a 20 on the d20 for an attack roll … The extra
       // damage's type is the same as the attack's type."
       if (hit && roll.d20 === 20 && caster.overwhelming_strike && parts[0]) {

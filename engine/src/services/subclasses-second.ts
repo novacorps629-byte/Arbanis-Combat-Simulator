@@ -31,6 +31,8 @@ export interface SubclassKit {
   up(c: C): boolean;
   foes(c: C): C[];
   friends(c: C): C[];
+  /** Whether `t` can see or hear `c`. */
+  heeds(t: C, c: C): boolean;
   listed(list: readonly C[]): Option[];
   ask(
     c: C,
@@ -240,7 +242,7 @@ export function secondSubclasses(tools: SubclassTools, kit: SubclassKit) {
       spend(by, "bardic-inspiration");
       const rolled = rolls(by, bardicDie(by), "Tandem Footwork");
       says(by, "Tandem Footwork");
-      for (const x of [by, ...friends(by).filter((y) => apart(by, y) <= 30)])
+      for (const x of [by, ...friends(by).filter((y) => apart(by, y) <= 30 && kit.heeds(y, by))])
         out.set(x.id, Math.max(rolled, out.get(x.id) ?? 0));
     }
     return out;
@@ -407,7 +409,6 @@ export function secondSubclasses(tools: SubclassTools, kit: SubclassKit) {
 
   // --- attacks ---------------------------------------------------------------------------------
   const attack = (c: C, aim: () => C, line: AttackLine | undefined, facts: AttackFacts) => {
-    glorious = null;
     const fist = line?.name === FIST;
     const attuned = fist && active(c, "elemental-attunement");
     let harmed = false;
@@ -442,10 +443,10 @@ export function secondSubclasses(tools: SubclassTools, kit: SubclassKit) {
       }
       return parts;
     };
-    const done = (hit: AttackResult): void => {
+    const done = (hit: Pick<AttackResult, "hit" | "parry">): void => {
       const t = aim();
-      const by = glorious;
-      glorious = null;
+      const by = hit.parry?.feature === "Glorious Defense" ? glorious : null;
+      if (by) glorious = null;
       e.marks = e.marks.filter(
         (m) => !(m.kind === "stepped" && m.on === c.id && (facts.melee || m.word === "any")),
       );

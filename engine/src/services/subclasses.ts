@@ -41,6 +41,7 @@ export interface SubclassTools extends HighestTools {
   strikes(c: C, t: C, line: AttackLine, more: readonly DamagePart[], thrown?: boolean): void;
   /** Whether it could make this attack from where it stands. */
   canStrike(c: C, t: C, line: AttackLine, thrown?: boolean): boolean;
+  /** "When you take the Attack action": it starts one, or has taken one this turn. */
   startAttacking(c: C): void;
   walks(c: C): number;
   /** The squares of its Aura of Protection, while that works. */
@@ -61,8 +62,10 @@ export interface AttackFacts {
   readonly opportunity: boolean;
   /** An attack of a Flurry of Blows. */
   readonly flurry: boolean;
-  /** How far it moved straight toward its target just before. */
-  readonly charged: number;
+  /** It moved at least 5 feet just before, and this is an attack of its own Attack action. */
+  readonly lunged: boolean;
+  /** The damage type of a spell's attack roll. Such an attack has no `line`. */
+  readonly spell?: string | null;
   readonly more: readonly DamagePart[];
 }
 
@@ -70,25 +73,40 @@ const DIE = "superiority-dice";
 const FREE_DIE = "relentless-maneuver";
 const DREADFUL = "dreadful-strike";
 export const CAST_ACTION = "cast-with-an-action";
+/** A granted attack "with a weapon": no Unarmed Strike. */
+const WEAPON_ATTACK = "weapon";
+/** Whether an attack is one that a feature granted: `*` for any. */
+export const isGranted = (granted: string, attack: string): boolean =>
+  granted === "*" ||
+  granted === attack ||
+  (granted === WEAPON_ATTACK && attack !== "Unarmed Strike");
+/** It has taken the Attack action this turn. */
+export const ATTACK_ACTION = "attack-action";
 export const CANTRIP_ATTACK = "cantrip-attack";
 const ANGEL = "Avenging Angel";
+/** Maneuvers for a hit "with a weapon or an Unarmed Strike"; the others go with any attack roll. */
+const WEAPON_ONLY: readonly FeatureRule[] = [
+  "maneuver_sweeping_attack",
+  "maneuver_trip_attack",
+  "maneuver_pushing_attack",
+];
 
 /**
  * The next Superiority Die: how many sides, and whether it is the free d8 of Relentless, which
- * comes first. `null` without one.
+ * comes first. `own`: the bigger die it could spend instead of that d8. `null` without one.
  */
 export function superiorityOf(
   sheet: Pick<Sheet, "play" | "rules" | "classes">,
   used: readonly string[],
-): { die: number; free: boolean; key: string } | null {
+): { die: number; free: boolean; key: string; own: number | null } | null {
   const pool = sheet.play.uses.find((u) => u.key.endsWith(`:${DIE}`));
   if (!pool) return null;
   const { key } = pool;
-  if (sheet.rules.includes("relentless_maneuvers") && !used.includes(FREE_DIE))
-    return { die: 8, free: true, key };
-  if (pool.spent >= pool.max) return null;
   const level = sheet.classes.find((x) => x.class_id === "fighter")?.level ?? 0;
-  return { die: level >= 18 ? 12 : level >= 10 ? 10 : 8, free: false, key };
+  const own = pool.spent >= pool.max ? null : level >= 18 ? 12 : level >= 10 ? 10 : 8;
+  if (sheet.rules.includes("relentless_maneuvers") && !used.includes(FREE_DIE))
+    return { die: 8, free: true, key, own };
+  return own && { die: own, free: false, key, own };
 }
 
 /** The skills a Battle Master's maneuvers help with, once a check has failed. */
@@ -132,6 +150,8 @@ export function subclassFeatures(tools: SubclassTools) {
     wise: boolean,
     options?: readonly Option[],
     moment: "attack_hits" | "initiative_declared" = "attack_hits",
+    /** What the rest of the attack should do, and the sides of a die that would come on top. */
+    known: { expects?: number; amount?: number } = {},
   ): string | null =>
     tools.pick(
       decision(
@@ -140,7 +160,7 @@ export function subclassFeatures(tools: SubclassTools) {
         message("decision.feature", { name: c.name, feature, target: on?.name ?? "none" }),
         wise,
         {
-          about: { moment, by: c.id, target: on?.id ?? null, feature },
+          about: { moment, by: c.id, target: on?.id ?? null, feature, ...known },
           options: options ?? [{ id: "yes", label: feature }],
         },
       ),
@@ -154,16 +174,24 @@ export function subclassFeatures(tools: SubclassTools) {
     const sheet = c.character === null ? null : tools.sheetOf(c);
     return sheet && superiorityOf(sheet, c.features_used);
   };
-  /** Spends one, and says how many sides it has. */
-  const spendDie = (c: C): number => {
+  /**
+   * Spends one, and says how many sides it has. Relentless: it "can" roll a d8 instead, so it is
+   * asked when its own dice are bigger. `big`: the d8 is too small for this.
+   */
+  const spendDie = (c: C, big = false): number => {
     const next = superiority(c) ?? tools.fail(message("refusal.no_superiority", { name: c.name }));
-    if (next.free) c.features_used.push(FREE_DIE);
+    const free =
+      next.free &&
+      (!next.own ||
+        next.own <= next.die ||
+        !!ask(c, `Relentless (a free d8 instead of a d${next.own})`, null, !big));
+    if (free) c.features_used.push(FREE_DIE);
     else tools.play(c, { type: "use", key: next.key });
-    return next.die;
+    return free ? next.die : (next.own ?? next.die);
   };
   /** Spends one and rolls it at once, for what isn't damage. */
-  const rollDie = (c: C, why: string): number => {
-    const rolled = rng.int(1, spendDie(c));
+  const rollDie = (c: C, why: string, big = false): number => {
+    const rolled = rng.int(1, spendDie(c, big));
     rng.note?.({ kind: "bonus_die", by: c.id, dice: [rolled], total: rolled, why });
     return rolled;
   };
@@ -206,6 +234,12 @@ export function subclassFeatures(tools: SubclassTools) {
     tools.spendLegendaryResistance(t, save);
     return !save.success;
   };
+  /** "… who can see or hear you". */
+  const heeds = (t: C, c: C): boolean => !tools.conditionsOf(t).has("deafened") || tools.sees(t, c);
+  const willing = (c: C, t: C): void => {
+    if (!tools.allied(t.id, c) || !heeds(t, c))
+      tools.fail(message("refusal.cant_hear", { name: t.name, caster: c.name }));
+  };
   const immune = (by: C, t: C, condition: string): boolean =>
     tools.guarded(by, t).condition_immunities.includes(condition);
   const frighten = (by: C, t: C, label: string, ends: EffectEnd, on: "damage"[] = []): void => {
@@ -235,6 +269,7 @@ export function subclassFeatures(tools: SubclassTools) {
     up,
     foes,
     friends,
+    heeds,
     listed,
     ask,
     says,
@@ -246,6 +281,7 @@ export function subclassFeatures(tools: SubclassTools) {
   };
   const later = secondSubclasses(tools, kit);
   const third = thirdSubclasses(tools, kit);
+  const largeAtMost = (t: C): boolean => !["huge", "gargantuan"].includes(tools.sizeOf(t));
   const nameOf = ({ name }: AttackLine): Option => ({ id: name, label: name });
   /** A Reaction: one melee attack against `t`, if it wants to. `die`: it takes a Superiority Die. */
   const strikesBack = (c: C, t: C, feature: string, die: boolean): void => {
@@ -267,6 +303,15 @@ export function subclassFeatures(tools: SubclassTools) {
    */
   const attack = (c: C, aim: () => C, line: AttackLine | undefined, facts: AttackFacts) => {
     const real = !!line && (line.weapon || line.name === "Unarmed Strike" || c.monster !== null);
+    // Most maneuvers and Combat Inspiration go with any attack roll, a spell's too.
+    const rolls = real || facts.spell !== undefined;
+    const own = line?.damage_type ?? facts.spell ?? "none";
+    /** What a hit should do on average, for those who judge whether more is wasted. */
+    const expects = (critical: boolean): { expects?: number } => {
+      if (!line) return {};
+      const dice = line.damage_parts.reduce((sum, p) => sum + (p.dice ? averageOf(p.dice) : 0), 0);
+      return { expects: Math.floor(worthOf(line) + (critical ? dice : 0)) };
+    };
     const feint = e.marks.find((m) => m.kind === "feinted" && m.by === c.id && m.on === aim().id);
     const lunge = e.marks.find((m) => m.kind === "lunging" && m.on === c.id);
     // "You can use only one maneuver per attack."
@@ -278,33 +323,42 @@ export function subclassFeatures(tools: SubclassTools) {
     const lunar = () => third.lunar(c, line);
 
     const boost = (total: number, ac: number): number => {
-      const die = !spent && real && knows(c, "maneuver_precision_attack") ? superiority(c) : null;
-      if (!die) return also.boost(total, ac);
-      const told = { name: c.name, what: line?.name ?? "", total, target: ac, die: die.die };
-      const wise = ac - total <= Math.ceil(die.die / 2);
+      const next = !spent && rolls && knows(c, "maneuver_precision_attack") ? superiority(c) : null;
+      if (!next) return also.boost(total, ac);
+      // The free d8 of Relentless when that will likely do, and else a bigger die of its own.
+      const big = next.free && (next.own ?? 0) > next.die && ac - total > next.die / 2;
+      const die = big ? (next.own as number) : next.die;
+      const told = { name: c.name, what: line?.name ?? "spell", total, target: ac, die };
+      const wise = ac - total <= Math.ceil(die / 2);
       const about = {
         moment: "attack_rolled",
         by: c.id,
         target: aim().id,
         feature: "Precision Attack",
         total,
-        amount: die.die,
+        amount: die,
         die: true,
       } as const;
       const view = tools.view(c.id);
       const question = message("decision.precision", told);
       if (!tools.decide(decision("feature_choice", view, question, wise, { about }))) return 0;
       spent = true;
-      return rollDie(c, "Precision Attack");
+      return rollDie(c, "Precision Attack", big);
     };
 
-    /** The maneuvers that go with a hit, those that do the most first. */
-    const onHit = (total: number): Option[] => {
+    /**
+     * The maneuvers that go with a hit, those that do the most first. One that would only add its
+     * die to the damage comes last, and isn't recommended (`good`: how many are).
+     */
+    const onHit = (total: number): { ways: Option[]; good: number } => {
       const t = aim();
-      const large = !["huge", "gargantuan"].includes(tools.sizeOf(t));
+      const large = largeAtMost(t);
       const has = tools.conditionsOf(t);
+      // Out of reach of its next attack, with no way to follow.
+      const loses =
+        facts.melee && c.attacks_left > 0 && tools.walks(c) + c.extra_movement - c.moved < 10;
       const all: [FeatureRule, string, boolean][] = [
-        ["maneuver_sweeping_attack", "Sweeping Attack", !!swept(t, total)],
+        ["maneuver_sweeping_attack", "Sweeping Attack", swept(t, total).length > 0],
         ["maneuver_trip_attack", "Trip Attack", large && !has.has("prone")],
         [
           "maneuver_menacing_attack",
@@ -313,38 +367,52 @@ export function subclassFeatures(tools: SubclassTools) {
         ],
         ["maneuver_goading_attack", "Goading Attack", friends(c).length > 0],
         ["maneuver_distracting_strike", "Distracting Strike", friends(c).length > 0],
-        ["maneuver_pushing_attack", "Pushing Attack", large],
+        ["maneuver_pushing_attack", "Pushing Attack", large && !loses],
         ["maneuver_disarming_attack", "Disarming Attack", true],
         ["maneuver_maneuvering_attack", "Maneuvering Attack", movers(c).length > 0],
       ];
-      return all
-        .filter(([rule, , fits]) => fits && knows(c, rule))
-        .map(([rule, label]) => ({ id: rule.replace("maneuver_", ""), label }));
+      const can = all.filter(
+        ([rule, , fits]) =>
+          knows(c, rule) &&
+          (real || !WEAPON_ONLY.includes(rule)) &&
+          (fits || rule !== "maneuver_sweeping_attack"),
+      );
+      const best = can.filter(([, , fits]) => fits);
+      const ways = [...best, ...can.filter(([, , fits]) => !fits)].map(([rule, label]) => ({
+        id: rule.replace("maneuver_", ""),
+        label,
+      }));
+      return { ways, good: best.length };
     };
     /** Whom Sweeping Attack also hits: beside the first, within reach, and hit by the same roll. */
-    const swept = (t: C, total: number): C | undefined =>
+    const swept = (t: C, total: number): C[] =>
       line && facts.melee
         ? foes(c)
             .filter((x) => x !== t && apart(x, t) <= 5 && tools.canStrike(c, x, line))
-            .find((x) => total >= tools.view(x.id).armor_class)
-        : undefined;
+            .filter((x) => total >= tools.view(x.id).armor_class)
+        : [];
 
     const on_hit = (total: number, critical: boolean): DamagePart[] => {
-      if (!line) return [];
+      if (!line && !rolls) return [];
       const t = aim();
-      const own = line.damage_type;
       const parts: DamagePart[] = [...facts.more];
       if (feint?.word) parts.push({ dice: feint.word, bonus: 0, type: own });
-      if (lunge?.word && facts.melee && facts.charged >= 5) {
+      if (lunge?.word && facts.melee && facts.lunged) {
         parts.push({ dice: lunge.word, bonus: 0, type: own });
         e.marks = e.marks.filter((m) => m !== lunge);
         spent = true;
       }
-      const ways = !spent && real && superiority(c) ? onHit(total) : [];
+      const { ways, good } =
+        !spent && rolls && superiority(c) ? onHit(total) : { ways: [], good: 0 };
       if (ways.length) {
-        maneuver = ask(c, "Maneuver", t, true, ways);
+        maneuver = ask(c, "Maneuver", t, good > 0, ways, "attack_hits", expects(critical));
         if (maneuver) {
-          if (maneuver === "sweeping_attack") second = swept(t, total) ?? null;
+          if (maneuver === "sweeping_attack") {
+            const near = swept(t, total);
+            const picked =
+              near.length > 1 ? ask(c, "Sweeping Attack", null, true, listed(near)) : null;
+            second = near.find(({ id }) => id === picked) ?? near[0] ?? null;
+          }
           const dice = `1d${spendDie(c)}`;
           says(c, ways.find(({ id }) => id === maneuver)?.label ?? maneuver, t);
           // The first target takes none of Sweeping Attack's die.
@@ -352,12 +420,13 @@ export function subclassFeatures(tools: SubclassTools) {
           else parts.push({ dice, bonus: 0, type: own });
         }
       }
-      parts.push(...dreadful(t), ...also.on_hit(), ...lunar());
+      parts.push(...dreadful(t, critical), ...also.on_hit(), ...lunar());
       // Combat Inspiration, Offense: the die goes on the damage.
       const bard = inspirer(c);
-      if (bard && c.inspiration && real) {
+      if (bard && c.inspiration && rolls) {
         const { die } = c.inspiration;
-        if (ask(c, "Combat Inspiration", t, critical)) {
+        const known = { ...expects(critical), amount: die };
+        if (ask(c, "Combat Inspiration", t, critical, undefined, "attack_hits", known)) {
           says(c, "Combat Inspiration", t);
           c.inspiration = null;
           parts.push({ dice: `1d${die}`, bonus: 0, type: own });
@@ -368,7 +437,7 @@ export function subclassFeatures(tools: SubclassTools) {
     let sweeping: string | null = null;
 
     /** Dreadful Strike, and what Stalker's Flurry adds to it. */
-    const dreadful = (t: C): DamagePart[] => {
+    const dreadful = (t: C, critical: boolean): DamagePart[] => {
       const sheet = tools.sheetOf(c);
       const use = sheet?.play.uses.find((u) => u.key.endsWith(`:${DREADFUL}`));
       if (!sheet?.rules.includes("dreadful_strike") || !line?.weapon || !use) return [];
@@ -380,7 +449,7 @@ export function subclassFeatures(tools: SubclassTools) {
       const sudden = { id: "sudden", label: "Sudden Strike" };
       const more = beside(t).length ? [sudden, fear] : [fear, sudden];
       const ways = !flurry ? undefined : bad && !beside(t).length ? more.reverse() : more;
-      dread = ask(c, "Dreadful Strike", t, true, ways);
+      dread = ask(c, "Dreadful Strike", t, true, ways, "attack_hits", expects(critical));
       if (!dread) return [];
       c.features_used.push(DREADFUL);
       tools.play(c, { type: "use", key: use.key });
@@ -394,7 +463,7 @@ export function subclassFeatures(tools: SubclassTools) {
     const around = (t: C): C[] =>
       e.combatants.filter((x) => x !== c && x !== t && up(x) && apart(x, t) <= 10);
 
-    const done = (hit: AttackResult): void => {
+    const done = (hit: Pick<AttackResult, "hit" | "parry">): void => {
       const t = aim();
       if (feint) e.marks = e.marks.filter((m) => m !== feint);
       if (hit.hit) {
@@ -446,11 +515,16 @@ export function subclassFeatures(tools: SubclassTools) {
 
   /** Allies who could move with their Reaction (Maneuvering Attack). */
   const movers = (c: C): C[] =>
-    friends(c).filter((x) => x.position && tools.hasReaction(x) && tools.walks(x) >= 10);
+    friends(c).filter(
+      (x) => x.position && tools.hasReaction(x) && tools.walks(x) >= 10 && heeds(x, c),
+    );
 
   /** What a maneuver does to whoever it hit, besides the damage. */
   const apply = (c: C, t: C, maneuver: string): void => {
     const dc = maneuverDc(c);
+    // "If the target is Large or smaller": anyone else takes the die's damage and no more.
+    if (WEAPON_ONLY.includes(`maneuver_${maneuver}` as FeatureRule) && !largeAtMost(t)) return;
+    if (maneuver === "menacing_attack" && immune(c, t, "frightened")) return;
     if (maneuver === "trip_attack") {
       if (fails(c, t, "str", dc, "Trip Attack", ["prone"]))
         tools.applyTo(t, [{ type: "add_condition", condition: "prone" }]);
@@ -476,6 +550,7 @@ export function subclassFeatures(tools: SubclassTools) {
         rng.note?.({ kind: "drops", who: t.id, dice: [], why: "Disarming Attack" });
     } else if (maneuver === "maneuvering_attack") {
       const able = movers(c);
+      if (!able.length) return;
       const picked = ask(c, "Maneuvering Attack", null, true, listed(able));
       const ally = able.find(({ id }) => id === picked);
       if (!ally) return;
@@ -588,6 +663,7 @@ export function subclassFeatures(tools: SubclassTools) {
     const minute = { at: "start" as const, of: by.id, count: 10, skip_current: false };
     frighten(by, t, ANGEL, minute, ["damage"]);
   };
+  /** "Whenever an enemy starts its turn in your Aura of Protection": not when it walks in. */
   const turnStarts = (c: C): void => {
     for (const { by, dc, inside } of angels()) if (inside.includes(c) && up(c)) awes(by, c, dc);
     later.turnStarts(c);
@@ -595,24 +671,8 @@ export function subclassFeatures(tools: SubclassTools) {
   };
   /** After each action. True when something may have ended with it. */
   const settle = (): boolean => {
-    let changed = later.settle();
+    const changed = later.settle();
     third.settle();
-    const now = angels();
-    for (const c of e.combatants) {
-      const angel = now.find(({ by }) => by === c);
-      if (!angel) {
-        delete c.haunts;
-        continue;
-      }
-      const was = c.haunts;
-      c.haunts = angel.inside.map(({ id }) => id);
-      if (!was) continue; // the aura has only just begun
-      for (const x of angel.inside) {
-        if (was.includes(x.id) || !up(x)) continue;
-        awes(c, x, angel.dc);
-        changed = true;
-      }
-    }
     // "If the target drops to 0 Hit Points before the vow ends, you can transfer the vow".
     for (const m of e.marks.filter((x) => x.kind === "vowed")) {
       const on = e.combatants.find((x) => x.id === m.on);
@@ -628,6 +688,48 @@ export function subclassFeatures(tools: SubclassTools) {
       says(by, m.label, next);
     }
     return changed;
+  };
+
+  /**
+   * Where two who switch places end up. Of different sizes, the bigger one stands over the square
+   * the smaller one left, and the smaller one in the space the bigger one left.
+   */
+  const swapped = (c: C, t: C): { c: AirPoint; t: AirPoint } | null => {
+    const [a, b] = [c.position, t.position];
+    if (!a || !b) return null;
+    const [mine, theirs] = [tools.spaceOf(c), tools.spaceOf(t)];
+    const [atC, atT] = [
+      { ...a, altitude: c.altitude },
+      { ...b, altitude: t.altitude },
+    ];
+    if (mine === theirs) return { c: atT, t: atC };
+    const [big, small, from, to] = mine > theirs ? [c, t, atC, atT] : [t, c, atT, atC];
+    const [wide, narrow] = [Math.max(mine, theirs), Math.min(mine, theirs)];
+    const steps = (from: number, until: number) =>
+      Array.from({ length: until - from + 1 }, (_, i) => from + i);
+    const [was, had] = [big.position, small.position];
+    // Neither is in the other's way.
+    small.position = null;
+    const spots = steps(narrow - wide, 0).flatMap((dy) =>
+      steps(narrow - wide, 0).map((dx) => ({ ...to, x: to.x + dx, y: to.y + dy })),
+    );
+    const over = spots.filter((at) => tools.isFree(big, at));
+    small.position = had;
+    big.position = null;
+    const inside = steps(0, wide - narrow)
+      .flatMap((dy) =>
+        steps(0, wide - narrow).map((dx) => ({ ...from, x: from.x + dx, y: from.y + dy })),
+      )
+      .filter((at) => tools.isFree(small, at));
+    big.position = was;
+    for (const at of over) {
+      const place = inside.find(
+        ({ x, y }) =>
+          x + narrow <= at.x || x >= at.x + wide || y + narrow <= at.y || y >= at.y + wide,
+      );
+      if (place) return big === c ? { c: at, t: place } : { c: place, t: at };
+    }
+    return null;
   };
 
   // --- features used in a turn -----------------------------------------------------------------
@@ -663,6 +765,7 @@ export function subclassFeatures(tools: SubclassTools) {
         (e.marks.at(-1) as SpellMark).word = `1d${spendDie(c)}`;
         break;
       case "rally": {
+        willing(c, t);
         const temp = rollDie(c, f.name) + Math.floor(level("fighter") / 2);
         if (temp > tools.view(t.id).temp_hp)
           tools.applyTo(t, [{ type: "set_temp_hp", amount: temp }]);
@@ -670,15 +773,16 @@ export function subclassFeatures(tools: SubclassTools) {
         break;
       }
       case "bait_and_switch": {
-        const [a, b] = [c.position, t.position];
         const left = tools.walks(c) + c.extra_movement - c.moved;
-        if (!a || !b || tools.spaceOf(c) !== tools.spaceOf(t) || left < 5 || !tools.allied(c.id, t))
-          tools.fail(message("refusal.cant_switch", { name: c.name, target: t.name }));
+        const places =
+          left < 5 || !tools.allied(c.id, t) || tools.conditionsOf(t).has("incapacitated")
+            ? null
+            : swapped(c, t);
+        if (!places) tools.fail(message("refusal.cant_switch", { name: c.name, target: t.name }));
         else {
           c.moved += 5;
-          const [mine, theirs] = [c.altitude, t.altitude];
-          tools.putAt(c, { ...b, altitude: theirs });
-          tools.putAt(t, { ...a, altitude: mine });
+          tools.putAt(c, places.c);
+          tools.putAt(t, places.t);
         }
         const low = tools.view(t.id).armor_class <= tools.view(c.id).armor_class;
         const both = listed(low ? [t, c] : [c, t]);
@@ -687,22 +791,26 @@ export function subclassFeatures(tools: SubclassTools) {
         break;
       }
       case "commanders_strike": {
+        willing(c, t);
         if (!tools.hasReaction(t))
           tools.fail(message("refusal.no_reaction_left", { name: t.name }));
         const ways = foes(t)
           .flatMap((foe) =>
-            attacksAt(t, foe, false)
-              .slice(0, 1)
-              .map((line) => ({ foe, line })),
+            attacksAt(t, foe, false).map((line, i) => ({
+              foe,
+              line,
+              // Its hardest attack goes by the foe alone.
+              id: i ? `${foe.id}:${line.name}` : foe.id,
+            })),
           )
           .sort((a, b) => tools.view(a.foe.id).hp - tools.view(b.foe.id).hp);
-        const options = ways.map(({ foe, line }) => ({
-          id: foe.id,
+        const options = ways.map(({ id, foe, line }) => ({
+          id,
           label: `${line.name} at ${foe.name}`,
         }));
         if (!ways.length) tools.fail(message("refusal.nobody_in_reach", { name: t.name }));
         const picked = ask(t, f.name, null, true, options);
-        const way = ways.find(({ foe }) => foe.id === picked);
+        const way = ways.find(({ id }) => id === picked);
         if (!way) break;
         t.used.reaction = true;
         const more = [{ dice: `1d${spendDie(c)}`, bonus: 0, type: way.line.damage_type }];
@@ -740,7 +848,7 @@ export function subclassFeatures(tools: SubclassTools) {
       case "battle_magic":
         if (!c.features_used.includes(CAST_ACTION))
           tools.fail(message("refusal.after_a_spell", { name: c.name, feature: f.name }));
-        c.granted_attacks = { attack: "*", count: 1 };
+        c.granted_attacks = { attack: WEAPON_ATTACK, count: 1 };
         break;
     }
   };
@@ -786,7 +894,6 @@ export function subclassFeatures(tools: SubclassTools) {
       steals: third.steals,
       foretold: third.foretold,
       wounded: third.wounded,
-      aimed: third.aimed,
       tripsToo: third.tripsToo,
     } as const),
     attack,

@@ -671,6 +671,21 @@ The rules of eight more subclasses that aren't in the SRD, from the sheets Allen
 
 The tests are in `test/rules` (one file for each subclass) and `test/ai/phb-second.rules.js`, outside the engine.
 
+### Corrections to the five and the eight (P50, P51 and P53, 2026-12-25)
+
+From Antigravity's review. Each point was checked against two public summaries of the 2024 rules (AideDD and Roll20), not against the book.
+
+- **Avenging Angel** frightens an enemy that starts its turn in the aura, and no longer one that walks in or is walked up to. `haunts` is gone.
+- **Vow of Enmity and Sacred Weapon** come only with the Attack action (`startAttacking`), which `features_used` remembers as `attack-action`.
+- **Any attack roll.** `strikeFor` in `castSpell` lets a spell's attack roll have what subclasses do: Precision, Feinting, Disarming, Distracting, Goading, Maneuvering and Menacing Attack, and both sides of Combat Inspiration. Parry, Riposte and Glorious Defense answer one too. `parryFor` gives a list.
+- **Battle Magic** gives an attack with a weapon (`granted_attacks` of `weapon`), and no Unarmed Strike.
+- **Relentless** asks whether to roll its d8 or to spend a bigger die.
+- **Maneuvers.** One whose effect can't work still adds its die to the damage. Rally, Maneuvering Attack and Commander's Strike, and Tandem Footwork (Dance), need someone who can see or hear. Bait and Switch works between different sizes, and not with someone Incapacitated. Lunging Attack counts any 5 feet moved just before. Sweeping Attack and Commander's Strike let the player pick.
+- **`expects`** in a decision's `about` says what the rest of a hit should do, so that tactics don't waste a die.
+- **Left as it was:** the die for a check is offered after a failure against a known DC. A disarmed creature picks its weapon up on its next turn, as the SRD lets it.
+
+The code is in `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/services/encounter.ts`, `options.ts`, `subclasses.ts` and `subclasses-second.ts`, `src/models/encounter.ts` and `src/messages/en.ts`. The tests are with those of each subclass.
+
 ### The witch to level 20 and the War Domain to 17 (P35, 2026-12-25)
 
 The rules are Allen's (the build kit V4, and the War Domain sheet, D177), so none has an SRD page. The data is in `content/arbanis`, outside the engine. New fields change nothing for content without them, and `src/models/content.ts` says what each one means.

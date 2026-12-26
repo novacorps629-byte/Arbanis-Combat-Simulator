@@ -13,6 +13,7 @@
   "teamwork": 0.8,
   "cunning": 0.7,
   "rules": [
+    { "if": "before-fight", "do": "mage-armor", "strength": "always", "on": true },
     { "if": "ally-hp-at-or-below-half", "do": "heal", "strength": "always", "on": true }
   ]
 }

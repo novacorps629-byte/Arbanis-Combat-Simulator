@@ -290,6 +290,8 @@ export const EncounterCombatantSchema = z.object({
   // P38.
   /** Who has damaged its side since the start of its turn, and in the round before that. */
   wronged: z.object({ now: z.array(z.string()), before: z.array(z.string()) }).optional(),
+  /** What could shatter of its body has. */
+  shattered: z.boolean().optional(),
   /** Its nerve has broken: it flees for the rest of the fight. */
   routed: z.boolean().optional(),
   /** Attacks more with its Multiattack this turn (Hasten: a third Slam). */

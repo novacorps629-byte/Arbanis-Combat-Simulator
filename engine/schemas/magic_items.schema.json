@@ -386,6 +386,9 @@
                     "locks": {
                       "type": "string"
                     },
+                    "forgotten": {
+                      "type": "boolean"
+                    },
                     "speeds": {
                       "type": "object",
                       "propertyNames": {
@@ -1612,6 +1615,9 @@
                         },
                         "locks": {
                           "type": "string"
+                        },
+                        "forgotten": {
+                          "type": "boolean"
                         },
                         "speeds": {
                           "type": "object",
@@ -2911,6 +2917,9 @@
                       "locks": {
                         "type": "string"
                       },
+                      "forgotten": {
+                        "type": "boolean"
+                      },
                       "speeds": {
                         "type": "object",
                         "propertyNames": {
@@ -4137,6 +4146,9 @@
                           },
                           "locks": {
                             "type": "string"
+                          },
+                          "forgotten": {
+                            "type": "boolean"
                           },
                           "speeds": {
                             "type": "object",
@@ -8857,6 +8869,9 @@
               "locks": {
                 "type": "string"
               },
+              "forgotten": {
+                "type": "boolean"
+              },
               "speeds": {
                 "type": "object",
                 "propertyNames": {
@@ -9744,6 +9759,9 @@
                 },
                 "locks": {
                   "type": "string"
+                },
+                "forgotten": {
+                  "type": "boolean"
                 },
                 "speeds": {
                   "type": "object",
@@ -12020,6 +12038,9 @@
                         },
                         "locks": {
                           "type": "string"
+                        },
+                        "forgotten": {
+                          "type": "boolean"
                         },
                         "speeds": {
                           "type": "object",

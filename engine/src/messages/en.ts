@@ -1046,6 +1046,7 @@ export const MESSAGES_EN = {
   "dominated.starts": "{name} obeys {by}.",
   "dominated.ends": "{name} is its own master again.",
   "move.door_fails": "{spell} fails: {name} would have arrived in someone's space.",
+  "refusal.forgotten": "{name} doesn't remember who {target} is",
   "refusal.not_willing": "{name} isn't a willing creature",
   "refusal.not_held": "{spell} holds nobody there",
   "refusal.passage_where":

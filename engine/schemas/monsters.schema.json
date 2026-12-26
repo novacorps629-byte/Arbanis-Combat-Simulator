@@ -1189,6 +1189,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "forgotten": {
+                                    "type": "boolean"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -2009,6 +2012,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "forgotten": {
+                                    "type": "boolean"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -3745,6 +3751,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "forgotten": {
+                                    "type": "boolean"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -4565,6 +4574,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "forgotten": {
+                                    "type": "boolean"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -6043,6 +6055,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "forgotten": {
+                                    "type": "boolean"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -6863,6 +6878,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "forgotten": {
+                                    "type": "boolean"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -8356,6 +8374,9 @@
                             "locks": {
                               "type": "string"
                             },
+                            "forgotten": {
+                              "type": "boolean"
+                            },
                             "speeds": {
                               "type": "object",
                               "propertyNames": {
@@ -9732,6 +9753,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "forgotten": {
+                                  "type": "boolean"
+                                },
                                 "speeds": {
                                   "type": "object",
                                   "propertyNames": {
@@ -10552,6 +10576,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "forgotten": {
+                                  "type": "boolean"
                                 },
                                 "speeds": {
                                   "type": "object",
@@ -12053,6 +12080,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "forgotten": {
+                                  "type": "boolean"
+                                },
                                 "speeds": {
                                   "type": "object",
                                   "propertyNames": {
@@ -12873,6 +12903,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "forgotten": {
+                                  "type": "boolean"
                                 },
                                 "speeds": {
                                   "type": "object",
@@ -14455,6 +14488,9 @@
                               "locks": {
                                 "type": "string"
                               },
+                              "forgotten": {
+                                "type": "boolean"
+                              },
                               "speeds": {
                                 "type": "object",
                                 "propertyNames": {
@@ -15275,6 +15311,9 @@
                               },
                               "locks": {
                                 "type": "string"
+                              },
+                              "forgotten": {
+                                "type": "boolean"
                               },
                               "speeds": {
                                 "type": "object",
@@ -17324,6 +17363,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "forgotten": {
+                                    "type": "boolean"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -18144,6 +18186,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "forgotten": {
+                                    "type": "boolean"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -19613,6 +19658,60 @@
                 "required": [
                   "type",
                   "ability"
+                ],
+                "additionalProperties": false
+              },
+              "shatters": {
+                "type": "object",
+                "properties": {
+                  "types": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "acid",
+                        "bludgeoning",
+                        "cold",
+                        "fire",
+                        "force",
+                        "lightning",
+                        "necrotic",
+                        "piercing",
+                        "poison",
+                        "psychic",
+                        "radiant",
+                        "slashing",
+                        "thunder"
+                      ]
+                    }
+                  },
+                  "attack": {
+                    "type": "string"
+                  },
+                  "loses": {
+                    "type": "string",
+                    "enum": [
+                      "acid",
+                      "bludgeoning",
+                      "cold",
+                      "fire",
+                      "force",
+                      "lightning",
+                      "necrotic",
+                      "piercing",
+                      "poison",
+                      "psychic",
+                      "radiant",
+                      "slashing",
+                      "thunder"
+                    ]
+                  }
+                },
+                "required": [
+                  "types",
+                  "attack",
+                  "loses"
                 ],
                 "additionalProperties": false
               },
@@ -20666,6 +20765,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "forgotten": {
+                                    "type": "boolean"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -21486,6 +21588,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "forgotten": {
+                                    "type": "boolean"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -23222,6 +23327,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "forgotten": {
+                                    "type": "boolean"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -24042,6 +24150,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "forgotten": {
+                                    "type": "boolean"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -25520,6 +25631,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "forgotten": {
+                                    "type": "boolean"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -26340,6 +26454,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "forgotten": {
+                                    "type": "boolean"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -27833,6 +27950,9 @@
                             "locks": {
                               "type": "string"
                             },
+                            "forgotten": {
+                              "type": "boolean"
+                            },
                             "speeds": {
                               "type": "object",
                               "propertyNames": {
@@ -29209,6 +29329,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "forgotten": {
+                                  "type": "boolean"
+                                },
                                 "speeds": {
                                   "type": "object",
                                   "propertyNames": {
@@ -30029,6 +30152,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "forgotten": {
+                                  "type": "boolean"
                                 },
                                 "speeds": {
                                   "type": "object",
@@ -31530,6 +31656,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "forgotten": {
+                                  "type": "boolean"
+                                },
                                 "speeds": {
                                   "type": "object",
                                   "propertyNames": {
@@ -32350,6 +32479,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "forgotten": {
+                                  "type": "boolean"
                                 },
                                 "speeds": {
                                   "type": "object",
@@ -33932,6 +34064,9 @@
                               "locks": {
                                 "type": "string"
                               },
+                              "forgotten": {
+                                "type": "boolean"
+                              },
                               "speeds": {
                                 "type": "object",
                                 "propertyNames": {
@@ -34752,6 +34887,9 @@
                               },
                               "locks": {
                                 "type": "string"
+                              },
+                              "forgotten": {
+                                "type": "boolean"
                               },
                               "speeds": {
                                 "type": "object",
@@ -36801,6 +36939,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "forgotten": {
+                                    "type": "boolean"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -37621,6 +37762,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "forgotten": {
+                                    "type": "boolean"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -39090,6 +39234,60 @@
                 "required": [
                   "type",
                   "ability"
+                ],
+                "additionalProperties": false
+              },
+              "shatters": {
+                "type": "object",
+                "properties": {
+                  "types": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "acid",
+                        "bludgeoning",
+                        "cold",
+                        "fire",
+                        "force",
+                        "lightning",
+                        "necrotic",
+                        "piercing",
+                        "poison",
+                        "psychic",
+                        "radiant",
+                        "slashing",
+                        "thunder"
+                      ]
+                    }
+                  },
+                  "attack": {
+                    "type": "string"
+                  },
+                  "loses": {
+                    "type": "string",
+                    "enum": [
+                      "acid",
+                      "bludgeoning",
+                      "cold",
+                      "fire",
+                      "force",
+                      "lightning",
+                      "necrotic",
+                      "piercing",
+                      "poison",
+                      "psychic",
+                      "radiant",
+                      "slashing",
+                      "thunder"
+                    ]
+                  }
+                },
+                "required": [
+                  "types",
+                  "attack",
+                  "loses"
                 ],
                 "additionalProperties": false
               },
@@ -40143,6 +40341,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "forgotten": {
+                                    "type": "boolean"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -40963,6 +41164,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "forgotten": {
+                                    "type": "boolean"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -42699,6 +42903,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "forgotten": {
+                                    "type": "boolean"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -43519,6 +43726,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "forgotten": {
+                                    "type": "boolean"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -44997,6 +45207,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "forgotten": {
+                                    "type": "boolean"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -45817,6 +46030,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "forgotten": {
+                                    "type": "boolean"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -47310,6 +47526,9 @@
                             "locks": {
                               "type": "string"
                             },
+                            "forgotten": {
+                              "type": "boolean"
+                            },
                             "speeds": {
                               "type": "object",
                               "propertyNames": {
@@ -48686,6 +48905,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "forgotten": {
+                                  "type": "boolean"
+                                },
                                 "speeds": {
                                   "type": "object",
                                   "propertyNames": {
@@ -49506,6 +49728,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "forgotten": {
+                                  "type": "boolean"
                                 },
                                 "speeds": {
                                   "type": "object",
@@ -51007,6 +51232,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "forgotten": {
+                                  "type": "boolean"
+                                },
                                 "speeds": {
                                   "type": "object",
                                   "propertyNames": {
@@ -51827,6 +52055,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "forgotten": {
+                                  "type": "boolean"
                                 },
                                 "speeds": {
                                   "type": "object",
@@ -53409,6 +53640,9 @@
                               "locks": {
                                 "type": "string"
                               },
+                              "forgotten": {
+                                "type": "boolean"
+                              },
                               "speeds": {
                                 "type": "object",
                                 "propertyNames": {
@@ -54229,6 +54463,9 @@
                               },
                               "locks": {
                                 "type": "string"
+                              },
+                              "forgotten": {
+                                "type": "boolean"
                               },
                               "speeds": {
                                 "type": "object",
@@ -56278,6 +56515,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "forgotten": {
+                                    "type": "boolean"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -57098,6 +57338,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "forgotten": {
+                                    "type": "boolean"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -58567,6 +58810,60 @@
                 "required": [
                   "type",
                   "ability"
+                ],
+                "additionalProperties": false
+              },
+              "shatters": {
+                "type": "object",
+                "properties": {
+                  "types": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "acid",
+                        "bludgeoning",
+                        "cold",
+                        "fire",
+                        "force",
+                        "lightning",
+                        "necrotic",
+                        "piercing",
+                        "poison",
+                        "psychic",
+                        "radiant",
+                        "slashing",
+                        "thunder"
+                      ]
+                    }
+                  },
+                  "attack": {
+                    "type": "string"
+                  },
+                  "loses": {
+                    "type": "string",
+                    "enum": [
+                      "acid",
+                      "bludgeoning",
+                      "cold",
+                      "fire",
+                      "force",
+                      "lightning",
+                      "necrotic",
+                      "piercing",
+                      "poison",
+                      "psychic",
+                      "radiant",
+                      "slashing",
+                      "thunder"
+                    ]
+                  }
+                },
+                "required": [
+                  "types",
+                  "attack",
+                  "loses"
                 ],
                 "additionalProperties": false
               },
@@ -59620,6 +59917,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "forgotten": {
+                                    "type": "boolean"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -60440,6 +60740,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "forgotten": {
+                                    "type": "boolean"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -62176,6 +62479,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "forgotten": {
+                                    "type": "boolean"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -62996,6 +63302,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "forgotten": {
+                                    "type": "boolean"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -64474,6 +64783,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "forgotten": {
+                                    "type": "boolean"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -65294,6 +65606,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "forgotten": {
+                                    "type": "boolean"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -66787,6 +67102,9 @@
                             "locks": {
                               "type": "string"
                             },
+                            "forgotten": {
+                              "type": "boolean"
+                            },
                             "speeds": {
                               "type": "object",
                               "propertyNames": {
@@ -68163,6 +68481,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "forgotten": {
+                                  "type": "boolean"
+                                },
                                 "speeds": {
                                   "type": "object",
                                   "propertyNames": {
@@ -68983,6 +69304,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "forgotten": {
+                                  "type": "boolean"
                                 },
                                 "speeds": {
                                   "type": "object",
@@ -70484,6 +70808,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "forgotten": {
+                                  "type": "boolean"
+                                },
                                 "speeds": {
                                   "type": "object",
                                   "propertyNames": {
@@ -71304,6 +71631,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "forgotten": {
+                                  "type": "boolean"
                                 },
                                 "speeds": {
                                   "type": "object",
@@ -72886,6 +73216,9 @@
                               "locks": {
                                 "type": "string"
                               },
+                              "forgotten": {
+                                "type": "boolean"
+                              },
                               "speeds": {
                                 "type": "object",
                                 "propertyNames": {
@@ -73706,6 +74039,9 @@
                               },
                               "locks": {
                                 "type": "string"
+                              },
+                              "forgotten": {
+                                "type": "boolean"
                               },
                               "speeds": {
                                 "type": "object",
@@ -75755,6 +76091,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "forgotten": {
+                                    "type": "boolean"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -76575,6 +76914,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "forgotten": {
+                                    "type": "boolean"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -78044,6 +78386,60 @@
                 "required": [
                   "type",
                   "ability"
+                ],
+                "additionalProperties": false
+              },
+              "shatters": {
+                "type": "object",
+                "properties": {
+                  "types": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "acid",
+                        "bludgeoning",
+                        "cold",
+                        "fire",
+                        "force",
+                        "lightning",
+                        "necrotic",
+                        "piercing",
+                        "poison",
+                        "psychic",
+                        "radiant",
+                        "slashing",
+                        "thunder"
+                      ]
+                    }
+                  },
+                  "attack": {
+                    "type": "string"
+                  },
+                  "loses": {
+                    "type": "string",
+                    "enum": [
+                      "acid",
+                      "bludgeoning",
+                      "cold",
+                      "fire",
+                      "force",
+                      "lightning",
+                      "necrotic",
+                      "piercing",
+                      "poison",
+                      "psychic",
+                      "radiant",
+                      "slashing",
+                      "thunder"
+                    ]
+                  }
+                },
+                "required": [
+                  "types",
+                  "attack",
+                  "loses"
                 ],
                 "additionalProperties": false
               },
@@ -79171,6 +79567,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "forgotten": {
+                                    "type": "boolean"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -79991,6 +80390,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "forgotten": {
+                                    "type": "boolean"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -81727,6 +82129,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "forgotten": {
+                                    "type": "boolean"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -82547,6 +82952,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "forgotten": {
+                                    "type": "boolean"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -84025,6 +84433,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "forgotten": {
+                                    "type": "boolean"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -84845,6 +85256,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "forgotten": {
+                                    "type": "boolean"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -86338,6 +86752,9 @@
                             "locks": {
                               "type": "string"
                             },
+                            "forgotten": {
+                              "type": "boolean"
+                            },
                             "speeds": {
                               "type": "object",
                               "propertyNames": {
@@ -87714,6 +88131,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "forgotten": {
+                                  "type": "boolean"
+                                },
                                 "speeds": {
                                   "type": "object",
                                   "propertyNames": {
@@ -88534,6 +88954,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "forgotten": {
+                                  "type": "boolean"
                                 },
                                 "speeds": {
                                   "type": "object",
@@ -90035,6 +90458,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "forgotten": {
+                                  "type": "boolean"
+                                },
                                 "speeds": {
                                   "type": "object",
                                   "propertyNames": {
@@ -90855,6 +91281,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "forgotten": {
+                                  "type": "boolean"
                                 },
                                 "speeds": {
                                   "type": "object",
@@ -92437,6 +92866,9 @@
                               "locks": {
                                 "type": "string"
                               },
+                              "forgotten": {
+                                "type": "boolean"
+                              },
                               "speeds": {
                                 "type": "object",
                                 "propertyNames": {
@@ -93257,6 +93689,9 @@
                               },
                               "locks": {
                                 "type": "string"
+                              },
+                              "forgotten": {
+                                "type": "boolean"
                               },
                               "speeds": {
                                 "type": "object",
@@ -95306,6 +95741,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "forgotten": {
+                                    "type": "boolean"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -96126,6 +96564,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "forgotten": {
+                                    "type": "boolean"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -97595,6 +98036,60 @@
                 "required": [
                   "type",
                   "ability"
+                ],
+                "additionalProperties": false
+              },
+              "shatters": {
+                "type": "object",
+                "properties": {
+                  "types": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "acid",
+                        "bludgeoning",
+                        "cold",
+                        "fire",
+                        "force",
+                        "lightning",
+                        "necrotic",
+                        "piercing",
+                        "poison",
+                        "psychic",
+                        "radiant",
+                        "slashing",
+                        "thunder"
+                      ]
+                    }
+                  },
+                  "attack": {
+                    "type": "string"
+                  },
+                  "loses": {
+                    "type": "string",
+                    "enum": [
+                      "acid",
+                      "bludgeoning",
+                      "cold",
+                      "fire",
+                      "force",
+                      "lightning",
+                      "necrotic",
+                      "piercing",
+                      "poison",
+                      "psychic",
+                      "radiant",
+                      "slashing",
+                      "thunder"
+                    ]
+                  }
+                },
+                "required": [
+                  "types",
+                  "attack",
+                  "loses"
                 ],
                 "additionalProperties": false
               },
@@ -98965,6 +99460,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "forgotten": {
+                                      "type": "boolean"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -99785,6 +100283,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "forgotten": {
+                                      "type": "boolean"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -101521,6 +102022,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "forgotten": {
+                                      "type": "boolean"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -102341,6 +102845,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "forgotten": {
+                                      "type": "boolean"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -103819,6 +104326,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "forgotten": {
+                                      "type": "boolean"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -104639,6 +105149,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "forgotten": {
+                                      "type": "boolean"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -106132,6 +106645,9 @@
                               "locks": {
                                 "type": "string"
                               },
+                              "forgotten": {
+                                "type": "boolean"
+                              },
                               "speeds": {
                                 "type": "object",
                                 "propertyNames": {
@@ -107508,6 +108024,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "forgotten": {
+                                    "type": "boolean"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -108328,6 +108847,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "forgotten": {
+                                    "type": "boolean"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -109829,6 +110351,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "forgotten": {
+                                    "type": "boolean"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -110649,6 +111174,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "forgotten": {
+                                    "type": "boolean"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -112231,6 +112759,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "forgotten": {
+                                  "type": "boolean"
+                                },
                                 "speeds": {
                                   "type": "object",
                                   "propertyNames": {
@@ -113051,6 +113582,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "forgotten": {
+                                  "type": "boolean"
                                 },
                                 "speeds": {
                                   "type": "object",
@@ -115100,6 +115634,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "forgotten": {
+                                      "type": "boolean"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -115920,6 +116457,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "forgotten": {
+                                      "type": "boolean"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -117389,6 +117929,60 @@
                   "required": [
                     "type",
                     "ability"
+                  ],
+                  "additionalProperties": false
+                },
+                "shatters": {
+                  "type": "object",
+                  "properties": {
+                    "types": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "acid",
+                          "bludgeoning",
+                          "cold",
+                          "fire",
+                          "force",
+                          "lightning",
+                          "necrotic",
+                          "piercing",
+                          "poison",
+                          "psychic",
+                          "radiant",
+                          "slashing",
+                          "thunder"
+                        ]
+                      }
+                    },
+                    "attack": {
+                      "type": "string"
+                    },
+                    "loses": {
+                      "type": "string",
+                      "enum": [
+                        "acid",
+                        "bludgeoning",
+                        "cold",
+                        "fire",
+                        "force",
+                        "lightning",
+                        "necrotic",
+                        "piercing",
+                        "poison",
+                        "psychic",
+                        "radiant",
+                        "slashing",
+                        "thunder"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "types",
+                    "attack",
+                    "loses"
                   ],
                   "additionalProperties": false
                 },
@@ -118442,6 +119036,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "forgotten": {
+                                      "type": "boolean"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -119262,6 +119859,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "forgotten": {
+                                      "type": "boolean"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -120998,6 +121598,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "forgotten": {
+                                      "type": "boolean"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -121818,6 +122421,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "forgotten": {
+                                      "type": "boolean"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -123296,6 +123902,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "forgotten": {
+                                      "type": "boolean"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -124116,6 +124725,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "forgotten": {
+                                      "type": "boolean"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -125609,6 +126221,9 @@
                               "locks": {
                                 "type": "string"
                               },
+                              "forgotten": {
+                                "type": "boolean"
+                              },
                               "speeds": {
                                 "type": "object",
                                 "propertyNames": {
@@ -126985,6 +127600,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "forgotten": {
+                                    "type": "boolean"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -127805,6 +128423,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "forgotten": {
+                                    "type": "boolean"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -129306,6 +129927,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "forgotten": {
+                                    "type": "boolean"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -130126,6 +130750,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "forgotten": {
+                                    "type": "boolean"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -131708,6 +132335,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "forgotten": {
+                                  "type": "boolean"
+                                },
                                 "speeds": {
                                   "type": "object",
                                   "propertyNames": {
@@ -132528,6 +133158,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "forgotten": {
+                                  "type": "boolean"
                                 },
                                 "speeds": {
                                   "type": "object",
@@ -134577,6 +135210,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "forgotten": {
+                                      "type": "boolean"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -135397,6 +136033,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "forgotten": {
+                                      "type": "boolean"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -136866,6 +137505,60 @@
                   "required": [
                     "type",
                     "ability"
+                  ],
+                  "additionalProperties": false
+                },
+                "shatters": {
+                  "type": "object",
+                  "properties": {
+                    "types": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "acid",
+                          "bludgeoning",
+                          "cold",
+                          "fire",
+                          "force",
+                          "lightning",
+                          "necrotic",
+                          "piercing",
+                          "poison",
+                          "psychic",
+                          "radiant",
+                          "slashing",
+                          "thunder"
+                        ]
+                      }
+                    },
+                    "attack": {
+                      "type": "string"
+                    },
+                    "loses": {
+                      "type": "string",
+                      "enum": [
+                        "acid",
+                        "bludgeoning",
+                        "cold",
+                        "fire",
+                        "force",
+                        "lightning",
+                        "necrotic",
+                        "piercing",
+                        "poison",
+                        "psychic",
+                        "radiant",
+                        "slashing",
+                        "thunder"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "types",
+                    "attack",
+                    "loses"
                   ],
                   "additionalProperties": false
                 },
@@ -137919,6 +138612,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "forgotten": {
+                                      "type": "boolean"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -138739,6 +139435,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "forgotten": {
+                                      "type": "boolean"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -140475,6 +141174,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "forgotten": {
+                                      "type": "boolean"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -141295,6 +141997,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "forgotten": {
+                                      "type": "boolean"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -142773,6 +143478,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "forgotten": {
+                                      "type": "boolean"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -143593,6 +144301,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "forgotten": {
+                                      "type": "boolean"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -145086,6 +145797,9 @@
                               "locks": {
                                 "type": "string"
                               },
+                              "forgotten": {
+                                "type": "boolean"
+                              },
                               "speeds": {
                                 "type": "object",
                                 "propertyNames": {
@@ -146462,6 +147176,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "forgotten": {
+                                    "type": "boolean"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -147282,6 +147999,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "forgotten": {
+                                    "type": "boolean"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -148783,6 +149503,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "forgotten": {
+                                    "type": "boolean"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -149603,6 +150326,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "forgotten": {
+                                    "type": "boolean"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -151185,6 +151911,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "forgotten": {
+                                  "type": "boolean"
+                                },
                                 "speeds": {
                                   "type": "object",
                                   "propertyNames": {
@@ -152005,6 +152734,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "forgotten": {
+                                  "type": "boolean"
                                 },
                                 "speeds": {
                                   "type": "object",
@@ -154054,6 +154786,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "forgotten": {
+                                      "type": "boolean"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -154874,6 +155609,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "forgotten": {
+                                      "type": "boolean"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -156343,6 +157081,60 @@
                   "required": [
                     "type",
                     "ability"
+                  ],
+                  "additionalProperties": false
+                },
+                "shatters": {
+                  "type": "object",
+                  "properties": {
+                    "types": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "acid",
+                          "bludgeoning",
+                          "cold",
+                          "fire",
+                          "force",
+                          "lightning",
+                          "necrotic",
+                          "piercing",
+                          "poison",
+                          "psychic",
+                          "radiant",
+                          "slashing",
+                          "thunder"
+                        ]
+                      }
+                    },
+                    "attack": {
+                      "type": "string"
+                    },
+                    "loses": {
+                      "type": "string",
+                      "enum": [
+                        "acid",
+                        "bludgeoning",
+                        "cold",
+                        "fire",
+                        "force",
+                        "lightning",
+                        "necrotic",
+                        "piercing",
+                        "poison",
+                        "psychic",
+                        "radiant",
+                        "slashing",
+                        "thunder"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "types",
+                    "attack",
+                    "loses"
                   ],
                   "additionalProperties": false
                 },
@@ -157396,6 +158188,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "forgotten": {
+                                      "type": "boolean"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -158216,6 +159011,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "forgotten": {
+                                      "type": "boolean"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -159952,6 +160750,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "forgotten": {
+                                      "type": "boolean"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -160772,6 +161573,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "forgotten": {
+                                      "type": "boolean"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -162250,6 +163054,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "forgotten": {
+                                      "type": "boolean"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -163070,6 +163877,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "forgotten": {
+                                      "type": "boolean"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -164563,6 +165373,9 @@
                               "locks": {
                                 "type": "string"
                               },
+                              "forgotten": {
+                                "type": "boolean"
+                              },
                               "speeds": {
                                 "type": "object",
                                 "propertyNames": {
@@ -165939,6 +166752,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "forgotten": {
+                                    "type": "boolean"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -166759,6 +167575,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "forgotten": {
+                                    "type": "boolean"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -168260,6 +169079,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "forgotten": {
+                                    "type": "boolean"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -169080,6 +169902,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "forgotten": {
+                                    "type": "boolean"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -170662,6 +171487,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "forgotten": {
+                                  "type": "boolean"
+                                },
                                 "speeds": {
                                   "type": "object",
                                   "propertyNames": {
@@ -171482,6 +172310,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "forgotten": {
+                                  "type": "boolean"
                                 },
                                 "speeds": {
                                   "type": "object",
@@ -173531,6 +174362,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "forgotten": {
+                                      "type": "boolean"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -174351,6 +175185,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "forgotten": {
+                                      "type": "boolean"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -175820,6 +176657,60 @@
                   "required": [
                     "type",
                     "ability"
+                  ],
+                  "additionalProperties": false
+                },
+                "shatters": {
+                  "type": "object",
+                  "properties": {
+                    "types": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "acid",
+                          "bludgeoning",
+                          "cold",
+                          "fire",
+                          "force",
+                          "lightning",
+                          "necrotic",
+                          "piercing",
+                          "poison",
+                          "psychic",
+                          "radiant",
+                          "slashing",
+                          "thunder"
+                        ]
+                      }
+                    },
+                    "attack": {
+                      "type": "string"
+                    },
+                    "loses": {
+                      "type": "string",
+                      "enum": [
+                        "acid",
+                        "bludgeoning",
+                        "cold",
+                        "fire",
+                        "force",
+                        "lightning",
+                        "necrotic",
+                        "piercing",
+                        "poison",
+                        "psychic",
+                        "radiant",
+                        "slashing",
+                        "thunder"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "types",
+                    "attack",
+                    "loses"
                   ],
                   "additionalProperties": false
                 },
@@ -176947,6 +177838,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "forgotten": {
+                                      "type": "boolean"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -177767,6 +178661,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "forgotten": {
+                                      "type": "boolean"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -179503,6 +180400,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "forgotten": {
+                                      "type": "boolean"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -180323,6 +181223,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "forgotten": {
+                                      "type": "boolean"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -181801,6 +182704,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "forgotten": {
+                                      "type": "boolean"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -182621,6 +183527,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "forgotten": {
+                                      "type": "boolean"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -184114,6 +185023,9 @@
                               "locks": {
                                 "type": "string"
                               },
+                              "forgotten": {
+                                "type": "boolean"
+                              },
                               "speeds": {
                                 "type": "object",
                                 "propertyNames": {
@@ -185490,6 +186402,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "forgotten": {
+                                    "type": "boolean"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -186310,6 +187225,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "forgotten": {
+                                    "type": "boolean"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -187811,6 +188729,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "forgotten": {
+                                    "type": "boolean"
+                                  },
                                   "speeds": {
                                     "type": "object",
                                     "propertyNames": {
@@ -188631,6 +189552,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "forgotten": {
+                                    "type": "boolean"
                                   },
                                   "speeds": {
                                     "type": "object",
@@ -190213,6 +191137,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "forgotten": {
+                                  "type": "boolean"
+                                },
                                 "speeds": {
                                   "type": "object",
                                   "propertyNames": {
@@ -191033,6 +191960,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "forgotten": {
+                                  "type": "boolean"
                                 },
                                 "speeds": {
                                   "type": "object",
@@ -193082,6 +194012,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "forgotten": {
+                                      "type": "boolean"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -193902,6 +194835,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "forgotten": {
+                                      "type": "boolean"
                                     },
                                     "speeds": {
                                       "type": "object",
@@ -195371,6 +196307,60 @@
                   "required": [
                     "type",
                     "ability"
+                  ],
+                  "additionalProperties": false
+                },
+                "shatters": {
+                  "type": "object",
+                  "properties": {
+                    "types": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "acid",
+                          "bludgeoning",
+                          "cold",
+                          "fire",
+                          "force",
+                          "lightning",
+                          "necrotic",
+                          "piercing",
+                          "poison",
+                          "psychic",
+                          "radiant",
+                          "slashing",
+                          "thunder"
+                        ]
+                      }
+                    },
+                    "attack": {
+                      "type": "string"
+                    },
+                    "loses": {
+                      "type": "string",
+                      "enum": [
+                        "acid",
+                        "bludgeoning",
+                        "cold",
+                        "fire",
+                        "force",
+                        "lightning",
+                        "necrotic",
+                        "piercing",
+                        "poison",
+                        "psychic",
+                        "radiant",
+                        "slashing",
+                        "thunder"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "types",
+                    "attack",
+                    "loses"
                   ],
                   "additionalProperties": false
                 },

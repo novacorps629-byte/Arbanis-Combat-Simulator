@@ -1,0 +1,112 @@
+{
+  "id": "billhook-fiend",
+  "name": "Billhook Fiend",
+  "source": "arbanis",
+  "description": "A fiend that makes its victims forgotten. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Medium",
+  "creature_type": "Fiend (Demon)",
+  "alignment": "Chaotic Evil",
+  "armor_class": 14,
+  "initiative": 3,
+  "hit_points": 65,
+  "hit_dice": "10d8+20",
+  "speed": {
+    "walk": 30
+  },
+  "abilities": {
+    "str": 14,
+    "dex": 16,
+    "con": 14,
+    "int": 8,
+    "wis": 13,
+    "cha": 14
+  },
+  "saving_throws": {
+    "str": 2,
+    "dex": 3,
+    "con": 2,
+    "int": -1,
+    "wis": 1,
+    "cha": 2
+  },
+  "skills": {
+    "deception": 4,
+    "stealth": 7
+  },
+  "resistances": [
+    "cold",
+    "fire",
+    "lightning"
+  ],
+  "immunities": [
+    "poison"
+  ],
+  "condition_immunities": [
+    "exhaustion",
+    "poisoned"
+  ],
+  "senses": "Darkvision 120 ft., Passive Perception 11",
+  "passive_perception": 11,
+  "languages": "Abyssal",
+  "cr": "3",
+  "xp": 700,
+  "proficiency_bonus": 2,
+  "multiattack": 2,
+  "actions": [
+    {
+      "name": "Multiattack",
+      "text": "The fiend makes two Billhook attacks."
+    },
+    {
+      "name": "Billhook",
+      "text": "_Melee Attack Roll:_ +5, reach 10 ft. _Hit:_ 7 (1d8 + 3) Slashing damage plus 4 (1d8) Psychic damage.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 5,
+        "reach": 10,
+        "damage": [
+          {
+            "average": 7,
+            "dice": "1d8",
+            "bonus": 3,
+            "type": "slashing"
+          },
+          {
+            "average": 4,
+            "dice": "1d8",
+            "bonus": 0,
+            "type": "psychic"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Who?",
+      "recharge": "5–6",
+      "text": "_Wisdom Saving Throw:_ DC 12, one creature within 30 feet. _Failure:_ 9 (2d8) Psychic damage, and until the end of the fiend's next turn, the target's allies can't choose it as the target of a helpful spell or action.",
+      "save": {
+        "ability": "wis",
+        "dc": 12,
+        "range": 30,
+        "damage": [
+          {
+            "average": 9,
+            "dice": "2d8",
+            "bonus": 0,
+            "type": "psychic"
+          }
+        ],
+        "effects": [
+          {
+            "until": "end_of_mine",
+            "modifiers": [
+              {
+                "forgotten": true
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

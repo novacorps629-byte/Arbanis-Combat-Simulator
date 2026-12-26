@@ -18,6 +18,7 @@ import {
   type ItemPower,
   type Modifier,
   ModifierSchema,
+  type MonsterAction,
   MonsterActionSchema,
   type MonsterDef,
   MonsterEffectSchema,
@@ -477,7 +478,9 @@ export function encounterCombatant(
       id: c.id,
       name: c.name,
       inspiration_die: c.inspiration?.die ?? null,
-      attacks: base.attacks.filter((a) => ready(a.name)),
+      attacks: base.attacks
+        .filter((a) => ready(a.name))
+        .map((a) => (c.shattered ? withoutAntlers(def, a) : a)),
       save_actions: base.save_actions
         .filter((a) => ready(a.name) && inTurn(def, c, a.name))
         .map((sa) => (ownerDc !== null ? { ...sa, dc: ownerDc } : sa)),
@@ -520,6 +523,28 @@ export function encounterCombatant(
       : {}),
   });
 }
+
+/** What someone does for another (Who?; P38). An area takes in whoever is there. */
+const HELPFUL: ReadonlySet<string> = new Set([
+  "cast",
+  "feature",
+  "help",
+  "undo",
+  "use",
+  "use_item",
+  "wake",
+]);
+
+/** An attack without the damage that went with what has shattered (Glass Antlers; P38). */
+const withoutAntlers = <T extends { name: string; damage_parts: readonly DamagePart[] }>(
+  def: MonsterDef,
+  a: T,
+): T => {
+  const lost = traitWith(def, "shatters")?.shatters;
+  return lost?.attack === a.name
+    ? { ...a, damage_parts: a.damage_parts.filter((d) => d.type !== lost.loses) }
+    : a;
+};
 
 /** Under a curse that takes one of its attacks away (Hag-Ridden; P35). */
 const hagRidden = (ctx: EncounterContext, c: EncounterCombatant): boolean =>
@@ -844,6 +869,7 @@ const lastingSays = (
     | "action_or_bonus"
     | "no_bonus"
     | "move_or_action"
+    | "forgotten"
     | "no_legendary"
     | "one_attack"
     | "spell_fails"
@@ -4786,10 +4812,16 @@ function run(
     a: Extract<PlayAction, { type: "damage" }>,
   ): void => {
     const def = defOf(ctx, c);
-    if (!def || outOfFight(ctx, c)) return;
+    if (!def) return;
     const instances = a.instances ?? [{ amount: a.amount ?? 0, type: a.damage_type ?? null }];
     const took = (type: string) =>
       instances.some((d) => d.type === type && adjustDamage(d, before.defenses).amount > 0);
+    const glass = traitWith(def, "shatters");
+    if (glass && !c.shattered && glass.shatters.types.some(took)) {
+      c.shattered = true;
+      burst(c, glass);
+    }
+    if (outOfFight(ctx, c)) return;
     // "until the end of its next turn"
     const ends = {
       ...{ at: "end" as const, of: c.id, count: 1 },
@@ -5632,8 +5664,13 @@ function run(
     );
   };
   /** A monster's trait that saves when it dies (Death Burst, Death Throes), around its space. */
-  const deathBurst = (c: EncounterCombatant): void => {
-    const trait = monsterDef(ctx, c).traits.find((t) => t.trigger === "death" && t.save?.area);
+  const deathBurst = (c: EncounterCombatant): void =>
+    burst(
+      c,
+      monsterDef(ctx, c).traits.find((t) => t.trigger === "death" && t.save?.area),
+    );
+  /** A trait's saving throw for everyone around it. */
+  const burst = (c: EncounterCombatant, trait: MonsterAction | undefined): void => {
     const save = trait?.save;
     if (!trait || !save?.area) return;
     const around = emanationAround(c, save.area.size);
@@ -14238,6 +14275,15 @@ function run(
     const idle = ACTIONS.has(action.type) && isMist(ctx, doer);
     if (idle || SOLID.has(does.type) || (does.type === "feature" && needsHands(doer, does.feature)))
       fail(message("refusal.vapor", { name: doer.name }));
+  }
+  // Who? (P38): someone forgotten can't be chosen by its allies, except to attack it.
+  if (doer && HELPFUL.has(action.type) && !("area" in action && action.area)) {
+    const { target, targets = [] } = action as { target?: string; targets?: readonly string[] };
+    for (const id of new Set([...(target ? [target] : []), ...targets])) {
+      const t = e.combatants.find((x) => x.id === id);
+      if (t && t !== doer && alliesOf(e, t.id, doer) && lastingSays(e, t.id, "forgotten"))
+        fail(message("refusal.forgotten", { name: doer.name, target: t.name }));
+    }
   }
   if (doer?.last_hit && TOO_LATE.has(action.type)) {
     const rides =

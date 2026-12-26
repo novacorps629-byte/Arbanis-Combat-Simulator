@@ -1846,6 +1846,8 @@ export const ModifierSchema = z.object({
   speed: z.int().default(0),
   /** It can't use this ability of its stat block (Doused; P38). */
   locks: z.string().optional(),
+  /** Its allies can't choose it for a helpful spell or action (Who?; P38). */
+  forgotten: z.boolean().optional(),
   /** Special speeds it has meanwhile: feet, or `speed` for "equal to its Speed" (Fly). */
   speeds: z
     .partialRecord(
@@ -4156,6 +4158,17 @@ export const MonsterActionSchema = z.strictObject({
   slowed_by: z.strictObject({ type: z.enum(DAMAGE_TYPES), feet: z.int().min(5) }).optional(),
   /** Damage of this type keeps it from using this ability until the end of its next turn (Doused; P38). */
   doused_by: z.strictObject({ type: z.enum(DAMAGE_TYPES), ability: z.string() }).optional(),
+  /**
+   * The first damage of one of these types breaks something of its body: its `save` hits everyone
+   * near it, and its attack `attack` no longer deals damage of the type `loses` (Glass Antlers; P38).
+   */
+  shatters: z
+    .strictObject({
+      types: z.array(z.enum(DAMAGE_TYPES)).min(1),
+      attack: z.string(),
+      loses: z.enum(DAMAGE_TYPES),
+    })
+    .optional(),
   /** Immune to these conditions while an ally with this stat block is still up (Hive Mind; P38). */
   hive: z.strictObject({ monster: z.string(), conditions: z.array(z.string()).min(1) }).optional(),
   /** The ground in an Emanation of so many feet is Difficult Terrain (Aberrant Ground). */

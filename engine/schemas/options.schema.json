@@ -8313,6 +8313,9 @@
                   "locks": {
                     "type": "string"
                   },
+                  "forgotten": {
+                    "type": "boolean"
+                  },
                   "speeds": {
                     "type": "object",
                     "propertyNames": {

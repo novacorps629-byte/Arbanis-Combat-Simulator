@@ -1380,6 +1380,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "forgotten": {
+                                      "type": "boolean"
+                                    },
                                     "speeds": {
                                       "type": "object",
                                       "propertyNames": {
@@ -2579,6 +2582,9 @@
                           "now",
                           "before"
                         ]
+                      },
+                      "shattered": {
+                        "type": "boolean"
                       },
                       "routed": {
                         "type": "boolean"
@@ -5234,6 +5240,9 @@
                           "locks": {
                             "type": "string"
                           },
+                          "forgotten": {
+                            "type": "boolean"
+                          },
                           "speeds": {
                             "type": "object",
                             "propertyNames": {
@@ -6899,6 +6908,9 @@
                               },
                               "locks": {
                                 "type": "string"
+                              },
+                              "forgotten": {
+                                "type": "boolean"
                               },
                               "speeds": {
                                 "type": "object",
@@ -12031,6 +12043,9 @@
                   },
                   "locks": {
                     "type": "string"
+                  },
+                  "forgotten": {
+                    "type": "boolean"
                   },
                   "speeds": {
                     "type": "object",

@@ -239,3 +239,26 @@ test('Ring Bite: a chewer holds on, and bites only whoever it holds, with Advant
   assert.deepEqual(bites.map(({ target }) => target), ['weak']);
   assert.equal(attackOf(taking(again, bites[0]).events, 'deep-chewer').mode, 'advantage');
 });
+
+test('Glass Antlers: the first Bludgeoning or Thunder damage shatters them, and Ram loses its Force damage', () => {
+  const start = turnOf(fight(['glass-antlered-stag A1'], ['weak C1', 'strong C2']), 'weak');
+  const struck = (type) => taking(dice(start, [20, 15]), attackWith('weak', type, 'glass-antlered-stag'));
+  const { state, events } = struck('thunder');
+  assert.equal(roll(events, 'save', 'weak').dc, 12);
+  assert.ok(hurtBy(events, 'weak') > 0);
+  assert.ok(roll(events, 'save', 'strong').success);
+  const again = taking(turnOf(state, 'weak', (_, get) => { get('weak').used.action = false; }), attackWith('weak', 'thunder', 'glass-antlered-stag'));
+  assert.ok(!roll(again.events, 'save'), 'only once');
+  assert.ok(!roll(struck('fire').events, 'save'));
+  const types = (from) => roll(hitting(change(turnOf(from, 'glass-antlered-stag'), (_, get) => { get('weak').position = { x: 2, y: 0 }; }), 'glass-antlered-stag', 'Ram').events, 'damage').parts.map(({ type }) => type);
+  assert.ok(types(start).includes('force'));
+  assert.ok(!types(state).includes('force'));
+});
+
+test("Who?: a creature's allies can't choose it for a spell until the fiend's next turn ends", () => {
+  const start = turnOf(fight(['billhook-fiend A1'], ['halvard F1', 'cleric G1']), 'billhook-fiend', (copy) => { copy.characters.halvard.state.hp.current = 20; });
+  const { state } = taking(dice(start, [20, 1]), uses(start, 'Who?').find(({ target }) => target === 'halvard'));
+  const heals = (at) => legalOptions(turnOf(at, 'cleric')).filter(({ kind, target }) => kind === 'spell' && target === 'halvard').length;
+  assert.ok(heals(start) > 0);
+  assert.equal(heals(state), 0);
+});

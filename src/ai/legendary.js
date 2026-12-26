@@ -38,7 +38,9 @@ function aimed(scene, options) {
   const { word } = one.target.change ?? {};
   const listed = one.use.entry.ways.get(one.target.x.id);
   const option = (word && options.find(({ id, target, line }) => line === listed.line && target === listed.target && id.includes(`:${word}:`))) || listed;
-  return { value: one.value, option: one.targets.length > 1 ? placed(option, { targets: one.targets }) : option };
+  // Psychic Drain gives back Hit Points, however its target saves.
+  const gained = harm(scene, Math.min(option.does.regains ?? 0, scene.me.max - scene.me.left));
+  return { value: one.value + gained, option: one.targets.length > 1 ? placed(option, { targets: one.targets }) : option };
 }
 const placed = (option, change) => ({ ...option, action: { ...option.action, ...change } });
 
@@ -50,7 +52,9 @@ function gone(scene, options) {
   const goal = goalOf(scene, uses.length ? uses : usesOf(scene, scene.me.strikes.map((s) => entryOf(s.name, {
     roll: 'attack', attack: s.name, bonus: s.bonus, critical: 20, melee: s.melee, reach: s.reach, range: s.range, damage: { dice: s.damage, flat: 0, types: [] },
   }))));
-  const range = likedRange(scene);
+  // What it can walk to on its own turn is near enough: then a step isn't worth a use.
+  const [near, far] = likedRange(scene);
+  const range = [near, far + scene.me.speed];
   const worthOf = (space) => placeWorth(scene, space, goal, range);
   const moves = options.filter(({ feet }) => feet > 0);
   const stays = options.find(({ feet }) => !feet);
@@ -58,11 +62,11 @@ function gone(scene, options) {
   // What goes off where it was does so wherever it goes, and hurts itself when it stays too near.
   const behind = left ? bestArea(scene, usesOf(scene, [entryOf('left', left)]), scene.me.space).free?.value ?? 0 : 0;
   const minds = left && !left.damage.types.every((type) => scene.me.immunities?.includes(type));
-  const near = ({ place }) => (minds && distance(scene.grid, scene.me.space, place.space) <= left.range ? harm(scene, left.damage.flat) : 0);
+  const burns = ({ place }) => (minds && distance(scene.grid, scene.me.space, place.space) <= left.range ? harm(scene, left.damage.flat) : 0);
   let best = null;
   for (const plan of plans) {
     const option = plan.place.move ?? stays;
-    const value = plan.value - here.stand + behind - near(plan);
+    const value = plan.value - here.stand + behind - burns(plan);
     if (option && !(best?.value >= value)) best = { value, option };
   }
   return best;

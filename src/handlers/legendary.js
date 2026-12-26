@@ -1,10 +1,10 @@
 // Legendary Actions (P33, SRD 5.2.1 page 257): "Immediately after another creature's turn, the
 // [monster] can expend a use to take one of the following actions." One moment and one more:
 //
-//   turn_over          { who, round, acted }        the turn of `who` has ended, and nobody's has
-//                                                   begun. `acted` has those who took theirs
-//   legendary_goes_on  { who, line, step }   the next        part of a Legendary Action, when there
-//                                                   is something to choose for it
+//   turn_over          { who, round, acted }   the turn of `who` has ended, and nobody's has
+//                                              begun. `acted` has those who took theirs
+//   legendary_goes_on  { who, line, step }     the next part of a Legendary Action, when there
+//                                              is something to choose for it
 //
 // A Legendary Action has up to three parts (`partsOf`), and the first is chosen with it: Pounce at a
 // place moves there, and asks then whom to Rend. The engine spends the use before anything else
@@ -78,7 +78,7 @@ function waysOf(state, me, line, part) {
     : { type: 'save_action', ...base, ability: line.save ? line.name : line.uses };
   const found = effectOf(then, action);
   // It takes no spell slot, so the tactics needn't save one.
-  const does = found && { ...found, level: 0, above: 0, limited: false };
+  const does = found && { ...found, level: 0, above: 0, limited: false, ...(line.regains ? { regains: averageOf(line.regains) } : {}) };
   const { targets } = engine.combatantOptions(then.encounter, me.id, context(then), { check: false }).legendary.find(({ action: listed }) => listed.action === line.name) ?? {};
   const label = spell ? `${title}: ${spell.name}` : title;
   if (cast?.note.startsWith('self only')) {

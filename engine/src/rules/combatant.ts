@@ -411,6 +411,8 @@ export interface RollModeEffect {
 export interface ParryReaction {
   readonly name: string;
   readonly bonus: number;
+  /** The hit misses, a Critical Hit too (Stutter; P38). */
+  readonly misses?: boolean;
   /** The AC stays for later attacks (Shield). */
   readonly lasts?: boolean;
   /** The bonus is a die that `used` rolls, about this much (Combat Inspiration; our addition). */
@@ -819,28 +821,31 @@ export function parryHit(
   what: Message,
   parry: ParryReaction | null | undefined,
   decide: Decide,
-): { feature: string; bonus: number } | null {
-  if (!parry || d20 === 20) return null;
-  const question = message("decision.parry", {
+): { feature: string; bonus: number; misses?: boolean } | null {
+  if (!parry || (d20 === 20 && !parry.misses)) return null;
+  const hit = {
     name: target.name,
     feature: parry.name,
     roller: attacker.name,
     what,
     total,
     ac: target.armor_class,
-    bonus: parry.bonus,
-  });
+  };
+  const question = parry.misses
+    ? message("decision.parry_misses", hit)
+    : message("decision.parry", { ...hit, bonus: parry.bonus });
   const about = {
     moment: "attack_hits",
     by: attacker.id ?? null,
     target: target.id ?? null,
     feature: parry.name,
   } as const;
-  const wise = total < target.armor_class + (parry.likely ?? parry.bonus);
+  const wise = !!parry.misses || total < target.armor_class + (parry.likely ?? parry.bonus);
   if (!decide(decision("parry", target, question, wise, { about }))) return null;
   const paid = parry.used();
   if (paid === false) return null;
-  return { feature: parry.name, bonus: typeof paid === "number" ? paid : parry.bonus };
+  const bonus = typeof paid === "number" ? paid : parry.bonus;
+  return { feature: parry.name, bonus, ...(parry.misses ? { misses: true } : {}) };
 }
 
 /** A legendary action: an attack it makes, an action it uses, a saving throw effect, or text. */
@@ -1114,6 +1119,8 @@ export interface SaveActionLine {
   readonly ability: Ability;
   /** Or this one, as the target chooses (P38). */
   readonly or?: Ability;
+  /** Whoever has this rule or trait has Advantage on the save (P38). */
+  readonly eased_by?: string;
   readonly dc: number;
   /** Damage on a failed save. */
   readonly damage_parts: readonly DamagePart[];
@@ -1656,12 +1663,15 @@ export function makeAttack(
   const thwarted = hit && decide.thwarts?.(attacker, target, total) === true;
   if (thwarted) hit = false;
   const decoy = hit && options.decoy?.() === true;
-  const canParry = hit && !decoy && !criticalRoll;
+  const canParry = hit && !decoy;
   let parry: ReturnType<typeof parryHit> = null;
   for (const way of canParry ? [options.parry ?? []].flat() : []) {
+    if (criticalRoll && !way.misses) continue;
     parry ??= parryHit(attacker, target, { d20: roll.d20, total }, what, way, decide);
   }
-  if (parry) {
+  const dodged = parry?.misses === true;
+  if (dodged) hit = false;
+  else if (parry) {
     target = { ...target, armor_class: target.armor_class + parry.bonus };
     hit = lands();
     tryLuck();
@@ -1678,6 +1688,7 @@ export function makeAttack(
   const aimed_true =
     !hit &&
     !thwarted &&
+    !dodged &&
     (aimTrue(attacker, target, total, what, decide) || options.certain?.() === true);
   if (aimed_true) {
     hit = true;
@@ -1689,6 +1700,7 @@ export function makeAttack(
   const critical_hit =
     !decoy &&
     !thwarted &&
+    !dodged &&
     (criticalRoll || (hit && (critical_on_hit || doomed))) &&
     !target.rules.includes("no_criticals");
   decide.attacked?.(attacker, target, { hit, melee: line.kind === "melee" && !options.thrown });
@@ -2882,6 +2894,7 @@ export function combatantFromMonster(
           name: action.name,
           ability: action.save.ability,
           ...(action.save.or ? { or: action.save.or } : {}),
+          ...(action.save.eased_by ? { eased_by: action.save.eased_by } : {}),
           dc: action.save.dc,
           damage_parts: parts(action.save.damage),
           on_success: action.save.on_success,

@@ -128,6 +128,7 @@ export function createStartServer({ results = RESULTS, contentRoot } = {}) {
     'POST /api/character': ({ build: raw, carry, step }) => character((screen, content) => screen.changeCharacter(raw, carry, step, content)),
     'POST /api/character/save': (sent) => character((screen, content) => screen.saveCharacter(sent, content, contentRoot)),
     'GET /creature': () => ({ html: readFileSync(join(HOME, 'web/creature.html')) }),
+    'GET /api/creature/templates': () => creature((screen, content) => screen.templatesFor(content)),
     'POST /api/creature': (sent) => creature((screen, content) => screen.readCreature(sent, content, contentRoot)),
     'POST /api/creature/fill': (sent) => creature((screen) => screen.fillIn(sent)),
     'POST /api/creature/save': (sent) => creature((screen, content) => screen.saveCreature(sent, content, contentRoot)),

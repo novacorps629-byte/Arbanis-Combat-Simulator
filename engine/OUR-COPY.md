@@ -967,6 +967,36 @@ What the first ten creatures from the sheets Allen approved (D178) do that no SR
 
 The tests are in `test/rules/arbanis-creatures.rules.js` and `test/ai/arbanis-creatures.rules.js`, outside the engine.
 
+### The creatures of Arbanis, batch 2 (P38, 2026-12-26)
+
+What the monsters of the second batch (D178) do that nothing before them did. Their stat blocks are in `content/arbanis/monsters`, and the two templates in `src/rules/templates.js`, outside the engine.
+
+- **Traits:** `doused_by`, `shatters`, `hive`, `under_snow`, `feels`, `wary`, `worded`, `immovable`, and for the marks of a Changed Beast `charged`, `flowers`, `startles`, `hushed`, `one_mind` and `blurred: "dim"`.
+- **Deeds:** `summon` (who comes acts at once), `command`, `nestle`, `gnaw` and `prank`. A form can stay for the rest of the fight (`stays`), and a legendary action can be used a number of times a day.
+- **On a hit or a failed save:** `lifts`. `reacts` to a hit can make it miss, a Critical Hit too (`misses`).
+- **Items:** a creature can be inside a magic item (the condition `nestled`), and an item can be `gnawed`: it is only what it was made from.
+- **`made_from`** names the SRD creature that a template changed, so that its old abilities are judged by the coverage list.
+- **`unless_grappled`** is a reason for damage again: the SRD's Mimic dealt no Piercing damage to someone it wasn't holding.
+- **Legendary actions with a Cube** start at the corner of a square. In the middle of one they caught nobody.
+- **Simplified:**
+  - Any ground but rock, ice and water counts as deep snow. A Snow Swimmer moves on the surface, and where it is stays known.
+  - Not Twice counts the spells cast at it, not the later saves in the area of a spell.
+  - What the Deep Mother brings appears in any free space within its range, and stays when she dies. Her Hum hurts only enemies.
+  - Dispel Magic always gets a Wickmite out of an item. Prank is for weapons, because only attack rolls are made with an item. Nobody can break the item.
+  - Fog, open flames, the ground that Brand leaves burning, and a chewer that never retreats are left out. So is Shies from Light, because nobody carries a light in the simulator. `src/run/unfinished.js` tells all of this for a fight.
+  - From Below goes under creatures, but not through walls, rock, ice or water (`waysUnder`). It is part of the action, so it takes nothing from the movement of the turn.
+  - Only deep water soaks a creature, as in D231: it sets off Doused, and Never Quite There stops in it (`washes_off`).
+  - `senses_moving` (The Humming, 26 December): someone is completely still who has neither moved nor acted since the start of its own last turn. A spell it keeps up gives it away, and so does being Grappled. Then nobody knows where it is, as if it had hidden.
+  - `preys` and the settings `dreaming` and `humming` hold the stages of the hum, set outside the engine with `hum.dreaming`, `hum.humming` and `hum.answering`.
+  - Loose Gravity works on allies too. Spell-Flowers strike the nearest enemy that it sees. Stutter takes its Reaction. Quicksilver answers melee attacks, not a Grapple.
+
+- `src/models/content.ts`, `src/models/encounter.ts`: the new values.
+- `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/traits.ts`, `src/services/encounter.ts`, `src/services/monster-effects.ts`: the rules.
+- `src/messages/en.ts`: the questions and the lines in the log.
+- `schemas/`: regenerated with `npm run content`. `scripts/compile-content.ts` now writes a shape that is used in many places once. The monsters' schema had grown to 11 MB, too much for a validator, and is 113 KB.
+
+The tests are in `test/rules/arbanis-creatures.rules.js` and `test/rules/templates.rules.js`, outside the engine.
+
 ## Canon changes to the Weird Sisterhood (26 December 2026)
 
 Allen's canon changed, and Allen chose to bring it in.

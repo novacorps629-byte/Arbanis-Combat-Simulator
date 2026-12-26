@@ -1,0 +1,129 @@
+{
+  "id": "loose-shadow",
+  "name": "Loose Shadow",
+  "source": "arbanis",
+  "description": "The Shadow of the SRD, which light can herd. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Medium",
+  "creature_type": "Undead",
+  "alignment": "Chaotic Evil",
+  "armor_class": 12,
+  "initiative": 2,
+  "hit_points": 27,
+  "hit_dice": "5d8+5",
+  "speed": {
+    "walk": 40
+  },
+  "abilities": {
+    "str": 6,
+    "dex": 14,
+    "con": 13,
+    "int": 6,
+    "wis": 10,
+    "cha": 8
+  },
+  "saving_throws": {
+    "str": -2,
+    "dex": 2,
+    "con": 1,
+    "int": -2,
+    "wis": 0,
+    "cha": -1
+  },
+  "skills": {
+    "stealth": 6
+  },
+  "resistances": [
+    "acid",
+    "cold",
+    "fire",
+    "lightning",
+    "thunder"
+  ],
+  "vulnerabilities": [
+    "radiant"
+  ],
+  "immunities": [
+    "necrotic",
+    "poison"
+  ],
+  "condition_immunities": [
+    "exhaustion",
+    "frightened",
+    "grappled",
+    "paralyzed",
+    "petrified",
+    "poisoned",
+    "prone",
+    "restrained",
+    "unconscious"
+  ],
+  "senses": "Darkvision 60 ft.; Passive Perception 10",
+  "passive_perception": 10,
+  "languages": "None",
+  "cr": "1/2",
+  "xp": 100,
+  "proficiency_bonus": 2,
+  "traits": [
+    {
+      "name": "Amorphous",
+      "text": "The shadow can move through a space as narrow as 1 inch without expending extra movement to do so.",
+      "flows": true
+    },
+    {
+      "name": "Sunlight Weakness",
+      "text": "While in sunlight, the shadow has Disadvantage on D20 Tests.",
+      "light_weakness": {
+        "light": "sunlight",
+        "rolls": [
+          "attack",
+          "save",
+          "check"
+        ]
+      }
+    },
+    {
+      "name": "Shies from Light",
+      "text": "As an action, a creature holding a source of Bright Light can thrust it at the shadow within 10 feet. The shadow makes a DC 12 Wisdom saving throw. On a failure, that creature moves the shadow up to 20 feet."
+    }
+  ],
+  "actions": [
+    {
+      "name": "Draining Swipe",
+      "text": "_Melee Attack Roll:_ +4, reach 5 ft. _Hit:_ 5 (1d6 + 2) Necrotic damage, and the target's Strength score decreases by 1d4. The target dies if this reduces that score to 0. If a Humanoid is slain by this attack, a **Shadow** rises from the corpse 1d4 hours later.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 4,
+        "reach": 5,
+        "damage": [
+          {
+            "average": 5,
+            "dice": "1d6",
+            "bonus": 2,
+            "type": "necrotic"
+          }
+        ],
+        "on_hit": [
+          {
+            "weakens": {
+              "ability": "str",
+              "dice": "1d4"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "bonus_actions": [
+    {
+      "name": "Shadow Stealth",
+      "text": "While in Dim Light or Darkness, the shadow takes the Hide action.",
+      "deed": {
+        "do": "actions",
+        "actions": [
+          "hide"
+        ],
+        "dark": true
+      }
+    }
+  ]
+}

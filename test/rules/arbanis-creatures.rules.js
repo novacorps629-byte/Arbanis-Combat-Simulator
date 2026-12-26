@@ -7,9 +7,11 @@ import { readdirSync } from 'node:fs';
 import { decide } from '../../src/ai/decide.js';
 import { applyOption, isOver, legalOptions, viewOf } from '../../src/rules/fight.js';
 import { speedsOf } from '../../src/rules/movement.js';
+import { canSee, isHiddenFrom } from '../../src/rules/senses.js';
+import { afterFight } from '../../src/rules/rest.js';
 import { unfinishedIn } from '../../src/run/unfinished.js';
 import {
-  attackWith, change, conditionsOf, dice, feetApart, fight, find, from, hitting, hold, hurtBy, roll, standing, taking, turnOf, untilTurnOf, uses, yes,
+  attackWith, away, change, conditionsOf, dice, feetApart, fight, find, from, hitting, hold, hurtBy, roll, standing, taking, turnOf, untilTurnOf, uses, yes,
 } from './dummies.js';
 
 const ids = readdirSync(new URL('../../content/arbanis/monsters/', import.meta.url)).map((file) => file.replace('.json', ''));
@@ -21,7 +23,7 @@ for (const id of ids) {
   test(`${id}: everything in its stat block works, and it finishes a fight`, () => {
     const { missing } = unfinishedIn({ sides: [{ members: [{ use: id }] }] }, from);
     assert.deepEqual(missing, []);
-    let state = fight([`${id} C4`, `${id} C7`], ['ogre M4', 'bandit M7'], { seed: 3 });
+    let state = fight([`${id} C4`, `${id} C8`], ['ogre M4', 'bandit M7'], { seed: 3 });
     for (let i = 0; i < 1500 && !isOver(state).over; i++) state = applyOption(state, decide(state, from.profiles, 'fast')).state;
     assert.ok(isOver(state).over);
   });
@@ -216,6 +218,443 @@ test('Rally the Corps: an ally within 30 feet rolls a miss again', () => {
   assert.ok(again.hit);
   assert.ok(!attackOf(swing('B7').events, 'tough').hit);
   assert.ok(!attackOf(swing('B8', yes).events, 'tough').hit, '35 feet is too far');
+});
+
+// --- batch 2 --------------------------------------------------------------------------------------
+
+test('Doused: Cold damage keeps an Ember Drake from using Brand until the end of its next turn', () => {
+  const start = turnOf(fight(['ember-drake A1'], ['weak C1']), 'weak');
+  const chilled = taking(dice(start, [20, 15]), attackWith('weak', 'cold', 'ember-drake')).state;
+  assert.ok(uses(turnOf(start, 'ember-drake'), 'Brand').length);
+  const next = untilTurnOf(chilled, 'ember-drake').state;
+  assert.equal(uses(next, 'Brand').length, 0);
+  assert.ok(uses(untilTurnOf(untilTurnOf(next, 'weak').state, 'ember-drake').state, 'Brand').length, 'over at the end of that turn');
+  assert.ok(uses(untilTurnOf(taking(dice(start, [20, 15]), attackWith('weak', 'acid', 'ember-drake')).state, 'ember-drake').state, 'Brand').length, 'acid does nothing');
+});
+
+/** A dark or bright field that is deep water from column G on. */
+const lake = (light = 'bright') => {
+  const field = from.maps.get('open-field-20x12');
+  const water = field.size && Array.from({ length: 14 * 12 }, (_, i) => `${String.fromCharCode(71 + (i % 14))}${Math.floor(i / 14) + 1}`);
+  from.maps.set(`lake-${light}`, { ...field, id: `lake-${light}`, light, squares: { ...field.squares, water } });
+  return { map: `lake-${light}` };
+};
+test('Doused: deep water keeps an Ember Drake from using Brand too, until the end of its next turn', () => {
+  const dry = turnOf(fight(['ember-drake A1'], ['weak F1'], lake()), 'ember-drake');
+  assert.ok(uses(dry, 'Brand').length);
+  const wet = untilTurnOf(turnOf(fight(['ember-drake J1'], ['weak F1'], lake()), 'weak'), 'ember-drake').state;
+  assert.equal(uses(wet, 'Brand').length, 0);
+  const out = change(wet, (_, get) => { get('ember-drake').position = { x: 0, y: 0 }; });
+  const next = untilTurnOf(untilTurnOf(out, 'weak').state, 'ember-drake').state;
+  assert.equal(uses(next, 'Brand').length, 0, 'still on the turn after the soaking');
+  assert.ok(uses(untilTurnOf(untilTurnOf(next, 'weak').state, 'ember-drake').state, 'Brand').length);
+});
+
+test("Never Quite There: attacks on a Mirror-Jaguar have Disadvantage, but not while it is in deep water", () => {
+  const why = (place, foe) => {
+    const state = turnOf(fight([`mirror-jaguar ${place}`], [`weak ${foe}`], lake('dim')), 'weak');
+    return attackOf(taking(state, attackWith('weak', 'acid', 'mirror-jaguar')).events, 'weak').why?.join() ?? '';
+  };
+  assert.match(why('A1', 'C1'), /Never Quite There/);
+  assert.doesNotMatch(why('J1', 'I1'), /Never Quite There/);
+});
+
+test('what was left out of a creature is told, and not passed over', () => {
+  const told = (id) => unfinishedIn({ sides: [{ members: [{ use: id }] }] }, from).simplified.map(({ what }) => what);
+  assert.deepEqual(told('loose-shadow').filter((x) => x === 'Shies from Light'), ['Shies from Light']);
+  assert.deepEqual(told('fog-wight').filter((x) => /Fog|Flame/.test(x)), ['Fog Walker', 'Shies from Flame']);
+  assert.ok(told('ember-drake').includes('Brand') && told('deep-chewer').includes('Hive Mind'));
+});
+
+test('Ring Bite: a chewer holds on, and bites only whoever it holds, with Advantage', () => {
+  const start = turnOf(fight(['deep-chewer B2'], ['weak C2', 'strong B1']), 'deep-chewer');
+  const { state } = hitting(start, 'deep-chewer', 'Ring Bite');
+  assert.ok(conditionsOf(state, 'weak').includes('grappled'));
+  const again = turnOf(state, 'deep-chewer', (_, get) => { Object.assign(get('deep-chewer').used, { action: false }); });
+  const bites = legalOptions(again, { moves: false }).filter(({ kind, action }) => kind === 'attack' && action.attack === 'Ring Bite');
+  assert.deepEqual(bites.map(({ target }) => target), ['weak']);
+  assert.equal(attackOf(taking(again, bites[0]).events, 'deep-chewer').mode, 'advantage');
+});
+
+test('Glass Antlers: the first Bludgeoning or Thunder damage shatters them, and Ram loses its Force damage', () => {
+  const start = turnOf(fight(['glass-antlered-stag A1'], ['weak C1', 'strong C2']), 'weak');
+  const struck = (type) => taking(dice(start, [20, 15]), attackWith('weak', type, 'glass-antlered-stag'));
+  const { state, events } = struck('thunder');
+  assert.equal(roll(events, 'save', 'weak').dc, 12);
+  assert.ok(hurtBy(events, 'weak') > 0);
+  assert.ok(roll(events, 'save', 'strong').success);
+  const again = taking(turnOf(state, 'weak', (_, get) => { get('weak').used.action = false; }), attackWith('weak', 'thunder', 'glass-antlered-stag'));
+  assert.ok(!roll(again.events, 'save'), 'only once');
+  assert.ok(!roll(struck('fire').events, 'save'));
+  const types = (from) => roll(hitting(change(turnOf(from, 'glass-antlered-stag'), (_, get) => { get('weak').position = { x: 2, y: 0 }; }), 'glass-antlered-stag', 'Ram').events, 'damage').parts.map(({ type }) => type);
+  assert.ok(types(start).includes('force'));
+  assert.ok(!types(state).includes('force'));
+});
+
+test("Who?: a creature's allies can't choose it for a spell until the fiend's next turn ends", () => {
+  const start = turnOf(fight(['billhook-fiend A1'], ['halvard F1', 'cleric G1']), 'billhook-fiend', (copy) => { copy.characters.halvard.state.hp.current = 20; });
+  const { state } = taking(dice(start, [20, 1]), uses(start, 'Who?').find(({ target }) => target === 'halvard'));
+  const heals = (at) => legalOptions(turnOf(at, 'cleric')).filter(({ kind, target }) => kind === 'spell' && target === 'halvard').length;
+  assert.ok(heals(start) > 0);
+  assert.equal(heals(state), 0);
+});
+
+// --- the deep ones --------------------------------------------------------------------------------
+
+const upTheWall = (altitude) => turnOf(fight(['deep-stalker A1'], ['weak C1', 'strong C2'], { map: 'walled-hall-12x8' }), 'deep-stalker', (_, get) => { get('deep-stalker').altitude = altitude; });
+test('Drop from Above: from 10 feet up a wall it lands on someone below, who saves or is hurt and Prone', () => {
+  assert.equal(uses(upTheWall(5), 'Drop from Above').length, 0, 'not from 5 feet');
+  const start = upTheWall(10);
+  const on = (who) => uses(start, 'Drop from Above').find(({ target }) => target === who);
+  const { state, events } = taking(start, on('weak'));
+  assert.equal(roll(events, 'save', 'weak').dc, 15);
+  assert.ok(hurtBy(events, 'weak') > 0);
+  assert.ok(conditionsOf(state, 'weak').includes('prone'));
+  assert.equal(find(state, 'deep-stalker').altitude, 0);
+  assert.equal(find(state, 'deep-stalker').used.action, false, 'it still has its attacks');
+  const saved = taking(start, on('strong'));
+  assert.equal(hurtBy(saved.events, 'strong'), 0);
+  assert.ok(!conditionsOf(saved.state, 'strong').includes('prone'));
+});
+
+test('Venom Bite: Poisoned on a first failure, and Paralyzed for an hour on a second', () => {
+  const start = standing(fight(['deep-stalker A1'], ['weak C1']), 'deep-stalker');
+  const bitten = hitting(start, 'deep-stalker', 'Venom Bite').state;
+  assert.ok(conditionsOf(bitten, 'weak').includes('poisoned'));
+  const { state } = untilTurnOf(untilTurnOf(bitten, 'weak').state, 'deep-stalker');
+  assert.ok(conditionsOf(state, 'weak').includes('paralyzed'));
+  assert.ok(!conditionsOf(state, 'weak').includes('poisoned'));
+});
+
+test('Command the Pack: a stalker or chewer attacks, or moves, with its own Reaction', () => {
+  const start = standing(fight(['deep-listener A1', 'deep-stalker A3', 'bandit A6'], ['weak C3']), 'deep-listener');
+  const told = uses(start, 'Command the Pack');
+  assert.ok(told.length && told.every(({ action }) => action.ally === 'deep-stalker'), 'nobody but its pack');
+  const { state, events } = taking(dice(start, [20, 15]), told.find(({ action }) => action.attack === 'Claw'));
+  assert.equal(attackOf(events, 'deep-stalker').with, 'Claw');
+  assert.ok(find(state, 'deep-stalker').used.reaction);
+  assert.ok(find(state, 'deep-listener').used.bonus_action);
+  assert.equal(uses(change(state, (_, get) => { get('deep-listener').used.bonus_action = false; }), 'Command the Pack').length, 0, 'it has no other Reaction');
+  const far = standing(fight(['deep-listener A1', 'deep-stalker A3'], ['weak M3']), 'deep-listener', (_, get) => { get('weak').moved = 5; });
+  const move = uses(far, 'Command the Pack').find(({ action }) => !action.attack);
+  const moved = taking(far, move).state;
+  assert.equal(feetApart(far, 'deep-stalker', 'weak') - feetApart(moved, 'deep-stalker', 'weak'), 40);
+  assert.ok(find(moved, 'deep-stalker').used.reaction);
+});
+
+test('Hive Mind: the pack loses it when its last Deep Listener dies', () => {
+  const start = fight(['deep-listener A1', 'deep-chewer A5'], ['weak M3']);
+  const immune = (state) => viewOf(state, 'deep-chewer').condition_immunities;
+  assert.ok(immune(start).includes('charmed'));
+  assert.ok(!immune(change(start, (_, get) => Object.assign(get('deep-listener'), { hp: 0, defeated: true }))).includes('charmed'));
+});
+
+// --- the Snow Swimmer -----------------------------------------------------------------------------
+
+const inSnow = (at = 'F1', more = () => {}, id = 'snow-swimmer') => turnOf(fight([`${id} A1`], [`weak ${at}`, 'strong H1']), id, more);
+test('Under the Snow: it is unseen there with Three-Quarters Cover, until it attacks', () => {
+  const start = inSnow('D1');
+  const under = taking(dice(turnOf(start, 'weak'), [15, 15]), attackWith('weak', 'acid', 'snow-swimmer')).events;
+  assert.equal(attackOf(under, 'weak').ac, 20);
+  assert.equal(attackOf(under, 'weak').mode, 'disadvantage');
+  const { state } = hitting(start, 'snow-swimmer', 'Slam');
+  const up = taking(dice(turnOf(state, 'weak'), [15, 15]), attackWith('weak', 'acid', 'snow-swimmer')).events;
+  assert.equal(attackOf(up, 'weak').ac, 15);
+  assert.notEqual(attackOf(up, 'weak').mode, 'disadvantage');
+  const away = legalOptions(turnOf(state, 'snow-swimmer')).find(({ action }) => action.type === 'move');
+  assert.ok(find(taking(turnOf(state, 'snow-swimmer'), away).state, 'snow-swimmer').snowed, 'under it again once it moves');
+});
+
+test('Under the Snow: its Burrow Speed is for snow, and it is slow on rock', () => {
+  assert.equal(speedsOf(inSnow(), find(inSnow(), 'snow-swimmer')).walk, 50);
+  const rock = { ...from.maps.get('open-field-20x12'), id: 'bare-rock', floor: 'rock' };
+  from.maps.set('bare-rock', rock);
+  const state = turnOf(fight(['snow-swimmer A1'], ['weak F1'], { map: 'bare-rock' }), 'snow-swimmer');
+  assert.equal(speedsOf(state, find(state, 'snow-swimmer')).walk, 10);
+  assert.equal(uses(state, 'From Below').length, 0);
+});
+
+test("Feels Footsteps: it attacks with Disadvantage someone 10 feet away who hasn't moved or acted", () => {
+  const still = inSnow('E1', (copy, get) => { copy.encounter.round = 2; Object.assign(get('weak'), { moved: 0, used: { action: false, bonus_action: false, reaction: false } }); });
+  assert.equal(attackOf(hitting(still, 'snow-swimmer', 'Slam').events, 'snow-swimmer').mode, 'disadvantage');
+  const walked = change(still, (_, get) => { get('weak').moved = 5; });
+  assert.notEqual(attackOf(hitting(walked, 'snow-swimmer', 'Slam').events, 'snow-swimmer').mode, 'disadvantage');
+});
+
+test('From Below: it comes up among them, and each within 10 feet saves or is hurt and Prone', () => {
+  const start = inSnow('J1');
+  const option = uses(start, 'From Below').find(({ action, does }) => does.parts.length === 2 && action.path);
+  const { state, events } = taking(start, option);
+  assert.equal(roll(events, 'save', 'weak').dc, 16);
+  assert.ok(hurtBy(events, 'weak') > 2 * hurtBy(events, 'strong') - 2 && hurtBy(events, 'strong') > 0, 'half on a success');
+  assert.ok(conditionsOf(state, 'weak').includes('prone') && !conditionsOf(state, 'strong').includes('prone'));
+  assert.ok(feetApart(state, 'snow-swimmer', 'weak') <= 10);
+});
+
+test('From Below: not through a wall or past rock, only around them', () => {
+  const field = from.maps.get('open-field-20x12');
+  const lands = (map) => {
+    from.maps.set(map.id, map);
+    const state = turnOf(fight(['snow-swimmer A5'], ['weak M6'], { map: map.id }), 'snow-swimmer');
+    return uses(state, 'From Below').map(({ action }) => action.path.at(-1).x);
+  };
+  assert.ok(Math.max(...lands(field)) > 6);
+  const wall = (to) => ({ ...field, id: `walled-${to}`, walls: [{ from: [6, 0], to: [6, to], blocks: ['move', 'sight'] }] });
+  assert.deepEqual(lands(wall(12)), [], 'nothing of it gets past a whole wall');
+  assert.ok(lands(wall(9)).some((x) => x > 6), 'but it goes around a shorter one');
+  const rock = Array.from({ length: 12 }, (_, y) => `G${y + 1}`);
+  assert.deepEqual(lands({ ...field, id: 'rock-line', squares: { ...field.squares, rock } }), []);
+});
+
+test('Swallow: only someone it has held since before this turn', () => {
+  const start = inSnow('D1');
+  const { state } = hitting(start, 'snow-swimmer', 'Bite');
+  assert.ok(conditionsOf(state, 'weak').includes('grappled'));
+  assert.equal(uses(state, 'Swallow').length, 0, 'not in the turn of the bite');
+  const later = untilTurnOf(untilTurnOf(state, 'weak').state, 'snow-swimmer').state;
+  const { state: eaten } = taking(later, uses(later, 'Swallow')[0]);
+  assert.ok(conditionsOf(eaten, 'weak').includes('swallowed'));
+});
+
+test('Not Twice: it has Advantage on its save the second time a spell is cast at it', () => {
+  const start = fight(['snow-swimmer A1'], ['mage K3']);
+  const cast = (state) => {
+    const now = turnOf(state, 'mage', (_, get) => { get('mage').used.action = false; });
+    const bolt = legalOptions(now, { moves: false }).find(({ action }) => action.spell === 'fireball');
+    return taking(now, { ...bolt, action: { ...bolt.action, area: { point: { x: 1, y: 1 } } } });
+  };
+  const first = cast(start);
+  assert.ok(find(first.state, 'snow-swimmer').met_spells?.length);
+  const second = cast(first.state);
+  const [a, b] = [first, second].map(({ events }) => roll(events, 'save', 'snow-swimmer'));
+  assert.notEqual(a.mode, 'advantage');
+  assert.equal(b.mode, 'advantage');
+});
+
+// --- Pale Lurker ----------------------------------------------------------------------------------
+
+const lash = (state, target) => legalOptions(state).find((o) => o.kind === 'attack' && o.target === target && o.action.attack.startsWith('Lash'));
+test('Unfold: a lurker starts folded, with one short Lash, and unfolds for the rest of the fight', () => {
+  const start = standing(fight(['pale-lurker A1'], ['weak B1', 'strong C1']), 'pale-lurker');
+  assert.equal(lash(start, 'weak').action.attack, 'Lash (Folded Form Only)');
+  assert.equal(lash(start, 'strong'), undefined, 'reach 5 feet');
+  assert.equal(lash(taking(start, lash(start, 'weak')).state, 'weak'), undefined, 'one attack');
+  const open = taking(start, uses(start, 'Unfold')[0]).state;
+  let state = open;
+  for (let n = 0; n < 3; n++) state = taking(state, lash(state, 'strong')).state;
+  assert.equal(lash(state, 'strong'), undefined, 'three attacks, with a reach of 15 feet');
+  const later = standing(open, 'pale-lurker', (_, get) => { get('pale-lurker').used.bonus_action = false; });
+  assert.equal(uses(later, 'Unfold').length, 0, 'there is no way back');
+  assert.equal(uses(start, 'Unfold').length, 1);
+});
+test("Forget Me: whoever fails can't see the lurker until the end of its next turn", () => {
+  const start = standing(fight(['pale-lurker A1'], ['weak B1', 'strong B2']), 'pale-lurker');
+  const { state, events } = taking(start, uses(start, 'Forget Me').find(({ target }) => target === 'weak'));
+  assert.equal(roll(events, 'save', 'weak').dc, 14);
+  assert.ok(hurtBy(events) >= 4);
+  const modeOf = (who) => {
+    const at = standing(state, who);
+    const swing = legalOptions(at).find((o) => o.kind === 'attack' && o.target === 'pale-lurker' && o.action.attack === 'acid');
+    return attackOf(taking(at, swing).events, who).mode;
+  };
+  assert.equal(modeOf('weak'), 'disadvantage');
+  assert.notEqual(modeOf('strong'), 'disadvantage');
+});
+
+// --- Deep Mother ----------------------------------------------------------------------------------
+
+/** The mother in the middle, with someone on either side of her and whoever else is there for her. */
+const brood = (weak, friends = [], more = () => {}) => change(fight(['deep-mother F5', ...friends], [`weak ${weak}`, 'strong O11']), (copy, get) => {
+  copy.encounter.order = ['weak', 'strong', ...friends.map((one) => one.split(' ')[0]), 'deep-mother'];
+  more(copy, get);
+});
+const endOf = (state) => legalOptions(state, { moves: false, tried: false }).at(-1);
+/** What she is asked after this creature's turn. */
+const after = (state, who = 'weak') => {
+  // Someone who stood completely still she wouldn't notice.
+  const turn = turnOf(state, who, (_, get) => { get(who).moved = 5; });
+  return applyOption(turn, endOf(turn)).state;
+};
+const calls = (state, name) => legalOptions(state).filter(({ line }) => line === name);
+
+test('Hum: every enemy who can hear her, and none of her brood', () => {
+  const start = standing(brood('J5', ['deep-chewer K9'], (_, get) => get('strong').conditions.push('deafened')), 'deep-mother');
+  const hum = uses(start, 'Hum')[0];
+  const { events } = taking(start, hum);
+  assert.deepEqual(events.filter(({ type }) => type === 'save').map(({ who, dc }) => `${who} ${dc}`), ['weak 17']);
+  assert.ok(hurtBy(events) >= 4);
+});
+test('Hum: Disadvantage on the save in any stage of the hum, and against nothing else she does', () => {
+  const rolled = (changes) => {
+    const start = standing(fight(['deep-mother F5'], ['weak J5', 'strong O11'], { changes }), 'deep-mother');
+    return ['weak', 'strong'].map((who) => roll(taking(start, uses(start, 'Hum')[0]).events, 'save', who).dice.length);
+  };
+  assert.deepEqual(rolled({}), [1, 1]);
+  assert.deepEqual(rolled({ 'hum.dreaming': 'weak' }), [2, 1]);
+  assert.deepEqual(rolled({ 'hum.humming': 'weak', 'hum.answering': ['strong'] }), [2, 2]);
+  const asked = after(fight(['deep-mother F5'], ['weak L5', 'strong O11'], { changes: { 'hum.dreaming': 'weak' } }));
+  assert.equal(roll(taking(asked, calls(asked, 'Collapse')[0]).events, 'save', 'weak').dice.length, 1);
+});
+test('Senses Vibration: whoever stays completely still isn\'t noticed from farther than 10 feet, whatever they sense with', () => {
+  const notices = (id, at, more = () => {}, changes = {}) => {
+    // Everyone has had a turn, and did nothing in it.
+    const start = change(fight([`${id} A1`], [`weak ${at}`, 'strong T12'], { changes }), (copy, get) => { copy.encounter.round = 3; more(get, copy); });
+    const mine = turnOf(start, id);
+    assert.equal(!isHiddenFrom(mine, id, 'weak'), canSee(mine, id, 'weak'));
+    return canSee(mine, id, 'weak');
+  };
+  for (const id of ['deep-chewer', 'deep-stalker', 'deep-listener', 'deep-mother']) {
+    assert.ok(notices(id, away(id, 10)), `${id}, 10 feet away`);
+    assert.ok(!notices(id, away(id, 15)), `${id}, 15 feet away`);
+    assert.ok(notices(id, away(id, 15), (get) => { get('weak').moved = 5; }), `${id}, moving`);
+    assert.ok(notices(id, away(id, 15), (get) => { get('weak').used.action = true; }), `${id}, acting`);
+    assert.ok(notices(id, away(id, 15), (get) => { get('weak').concentration = 'bless'; }), `${id}, keeping up a spell`);
+    assert.ok(!notices(id, away(id, 15), undefined, { 'hum.dreaming': 'weak' }));
+    for (const stage of ['hum.humming', 'hum.answering']) assert.ok(notices(id, away(id, 15), undefined, { [stage]: 'weak' }), `${id}, ${stage}`);
+  }
+  assert.ok(notices('deep-mother', away('deep-mother', 15), (get, copy) => hold(copy, 'deep-mother', 'weak')), 'whoever she holds');
+  assert.ok(notices('ogre', away('ogre', 15)), 'nobody else is fooled');
+});
+test('Grasp and Bite: she pulls whom she grasps, and bites harder what she holds', () => {
+  const start = standing(brood('L5'), 'deep-mother');
+  const grasp = hitting(start, 'deep-mother', 'Grasp');
+  assert.ok(conditionsOf(grasp.state, 'weak').includes('grappled'));
+  assert.ok(feetApart(grasp.state, 'deep-mother', 'weak') < feetApart(start, 'deep-mother', 'weak'));
+  const formula = (state) => roll(hitting(state, 'deep-mother', 'Bite').events, 'damage').parts[0].formula;
+  assert.equal(formula(grasp.state), '5d10');
+  assert.equal(formula(standing(brood('J5'), 'deep-mother')), '3d10');
+});
+test('Not to Be Moved: nothing pulls her', () => {
+  const start = turnOf(fight(['roper A1'], ['deep-mother H1']), 'roper');
+  const held = change(start, (copy) => hold(copy, 'roper', 'deep-mother', { label: 'Tentacle' }));
+  const [reel] = uses(standing(held, 'roper'), 'Reel');
+  assert.ok(reel);
+  assert.equal(feetApart(taking(held, reel).state, 'roper', 'deep-mother'), feetApart(held, 'roper', 'deep-mother'));
+  const other = change(turnOf(fight(['roper A1'], ['weak H1']), 'roper'), (copy) => hold(copy, 'roper', 'weak', { label: 'Tentacle' }));
+  assert.ok(feetApart(taking(other, uses(standing(other, 'roper'), 'Reel')[0]).state, 'roper', 'weak') < feetApart(other, 'roper', 'weak'), 'anyone else it moves');
+});
+test('Chewers from the Wall and Split Cocoon: what comes out acts at once, and once a round', () => {
+  for (const [name, id] of [['Chewers from the Wall', 'deep-chewer'], ['Split Cocoon', 'deep-stalker']]) {
+    const asked = after(brood('L5'));
+    const ways = calls(asked, name);
+    assert.ok(ways.length > 20, 'she says where');
+    const { state } = taking(asked, ways[0]);
+    assert.equal(find(state, id).side, find(state, 'deep-mother').side);
+    assert.ok(feetApart(state, 'deep-mother', id) <= 60);
+    assert.equal(state.encounter.order[state.encounter.turn], id, 'before the next in the order');
+    assert.equal(find(state, 'deep-mother').legendary_used, 1);
+    const next = applyOption(state, endOf(state)).state;
+    assert.equal(calls(next, name).length, 0, 'not again until her next turn');
+  }
+});
+test('Split Cocoon: three times a day', () => {
+  const cocoons = (n) => calls(after(brood('L5', [], (_, get) => { get('deep-mother').daily_used = { 'Split Cocoon': n }; })), 'Split Cocoon').length;
+  assert.ok(cocoons(2));
+  assert.equal(cocoons(3), 0);
+});
+test('Collapse: a 10-foot square, Prone on a failure', () => {
+  const asked = after(brood('L5'));
+  const { state, events } = taking(asked, calls(asked, 'Collapse')[0]);
+  assert.equal(roll(events, 'save', 'weak').dc, 17);
+  assert.ok(conditionsOf(state, 'weak').includes('prone'));
+});
+test('Call the Stalkers: one of them moves its Speed toward her, and keeps its Reaction', () => {
+  const asked = after(brood('L5', ['deep-stalker S1']));
+  const [call] = calls(asked, 'Call the Stalkers');
+  const { state } = taking(asked, call);
+  const went = feetApart(asked, 'deep-mother', 'deep-stalker') - feetApart(state, 'deep-mother', 'deep-stalker');
+  assert.ok(went > 20 && went <= 40, `${went} feet`);
+  assert.ok(!find(state, 'deep-stalker').used.reaction);
+  assert.equal(calls(after(brood('L5', ['deep-chewer T1'])), 'Call the Stalkers').length, 0, 'there is no stalker');
+});
+test("the Mimic of the SRD bites the same way: 7 (1d8 + 3) Piercing, or 12 (2d8 + 3) against whom it holds (page 308)", () => {
+  const free = standing(fight(['mimic A1'], ['weak B1'], { changes: { 'mimic.form': 'own_form' } }), 'mimic');
+  const held = change(free, (copy) => hold(copy, 'mimic', 'weak'));
+  const pierces = (state) => hitting(state, 'mimic', 'Bite').events.find(({ type }) => type === 'damage').parts.find(({ type }) => type === 'piercing').formula;
+  assert.equal(pierces(free), '1d8');
+  assert.equal(pierces(held), '2d8');
+});
+
+// --- Wickmite -------------------------------------------------------------------------------------
+
+const magic = (id, item, base = null) => ({ id, item, base, variant: null, qty: 1, equipped: true, attuned: true, charges_spent: 0, notes: '' });
+/** A wickmite beside a Fighter with a Greatsword, +1, a Ring of Protection and a Wand of Magic Missiles. */
+const infested = (more = () => {}, others = []) => turnOf(fight(['wickmite A1', ...others], ['fighter B1', 'cleric E1']), 'wickmite', (copy, get) => {
+  copy.characters.fighter.state.inventory = [magic('sword', 'weapon-1', 'greatsword'), magic('ring', 'ring-of-protection'), magic('wand', 'wand-of-magic-missiles')];
+  more(copy, get);
+});
+const trick = (state, name, item) => uses(state, name).find(({ action }) => action.item === item);
+const swordOf = (state) => viewOf(state, 'fighter').attacks.find(({ name }) => /Greatsword/.test(name));
+const itemOf = (state, id) => state.characters.fighter.state.inventory.find((x) => x.id === id);
+
+test('Gnaw: the magic of an item stops until the start of its next turn, and a charge is gone', () => {
+  const start = infested();
+  assert.deepEqual(uses(start, 'Gnaw').map(({ action }) => action.item).sort(), ['ring', 'sword', 'wand']);
+  const { attack_bonus: bonus } = swordOf(start);
+  const blunted = taking(start, trick(start, 'Gnaw', 'sword')).state;
+  assert.equal(swordOf(blunted).attack_bonus, bonus - 1);
+  assert.ok(!itemOf(blunted, 'sword').charges_spent);
+  const later = untilTurnOf(blunted, 'wickmite').state;
+  assert.equal(swordOf(later).attack_bonus, bonus, 'it works again');
+  const bare = taking(start, trick(start, 'Gnaw', 'ring')).state;
+  assert.equal(viewOf(bare, 'fighter').armor_class, viewOf(start, 'fighter').armor_class - 1);
+  const wand = taking(start, trick(start, 'Gnaw', 'wand')).state;
+  assert.equal(itemOf(wand, 'wand').charges_spent, 1);
+  assert.ok(!legalOptions(turnOf(wand, 'fighter')).some(({ action }) => action.item === 'wand'), 'no power of it can be used');
+  assert.ok(legalOptions(turnOf(start, 'fighter')).some(({ action }) => action.item === 'wand'));
+  assert.ok(afterFight(blunted, 'right').fighter.state.inventory.every((x) => !('gnawed' in x)), 'after the fight it is what it was');
+});
+const nestled = (item = 'sword', more, others) => { const start = infested(more, others); return taking(start, trick(start, 'Nestle', item)).state; };
+test('Nestle: nothing gets at it in an item, it goes where the item goes, and it can come out', () => {
+  const inside = nestled();
+  assert.ok(conditionsOf(inside, 'fighter').includes('nestled'));
+  const foe = turnOf(inside, 'fighter');
+  assert.ok(!legalOptions(foe).some(({ target }) => target === 'wickmite'));
+  const moved = taking(foe, legalOptions(foe).find(({ kind, to }) => kind === 'move' && to === 'B3')).state;
+  assert.deepEqual(find(moved, 'wickmite').position, find(moved, 'fighter').position);
+  const again = turnOf(inside, 'wickmite', (_, get) => { get('wickmite').used.bonus_action = false; });
+  assert.ok(!legalOptions(again).some(({ kind }) => ['move', 'attack'].includes(kind)), 'it neither walks nor bites in there');
+  assert.deepEqual(uses(again, 'Gnaw').map(({ action }) => action.item), ['sword'], 'only the item it is in');
+  const out = taking(again, legalOptions(again).find(({ action }) => action.type === 'let_go')).state;
+  assert.ok(!conditionsOf(out, 'fighter').includes('nestled'));
+  assert.equal(feetApart(out, 'wickmite', 'fighter'), 5);
+});
+test('Dispel Magic forces it out of the item and hurts it', () => {
+  const before = turnOf(change(fight(['wickmite A1'], ['fighter B1', 'priest F1']), (copy, get) => {
+    copy.characters.fighter.state.inventory = [magic('sword', 'weapon-1', 'greatsword')];
+    get('wickmite').hp = 7;
+  }), 'wickmite');
+  const start = turnOf(taking(before, trick(before, 'Nestle', 'sword')).state, 'priest');
+  const way = legalOptions(start).find(({ action }) => action.spell === 'dispel-magic' && action.zone === 'wickmite');
+  if (!way) assert.fail('no way to dispel it');
+  const { state, events } = taking(start, way);
+  assert.ok(hurtBy(events, 'wickmite') >= 2);
+  assert.ok(!conditionsOf(state, 'fighter').includes('nestled'));
+});
+test('Prank: only from inside a weapon, and only the next attack with it', () => {
+  assert.equal(uses(infested(), 'Prank').length, 0);
+  const inside = turnOf(nestled(), 'wickmite');
+  const pranked = taking(dice(inside, [20, 1]), trick(inside, 'Prank', 'sword'));
+  assert.equal(roll(pranked.events, 'save', 'fighter').dc, 11);
+  const foe = change(standing(pranked.state, 'fighter'), (_, get) => { get('cleric').side = 'left'; get('cleric').position = { x: 2, y: 0 }; });
+  const swing = (state) => taking(state, attackWith(state.encounter.order[state.encounter.turn], swordOf(state).name, 'cleric'));
+  const first = swing(foe);
+  assert.equal(attackOf(first.events, 'fighter').mode, 'disadvantage');
+  const next = swing(standing(change(first.state, () => {}), 'fighter', (_, get) => { get('fighter').used.action = false; }));
+  assert.notEqual(attackOf(next.events, 'fighter')?.mode, 'disadvantage');
+});
+test('The computer hides a wickmite in an item only while others of its side fight on', () => {
+  const chosen = (state) => decide(state, from.profiles, 'fast');
+  let state = infested(() => {}, ['ogre A3']);
+  const did = [];
+  for (let i = 0; i < 6 && state.encounter.order[state.encounter.turn] === 'wickmite'; i++) {
+    const option = chosen(state);
+    did.push(option.action.ability ?? option.action.type);
+    state = taking(state, option).state;
+  }
+  assert.ok(did.includes('Nestle') || did.includes('Gnaw'), did.join());
+  const alone = turnOf(nestled(), 'wickmite', (_, get) => { get('wickmite').used.bonus_action = false; });
+  assert.equal(chosen(alone).action.type, 'let_go');
 });
 
 // --- what the review of 26 December 2026 found ------------------------------------------------------

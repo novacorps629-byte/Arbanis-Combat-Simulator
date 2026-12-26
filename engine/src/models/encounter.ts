@@ -37,6 +37,8 @@ const SummonedSchema = z.object({
   /** Its creature type instead of the stat block's (a familiar: Celestial, Fey or Fiend). */
   creature_type: z.string().nullable().default(null),
   turn: z.enum(["after_caster", "own"]).default("after_caster"),
+  /** It takes its turns right after this creature's, whoever brought it (Split Cocoon; P38). */
+  after: z.string().optional(),
   ends: z.array(z.enum(["zero_hp", "spell", "caster_dies", "damaged"])).default([]),
   /** Turns of its caster it has left, without Concentration (P24). */
   rounds_left: z.int().optional(),
@@ -290,6 +292,14 @@ export const EncounterCombatantSchema = z.object({
   // P38.
   /** Who has damaged its side since the start of its turn, and in the round before that. */
   wronged: z.object({ now: z.array(z.string()), before: z.array(z.string()) }).optional(),
+  /** It is under the snow, as long as there is any where it is. */
+  snowed: z.boolean().optional(),
+  /** The spells that it has been a target of, for whoever is wary of them. */
+  met_spells: z.array(z.string()).optional(),
+  /** The number of the first effect that could begin on its turn, to tell what it held before. */
+  turn_from: z.int().optional(),
+  /** What could shatter of its body has. */
+  shattered: z.boolean().optional(),
   /** Its nerve has broken: it flees for the rest of the fight. */
   routed: z.boolean().optional(),
   /** Attacks more with its Multiattack this turn (Hasten: a third Slam). */
@@ -539,6 +549,8 @@ export const EncounterEffectSchema = z.object({
   undo: MonsterEffectSchema.shape.undo,
   object: MonsterEffectSchema.shape.object,
   place: MonsterEffectSchema.shape.place,
+  /** The magic item that its source is in, by its id (Nestle; P38). */
+  item: z.string().optional(),
   spits: MonsterEffectSchema.shape.spits,
   shares_damage: z.boolean().optional(),
   /** Its target fights for the source's side meanwhile, as with `dominates` (Dominate Mind). */
@@ -1259,6 +1271,9 @@ export const EncounterSettingsSchema = z
      * default), or the stat block's `whole` maximum (P31, our addition).
      */
     split_maximum: z.enum(["half", "whole"]).optional(),
+    /** Who is in any stage of the Deep Mother's hum, and who hums already, so that its brood knows where they are (P38). */
+    dreaming: z.array(z.string()).optional(),
+    humming: z.array(z.string()).optional(),
     /** Whether a company fights in sight of its banner (P38). */
     banner: z.enum(["none", "flying"]).optional(),
     /**
@@ -2040,8 +2055,12 @@ export const EncounterActionSchema = z
       target: z.string().optional(),
       /** Whom it calls to act with a Reaction of its own (Take Them!; P38). */
       ally: z.string().optional(),
+      /** The attack it calls for, or else a move (Command the Pack; P38). */
+      attack: z.string().optional(),
       /** Part of its Multiattack: it takes no action of its own. */
       multiattack: z.boolean().optional(),
+      /** The magic item of the target's, by its id (Nestle, Gnaw, Prank; P38). */
+      item: z.string().optional(),
       /** The form it takes (Shape-Shift; P32). */
       form: z.string().optional(),
       /** Whom it takes along to the Ethereal Plane and back (Ethereal Stride; P32). */

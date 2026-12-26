@@ -197,12 +197,14 @@ test('groundIn reports sunlight, water, running water, walls and inside, and res
     squares: { sunlight: ['A1', 'C1'], water: ['C1', 'D1'], running: ['D1'] },
   });
   const grid = createGrid(map, { clouds: [{ squares: ['0,0'], level: 'heavy', magical: true }] });
-  assert.deepEqual(groundIn(grid, at('A1').position), { sunlit: false, water: false, running: false, inside: false, wall: false }, 'magical Darkness cancels sunlight');
-  assert.deepEqual(groundIn(grid, at('B1').position), { sunlit: false, water: false, running: false, inside: false, wall: true }, 'B1 is orthogonally adjacent to the solid pillar at B2');
-  assert.deepEqual(groundIn(grid, at('C1').position), { sunlit: true, water: true, running: false, inside: false, wall: false });
-  assert.deepEqual(groundIn(grid, at('D1').position), { sunlit: false, water: true, running: true, inside: false, wall: false });
-  assert.deepEqual(groundIn(grid, at('B2').position), { sunlit: false, water: false, running: false, inside: true, wall: false });
-  assert.deepEqual(groundIn(grid, { ...at('C1').position, altitude: -5 }), { sunlit: false, water: false, running: false, inside: false, wall: false }, 'underground is neither sunlit nor in water');
+  assert.deepEqual(groundIn(grid, at('A1').position), { sunlit: false, water: false, running: false, inside: false, wall: false, bare: false }, 'magical Darkness cancels sunlight');
+  assert.deepEqual(groundIn(grid, at('B1').position), { sunlit: false, water: false, running: false, inside: false, wall: true, bare: false }, 'B1 is orthogonally adjacent to the solid pillar at B2');
+  assert.deepEqual(groundIn(grid, at('C1').position), { sunlit: true, water: true, running: false, inside: false, wall: false, bare: true });
+  assert.deepEqual(groundIn(grid, at('D1').position), { sunlit: false, water: true, running: true, inside: false, wall: false, bare: true });
+  assert.deepEqual(groundIn(grid, at('B2').position), { sunlit: false, water: false, running: false, inside: true, wall: false, bare: false });
+  assert.deepEqual(groundIn(grid, { ...at('C1').position, altitude: -5 }), { sunlit: false, water: false, running: false, inside: false, wall: false, bare: true }, 'underground is neither sunlit nor in water');
+  const rock = groundIn(createGrid(drawnMap('..', { floor: 'rock' })), at('A1').position);
+  assert.equal(rock.bare, true, 'no snow lies on rock, ice or water');
   const sunny = createGrid(drawnMap('..', { sunlight: true }));
   assert.equal(groundIn(sunny, at('A1').position).sunlit, true);
 });

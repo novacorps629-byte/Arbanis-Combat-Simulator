@@ -22,10 +22,10 @@ export const averageOf = (dice) => {
 };
 const nothing = { dice: 0, flat: 0, types: [] };
 
-/** The squares it can teleport to: free, on the ground, near enough and in sight. */
-export function squaresToAppear(state, me, feet, unseen = false, viewer = me) {
+/** The squares it can teleport to: free, on the ground, near enough and in sight. `size`: for another creature. */
+export function squaresToAppear(state, me, feet, unseen = false, viewer = me, size = spaceOf(state, me.id).size) {
   const { map } = around(state);
-  const { position, size } = spaceOf(state, me.id);
+  const { position } = spaceOf(state, me.id);
   // Each creature is as tall as its space is wide, so a big one that flies low is in the way too.
   const inTheWay = (x) => x.altitude < 5 * size && x.altitude + 5 * spaceOf(state, x.id).size > 0;
   const taken = new Set(state.encounter.combatants
@@ -89,6 +89,12 @@ function dispels(state, { targets, range, level }, offer) {
       offer(id, { targets: [id] }, { does: doing({ dispels: spells }) });
     }
   }
+  // Whoever is in a magic item, which a dispelling forces out and hurts (Nestle; P38).
+  for (const { source, target, label } of state.encounter.effects.filter(({ condition }) => condition === 'nestled')) {
+    const mite = memberOf(state, source);
+    if (feetBetween(state, spaceOf(state, viewer(state)), spaceOf(state, target)) > range) continue;
+    offer(undefined, { targets: [], zone: source }, { way: `${mite.name} in ${memberOf(state, target).name}'s item`, does: doing({ range: 500, dispels: [{ label, level: 1, side: mite.side }] }) });
+  }
   for (const zone of state.encounter.zones.filter((z) => z.level !== undefined)) {
     const side = state.encounter.combatants.find(({ id }) => id === zone.by)?.side ?? null;
     offer(undefined, { targets: [], zone: zone.id }, {
@@ -96,6 +102,7 @@ function dispels(state, { targets, range, level }, offer) {
     });
   }
 }
+const viewer = (state) => engine.currentCombatant(state.encounter)?.id;
 const viewSide = (state) => engine.currentCombatant(state.encounter)?.side;
 
 /** What a Wish can duplicate: "any other spell of level 8 or lower" that does something in a fight. */

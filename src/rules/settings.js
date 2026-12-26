@@ -4,6 +4,9 @@
 import { gridSettings } from '../core/grid.js';
 
 const yesNo = (value) => typeof value === 'boolean';
+/** The ids of creatures in the fight, as a list or with commas between them. */
+const someone = (value) => typeof value === 'string' || (Array.isArray(value) && value.every((id) => typeof id === 'string'));
+export const listed = (value) => (typeof value === 'string' ? value.split(',').map((id) => id.trim()).filter(Boolean) : value);
 const SETTINGS = {
   // D16: identical creatures share one Initiative roll in the SRD (page 13), but not here.
   'initiative.groups': { value: false, isRight: yesNo },
@@ -93,6 +96,12 @@ const SETTINGS = {
   // P38: whether a Stara Kru company fights in sight of its banner, 'flying' within 60 feet of all of them,
   // or has 'none' there. Nobody can take or burn it.
   'company.banner': { value: 'none', isRight: (value) => ['none', 'flying'].includes(value) },
+  // P38: who has slept within hearing of the Deep Mother's hum, by how far it has gone: the ids of
+  // creatures, with commas between them. All of them have Disadvantage against her Hum, and her brood
+  // notices the last two also when they stay still.
+  'hum.dreaming': { value: [], isRight: someone },
+  'hum.humming': { value: [], isRight: someone },
+  'hum.answering': { value: [], isRight: someone },
   // D38: whether the tactics can tell roughly how dangerous an enemy is by looking at it.
   'tactics.looks': { value: 'rough', isRight: (value) => ['rough', 'nothing'].includes(value) },
   // D9: a run of at most this many fights looks ahead, and a larger one uses the fast tactics.

@@ -6,47 +6,64 @@
       "type": "object",
       "properties": {
         "id": {
-          "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9.-]*$"
+          "$ref": "#/$defs/__schema0"
         },
         "version": {
-          "default": null,
-          "type": [
-            "string",
-            "null"
-          ]
+          "$ref": "#/$defs/__schema1"
         },
         "ruleset": {
-          "default": null,
-          "type": [
-            "string",
-            "null"
-          ]
+          "$ref": "#/$defs/__schema2"
         },
         "source": {
-          "default": null,
-          "type": [
-            "string",
-            "null"
-          ]
+          "$ref": "#/$defs/__schema3"
         },
         "requires": {
-          "default": [],
-          "type": "array",
-          "items": {
-            "type": "string",
-            "pattern": "^[a-z0-9][a-z0-9.-]*$"
-          }
+          "$ref": "#/$defs/__schema4"
         },
         "description": {
-          "default": "",
-          "type": "string"
+          "$ref": "#/$defs/__schema5"
         }
       },
       "required": [
         "id"
       ],
       "additionalProperties": false
+    },
+    "__schema0": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9.-]*$"
+    },
+    "__schema1": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "__schema2": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "__schema3": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "__schema4": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/__schema0"
+      }
+    },
+    "__schema5": {
+      "default": "",
+      "type": "string"
     }
   },
   "title": "Content pack manifest"

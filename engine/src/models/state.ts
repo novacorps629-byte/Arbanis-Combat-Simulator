@@ -29,6 +29,8 @@ export const ItemInstanceSchema = z.object({
   expires: z.boolean().optional(),
   /** Nobody holds it: it is planted in the ground, or has become a snake (P46; our addition). */
   away: z.boolean().optional(),
+  /** Its magic doesn't work for now (Gnaw, P38; our addition). */
+  gnawed: z.boolean().optional(),
   notes: z.string().default(""),
 });
 export type ItemInstance = z.infer<typeof ItemInstanceSchema>;
@@ -319,6 +321,8 @@ export const PlayActionSchema = z
     z.object({ type: z.literal("set_charges"), id, spent: n.min(0) }),
     /** The item leaves its holder's hands, or is back in them (our addition, P46). */
     z.object({ type: z.literal("set_away"), id, away: z.boolean() }),
+    /** The item's magic stops working for now, or works again (our addition, P38). */
+    z.object({ type: z.literal("set_gnawed"), id, gnawed: z.boolean() }),
     /** Pays for a magic item's power: `charges` of it, a use, or the item itself (our addition). */
     z.object({
       type: z.literal("spend_power"),

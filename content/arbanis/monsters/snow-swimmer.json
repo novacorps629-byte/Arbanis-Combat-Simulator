@@ -1,0 +1,199 @@
+{
+  "id": "snow-swimmer",
+  "name": "Snow Swimmer",
+  "source": "arbanis",
+  "description": "Long, pale and blind, it hunts footsteps from under the snow. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Huge",
+  "creature_type": "Monstrosity",
+  "alignment": "Unaligned",
+  "armor_class": 15,
+  "initiative": 1,
+  "hit_points": 114,
+  "hit_dice": "12d12+36",
+  "speed": {
+    "walk": 10,
+    "burrow": 50
+  },
+  "abilities": {
+    "str": 21,
+    "dex": 12,
+    "con": 17,
+    "int": 4,
+    "wis": 14,
+    "cha": 6
+  },
+  "saving_throws": {
+    "str": 5,
+    "dex": 1,
+    "con": 3,
+    "int": -3,
+    "wis": 2,
+    "cha": -2
+  },
+  "skills": {
+    "perception": 5,
+    "stealth": 7
+  },
+  "immunities": [
+    "cold"
+  ],
+  "condition_immunities": [
+    "blinded"
+  ],
+  "senses": "Blindsight 5 ft., Tremorsense 120 ft.; Passive Perception 15",
+  "passive_perception": 15,
+  "languages": "None",
+  "cr": "5",
+  "xp": 1800,
+  "proficiency_bonus": 3,
+  "multiattack": 2,
+  "traits": [
+    {
+      "name": "Feels Footsteps",
+      "text": "Beyond its Blindsight, the swimmer senses only creatures on snow within 120 feet. It can't sense a creature that is on rock or bare ice, that is in the air, or that hasn't moved or taken an action, Bonus Action, or Reaction since the start of its last turn.",
+      "feels": 120
+    },
+    {
+      "name": "Not Twice",
+      "text": "The swimmer has Advantage on saving throws against any spell it has already been targeted by.",
+      "wary": true
+    },
+    {
+      "name": "Under the Snow",
+      "text": "The swimmer uses its Burrow Speed only in snow. While burrowed there, it can't be seen and has Three-Quarters Cover. It breaks the surface to attack, and has no cover from then until it next moves.",
+      "under_snow": true
+    }
+  ],
+  "actions": [
+    {
+      "name": "Multiattack",
+      "text": "The swimmer makes one Bite attack and one Slam attack."
+    },
+    {
+      "name": "Bite",
+      "text": "_Melee Attack Roll:_ +8, reach 5 ft. _Hit:_ 21 (3d10 + 5) Piercing damage. If the target is a Large or smaller creature, it has the Grappled condition (escape DC 16), and it has the Restrained condition until the grapple ends. While grappling, the swimmer can bite only that target.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 8,
+        "reach": 5,
+        "damage": [
+          {
+            "average": 21,
+            "dice": "3d10",
+            "bonus": 5,
+            "type": "piercing"
+          }
+        ],
+        "busy": {
+          "label": "Bite",
+          "others": true
+        },
+        "on_hit": [
+          {
+            "max_size": "large",
+            "conditions": [
+              "grappled",
+              "restrained"
+            ],
+            "escape_dc": 16,
+            "holds": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "Slam",
+      "text": "_Melee Attack Roll:_ +8, reach 10 ft. _Hit:_ 14 (2d8 + 5) Bludgeoning damage.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 8,
+        "reach": 10,
+        "damage": [
+          {
+            "average": 14,
+            "dice": "2d8",
+            "bonus": 5,
+            "type": "bludgeoning"
+          }
+        ]
+      }
+    },
+    {
+      "name": "From Below",
+      "recharge": "5–6",
+      "text": "The swimmer burrows up to its Speed and bursts out of the snow. _Dexterity Saving Throw:_ DC 16, each creature on snow within 10 feet of where it comes up. _Failure:_ 18 (4d8) Bludgeoning damage, and the target has the Prone condition. _Success:_ Half damage only.",
+      "save": {
+        "ability": "dex",
+        "dc": 16,
+        "damage": [
+          {
+            "average": 18,
+            "dice": "4d8",
+            "type": "bludgeoning"
+          }
+        ],
+        "on_success": "half",
+        "effects": [
+          {
+            "conditions": [
+              "prone"
+            ]
+          }
+        ],
+        "sweeps": {
+          "max_size": "gargantuan",
+          "bursts": 10
+        }
+      }
+    }
+  ],
+  "bonus_actions": [
+    {
+      "name": "Swallow",
+      "text": "_Strength Saving Throw:_ DC 16, one Medium or smaller creature Grappled by the swimmer since before this turn (it can have one creature swallowed at a time). _Failure:_ The target is swallowed by the swimmer, and the Grappled condition ends. A swallowed creature has the Blinded and Restrained conditions, has Total Cover against attacks and other effects outside the swimmer, and takes 10 (3d6) Acid damage at the start of each of the swimmer's turns.\nIf the swimmer takes 20 damage or more on a single turn from a creature inside it, the swimmer must succeed on a DC 15 Constitution saving throw at the end of that turn or regurgitate the swallowed creature, which falls in a space within 5 feet of the swimmer and has the Prone condition. If the swimmer dies, any swallowed creature no longer has the Restrained condition and can escape from the corpse using 10 feet of movement, exiting Prone.",
+      "save": {
+        "ability": "str",
+        "dc": 16,
+        "on_success": "none",
+        "targets": {
+          "max_size": "medium",
+          "conditions": [
+            "grappled"
+          ],
+          "mine": true,
+          "held_before": true,
+          "holds": 1
+        },
+        "effects": [
+          {
+            "max_size": "medium",
+            "conditions": [
+              "swallowed",
+              "blinded",
+              "restrained"
+            ],
+            "holds": 1,
+            "turn_damage": {
+              "damage": [
+                {
+                  "average": 10,
+                  "dice": "3d6",
+                  "type": "acid"
+                }
+              ],
+              "at": "start",
+              "of": "monster"
+            },
+            "place": "inside",
+            "spits": {
+              "damage": 20,
+              "dc": 15,
+              "within": 5,
+              "all": true
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

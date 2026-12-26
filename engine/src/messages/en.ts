@@ -983,6 +983,8 @@ export const MESSAGES_EN = {
   "decision.before_roll": "{name}: use {feature} before {roller}'s {what}?",
   "decision.parry":
     "{name} is hit by {roller}'s {what} ({total} vs AC {ac}). Use {feature} (+{bonus} AC against it)?",
+  "decision.parry_misses":
+    "{name} is hit by {roller}'s {what} ({total} vs AC {ac}). Use {feature}, so that it misses?",
   "decision.redirect":
     "{name}: {roller} attacks with {attack}{hits, select, true {, and it hits} other {}}. Use {feature} to swap places with an ally, who becomes the target?",
   "reaction.parry": "{name} uses {feature}: +{bonus} AC against this attack.",
@@ -1052,6 +1054,7 @@ export const MESSAGES_EN = {
   "dominated.starts": "{name} obeys {by}.",
   "dominated.ends": "{name} is its own master again.",
   "move.door_fails": "{spell} fails: {name} would have arrived in someone's space.",
+  "refusal.forgotten": "{name} doesn't remember who {target} is",
   "refusal.not_willing": "{name} isn't a willing creature",
   "refusal.not_held": "{spell} holds nobody there",
   "refusal.passage_where":
@@ -1473,6 +1476,8 @@ export const MESSAGES_EN = {
   "monster.splits": "{name} splits in two, with {hp} Hit Points each.",
   "monster.turns_into": "{name} becomes a {monster} with {hp} Hit Points.",
   "monster.vanishes": "{name} vanishes ({label}).",
+  "monster.nestles": "{name} goes into {by}'s {item}.",
+  "monster.gnaws": "{name} gnaws at {by}'s {item}: its magic doesn't work until {name}'s next turn.",
   "monster.ethereal": "{name} goes to the Ethereal Plane.",
   "monster.back": "{name} is back from the Ethereal Plane.",
   "monster.shifts": "{name} shape-shifts: {form}.",
@@ -1516,6 +1521,7 @@ export const MESSAGES_EN = {
   "refusal.lacks_condition_for": "{name} doesn't have a condition that {label} needs",
   "refusal.enemies_only": "{label} is for enemies: not {name}",
   "refusal.must_see_it": "{name} can't see {by}",
+  "refusal.must_hear_it": "{name} can't hear {by}",
   "refusal.unseen_target": "{by} can't see {name}",
   "refusal.must_be_down": "{name} isn't at 0 Hit Points",
   "refusal.already_affected": "{name} is under {label} already",

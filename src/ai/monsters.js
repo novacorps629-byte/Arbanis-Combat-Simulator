@@ -94,6 +94,30 @@ export function monsterSteps(scene, { options, here, acted, moves }) {
     const x = find(option.target);
     if (x && !x.down) add(option.chance * worthOn(scene, option.does, x), option, `to bind ${x.name}`);
   }
+  // A wickmite's tricks (P38): the magic of whoever fights best with it, and out of reach in there while
+  // others of its side fight on. Nobody can fight what never comes out, so the last one does.
+  const others = friends.some((x) => x !== me && !x.down && !x.nestled);
+  for (const option of options.filter(({ trick }) => trick)) {
+    const x = find(option.target);
+    if (!x || x.down) continue;
+    const { does, weapon, charges, dc } = option.trick;
+    const fight = harm(scene, x.power);
+    if (does === 'gnaw') add((weapon || charges ? 0.2 : 0.1) * fight + 0.01, option, `to stop the magic of ${x.name}'s item`);
+    else if (does === 'prank') add(0.3 * fight * Math.min(0.95, Math.max(0.05, (dc - 1 - (x.save ?? 1)) / 20)), option, `to spoil ${x.name}'s next attack`);
+    else if (others) add(0.5 * threat + 0.1, option, `to be safe in ${x.name}'s item`, !acted);
+  }
+  if (me.nestled && !others) for (const option of options.filter(({ action }) => action.type === 'let_go')) add(0.5, option, 'to fight on', true);
+  // Command the Pack (P38): what one of the pack can do now with its Reaction, which it might have needed later.
+  for (const option of options.filter(({ orders }) => orders)) {
+    const x = option.does && find(option.target);
+    if (x && !x.down) add(0.85 * worthOn(scene, option.does, x), option, `to send its pack at ${x.name}`);
+    else if (!option.does) add(0.004 * option.nearer - provoked(scene, option), option, 'to bring its pack nearer');
+  }
+  // Drop from Above (P38): it costs nothing, and it still has its attacks.
+  for (const option of options.filter(({ action, does, cost }) => action.type === 'deed' && does?.roll === 'save' && cost === 'free')) {
+    const x = find(option.target);
+    if (x && !x.down) add(worthOn(scene, option.does, x), option, `to land on ${x.name}`, true);
+  }
   // Reel: whoever it holds from afar comes within reach of its bite.
   for (const option of deed((name) => name.startsWith('Reel'))) {
     const held = option.target ? [find(option.target)] : standing.filter((x) => x.conditions.includes('grappled') && x.near > 5);

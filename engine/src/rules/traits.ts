@@ -156,11 +156,20 @@ const MADE = new WeakMap<MonsterDef, Map<string, MonsterDef>>();
  * A stat block with what it leaves to the GM: the Half-Dragon's Draconic Origin, whose Resistance
  * and damage are of that type, and whether a Swarm of Insects climbs or flies.
  */
+export const awayFromHome = (def: MonsterDef): MonsterDef => {
+  const made = AWAY.get(def) ?? { ...def, actions: def.actions.filter((a) => !a.at_home) };
+  AWAY.set(def, made);
+  return made;
+};
+const AWAY = new WeakMap<MonsterDef, MonsterDef>();
+
 export function withChoices(
   def: MonsterDef,
   origin: DamageType | undefined,
   insects: "climb" | "fly" | undefined,
+  home?: "away" | "home",
 ): MonsterDef {
+  if (home !== "home" && def.actions.some((a) => a.at_home)) return awayFromHome(def);
   const written = traitWith(def, "origin")?.origin;
   const feet = traitWith(def, "climbs_or_flies")?.climbs_or_flies;
   if (!written && !feet) return def;

@@ -354,6 +354,7 @@ export const MESSAGES_EN = {
     "{name}: use a Reaction to give {target} Resistance to {type} damage (Investment of the Chain Master)?",
   "reaction.chain_resistance":
     "{name} uses Investment of the Chain Master: {target} has Resistance to {type} damage.",
+  "reaction.reroll_plain": "{name} uses {feature}: the saving throw is rolled again.",
   "reaction.reroll_advantage":
     "{name} uses {feature}: the saving throw is rerolled with Advantage.",
   "feature.pact_weapon": "{name} bonds with {weapon} as a Pact Weapon.",
@@ -1491,6 +1492,7 @@ export const MESSAGES_EN = {
   "monster.drinks": "{name} drinks from {target}.",
   "monster.weak_spot": "{by} speaks of what {name} hides ({save}).",
   "refusal.no_weak_spot": "{name} has no weak spot to speak of now",
+  "refusal.no_harm": "{name} can't attack or harm anyone now",
   "refusal.no_spells_now": "{name} can't cast spells now",
   "refusal.needs_run": "{name} hasn't moved {feet} feet straight toward {target}",
   "monster.mends": "{name} uses {label}: {target} regains up to {amount} Hit Points.",

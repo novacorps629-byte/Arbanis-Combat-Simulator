@@ -1222,6 +1222,7 @@ function withDodge(
     ),
   );
   const steady = steadiedAgainst(ctx, encounter, c);
+  if (traitWith(defOf(ctx, c), "lucky")) modified = { ...modified, luck: true };
   if (steady.length)
     modified = { ...modified, save_against: [...(modified.save_against ?? []), ...steady] };
   const minded = hiveImmunities(ctx, encounter, c);
@@ -2122,6 +2123,7 @@ function run(
     sign: number;
     reroll?: HitReroll;
     reroll_advantage?: boolean;
+    reroll_plain?: boolean;
     before?: boolean;
     /** Whom the attack it changes is at (Improved Warding Flare). */
     at?: string | undefined;
@@ -2162,7 +2164,7 @@ function run(
       const reacts = hasReaction(x);
       const fated = fatedBy(x, roller) && !conditionsOf(ctx, x).has("incapacitated");
       // Burst of Ingenuity (P31): a stat block's own way to add to a check or a save.
-      const adds = x.monster === null ? undefined : ingenuity(x, roller, roll.kind);
+      const adds = x.monster === null ? undefined : ingenuity(x, roller, roll.kind, roll.against);
       if (adds && !before && !struck && reacts) {
         out.push({ x, ...adds, ally: true, free: false, fate: null });
       }
@@ -2226,9 +2228,29 @@ function run(
     return out;
   };
   /** What a monster's reaction adds to an ally's check or save, while it has uses of it (P31). */
-  const ingenuity = (x: EncounterCombatant, roller: EncounterCombatant, kind: string) => {
+  const ingenuity = (
+    x: EncounterCombatant,
+    roller: EncounterCombatant,
+    kind: string,
+    against?: readonly string[],
+  ) => {
     if (kind !== "save" && kind !== "check") return undefined;
     if (x.id !== roller.id && !alliesOf(e, x.id, roller)) return undefined;
+    // One Reaction, however many creatures an area makes save.
+    if (reacted.some((r) => r.by === x.id)) return undefined;
+    const forced = monsterDef(ctx, x).reactions.find((a) => a.reacts?.to === "ally_fails");
+    if (forced?.reacts?.to === "ally_fails") {
+      const { within, against: from } = forced.reacts;
+      if (kind !== "save" || !against?.some((id) => from.includes(id))) return undefined;
+      if (x !== roller && (feetApart(ctx, x, roller) ?? 0) > within) return undefined;
+      if (x !== roller && !canSee(e, ctx, x, roller)) return undefined;
+      return {
+        f: { name: forced.name, key: forced.name } as FeatureActionLine,
+        m: { sign: 1, die: null, bonus: 0, reroll_plain: true } as unknown as NonNullable<
+          FeatureActionLine["modifies_roll"]
+        >,
+      };
+    }
     const found = monsterDef(ctx, x).reactions.find((a) => a.reacts?.to === "roll");
     if (found?.reacts?.to !== "roll") return undefined;
     const max = dailyUses(ctx, x, found.name);
@@ -2265,6 +2287,7 @@ function run(
       bonus: m.bonus,
       against: !ally,
       ...(m.reroll_advantage ? { reroll_advantage: true } : {}),
+      ...("reroll_plain" in m ? { reroll_plain: true } : {}),
       used: (amount, reroll) =>
         reacted.push({
           by: x.id,
@@ -2274,6 +2297,7 @@ function run(
           sign: m.sign,
           reroll,
           ...(m.reroll_advantage ? { reroll_advantage: true } : {}),
+          ...("reroll_plain" in m ? { reroll_plain: true } : {}),
           free,
           fate,
         }),
@@ -2546,7 +2570,11 @@ function run(
       if (x.monster === null || x.id === t.id || !alliesOf(e, x.id, t) || !hasReaction(x)) continue;
       const found = monsterDef(ctx, x).reactions.find((a) => a.reacts?.to === "guards");
       if (found?.reacts?.to !== "guards") continue;
-      const { ac, within, monsters, types } = found.reacts;
+      const { ac, within, monsters, types, lasts } = found.reacts;
+      const most = dailyUses(ctx, x, found.name);
+      const key = dailyKey(ctx, x, found.name);
+      if (most !== null && (x.daily_used[key] ?? 0) >= most) continue;
+      if (lasts && (lastingSays(e, x.id, "no_spells") || !canSee(e, ctx, x, t))) continue;
       if (within !== undefined && (feetApart(ctx, x, t) ?? 0) > within) continue;
       if (monsters) {
         if (t.monster === null || !monsters.includes(t.monster)) continue;
@@ -2559,9 +2587,16 @@ function run(
       return {
         name: found.name,
         bonus: ac,
+        ...(lasts ? { lasts: true } : {}),
         used: () => {
           x.used.reaction = true;
+          if (most !== null) x.daily_used[key] = (x.daily_used[key] ?? 0) + 1;
           notes.push(message("reaction.parry", { name: x.name, feature: found.name, bonus: ac }));
+          if (!lasts) return;
+          const modifier = ModifierSchema.parse({ ac });
+          const ends = { at: "start" as const, of: x.id, count: 1, skip_current: false };
+          addModifiers(t, x.id, found.name, [{ modifier, ends }], false);
+          return true;
         },
       };
     }
@@ -3542,6 +3577,7 @@ function run(
         const helped =
           c.extended_spell === spell ||
           before.rules.includes("eldritch_mind") ||
+          !!traitWith(defOf(ctx, c), "focused") ||
           changes.includes("advantage");
         const hindered = changes.includes("disadvantage");
         const mode = helped === hindered ? "normal" : helped ? "advantage" : "disadvantage";
@@ -6250,6 +6286,7 @@ function run(
     c.surged = false;
     c.granted_attacks = null;
     c.hits = [];
+    delete c.banded;
     c.last_hit = null;
     c.features_used = [];
     delete c.monk_hits;
@@ -7766,6 +7803,8 @@ function run(
     },
   ): AttackResult => {
     let t = announced;
+    // What Were You Saying? (P38).
+    if (conditionSays(ctx, c, "no_harm")) fail(message("refusal.no_harm", { name: c.name }));
     startsBoiling(c, attackName);
     let attacker = encounterCombatant(e, c.id, ctx);
     const { changed } = options;
@@ -7987,6 +8026,11 @@ function run(
       !c.shattered && !c.riders_used.includes("charged")
         ? traitWith(defOf(ctx, c), "charged")
         : undefined;
+    // Fight as One (P38), for a creature that another of the band has hit.
+    const band =
+      c.banded?.includes(t.id) && !c.riders_used.includes("together")
+        ? traitWith(defOf(ctx, c), "together")
+        : undefined;
     // Radiant Strikes (p. 56): "a Melee weapon or an Unarmed Strike"; Divine Favor: "Your attacks
     // with weapons deal an extra 1d4 Radiant damage on a hit."
     const more = [
@@ -8010,6 +8054,7 @@ function run(
         : []),
       ...modifiersOn(e, c.id).flatMap(({ modifier: m }) => (m.next_hit ? [m.next_hit] : [])),
       ...(force?.charged ? [force.charged] : []),
+      ...(band?.together ? [band.together] : []),
       ...suffered(c, t),
       ...boosted(c, t, options.element),
     ];
@@ -8168,6 +8213,13 @@ function run(
     e.marks = e.marks.filter((m) => m !== mark && m !== sundered && !once.includes(m));
     if (hit.hit && savage) c.riders_used.push("savage-attacker");
     if (hit.hit && force) c.riders_used.push("charged");
+    if (hit.hit && band) c.riders_used.push("together");
+    if (hit.hit && traitWith(defOf(ctx, c), "together")) {
+      for (const x of e.combatants) {
+        if (x !== c && x.monster === c.monster && alliesOf(e, x.id, c))
+          x.banded = [...new Set([...(x.banded ?? []), t.id])];
+      }
+    }
     const rollMsg = message("attack.roll", {
       total: hit.total,
       ac: hit.target_ac,
@@ -16002,7 +16054,7 @@ function run(
       const ability =
         action.save ?? likelierSave(target, "str", "dex");
       const avoids = action.option === "grapple" ? "grappled" : "prone";
-      const against = action.shove === "push" ? [] : [avoids];
+      const against = action.shove === "push" ? ["moved"] : [avoids];
       const save = rollSavingThrow(target, ability, dc, { rng, decide, against });
       result = save;
       notes.push(
@@ -18556,6 +18608,8 @@ function run(
       // Weak Spot (P38).
       if (lastingSays(e, c.id, "no_spells"))
         refuse(message("refusal.no_spells_now", { name: c.name }));
+      if (conditionSays(ctx, c, "no_harm") && hurts(spell))
+        refuse(message("refusal.no_harm", { name: c.name }));
       if (subclasses.stolenFrom(c, action.spell))
         fail(message("refusal.stolen", { name: c.name, spell: spell.name }));
       if (action.from_double) comesHome = subclasses.standsIn(c, spell, action.targets ?? []);
@@ -19389,7 +19443,9 @@ function run(
     if (x.monster !== null) x.daily_used[r.key] = (x.daily_used[r.key] ?? 0) + 1;
     else play(x, { type: "use_feature", key: r.key });
     notes.push(
-      r.reroll_advantage
+      r.reroll_plain
+        ? message("reaction.reroll_plain", { name: x.name, feature: r.name })
+        : r.reroll_advantage
         ? message("reaction.reroll_advantage", { name: x.name, feature: r.name })
         : r.reroll
           ? message("reaction.reroll", {
@@ -19591,6 +19647,7 @@ function ownMonsterDef(ctx: EncounterContext, c: EncounterCombatant): MonsterDef
           fail(message("refusal.unknown_monster", { monster: c.monster ?? "" })),
         ctx.settings?.origin,
         ctx.settings?.insects,
+        ctx.settings?.home,
       );
   const more = extraHitPoints(def, c, ctx.catalog);
   if (s?.lacks || s?.abilities) return animated(def, s);
@@ -19651,6 +19708,10 @@ export function characterRef(ctx: EncounterContext, c: EncounterCombatant): Char
   );
 }
 
+/** Whether a spell makes an attack roll or deals damage. */
+const hurts = ({ id, mechanics: m }: SpellDef): boolean =>
+  !!m?.attack || !!m?.damage.length || id === "power-word-kill";
+
 /** Whether any of its conditions has this rule (Heavy Limbs: `no_reactions`). */
 export const conditionSays = (
   ctx: EncounterContext,
@@ -19662,6 +19723,7 @@ export const conditionSays = (
     | "no_actions"
     | "no_verbal"
     | "no_teleport"
+    | "no_harm"
     | "curse",
 ): boolean =>
   [...conditionsOf(ctx, c)].some((id) => lookup(ctx.catalog.conditions, id)?.[rule] === true);

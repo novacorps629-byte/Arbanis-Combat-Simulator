@@ -1,0 +1,207 @@
+{
+  "id": "archmage-of-the-people",
+  "name": "Archmage of the People",
+  "source": "arbanis",
+  "description": "One of three archmages: the one who steps in front of others. From the sheets Allen approved on 26 December 2026.",
+  "size": "Small",
+  "creature_type": "Humanoid (Halfling, Wizard)",
+  "alignment": "Neutral",
+  "armor_class": 17,
+  "initiative": 7,
+  "hit_points": 170,
+  "hit_dice": "31d8+31",
+  "speed": {
+    "walk": 30
+  },
+  "abilities": {
+    "str": 10,
+    "dex": 14,
+    "con": 12,
+    "int": 20,
+    "wis": 15,
+    "cha": 16
+  },
+  "saving_throws": {
+    "str": 0,
+    "dex": 2,
+    "con": 1,
+    "int": 9,
+    "wis": 6,
+    "cha": 3
+  },
+  "skills": {
+    "arcana": 13,
+    "perception": 6,
+    "persuasion": 7
+  },
+  "immunities": [
+    "psychic"
+  ],
+  "condition_immunities": [
+    "charmed"
+  ],
+  "defenses_note": "Immunities: Charmed (with _Mind Blank_)",
+  "gear": "Wand",
+  "senses": "Passive Perception 16",
+  "passive_perception": 16,
+  "languages": "Common, Elvish, plus four other languages",
+  "cr": "12",
+  "xp": 8000,
+  "proficiency_bonus": 4,
+  "multiattack": 4,
+  "traits": [
+    {
+      "name": "Magic Resistance",
+      "text": "The archmage has Advantage on saving throws against spells and other magical effects.",
+      "save_advantage": "magic"
+    },
+    {
+      "name": "Lucky",
+      "text": "When the archmage rolls a 1 on the d20 of an attack roll, an ability check, or a saving throw, it rolls the die again and uses the new roll.",
+      "lucky": true
+    },
+    {
+      "name": "Brave",
+      "text": "The archmage has Advantage on saving throws to avoid or end the Frightened condition.",
+      "save_against": {
+        "conditions": [
+          "frightened"
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "Multiattack",
+      "text": "The archmage makes four Arcane Burst attacks."
+    },
+    {
+      "name": "Arcane Burst",
+      "text": "_Melee or Ranged Attack Roll:_ +9, reach 5 ft. or range 150 ft. _Hit:_ 27 (4d10 + 5) Force damage.",
+      "attack": {
+        "kind": "melee_or_ranged",
+        "bonus": 9,
+        "reach": 5,
+        "range": "150",
+        "damage": [
+          {
+            "average": 27,
+            "dice": "4d10",
+            "bonus": 5,
+            "type": "force"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Spellcasting",
+      "text": "The archmage casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 17): At Will: Detect Magic, Detect Thoughts, Disguise Self, Invisibility, Light, Mage Armor (included in AC), Mage Hand, Prestidigitation. 2/Day Each: Fly, Telekinesis. 1/Day Each: Mind Blank (cast before combat), Scrying, Teleport, Wall of Force.",
+      "casts": {
+        "ability": "int",
+        "save_dc": 17,
+        "spells": [
+          {
+            "spell": "detect-magic"
+          },
+          {
+            "spell": "detect-thoughts"
+          },
+          {
+            "spell": "disguise-self"
+          },
+          {
+            "spell": "invisibility"
+          },
+          {
+            "spell": "light"
+          },
+          {
+            "spell": "mage-armor",
+            "note": "included in AC"
+          },
+          {
+            "spell": "mage-hand"
+          },
+          {
+            "spell": "prestidigitation"
+          },
+          {
+            "spell": "fly",
+            "per_day": 2
+          },
+          {
+            "spell": "mind-blank",
+            "per_day": 1,
+            "note": "cast before combat"
+          },
+          {
+            "spell": "scrying",
+            "per_day": 1
+          },
+          {
+            "spell": "teleport",
+            "per_day": 1
+          },
+          {
+            "spell": "telekinesis",
+            "per_day": 2
+          },
+          {
+            "spell": "wall-of-force",
+            "per_day": 1
+          }
+        ],
+        "attack_bonus": 9
+      }
+    }
+  ],
+  "bonus_actions": [
+    {
+      "name": "Misty Step (3/Day)",
+      "text": "The mage casts _Misty Step_, using the same spellcasting ability as Spellcasting.",
+      "per_day": 3,
+      "casts": {
+        "ability": "int",
+        "save_dc": 17,
+        "spells": [
+          {
+            "spell": "misty-step"
+          }
+        ],
+        "attack_bonus": 9
+      }
+    }
+  ],
+  "reactions": [
+    {
+      "name": "Protective Magic (3/Day)",
+      "text": "The archmage casts _Counterspell_ or _Shield_ in response to the spell's trigger, using the same spellcasting ability as Spellcasting.",
+      "per_day": 3,
+      "casts": {
+        "ability": "int",
+        "save_dc": 17,
+        "spells": [
+          {
+            "spell": "counterspell"
+          },
+          {
+            "spell": "shield"
+          }
+        ],
+        "attack_bonus": 9
+      }
+    },
+    {
+      "name": "\"Stand Behind Me\"",
+      "per_day": 3,
+      "pool": "Protective Magic (3/Day)",
+      "text": "_Trigger:_ An ally the archmage can see within 60 feet is hit by an attack roll. _Response:_ The archmage casts Shield, and the ally has its benefits instead of the archmage: +5 AC, also against that attack, until the start of the archmage's next turn. This takes a use of Protective Magic.",
+      "reacts": {
+        "to": "guards",
+        "ac": 5,
+        "within": 60,
+        "lasts": true
+      }
+    }
+  ]
+}

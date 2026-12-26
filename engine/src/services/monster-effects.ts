@@ -16,6 +16,7 @@ import type {
 } from "../models/encounter";
 import type { Message } from "../models/messages";
 import type { PlayAction } from "../models/state";
+import { threatens } from "../rules/casting";
 import { type Combatant, type Decide, rollSavingThrow, type SaveResult } from "../rules/combatant";
 import { type DamagePart, rollDamage } from "../rules/damage";
 import { roll } from "../rules/dice";
@@ -582,7 +583,7 @@ export function monsterEffects(tools: MonsterTools) {
             rng,
             decide: tools.decide,
             why: label,
-            against: x.conditions,
+            against: threatens(x),
           });
           saves.set(key, save);
           tools.spendLegendaryResistance(t, save);

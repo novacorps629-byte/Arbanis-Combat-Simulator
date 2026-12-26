@@ -3050,6 +3050,8 @@ export const ConditionSchema = z.strictObject({
   no_verbal: z.boolean().optional(),
   /** It can't teleport (in the Tarrasque's jaws). */
   no_teleport: z.boolean().optional(),
+  /** No attack rolls, and no spells that deal damage (What Were You Saying?; P38). */
+  no_harm: z.boolean().optional(),
   /** A curse: one creature has at most one of them from the same witch (our addition). */
   curse: z.boolean().optional(),
   // Our additions, for the witch's curses (P35).
@@ -3884,6 +3886,17 @@ const MonsterReactionSchema = z.discriminatedUnion("to", [
     within: z.int().optional(),
     monsters: z.array(z.string()).min(1).optional(),
     types: z.array(z.string()).min(1).optional(),
+    /** It is a Shield spell on someone else: the AC stays until the start of its caster's next turn. */
+    lasts: z.boolean().optional(),
+  }),
+  /**
+   * A creature it sees within so many feet, on its own side, fails a save against one of these
+   * conditions, or against being moved (`moved`): it rolls again and uses the new roll (Nobody Is Forced).
+   */
+  z.strictObject({
+    to: z.literal("ally_fails"),
+    within: z.int(),
+    against: z.array(z.string()).min(1),
   }),
   /** It is hit: an ally within so many feet is hit instead (Someone Else's Blood). */
   z.strictObject({ to: z.literal("passes_hit"), within: z.int() }),
@@ -4101,6 +4114,8 @@ const MonsterActionObject = z.strictObject({
     .enum(["death", "turn_start", "own_turn_start", "own_turn_end"])
     .nullable()
     .default(null),
+  /** It can do this only at home, when the setting says that the fight is there (P38). */
+  at_home: z.boolean().optional(),
   /** It only works while the monster is in the water (P31, our addition). */
   underwater: z.boolean().optional(),
   /** One of several that take turns: the `n`th use of the ability `of` (the Sphinx's Roar). */
@@ -4351,6 +4366,15 @@ const MonsterActionObject = z.strictObject({
   last_stand: z
     .strictObject({ monsters: z.array(z.string()).min(1), temp_hp: z.int().min(1) })
     .optional(),
+  /** A 1 on the d20 of its attack rolls, checks and saves is rolled again (Lucky; P38). */
+  lucky: z.boolean().optional(),
+  /** Advantage on saves to keep Concentration (Long Practice; P38). */
+  focused: z.boolean().optional(),
+  /**
+   * Once per turn, more damage to a creature that another one of these monsters on its side has hit
+   * since the end of its own last turn (Fight as One; P38).
+   */
+  together: z.strictObject({ dice: Dice, type: z.enum(DAMAGE_TYPES) }).optional(),
   /** Fog and smoke don't block its sight within so many feet (Knows the Fog; P38). */
   fog_sight: z.int().min(5).optional(),
   /** Its allies within so many feet add this to their saves; its own have it (Aura of Protection; P38). */

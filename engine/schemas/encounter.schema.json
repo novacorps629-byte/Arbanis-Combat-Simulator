@@ -861,6 +861,12 @@
               "by"
             ]
           },
+          "banded": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "wronged": {
             "type": "object",
             "properties": {

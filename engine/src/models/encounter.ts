@@ -301,6 +301,8 @@ export const EncounterCombatantSchema = z.object({
     .optional(),
   // P38.
   /** Who has damaged its side since the start of its turn, and in the round before that. */
+  /** Whom others of its band have hit since the end of its last turn (Fight as One; P38). */
+  banded: z.array(z.string()).optional(),
   wronged: z.object({ now: z.array(z.string()), before: z.array(z.string()) }).optional(),
   /** It is under the snow, as long as there is any where it is. */
   snowed: z.boolean().optional(),
@@ -1278,6 +1280,8 @@ export const EncounterSettingsSchema = z
     split_maximum: z.enum(["half", "whole"]).optional(),
     /** Whether a company fights in sight of its banner (P38). */
     banner: z.enum(["none", "flying"]).optional(),
+    /** Whether a fight is at an archmage's home (P38). */
+    home: z.enum(["away", "home"]).optional(),
     /** Whether its enemies know a creature's weak spot (P38). */
     weak_spot: z.enum(["secret", "known"]).optional(),
     /**

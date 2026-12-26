@@ -86,7 +86,7 @@ const WORKING_KEYS = [
   'corrodes', 'barbed', 'berserk', 'averse_to', 'slowed_by', 'rough_ground',
   'blurred', 'always_has', 'reactive', 'magic_proof', 'opened_by', 'bound',
   'adhesive', 'origin', 'deed', 'reacts', 'heads', 'head_reactions', 'limbs',
-  'reflects_spells', 'stores', 'escapes', 'save_against', 'breaks', 'easily_stopped', 'doused_by', 'hive', 'shatters', 'under_snow', 'feels', 'wary', 'worded', 'immovable', 'charged', 'flowers', 'startles', 'hushed', 'one_mind', 'saves_from', 'sleepless', 'more_reactions', 'foresees', 'attuned', 'bloodied_open', 'upsets', 'last_stand', 'fog_sight', 'save_aura', 'weak_spot', 'stoops',
+  'reflects_spells', 'stores', 'escapes', 'save_against', 'breaks', 'easily_stopped', 'doused_by', 'hive', 'shatters', 'under_snow', 'feels', 'wary', 'worded', 'immovable', 'charged', 'flowers', 'startles', 'hushed', 'one_mind', 'saves_from', 'sleepless', 'more_reactions', 'foresees', 'attuned', 'bloodied_open', 'upsets', 'last_stand', 'fog_sight', 'save_aura', 'weak_spot', 'stoops', 'lucky', 'focused', 'together',
 ];
 
 const modifier = (score) => Math.floor((score - 10) / 2);
@@ -1159,7 +1159,7 @@ export function unreadLegendary(entry, origin = null) {
 function traitLeft({ text, ...entry }) {
   const said = asciiDash(stripInlineMd(text)).split(/(?<=[.!?]) +/);
   if (entry.aura) return said.slice(said.findIndex((x) => /\bdamage\b/i.test(x)) + 1).join(' ');
-  const isRead = ['entering', 'incorporeal', 'harmed_by_water', 'corrodes', 'barbed', 'light_weakness', 'berserk', 'charged'].some((key) => entry[key]) || entry.deed?.do === 'drop';
+  const isRead = ['entering', 'incorporeal', 'harmed_by_water', 'corrodes', 'barbed', 'light_weakness', 'berserk', 'charged', 'together'].some((key) => entry[key]) || entry.deed?.do === 'drop';
   if (isRead || !isWorkingAction(entry)) return '';
   return said.filter((x) => /\btakes?\b[^.]*\d+d\d+[^.]*\bdamage\b/i.test(x)).join(' ');
 }

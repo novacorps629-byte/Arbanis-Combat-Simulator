@@ -1,0 +1,7 @@
+{
+  "id": "distracted",
+  "name": "distracted",
+  "source": "arbanis",
+  "description": "The creature forgets why it is fighting (What Were You Saying?, D178). It can't make attack rolls or cast spells that deal damage, until it takes damage.",
+  "no_harm": true
+}

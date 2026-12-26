@@ -90,6 +90,8 @@ const SETTINGS = {
   // P38: whether a Stara Kru company fights in sight of its banner, 'flying' within 60 feet of all of them,
   // or has 'none' there. Nobody can take or burn it.
   'company.banner': { value: 'none', isRight: (value) => ['none', 'flying'].includes(value) },
+  // P38: whether an archmage who can do more at home is there ('home'), or 'away' from it.
+  'archmage.home': { value: 'away', isRight: (value) => ['away', 'home'].includes(value) },
   // P38: whether the enemies of a creature with a Weak Spot know its secret ('known'), or not ('secret').
   'weakSpot.known': { value: 'secret', isRight: (value) => ['secret', 'known'].includes(value) },
   // D38: whether the tactics can tell roughly how dangerous an enemy is by looking at it.

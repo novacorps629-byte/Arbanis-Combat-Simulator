@@ -242,6 +242,8 @@ const HOLDS = {
   burning: 0, 'infernal-wound': 0, weakened: 0,
   // Raw magic hurts whoever is nearest, throws it down, or helps it once (Force the Spark, P38).
   sparked: 0.25, upset: 0,
+  // It attacks nobody and does no harm with spells, until it is hurt (What Were You Saying?, P38).
+  distracted: 0.8,
 };
 
 function conditionWorth(target, conditions, chance, others = 1) {

@@ -512,6 +512,7 @@ export const context = (state, rng) => ({
     suffocating: state.settings['suffocating.starts'],
     banner: state.settings['company.banner'],
     weak_spot: state.settings['weakSpot.known'],
+    home: state.settings['archmage.home'],
     images: state.settings['images.caster'] === 'knows' ? 'caster_knows' : 'caster_fooled',
     wind: state.settings['wind.turned'],
     raised: state.settings['weirdWords.covers'] === 'all' ? 'all' : 'first',
@@ -1690,7 +1691,7 @@ export function observe(state, side) {
       ...(c.position ? {} : { away: true }),
       curses: cursesOn(state, c.id).length,
       // Calm Emotions: it is Indifferent about everyone, as they can see (page 114).
-      ...(encounter.marks.some(({ on, modifier }) => on === c.id && modifier?.indifferent) ? { calm: true } : {}),
+      ...(encounter.marks.some(({ on, modifier }) => on === c.id && modifier?.indifferent) || view.conditions.includes('distracted') ? { calm: true } : {}),
       // Inside a Resilient Sphere, where nothing gets at it (page 158).
       ...(encounter.marks.some(({ on, modifier }) => on === c.id && modifier?.enclosed) ? { enclosed: true } : {}),
       ...(c.side !== side && isInBody(state, c.id) ? { enclosed: true } : {}),

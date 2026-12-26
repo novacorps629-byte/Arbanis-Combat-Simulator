@@ -980,6 +980,9 @@
             }
           ]
         },
+        "at_home": {
+          "type": "boolean"
+        },
         "underwater": {
           "type": "boolean"
         },
@@ -2026,11 +2029,41 @@
                   "items": {
                     "$ref": "#/$defs/__schema17"
                   }
+                },
+                "lasts": {
+                  "type": "boolean"
                 }
               },
               "required": [
                 "to",
                 "ac"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "to": {
+                  "type": "string",
+                  "const": "ally_fails"
+                },
+                "within": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "against": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/__schema18"
+                  }
+                }
+              },
+              "required": [
+                "to",
+                "within",
+                "against"
               ],
               "additionalProperties": false
             },
@@ -2131,7 +2164,7 @@
                   "minItems": 1,
                   "type": "array",
                   "items": {
-                    "$ref": "#/$defs/__schema18"
+                    "$ref": "#/$defs/__schema19"
                   }
                 },
                 "dice": {
@@ -2679,7 +2712,7 @@
               "minItems": 1,
               "type": "array",
               "items": {
-                "$ref": "#/$defs/__schema19"
+                "$ref": "#/$defs/__schema20"
               }
             },
             "damage": {
@@ -3038,7 +3071,7 @@
               "minItems": 1,
               "type": "array",
               "items": {
-                "$ref": "#/$defs/__schema20"
+                "$ref": "#/$defs/__schema21"
               }
             },
             "attack": {
@@ -3129,7 +3162,7 @@
           "minItems": 1,
           "type": "array",
           "items": {
-            "$ref": "#/$defs/__schema21"
+            "$ref": "#/$defs/__schema22"
           }
         },
         "startles": {
@@ -3147,7 +3180,7 @@
           "minItems": 1,
           "type": "array",
           "items": {
-            "$ref": "#/$defs/__schema22"
+            "$ref": "#/$defs/__schema23"
           }
         },
         "sleepless": {
@@ -3173,7 +3206,7 @@
               "minItems": 1,
               "type": "array",
               "items": {
-                "$ref": "#/$defs/__schema23"
+                "$ref": "#/$defs/__schema24"
               }
             },
             "temp_hp": {
@@ -3185,6 +3218,43 @@
           "required": [
             "monsters",
             "temp_hp"
+          ],
+          "additionalProperties": false
+        },
+        "lucky": {
+          "type": "boolean"
+        },
+        "focused": {
+          "type": "boolean"
+        },
+        "together": {
+          "type": "object",
+          "properties": {
+            "dice": {
+              "$ref": "#/$defs/__schema4"
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "acid",
+                "bludgeoning",
+                "cold",
+                "fire",
+                "force",
+                "lightning",
+                "necrotic",
+                "piercing",
+                "poison",
+                "psychic",
+                "radiant",
+                "slashing",
+                "thunder"
+              ]
+            }
+          },
+          "required": [
+            "dice",
+            "type"
           ],
           "additionalProperties": false
         },
@@ -3308,7 +3378,7 @@
               "minItems": 1,
               "type": "array",
               "items": {
-                "$ref": "#/$defs/__schema24"
+                "$ref": "#/$defs/__schema25"
               }
             }
           },
@@ -3341,7 +3411,7 @@
               "minItems": 1,
               "type": "array",
               "items": {
-                "$ref": "#/$defs/__schema25"
+                "$ref": "#/$defs/__schema26"
               }
             },
             "ally_within": {
@@ -5044,6 +5114,9 @@
       "type": "string"
     },
     "__schema18": {
+      "type": "string"
+    },
+    "__schema19": {
       "type": "string",
       "enum": [
         "acid",
@@ -5059,32 +5132,14 @@
         "radiant",
         "slashing",
         "thunder"
-      ]
-    },
-    "__schema19": {
-      "type": "string",
-      "enum": [
-        "attack",
-        "save",
-        "check"
       ]
     },
     "__schema20": {
       "type": "string",
       "enum": [
-        "acid",
-        "bludgeoning",
-        "cold",
-        "fire",
-        "force",
-        "lightning",
-        "necrotic",
-        "piercing",
-        "poison",
-        "psychic",
-        "radiant",
-        "slashing",
-        "thunder"
+        "attack",
+        "save",
+        "check"
       ]
     },
     "__schema21": {
@@ -5106,7 +5161,22 @@
       ]
     },
     "__schema22": {
-      "type": "string"
+      "type": "string",
+      "enum": [
+        "acid",
+        "bludgeoning",
+        "cold",
+        "fire",
+        "force",
+        "lightning",
+        "necrotic",
+        "piercing",
+        "poison",
+        "psychic",
+        "radiant",
+        "slashing",
+        "thunder"
+      ]
     },
     "__schema23": {
       "type": "string"
@@ -5115,6 +5185,9 @@
       "type": "string"
     },
     "__schema25": {
+      "type": "string"
+    },
+    "__schema26": {
       "type": "string"
     }
   },

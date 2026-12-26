@@ -486,3 +486,135 @@ test('Aura of Protection: +3 to the saves of allies within 10 feet, while he is 
   assert.ok(!saves('L8'));
   assert.ok(!saves('A1', (_, get) => { get('iarnman-silverclaw').conditions.push('incapacitated'); }));
 });
+
+// --- the three archmages --------------------------------------------------------------------------
+
+/** How many feet it can walk now. */
+const furthest = (state) => Math.max(...legalOptions(state).filter(({ kind, feet }) => kind === 'move' && feet).map(({ feet }) => feet));
+
+test('Arcane Burst of the Archmage of the Hunt: half Speed until its next turn, and no character dies of it', () => {
+  const start = standing(fight(['archmage-of-the-hunt A1'], ['ogre B1', 'halvard A2']), 'archmage-of-the-hunt', (copy) => { copy.characters.halvard.state.hp.current = 3; });
+  const { state } = taking(dice(start, [20, 15]), attackWith('archmage-of-the-hunt', 'Arcane Burst', 'ogre'));
+  assert.equal(furthest(turnOf(state, 'ogre')), 20);
+  assert.equal(furthest(turnOf(untilTurnOf(state, 'archmage-of-the-hunt').state, 'ogre')), 40);
+  const down = taking(dice(start, [20, 19]), attackWith('archmage-of-the-hunt', 'Arcane Burst', 'halvard')).state;
+  assert.ok(conditionsOf(down, 'halvard').includes('unconscious'));
+  assert.ok(JSON.stringify(down.characters.halvard.state).includes('"stable":true'), 'no Death Saving Throws');
+});
+
+test('Dispel Magic at will: only for the Archmage of the Archive, and only at home', () => {
+  const casts = (home) => {
+    const state = standing(fight(['archmage-of-the-archive A1'], ['mage F1'], { changes: { 'archmage.home': home } }), 'mage');
+    const held = taking(state, spellAt(state, 'invisibility')).state;
+    return spellAt(standing(untilTurnOf(held, 'archmage-of-the-archive').state, 'archmage-of-the-archive'), 'dispel-magic');
+  };
+  assert.equal(casts('away'), undefined);
+  assert.ok(casts('home'));
+});
+
+test('Luck: a 1 on the d20 of an attack roll or a save is rolled again, once', () => {
+  const start = standing(fight(['archmage-of-the-people A1'], ['weak B1']), 'archmage-of-the-people');
+  const strike = attackWith('archmage-of-the-people', 'Arcane Burst', 'weak');
+  const lucky = taking(dice(start, [20, 1], [20, 15]), strike).events.find(({ type }) => type === 'attack');
+  assert.equal(lucky.d20, 15);
+  assert.ok(lucky.hit);
+  assert.equal(taking(dice(start, [20, 1], [20, 1]), strike).events.find(({ type }) => type === 'attack').d20, 1);
+  const other = standing(fight(['archmage-of-the-hunt A1'], ['weak B1']), 'archmage-of-the-hunt');
+  assert.equal(taking(dice(other, [20, 1], [20, 15]), attackWith('archmage-of-the-hunt', 'Arcane Burst', 'weak')).events.find(({ type }) => type === 'attack').d20, 1);
+});
+
+test('"Stand Behind Me": Shield for someone else within 60 feet, from the uses of Protective Magic', () => {
+  const start = turnOf(fight(['archmage-of-the-people A1', 'ogre C1'], ['bandit E1']), 'bandit');
+  const strike = attackWith('bandit', 'Scimitar', 'ogre');
+  // 11 + 3 against an AC of 11, and then of 16.
+  const { state, events } = taking(dice(start, [20, 11]), strike, only('Stand Behind Me'));
+  assert.ok(!events.find(({ type }) => type === 'attack').hit);
+  assert.equal(viewOf(state, 'ogre').armor_class, 16);
+  assert.equal(find(state, 'archmage-of-the-people').daily_used['Protective Magic (3/Day)'], 1);
+  assert.ok(find(state, 'archmage-of-the-people').used.reaction);
+  assert.equal(viewOf(untilTurnOf(state, 'archmage-of-the-people').state, 'ogre').armor_class, 11);
+  const asked = (more) => {
+    let offered = false;
+    taking(dice(change(start, more), [20, 11], [6, 3]), strike, (answers) => { offered ||= answers.some(({ label }) => label.includes('Stand Behind Me')); return undefined; });
+    return offered;
+  };
+  assert.ok(asked(() => {}));
+  assert.ok(!asked((_, get) => { get('archmage-of-the-people').daily_used['Protective Magic (3/Day)'] = 3; }), 'three times a day in all');
+  assert.ok(!asked((_, get) => { get('archmage-of-the-people').position = { x: 19, y: 11 }; }), 'within 60 feet');
+});
+
+// --- the Stair Guard ------------------------------------------------------------------------------
+
+test('Fight as One: 2d8 more for whoever another Stair Guard has hit since the last turn, once a turn', () => {
+  const start = standing(fight(['stair-guard A1', 'stair-guard A2', 'tomb-knight C2'], ['weak B1']), 'stair-guard-1');
+  const strike = (state, id) => taking(dice(state, [20, 15]), attackWith(id, 'Longsword', 'weak'), undefined);
+  const extra = (events) => events.find(({ type }) => type === 'damage').parts.some(({ type, formula }) => type === 'radiant' && formula === '2d8');
+  const alone = strike(start, 'stair-guard-1');
+  assert.ok(!extra(alone.events), 'nobody else has hit it');
+  const second = strike(standing(alone.state, 'stair-guard-2'), 'stair-guard-2');
+  assert.ok(extra(second.events));
+  assert.ok(!extra(strike(second.state, 'stair-guard-2').events), 'once a turn');
+  assert.ok(!extra(strike(standing(strike(standing(start, 'tomb-knight'), 'tomb-knight').state, 'stair-guard-2'), 'stair-guard-2').events), 'only after a Stair Guard');
+});
+
+test('"Nobody Is Forced": an ally within 30 feet rolls its failed save against being Charmed again', () => {
+  const charm = (at) => {
+    const start = standing(fight(['weird-sister A1'], ['weak C1', `stair-guard ${at}`]), 'weird-sister');
+    return taking(start, spellAt(start, 'charm-person', 'weak'), only('Nobody Is Forced'));
+  };
+  const near = charm('E1');
+  assert.ok(find(near.state, 'stair-guard').used.reaction);
+  assert.equal(roll(near.events, 'save', 'weak').dice.length, 4, 'with Advantage, twice');
+  assert.ok(!find(charm('L8').state, 'stair-guard').used.reaction);
+});
+
+// --- the Sunlight Mage and the Path Keeper --------------------------------------------------------
+
+test('Open the Sky: 4d6 Radiant in a Cone, and Blinded until its next turn', () => {
+  const start = standing(fight(['sunlight-mage A1'], ['weak B1', 'strong C1']), 'sunlight-mage');
+  const { state, events } = taking(start, uses(start, 'Open the Sky (1/Day)')[0]);
+  assert.ok(conditionsOf(state, 'weak').includes('blinded') && !conditionsOf(state, 'strong').includes('blinded'));
+  assert.equal(Math.floor(hurtBy(events, 'weak') / 2), hurtBy(events, 'strong'));
+  assert.ok(!conditionsOf(untilTurnOf(state, 'sunlight-mage').state, 'weak').includes('blinded'));
+});
+
+test('Long Practice: Advantage on the saves for Concentration', () => {
+  const kept = (id, spell) => {
+    const start = standing(fight([`${id} A1`], ['weak B1']), id);
+    const on = taking(start, spellAt(start, spell)).state;
+    const { events } = taking(dice(turnOf(on, 'weak'), [20, 15], [20, 15]), attackWith('weak', 'fire', id));
+    return events.find(({ type, who }) => type === 'save' && who === id).dice.length;
+  };
+  assert.equal(kept('sunlight-mage', 'fog-cloud'), 2);
+  assert.equal(kept('path-keeper', 'invisibility'), 1);
+});
+
+test('Lost Step: whoever it hits makes no Opportunity Attacks until its next turn', () => {
+  const start = standing(fight(['path-keeper A1'], ['weak B1']), 'path-keeper');
+  const { state } = taking(dice(start, [20, 15]), attackWith('path-keeper', 'Lost Step', 'weak'));
+  const leaves = (from) => {
+    let asked = false;
+    const mine = turnOf(from, 'path-keeper', (_, get) => { get('path-keeper').moved = 0; });
+    taking(mine, goes(mine, 'path-keeper', 'A4'), (answers) => { asked = true; return undefined; });
+    return asked;
+  };
+  assert.ok(leaves(start));
+  assert.ok(!leaves(state));
+});
+
+test('What Were You Saying?: no attack rolls and no spells that hurt, until the end of its turn or until it is hurt', () => {
+  const start = standing(fight(['path-keeper A1', 'ogre A3'], ['mage C1', 'weak E1', 'strong C3']), 'path-keeper');
+  const dazed = taking(start, uses(start, 'What Were You Saying?')[0]).state;
+  assert.ok(conditionsOf(dazed, 'weak').includes('distracted') && !conditionsOf(dazed, 'strong').includes('distracted'));
+  assert.ok(!conditionsOf(dazed, 'ogre').includes('distracted'), 'nobody on its own side');
+  const strikes = (state, id) => legalOptions(standing(state, id), { moves: false }).filter(({ kind, action }) => kind === 'attack' || action.type === 'attack').length;
+  assert.equal(strikes(dazed, 'weak'), 0);
+  assert.ok(strikes(dazed, 'strong') > 0);
+  // Any damage brings it back to the fight.
+  const hurt = taking(dice(standing(dazed, 'ogre'), [20, 15]), attackWith('ogre', 'Javelin', 'weak', { thrown: true })).state;
+  assert.ok(!conditionsOf(hurt, 'weak').includes('distracted'));
+  assert.ok(!conditionsOf(untilTurnOf(untilTurnOf(dazed, 'weak').state, 'path-keeper').state, 'weak').includes('distracted'));
+  const caster = change(standing(dazed, 'mage'), (_, get) => { if (!get('mage').conditions.includes('distracted')) get('mage').conditions.push('distracted'); });
+  assert.equal(spellAt(caster, 'fireball'), undefined);
+  assert.ok(spellAt(caster, 'invisibility'));
+});

@@ -456,7 +456,6 @@ A stat block's own text now works from structured fields, on `attack`, `save`, t
 - A few spells in stat blocks are only text, because the importer doesn't read "casts the _..._ spell" and some other wordings. The Cultist Fanatic's Spiritual Weapon is corrected in `content/srd/patches.json`. Still to do, none of them in stage 1: Cloaker, Cloud Giant (Misty Step), Dust Mephit, Ghost, Pit Fiend, Stone Golem, Succubus, Unicorn and the hags' Coven Magic.
 - The number of attacks in a Multiattack is wrong for a few creatures, none of them in stage 1. It adds up alternatives for the Barbed Devil, Clay Golem and Medusa, which is corrected in `content/srd/patches.json`. The Clay Golem has 2, and 3 in the turns it uses Hasten. It is missing for five more. The Oni and Vampire have theirs, 2, in the same file. The Dryad, Hydra and Mummy Lord are left to P29. For the Dryad and Mummy Lord that makes no difference, but the Hydra makes one attack instead of one for each head.
 - The Storm Giant's Lightning Storm had no area, and the Giant Ape's Boulder Toss no range. Both are corrected in `content/srd/patches.json`.
-- A Multiattack that can replace an attack with a use of Spellcasting still can't: that waits for P32. What else a Multiattack does besides attacks works since P31.
 - A dead character still makes the save at the end of its last turn against an effect such as Hold Person. It changes nothing.
 
 - A thin wall gives no cover to someone right behind it: two creatures on either side of one have no cover from each other, and further back it can count as Half. Our own grid gets this right, so it only matters without a `grid`.
@@ -563,3 +562,283 @@ After an independent review. Pages are from the SRD 5.2.1.
 - **Prescience** is asked about before each Initiative roll (`initiative_declared`), also before the first round. All of them together count as one turn.
 
 The code is in `src/models`, `src/rules` (`combatant.ts`, `grid.ts`, `rng.ts`, `sheet.ts`, `summons.ts`), `src/services/encounter.ts` and `src/messages/en.ts`. `schemas/` and the bundled content are regenerated. The tests are in `test/rules/spell-corrections.rules.js`, outside the engine.
+
+### Corrections to changing shape, the Druid and the Ranger (P25, 2026-12-25)
+
+After an independent review. Pages are from the SRD 5.2.1.
+
+- **Wild Shape and Polymorph (pp. 42, 153 and 187).** A form that burrows has its Burrow Speed (`burrow` in `special_speeds`).
+- **Polymorph (p. 153)** "replaces" the statistics: `polymorphSheet` also leaves out the target's own Blindsight, Truesight, Immunities, Vulnerabilities, defense against missiles, untrained armor and its other features.
+- **Polymorph's limit (p. 153).** `formLimit` gives the highest Challenge Rating a creature can become. What a spell called has "CR None" and no level, which counted as no limit. It is now 0, or the level of its spell with the setting `unrated`.
+- **Immutable Form (p. 274).** A golem "can't shape-shift", so Polymorph can't be cast on it (`keepsShape`).
+- **Primal Strike (p. 43)** has `own_turn`: "Once on each of your turns", so not with an Opportunity Attack.
+- **Giant Insect (p. 136).** Venomous Spew's Poisoned condition ends at the start of the insect's next turn, Web Bolt makes the target's Speed 0 until then, and the spider clings (`clings`).
+- **Precise Hunter (p. 59) and Multiattack Defense (p. 61)** go for the attack rolls of spells as well (`hunterModes`).
+- **Superior Hunter's Prey (p. 61)** comes after any damage to the marked creature, a spell's too (`landed` in `casting.ts`), and not when no damage was taken. Superior Hunter's Defense can also answer 1 damage.
+
+The code is in `src/models/encounter.ts`, `src/rules` (`casting.ts`, `shapes.ts`, `sheet.ts`), `src/services/encounter.ts`, `src/index.ts` and `content/srd-5.2.1`. The bundled content is regenerated, and the saved list of public names has `formLimit` and `keepsShape`. The tests are in `test/rules/p25-corrections.rules.js`, outside the engine.
+
+### Spells of levels 6 to 9 (P27, 2026-12-25)
+
+The 59 spells that were still missing. What each does is data in `content/srd/patches.json`, and what no other spell does is in the new `src/services/highest-spells.ts`, which `encounter.ts` calls at fixed moments: when a spell is cast, a turn starts or ends, someone is moved or hit, an effect or an area ends. Pages are from the SRD 5.2.1.
+
+- **What a spell can say.** `unique` (a rule of its own, such as `time_stop`, `maze`, `tsunami` or `prismatic_wall`), `areas` (several areas at once: Meteor Swarm, Fire Storm), `leaves` (its caster and others leave the fight: Teleport, Plane Shift, Word of Recall, Etherealness, Gate), `power_word`, `within`, `form_rules` (`casts`, `lasting`, `without`, `most_cr`, `max_size`, `any`), `restores.pool` and `slays`. A zone can say `heals`, `shields_from`, `antimagic`, `stays`, `moves_along` and `close`, and a wall `round` and `breaks`.
+- **Actions.** `recover` (out of a Maze or an Irresistible Dance), `end_zone` (the bead of Delayed Blast Fireball), and `again` with a `condition` (Eyebite), a `form` (Shapechange, Animal Shapes), a new line (Sunbeam) or a body (Magic Jar). A cast can have `wish`, which takes a level 9 slot for another spell and skips its components.
+- **Shapes.** `shapechangeSheet` keeps the mind, the proficiencies and the Spellcasting of whoever cast Shapechange (p. 161). It builds on `polymorphSheet`.
+- **Time Stop (p. 169)** gives its caster 1d4 + 1 turns in a row, in which nobody else's effects run on. It ends as soon as someone else is affected.
+- **Antimagic Field (p. 109)** puts aside what lasts on a creature while it is inside, and refuses spells and Magic actions in and into it.
+- **Globe of Invulnerability (p. 136)** stops spells of level 5 or lower, or higher with a higher slot, that are cast from outside.
+- **Contingency (p. 119)** waits for its caster to be at half its Hit Points. `canBeContingent` says which spells it can hold.
+- **Disintegrate (p. 124)** also ends what is in `FORCE_SPELLS`. Both names are public.
+- **A ring of a Prismatic Wall (p. 155)** isn't measured against the 90 feet of a straight one.
+
+The code is in `src/models`, `src/rules` (`casting.ts`, `shapes.ts`, `sheet.ts`), `src/services` (`encounter.ts`, `highest-spells.ts`, `options.ts`, `play.ts`), `src/index.ts` and `src/messages/en.ts`. `schemas/`, the bundled content and the saved list of public names are regenerated. The tests are in `test/rules/highest-spells.rules.js` and `test/ai/highest-spells.rules.js`, outside the engine.
+
+`tests/json-schemas.test.ts` gives the compiling of a schema 30 seconds instead of 5: the monsters' schema needs most of 5 by itself. What it checks is the same.
+
+### The Assassin (P51, 2026-12-25)
+
+The rules of a Rogue subclass that isn't in the SRD, from the sheet Allen checked. The subclass itself is in `content/arbanis/subclasses/assassin.json`, outside the engine. Four new `rules`:
+
+- **`surprising_strikes`.** In round 1, Advantage on attacks against anyone whose turn hasn't started, and a Sneak Attack adds the Rogue level to its damage. The level is a flat bonus (`rider_bonus` in `prepareAttack`), so a Critical Hit doesn't double it.
+- **`roving_aim`.** Steady Aim leaves the Speed as it is.
+- **`envenom_weapons`.** 2d6 Poison with each failed save against Cunning Strike's Poison, past Resistance. The repeated saves keep it in `repeat_save.hurts`.
+- **`death_strike`.** A Sneak Attack that hits in round 1 asks for a Constitution save, and on a failure all of the attack's damage is doubled.
+
+- `src/models/content.ts`, `src/models/encounter.ts`: the new values.
+- `src/rules/combatant.ts`, `src/services/encounter.ts`: the rules.
+- `src/messages/en.ts`: the lines in the log.
+- `schemas/`: regenerated with `npm run content`.
+
+The tests are in `test/rules/assassin.rules.js`, outside the engine.
+
+### Wands, staffs, rods and Spell Scrolls (P46, 2026-12-25)
+
+What each item does is data in `content/srd/magic-items.json`. These are the rules it can name. Pages are from the SRD 5.2.1.
+
+- **Spells from an item.** A power can say `changes`, for a spell that the item casts differently: Wand of Fear's Cone of 60 feet (p. 250). `addItemPowers` files that version as a spell of its own (`item_version`), on no class's list. Item spells take no Material components.
+- **Last charges (`last_charge`).** The d20 after the last charge: destroyed or turned into another item on a 1, charges back on a 20 (pp. 245 to 251). `regains` can be a number, and `starts` says how many charges a new item has.
+- **Powers used on a hit or a save (`reacts`).** Staff of Striking, Staff of Withering, Staff of Thunder and Lightning and Rod of Lordly Might ask after a hit (decision `item_hit`). Staff of Charming (p. 245) turns a failed save into a success (`resist_enchantment`) and a spell back on its caster (`reflect_enchantment`).
+- **Absorbing (`absorbs`).** Rod of Absorption (p. 241) and Staff of the Magi (p. 246) take in a spell cast at their holder alone, with the decision `absorb_spell`. `makes_slot` turns the rod's energy into a spell slot.
+- **Retributive Strike (`breaks`; pp. 245 and 246).** The staff breaks, for so many times its charges.
+- **Spell Scrolls (p. 244).** A scroll is a `variant` for each spell there is (`"$variant"`). `services/items.ts` has the table of save DCs and attack bonuses. A spell of too high a level takes a check (`readsScroll`), and one that takes longer than an action can't be read in a fight.
+- **Wand of Wonder (p. 251).** Its table is the new `services/wonder.ts`. Powers that only the table uses are `hidden`.
+- **Shapes of an item (`shifts`).** Rod of Lordly Might is a Mace, Longsword, Battleaxe or Spear (p. 241). Staff of the Python is called back with `recalls`, and `shatters` when its snake dies (p. 247).
+- **Rules.** `spells_past_half_cover` (Wands of the War Mage, p. 251), `resist_enchantment` and `use_magic_device` (Thief, p. 64: a d6 that can save the charges, and any scroll with Intelligence).
+- **Zones.** `clear_to_caster` (the cloud of the Staff of Swarming Insects, p. 246), and the space where a Rod of Alertness is planted is in its own light.
+
+The code is in `src/models`, `src/content/catalog.ts`, `src/rules` (`combatant.ts`, `grid.ts`, `items.ts`, `rng.ts`), `src/services` (`encounter.ts`, `items.ts`, `options.ts`, `play.ts`, `wonder.ts`), `src/index.ts` and `src/messages/en.ts`. `schemas/` is regenerated. The tests are in `test/rules/items-wands.rules.js` and `test/ai/items.rules.js`, outside the engine.
+
+### Correction after the review of P46 (2026-12-26)
+
+- **Magic Resistance (p. 185, and "Magic Items", p. 205)** helps against whatever an item does. Only a witch's thrown brew is `nonmagical`. The new rule `magic_resistance` is "against spells and other magical effects" (Holy Avenger p. 226, Robe of the Archmagi p. 240, Spellguard Shield p. 244), and `spell_resistance` stays "against spells": `resistsMagic` in `src/rules/combatant.ts`.
+- **Out of its holder's hands (`away` on an item).** A planted Rod of Alertness (`planted` on its zone, p. 241) and a Staff of the Python that is a snake (p. 247) give nothing and aren't attacked with. The new action `pull_up` takes the rod from the ground, for anyone within 5 feet.
+- **Creatures its user can see (`seen` on a save):** Terrify (p. 242) and Rod of Rulership (p. 242).
+- **Rod of Lordly Might (pp. 241 and 242):** its powers need a melee attack, so not a throw, and a hit can use more than one. Drain Life heals half of the damage that gets through.
+- **Spells from an item are at the lowest caster level (p. 206)**, which is what a cantrip goes by. Use Magic Device adds Intelligence (p. 64).
+- **Staff of Charming (p. 245)** resists cantrips too, and the question says which spell it is.
+- **Wand of Wonder (pp. 251 and 252):** the Restrained creature turns to stone, its Lines end at the chosen point, Polymorph does nothing to a creature that keeps its shape, and Enlarge falls on the holder when the nearest creature can't be seen.
+
+The tests are in `test/rules/items-wands.rules.js` and `test/ai/items.rules.js`.
+
+### The Battle Master, Gloom Stalker, Oath of Vengeance, Path of the Zealot and College of Valor (P50, P51 and P53, 2026-12-25)
+
+The rules of five subclasses that aren't in the SRD, from the sheets Allen checked. The subclasses and the maneuvers are in `content/arbanis`, outside the engine. `src/services/subclasses.ts` is new and holds what they do. `encounter.ts` calls it where an attack, a save, a turn or a fall to 0 Hit Points needs it.
+
+- **New `rules`**, one for each maneuver (`maneuver_...`) and for the features that a fight has to know of, such as `umbral_sight`, `fanatical_focus` and `rage_of_the_gods`. An action's `subclass` says which of these features it starts.
+- **A damage rider can add half a level** (`half_level`), for Divine Fury.
+- **A question about any of these** is a `feature_choice`, with the best way first.
+- **New marks:** `vowed`, `feinted`, `lunging`, `known`, and `others` (Distracting Strike). `known` lasts for the whole fight.
+- **`free_move`** is a move that a feature gives outside a turn: Relentless Avenger, Maneuvering Attack.
+- **A cantrip in place of an attack** (`in_attack` on `cast`), for the College of Valor.
+- **Simplified:** whoever moves by Maneuvering Attack provokes no Opportunity Attack from anyone, not only from the target.
+
+- `src/models/content.ts`, `src/models/encounter.ts`: the new values.
+- `src/rules/sheet.ts`, `src/rules/combatant.ts`, `src/services/encounter.ts`, `src/services/lifetimes.ts`: the rules.
+- `src/messages/en.ts`: the questions and the lines in the log. `src/index.ts`: `superiorityOf`.
+- `schemas/`: regenerated with `npm run content`.
+
+The tests are in `test/rules` (one file for each subclass) and `test/ai/phb-martial.rules.js`, outside the engine.
+
+### The Wild Heart, World Tree, Dance, Elements, Mercy, Shadow, Glory and Ancients (P53, group 2, 2026-12-25)
+
+The rules of eight more subclasses that aren't in the SRD, from the sheets Allen checked. The subclasses are in `content/arbanis`, outside the engine. `src/services/subclasses-second.ts` is new and holds what they do. `subclasses.ts` calls it at the same moments as its own.
+
+- **New `rules`** for what a fight has to know of, such as `rage_of_the_wilds`, `battering_roots` and `glorious_defense`. Some belong to a toggle, so that they only count while it is on: `elemental_attunement`, `cloaked`, `living_legend`, `swift_spells`.
+- **New `subclass` values** on an action: `travel_along_the_tree`, `shadow_step`, `move_darkness`, `cloak_of_shadows`, `elemental_attunement`, `hand_of_healing`, `hand_of_healing_in_flurry`, `inspiring_smite`.
+- **`to` on a `feature` action:** where it takes someone, or where the Darkness goes.
+- **`damage_type` on an attack** can be one of the five elements, for a Warrior of the Elements.
+- **`bonus_action` on `cast`** works for any spell that takes an action while Elder Champion is on.
+- **New marks:** `tree_life` (Temporary Hit Points that end with a Rage) and `stepped` (Shadow Step's Advantage).
+- **Simplified:** Destructive Stride deals the element that its target resists least. Inspiring Smite is shared out evenly. A friend who stays in an Aura of Alacrity always has its 10 feet. Hand of Ultimate Mercy, Animal Speaker, Nature Speaker and the longer jumps of Peerless Athlete do nothing in a fight.
+- **Improved Shadow Step** gives its Unarmed Strike only for the Focus Point, which `amount` on the action spends in the shade too (Allen, 25 December 2026).
+- **Rage of the Gods** (group 1) can save the Zealot too, as Allen decided on the same day. It isn't checked against the book.
+- **Left out:** Beast Sense (Wild Heart) and Yolande's Regal Presence (Glory, level 17), which aren't in the SRD.
+
+- `src/models/content.ts`, `src/models/encounter.ts`: the new values.
+- `src/rules/sheet.ts`, `src/rules/combatant.ts`, `src/services/encounter.ts`, `src/services/lifetimes.ts`, `src/services/subclasses.ts`: the rules.
+- `src/messages/en.ts`: the questions and the lines in the log. `src/index.ts`: `inShadow`.
+- `schemas/`: regenerated with `npm run content`.
+
+The tests are in `test/rules` (one file for each subclass) and `test/ai/phb-second.rules.js`, outside the engine.
+
+### Corrections to the five and the eight (P50, P51 and P53, 2026-12-25)
+
+From Antigravity's review. Each point was checked against two public summaries of the 2024 rules (AideDD and Roll20), not against the book.
+
+- **Avenging Angel** frightens an enemy that starts its turn in the aura, and no longer one that walks in or is walked up to. `haunts` is gone.
+- **Vow of Enmity and Sacred Weapon** come only with the Attack action (`startAttacking`), which `features_used` remembers as `attack-action`.
+- **Any attack roll.** `strikeFor` in `castSpell` lets a spell's attack roll have what subclasses do: Precision, Feinting, Disarming, Distracting, Goading, Maneuvering and Menacing Attack, and both sides of Combat Inspiration. Parry, Riposte and Glorious Defense answer one too. `parryFor` gives a list.
+- **Battle Magic** gives an attack with a weapon (`granted_attacks` of `weapon`), and no Unarmed Strike.
+- **Relentless** asks whether to roll its d8 or to spend a bigger die.
+- **Maneuvers.** One whose effect can't work still adds its die to the damage. Rally, Maneuvering Attack and Commander's Strike, and Tandem Footwork (Dance), need someone who can see or hear. Bait and Switch works between different sizes, and not with someone Incapacitated. Lunging Attack counts any 5 feet moved just before. Sweeping Attack and Commander's Strike let the player pick.
+- **`expects`** in a decision's `about` says what the rest of a hit should do, so that tactics don't waste a die.
+- **Left as it was:** the die for a check is offered after a failure against a known DC. A disarmed creature picks its weapon up on its next turn, as the SRD lets it.
+
+The code is in `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/services/encounter.ts`, `options.ts`, `subclasses.ts` and `subclasses-second.ts`, `src/models/encounter.ts` and `src/messages/en.ts`. The tests are with those of each subclass.
+
+### The witch to level 20 and the War Domain to 17 (P35, 2026-12-25)
+
+The rules are Allen's (the build kit V4, and the War Domain sheet, D177), so none has an SRD page. The data is in `content/arbanis`, outside the engine. New fields change nothing for content without them, and `src/models/content.ts` says what each one means.
+
+- **Charms.** `charm` names one of fourteen in the new `src/services/witchcraft.ts`, which `encounter.ts` calls when an attack, a save, damage, a spell or a Legendary Action happens. A charm costs a charge and the Reaction, or a use of Marked Fate, and asks with the decision `charm`. What answers a hit or damage waits until that is over.
+- **Curses.** Conditions can be `branded`, `fewer_attacks`, `wastes` and `dooms`, and a curse can last `until_its_turn_ends`.
+- **Withering, omens and One Shadow.** `withers` on a free casting, the rules `omens`, `threads_in_hand`, `one_shadow` and `old_magic_remembers`, and `recalls`. Omens use the foretelling rolls of P37. Without the feature, as in the form of a Shapechange, nobody can use the rolls.
+- **Brews.** `brew` on an item gives its doses by witch level.
+- **War God's Blessing.** `blessed` and `spends` on a free casting.
+- **Spells outside the SRD.** `drags`, `arrives`, `crowns`, `force.reach`, and `starts` on a zone. The decision `crown` asks whom someone under a Crown of Madness attacks.
+- **Choices.** Choices of one class with the same `tag` never offer the same option twice.
+- **Settings.** `charms_hurt` and `corn_dolly`.
+- **Changing shape.** Whoever had burrowed in a form that ends, and can't burrow itself, comes up out of the ground. The rules don't say what happens to it.
+- **After Antigravity's review of pull request 69.** `fixed_hit_points` on a class refuses a rolled level. `force.unoccupied` has a force appear in a free space its caster can see (Grasping Vine). `needs_melee_weapon` asks for the Material component of Steel Wind Strike. The modifier `lends_temp_hp` takes a brew's Temporary Hit Points away when its time is over, unless others have taken their place. A save against the last of a brew still counts as one against a brew.
+
+The code is in `src/models`, `src/rules` (`build-resolution.ts`, `casting.ts`, `combatant.ts`, `sheet.ts`), `src/services` (`encounter.ts`, `play.ts`, `witchcraft.ts`), `src/index.ts` and `src/messages/en.ts`. `schemas/` and the saved list of public names are regenerated. The tests are in `test/rules/witch-levels.rules.js`, `witch-charms.rules.js`, `war-domain.rules.js` and `test/ai/arbanis.rules.js`, outside the engine.
+
+### The Cauldron Witch and the Malefic Witch (P36, 2026-12-26)
+
+The rules are Allen's (the build kit V4), so none has an SRD page. The mephits' stat blocks are the SRD's. The data is in `content/arbanis`, outside the engine, and new fields change nothing for content without them.
+
+- **Curses in layers.** The feature rules `layered_hex`, `malign_bite`, `harsher_curses`, `baleful`, `ripening`, `curse_burst` and `passed_down` are played in `src/services/witchcraft.ts`. The penalty to Charisma saves is counted per witch, up to 4. A creature never has the same curse twice.
+- **Festering Hex.** A condition can be `festers`, and its effect counts how far the die has grown. The first save at the end of its turn can't end it.
+- **When a cursed creature dies**, its curses burst first, and then the witch is asked whether to pass one on (the decision `charm`, with the new moment `creature_dies`). This also works when the curse itself, a burst or something other than damage is what kills it.
+- **Brews.** `cauldron` on a feature's action is `boil_over`, `transmute` or `share`, with `becomes` and `variant` on the action that uses it. `potent_brewing` gives the strong doses early. A sheet lists the `recipes` its owner knows.
+- **Summons.** `at_most` on a feature's summons sends the oldest away for a new one, and `rounds` says how long they last.
+- **Resources.** `max.plus` adds to what another source gives. The rule `leaves_the_dead` keeps Finger of Death from raising a zombie.
+- **Choices.** A choice whose tag was already given in full by an earlier feature offers only what is new.
+
+The code is in `src/models` (`content.ts`, `encounter.ts`), `src/rules` (`build-resolution.ts`, `combatant.ts`, `sheet.ts`), `src/services` (`encounter.ts`, `highest-spells.ts`, `witchcraft.ts`) and `src/messages/en.ts`. `schemas/` is regenerated. The tests are in `test/rules/malefic-witch.rules.js`, `test/rules/cauldron-witch.rules.js` and `test/ai/witch-traditions.rules.js`, outside the engine.
+
+### Casters, shape-changers and summoners (P32, 2026-12-25)
+
+What monsters do with spells, forms and other creatures, as data in `content/srd/patches.json`. Pages are from the SRD 5.2.1.
+
+- **What a stat block can say.** `casts.twice` (Hellfire Spellcasting: two spells with one action, one of them this one), `casts.shuns_light` (Phantasms), the note "another creature" on a spell (Unicorn's Blessing), `stores` (Spell Storing), `escapes` (Misty Escape), `targets.or_charmed` (a vampire's Bite), and the deeds `shift`, `raise`, `animate` and `ethereal` with `brings`.
+- **Casting in a Multiattack.** `cast` takes `multiattack` and `replaces`, like `save_action`: the spell is one of the attacks, or goes beside them. Which spells may do that is for the caller, who reads the text.
+- **Shape-Shift.** A combatant's `form` is one of the forms of its own stat block. `formedMonster` in `src/rules/shapes.ts` gives that form's size, Speeds and abilities ("Bite (Wolf or Hybrid Form Only)"), and `formOf` says which it is. Hit Points and everything else stay. A vampire's mist takes no actions and resists everything but sunlight. The settings `mimic` and `shapes` say which form a creature starts in.
+- **Moonbeam (p. 151)** gives a shape-shifted creature that fails its save the true form back, also from Wild Shape and Polymorph, and keeps it so until it has left the light (`beamed`).
+- **Create Specter and Animate Trees.** `bring` has become `bringOne`, which can also say what the new creature lacks, its scores, and how far from its maker it lasts (`leash`). The caller says where the trees are.
+- **Shield as a monster's Reaction.** `shieldOf` and the Counterspell of a stat block share one count of uses (`reactionSpell`).
+- **The new action `store`** puts a spell in a Shield Guardian before the fight starts, with its caster's numbers. It keeps the caster's ability modifier (`casts.modifier`) and the spell's own casting time.
+- **After Antigravity's review of pull request 68.** The deed `ethereal` can be a spell (`spell`, the ghost's), can't be done in an Antimagic Field (p. 109) or while befuddled, and needs a save in a Forcecage (p. 134). Moonbeam holds only whoever was shape-shifted when it failed the save, and a vampire that it holds is destroyed at 0 Hit Points. A cloud of mist can't be on a water square, only above it (p. 336). The dryad's Charm Monster ends when it casts the spell again (p. 282).
+
+The code is in `src/models` (`content.ts`, `encounter.ts`), `src/rules` (`shapes.ts`, `rng.ts`), `src/services` (`encounter.ts`, `monster-effects.ts`, `options.ts`), `src/index.ts` and `src/messages/en.ts`. `schemas/` and the bundled content are regenerated. The tests are in `test/rules/casters-shapes.rules.js` and `test/ai/casters-shapes.rules.js`, outside the engine.
+
+### Legendary Actions (P33, 2026-12-26)
+
+The engine had Legendary Resistance and Legendary Actions of one step. Now they can do several things in the order of their text, as data in `content/srd/patches.json`. Pages are from the SRD 5.2.1; the rule is on p. 257.
+
+- **What a stat block can say.** A Legendary Action can have a `deed` that moves or teleports before its attack, or after its spell or save (`deed_last`), Hit Points it `regains` (Psychic Drain, p. 258), and a `wave` around the monster or around the space it left (Deathly Teleport, p. 304; World-Shaking Movement, p. 332). `bolster` can shield someone else for a time (Shimmering Shield, p. 334). Effects can have `concentration_saves` (Cloud of Insects, p. 264), `banishes` (Banish, p. 292) and `exhausts` (Weight of Years, p. 328).
+- **After a turn and before the next.** `next_turn` with `phase: "end"` only ends the turn, and the next `next_turn` goes on from there (`turn_over`). Without `phase` nothing changes.
+- **Step by step.** `legendary` with `begins` spends the use, and `legendary_owed` holds what it still may do. Its parts are the usual actions `attack`, `cast`, `save_action` and `deed` with `legendary: true`, in the order of the text and each only once, and its moves have `apart`. None of them takes an action, an attack or movement of its own turn. The old form in one step still works.
+- **Coffin Nail** (P35) is asked when a Legendary Action begins, so nothing of it happens.
+- **Cloud of Insects** gives its Disadvantage before its damage, so that the save this damage calls for has it already. The dice of `regains` are told to the log.
+- **The decision `puts_back`** asks the dragon where a banished creature comes back, within 120 feet of itself.
+
+The code is in `src/models` (`content.ts`, `encounter.ts`), `src/rules/combatant.ts`, `src/services` (`by-hand.ts`, `encounter.ts`, `monster-effects.ts`) and `src/messages/en.ts`. `schemas/` is regenerated. The tests are in `engine/tests/legendary.test.ts`, and in `test/rules/legendary.rules.js` and `test/ai/legendary.rules.js` outside the engine.
+
+### Corrections to the spells of levels 6 to 9 (P27, 2026-12-25)
+
+Found by a review of P27 and checked against the SRD 5.2.1. Tests: `test/rules/p27-corrections.rules.js`.
+
+- `services/highest-spells.ts`: what a globe or an Antimagic Field keeps out is now also left out of the Power Words, Maze, Mass Heal, Heal's cure and Conjure Celestial. Disintegrate reaches 60 feet when aimed at a creation of force, and makes a hole in a caged Forcecage (`breached`) instead of ending it. Mass Heal cures only whom it heals (`restores.cures`). Whoever falls into a fissure of an Earthquake has to climb out (modifier `pit`). Tsunami lasts six rounds. Storm of Vengeance is a circle, and its wind disperses gas from the fifth turn on (`gusts`). Prismatic Wall blinds only who sees it, and sheds light. An Antimagic Field lets time go on for what it suppresses, and puts forms and lasting spells aside too (`suppressed.shape`, `suppressed.lasting`).
+- `services/encounter.ts`: an effect that becomes permanent as its time runs out stays (Flesh to Stone). A simulacrum shares its caster's Initiative and can't cast Simulacrum. The target of Animal Shapes can end it with a Bonus Action. Reverse Gravity asks a save only of whoever has something fixed beside it. True Polymorph gives the creature type of the new form.
+- `rules/shapes.ts`, `services/play.ts`: Animal Shapes keeps Intelligence, Wisdom and Charisma. A form knows which spell it came from (`shape_source`).
+- `services/options.ts`: more spells among those that Wish is offered for.
+
+### The Eldritch Knight, Arcane Trickster, Light, Glamour, Moon, Sea and Stars (P53, group 3, 2026-12-25)
+
+The rules of seven more subclasses that aren't in the SRD, from the sheets Allen checked. The subclasses and the spell Fount of Moonlight are in `content/arbanis`, outside the engine. `src/services/subclasses-third.ts` is new and holds what they do. `subclasses.ts` calls it at the same moments as its own.
+
+- **New `rules`** for what a fight has to know of, such as `eldritch_strike`, `spell_thief`, `beguiling_magic`, `circle_forms` and `cosmic_omen`. The constellations of a Starry Form belong to toggles: `archer_constellation`, `chalice_constellation`, `dragon_constellation`.
+- **New `subclass` values** on an action: `arcane_charge`, `mage_hand_legerdemain`, `radiance_of_the_dawn`, `mantle_of_inspiration`, `moonlight_step`, `wrath_of_the_sea`, `crashing_waves`, `oceanic_gift`, `oceanic_gift_for_both`, `starry_form`.
+- **Spells in place of two attacks** (`spell_in_attacks`), for the Eldritch Knight.
+- **`formProblem` and `knownForms`** take a last argument, `moon`: a third of the Druid level as Challenge Rating.
+- **`granted_only` on an attack line:** only a feature gives it (the Luminous Arrow).
+- **`slot_or_higher`** beside `slot_restores`, **`bonus_action`** in `casts`, **`melee_damage`** in a modifier, and `class_level` as the bonus of a save's damage.
+- **`damage_type: radiant` on an attack** also works for a Druid of the Moon in a Wild Shape form.
+- **New marks:** `opened` (Eldritch Strike), `handed` (the Mage Hand), `stolen` (Spell Thief) and `omen` (Cosmic Omen). The last two last for the whole fight.
+- **Simplified:** the Mage Hand only marks the creature it hovers beside. War Magic works once a turn, also with Action Surge. A stolen spell stays stolen for the whole fight. The Druid of an Oceanic Gift chooses whom the waves strike, with its own Bonus Action. A Cosmic Omen is rolled as the fight begins. War Bond does nothing by itself.
+
+- `src/models/content.ts`, `src/models/encounter.ts`: the new values.
+- `src/rules/build-validation.ts`, `src/rules/combatant.ts`, `src/rules/shapes.ts`, `src/rules/sheet.ts`, `src/services/encounter.ts`, `src/services/lifetimes.ts`, `src/services/options.ts`, `src/services/subclasses.ts`, `src/services/subclasses-second.ts`: the rules.
+- `src/messages/en.ts`: the questions and the lines in the log.
+- `schemas/`: regenerated with `npm run content`.
+
+The tests are in `test/rules` (one file for each subclass) and `test/ai/phb-third.rules.js`, outside the engine.
+
+### Corrections to the eight (P53, 2026-12-26)
+
+From Antigravity's review of group 2. The disputed points were checked against public summaries of the 2024 rules (Roll20, AideDD and dungeonsanddragonsfan.com), not against the book.
+
+- **World Tree.** Only the Temporary Hit Points given to others vanish with the Rage. Branches of the Tree works on friends, who don't save, and on whoever is beside the Barbarian already. With no free space beside it, the nearest one will do. A Speed of 0 is a choice.
+- **Ancients.** Elder Champion heals at 0 Hit Points too, and lets any spell with a casting time of an action be a Bonus Action. Undying Sentinel doesn't help against being killed outright (`rescues` and `undying` get `died`).
+- **Glory.** Inspiring Smite works once for each Divine Smite. Glorious Defense needs sight. Unerring Strike is `certain` in `AttackOptions`, so that a natural 1 hits too. The reroll of Living Legend needs a Reaction that can be used.
+- **Shadow.** Shadow Arts Darkness has no components, moves once a turn, and is the only Darkness its Monk sees through (`sees_through`).
+- **Elements.** Empowered Strikes counts only on the Monk's own turn, with the type of the strike.
+- **Dance.** Its AC doesn't work with a Shield.
+- **Tactics.** Hand of Harm knows what the hit does without it, Tandem Footwork may keep the last die, and Branches of the Tree is turned down when it gains nothing.
+- **Left as it was:** the computer doesn't cast the Shadow Monk's Darkness. In 24 test fights it won 10 with it and 14 without.
+
+The code is in `src/rules/combatant.ts`, `src/services/encounter.ts`, `subclasses.ts` and `subclasses-second.ts`, and `src/messages/en.ts`. The tests are in `test/rules/second-corrections.rules.js`.
+
+### Corrections to the seven (P53, 2026-12-26)
+
+From Antigravity's review of group 3. The disputed points were checked against Roll20's pages of the 2024 rules, not against the book.
+
+- **Eldritch Knight.** War Magic has its own rule, `war_magic`: only a Wizard cantrip, and once in each Attack action (`newAttackAction`), so again after an Action Surge. Improved War Magic takes no slot above level 2.
+- **Arcane Trickster.** The Mage Hand is gone beyond 30 feet. Spell Thief asks for an Intelligence save, and is used up only when a spell is stolen.
+- **Light.** Radiance of the Dawn ends Darkness that its area only touches, also with no enemy near. Corona of Light spoils saves against anyone's spell that deals Fire or Radiant damage, now or later (`dazzled`, `basking`).
+- **Moon.** Fount of Moonlight adds to melee attacks with a spell. A friend taken along by Moonlight Step lands where the Druid can see.
+- **Sea.** Wrath of the Sea needs sight. **Stars.** Cosmic Omen: Weal works on its own rolls.
+- **Left as it was:** the simulator treats an unconscious friend as willing, and Oceanic Gift is steered with the Druid's own Bonus Action.
+
+The code is in `src/services/encounter.ts`, `subclasses.ts` and `subclasses-third.ts`, and `src/models/content.ts`. The tests are in `test/rules/third-corrections.rules.js`.
+
+### Celestial, Archfey, Aberrant, Clockwork, Wild Magic, Abjurer and Diviner (P53, group 4, 2026-12-26)
+
+The rules of seven more subclasses that aren't in the SRD, from the sheets Allen checked. The subclasses, their spells and the three spirits they summon are in `content/arbanis`, outside the engine. New files hold what they do: `src/services/subclasses-fourth.ts`, `subclasses-sorcerers.ts` (Aberrant), `subclasses-wards.ts` (Abjurer, Clockwork) and `wild-magic.ts`. `subclasses.ts` calls them at the same moments as its own.
+
+- **New `rules`** for what a fight has to know of, such as `portent`, `steps_of_the_fey`, `trance_of_order`, `arcane_ward`, `spell_breaker` and `wild_magic_surge`.
+- **New `subclass` values** on an action: `healing_light`, `revelation_in_flesh`, `warping_implosion`, `bastion_of_law`, `clockwork_cavalcade`, `arcane_ward`, `surge_teleport`.
+- **`sign: normal` in `modifies_roll`:** neither Advantage nor Disadvantage counts (Restore Balance). A feature that is free and used before a roll no longer spends a Reaction (Tides of Chaos).
+- **`points` and `silent` in `casts`:** a spell paid with Sorcery Points, without Verbal or Somatic components.
+- **`plus`** in the size of a resource, which can also combine a class level and an ability.
+- **In stat blocks:** `lashes`, `scorches`, `shields`, and the trigger `own_turn_start`, for the three spirits.
+- **New marks:** `bastion` and `surge`.
+- **Damage passes the wards** in `applyTo`, before Hit Points are lost.
+- **Simplified:**
+  - The Surge rows that Allen approved a simple version for. The computer picks the place or target of a random spell.
+  - Whoever comes back through Reincarnate has 1 Hit Point.
+  - Taunting Step and Dreadful Step also catch friends.
+  - Clockwork Cavalcade heals the worst off first, and ends only spells the other side cast.
+  - Radiant Soul doesn't add to what a zone does later.
+  - Berserk Lashing answers only an attacker within its reach. Heated Body does nothing to whoever is Grappled.
+  - Telepathic Speech does nothing in a fight.
+  - The numbers of the three spirits come from an unofficial summary of the 2024 rules.
+
+- `src/models/content.ts`, `src/models/encounter.ts`: the new values.
+- `src/rules/build-validation.ts`, `src/rules/casting.ts`, `src/rules/combatant.ts`, `src/rules/sheet.ts`, `src/services/encounter.ts`, `src/services/highest-spells.ts`, `src/services/lifetimes.ts`, `src/services/monster-effects.ts`, `src/services/options.ts`, `src/services/play.ts`: the rules.
+- `src/messages/en.ts`: the questions and the lines in the log.
+- `schemas/`: regenerated with `npm run content`.
+
+The tests are in `test/rules` (one file for each subclass) and `test/ai/phb-fourth.rules.js`, outside the engine.

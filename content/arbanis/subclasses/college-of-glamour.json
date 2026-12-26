@@ -1,0 +1,141 @@
+{
+  "id": "college-of-glamour",
+  "name": "College of Glamour",
+  "source": "arbanis",
+  "class": "bard",
+  "description": "A Bard whose fey charm commands enemies and lifts allies. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "spells": [
+        "charm-person",
+        "mirror-image"
+      ],
+      "rules": [
+        "beguiling_magic"
+      ],
+      "resources": [
+        {
+          "id": "beguiling-magic",
+          "name": "Beguiling Magic",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "actions": [
+        {
+          "id": "mantle-of-inspiration",
+          "name": "Mantle of Inspiration",
+          "economy": "bonus_action",
+          "uses": "bardic-inspiration",
+          "subclass": "mantle_of_inspiration"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Beguiling Magic",
+          "text": "Right after you cast an Enchantment or Illusion spell with a spell slot, a creature you can see within 60 feet makes a Wisdom save or is Charmed or Frightened by you for 1 minute, with a new save at the end of each of its turns. Once in each Long Rest, or again for a use of Bardic Inspiration."
+        },
+        {
+          "name": "Mantle of Inspiration",
+          "text": "As a Bonus Action, spend a use of Bardic Inspiration and roll its die. Other creatures within 60 feet, as many as your Charisma modifier, gain twice the roll in Temporary Hit Points. Each can use its Reaction to move up to its Speed without provoking Opportunity Attacks."
+        }
+      ]
+    },
+    "6": {
+      "spells": [
+        "command"
+      ],
+      "toggles": [
+        {
+          "id": "mantle-of-majesty",
+          "name": "Mantle of Majesty",
+          "grants": {},
+          "rounds": 10,
+          "ends_on": [
+            "incapacitated"
+          ]
+        }
+      ],
+      "resources": [
+        {
+          "id": "mantle-of-majesty",
+          "name": "Mantle of Majesty",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long"
+        },
+        {
+          "id": "mantle-command",
+          "name": "Mantle of Majesty",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long",
+          "casts": {
+            "spells": [
+              "command"
+            ],
+            "at_will": true,
+            "bonus_action": true
+          }
+        }
+      ],
+      "actions": [
+        {
+          "id": "restore-mantle-of-majesty",
+          "name": "Mantle of Majesty again (a level 3 spell slot)",
+          "economy": "free",
+          "uses": "mantle-of-majesty",
+          "slot_restores": 3
+        }
+      ],
+      "traits": [
+        {
+          "name": "Mantle of Majesty",
+          "text": "As a Bonus Action you cast Command without a spell slot, and for 1 minute, while you concentrate, you can do so as a Bonus Action on each of your turns. A creature you have Charmed fails its save against them. Once in each Long Rest, or again for a level 3 spell slot. The simulator doesn't offer higher slots for that."
+        }
+      ]
+    },
+    "14": {
+      "resources": [
+        {
+          "id": "unbreakable-majesty",
+          "name": "Unbreakable Majesty",
+          "max": {
+            "value": 1
+          },
+          "recharge": "short"
+        }
+      ],
+      "toggles": [
+        {
+          "id": "unbreakable-majesty",
+          "name": "Unbreakable Majesty",
+          "grants": {},
+          "rounds": 10,
+          "ends_on": [
+            "incapacitated"
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "id": "unbreakable-majesty",
+          "name": "Unbreakable Majesty",
+          "economy": "bonus_action",
+          "uses": "unbreakable-majesty",
+          "activates": "unbreakable-majesty"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Unbreakable Majesty",
+          "text": "As a Bonus Action, for 1 minute or until you are Incapacitated, a creature that hits you for the first time on a turn makes a Charisma save, or the attack misses instead. Once in each Short or Long Rest."
+        }
+      ]
+    }
+  }
+}

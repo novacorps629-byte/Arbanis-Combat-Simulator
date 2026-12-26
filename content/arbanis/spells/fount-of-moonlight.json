@@ -1,0 +1,31 @@
+{
+  "id": "fount-of-moonlight",
+  "name": "Fount of Moonlight",
+  "source": "arbanis",
+  "level": 4,
+  "school": "evocation",
+  "lists": [
+    "bard",
+    "druid"
+  ],
+  "casting_time": "Action",
+  "range": "Self",
+  "components": "V, S",
+  "duration": "Concentration, up to 10 minutes",
+  "concentration": true,
+  "description": "Our own summary, from the sheet Allen checked. You shed Bright Light for 20 feet and Dim Light for 20 more. You have Resistance to Radiant damage, and your melee attacks deal 2d6 more Radiant damage. Right after a creature you can see within 60 feet damages you, you can use your Reaction: it makes a Constitution save or is Blinded until the end of your next turn.",
+  "mechanics": {
+    "targets": 1,
+    "modifiers": [
+      {
+        "melee_damage": {
+          "dice": "2d6",
+          "type": "radiant"
+        },
+        "resists": [
+          "radiant"
+        ]
+      }
+    ]
+  }
+}

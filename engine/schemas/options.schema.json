@@ -4885,6 +4885,9 @@
                   "expires": {
                     "type": "boolean"
                   },
+                  "away": {
+                    "type": "boolean"
+                  },
                   "notes": {
                     "default": "",
                     "type": "string"
@@ -5070,9 +5073,35 @@
                     "y"
                   ],
                   "additionalProperties": false
+                },
+                "toward": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "y": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "additionalProperties": false
+            },
+            "condition": {
+              "type": "string"
+            },
+            "form": {
+              "type": "string"
             },
             "target": {
               "type": "string"
@@ -5085,6 +5114,26 @@
             "type",
             "id",
             "spell"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "recover"
+            },
+            "force": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "id"
           ],
           "additionalProperties": false
         },
@@ -5351,6 +5400,10 @@
             "type": {
               "type": "string",
               "const": "next_turn"
+            },
+            "phase": {
+              "type": "string",
+              "const": "end"
             }
           },
           "required": [
@@ -6362,6 +6415,12 @@
             "id": {
               "type": "string"
             },
+            "legendary": {
+              "type": "boolean"
+            },
+            "wave": {
+              "type": "boolean"
+            },
             "ability": {
               "type": "string"
             },
@@ -6395,12 +6454,75 @@
             },
             "multiattack": {
               "type": "boolean"
+            },
+            "form": {
+              "type": "string"
+            },
+            "targets": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "trees": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "y": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "x",
+                  "y"
+                ],
+                "additionalProperties": false
+              }
             }
           },
           "required": [
             "type",
             "id",
             "ability"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "store"
+            },
+            "id": {
+              "type": "string"
+            },
+            "by": {
+              "type": "string"
+            },
+            "spell": {
+              "type": "string"
+            },
+            "level": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "by",
+            "spell",
+            "level"
           ],
           "additionalProperties": false
         },
@@ -6427,6 +6549,9 @@
               "type": "boolean"
             },
             "target": {
+              "type": "string"
+            },
+            "condition": {
               "type": "string"
             },
             "area": {
@@ -6762,6 +6887,9 @@
                     "id": {
                       "type": "string"
                     },
+                    "legendary": {
+                      "type": "boolean"
+                    },
                     "target": {
                       "type": "string"
                     },
@@ -6914,7 +7042,12 @@
                       "enum": [
                         "necrotic",
                         "psychic",
-                        "radiant"
+                        "radiant",
+                        "acid",
+                        "cold",
+                        "fire",
+                        "lightning",
+                        "thunder"
                       ]
                     }
                   },
@@ -6989,11 +7122,25 @@
                     "id": {
                       "type": "string"
                     },
+                    "legendary": {
+                      "type": "boolean"
+                    },
                     "spell": {
                       "type": "string"
                     },
                     "via": {
                       "type": "string"
+                    },
+                    "multiattack": {
+                      "type": "boolean"
+                    },
+                    "replaces": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "in_attack": {
+                      "type": "boolean"
                     },
                     "targets": {
                       "type": "array",
@@ -7041,9 +7188,34 @@
                             "y"
                           ],
                           "additionalProperties": false
+                        },
+                        "points": {
+                          "maxItems": 10,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "x": {
+                                "type": "number",
+                                "multipleOf": 0.5
+                              },
+                              "y": {
+                                "type": "number",
+                                "multipleOf": 0.5
+                              }
+                            },
+                            "required": [
+                              "x",
+                              "y"
+                            ],
+                            "additionalProperties": false
+                          }
                         }
                       },
                       "additionalProperties": false
+                    },
+                    "wish": {
+                      "type": "boolean"
                     },
                     "cover": {
                       "type": "object",
@@ -7534,6 +7706,9 @@
                     },
                     "id": {
                       "type": "string"
+                    },
+                    "legendary": {
+                      "type": "boolean"
                     },
                     "ability": {
                       "type": "string"
@@ -8216,11 +8391,21 @@
                     ],
                     "additionalProperties": false
                   },
+                  "concentration_saves": {
+                    "type": "string",
+                    "enum": [
+                      "advantage",
+                      "disadvantage"
+                    ]
+                  },
                   "speed_times": {
                     "type": "number",
                     "exclusiveMinimum": 0
                   },
                   "speed_zero": {
+                    "type": "boolean"
+                  },
+                  "lends_temp_hp": {
                     "type": "boolean"
                   },
                   "extra_action": {
@@ -8251,6 +8436,9 @@
                   "one_attack": {
                     "type": "boolean"
                   },
+                  "no_legendary": {
+                    "type": "boolean"
+                  },
                   "spell_fails": {
                     "type": "integer",
                     "minimum": 1,
@@ -8276,6 +8464,9 @@
                     "type": "boolean"
                   },
                   "wards": {
+                    "type": "boolean"
+                  },
+                  "keeps_warding": {
                     "type": "boolean"
                   },
                   "resists": {
@@ -8359,6 +8550,26 @@
                       },
                       "type": {
                         "type": "string"
+                      },
+                      "unarmed": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "dice",
+                      "type"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "melee_damage": {
+                    "type": "object",
+                    "properties": {
+                      "dice": {
+                        "type": "string",
+                        "pattern": "^\\d+d\\d+$"
+                      },
+                      "type": {
+                        "type": "string"
                       }
                     },
                     "required": [
@@ -8409,6 +8620,9 @@
                     "type": "boolean"
                   },
                   "only_against_source": {
+                    "type": "boolean"
+                  },
+                  "spares_source": {
                     "type": "boolean"
                   },
                   "suffers": {
@@ -8756,6 +8970,40 @@
                   "compelled": {
                     "type": "boolean"
                   },
+                  "befuddled": {
+                    "type": "boolean"
+                  },
+                  "truesight": {
+                    "type": "integer",
+                    "minimum": 5,
+                    "maximum": 9007199254740991
+                  },
+                  "regenerates": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "radiates": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "string",
+                        "const": "spell_dc"
+                      }
+                    ]
+                  },
+                  "upended": {
+                    "type": "boolean"
+                  },
+                  "pit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
                   "protector": {
                     "type": "string"
                   }
@@ -8824,6 +9072,9 @@
             },
             "id": {
               "type": "string"
+            },
+            "legendary": {
+              "type": "boolean"
             },
             "target": {
               "type": "string"
@@ -8977,7 +9228,12 @@
               "enum": [
                 "necrotic",
                 "psychic",
-                "radiant"
+                "radiant",
+                "acid",
+                "cold",
+                "fire",
+                "lightning",
+                "thunder"
               ]
             }
           },
@@ -9018,6 +9274,29 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 9007199254740991
+            },
+            "to": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number",
+                  "multipleOf": 0.5
+                },
+                "y": {
+                  "type": "number",
+                  "multipleOf": 0.5
+                },
+                "altitude": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "x",
+                "y"
+              ],
+              "additionalProperties": false
             },
             "level": {
               "type": "integer",
@@ -9154,6 +9433,12 @@
             "fate": {
               "type": "boolean"
             },
+            "becomes": {
+              "type": "string"
+            },
+            "variant": {
+              "type": "string"
+            },
             "item": {
               "type": "string"
             },
@@ -9189,6 +9474,9 @@
             },
             "id": {
               "type": "string"
+            },
+            "legendary": {
+              "type": "boolean"
             },
             "ability": {
               "type": "string"
@@ -9314,11 +9602,25 @@
             "id": {
               "type": "string"
             },
+            "legendary": {
+              "type": "boolean"
+            },
             "spell": {
               "type": "string"
             },
             "via": {
               "type": "string"
+            },
+            "multiattack": {
+              "type": "boolean"
+            },
+            "replaces": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "in_attack": {
+              "type": "boolean"
             },
             "targets": {
               "type": "array",
@@ -9366,9 +9668,34 @@
                     "y"
                   ],
                   "additionalProperties": false
+                },
+                "points": {
+                  "maxItems": 10,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "number",
+                        "multipleOf": 0.5
+                      },
+                      "y": {
+                        "type": "number",
+                        "multipleOf": 0.5
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y"
+                    ],
+                    "additionalProperties": false
+                  }
                 }
               },
               "additionalProperties": false
+            },
+            "wish": {
+              "type": "boolean"
             },
             "cover": {
               "type": "object",
@@ -9935,6 +10262,30 @@
           "properties": {
             "type": {
               "type": "string",
+              "const": "pull_up"
+            },
+            "force": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string"
+            },
+            "zone": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "zone"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
               "const": "move_mark"
             },
             "id": {
@@ -10126,6 +10477,9 @@
             },
             "action": {
               "type": "string"
+            },
+            "begins": {
+              "type": "boolean"
             },
             "target": {
               "type": "string"
@@ -10762,6 +11116,14 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 9
+            },
+            "rolled": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "back": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -10798,6 +11160,25 @@
           },
           "required": [
             "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "wither"
+            },
+            "amount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "type",
+            "amount"
           ],
           "additionalProperties": false
         },
@@ -10847,8 +11228,14 @@
               "type": "string",
               "enum": [
                 "wild-shape",
-                "polymorph"
+                "polymorph",
+                "shapechange",
+                "true-polymorph",
+                "animal-shapes"
               ]
+            },
+            "again": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -11162,6 +11549,27 @@
             "type",
             "id",
             "spent"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "set_away"
+            },
+            "id": {
+              "type": "string"
+            },
+            "away": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "away"
           ],
           "additionalProperties": false
         },

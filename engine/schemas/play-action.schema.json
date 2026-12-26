@@ -545,6 +545,14 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 9
+            },
+            "rolled": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "back": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -579,6 +587,24 @@
           },
           "required": [
             "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "wither"
+            },
+            "amount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "type",
+            "amount"
           ]
         },
         {
@@ -625,8 +651,14 @@
               "type": "string",
               "enum": [
                 "wild-shape",
-                "polymorph"
+                "polymorph",
+                "shapechange",
+                "true-polymorph",
+                "animal-shapes"
               ]
+            },
+            "again": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -925,6 +957,26 @@
             "type",
             "id",
             "spent"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "set_away"
+            },
+            "id": {
+              "type": "string"
+            },
+            "away": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "away"
           ]
         },
         {

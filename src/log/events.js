@@ -44,15 +44,16 @@ function bonusParts(view, bonus, { source, ability, block }) {
  * @param {(id: string) => object} about.view a creature before the action: name, modifiers, max_hp...
  * @param {(kind: string, id: string) => string} about.nameOf the name of a spell, feature or condition
  * @param {string|null} about.ending whose turn it was before the action
+ * @param {object|null} [about.owed] the Legendary Action that the creature is in the middle of
  * @returns {object[]} events in the order they happened
  */
-export function describeAction({ action, notes, changes, dice, view, nameOf, ending }) {
+export function describeAction({ action, notes, changes, dice, view, nameOf, ending, owed = null }) {
   const events = [];
   const add = (event) => events.push(compact(event));
   const actor = action.id;
   let cause = causeOf(action, nameOf);
 
-  const opening = openingEvent(action, changes, nameOf);
+  const opening = openingEvent(action, changes, nameOf, owed);
   if (opening) add(opening);
 
   // Extra dice and cover are noted before the roll they change, so they wait here for it.
@@ -110,6 +111,8 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         parry: result.parry && { cause: result.parry.feature, ac: result.parry.bonus },
         cover: seen && { degree: seen.degree, by: seen.by ?? undefined, ac: COVER_AC[seen.degree] },
         hit: result.hit,
+        // It would have hit, but for a Puppet Thread.
+        thwarted: result.thwarted ? 'Puppet Thread' : undefined,
         critical: result.critical_hit || undefined,
         // The hit fell on one of the target's duplicates instead (Mirror Image).
         decoy: result.decoy && copies ? { cause: copies.why, dice: copies.dice } : undefined,
@@ -163,6 +166,8 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         success: result.success,
         automatic: result.automatic_failure ?? result.automatic_success ?? undefined,
         legendaryResistance: result.legendary_resistance || undefined,
+        // A charm turned it around.
+        turned: result.undone ? "Witch's Ladder" : result.rescued ? 'Wishbone' : undefined,
         cause: why ?? cause,
       });
     },
@@ -232,7 +237,8 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
     },
     catches: ({ by, target, why }) => add({ type: 'reaction', who: by, moment: 'falls', used: why, target, label: `${why} for ${view(target).name}` }),
     foretold: ({ by, dice: rolled, why }) => add({ type: 'roll', who: by ?? actor, cause: why, dice: rolled }),
-    chance: ({ by, dice: rolled, total, why }) => add({ type: 'roll', who: by, cause: action.type === 'cast' && action.item === undefined ? `${why}, a d100 for a Somatic spell` : why, dice: rolled, total }),
+    chance: ({ by, dice: rolled, total, why }) => add({ type: 'roll', who: by, cause: action.type === 'cast' && action.item === undefined && by === action.id ? `${why}, a d100 for a Somatic spell` : why, dice: rolled, total }),
+    item_does: ({ by, item, does }) => add({ type: 'item', who: by || actor, item, does }),
     fizzles: ({ by, why }) => add({ type: 'spell-stopped', who: by, cause: why }),
     aims_at: ({ by, target, why }) => add({ type: 'aims-at', who: by, target, cause: why }),
     away({ by, why, to, forever }) {
@@ -259,7 +265,7 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
       }),
     severed: ({ by, target, why, dealt, left }) => add({ type: 'wall-damage', who: by, target, label: why, dealt, left }),
     // What damage does to a body: a pudding splits, a Hydra loses a head and grows two (P31).
-    changes: ({ by, what, count }) => add({ type: 'body', who: by, what, count }),
+    changes: ({ by, what, count, label }) => add({ type: 'body', who: by, what, count, label }),
     because({ by, why }) {
       cause = why;
       // Coming down from the air is told before what it did.
@@ -375,6 +381,8 @@ function causeOf(action, nameOf) {
     case 'unarmed': return UNARMED[action.shove ?? action.option];
     case 'use_item': return nameOf('item', action.item);
     case 'strike': return nameOf('zone', action.zone);
+    case 'end_zone': return nameOf('zone', action.zone);
+    case 'recover': return 'Collecting itself';
     case 'move_zone': return `Move ${nameOf('zone', action.zone)}`;
     case 'again':
     case 'lift':
@@ -385,6 +393,7 @@ function causeOf(action, nameOf) {
     case 'deed': return action.ability;
     case 'undo': return 'Getting free';
     case 'let_go': return 'Let go';
+    case 'pull_up': return 'Pull up the rod';
     case 'shift': return 'Wild Shape';
     case 'wake': return 'Shake awake';
     case 'wield': return nameOf('spell', action.spell);
@@ -420,8 +429,10 @@ function pickedBy({ type, choice, ability, damage_type: damage, does, use }) {
 }
 
 /** What the creature chose, when the rolls that follow don't already say it. */
-function openingEvent(action, changes, nameOf) {
+function openingEvent(action, changes, nameOf, owed) {
   const { type, id: who } = action;
+  // The choice of a Legendary Action has said which one it is.
+  if (action.begins || (owed && action.legendary && action.ability === owed.action)) return null;
   if (type === 'move') {
     const moved = changes.find((change) => change.type === 'moved' && change.id === who);
     if (!moved) return null;
@@ -435,7 +446,10 @@ function openingEvent(action, changes, nameOf) {
       // A move that a feature gives uses none of its movement.
       ...(action.extra === undefined ? { feet: moved.feet } : { free: true }),
       // A readied move is counted apart from its turn's movement.
-      ...(action.apart === undefined ? {} : { feet: action.feet, readied: true }),
+      // So is one with a Legendary Action. One that doesn't provoke is told without its feet.
+      ...(action.apart === undefined ? {} : {
+        ...(owed ? { legendary: true } : {}), ...(action.feet === undefined ? { feet: undefined, free: true } : { feet: action.feet, ...(owed ? {} : { readied: true }) }),
+      }),
     };
   }
   if (['attack', 'batter', 'sever', 'effects', 'use', 'land', 'next_turn', 'place', 'remove', 'roll_initiative', 'start'].includes(type)) return null;

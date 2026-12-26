@@ -24,6 +24,7 @@ import {
   lucky,
   type ModeReason,
   modeReason,
+  orderly,
   othersReact,
   overcomes,
   type ParryReaction,
@@ -33,6 +34,7 @@ import {
   reactBefore,
   rerollHit,
   rerollInspired,
+  resistsMagic,
   rollD20,
   rollSavingThrow,
   type SaveResult,
@@ -82,7 +84,12 @@ export interface CastOptions {
    */
   modesFor?: (target: number, shot: number) => readonly ModeReason[];
   /** The reaction to a melee hit that `targets[target]` has (Parry). */
-  parryFor?: (target: number) => ParryReaction | null;
+  parryFor?: (target: number) => readonly ParryReaction[];
+  /**
+   * What a feature does with one attack roll, asked for each roll in order (Precision Attack,
+   * Combat Inspiration; ours). `aim` says whom it is at, which a reaction can change.
+   */
+  strikeFor?: (aim: () => number) => SpellStrike;
   /**
    * Another target for a spell attack roll at `targets[target]`, by index (it can be added to
    * `targets`), or `null`: asked with `total: null` before the roll and with the total once it
@@ -116,6 +123,8 @@ export interface CastOptions {
   willing?: ReadonlySet<number>;
   /** It isn't magic, though it does what a spell does: a witch's thrown brew (our addition). */
   nonmagical?: boolean;
+  /** It is magic, but not a spell: what a rod or a staff does (P46; our addition). */
+  not_a_spell?: boolean;
   /** Whether a duplicate of `targets[target]` takes the hit instead (Mirror Image; ours). */
   decoyFor?: (target: number) => boolean;
   /**
@@ -125,6 +134,8 @@ export interface CastOptions {
   leapFrom?: (target: number) => number | null;
   /** Told of each attack roll that misses, before the next beam is rolled (Studied Attacks; ours). */
   missed?: (target: number) => void;
+  /** Called with each attack roll that hits (Multiattack Defense). */
+  landed?: (target: number) => void;
   /** Concentration already goes on for this spell (Spiritual Weapon's later attacks). */
   keeps_concentration?: boolean;
   // Our additions, for the Sorcerer and the Evoker (P24).
@@ -134,6 +145,8 @@ export interface CastOptions {
   seek?: (target: number, total: number, ac: number) => number | null;
   /** Every damage die shows its highest number (Overchannel). */
   maximized?: boolean;
+  /** Damage that Radiant Soul adds to the Radiant or Fire damage to one target (P53). */
+  radiance?: number;
 }
 
 export interface SpellAttackRoll {
@@ -160,6 +173,16 @@ export interface SpellAttackRoll {
   readonly peerless_aim?: boolean;
   /** Peerless Skill (SRD p. 35; P26): `true` if it turned a miss into a hit (spends BI). */
   readonly peerless_skill?: boolean;
+}
+
+/** What a feature adds to a spell's attack roll (our addition). */
+export interface SpellStrike {
+  /** Added to a roll that misses. */
+  boost(total: number, ac: number): number;
+  /** More damage on a hit. */
+  on_hit(total: number, critical: boolean): readonly DamagePart[];
+  /** Told how the roll went. */
+  rolled(attack: SpellAttackRoll): void;
 }
 
 export interface SpellTargetResult {
@@ -226,6 +249,8 @@ export interface SpellCastResult {
   readonly messages: readonly Message[];
   /** Rolled by hand (`by_hand`): the caster's dice. */
   readonly by_hand?: SpellDice;
+  /** Which of the results Radiant Soul added its damage to (P53; our addition). */
+  readonly radiant?: number;
 }
 
 export interface SpellFollowUpResult {
@@ -275,6 +300,7 @@ export function castSpell(
     modes = [],
     modesFor,
     parryFor,
+    strikeFor,
     redirect,
     within_5ft,
     nearby = [],
@@ -290,13 +316,16 @@ export function castSpell(
     extraOnHit,
     willing,
     nonmagical = false,
+    not_a_spell = false,
     decoyFor,
     leapFrom,
     missed,
+    landed,
     keeps_concentration = false,
     empower = (rolled) => rolled,
     seek,
     maximized = false,
+    radiance = 0,
   }: CastOptions = {},
 ): SpellCastResult {
   if (caster.no_spells)
@@ -544,22 +573,29 @@ export function castSpell(
       const more = raised.get(index);
       if (more) target = { ...target, armor_class: target.armor_class + more };
       const what = message("roll.spell_attack_with", { spell: spell.name });
-      const before = reactBefore({ kind: "attack", roller: caster, at: target }, what, decide);
+      const strike = strikeFor?.(() => index);
       const shot = shots.get(index) ?? 0;
       shots.set(index, shot + 1);
       // Conditions change the roll like a weapon attack's; a melee spell attack is within 5 ft.
       const near = () => within_5ft?.[index] ?? m.attack === "melee";
-      const effective = attackMode(caster, target, {
+      const how = {
         spell: true,
         mode,
         within_5ft: near(),
-        modes: [
-          ...(m.attack === "ranged" ? modes : []),
-          ...(modesFor?.(index, shot) ?? []),
-          ...before.modes,
-        ],
+        modes: [...(m.attack === "ranged" ? modes : []), ...(modesFor?.(index, shot) ?? [])],
+      };
+      const plain = attackMode(caster, target, how).mode;
+      const before = reactBefore(
+        { kind: "attack", roller: caster, at: target, mode: () => plain },
+        what,
+        decide,
+      );
+      const effective = attackMode(caster, target, {
+        ...how,
+        modes: [...how.modes, ...before.modes],
+        balanced: before.balanced,
       });
-      let roll = d20Or(before.d20, effective.mode, rng);
+      let roll = orderly(caster, d20Or(before.d20, effective.mode, rng));
       let critical_miss = roll.d20 === 1;
       let total = roll.d20 + bonus;
       total += lastingDice(caster, "attack", null, before.dice, rng);
@@ -597,6 +633,8 @@ export function castSpell(
               rng,
             );
       if (peerless) total += peerless.rolled;
+      if (strike && roll.d20 !== 20 && !critical_miss && total < target.armor_class)
+        total += strike.boost(total, target.armor_class);
       if (roll.d20 !== 20 && !critical_miss) {
         total += othersReact(
           { kind: "attack", roller: caster, total, target: target.armor_class, at: target },
@@ -613,7 +651,9 @@ export function castSpell(
       // and you must use the new roll."
       const again = hit ? null : (seek?.(index, total, target.armor_class) ?? null);
       const sought =
-        again === null ? null : {
+        again === null
+          ? null
+          : {
               by: caster.id ?? caster.name,
               feature: "Seeking Spell",
               from: roll.d20,
@@ -657,16 +697,23 @@ export function castSpell(
         critical_miss = roll.d20 === 1;
         hit = lands();
       }
+      const thwarted = hit && decide.thwarts?.(caster, target, total) === true;
+      if (thwarted) hit = false;
       const decoy = hit && decoyFor?.(index) === true;
-      const canParry = hit && !decoy ? parryFor?.(index) : null;
-      const parry = parryHit(caster, target, { d20: roll.d20, total }, what, canParry, decide);
+      let parry: ReturnType<typeof parryHit> = null;
+      let lasts = false;
+      for (const way of hit && !decoy ? (parryFor?.(index) ?? []) : []) {
+        if (parry) break;
+        parry = parryHit(caster, target, { d20: roll.d20, total }, what, way, decide);
+        lasts = !!way.lasts;
+      }
       if (parry) {
-        if (canParry?.lasts) raised.set(index, parry.bonus);
+        if (lasts) raised.set(index, parry.bonus);
         target = { ...target, armor_class: target.armor_class + parry.bonus };
         hit = lands();
         tryLuck();
       }
-      const aimed_true = !hit && aimTrue(roller, target, total, what, decide);
+      const aimed_true = !hit && !thwarted && aimTrue(roller, target, total, what, decide);
       if (aimed_true) {
         roller = { ...roller, peerless_aim: false };
         hit = true;
@@ -677,8 +724,10 @@ export function castSpell(
         const uses = (roller.peerless_uses ?? 1) - 1;
         roller = { ...roller, peerless_uses: uses, ...(uses > 0 ? {} : { peerless_skill: null }) };
       }
-      const natural = roll.d20 === 20 && !target.magic_proof;
-      const critical_hit = !decoy && (natural || (hit && critical_on_hit));
+      const natural = roll.d20 === 20 && !target.magic_proof && !thwarted;
+      const doomed = hit && decide.dooms?.(caster, target) === true;
+      const critical_hit = !decoy && (natural || (hit && (critical_on_hit || doomed)));
+      decide.attacked?.(caster, target, { hit, melee: m.attack === "melee" });
       const { reasons, reason_messages } = effective;
       const attack = {
         ...{ roll, total, hit, critical_hit, critical_miss },
@@ -689,6 +738,7 @@ export function castSpell(
         ...(reroll ? { reroll } : {}),
         ...(parry ? { parry } : {}),
         ...(decoy ? { decoy } : {}),
+        ...(thwarted ? { thwarted } : {}),
         ...(aimed_true ? { peerless_aim: true } : {}),
       };
       const dice = [
@@ -700,8 +750,13 @@ export function castSpell(
       const names = { attacker: caster.name, target: target.name, attack: spell.name };
       const result = { ...names, attack_bonus: bonus, target_ac: target.armor_class, ...attack };
       rng.note?.({ kind: "attack", by: caster.id, target: target.id, dice, result });
-      if (!hit) missed?.(index);
-      const more_on_hit: DamagePart[] = [...(hit ? (extraOnHit?.(index) ?? []) : [])];
+      if (hit) landed?.(index);
+      else missed?.(index);
+      const more_on_hit: DamagePart[] = [
+        ...(hit ? (extraOnHit?.(index) ?? []) : []),
+        ...(hit ? (strike?.on_hit(total, critical_hit) ?? []) : []),
+      ];
+      strike?.rolled(attack);
       // Overwhelming Strike (p. 88): "When you roll a 20 on the d20 for an attack roll … The extra
       // damage's type is the same as the attack's type."
       if (hit && roll.d20 === 20 && caster.overwhelming_strike && parts[0]) {
@@ -739,6 +794,7 @@ export function castSpell(
       careful,
       heightened,
       magic: !nonmagical,
+      spell: !not_a_spell,
       modesFor: saveModesFor,
       succeed,
       willing,
@@ -788,10 +844,32 @@ export function castSpell(
     const effect = { ...f.save, dc, conditions: [] };
     const resolved = resolveSave(effect, followParts, [...targets, ...nearby], rng, decide, false, {
       magic: !nonmagical,
+      spell: !not_a_spell,
       damageRoll,
       dealer: caster,
     });
     follow_up = { ability: f.save.ability, dc, damage: resolved.damage, targets: resolved.targets };
+  }
+
+  // Radiant Soul of the Celestial Patron: "add your Charisma modifier to that spell's damage
+  // against one of those targets". Here that is the first one the spell has its full effect on.
+  const lit = (r: SpellTargetResult) =>
+    r.instances.findIndex((x) => x.amount > 0 && (x.type === "radiant" || x.type === "fire"));
+  let radiant: number | undefined;
+  if (radiance) {
+    const able = [...results.keys()].filter((i) => lit(results[i] as SpellTargetResult) >= 0);
+    radiant = able.find((i) => !results[i]?.save?.success) ?? able[0];
+    const r = radiant === undefined ? undefined : results[radiant];
+    if (radiant !== undefined && r) {
+      const at = lit(r);
+      const instances = r.instances.map((x, i) =>
+        i === at ? { ...x, amount: x.amount + radiance } : x,
+      );
+      const target = targets[r.target] as Combatant;
+      const again = targetResult(r.target, target, { instances, critical: r.critical });
+      const actions = [...again.actions, ...r.actions.filter((x) => x.type !== "damage")];
+      results[radiant] = { ...r, instances, outcome: again.outcome, actions };
+    }
   }
 
   if (m.heal) {
@@ -827,6 +905,7 @@ export function castSpell(
     damage_parts: parts,
     targets: results,
     follow_up,
+    ...(radiant === undefined ? {} : { radiant }),
     notes: [],
     messages: [],
   };
@@ -865,7 +944,7 @@ function healParts(m: SpellMechanics, modifier: number, above: number): DamagePa
   const parts: DamagePart[] = [
     {
       dice: heal.dice,
-      bonus: (heal.add_modifier ? modifier : 0) + (heal.bonus ?? 0),
+      bonus: (heal.add_modifier ? modifier : 0) + (heal.bonus ?? 0) + (heal.upcast ?? 0) * above,
       type: "healing",
     },
   ];
@@ -975,6 +1054,8 @@ function resolveSave(
     heightened?: readonly number[];
     /** A spell's save (Magic Resistance applies). */
     magic?: boolean;
+    /** `false`: a magical effect that isn't a spell. */
+    spell?: boolean;
     modesFor?: CastOptions["saveModesFor"];
     succeed?: CastOptions["succeed"];
     willing?: CastOptions["willing"];
@@ -1016,7 +1097,7 @@ function resolveSave(
       modes.push(modeReason("disadvantage", message("reason.heightened")));
     }
     // Magic Resistance: "Advantage on saving throws against spells".
-    if (metamagic.magic && (t.magic_resistance || t.rules.includes("spell_resistance"))) {
+    if (metamagic.magic && resistsMagic(t, metamagic.spell !== false)) {
       modes.push(modeReason("advantage", message("reason.magic_resistance", { name: t.name })));
     }
     return rollSavingThrow(t, effect.ability, effect.dc, {

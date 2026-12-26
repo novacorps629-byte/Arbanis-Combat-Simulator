@@ -1,0 +1,58 @@
+{
+  "id": "college-of-dance",
+  "name": "College of Dance",
+  "source": "arbanis",
+  "class": "bard",
+  "description": "A Bard who fights unarmed and unarmored, and whose steps carry others along. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "rules": [
+        "dazzling_footwork"
+      ],
+      "ac_calculations": [
+        {
+          "name": "Dazzling Footwork",
+          "base": 10,
+          "abilities": [
+            "dex",
+            "cha"
+          ],
+          "shield": false
+        }
+      ],
+      "traits": [
+        {
+          "name": "Dazzling Footwork",
+          "text": "Without armor or a Shield, your AC can be 10 plus your Dexterity and Charisma modifiers, and your Unarmed Strikes can use Dexterity and deal your Bardic Inspiration die plus your Dexterity modifier. When you give someone Bardic Inspiration, you can make one Unarmed Strike with it. You have Advantage on Performance checks that involve dancing."
+        }
+      ]
+    },
+    "6": {
+      "rules": [
+        "inspiring_movement",
+        "tandem_footwork"
+      ],
+      "traits": [
+        {
+          "name": "Inspiring Movement",
+          "text": "When an enemy you can see ends its turn within 5 feet of you, you can use your Reaction and a use of Bardic Inspiration to move up to half your Speed. Then one ally within 30 feet can use its Reaction to do so too. Neither move provokes Opportunity Attacks."
+        },
+        {
+          "name": "Tandem Footwork",
+          "text": "When you roll Initiative, you can spend a use of Bardic Inspiration. You and your allies within 30 feet add the number rolled on its die to your Initiative."
+        }
+      ]
+    },
+    "14": {
+      "rules": [
+        "leading_evasion"
+      ],
+      "traits": [
+        {
+          "name": "Leading Evasion",
+          "text": "On a Dexterity save for half damage, you take none on a success and half on a failure, unless you are Incapacitated. Creatures within 5 feet of you that make the same save have this benefit too."
+        }
+      ]
+    }
+  }
+}

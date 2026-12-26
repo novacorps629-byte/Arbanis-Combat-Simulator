@@ -1,0 +1,44 @@
+{
+  "id": "mind-sliver",
+  "name": "Mind Sliver",
+  "source": "arbanis",
+  "level": 0,
+  "school": "enchantment",
+  "lists": [
+    "sorcerer",
+    "warlock",
+    "wizard"
+  ],
+  "casting_time": "Action",
+  "range": "60 feet",
+  "components": "V",
+  "duration": "Instantaneous",
+  "concentration": false,
+  "description": "Our own summary. A spike of psychic energy strikes one creature you can see. It makes an Intelligence save, or takes 1d6 Psychic damage and subtracts 1d4 from its next save before the end of your next turn. The damage is 2d6 at level 5, 3d6 at level 11 and 4d6 at level 17.",
+  "mechanics": {
+    "save": {
+      "ability": "int",
+      "on_success": "none"
+    },
+    "damage": [
+      {
+        "dice": "1d6",
+        "type": "psychic"
+      }
+    ],
+    "targets": 1,
+    "cantrip_scaling": "dice",
+    "modifiers": [
+      {
+        "on": "failed_save",
+        "rolls": [
+          "save"
+        ],
+        "dice": "1d4",
+        "sign": "subtract",
+        "once": true,
+        "until": "end_of_your_next_turn"
+      }
+    ]
+  }
+}

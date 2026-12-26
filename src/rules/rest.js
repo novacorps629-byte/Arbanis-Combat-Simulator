@@ -26,7 +26,7 @@ const PRAYER = 'prayer-of-healing';
 
 /**
  * How the characters of one side come out of a finished fight, by id. What lasted from the fight
- * is over: Concentration, conditions, spells and other shapes. Everything spent stays spent, also what the
+ * is over: Concentration, conditions, spells and other shapes. A planted rod is picked up again. Everything spent stays spent, also what the
  * familiars of each have cast (`familiars`, by id).
  */
 export function afterFight(state, side) {
@@ -36,7 +36,7 @@ export function afterFight(state, side) {
     if (members.find((c) => c.id === id)?.side !== side) continue;
     // Falling to 0 Hit Points is what makes someone Unconscious, so that one stays.
     const down = now.hp.current === 0;
-    out[id] = { build, state: { ...structuredClone(now), concentration: null, shape: null, conditions: now.conditions.filter((x) => down && x === 'unconscious') } };
+    out[id] = { build, state: { ...structuredClone(now), concentration: null, shape: null, inventory: now.inventory.map(({ away: _, ...item }) => item), conditions: now.conditions.filter((x) => down && x === 'unconscious') } };
     const familiars = members.filter(({ summon }) => summon?.by === id).map((c) => [c.id, { daily_used: { ...c.daily_used } }]);
     if (familiars.length) out[id].familiars = Object.fromEntries(familiars);
   }
@@ -236,6 +236,17 @@ export function shortRest(party, catalog, seed, { healers = [] } = {}) {
 
   for (const id of alive().sort((a, b) => hp(a).current / hp(a).max - hp(b).current / hp(b).max)) {
     for (let caster; hp(id).current < hp(id).max / 2 && (caster = healer()); ) cure(id, caster);
+  }
+  // Celestial Resilience (P53): Temporary Hit Points after the rest, for up to five others too.
+  for (const id of alive()) {
+    const amounts = engine.celestialResilience(sheet(id));
+    if (!amounts) continue;
+    const others = alive().filter((x) => x !== id).slice(0, 5);
+    for (const [who, amount] of [[id, amounts.own], ...others.map((x) => [x, amounts.others])]) {
+      if (amount <= hp(who).temp) continue;
+      act(who, { type: 'set_temp_hp', amount });
+      tell('action', id, { does: 'Celestial Resilience', targets: [who] });
+    }
   }
   // Someone who came round is Prone, but not after an hour's rest.
   for (const id in all) all[id].state = frozen({ ...all[id].state, conditions: all[id].state.conditions.filter((x) => x !== 'prone') });

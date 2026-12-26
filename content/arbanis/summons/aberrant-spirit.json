@@ -1,0 +1,158 @@
+{
+  "id": "aberrant-spirit",
+  "name": "Aberrant Spirit",
+  "source": "arbanis",
+  "description": "The spirit of Summon Aberration, in our own words.",
+  "choices": {
+    "form": [
+      "beholderkin",
+      "mind-flayer",
+      "slaad"
+    ]
+  },
+  "stat_block": {
+    "size": "Medium",
+    "creature_type": "Aberration",
+    "alignment": "Neutral",
+    "armor_class": "=11 + spell_level",
+    "initiative": 0,
+    "hit_points": "=40 + 10 * (spell_level - 4)",
+    "speed": {
+      "walk": 30,
+      "fly": {
+        "only": "form == 'beholderkin'",
+        "value": 30
+      }
+    },
+    "abilities": {
+      "str": 16,
+      "dex": 10,
+      "con": 15,
+      "int": 16,
+      "wis": 10,
+      "cha": 6
+    },
+    "saving_throws": {
+      "str": 3,
+      "dex": 0,
+      "con": 2,
+      "int": 3,
+      "wis": 0,
+      "cha": -2
+    },
+    "senses": "Darkvision 60 ft.; Passive Perception 10",
+    "passive_perception": 10,
+    "languages": "Understands the languages you know",
+    "cr": "None",
+    "xp": 0,
+    "proficiency_bonus": "=pb",
+    "multiattack": "=floor(spell_level / 2)",
+    "immunities": [
+      "psychic"
+    ],
+    "hover": "=form == 'beholderkin'",
+    "traits": [
+      {
+        "only": "form == 'slaad'",
+        "name": "Regeneration",
+        "text": "It regains 5 Hit Points at the start of its turn if it has at least 1 Hit Point.",
+        "regeneration": {
+          "amount": 5,
+          "stopped_by": [],
+          "needs_life": true
+        }
+      },
+      {
+        "only": "form == 'mind-flayer'",
+        "name": "Whispering Aura",
+        "text": "At the start of each of its turns, unless it is Incapacitated, each creature within 5 feet of it other than its summoner makes a Wisdom save (DC {spell_dc}) or takes 2d6 Psychic damage.",
+        "trigger": "own_turn_start",
+        "save": {
+          "ability": "wis",
+          "dc": "=spell_dc",
+          "damage": [
+            {
+              "average": 7,
+              "dice": "2d6",
+              "bonus": 0,
+              "type": "psychic"
+            }
+          ],
+          "on_success": "none",
+          "area": {
+            "shape": "emanation",
+            "size": 5
+          }
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "Multiattack",
+        "text": "It makes as many attacks as half the spell's level, rounded down."
+      },
+      {
+        "only": "form == 'slaad'",
+        "name": "Claw",
+        "text": "_Melee Attack Roll:_ +{spell_attack}, reach 5 ft. _Hit:_ 1d10 + {3 + spell_level} Slashing damage. The target can't regain Hit Points until the start of the spirit's next turn.",
+        "attack": {
+          "kind": "melee",
+          "bonus": "=spell_attack",
+          "reach": 5,
+          "damage": [
+            {
+              "average": "=8 + spell_level",
+              "dice": "1d10",
+              "bonus": "=3 + spell_level",
+              "type": "slashing"
+            }
+          ],
+          "on_hit": [
+            {
+              "marks": [
+                "no_healing"
+              ],
+              "until": "start_of_mine"
+            }
+          ]
+        }
+      },
+      {
+        "only": "form == 'beholderkin'",
+        "name": "Eye Ray",
+        "text": "_Ranged Attack Roll:_ +{spell_attack}, range 150 ft. _Hit:_ 1d8 + {3 + spell_level} Psychic damage.",
+        "attack": {
+          "kind": "ranged",
+          "bonus": "=spell_attack",
+          "range": "150",
+          "damage": [
+            {
+              "average": "=7 + spell_level",
+              "dice": "1d8",
+              "bonus": "=3 + spell_level",
+              "type": "psychic"
+            }
+          ]
+        }
+      },
+      {
+        "only": "form == 'mind-flayer'",
+        "name": "Psychic Slam",
+        "text": "_Melee Attack Roll:_ +{spell_attack}, reach 5 ft. _Hit:_ 1d8 + {3 + spell_level} Psychic damage.",
+        "attack": {
+          "kind": "melee",
+          "bonus": "=spell_attack",
+          "reach": 5,
+          "damage": [
+            {
+              "average": "=7 + spell_level",
+              "dice": "1d8",
+              "bonus": "=3 + spell_level",
+              "type": "psychic"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

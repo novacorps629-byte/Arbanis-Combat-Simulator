@@ -131,6 +131,10 @@ export interface MonsterTools {
   play(c: C, action: PlayAction): void;
   /** Hit Points back, not by a spell. */
   mends(c: C, amount: number): void;
+  /** Off to a demiplane by `label`, to come back within so many feet of `c`, where it wants (P33). */
+  banish(c: C, t: C, label: string, within: number): void;
+  /** So many Exhaustion levels. */
+  tire(t: C, levels: number): void;
   addEffects(
     t: C,
     conditions: readonly string[],
@@ -215,7 +219,16 @@ export function monsterEffects(tools: MonsterTools) {
       const has = tools.conditionsOf(t);
       const own = (id: string) =>
         e.effects.some((x) => x.target === t.id && x.source === c.id && x.condition === id);
-      const fits = rule.conditions.some((id) => (rule.mine ? own(id) : has.has(id)));
+      const charmed =
+        rule.or_charmed !== undefined &&
+        e.effects.some(
+          (x) =>
+            x.target === t.id &&
+            x.source === c.id &&
+            x.condition === "charmed" &&
+            x.label === rule.or_charmed,
+        );
+      const fits = charmed || rule.conditions.some((id) => (rule.mine ? own(id) : has.has(id)));
       if (!fits) return no("refusal.lacks_condition_for");
     }
     if (rule.enemies && (t.id === c.id || t.side === c.side)) return no("refusal.enemies_only");
@@ -568,9 +581,24 @@ export function monsterEffects(tools: MonsterTools) {
       // "the target becomes Stable, and it has the Poisoned condition": it has it at 0 Hit Points.
       const stays = x.kills === "stable" && t.monster === null;
       if (x.regains) {
-        const amount = roll(x.regains, rng).total;
+        const { total: amount, rolls } = roll(x.regains, rng);
+        rng.note?.({ kind: "item", by: c.id, dice: rolls, total: amount, why: label });
         tools.mends(c, amount);
         notes.push(message("monster.feeds", { name: c.name, amount }));
+      }
+      if (x.shields) {
+        const missing = (y: C) => tools.view(y.id).hp / tools.view(y.id).max_hp;
+        const near = e.combatants
+          .filter((y) => y === c || (y.side === c.side && (tools.feetApart(t, y) ?? 99) <= 10))
+          .filter((y) => !tools.outOfFight(y))
+          .sort((a, b) => missing(a) - missing(b));
+        const { rolls: dice, total: amount } = roll(x.shields, rng);
+        rng.note?.({ kind: "chance", by: c.id, dice, total: amount, why: label });
+        const who = near.find((y) => tools.view(y.id).temp_hp < amount);
+        if (who) {
+          tools.applyTo(who, [{ type: "set_temp_hp", amount }]);
+          notes.push(message("feature.temp_hp", { name: who.name, amount }));
+        }
       }
       if (x.kills) {
         end(t, x.kills);
@@ -623,6 +651,10 @@ export function monsterEffects(tools: MonsterTools) {
         if ((d8 ?? 1) >= 7) tools.lashOut(t);
       }
       if (x.corrodes) corrode(t, x.corrodes, label);
+      if (x.exhausts) {
+        tools.tire(t, x.exhausts);
+        if (tools.outOfFight(t)) continue;
+      }
       const took = give(c, t, x, cause);
       if (!took) continue;
       // What changes its rolls or its Speed lasts as long as its conditions do.
@@ -649,6 +681,7 @@ export function monsterEffects(tools: MonsterTools) {
       }
       if (x.push) tools.displace(t, c, x.push, "push");
       if (x.pull) tools.displace(t, c, x.pull, "pull");
+      if (x.banishes) tools.banish(c, t, label, x.banishes);
       if (x.grants) c.granted_attacks = { attack: x.grants, count: 1 };
     }
   };

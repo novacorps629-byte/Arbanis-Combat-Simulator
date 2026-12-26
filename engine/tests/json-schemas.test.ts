@@ -56,9 +56,14 @@ describe("JSON Schemas", () => {
     );
   });
 
-  it.each(files)("%s compiles", (f) => {
-    expect(() => validator(f)).not.toThrow();
-  });
+  // The monsters' schema alone takes 4 to 5 seconds, which is the usual limit for a test.
+  it.each(files)(
+    "%s compiles",
+    (f) => {
+      expect(() => validator(f)).not.toThrow();
+    },
+    30_000,
+  );
 
   it("the bundled SRD matches its content schemas", () => {
     const srd = JSON.parse(

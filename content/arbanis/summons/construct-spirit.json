@@ -1,0 +1,134 @@
+{
+  "id": "construct-spirit",
+  "name": "Construct Spirit",
+  "source": "arbanis",
+  "description": "The spirit of Summon Construct, in our own words.",
+  "choices": {
+    "form": [
+      "clay",
+      "metal",
+      "stone"
+    ]
+  },
+  "stat_block": {
+    "size": "Medium",
+    "creature_type": "Construct",
+    "alignment": "Neutral",
+    "armor_class": "=13 + spell_level",
+    "initiative": 0,
+    "hit_points": "=40 + 15 * (spell_level - 4)",
+    "speed": {
+      "walk": 30
+    },
+    "abilities": {
+      "str": 18,
+      "dex": 10,
+      "con": 18,
+      "int": 14,
+      "wis": 11,
+      "cha": 5
+    },
+    "saving_throws": {
+      "str": 4,
+      "dex": 0,
+      "con": 4,
+      "int": 2,
+      "wis": 0,
+      "cha": -3
+    },
+    "senses": "Darkvision 60 ft.; Passive Perception 10",
+    "passive_perception": 10,
+    "languages": "Understands the languages you know",
+    "cr": "None",
+    "xp": 0,
+    "proficiency_bonus": "=pb",
+    "multiattack": "=floor(spell_level / 2)",
+    "resistances": [
+      "poison"
+    ],
+    "condition_immunities": [
+      "charmed",
+      "exhaustion",
+      "frightened",
+      "paralyzed",
+      "poisoned"
+    ],
+    "traits": [
+      {
+        "only": "form == 'metal'",
+        "name": "Heated Body",
+        "text": "A creature that hits it with a melee attack takes 1d10 Fire damage.",
+        "scorches": {
+          "dice": "1d10",
+          "type": "fire"
+        }
+      },
+      {
+        "only": "form == 'stone'",
+        "name": "Stony Lethargy",
+        "text": "An enemy that starts its turn within 10 feet of it makes a Wisdom save (DC {spell_dc}). On a failure its Speed is halved and it can't make Opportunity Attacks until the start of its next turn.",
+        "trigger": "turn_start",
+        "save": {
+          "ability": "wis",
+          "dc": "=spell_dc",
+          "on_success": "none",
+          "area": {
+            "shape": "emanation",
+            "size": 10
+          },
+          "targets": {
+            "enemies": true
+          },
+          "effects": [
+            {
+              "until": "start_of_its",
+              "modifiers": [
+                {
+                  "speed_times": 0.5
+                }
+              ],
+              "marks": [
+                "no_opportunity_attacks"
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "reactions": [
+      {
+        "only": "form == 'clay'",
+        "name": "Berserk Lashing",
+        "text": "When a creature within its reach hits it, it makes one Slam attack against that creature.",
+        "reacts": {
+          "to": "struck",
+          "uses": "Slam",
+          "lashes": true
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "Multiattack",
+        "text": "It makes as many Slam attacks as half the spell's level, rounded down."
+      },
+      {
+        "name": "Slam",
+        "text": "_Melee Attack Roll:_ +{spell_attack}, reach 5 ft. _Hit:_ 1d8 + {4 + spell_level} Bludgeoning damage.",
+        "attack": {
+          "kind": "melee",
+          "bonus": "=spell_attack",
+          "reach": 5,
+          "damage": [
+            {
+              "average": "=8 + spell_level",
+              "dice": "1d8",
+              "bonus": "=4 + spell_level",
+              "type": "bludgeoning"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

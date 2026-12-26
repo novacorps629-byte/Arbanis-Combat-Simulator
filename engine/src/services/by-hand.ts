@@ -348,11 +348,13 @@ export function monsterCastLine(
   name: string,
   spell: SpellDef,
   via: string | undefined,
+  /** The legendary action that casts it, when it is one (P33, our addition). */
+  legendary?: string,
 ): MonsterSpellLine {
   const lines = monsterSpells(monster).filter(
     (x) =>
       x.spell === spell.id &&
-      x.section !== "legendary_actions" &&
+      (x.section === "legendary_actions") === (legendary !== undefined) &&
       (via === undefined || x.action === via),
   );
   if (!lines.length) {

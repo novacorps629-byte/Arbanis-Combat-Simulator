@@ -1,0 +1,159 @@
+{
+  "id": "oath-of-the-ancients",
+  "name": "Oath of the Ancients",
+  "source": "arbanis",
+  "class": "paladin",
+  "description": "A Paladin sworn to life and light, with the powers of the wild. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "spells": [
+        "ensnaring-strike",
+        "speak-with-animals"
+      ],
+      "actions": [
+        {
+          "id": "natures-wrath",
+          "name": "Nature's Wrath",
+          "economy": "action",
+          "uses": "channel-divinity",
+          "target": "other",
+          "many": true,
+          "sees": true,
+          "emanates": true,
+          "range": 15,
+          "save": {
+            "ability": "str",
+            "dc_ability": "spell",
+            "conditions": [
+              "restrained"
+            ],
+            "rounds": 10,
+            "repeats": true
+          }
+        }
+      ],
+      "traits": [
+        {
+          "name": "Nature's Wrath",
+          "text": "As a Magic action, use Channel Divinity. Each creature you choose within 15 feet makes a Strength save or is Restrained by vines for 1 minute, and repeats the save at the end of each of its turns."
+        }
+      ],
+      "at_class_level": [
+        {
+          "level": 5,
+          "grants": {
+            "spells": [
+              "misty-step",
+              "moonbeam"
+            ]
+          }
+        },
+        {
+          "level": 9,
+          "grants": {
+            "spells": [
+              "plant-growth",
+              "protection-from-energy"
+            ]
+          }
+        },
+        {
+          "level": 13,
+          "grants": {
+            "spells": [
+              "ice-storm",
+              "stoneskin"
+            ]
+          }
+        },
+        {
+          "level": 17,
+          "grants": {
+            "spells": [
+              "commune-with-nature",
+              "tree-stride"
+            ]
+          }
+        }
+      ]
+    },
+    "7": {
+      "rules": [
+        "aura_of_warding"
+      ],
+      "traits": [
+        {
+          "name": "Aura of Warding",
+          "text": "You and your allies in your Aura of Protection have Resistance to Necrotic, Psychic and Radiant damage."
+        }
+      ]
+    },
+    "15": {
+      "rules": [
+        "undying_sentinel"
+      ],
+      "resources": [
+        {
+          "id": "undying-sentinel",
+          "name": "Undying Sentinel",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Undying Sentinel",
+          "text": "When you would drop to 0 Hit Points without being killed outright, you can drop to 1 instead and regain three times your Paladin level. Once per Long Rest."
+        }
+      ]
+    },
+    "20": {
+      "resources": [
+        {
+          "id": "elder-champion",
+          "name": "Elder Champion",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "actions": [
+        {
+          "id": "elder-champion",
+          "name": "Elder Champion",
+          "economy": "bonus_action",
+          "activates": "elder-champion"
+        },
+        {
+          "id": "restore-elder-champion",
+          "name": "Elder Champion: Restore",
+          "economy": "free",
+          "uses": "elder-champion",
+          "slot_restores": 5
+        }
+      ],
+      "toggles": [
+        {
+          "id": "elder-champion",
+          "name": "Elder Champion",
+          "grants": {
+            "rules": [
+              "swift_spells"
+            ]
+          },
+          "uses": "elder-champion",
+          "rounds": 10
+        }
+      ],
+      "traits": [
+        {
+          "name": "Elder Champion",
+          "text": "As a Bonus Action, for 1 minute, you regain 10 Hit Points at the start of each of your turns, can cast spells that take an action as a Bonus Action, and enemies in your Aura of Protection have Disadvantage on saves against your spells and Channel Divinity. Once per Long Rest, or again for a level 5 spell slot."
+        }
+      ]
+    }
+  }
+}

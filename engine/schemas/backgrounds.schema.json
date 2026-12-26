@@ -487,6 +487,11 @@
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991
+                  },
+                  "plus": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
                   }
                 },
                 "additionalProperties": false
@@ -569,10 +574,19 @@
                   "at_will": {
                     "type": "boolean"
                   },
+                  "points": {
+                    "type": "string"
+                  },
+                  "silent": {
+                    "type": "boolean"
+                  },
                   "self_only": {
                     "type": "boolean"
                   },
                   "max_dice": {
+                    "type": "boolean"
+                  },
+                  "bonus_action": {
                     "type": "boolean"
                   },
                   "in_shadow": {
@@ -637,6 +651,15 @@
                   },
                   "heard": {
                     "type": "boolean"
+                  },
+                  "withers": {
+                    "type": "boolean"
+                  },
+                  "blessed": {
+                    "type": "boolean"
+                  },
+                  "spends": {
+                    "type": "string"
                   }
                 },
                 "additionalProperties": false
@@ -860,6 +883,9 @@
                   }
                 ]
               },
+              "half_level": {
+                "type": "boolean"
+              },
               "type": {
                 "default": "weapon",
                 "anyOf": [
@@ -1033,9 +1059,12 @@
                   "attack.str",
                   "attack.spell",
                   "attacked",
+                  "check.acrobatics",
                   "check.athletics",
                   "check.stealth",
+                  "check.perception",
                   "save_against.charmed",
+                  "save_against.frightened",
                   "save_against.poisoned",
                   "save.str",
                   "save.dex",
@@ -1061,9 +1090,12 @@
                       "attack.str",
                       "attack.spell",
                       "attacked",
+                      "check.acrobatics",
                       "check.athletics",
                       "check.stealth",
+                      "check.perception",
                       "save_against.charmed",
+                      "save_against.frightened",
                       "save_against.poisoned",
                       "save.str",
                       "save.dex",
@@ -1138,12 +1170,16 @@
               "restoring_touch",
               "no_criticals",
               "spell_resistance",
+              "magic_resistance",
               "spell_guard",
               "displaced",
               "sure_footed",
               "free_action",
               "missile_proof",
               "evasion_charges",
+              "spells_past_half_cover",
+              "resist_enchantment",
+              "use_magic_device",
               "quick_heels",
               "warmth",
               "spell_turning",
@@ -1180,12 +1216,29 @@
               "elusive",
               "thiefs_reflexes",
               "stroke_of_luck",
+              "surprising_strikes",
+              "roving_aim",
+              "envenom_weapons",
+              "death_strike",
               "great_weapon_fighting",
               "peerless_aim",
               "blink_steps",
               "improve_fate",
               "prescience",
               "uncanny_observation",
+              "omens",
+              "threads_in_hand",
+              "one_shadow",
+              "layered_hex",
+              "malign_bite",
+              "harsher_curses",
+              "baleful",
+              "ripening",
+              "curse_burst",
+              "passed_down",
+              "potent_brewing",
+              "leaves_the_dead",
+              "old_magic_remembers",
               "overcome_defenses",
               "overwhelming_strike",
               "merge_with_shadows",
@@ -1204,7 +1257,94 @@
               "lifedrinker",
               "pact_of_the_chain",
               "chain_master",
-              "gift_of_the_protectors"
+              "gift_of_the_protectors",
+              "maneuver_ambush",
+              "maneuver_bait_and_switch",
+              "maneuver_commanders_strike",
+              "maneuver_commanding_presence",
+              "maneuver_disarming_attack",
+              "maneuver_distracting_strike",
+              "maneuver_evasive_footwork",
+              "maneuver_feinting_attack",
+              "maneuver_goading_attack",
+              "maneuver_lunging_attack",
+              "maneuver_maneuvering_attack",
+              "maneuver_menacing_attack",
+              "maneuver_parry",
+              "maneuver_precision_attack",
+              "maneuver_pushing_attack",
+              "maneuver_rally",
+              "maneuver_riposte",
+              "maneuver_sweeping_attack",
+              "maneuver_tactical_assessment",
+              "maneuver_trip_attack",
+              "relentless_maneuvers",
+              "dread_ambusher",
+              "dreadful_strike",
+              "stalkers_flurry",
+              "umbral_sight",
+              "shadowy_dodge",
+              "relentless_avenger",
+              "soul_of_vengeance",
+              "fanatical_focus",
+              "rage_of_the_gods",
+              "combat_inspiration",
+              "cantrip_attack",
+              "war_magic",
+              "rage_of_the_wilds",
+              "power_of_the_wilds",
+              "vitality_of_the_tree",
+              "branches_of_the_tree",
+              "battering_roots",
+              "dazzling_footwork",
+              "inspiring_movement",
+              "tandem_footwork",
+              "leading_evasion",
+              "elemental_attunement",
+              "elemental_epitome",
+              "hand_of_harm",
+              "physicians_touch",
+              "shadow_arts",
+              "improved_shadow_step",
+              "cloaked",
+              "aura_of_alacrity",
+              "glorious_defense",
+              "living_legend",
+              "aura_of_warding",
+              "undying_sentinel",
+              "swift_spells",
+              "spell_in_attacks",
+              "eldritch_strike",
+              "magical_ambush",
+              "versatile_trickster",
+              "spell_thief",
+              "improved_warding_flare",
+              "circle_forms",
+              "improved_circle_forms",
+              "lunar_form",
+              "archer_constellation",
+              "dragon_constellation",
+              "chalice_constellation",
+              "twinkling_constellations",
+              "cosmic_omen",
+              "beguiling_magic",
+              "celestial_resilience",
+              "radiant_soul",
+              "searing_vengeance",
+              "portent",
+              "greater_portent",
+              "expert_divination",
+              "steps_of_the_fey",
+              "misty_escape",
+              "beguiling_defenses",
+              "bewitching_magic",
+              "trance_of_order",
+              "arcane_ward",
+              "projected_ward",
+              "spell_breaker",
+              "spell_shell",
+              "wild_magic_surge",
+              "controlled_chaos"
             ]
           }
         },
@@ -1393,6 +1533,48 @@
                   "spell",
                   "before_fight",
                   "initiative"
+                ]
+              },
+              "subclass": {
+                "type": "string",
+                "enum": [
+                  "know_your_enemy",
+                  "evasive_footwork",
+                  "feinting_attack",
+                  "lunging_attack",
+                  "rally",
+                  "bait_and_switch",
+                  "commanders_strike",
+                  "vow_of_enmity",
+                  "warrior_of_the_gods",
+                  "zealous_presence",
+                  "rage_of_the_gods",
+                  "battle_magic",
+                  "travel_along_the_tree",
+                  "elemental_attunement",
+                  "hand_of_healing",
+                  "hand_of_healing_in_flurry",
+                  "shadow_step",
+                  "move_darkness",
+                  "cloak_of_shadows",
+                  "inspiring_smite",
+                  "arcane_charge",
+                  "mage_hand_legerdemain",
+                  "radiance_of_the_dawn",
+                  "mantle_of_inspiration",
+                  "moonlight_step",
+                  "wrath_of_the_sea",
+                  "crashing_waves",
+                  "oceanic_gift",
+                  "oceanic_gift_for_both",
+                  "starry_form",
+                  "healing_light",
+                  "revelation_in_flesh",
+                  "warping_implosion",
+                  "bastion_of_law",
+                  "clockwork_cavalcade",
+                  "arcane_ward",
+                  "surge_teleport"
                 ]
               },
               "activates": {
@@ -1866,6 +2048,10 @@
                                       "wis",
                                       "cha"
                                     ]
+                                  },
+                                  {
+                                    "type": "string",
+                                    "const": "class_level"
                                   }
                                 ]
                               },
@@ -1927,6 +2113,9 @@
                       "until_its_turn": {
                         "type": "boolean"
                       },
+                      "until_its_turn_ends": {
+                        "type": "boolean"
+                      },
                       "repeats": {
                         "type": "boolean"
                       }
@@ -1944,6 +2133,41 @@
               },
               "marks_fate": {
                 "type": "boolean"
+              },
+              "per_turn": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 9007199254740991
+              },
+              "charm": {
+                "type": "string",
+                "enum": [
+                  "blackthorn",
+                  "evil_eye_bead",
+                  "witch_bottle",
+                  "iron_nail",
+                  "corn_dolly",
+                  "poppet",
+                  "hand_of_glory",
+                  "witchs_ladder",
+                  "puppet_thread",
+                  "rekindling",
+                  "wishbone",
+                  "broken_mirror",
+                  "coffin_nail",
+                  "straw_double"
+                ]
+              },
+              "recalls": {
+                "type": "boolean"
+              },
+              "cauldron": {
+                "type": "string",
+                "enum": [
+                  "boil_over",
+                  "transmute",
+                  "share"
+                ]
               },
               "needs_sight": {
                 "type": "boolean"
@@ -2032,6 +2256,9 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 9
+              },
+              "slot_or_higher": {
+                "type": "boolean"
               },
               "creature_types": {
                 "default": [],
@@ -2165,6 +2392,7 @@
                           "reroll_advantage",
                           "advantage",
                           "disadvantage",
+                          "normal",
                           "replace"
                         ]
                       },
@@ -2548,6 +2776,16 @@
                       "delivers": {
                         "type": "integer",
                         "minimum": 5,
+                        "maximum": 9007199254740991
+                      },
+                      "at_most": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "rounds": {
+                        "type": "integer",
+                        "minimum": 1,
                         "maximum": 9007199254740991
                       }
                     },

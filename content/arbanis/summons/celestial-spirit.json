@@ -1,0 +1,118 @@
+{
+  "id": "celestial-spirit",
+  "name": "Celestial Spirit",
+  "source": "arbanis",
+  "description": "The spirit of Summon Celestial, in our own words.",
+  "choices": {
+    "form": [
+      "avenger",
+      "defender"
+    ]
+  },
+  "stat_block": {
+    "size": "Large",
+    "creature_type": "Celestial",
+    "alignment": "Neutral",
+    "armor_class": "=11 + spell_level + if(form == 'defender', 2, 0)",
+    "initiative": 2,
+    "hit_points": "=40 + 10 * (spell_level - 5)",
+    "speed": {
+      "walk": 30,
+      "fly": 40
+    },
+    "abilities": {
+      "str": 16,
+      "dex": 14,
+      "con": 16,
+      "int": 10,
+      "wis": 14,
+      "cha": 16
+    },
+    "saving_throws": {
+      "str": 3,
+      "dex": 2,
+      "con": 3,
+      "int": 0,
+      "wis": 2,
+      "cha": 3
+    },
+    "senses": "Darkvision 60 ft.; Passive Perception 12",
+    "passive_perception": 12,
+    "languages": "Understands the languages you know",
+    "cr": "None",
+    "xp": 0,
+    "proficiency_bonus": "=pb",
+    "multiattack": "=floor(spell_level / 2)",
+    "resistances": [
+      "radiant"
+    ],
+    "condition_immunities": [
+      "charmed",
+      "frightened"
+    ],
+    "traits": [],
+    "actions": [
+      {
+        "name": "Multiattack",
+        "text": "It makes as many attacks as half the spell's level, rounded down."
+      },
+      {
+        "only": "form == 'avenger'",
+        "name": "Radiant Bow",
+        "text": "_Ranged Attack Roll:_ +{spell_attack}, range 600 ft. _Hit:_ 2d6 + {2 + spell_level} Radiant damage.",
+        "attack": {
+          "kind": "ranged",
+          "bonus": "=spell_attack",
+          "range": "600",
+          "damage": [
+            {
+              "average": "=9 + spell_level",
+              "dice": "2d6",
+              "bonus": "=2 + spell_level",
+              "type": "radiant"
+            }
+          ]
+        }
+      },
+      {
+        "only": "form == 'defender'",
+        "name": "Radiant Mace",
+        "text": "_Melee Attack Roll:_ +{spell_attack}, reach 5 ft. _Hit:_ 1d10 + {3 + spell_level} Radiant damage. The spirit, or a creature on its side within 10 feet of the target, gains 1d10 Temporary Hit Points.",
+        "attack": {
+          "kind": "melee",
+          "bonus": "=spell_attack",
+          "reach": 5,
+          "damage": [
+            {
+              "average": "=8 + spell_level",
+              "dice": "1d10",
+              "bonus": "=3 + spell_level",
+              "type": "radiant"
+            }
+          ],
+          "on_hit": [
+            {
+              "shields": "1d10"
+            }
+          ]
+        }
+      },
+      {
+        "name": "Healing Touch",
+        "per_day": 1,
+        "text": "It touches another creature, which regains 2d8 + {spell_level} Hit Points.",
+        "casts": {
+          "ability": "cha",
+          "save_dc": "=spell_dc",
+          "attack_bonus": "=spell_attack",
+          "spells": [
+            {
+              "spell": "celestial-healing-touch",
+              "level": "=spell_level"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

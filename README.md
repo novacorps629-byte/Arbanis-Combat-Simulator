@@ -54,6 +54,23 @@ This downloads Node.js for Windows, checks that it is the right file, and writes
 
 The map is drawn by `web/ground.js`, for this screen and the replay page. Both pages have it and `web/frames.js` copied in where they say `/* SHARED */`.
 
+## The character screen
+
+"Make or change a character" on the start page opens `web/character.html`, with `src/run/character-screen.js` behind it. The engine's character builder decides what may be chosen.
+
+- Characters are saved in `content/arbanis/characters` with `"source": "the character screen"`. Those that came with the simulator are never written over, but can be copied.
+- `carry` on a saved character is the extra gear it brings to a new fight. A saved fight keeps the gear it was saved with, and uses the character's newest class, level, abilities and spells.
+
+## The paste screen
+
+"Paste a stat block" on the start page, and "Paste its stat block" where monsters are added to a fight, open a screen for the text of a creature. `src/run/creature-screen.js` does the work, with the same reader as `sim import-monster` below.
+
+- It shows every number that was read, what looks doubtful, and for each ability what the simulator does with it, what it leaves out and the text itself. It reads again whenever the text or the name changes, so a mistake is mended in the text.
+- When a number that a creature needs isn't found, the screen names it and has a box for it. What is typed there goes into the text.
+- An ability that takes a minute or longer to do is marked "Not for a fight" and left out on purpose.
+- Nothing is saved before "Save". Then the creature is in the list of monsters for every fight, in `content/arbanis/monsters` with `"source": "pasted"`.
+- Only a creature that was pasted before can be replaced, and only when that is ticked. It is refused when a saved fight wouldn't work with the new one.
+
 ## Playing fights and asking about them
 
 Each command first says one sentence that can be read aloud, then the details. Add `--json` for the same as data. `sim` here stands for `node bin/sim.js`.
@@ -79,6 +96,7 @@ A fight, day or result can be called by its name, its id or the words in its `sa
 - `--set halvard.aggression=0.9` changes one part of the tactics: a dial, a priority such as `kill`, `target`, `preferredRange` (written `5-30`), `retreat.whenHpBelow`, or `heal-first=off`
 - `--set halvard.at=C5`, `--set tough.use=bandit` and `--set halvard.carry.potion-of-healing=2` change where someone starts, who they are and what they carry. A newcomer has its own tactics and gear: `--set ailsa-kit.use=comparison-wizard`
 - `--tactics fast` or `--tactics full` chooses the kind of tactics. Without it, a run of up to 100 fights looks ahead and a larger one doesn't (`--set tactics.fullUpTo=50` moves that line). The result names the one used
+- `--set adult-red-dragon.lair=yes` puts a creature in its lair, and `no` takes it out
 - `--set limits.maxRounds=10` changes a setting of `src/rules/settings.js`, and `--set map=old-barn` the map
 - `--add enemies:tough@Q6` adds someone, and `--without P3` leaves out whoever starts there
 
@@ -111,6 +129,7 @@ This makes the whole fight, says what it chose, saves it in `setups` and plays i
 
 - **Who**: classes with a level (`a level 5 dwarf life cleric`), characters with a sheet (`Halvard`, `the party`) and any creature (`six goblins and a goblin boss`), on either side. `four characters` are a Fighter, a Cleric, a Wizard and a Rogue. A level goes on to those named after it
 - **With what**: `a wizard with fireball and web`, `a fighter with a plus one longsword and two potions of healing`. Magic items can be given to anyone: `an ogre with a flame tongue`, `halvard with a potion of fire resistance`. In a saved fight `carry` holds them, with the kind or the weapon after a colon: `potion-of-resistance:fire`, `flame-tongue:greatsword`. A creature attunes to 3 at most, as characters do
+- **In its lair**: `an adult red dragon in its lair`. 27 monsters have one more Legendary Action and one more Legendary Resistance there. In a saved fight that is `"lair": true`
 - **Where**: `... on the forest road`. Without a map it is the Open Field
 
 Something it can't place is an error that names the word. It never guesses in silence.
@@ -166,14 +185,21 @@ Nobody opens doors during a fight yet, so a closed door stays shut for the whole
 
 ## Content
 
-- `content/srd` holds corrections to the engine's SRD data, as a list of changes in `patches.json`, and what the magic items do in `magic-items.json`, each with its page. Wands, staffs, rods and scrolls come with P46. The SRD creatures and spells themselves are in the engine.
+- `content/srd` holds corrections to the engine's SRD data, as a list of changes in `patches.json`, and what the magic items do in `magic-items.json`, each with its page. A wand's or staff's power names the spell it casts, what it costs in charges and its own DC. Any spell can be on a Spell Scroll ("a wizard with a scroll of fireball"). The SRD creatures and spells themselves are in the engine.
 - `content/srd/coverage.json` is the coverage list, one line per spell, feature or magic item. Each "works" and "simplified" names the tests that prove it, by file and exact name, so `sim coverage` fails when such a test is renamed or skipped. After building a spell or feature, write its test and change its mark. `src/run/coverage.js` explains every field.
 - `content/srd/coverage-monsters.json` is the same for every trait, action, Bonus Action, Reaction and Legendary Action of the 330 SRD monsters, such as `troll:traits:regeneration`. Its proofs in `test/rules/monsters.rules.js` fight with every monster that names them, so a changed mark is tested at once.
 - All 330 SRD stat blocks are compared with the PDF, word for word and number for number, by `test/content/monsters.content.js`. The PDF's text is in `test/content/srd-monsters.txt`. `sim check` compares the numbers a fight uses with that text, for our own creatures too: attack bonus, reach, range, damage, saves, areas and the number of attacks in a Multiattack.
 - `content/arbanis` is Allen's material, in the engine's formats ([engine/docs/CONTENT.md](engine/docs/CONTENT.md)), written as JSON with one file per entry: `monsters/goblin.json`, `spells/...`, `characters/...`. The file has the same name as the `id` inside it.
 - `content/arbanis/characters` has Karzith, Thalion, Halvard and Ailsa (`ailsa-kit`) as builds: the choices made at each level. The engine works out every number from those, and `test/rules/party.rules.js` and `test/rules/witch.rules.js` compare them with the character sheets. `comparison-cleric`, `comparison-druid` and `comparison-wizard` are the three who take the witch's seat for comparison, and `test/rules/comparison.rules.js` checks their numbers, features and spells.
-- The witch is in `classes/witch.json` and `subclasses/seer.json`, from the build kit rules V4, up to level 3. Her familiar Crann is in `summons/crann.json`, and her brews are in `magic-items`. In a setup, `carry` gives a member its bottles, and `"familiar": { "at": "D8", "profile": "crann" }` says where Crann starts and how he fights. Both parts can be left out.
+- The witch is in `classes/witch.json` and `subclasses/seer.json`, from the build kit rules V4, for all 20 levels. Her familiar Crann is in `summons/crann.json`, and her brews are in `magic-items`. In a setup, `carry` gives a member its bottles, and `"familiar": { "at": "D8", "profile": "crann" }` says where Crann starts and how he fights. Both parts can be left out.
+- Her charms, greater curses and Withering are carried out by `engine/src/services/witchcraft.ts`. A brew's `brew` list says what it does by the level of the witch who made it: the highest witch on the side of whoever uses it, or a level 1 witch's when there is none. The tests are `test/rules/witch-levels.rules.js` and `test/rules/witch-charms.rules.js`.
+- `subclasses/war-domain.json` goes up to level 17. Six spells that the witch or the War Domain has and the SRD doesn't are in `content/arbanis/spells`, in our own words and by the 2024 rules: Crusader's Mantle, Steel Wind Strike, Crown of Madness, Feign Death, Hunger of Hadar and Grasping Vine. `test/rules/war-domain.rules.js` tests both.
 - `subclasses/warrior-of-the-weird-sisterhood.json` is the Monk subclass from Chapter 5, with everything in it but the Friends cantrip. `sim fight "a level 11 monk of the weird sisterhood against a troll"` plays one. The setting `weirdWords.covers=first` keeps Empowered Words to the first three spells.
+- `subclasses/assassin.json` is the Rogue's Assassin, from the sheet Allen checked against the 2024 Player's Handbook. It isn't in the SRD, so it stays out of any online version (P43). `sim fight "a level 11 assassin rogue against 2 ogres"` plays one.
+- `subclasses/battle-master.json`, `gloom-stalker.json`, `oath-of-vengeance.json`, `path-of-the-zealot.json` and `college-of-valor.json` come from the same kind of sheets, and stay out of an online version too. The Battle Master's 20 maneuvers are in `features`. `sim fight "a level 5 battle master fighter against 2 ogres"` plays one. The tests of such subclasses share `test/rules/duel.js`.
+- `subclasses/path-of-the-wild-heart.json`, `path-of-the-world-tree.json`, `college-of-dance.json`, `warrior-of-the-elements.json`, `warrior-of-mercy.json`, `warrior-of-shadow.json`, `oath-of-glory.json` and `oath-of-the-ancients.json` are the second group, and stay out of an online version too. `sim fight "a level 11 warrior of shadow monk against 2 ogres"` plays one.
+- `subclasses/eldritch-knight.json`, `arcane-trickster.json`, `light-domain.json`, `college-of-glamour.json`, `circle-of-the-moon.json`, `circle-of-the-sea.json` and `circle-of-the-stars.json` are the third group, and `spells/fount-of-moonlight.json` goes with the Circle of the Moon. They stay out of an online version too. `sim fight "a level 11 circle of the stars druid against 2 ogres"` plays one.
+- `subclasses/celestial-patron.json`, `archfey-patron.json`, `aberrant-sorcery.json`, `clockwork-sorcery.json`, `wild-magic-sorcery.json`, `abjurer.json` and `diviner.json` are the fourth group. `spells/summon-aberration.json`, `summon-celestial.json`, `summon-construct.json`, `arms-of-hadar.json` and `mind-sliver.json` go with them, with the spirits in `summons`. They stay out of an online version too. `sim fight "a level 11 wild magic sorcerer against 2 ogres"` plays one.
 - A map's `squares` can have `water`, a list of squares deep enough to swim in. Moving through them costs 1 extra foot for each foot, except with a Swim Speed. An octopus's Ink Cloud and the other abilities that work only "while underwater" need it too. No map has any yet.
 - A map can also mark `sunlight: true` (or `squares.sunlight` for sunlit squares), `floor: "rock"` (default `"earth"`), `squares.running` (running water, which must also be in `water`), `squares.ice` (Difficult Terrain except with Ice Walk), and `squares.rock` (solid rock, which may overlap `wall` squares for natural rock). All are optional.
 - A map's `squares` can also have `trees`, a list of the squares with living trees, and `plants`, a list of the squares where plants grow, or `"all"`. They change nothing by themselves. Tree Stride (the spell and the dryad's), Plant Growth and Speak with Plants go by them. The Forest Road, the Light Woodland and the Open Field have them.
@@ -198,7 +224,7 @@ A state is plain JSON and never changes. After reading one from a file, give it 
 
 When someone may react, the fight stops and `legalOptions` gives that creature's choices, one of them to do nothing. `src/rules/moments.js` holds the moments between actions, such as a turn ending or a creature falling to 0 Hit Points. The ones inside a roll come from the engine. `src/rules/senses.js` says who can see whom and who can still react.
 
-The settings, with the rulings they come from, are in `src/rules/settings.js` (including `split.maximum` and `suffocating.starts` for monsters' special abilities, and `guardian.amulet`, `mimic.form`, `vampire.stake`, `insects.speed` and `halfDragon.origin` for monster traits) and `src/core/grid.js` (including `burrow.under`, whether a burrower passes under thin walls and doors).
+The settings, with the rulings they come from, are in `src/rules/settings.js` (including `split.maximum` and `suffocating.starts` for monsters' special abilities, and `guardian.amulet`, `mimic.form`, `vampire.stake`, `insects.speed` and `halfDragon.origin` for monster traits, `shapes.start` for the form a lycanthrope starts in, `guardian.stores` for the spell in a Shield Guardian, and `polymorph.unrated` for what a spell called) and `src/core/grid.js` (including `burrow.under`, whether a burrower passes under thin walls and doors).
 
 `src/rules/movement.js` has everything about moving. A move stops whenever another creature may react, such as with an Opportunity Attack. `legalOptions` then gives that creature's choices, each with `kind: 'reaction'`, and always one to do nothing. The move goes on after the answer. A move option goes the safest way. When it isn't safe, `provokes` names the enemies whose reach it leaves, and a cheaper but more dangerous way is an option of its own, with an `id` that ends in `:short`. `src/rules/moments.js` explains how other rules can add Reactions.
 
@@ -216,9 +242,11 @@ The same file offers jumps and dragging. An option with `jumps: true` is a leap,
 
 `src/rules/higher-options.js` offers the Wizard's and Sorcerer's spells of levels 3 to 5 that need more than a target: where a spirit, a hound or an Arcane Hand appears, what the hand does, whom a Resilient Sphere closes around, and where Passwall opens. `src/rules/metamagic.js` says which Metamagic a spell can have, and `src/handlers/lost-control.js` plays the turns of whoever Fear or Confusion has hold of. Someone dominated is on its master's side until the spell ends. Phantom Steed is cast before the fight, by a profile rule with `before-fight`. The tactics don't cast Passwall or Gaseous Form by themselves.
 
+`src/rules/highest-options.js` offers the spells of levels 6 to 9 that need more than a target: where walls, cages and several areas go, who leaves the fight along with a Teleport, which spell a Wish stands in for, and what goes on in later turns, such as a new target for Eyebite. Contingency, Create Undead, Forbiddance, Foresight, Heroes' Feast, Magic Jar, Regenerate, Simulacrum and Symbol are cast before the fight, by a profile rule with `before-fight`. Mind Blank can be cast either way. Symbol is only placed where it leaves its caster's own side more than 60 feet away. `content/srd/coverage.json` says for each spell what was left out. The tactics seldom cast Earthquake or Storm of Vengeance by themselves, because on most maps these would hit their own side too.
+
 `src/rules/familiars.js` puts a familiar on the map before the fight starts: a witch's, or that of a character who knows Find Familiar. For the second, a setup says `"familiar": { "form": "owl", "type": "fey", "at": "D8" }`.
 
-`src/handlers` holds the few rules that data can't describe. `knotted-cord.js` is the witch's charm. `command.js` carries out the word of a Command at the start of the target's turn, and `critical-move.js` offers the Champion's move after a Critical Hit. The Barbarian, Fighter, Monk and Rogue have `free-moves.js` (moves that come with something else, such as Tactical Shift), `retaliation.js`, `monk.js` (Deflect Attacks' redirect and Self-Restoration) and `initiative.js` (what comes back when Initiative is rolled). A creature that dropped its weapons picks them up again as `src/rules/hands.js` says.
+`src/handlers` holds the few rules that data can't describe. `knotted-cord.js` is the witch's Knotted Cord and Iron Nail, the two charms that answer a step. `command.js` carries out the word of a Command at the start of the target's turn, and `critical-move.js` offers the Champion's move after a Critical Hit. `legendary.js` asks for Legendary Actions after each turn, and does their parts one by one. The Barbarian, Fighter, Monk and Rogue have `free-moves.js` (moves that come with something else, such as Tactical Shift), `retaliation.js`, `monk.js` (Deflect Attacks' redirect and Self-Restoration) and `initiative.js` (what comes back when Initiative is rolled). A creature that dropped its weapons picks them up again as `src/rules/hands.js` says.
 
 `src/log/events.js` turns what the engine says into events, and `readableLog(events)` in `src/log/readable.js` turns a fight's events into the log people read. If a die were ever rolled without a reason, the log would show it as `unexplained-dice`.
 
@@ -234,7 +262,15 @@ There are two kinds. The **fast** tactics take the whole turn with the best scor
 
 `src/ai/holy.js` has what the Cleric and the Paladin do besides their attacks and spells: Holy Nimbus, a steed's own action, where an Aura of Protection does the most good, and whom to attack instead of someone in Sanctuary. `test/ai/holy.rules.js` has their test positions.
 
+`src/ai/highest.js` has the tactics for the spells of levels 6 to 9 that aren't weighed like others: leaving a lost fight with a Teleport, what to do in stopped time, how to get out of a Maze or a dance, and whose body to take with Magic Jar. `test/ai/highest-spells.rules.js` has their test positions.
+
 An area of effect is placed where it catches the most enemies and spares friends, also those at 0 Hit Points. Giving up Concentration costs what it still keeps up, such as the turns of whoever Hold Person holds. Parry and Uncanny Dodge are kept when someone worse is about to attack.
+
+`src/ai/legendary.js` picks a Legendary Action after someone else's turn, as often as it is worth a use, and says where a gold dragon puts back whom it banished. `test/ai/legendary.rules.js` has its test positions.
+
+`src/ai/items.js` has the tactics of magic items that aren't weighed like a spell or an attack: when to call back the snake of a Staff of the Python. What a charge or a scroll costs is in `price` in `score.js`. `test/ai/items.rules.js` has their test positions.
+
+`src/ai/arbanis.js` has when the witch uses a charm, and what the spells outside the SRD are worth. `test/ai/arbanis.rules.js` has its test positions and whole fights.
 
 `src/ai/martial.js` has what the Barbarian, Fighter, Monk and Rogue do: when to rage, attack recklessly or aim, and which Cunning Strike, Brutal Strike or mastery property goes with an attack. `test/ai/martial.rules.js` has their test positions.
 

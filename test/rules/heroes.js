@@ -9,7 +9,7 @@ const { catalog } = content;
 /** Feats that change nothing in a fight that a test could mistake for a class feature. */
 const PLAIN = ['ability-score-improvement', 'skilled'];
 
-/** Answers every open choice: a wanted option first, else the first legal one. */
+/** Answers every open choice: a wanted option first, else the first legal one. A witch is a Seer unless told otherwise. */
 function complete(build, wanted) {
   for (let i = 0; i < 1000; i++) {
     const found = resolve(build, catalog);
@@ -17,7 +17,7 @@ function complete(build, wanted) {
     if (!open) return build;
     const picked = found.selected(open);
     const free = found.options(open).filter((o) => !o.unavailable && !picked.includes(o.id));
-    const next = free.find((o) => wanted.includes(o.id)) ?? PLAIN.map((id) => free.find((o) => o.id === id)).find(Boolean) ?? free[0];
+    const next = free.find((o) => wanted.includes(o.id)) ?? PLAIN.map((id) => free.find((o) => o.id === id)).find(Boolean) ?? free.find((o) => o.id === 'seer') ?? free[0];
     build = builder.setChoice(build, catalog, open.key, [...picked, next.id]).build;
   }
   throw new Error('The character has more choices than expected.');

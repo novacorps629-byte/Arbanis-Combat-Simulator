@@ -1,0 +1,52 @@
+{
+  "id": "summon-construct",
+  "name": "Summon Construct",
+  "source": "arbanis",
+  "level": 4,
+  "school": "conjuration",
+  "lists": [
+    "wizard"
+  ],
+  "casting_time": "Action",
+  "range": "90 feet",
+  "components": "V, S, M",
+  "duration": "Concentration, up to 1 hour",
+  "concentration": true,
+  "description": "Our own summary. You call a Construct Spirit of clay, metal or stone to a free space you can see. It acts on its caster's Initiative, right after them, and vanishes at 0 Hit Points or when the spell ends. A higher spell slot makes it stronger.",
+  "mechanics": {
+    "summon": {
+      "forms": [
+        {
+          "id": "clay",
+          "name": "Clay",
+          "summon": "construct-spirit",
+          "choices": {
+            "form": "clay"
+          }
+        },
+        {
+          "id": "metal",
+          "name": "Metal",
+          "summon": "construct-spirit",
+          "choices": {
+            "form": "metal"
+          }
+        },
+        {
+          "id": "stone",
+          "name": "Stone",
+          "summon": "construct-spirit",
+          "choices": {
+            "form": "stone"
+          }
+        }
+      ],
+      "count": 1,
+      "turn": "after_caster",
+      "ends": [
+        "zero_hp",
+        "spell"
+      ]
+    }
+  }
+}

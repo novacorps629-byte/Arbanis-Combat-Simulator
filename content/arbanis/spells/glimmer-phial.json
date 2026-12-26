@@ -1,0 +1,28 @@
+{
+  "id": "glimmer-phial",
+  "name": "Glimmer Phial",
+  "source": "arbanis",
+  "level": 1,
+  "school": "transmutation",
+  "lists": [],
+  "casting_time": "Action",
+  "brew": true,
+  "range": "30 feet",
+  "components": "M",
+  "duration": "1 minute",
+  "description": "What a thrown brew does. The area is a Faerie Fire's: each creature in a 20-foot Cube makes a Dexterity saving throw or is outlined, sheds Dim Light and has Advantage on attack rolls against it, without Concentration. Nobody casts this as a spell.",
+  "mechanics": {
+    "save": {
+      "ability": "dex"
+    },
+    "sheds": 10,
+    "area": {
+      "shape": "cube",
+      "size": 20
+    },
+    "on_failed_save": [
+      "outlined",
+      "revealed"
+    ]
+  }
+}

@@ -19,8 +19,13 @@ const BODY = {
   loses_limb: () => 'loses a limb',
   suffocates: (count) => `is suffocating, and now has ${count} Exhaustion level${count === 1 ? '' : 's'}`,
   turns: () => 'turns into a monster',
+  escapes: () => 'turns to mist and gets away',
+  roots: () => 'takes root again',
+  stores: (_, spell) => `has ${spell} stored in it`,
 };
 const COVER = { half: 'Half Cover', three_quarters: 'Three-Quarters Cover' };
+/** The name of a condition: "hag-ridden" reads "Hag Ridden". */
+const words = (id) => id.split('-').map((x) => x[0].toUpperCase() + x.slice(1)).join(' ');
 const listing = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 
 /** " + 3 (Scimitar)", " - 1 (dex)": what is added to a roll. */
@@ -51,7 +56,13 @@ function teller(events) {
   const fight = events.find(({ type }) => type === 'fight');
   if (!fight) throw new Error('A log starts with the "fight" event, which names the creatures.');
   const creatures = new Map(fight.creatures.map((c) => [c.id, { ...c }]));
+  const escaped = new Set();
   const name = (id) => creatures.get(id)?.name ?? id;
+  /** What was picked: a creature, or a curse to pass on to one (Passed Down). */
+  const answered = (use) => {
+    const [, curse, to] = /^pass:(.+)@(.+)$/.exec(use) ?? [];
+    return curse ? `${words(curse)} for ${name(to)}` : name(use);
+  };
   const hpOf = (id) => `${creatures.get(id).hp}/${creatures.get(id).max}`;
 
   for (const { who: id, ...e } of events) if (e.type === 'joins') creatures.set(id, { id, ...e });
@@ -64,7 +75,7 @@ function teller(events) {
       const way = `${e.from}${up(e.fromUp)} to ${e.to}${up(e.toUp)}`.replace(/,$/, '');
       if (e.cause === 'Falling') return `${name(e.who)} falls from ${way}`;
       // Being pushed uses none of its movement, so there are no feet to give.
-      return e.cause ? `${e.cause} moves ${name(e.who)} ${way}` : `${e.jumps ? 'jumps' : 'moves'} ${way} (${e.free ? 'free, without provoking' : `${e.feet} feet${e.readied ? ' of a readied move' : ''}`})${e.drags ? `, dragging ${listing(e.drags.map(name))}` : ''}`;
+      return e.cause ? `${e.cause} moves ${name(e.who)} ${way}` : `${e.legendary ? `${name(e.who)} ` : ''}${e.jumps ? 'jumps' : 'moves'} ${way} (${e.free ? 'free, without provoking' : `${e.feet} feet${e.readied ? ' of a readied move' : ''}`})${e.drags ? `, dragging ${listing(e.drags.map(name))}` : ''}`;
     },
     joins: (e) => `${name(e.who)} appears at ${e.at} (AC ${e.ac}, ${e.hp}/${e.max} HP)`,
     arrives: ({ creature: c }) => {
@@ -80,7 +91,7 @@ function teller(events) {
     attack: (e, turn) => {
       const cover = e.cover ? ` with ${COVER[e.cover.degree]}${e.cover.by ? ` from ${e.cover.by}` : ''}` : '';
       const result = e.decoy ? `hits, but only a duplicate (${e.decoy.cause}, rolls ${listing(e.decoy.dice)})`
-        : e.critical ? 'Critical Hit' : e.hit ? 'hits' : e.automaticMiss ? 'natural 1, misses' : 'misses';
+        : e.critical ? 'Critical Hit' : e.hit ? 'hits' : e.automaticMiss ? 'natural 1, misses' : e.thwarted ? `misses because of ${e.thwarted}` : 'misses';
       const who = e.who === turn ? '' : `${name(e.who)}: `;
       return `${who}${e.with} at ${name(e.target)}, ${test(e, [e.with])} against AC ${e.ac}${e.parry ? ` (${e.parry.ac} from ${e.parry.cause})` : ''}${cover}, ${result}`;
     },
@@ -109,7 +120,7 @@ function teller(events) {
       const about = `${name(e.who)} ${ABILITIES[e.ability]} save${e.cause ? ` for ${e.cause}` : ''}`;
       const result = e.success ? 'succeeds' : 'fails';
       if (e.d20 === undefined) return `${about} ${result} automatically (${e.automatic})`;
-      return `${about}, ${test(e, [`${e.ability} save`])} against DC ${e.dc}, ${result}${e.legendaryResistance ? ' with Legendary Resistance' : ''}`;
+      return `${about}, ${test(e, [`${e.ability} save`])} against DC ${e.dc}, ${result}${e.legendaryResistance ? ' with Legendary Resistance' : ''}${e.turned ? ` because of ${e.turned}` : ''}`;
     },
     check: (e) => {
       const what = e.skill ? `${ABILITIES[e.ability]} (${e.skill})` : ABILITIES[e.ability];
@@ -124,21 +135,29 @@ function teller(events) {
     roll: (e) => `${e.cause}, rolls ${listing(e.dice)}${e.total === undefined ? '' : `, ${e.total}`}`,
     condition: (e) => `${name(e.who)} ${e.gained ? 'is now' : 'is no longer'} ${e.condition}`,
     effect: (e) => `${e.effect} ${e.gained ? 'now affects' : 'no longer affects'} ${name(e.who)}`,
-    status: (e) => `${name(e.who)} ${STATUS[e.status]}`,
+    // A vampire that has turned to mist isn't dead (Misty Escape).
+    status: (e) => `${name(e.who)} ${e.status === 'dead' && escaped.has(e.who) ? 'is out of the fight' : STATUS[e.status]}`,
     concentration: (e) => `${name(e.who)} ${e.on ? `concentrates on ${e.on}` : `stops concentrating on ${e.ended}`}`,
     choice: (e) => `${name(e.who)} has a choice: ${e.question}`,
-    answer: (e) => `${name(e.who)} says ${typeof e.use === 'string' ? `yes, with ${name(e.use)}` : e.use ? 'yes' : 'no'}`,
-    reaction: (e) => (e.used === null ? `${name(e.who)} doesn't react` : `${name(e.who)} reacts: ${e.label}`),
+    answer: (e) => `${name(e.who)} says ${typeof e.use === 'string' ? `yes, with ${e.with ?? answered(e.use)}` : e.use ? 'yes' : 'no'}`,
+    reaction: (e) => {
+      if (e.moment === 'turn_over') return e.used === null ? `${name(e.who)} takes no Legendary Action` : `${name(e.who)} takes a Legendary Action: ${e.label}`;
+      // The attack or the move that comes next says it all.
+      if (e.moment === 'legendary_goes_on') return null;
+      return e.used === null ? `${name(e.who)} doesn't react` : `${name(e.who)} reacts: ${e.label}`;
+    },
     drops: (e) => `${name(e.who)} drops what it holds`,
     shape: (e) => (e.form ? `${name(e.who)} takes the form of a ${e.form}` : `${name(e.who)} has its own form again`),
+    item: (e) => `${name(e.who)}'s ${e.item} ${e.does}`,
     'spell-stopped': (e) => `${name(e.who)}'s spell fails because of ${e.cause}`,
     'aims-at': (e) => `${e.cause} makes ${name(e.who)} aim at ${name(e.target)} instead`,
     away: (e) => (e.gone ? `${name(e.who)} is gone${e.forever ? ' for good' : ''} (${e.cause})` : `${name(e.who)} is back at ${e.at} (${e.cause})`),
     'attack-wall': (e) => `${e.with} at the ${e.label}${e.target ? ` on ${name(e.target)}` : ''}, ${test(e, ['other effects'])} against AC ${e.ac}, ${e.critical ? 'Critical Hit' : e.hit ? 'hits' : 'misses'}`,
     body: (e) => {
+      if (e.what === 'escapes') escaped.add(e.who);
       // Each half of a pudding has a Hit Point maximum of its own.
       if (e.max) Object.assign(creatures.get(e.who), { hp: e.hp, max: e.max });
-      return `${name(e.who)} ${BODY[e.what](e.count)}`;
+      return `${name(e.who)} ${BODY[e.what](e.count, e.label)}`;
     },
     'wall-damage': (e) => (e.target ? `(the ${e.label} on ${name(e.target)} ${e.left ? `has ${e.left} HP left` : 'is destroyed'})` : e.left ? `(that section of the ${e.label} has ${e.left} HP left)` : `(that section of the ${e.label} breaks)`),
     'zone-added': (e) => `${e.label} appears`,
@@ -166,8 +185,8 @@ export function readableLog(events) {
   // Whoever is called in the middle of a fight rolls later, in its round.
   const starts = events.filter(({ type, round }) => type === 'initiative' && !round);
   if (starts.length) lines.push(`- Initiative: ${starts.map((e) => tell.initiative(e)).join('; ')}.`);
-  const early = events.filter(({ type, round: when }) => when === 0 && type === 'action');
-  if (early.length) lines.push(`- Before the fight: ${early.map((e) => tell.action(e, null)).join('; ')}.`);
+  const early = events.filter(({ type, round: when }) => when === 0 && ['action', 'body'].includes(type));
+  if (early.length) lines.push(`- Before the fight: ${early.map((e) => tell[e.type](e, null)).join('; ')}.`);
   const order = events.find(({ type }) => type === 'order');
   if (order) lines.push(`- Order: ${order.order.map(name).join(', ')}.`);
 
@@ -193,7 +212,10 @@ export function readableLog(events) {
       const how = event.reason === 'fled' ? `, and the others have fled` : '';
       lines.push('', '## Result', '', event.winner ? `${event.winner} wins after ${rounds}${how}.` : `A draw after ${rounds}.`);
       for (const c of creatures.values()) lines.push(`- ${c.name}: ${c.hp}/${c.max} HP.`);
-    } else if (turn && tell[event.type]) told.push(tell[event.type](event, event.turn));
+    } else if (turn && tell[event.type]) {
+      const words = tell[event.type](event, event.turn);
+      if (words !== null) told.push(words);
+    }
   }
   finish();
   return `${lines.join('\n')}\n`;

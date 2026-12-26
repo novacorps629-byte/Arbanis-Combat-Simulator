@@ -1,0 +1,75 @@
+{
+  "id": "path-of-the-world-tree",
+  "name": "Path of the World Tree",
+  "source": "arbanis",
+  "class": "barbarian",
+  "description": "A Barbarian whose Rage draws on the tree that joins the worlds. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "rules": [
+        "vitality_of_the_tree"
+      ],
+      "traits": [
+        {
+          "name": "Vitality of the Tree",
+          "text": "When you start a Rage you gain Temporary Hit Points equal to your Barbarian level. At the start of each of your turns in the Rage, another creature within 10 feet of you can gain as many d6s of them as your Rage Damage bonus, which vanish when the Rage ends."
+        }
+      ]
+    },
+    "6": {
+      "rules": [
+        "branches_of_the_tree"
+      ],
+      "traits": [
+        {
+          "name": "Branches of the Tree",
+          "text": "While your Rage is active and a creature you can see starts its turn within 30 feet of you, you can use your Reaction: it makes a Strength save (DC 8 + your Strength modifier + Proficiency Bonus) or is teleported to a free space beside you, or the nearest free one if there is none, and you can make its Speed 0 until the end of that turn. A friend can let you do it."
+        }
+      ]
+    },
+    "10": {
+      "rules": [
+        "battering_roots"
+      ],
+      "traits": [
+        {
+          "name": "Battering Roots",
+          "text": "On your turn, your reach is 10 feet longer with Heavy and Versatile Melee weapons. When you hit with one on your turn, you can use the Push or Topple mastery property besides another."
+        }
+      ]
+    },
+    "14": {
+      "resources": [
+        {
+          "id": "travel-along-the-tree",
+          "name": "Travel Along the Tree (150 feet)",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "actions": [
+        {
+          "id": "travel-as-rage-starts",
+          "name": "Travel Along the Tree (as a Rage starts)",
+          "economy": "free",
+          "once_per_turn": true,
+          "subclass": "travel_along_the_tree"
+        },
+        {
+          "id": "travel-along-the-tree",
+          "name": "Travel Along the Tree",
+          "economy": "bonus_action",
+          "subclass": "travel_along_the_tree"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Travel Along the Tree",
+          "text": "When you start a Rage, and as a Bonus Action while it lasts, you can teleport up to 60 feet to a free space you can see. Once in each Rage it can be 150 feet, with up to six willing creatures within 10 feet of you, who arrive within 10 feet of you."
+        }
+      ]
+    }
+  }
+}

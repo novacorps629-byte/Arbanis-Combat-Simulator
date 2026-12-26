@@ -86,7 +86,7 @@ const WORKING_KEYS = [
   'corrodes', 'barbed', 'berserk', 'averse_to', 'slowed_by', 'rough_ground',
   'blurred', 'always_has', 'reactive', 'magic_proof', 'opened_by', 'bound',
   'adhesive', 'origin', 'deed', 'reacts', 'heads', 'head_reactions', 'limbs',
-  'reflects_spells',
+  'reflects_spells', 'stores', 'escapes',
 ];
 
 const modifier = (score) => Math.floor((score - 10) / 2);
@@ -190,7 +190,7 @@ function buildSpellLookup(catalog) {
   const byPlain = new Map();
   const spells = catalog?.spells ?? {};
   for (const [id, spell] of Object.entries(spells)) {
-    if (spell?.item_power) continue;
+    if (spell?.item_power || spell?.item_version) continue;
     byPlain.set(id, id);
     if (spell?.name) {
       byPlain.set(plainKey(spell.name), id);
@@ -254,6 +254,30 @@ const HEADER_START_RE = /^(?:Armor Class|AC|Initiative|Hit Points|HP|Speed|MOD\s
 
 const HEADER_LABEL_RE = /^(Armor Class|AC|Initiative|Hit Points|HP|Speed|Saving Throws?|Skills?|(?:Damage )?(?:Vulnerabilities|Resistances|Immunities)|Condition Immunities|Gear|Senses|Languages|Challenge Rating|Challenge|CR|Proficiency Bonus)\s*:{1,2}\s*/i;
 
+const LABELS = 'Armor Class|AC|Initiative|Hit Points|HP|Speed|Saving Throws?|Skills?|(?:Damage )?(?:Vulnerabilities|Resistances|Immunities)|Condition Immunities|Gear|Senses|Languages|Challenge(?: Rating)?|CR|Proficiency Bonus';
+/** A dot or a bar between two things on one line, as in "AC 14 \u00B7 HP 65 (10d8 + 20) \u00B7 Speed 30 ft." */
+const DIVIDER = /\s*[\u00B7\u2022\u2027\u2219\u22C5|]\s*/;
+/** The same without one, or with a comma: "AC 14, HP 65 (10d8 + 20), Speed 30 ft." */
+const NEXT_NUMBER = /[,;]?\s+(?=[*_]*(?:Armor Class|AC|Initiative|Hit Points|HP|Speed|Challenge(?: Rating)?|CR)[*_]*:?[*_]*\s*[+\u2212\u2013-]?\d)/i;
+
+/** One line of the header as the lines it would be in a book, each with its own label in front. */
+function splitHeaderLine(line) {
+  const bare = line.replace(/^[-\u2022*]\s+/, '');
+  const isLabel = (part) => new RegExp(`^[*_]*(?:${LABELS})\\b`, 'i').test(part);
+  const parts = [];
+  for (const part of bare.split(DIVIDER)) {
+    // What has no label of its own goes on with the thing before it: "Skills Deception +4 \u00B7 Stealth +7".
+    if (parts.length && part && !isLabel(part)) parts[parts.length - 1] += `${/^[*_]*(?:Str|Dex|Con|Int|Wis|Cha|\d+ \()/i.test(part) ? ' ' : ', '}${part}`;
+    else if (part) parts.push(part);
+  }
+  return parts.flatMap((part) => (isLabel(part) || SIZE_RE.test(stripMd(part)) ? part.split(NEXT_NUMBER) : [part]));
+}
+
+/** A line of the header that comes after the Challenge Rating, and not a trait such as "Speed Burst. The ...". */
+const isLateHeader = (clean) => /^(?:Armor Class|AC|Initiative|Hit Points|HP|Speed)\s+[+-]?\d/i.test(asciiDash(clean))
+  || /^(?:Str|Dex|Con|Int|Wis|Cha)(?:$|\s+(?:\d|Dex\b))/i.test(clean)
+  || (/^(?:Saving Throws?|Skills?|(?:Damage )?(?:Vulnerabilities|Resistances|Immunities)|Condition Immunities|Senses|Languages)\s+\S/i.test(clean) && !/^[^.,;\d]{0,60}\.\s/.test(clean));
+
 function isSectionHeading(line) {
   const clean = stripMd(line).replace(/:$/, '').trim().toLowerCase();
   return SECTION_HEADINGS.get(clean) ?? null;
@@ -266,7 +290,10 @@ function isSectionHeading(line) {
  */
 function splitDocument(text) {
   const rawLines = text.split('\n').map((l) => l.replace(/^(?:>\s*)+/, '').trim());
-  const nonEmpty = rawLines.filter((l) => l !== '' && !/^[-=_*]{3,}$/.test(l));
+  const lines = rawLines.filter((l) => l !== '' && !/^[-=_*]{3,}$/.test(l));
+  const firstHeading = lines.findIndex((line) => isSectionHeading(line));
+  // Only the lines before the abilities: a trait may have a dot in it, or say "Speed 30 feet".
+  const nonEmpty = lines.flatMap((line, i) => (i === 0 || (firstHeading >= 0 && i >= firstHeading) || /^\*{0,3}[A-Z][^.\u00B7|]{0,60}\.\*{0,3} /.test(line.replace(/\bft\./g, 'ft')) ? [line] : splitHeaderLine(line)));
 
   // Find size/type line (usually line 1, right after the creature name).
   let sizeIndex = -1;
@@ -293,6 +320,7 @@ function splitDocument(text) {
   }
 
   const headerLines = [];
+  const notes = [];
   const sections = {
     traits: [],
     actions: [],
@@ -318,6 +346,10 @@ function splitDocument(text) {
     }
 
     if (currentSection !== null) {
+      if (isAdvice(line) && /[.!?)]$/.test(nonEmpty[i - 1])) {
+        notes.push(line);
+        continue;
+      }
       if (currentSection in sections) sections[currentSection].push(line);
       else sections.extra[currentSection].push(line);
       continue;
@@ -326,6 +358,11 @@ function splitDocument(text) {
     // Still in header — check whether we've passed CR / Challenge and hit an unlabeled trait/action.
     if (seenCr) {
       if (/^Proficiency Bonus\b/i.test(clean)) {
+        headerLines.push(clean);
+        continue;
+      }
+      // Some layouts have the Challenge Rating at the top.
+      if (isLateHeader(clean) || (/^[\d+\-()\s]+$/.test(asciiDash(clean)) && /^(?:Str|Dex|Con|Int|Wis|Cha|[\d(])/i.test(headerLines.at(-1)))) {
         headerLines.push(clean);
         continue;
       }
@@ -379,7 +416,7 @@ function splitDocument(text) {
     }
   }
 
-  return { name, sizeLine, headerLines, sections };
+  return { name, sizeLine, headerLines, sections, notes };
 }
 
 // --- Header field parsers --------------------------------------------------------------------
@@ -462,6 +499,11 @@ function parseAbilitiesAndSaves(headerLines, doubtful) {
     }
   }
 
+  // Only the scores: "Str 14, Dex 16", or one on each line. The modifiers follow from them.
+  if (Object.keys(abilities).length < 6) {
+    for (const m of joined.matchAll(/\b(Str|Dex|Con|Int|Wis|Cha)[ :]+(\d{1,2})(?=[,;]?\s*(?:$|(?:Str|Dex|Con|Int|Wis|Cha)\b))/gim)) abilities[m[1].toLowerCase()] ??= Number(m[2]);
+  }
+
   // Explicit 2014 "Saving Throws Dex +5, Con +9, Wis +4" line (overrides defaults).
   for (const line of headerLines) {
     const m = /^Saving Throws?\s+(.+)$/i.exec(asciiDash(line));
@@ -513,7 +555,7 @@ function parseSpeed(text, doubtful) {
       continue;
     }
 
-    const m = /^(?:(Burrow|Climb|Fly|Swim|Walk)\s+)?(\d+)\s*(?:ft\.?|feet)(\s*\(hover\))?$/i.exec(part);
+    const m = /^(?:(Burrow|Climb|Fly|Swim|Walk)\s+)?(\d+)\s*(?:ft\.?|feet|')?(\s*\(hover\))?$/i.exec(part);
     if (m) {
       const mode = (m[1] ?? 'walk').toLowerCase();
       const feet = Number(m[2]);
@@ -725,7 +767,9 @@ function parseEntryStart(line, prevLine) {
   const stripped = stripInlineMd(line);
   if (SUB_LABEL_RE.test(stripped) || SPELL_LINE_RE.test(stripped) || /^\d/.test(stripped)) return null;
 
-  const plain = /^([A-Z][A-Za-z0-9'’/, -]{0,55}(?:\s*\([^)]{1,45}\))?)\.(?:\s+([\s\S]+))?$/.exec(line);
+  // "Who? (Recharge 5-6). Wisdom Saving Throw: ...": right before an attack or a save, any signs can be in a name.
+  const plain = /^(\p{Lu}[^.:]{0,55}?(?:\s*\([^)]{1,45}\))?)[.:?!]\s+([_*]*(?:(?:Melee|Ranged)[\w ]*Attack(?: Roll)?|(?:Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Saving Throw)[_*]*:[\s\S]+)$/u.exec(line)
+    ?? /^(\p{Lu}[\p{L}0-9'\u2019/, ?!&-]{0,55}(?:\s*\([^)]{1,45}\))?)\.(?:\s+([\s\S]+))?$/u.exec(line);
   if (!plain) return null;
   const candidate = stripInlineMd(plain[1]).trim();
   const body = (plain[2] ?? '').trim();
@@ -1064,6 +1108,37 @@ export function unreadPart(entry, origin = null) {
   const here = entry.attack ? entry.attack.on_hit : entry.save.effects;
   const read = entry.attack ? again.attack.on_hit : again.save.effects;
   return (here?.length ?? 0) > (read?.length ?? 0) ? '' : again.left;
+}
+
+// How a Legendary Action begins that moves: "The dragon moves up to half its Speed, and it makes ...",
+// or "The sphinx can teleport up to 30 feet to an unoccupied space it can see, and ...".
+const MOVES_FIRST = /^The [^.]+? (?:can )?moves? up to (half )?its (Fly )?Speed( without provoking Opportunity Attacks)?(?:,? and |\.\s*|$)/i;
+const TELEPORTS_FIRST = /^The [^.]+? (?:can )?teleports? up to (\d+) feet to an unoccupied space (?:that )?it can see(?:,? and |\.\s*|$)/i;
+const FLIES_LAST = /, and it can fly up to half its Fly Speed(?=\.)/i;
+const ONCE = /(?:Failure or Success:\s*)?The [^.]+? can't take this action again until the start of its next turn\.?/i;
+
+/** The words of a Legendary Action, without the ones that say how often. */
+const legendaryWords = (text) => asciiDash(stripInlineMd(text)).replace(/\s+/g, ' ').replace(ONCE, '').trim();
+
+/** The move or teleport in a Legendary Action's text, as `MonsterActionSchema.deed` has it, or nothing. */
+function legendaryMove(text) {
+  const words = legendaryWords(text);
+  const goes = MOVES_FIRST.exec(words);
+  if (goes) return { deed: { do: 'move', share: goes[1] ? 0.5 : 1, ...(goes[2] ? { flies: true } : {}), ...(goes[3] ? { safe: true } : {}) } };
+  const teleports = TELEPORTS_FIRST.exec(words);
+  if (teleports) return { deed: { do: 'teleport', feet: Number(teleports[1]) } };
+  return FLIES_LAST.test(words) ? { deed: { do: 'move', share: 0.5, flies: true }, deed_last: true } : {};
+}
+
+/** What the text of a Legendary Action says that its data doesn't do, or ''. For data that this reader made. */
+export function unreadLegendary(entry, origin = null) {
+  const words = legendaryWords(entry.text).replace(entry.deed_last ? FLIES_LAST : /$^/, '');
+  const rest = entry.deed && !entry.deed_last ? words.replace(MOVES_FIRST, '').replace(TELEPORTS_FIRST, '') : words;
+  if (entry.save) return parseSave(entry.text.replace(/\s+/g, ' ').replace(ONCE, ''), origin)?.left ?? '';
+  if (entry.casts) return rest.split(/(?<=\.) /).filter((x) => !/\bcasts?\b/i.test(x)).join(' ');
+  if (entry.attacks?.length) return rest.replace(/^(?:it|the [^.]+?) makes? (?:one|a|an) [A-Z][^.,]*? attack\.?/i, '').trim();
+  if (entry.uses) return rest.replace(/^If the [^,]+? has at least one creature Charmed or Grappled, (?=it )/, '').replace(entry.regains ? / and regains \d+ \(\d+d\d+\) Hit Points/i : /$^/, '').replace(/^(?:it|the [^.]+?) uses [^.,]+?\.?$/i, '').trim();
+  return rest;
 }
 
 /** The damage in a trait's text that its data leaves out, and whatever else an aura does. */
@@ -1420,6 +1495,25 @@ function parseLegendaryUses(intro) {
   return null;
 }
 
+/** Whether an ability only says to choose one of those after it, such as "Breath Weapons (Recharge 5-6)". */
+export const isChoice = ({ text, recharge }, next) => Boolean(recharge && next?.save && next.recharge === recharge && /\bone of the following\b/i.test(text));
+
+const SLOW = /\b(?:has (?:touched|held|watched|studied|been touching)|touches|holds|watches|studies|spends|takes)\b[^.:]*?\b((?:at least )?(?:\d+|one|ten|an) (?:minutes?|hours?))\b/i;
+
+/**
+ * How long an ability takes to do, such as "1 minute", when that is too long for a fight: "one creature it
+ * has touched for 1 minute". Only what comes before the save counts, not how long its effect stays.
+ */
+export function tooSlow({ text, attack }) {
+  if (attack) return '';
+  const [before] = stripInlineMd(text).split(/\b(?:Failure|Success|Failure or Success):|\bmust (?:make|succeed)\b/i);
+  return before.length < text.length ? SLOW.exec(before)?.[1] ?? '' : '';
+}
+
+/** Advice for whoever runs the game, after the last ability: "One is a Moderate fight for four 3rd-level characters." */
+const isAdvice = (line) => /\b(?:Low|Moderate|High|Easy|Medium|Hard|Deadly)\b.*\b(?:fight|encounter|challenge)\b|\b(?:fight|encounter|challenge)\b.*\b(?:Low|Moderate|High|Easy|Medium|Hard|Deadly)\b/.test(line)
+  && /\b(?:characters?|part(?:y|ies)|adventurers|level)\b/i.test(line);
+
 /** Checks whether an ability entry has a working mechanical field. */
 function isWorkingAction(entry) {
   if (entry.attacks?.length) return true;
@@ -1481,7 +1575,9 @@ function splitTopLevel(text, sepRe) {
  *   read: string[],
  *   doubtful: string[],
  *   unfinished: { name: string, section: string, reason: string }[],
- * }}
+ *   missing?: string[],
+ *   notes?: string[],
+ * }} `missing` is what has to be there before there is a creature, such as `speed`, `dex` or `type`
  */
 export function readStatBlock(rawText, catalog = {}) {
   const read = [];
@@ -1502,7 +1598,8 @@ export function readStatBlock(rawText, catalog = {}) {
   }
 
   const normalized = normalizeText(rawText);
-  const { name, sizeLine, headerLines, sections } = splitDocument(normalized);
+  const { name, sizeLine, headerLines, sections, notes } = splitDocument(normalized);
+  if (notes.length) read.push(`Left out, because it isn't part of the creature: "${notes.join(' ')}"`);
   const spellMap = buildSpellLookup(catalog);
 
   // 1. Name, Size, Type, Alignment.
@@ -1685,7 +1782,7 @@ export function readStatBlock(rawText, catalog = {}) {
   // Check core required fields — never silently invent AC, HP, Speed, Abilities, or CR!
   if (armor_class === null) doubtful.push('Could not find Armor Class (AC).');
   if (hit_points === null) doubtful.push('Could not find Hit Points (HP).');
-  if (!Object.keys(speed).length && !speed_note) doubtful.push('Could not find Speed.');
+  if (!Object.keys(speed).length) doubtful.push('Could not find Speed.');
   if (!crInfo) doubtful.push('Could not find Challenge Rating (CR).');
 
   // Reconcile PB, Initiative, Passive Perception, Save consistency.
@@ -1832,6 +1929,8 @@ export function readStatBlock(rawText, catalog = {}) {
     }
 
     const parsedSave = parseSave(raw.text, origin);
+    // It can't happen in a fight, so nothing is unfinished either.
+    if (parsedSave && tooSlow(entry)) return entry;
     if (parsedSave) {
       entry.save = parsedSave.save;
       if (parsedSave.left) partly(entryName, 'actions', parsedSave.left);
@@ -1852,7 +1951,10 @@ export function readStatBlock(rawText, catalog = {}) {
     const end = after.findIndex(({ save, recharge }) => !save || recharge);
     const ways = after.slice(0, end < 0 ? undefined : end).filter(({ name }) => !/breath/i.test(entry.name) || /breath/i.test(name));
     for (const way of ways) way.recharge = entry.recharge;
-    if (ways.length) doubtful.push(`${entry.name}: ${ways.map(({ name }) => name).join(' and ')} share one recharge in the text, but here each recharges by itself.`);
+    if (!ways.length) return;
+    // Its own text only says to choose, so nothing of it is left out.
+    unfinished.splice(unfinished.findIndex(({ name, section }) => name === entry.name && section === 'actions'), 1);
+    doubtful.push(`${entry.name}: ${ways.map(({ name }) => name).join(' and ')} share one recharge in the text, but here each recharges by itself.`);
   });
   // "Roar (3/Day). ... the sequence resets when it takes a Long Rest: First Roar. ... Second Roar. ..."
   actions.forEach((entry, i) => {
@@ -1942,8 +2044,10 @@ export function readStatBlock(rawText, catalog = {}) {
       name: entryName,
       text: raw.text,
       ...(once_per_round ? { once_per_round: true } : {}),
+      ...legendaryMove(raw.text),
     };
     if (costs && costs > 1) {
+      partly(entryName, 'legendary_actions', `It costs ${costs} uses, and takes only one here.`);
       doubtful.push(`Legendary Action "${entryName}" costs ${costs} actions in 2014 rules; the 2024 simulator tracks legendary actions as 1 use each.`);
     }
 
@@ -1962,17 +2066,23 @@ export function readStatBlock(rawText, catalog = {}) {
       const usesM = /\buses\s+([A-Z][\w' -]+?)(?:\.|,|\s+if\s+available|\s+and\s+)/.exec(clean);
       if (usesM && usesM[1] !== 'Spellcasting' && actionNames.includes(usesM[1])) {
         entry.uses = usesM[1];
+        const [, regains] = /\band regains \d+ \((\d+d\d+)\) Hit Points\b/i.exec(clean) ?? [];
+        if (regains) entry.regains = regains;
       }
     }
     if (!entry.attacks?.length && !entry.uses) {
       const parsedCasts = parseCasts(entryName, raw.text, spellMap, baseCast, doubtful, unfinished, 'legendary_actions');
       if (parsedCasts) entry.casts = parsedCasts;
       else {
-        const parsedSave = parseSave(raw.text, origin);
+        // A line can end in the middle of the damage, as in the SRD's Thunderclap.
+        const parsedSave = parseSave(raw.text.replace(/\s+/g, ' '), origin);
         if (parsedSave) entry.save = parsedSave.save;
       }
     }
-    unfinished.push({ name: entryName, section: 'legendary_actions', reason: 'Legendary Actions are kept as text and reported as unfinished in quick fights.' });
+    const works = entry.deed || entry.attacks?.length || entry.uses || entry.casts || entry.save;
+    const left = works ? unreadLegendary(entry, origin) : '';
+    if (!works) unfinished.push({ name: entryName, section: 'legendary_actions', reason: 'Legendary Action is kept as text only.' });
+    else if (left) partly(entryName, 'legendary_actions', left);
     return entry;
   });
 
@@ -2017,14 +2127,19 @@ export function readStatBlock(rawText, catalog = {}) {
     && creature_type
     && armor_class !== null
     && hit_points !== null
-    && (Object.keys(speed).length > 0 || speed_note)
+    && Object.keys(speed).length > 0
     && missingAbilities.length === 0
     && crInfo !== null,
   );
 
   if (!hasCore) {
+    const missing = {
+      name: !creatureName, type: !size || !creature_type, armor_class: armor_class === null, hit_points: hit_points === null,
+      speed: !Object.keys(speed).length, ...Object.fromEntries(missingAbilities.map((ab) => [ab, true])), cr: !crInfo,
+    };
     return {
       ok: false,
+      missing: Object.keys(missing).filter((key) => missing[key]),
       format,
       monster: null,
       read,
@@ -2099,6 +2214,7 @@ export function readStatBlock(rawText, catalog = {}) {
 
   return {
     ok: true,
+    notes,
     format,
     monster,
     read,

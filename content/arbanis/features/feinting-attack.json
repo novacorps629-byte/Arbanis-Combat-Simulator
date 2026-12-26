@@ -1,0 +1,28 @@
+{
+  "id": "feinting-attack",
+  "name": "Feinting Attack",
+  "source": "arbanis",
+  "category": "maneuver",
+  "description": "As a Bonus Action, spend a Superiority Die to feint at a creature within 5 feet of you. Your next attack roll against it this turn has Advantage, and on a hit you add the die to the damage. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "grants": {
+    "rules": [
+      "maneuver_feinting_attack"
+    ],
+    "actions": [
+      {
+        "id": "feinting-attack",
+        "name": "Feinting Attack",
+        "economy": "bonus_action",
+        "subclass": "feinting_attack",
+        "target": "other",
+        "range": 5
+      }
+    ],
+    "traits": [
+      {
+        "name": "Feinting Attack",
+        "text": "As a Bonus Action, spend a Superiority Die to feint at a creature within 5 feet of you. Your next attack roll against it this turn has Advantage, and on a hit you add the die to the damage."
+      }
+    ]
+  }
+}

@@ -139,6 +139,11 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 9
+          },
+          "rolled": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
           }
         },
         "required": [
@@ -159,7 +164,10 @@
               "type": "string",
               "enum": [
                 "wild-shape",
-                "polymorph"
+                "polymorph",
+                "shapechange",
+                "true-polymorph",
+                "animal-shapes"
               ]
             }
           },
@@ -219,6 +227,11 @@
         "minimum": 1,
         "maximum": 9007199254740991
       }
+    },
+    "withered": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
     },
     "prayed_for": {
       "type": "boolean"
@@ -327,6 +340,9 @@
             }
           },
           "expires": {
+            "type": "boolean"
+          },
+          "away": {
             "type": "boolean"
           },
           "notes": {

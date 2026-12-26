@@ -14,11 +14,13 @@ import {
   type Ability,
   type AdvantageTarget,
   type ArmorDef,
+  type Charm,
   type DamageRider,
   type Effect,
   type EffectCondition,
   type EffectOp,
   type EffectTarget,
+  type FeatureActionDef,
   type FeatureRule,
   type ItemHit,
   type MagicItemDef,
@@ -86,6 +88,8 @@ export interface AttackRider {
 
 export interface AttackLine {
   readonly name: string;
+  /** Only when a feature gives it (the Archer of a Starry Form; P53, our addition). */
+  readonly granted_only?: true;
   // P31, our additions, from a monster's stat block (`MonsterActionSchema.attack`).
   readonly charge?: number;
   readonly advantage?: "grappled" | "damaged" | "first_round";
@@ -237,11 +241,16 @@ export interface FeatureActionLine {
     /** A witch's curse: `FeatureActionSchema` says what that means. */
     readonly curse: boolean;
     readonly until_its_turn: boolean;
+    readonly until_its_turn_ends?: true;
     readonly dazes?: boolean;
     readonly repeats: boolean;
   } | null;
   /** It marks its target for `fate` (Marked Fate). */
   readonly marks_fate: boolean;
+  readonly per_turn?: number;
+  readonly charm?: Charm;
+  readonly recalls?: true;
+  readonly cauldron?: "boil_over" | "transmute" | "share";
   readonly needs_sight: boolean;
   /** The limited use it can spend instead of the Reaction, against a creature so marked. */
   readonly fate: string | null;
@@ -255,8 +264,11 @@ export interface FeatureActionLine {
   readonly most?: number;
   readonly sees?: boolean;
   readonly hallows?: boolean;
+  /** What it does is in `services/subclasses.ts` (P50 to P53). */
+  readonly subclass?: NonNullable<FeatureActionDef["subclass"]>;
   readonly presents?: boolean;
   readonly slot_restores?: number;
+  readonly slot_or_higher?: boolean;
   readonly creature_types: readonly string[];
   readonly removes: readonly string[];
   /** The damage its reaction takes off an attack that hits (Deflect Attacks). */
@@ -285,7 +297,7 @@ export interface FeatureActionLine {
     /** 0: it doesn't change the total (Advantage, or a number in place of the d20). */
     readonly sign: 1 | -1 | 0;
     /** Before the roll: what it gives it. */
-    readonly mode: "advantage" | "disadvantage" | null;
+    readonly mode: "advantage" | "disadvantage" | "normal" | null;
     readonly replaces: boolean;
     /** Attack rolls aimed at anyone, at the reactor, or at the reactor or an ally. */
     readonly against: "any" | "you" | "ally";
@@ -360,6 +372,8 @@ export interface CarriedItem {
   /** Its magic applies: worn or held (or carried, for some), and attuned if it must be. */
   readonly active: boolean;
   readonly attuned: boolean;
+  /** It isn't in its holder's hands: planted in the ground, or a snake (P46; our addition). */
+  readonly away?: boolean;
   readonly variant: string | null;
   /** Charges it has left; `null` without any. */
   readonly charges_left?: number | null;
@@ -395,7 +409,11 @@ export interface PlayContext {
   /** What its ability scores lost (P31, our addition). */
   readonly ability_lost?: Partial<Record<Ability, number>>;
   /** Spells on it that last for hours (Mage Armor, Aid). */
-  readonly lasting?: readonly { readonly spell: string; readonly slot_level: number }[];
+  readonly lasting?: readonly {
+    readonly spell: string;
+    readonly slot_level: number;
+    readonly rolled?: number;
+  }[];
   /** It holds a weapon that isn't a Monk weapon (our addition). */
   readonly other_weapon?: boolean;
   /** Pact of the Blade (SRD p. 74; P26): conjured weapon or bonded carried item. */
@@ -428,8 +446,10 @@ export interface DerivedSheet {
   readonly untrained_armor: string | null;
   readonly initiative: Stat;
   readonly speed: Stat;
-  /** Climb, Fly and Swim Speeds in feet; 0 without one (our addition). */
-  readonly special_speeds: Readonly<Record<"climb" | "fly" | "swim", number>>;
+  /** Climb, Fly and Swim Speeds in feet; 0 without one (our addition). Only a form can burrow. */
+  readonly special_speeds: Readonly<Record<"climb" | "fly" | "swim", number>> & {
+    readonly burrow?: number;
+  };
   readonly size: Size | null;
   readonly darkvision: number;
   /** Feet of Truesight, 0 without it (Boon of Truesight; our addition). */
@@ -475,6 +495,8 @@ export interface DerivedSheet {
   readonly actions: readonly FeatureActionLine[];
   /** Rules in code switched on by features (`evasion`, `reliable_talent`, `potent_cantrip`). */
   readonly rules: readonly FeatureRule[];
+  /** The brews a witch knows how to make, by the ids of the items (P36). */
+  readonly recipes?: readonly string[];
   /** Ability modifiers added to some spells' damage, with the modifier now (`bonus`). */
   readonly spell_damage: readonly (SpellDamage & {
     readonly bonus: number;
@@ -763,15 +785,21 @@ export function computeSheet(
       const classLevel = from.class_id ? (classLevels.get(from.class_id) ?? 0) : 0;
       if (op === "add") parts.push({ source, value: value * classLevel });
     }
-    for (const { spell: id, slot_level } of play?.lasting ?? []) {
+    for (const { spell: id, slot_level, rolled } of play?.lasting ?? []) {
       const spell = lookup(catalog.spells, id);
       const lasts = spell?.mechanics?.lasts;
+      if (spell && rolled) parts.push({ source: spell.name, value: rolled });
       if (!spell || !lasts?.hit_points) continue;
       const more = (lasts.upcast ?? 0) * (slot_level - spell.level);
       parts.push({ source: spell.name, value: lasts.hit_points + more });
     }
     maxHp = stat(parts);
   }
+
+  // What spells that last for hours give besides (Heroes' Feast; P27)
+  const lastingSpells = (play?.lasting ?? []).map(
+    ({ spell }) => lookup(catalog.spells, spell)?.mechanics?.lasts,
+  );
 
   // Initiative
   const initiative = stat([
@@ -816,11 +844,11 @@ export function computeSheet(
   // SRD "Changes to Your Speeds": what lowers the Speed lowers the special speeds as much.
   const speedNow = speedParts.reduce((total, p) => total + p.value, 0);
   const slowed = speedParts.reduce((total, p) => total + Math.min(0, p.value), 0);
-  const specialSpeed = (kind: "climb" | "fly" | "swim"): number =>
+  const specialSpeed = (kind: "climb" | "fly" | "swim" | "burrow"): number =>
     Math.max(
       0,
       form?.speed[kind] && !stopped ? form.speed[kind] + slowed : 0,
-      ...effects(`speed.${kind}`).map(([op, value]) =>
+      ...(kind === "burrow" ? [] : effects(`speed.${kind}`)).map(([op, value]) =>
         stopped ? 0 : op === "add" ? speedNow + value : value + slowed,
       ),
     );
@@ -852,12 +880,16 @@ export function computeSheet(
     beast === undefined ? mine : Math.max(mine, beast + more);
   const saveProfs = own.savingThrows();
   const allSaves = sum(effects("saves"));
+  // Improved Circle Forms (Circle of the Moon; our addition): Wisdom on Constitution saves in a form.
+  const moonlit = form && res.sources.some((x) => x.grants.rules.includes("improved_circle_forms"));
   const savingThrows = mapAbilities((a) => ({
-    modifier: orForm(
-      mod[a] + (saveProfs.has(a) ? pb : 0) + allSaves + sum(effects(`save.${a}`)) + d20Penalty,
-      form?.saving_throws[a],
-      allSaves + d20Penalty,
-    ),
+    modifier:
+      (moonlit && a === "con" ? mod.wis : 0) +
+      orForm(
+        mod[a] + (saveProfs.has(a) ? pb : 0) + allSaves + sum(effects(`save.${a}`)) + d20Penalty,
+        form?.saving_throws[a],
+        allSaves + d20Penalty,
+      ),
     proficient: saveProfs.has(a),
   }));
   const ownedSkills = own.skills();
@@ -910,11 +942,27 @@ export function computeSheet(
     // Martial Arts works only "while you are unarmed or wielding only Monk weapons and you aren't
     // wearing armor or wielding a Shield" (p. 50).
     martialArtsDie: armor === null && shield === null && !play?.other_weapon ? martialArtsDie : 0,
+    danceDie: 0,
   };
   if (martialArtsDie && attackContext.martialArtsDie === 0) {
     warnings.push("Martial Arts doesn't work while you wear armor or wield a Shield.");
   }
-  const allRules = [...new Set([...res.sources, ...itemSources].flatMap((src) => src.grants.rules))];
+  const recipes = [
+    ...new Set(
+      res.choices
+        .filter((c) => c.definition.tag === "witch-recipes")
+        .flatMap((c) => res.selected(c)),
+    ),
+  ];
+  const allRules = [
+    ...new Set([...res.sources, ...itemSources].flatMap((src) => src.grants.rules)),
+  ];
+  // Dazzling Footwork (College of Dance; our addition): without armor or a Shield.
+  if (allRules.includes("dazzling_footwork") && armor === null && shield === null) {
+    const bard = classLevels.get("bard") ?? 0;
+    const die = lookup(catalog.classes, "bard")?.progression["Bardic Die"]?.[bard - 1];
+    attackContext.danceDie = Number(/(\d+)$/.exec(String(die))?.[1] ?? 0);
+  }
   const pactWeapon = allRules.includes("pact_of_the_blade") ? (play?.pact_weapon ?? null) : null;
   const attacks: AttackLine[] = [unarmedStrike(attackContext)];
   if (form) {
@@ -926,14 +974,19 @@ export function computeSheet(
     let bondedFound = false;
     for (const item of play.items) {
       const plain = lookup(catalog.weapons, item.base);
-      if (!plain) continue;
+      if (!plain || item.away) continue;
       const works = item.magic && (!item.magic.attunement || item.attuned);
       const magic = works ? item.magic : null;
       const weapon = magic ? changedWeapon(plain, magic, item.charges_left ?? null) : plain;
       const { attack, damage } = magic?.bonus ?? { attack: 0, damage: 0 };
       const isPact = pactWeapon !== null && pactWeapon.item === item.id;
       if (isPact) bondedFound = true;
-      const line = attackLine(weapon, attackContext, { name: item.name, attack, damage, pact: isPact });
+      const line = attackLine(weapon, attackContext, {
+        name: item.name,
+        attack,
+        damage,
+        pact: isPact,
+      });
       const held = {
         ...line,
         item: item.id,
@@ -1022,6 +1075,32 @@ export function computeSheet(
     spellSaveBonus,
   );
 
+  // The Archer of a Starry Form (Circle of the Stars; our addition): a ranged spell attack.
+  if (allRules.includes("archer_constellation")) {
+    const strong = allRules.includes("twinkling_constellations");
+    const parts = [{ dice: strong ? "2d8" : "1d8", bonus: mod.wis, type: "radiant" }];
+    attacks.push({
+      name: "Luminous Arrow",
+      granted_only: true,
+      kind: "ranged",
+      ability: "wis",
+      weapon: false,
+      properties: [],
+      riders: [],
+      attack_bonus: pb + mod.wis + spellAttackBonus,
+      damage: formatDamage(parts),
+      damage_type: "radiant",
+      damage_parts: parts,
+      two_handed_damage_parts: null,
+      light_extra_damage_parts: null,
+      cleave_damage_parts: null,
+      mastery: null,
+      notes: [],
+      reach: null,
+      range: { normal: 60, long: 60 },
+    });
+  }
+
   /** The spell save DC of a class's Spellcasting (Channel Divinity's DC). */
   const casting = res.sources.filter((src) => src.grants.spellcasting);
   const spellDc = (classId: string | null): number =>
@@ -1044,6 +1123,10 @@ export function computeSheet(
   if (form) size = formSize(form);
   const armorClass = ac.parts.reduce((total, p) => total + p.value, 0);
   const druid = classLevels.get("druid") ?? 0;
+  // Circle Forms (Circle of the Moon; our addition): better Beasts, a better AC and more
+  // Temporary Hit Points.
+  const moon = allRules.includes("circle_forms");
+  const moonAc = moon ? 13 + mod.wis : 0;
 
   const irresistible = res.sources.find((src) => src.grants.rules.includes("overwhelming_strike"));
   const overwhelming =
@@ -1064,9 +1147,14 @@ export function computeSheet(
     hit_dice: hitDice,
     // A feature's own way to work it out counts too, when that is better than the form's.
     armor_class:
-      form && form.armor_class >= armorClass
-        ? stat([{ source: form.name, value: form.armor_class }])
-        : stat(ac.parts),
+      form && moonAc > Math.max(form.armor_class, armorClass)
+        ? stat([
+            { source: "Circle Forms", value: 13 },
+            { source: ABBREVIATIONS.wis, value: mod.wis },
+          ])
+        : form && form.armor_class >= armorClass
+          ? stat([{ source: form.name, value: form.armor_class }])
+          : stat(ac.parts),
     armor_worn: armor ? armor.name : null,
     untrained_armor: untrainedArmor,
     initiative,
@@ -1075,6 +1163,7 @@ export function computeSheet(
       climb: specialSpeed("climb"),
       fly: specialSpeed("fly"),
       swim: specialSpeed("swim"),
+      ...(form?.speed.burrow ? { burrow: specialSpeed("burrow") } : {}),
     },
     size,
     overwhelming_strike: overwhelming ? scores[overwhelming] : null,
@@ -1105,6 +1194,7 @@ export function computeSheet(
         ...res.granted("resistances"),
         ...(form?.resistances ?? []),
         ...itemSources.flatMap((s) => s.grants.resistances),
+        ...lastingSpells.flatMap((x) => x?.resists ?? []),
       ]),
     ],
     immunities: itemSources.flatMap((s) => s.grants.immunities ?? []),
@@ -1118,6 +1208,7 @@ export function computeSheet(
             .map((x) => x.condition),
         ),
         ...(form?.condition_immunities ?? []),
+        ...lastingSpells.flatMap((x) => x?.prevents ?? []),
         // Petrified: "You have Immunity to the Poisoned condition" (SRD p. 186).
         ...(play?.conditions.has("petrified") ? ["poisoned"] : []),
       ]),
@@ -1131,6 +1222,7 @@ export function computeSheet(
       }),
     ),
     rules: allRules,
+    ...(recipes.length ? { recipes } : {}),
     // A later one of the same key takes the place of an earlier one (Flurry of Blows at level 10).
     actions: latest(
       // Items' too, such as Gloves of Missile Snaring.
@@ -1241,17 +1333,24 @@ export function computeSheet(
                 bonus:
                   typeof a.save.damage.bonus === "number"
                     ? a.save.damage.bonus
-                    : mod[a.save.damage.bonus],
+                    : a.save.damage.bonus === "class_level"
+                      ? classLevel
+                      : mod[a.save.damage.bonus],
                 types: a.save.damage.types,
                 half: a.save.damage.half,
               },
               on_success: a.save.on_success,
               curse: a.save.curse ?? false,
               until_its_turn: a.save.until_its_turn ?? false,
+              ...(a.save.until_its_turn_ends ? { until_its_turn_ends: true as const } : {}),
               repeats: a.save.repeats ?? false,
               ...(a.save.dazes ? { dazes: true } : {}),
             },
             marks_fate: a.marks_fate ?? false,
+            ...(a.per_turn ? { per_turn: a.per_turn } : {}),
+            ...(a.charm ? { charm: a.charm } : {}),
+            ...(a.recalls ? { recalls: true as const } : {}),
+            ...(a.cauldron ? { cauldron: a.cauldron } : {}),
             needs_sight: a.needs_sight ?? false,
             fate: a.fate ? `${scope}:${a.fate}` : null,
             range: a.range,
@@ -1261,8 +1360,10 @@ export function computeSheet(
             ...(a.most ? { most: Math.max(1, mod[a.most]) } : {}),
             ...(a.sees ? { sees: true } : {}),
             ...(a.hallows ? { hallows: true } : {}),
+            ...(a.subclass ? { subclass: a.subclass } : {}),
             ...(a.presents ? { presents: true } : {}),
             ...(a.slot_restores ? { slot_restores: a.slot_restores } : {}),
+            ...(a.slot_or_higher ? { slot_or_higher: true } : {}),
             creature_types: a.creature_types,
             removes: a.removes,
             reduces_attack_damage: a.reduces_attack_damage && {
@@ -1274,7 +1375,13 @@ export function computeSheet(
             },
             inspiration_die: die ? Number(die) : null,
             halves_attack_damage: a.halves_attack_damage,
-            cast: a.cast && casts ? { spell: casts, summon: a.cast.summon ?? null } : null,
+            cast:
+              a.cast && casts
+                ? {
+                    spell: casts,
+                    summon: a.cast.summon ?? null,
+                  }
+                : null,
             modifies_roll: a.modifies_roll && {
               rolls: a.modifies_roll.rolls,
               when: a.modifies_roll.when,
@@ -1283,7 +1390,9 @@ export function computeSheet(
                   a.modifies_roll.sign as "add"
                 ] ?? 0,
               mode:
-                a.modifies_roll.sign === "advantage" || a.modifies_roll.sign === "disadvantage"
+                a.modifies_roll.sign === "advantage" ||
+                a.modifies_roll.sign === "disadvantage" ||
+                a.modifies_roll.sign === "normal"
                   ? a.modifies_roll.sign
                   : null,
               replaces: a.modifies_roll.sign === "replace",
@@ -1411,9 +1520,9 @@ export function computeSheet(
       druid >= 2
         ? {
             uses: "druid:wild-shape",
-            forms: knownForms(build, catalog, druid),
+            forms: knownForms(build, catalog, druid, moon),
             // "you gain a number of Temporary Hit Points equal to your Druid level"
-            temp_hp: druid,
+            temp_hp: moon ? 3 * druid : druid,
           }
         : null,
     form,
@@ -1665,10 +1774,12 @@ function limitedUses(
         const cls = lookup(catalog.classes, src.class_id);
         const value = cls?.progression[r.max.progression]?.[classLevel - 1];
         max = typeof value === "number" ? value : 0;
-      } else if (r.max.ability !== null) max = mod[r.max.ability];
+      } else if (r.max.ability !== null)
+        // "twice your Wizard level plus your Intelligence modifier" (Arcane Ward; P53)
+        max = mod[r.max.ability] + (r.max.per_class_level ?? 0) * classLevel;
       else if (r.max.proficiency) max = pb;
       else if (r.max.per_class_level !== null) max = r.max.per_class_level * classLevel;
-      max = Math.max(max, r.max.min);
+      max = Math.max(max, r.max.min) + (r.max.plus ?? 0);
       const previous = byKey.get(key);
       const { chosen } = r.casts ?? {};
       const pick = chosen ? res.choice(`${src.key}#${chosen.choice}`) : undefined;
@@ -1696,7 +1807,16 @@ function limitedUses(
       }
     }
   }
-  return [...byKey.values()].map((v) => v.line);
+  return [...byKey.values()].map(({ line }) => {
+    // War God's Blessing has no uses of its own, but those of Channel Divinity (P35).
+    const pool = poolOf(line);
+    return pool ? { ...line, max: byKey.get(pool)?.line.max ?? 0 } : line;
+  });
+}
+
+/** The key of the resource whose uses this one spends instead of its own (P35). */
+export function poolOf({ key, casts }: Pick<UsesLine, "key" | "casts">): string | null {
+  return casts?.spends ? `${key.split(":")[0]}:${casts.spends}` : null;
 }
 
 function spellcastingSummary(
@@ -1795,7 +1915,12 @@ interface AttackContext {
   featIds: ReadonlySet<string>;
   /** Martial Arts die size (6 = d6) while it applies, else 0. */
   martialArtsDie: number;
+  /** The Bardic Inspiration die of Dazzling Footwork (College of Dance), else 0 (our addition). */
+  danceDie: number;
 }
+
+/** What an Unarmed Strike with Dazzling Footwork says of itself (College of Dance; our addition). */
+export const DANCING = "Dazzling Footwork";
 
 function unarmedStrike(ctx: AttackContext): AttackLine {
   const strMod = abilityModifier(ctx.scores.str);
@@ -1820,6 +1945,12 @@ function unarmedStrike(ctx: AttackContext): AttackLine {
     reach: 5,
     range: null,
   });
+  if (ctx.danceDie && ctx.danceDie >= ctx.martialArtsDie) {
+    const best = Math.max(strMod, dexMod);
+    const parts = [{ dice: `1d${ctx.danceDie}`, bonus: dexMod, type: "bludgeoning" }];
+    const made = line(best + ctx.pb, parts, [DANCING]);
+    return { ...made, ability: dexMod >= strMod ? "dex" : "str" };
+  }
   if (!ctx.martialArtsDie) {
     // 1 + Strength modifier, never below 0.
     const parts = [{ dice: null, bonus: Math.max(0, 1 + strMod), type: "bludgeoning" }];
@@ -1934,6 +2065,18 @@ interface ResolvedRider {
 }
 
 function resolveRider(
+  def: DamageRider,
+  src: ActiveSource,
+  catalog: Catalog,
+  classLevels: ReadonlyMap<string, number>,
+): ResolvedRider | null {
+  const rider = plainRider(def, src, catalog, classLevels);
+  if (!rider || !def.half_level) return rider;
+  const level = src.class_id ? (classLevels.get(src.class_id) ?? 0) : 0;
+  return { ...rider, bonus: rider.bonus + Math.floor(level / 2) };
+}
+
+function plainRider(
   def: DamageRider,
   src: ActiveSource,
   catalog: Catalog,

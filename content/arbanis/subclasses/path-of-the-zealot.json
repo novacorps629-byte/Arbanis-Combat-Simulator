@@ -1,0 +1,205 @@
+{
+  "id": "path-of-the-zealot",
+  "name": "Path of the Zealot",
+  "source": "arbanis",
+  "class": "barbarian",
+  "description": "A Barbarian whose Rage carries the power of a god. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "resources": [
+        {
+          "id": "warrior-of-the-gods",
+          "name": "Warrior of the Gods",
+          "max": {
+            "value": 4
+          },
+          "recharge": "long"
+        }
+      ],
+      "damage_riders": [
+        {
+          "id": "divine-fury",
+          "name": "Divine Fury",
+          "damage": "1d6",
+          "half_level": true,
+          "type": [
+            "radiant",
+            "necrotic"
+          ],
+          "once_per_turn": true,
+          "own_turn": true,
+          "while_active": [
+            "rage"
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "id": "warrior-of-the-gods",
+          "name": "Warrior of the Gods",
+          "economy": "bonus_action",
+          "subclass": "warrior_of_the_gods"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Divine Fury",
+          "text": "While your Rage is active, the first creature you hit on each of your turns takes 1d6 plus half your Barbarian level extra Necrotic or Radiant damage, as you choose."
+        },
+        {
+          "name": "Warrior of the Gods",
+          "text": "You have a pool of d12s: four, then five at level 6, six at 12 and seven at 17. As a Bonus Action, spend any number of them and regain Hit Points equal to their total. They come back on a Long Rest."
+        }
+      ],
+      "at_class_level": [
+        {
+          "level": 6,
+          "grants": {
+            "resources": [
+              {
+                "id": "warrior-of-the-gods",
+                "name": "Warrior of the Gods",
+                "max": {
+                  "value": 5
+                },
+                "recharge": "long"
+              }
+            ]
+          }
+        },
+        {
+          "level": 12,
+          "grants": {
+            "resources": [
+              {
+                "id": "warrior-of-the-gods",
+                "name": "Warrior of the Gods",
+                "max": {
+                  "value": 6
+                },
+                "recharge": "long"
+              }
+            ]
+          }
+        },
+        {
+          "level": 17,
+          "grants": {
+            "resources": [
+              {
+                "id": "warrior-of-the-gods",
+                "name": "Warrior of the Gods",
+                "max": {
+                  "value": 7
+                },
+                "recharge": "long"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "6": {
+      "rules": [
+        "fanatical_focus"
+      ],
+      "traits": [
+        {
+          "name": "Fanatical Focus",
+          "text": "Once in each Rage, when you fail a saving throw, you can reroll it with a bonus equal to your Rage Damage, and must use the new roll."
+        }
+      ]
+    },
+    "10": {
+      "resources": [
+        {
+          "id": "zealous-presence",
+          "name": "Zealous Presence",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "actions": [
+        {
+          "id": "zealous-presence",
+          "name": "Zealous Presence",
+          "economy": "bonus_action",
+          "subclass": "zealous_presence",
+          "uses": "zealous-presence"
+        },
+        {
+          "id": "restore-zealous-presence",
+          "name": "Zealous Presence: Restore",
+          "economy": "free",
+          "uses": "rage",
+          "restores": {
+            "resource": "zealous-presence"
+          }
+        }
+      ],
+      "traits": [
+        {
+          "name": "Zealous Presence",
+          "text": "As a Bonus Action, up to ten other creatures of your choice within 60 feet have Advantage on attack rolls and saving throws until the start of your next turn. Once per Long Rest, or again by spending a use of Rage."
+        }
+      ]
+    },
+    "14": {
+      "rules": [
+        "rage_of_the_gods"
+      ],
+      "resources": [
+        {
+          "id": "rage-of-the-gods",
+          "name": "Rage of the Gods",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "actions": [
+        {
+          "id": "rage-of-the-gods",
+          "name": "Rage of the Gods",
+          "economy": "free",
+          "activates": "rage-of-the-gods",
+          "subclass": "rage_of_the_gods"
+        }
+      ],
+      "toggles": [
+        {
+          "id": "rage-of-the-gods",
+          "name": "Rage of the Gods",
+          "uses": "rage-of-the-gods",
+          "rounds": 10,
+          "ends_on": [
+            "unconscious"
+          ],
+          "grants": {
+            "resistances": [
+              "necrotic",
+              "psychic",
+              "radiant"
+            ],
+            "effects": [
+              {
+                "target": "speed.fly",
+                "op": "add",
+                "value": 0
+              }
+            ]
+          }
+        }
+      ],
+      "traits": [
+        {
+          "name": "Rage of the Gods",
+          "text": "When you start a Rage, you can take a divine form for 1 minute or until you drop to 0 Hit Points. You have a Fly Speed equal to your Speed and can hover, and Resistance to Necrotic, Psychic and Radiant damage. When you or a creature within 30 feet would drop to 0 Hit Points, you can use your Reaction and a use of Rage: its Hit Points become your Barbarian level instead. Once per Long Rest."
+        }
+      ]
+    }
+  }
+}

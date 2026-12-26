@@ -1,0 +1,220 @@
+{
+  "id": "diviner",
+  "name": "Diviner",
+  "source": "arbanis",
+  "class": "wizard",
+  "description": "A Wizard who looks ahead, and swaps the dice of fate. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "rules": [
+        "portent"
+      ],
+      "traits": [
+        {
+          "name": "Divination Savant",
+          "text": "Your spellbook gains two Divination spells of level 2 or lower for free, and one more with each new level of spell slots."
+        },
+        {
+          "name": "Portent",
+          "text": "After a Long Rest, roll two d20s and keep the numbers. Before you or a creature you can see makes a D20 Test, you can put one of them in place of the roll. Once per turn, and each number only once."
+        }
+      ],
+      "choices": [
+        {
+          "id": "divination_savant",
+          "label": "Divination Savant (free divination spells)",
+          "kind": "spell",
+          "count": 2,
+          "max_spell_level": 2,
+          "spell_list": [
+            "wizard"
+          ],
+          "tag": "wizard-spellbook",
+          "school": "divination"
+        }
+      ]
+    },
+    "5": {
+      "choices": [
+        {
+          "id": "divination_savant",
+          "label": "Divination Savant (free divination spell)",
+          "kind": "spell",
+          "count": 1,
+          "max_spell_level": 3,
+          "spell_list": [
+            "wizard"
+          ],
+          "tag": "wizard-spellbook",
+          "school": "divination"
+        }
+      ]
+    },
+    "6": {
+      "rules": [
+        "expert_divination"
+      ],
+      "traits": [
+        {
+          "name": "Expert Divination",
+          "text": "When you cast a Divination spell of level 2 or higher with a spell slot, you regain one spent slot of a lower level, and no higher than level 5."
+        }
+      ]
+    },
+    "7": {
+      "choices": [
+        {
+          "id": "divination_savant",
+          "label": "Divination Savant (free divination spell)",
+          "kind": "spell",
+          "count": 1,
+          "max_spell_level": 4,
+          "spell_list": [
+            "wizard"
+          ],
+          "tag": "wizard-spellbook",
+          "school": "divination"
+        }
+      ]
+    },
+    "9": {
+      "choices": [
+        {
+          "id": "divination_savant",
+          "label": "Divination Savant (free divination spell)",
+          "kind": "spell",
+          "count": 1,
+          "max_spell_level": 5,
+          "spell_list": [
+            "wizard"
+          ],
+          "tag": "wizard-spellbook",
+          "school": "divination"
+        }
+      ]
+    },
+    "10": {
+      "resources": [
+        {
+          "id": "the-third-eye",
+          "name": "The Third Eye",
+          "max": {
+            "value": 1
+          },
+          "recharge": "short",
+          "casts": {
+            "spells": [
+              "see-invisibility"
+            ],
+            "bonus_action": true
+          }
+        }
+      ],
+      "toggles": [
+        {
+          "id": "third-eye-darkvision",
+          "name": "The Third Eye: Darkvision",
+          "grants": {
+            "effects": [
+              {
+                "target": "darkvision",
+                "op": "max",
+                "value": 120
+              }
+            ]
+          }
+        }
+      ],
+      "actions": [
+        {
+          "id": "third-eye-darkvision",
+          "name": "The Third Eye: Darkvision",
+          "economy": "bonus_action",
+          "uses": "the-third-eye",
+          "activates": "third-eye-darkvision"
+        }
+      ],
+      "traits": [
+        {
+          "name": "The Third Eye",
+          "text": "As a Bonus Action, choose one until your next Short or Long Rest: Darkvision out to 120 feet, reading any language, or See Invisibility without a spell slot. Once in each Short or Long Rest."
+        }
+      ]
+    },
+    "11": {
+      "choices": [
+        {
+          "id": "divination_savant",
+          "label": "Divination Savant (free divination spell)",
+          "kind": "spell",
+          "count": 1,
+          "max_spell_level": 6,
+          "spell_list": [
+            "wizard"
+          ],
+          "tag": "wizard-spellbook",
+          "school": "divination"
+        }
+      ]
+    },
+    "13": {
+      "choices": [
+        {
+          "id": "divination_savant",
+          "label": "Divination Savant (free divination spell)",
+          "kind": "spell",
+          "count": 1,
+          "max_spell_level": 7,
+          "spell_list": [
+            "wizard"
+          ],
+          "tag": "wizard-spellbook",
+          "school": "divination"
+        }
+      ]
+    },
+    "14": {
+      "rules": [
+        "greater_portent"
+      ],
+      "traits": [
+        {
+          "name": "Greater Portent",
+          "text": "You roll three d20s for your Portent, not two."
+        }
+      ]
+    },
+    "15": {
+      "choices": [
+        {
+          "id": "divination_savant",
+          "label": "Divination Savant (free divination spell)",
+          "kind": "spell",
+          "count": 1,
+          "max_spell_level": 8,
+          "spell_list": [
+            "wizard"
+          ],
+          "tag": "wizard-spellbook",
+          "school": "divination"
+        }
+      ]
+    },
+    "17": {
+      "choices": [
+        {
+          "id": "divination_savant",
+          "label": "Divination Savant (free divination spell)",
+          "kind": "spell",
+          "count": 1,
+          "max_spell_level": 9,
+          "spell_list": [
+            "wizard"
+          ],
+          "tag": "wizard-spellbook",
+          "school": "divination"
+        }
+      ]
+    }
+  }
+}

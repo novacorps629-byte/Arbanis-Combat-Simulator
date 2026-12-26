@@ -1,0 +1,1326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Make a character</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1217);--ink:light-dark(#10131a,#e9ecf1);--soft:light-dark(#565d69,#a4acb8);--line:light-dark(#d4d8df,#2e3541);--panel:light-dark(#f3f5f8,#181d25);--ours:light-dark(#0b4f8a,#5aa9ea);--theirs:light-dark(#b3121d,#f2727a);--on:light-dark(#fff,#0f1217);--good:light-dark(#17703c,#63c98b);--mark:light-dark(#d49a00,#e8bd2a);--warn-bg:light-dark(#fff8e1,#262012);--err-bg:light-dark(#fdecec,#2a1618)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+main{max-width:1360px;margin:auto;padding:16px max(16px,2vw) 28px}
+h1{font-size:28px;line-height:1.15;margin:0}h2{font-size:20px;line-height:1.2;margin:0}h3{font-size:17px;line-height:1.25;margin:0}p{margin:0}
+.soft{color:var(--soft);font-size:15px}
+.small-text{font-size:14px}
+a{color:var(--ours)}
+button,select,input{font:inherit;color:inherit;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:6px 12px}
+input[type=checkbox],input[type=radio]{min-height:0;width:20px;height:20px;margin:0;accent-color:var(--ours);flex:none}
+button{cursor:pointer}button:hover:not(:disabled){border-color:var(--ink)}button:disabled{opacity:.42;cursor:not-allowed}
+button.main{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+button.accent{background:var(--ours);color:var(--on);border-color:var(--ours);font-weight:600}
+button.small{min-height:36px;padding:4px 10px;font-size:15px}
+:focus-visible{outline:3px solid var(--ours);outline-offset:2px}
+label{display:grid;gap:4px;font-size:15px}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.top{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;justify-content:space-between;margin-bottom:12px}
+.links{display:flex;flex-wrap:wrap;gap:8px 18px}
+.toolbar{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:10px 12px;align-items:end;margin-bottom:14px}
+.toolbar label{flex:1 1 240px}.toolbar select{width:100%}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px;border-bottom:1px solid var(--line);padding-bottom:10px}
+.tabs button{display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:6px 12px;background:var(--panel);border-color:var(--line)}
+.tabs button[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.pill{display:inline-flex;align-items:center;justify-content:center;padding:1px 7px;border-radius:999px;font-size:12px;font-weight:700;line-height:1.4}
+.pill.ok{background:var(--good);color:var(--on)}
+.pill.todo{background:var(--mark);color:#111}
+.pill.err{background:var(--theirs);color:var(--on)}
+.pill.tag{background:var(--panel);color:var(--soft);border:1px solid var(--line);font-weight:600}
+.pill.arbanis{background:var(--ours);color:var(--on)}
+.pill.warn{background:var(--warn-bg);color:var(--ink);border:1px solid var(--mark)}
+.layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(290px,0.85fr);gap:20px;align-items:start}
+.panel{display:grid;gap:16px}
+.card{border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:var(--bg);display:grid;gap:12px}
+.card.subtle{background:var(--panel)}
+.head{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
+.grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.grid-3{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.choice-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:9px 11px;border:1px solid var(--line);border-radius:8px;cursor:pointer;background:var(--bg)}
+.opt:hover{border-color:var(--ink)}
+.opt.picked{border-color:var(--ours);box-shadow:inset 3px 0 0 var(--ours)}
+.opt.off{opacity:.65;cursor:default;background:var(--panel)}
+.opt.off:hover{border-color:var(--line)}
+.opt-body{display:grid;gap:2px;flex:1}
+.opt-name{font-weight:600;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ability-row{display:grid;grid-template-columns:minmax(100px,1fr) auto auto auto;gap:8px 12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.ability-row:last-child{border-bottom:0}
+.stepper{display:inline-flex;align-items:center;gap:4px}
+.stepper button{width:38px;min-height:38px;padding:0;font-weight:700}
+.stepper span{min-width:34px;text-align:center;font-weight:700}
+.stat-boxes{display:grid;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));gap:8px}
+.stat-box{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center}
+.stat-box .big{font-size:22px;font-weight:700;line-height:1.1}
+.stat-box .lbl{font-size:12px;color:var(--soft);text-transform:uppercase;letter-spacing:.03em}
+.scores-mini{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.score-cell{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 4px;text-align:center}
+.score-cell b{display:block;font-size:17px;line-height:1.15}
+.score-cell .mod{font-size:13px;color:var(--ours);font-weight:700}
+.warn-box{border-left:6px solid var(--mark);background:var(--warn-bg);border-radius:8px;padding:12px 14px;display:grid;gap:6px}
+.err-box{border-left:6px solid var(--theirs);background:var(--err-bg);border-radius:8px;padding:12px 14px;display:grid;gap:6px}
+.note-box{border-left:4px solid var(--ours);background:var(--panel);border-radius:8px;padding:10px 14px;display:grid;gap:4px}
+.list{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:8px;max-height:360px;overflow:auto}
+.list li{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid var(--line)}
+.list li:last-child{border-bottom:0}
+.step-nav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;padding-top:6px}
+.sheet{position:sticky;top:12px;display:grid;gap:12px}
+.sheet-mobile{display:none}
+.save{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px max(16px,2vw);z-index:5}
+.save>div{max-width:1360px;margin:auto;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end}
+.save label:first-child{flex:1 1 260px}.save label:first-child input{width:100%}
+#problem{color:var(--theirs);font-weight:600;white-space:pre-line;flex:1 1 100%}
+#told{flex:1 1 100%}
+details>summary{cursor:pointer;font-weight:600;padding:4px 0}
+.gear-tabs{display:flex;flex-wrap:wrap;gap:6px}
+.gear-tabs button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.clean-list{margin:0;padding-left:20px;display:grid;gap:4px}
+@media(max-width:960px){
+  .layout{grid-template-columns:minmax(0,1fr)}
+  .sheet{position:static}
+  .sheet-mobile{display:block;margin-bottom:12px}
+  .sheet-desktop{display:none}
+}
+@media(max-width:640px){
+  h1{font-size:24px}
+  .save{position:static}
+  .scores-mini{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .ability-row{grid-template-columns:minmax(0,1fr) auto}
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1 id="title">Make a character</h1>
+    <div class="links">
+      <a href="/fight">Make a fight</a>
+      <a href="/">Back to the start page</a>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <label>Open a saved character
+      <select id="saved"><option value="">— New character —</option></select>
+    </label>
+    <button type="button" id="btn-new">New</button>
+    <button type="button" id="btn-copy" hidden>Copy this character</button>
+    <button type="button" id="btn-fill" class="accent">Fill in the rest for me</button>
+  </div>
+
+  <div id="notes-bar" class="note-box" hidden style="margin-bottom:12px"></div>
+  <div id="top-problem" class="err-box" role="alert" hidden style="margin-bottom:12px"></div>
+
+  <div class="sheet-mobile">
+    <details id="mobile-sheet-wrap" class="card subtle">
+      <summary id="mobile-sheet-summary">Character summary</summary>
+      <div id="sheet-mobile" style="margin-top:10px"></div>
+    </details>
+  </div>
+
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Character steps"></nav>
+
+  <div class="layout">
+    <section class="panel" id="step-panel"></section>
+    <aside class="sheet sheet-desktop" id="sheet-desktop"></aside>
+  </div>
+</main>
+
+<div class="save"><div>
+  <label>Character name <input id="char-name" maxlength="80" autocomplete="off" placeholder="Give your character a name"></label>
+  <button type="button" id="btn-save" class="main" disabled>Save character</button>
+  <button type="button" id="btn-save-copy" hidden disabled>Save as copy</button>
+  <a id="use-in-fight" href="/fight" hidden style="align-self:center;font-weight:600">Use in a fight →</a>
+  <p id="problem" role="alert" hidden></p>
+  <p id="told" class="soft" role="status"></p>
+</div></div>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const GONE = 'The simulator isn\'t running any more. Double-click "Start Arbanis" again. This page keeps your character while it is open, so you can save it then.';
+const esc = (text) => String(text ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const signed = (n) => (n >= 0 ? `+${n}` : `${n}`);
+const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
+
+async function ask(path, body) {
+  let response;
+  try {
+    response = await fetch(path, body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  } catch {
+    throw new Error(GONE);
+  }
+  const answer = await response.json();
+  if (!response.ok) throw new Error(answer.problem || 'Something went wrong.');
+  return answer;
+}
+
+const TABS = [
+  { id: 'basics', label: '1. Basics' },
+  { id: 'abilities', label: '2. Abilities' },
+  { id: 'choices', label: '3. Choices' },
+  { id: 'spells', label: '4. Spells' },
+  { id: 'gear', label: '5. Gear & Items' },
+  { id: 'review', label: '6. Review & Save' },
+];
+
+let parts = null;
+let now = null;
+let fromId = null; // saved character id currently opened
+let fromOwn = false; // true only if opened from a user-made character
+let activeTab = 'basics';
+let gearKind = 'weapons';
+let gearQuery = '';
+let spellQuery = '';
+let spellLevelFilter = 'all';
+let beastQuery = '';
+let showUnavailable = {}; // key -> boolean
+let bgDraft = null; // staged background bonuses while picking 1..2 points before reaching 3
+let isChanged = false;
+let queue = Promise.resolve();
+
+function complain(error, box = 'problem') {
+  const el = $(box);
+  el.textContent = error.message || String(error);
+  el.hidden = false;
+  el.scrollIntoView({ block: 'nearest' });
+}
+function quiet() {
+  $('problem').hidden = true;
+  $('top-problem').hidden = true;
+  $('told').textContent = '';
+}
+function showNotes(list) {
+  const box = $('notes-bar');
+  if (!list || !list.length) {
+    box.hidden = true;
+    box.innerHTML = '';
+    return;
+  }
+  box.hidden = false;
+  box.innerHTML = list.map((n) => `<p class="small-text">${esc(n)}</p>`).join('');
+}
+
+/** Sends a step, or what a function makes of the character once every earlier step is answered, so that quick clicks add up. */
+function sendStep(given) {
+  queue = queue.then(async () => {
+    const step = typeof given === 'function' ? given() : given;
+    if (!step) return false;
+    quiet();
+    now = await ask('/api/character', { build: now.build, carry: now.carry, step });
+    bgDraft = null;
+    isChanged = true;
+    showNotes(now.notes);
+    draw();
+    return true;
+  }).catch((error) => {
+    bgDraft = null;
+    complain(error, 'top-problem');
+    draw();
+    return false;
+  });
+  return queue;
+}
+
+function coverageBadge(mark, note) {
+  if (!mark || mark === 'works') return '';
+  if (mark === 'missing') return `<span class="pill err" title="${esc(note || 'Not built in fights yet')}">Doesn't work yet</span>`;
+  if (mark === 'simplified') return `<span class="pill warn" title="${esc(note || 'Simplified in fights')}">Simplified</span>`;
+  if (mark === 'no combat use') return '<span class="pill tag">No combat effect</span>';
+  if (mark === 'unlisted') return '<span class="pill tag">Not checked</span>';
+  return '';
+}
+
+function unfinishedTotal() {
+  if (!now?.unfinished) return 0;
+  const u = now.unfinished;
+  return u.missing.length + u.simplified.length + u.unlisted.length + (now.issues?.notes?.length ?? 0);
+}
+
+function tabStatus(tabId) {
+  if (!now) return '';
+  const errs = now.issues.errors;
+  const pend = now.issues.pending;
+  if (tabId === 'basics') {
+    const e = errs.filter((i) => ['class', 'species', 'background'].includes(i.step)).length;
+    const p = pend.filter((i) => ['class', 'species', 'background'].includes(i.step) && !i.choiceKey).length;
+    if (e) return `<span class="pill err">${e}</span>`;
+    if (p) return `<span class="pill todo">${p}</span>`;
+    return '<span class="pill ok">✓</span>';
+  }
+  if (tabId === 'abilities') {
+    const e = errs.filter((i) => i.step === 'abilities').length;
+    const p = pend.filter((i) => i.step === 'abilities').length;
+    if (e) return `<span class="pill err">${e}</span>`;
+    if (p) return `<span class="pill todo">${p}</span>`;
+    return '<span class="pill ok">✓</span>';
+  }
+  if (tabId === 'choices') {
+    const own = now.choices.filter((c) => !c.isReplace && c.step !== 'spells');
+    const missingCount = own.filter((c) => c.selected.length < c.required).length
+      + (now.wildShape && now.wildShape.selected.length === 0 ? 1 : 0);
+    const e = errs.filter((i) => !['class', 'species', 'background', 'abilities', 'spells'].includes(i.step)).length;
+    if (e) return `<span class="pill err">${e}</span>`;
+    if (missingCount) return `<span class="pill todo">${missingCount}</span>`;
+    return own.length ? '<span class="pill ok">✓</span>' : '';
+  }
+  if (tabId === 'spells') {
+    const sp = now.choices.filter((c) => !c.isReplace && c.step === 'spells');
+    if (!sp.length) return '';
+    const missingCount = sp.filter((c) => c.selected.length < c.required).length;
+    const e = errs.filter((i) => i.step === 'spells').length;
+    if (e) return `<span class="pill err">${e}</span>`;
+    if (missingCount) return `<span class="pill todo">${missingCount}</span>`;
+    return '<span class="pill ok">✓</span>';
+  }
+  if (tabId === 'gear') {
+    const n = Object.keys(now.carry || {}).length;
+    return n ? `<span class="pill tag">${n}</span>` : '';
+  }
+  if (tabId === 'review') {
+    const w = unfinishedTotal();
+    if (!now.canSave) return '<span class="pill todo">!</span>';
+    return w ? `<span class="pill warn">${w} note${w === 1 ? '' : 's'}</span>` : '<span class="pill ok">Ready</span>';
+  }
+  return '';
+}
+
+function drawSavedDropdown() {
+  const sel = $('saved');
+  const own = parts.characters.filter((c) => c.isOwn);
+  const builtin = parts.characters.filter((c) => !c.isOwn);
+  const opt = (c) => `<option value="${esc(c.id)}"${c.id === fromId ? ' selected' : ''}>${esc(c.name)} — level ${c.level} ${esc(c.className)}${c.subclassName ? ` (${esc(c.subclassName)})` : ''}</option>`;
+  sel.innerHTML = `<option value="">— New character —</option>`
+    + (own.length ? `<optgroup label="Your characters">${own.map(opt).join('')}</optgroup>` : '')
+    + (builtin.length ? `<optgroup label="Built-in characters (read-only; copy to edit)">${builtin.map(opt).join('')}</optgroup>` : '');
+  $('btn-copy').hidden = !fromId;
+}
+
+function drawTabs() {
+  $('tabs').innerHTML = TABS.map((t) =>
+    `<button type="button" role="tab" data-tab="${t.id}" aria-selected="${activeTab === t.id}">${esc(t.label)} ${tabStatus(t.id)}</button>`
+  ).join('');
+}
+
+// --- Step 1: Basics ------------------------------------------------------------------------------
+
+function renderBasics() {
+  const b = now.build;
+  const cls = parts.classes.find((c) => c.id === b.class_id);
+  const sp = parts.species.find((s) => s.id === b.species_id);
+  const bg = parts.backgrounds.find((x) => x.id === b.background_id);
+  const srdClasses = parts.classes.filter((c) => !c.isArbanis);
+  const arbanisClasses = parts.classes.filter((c) => c.isArbanis);
+  const clsOpt = (c) => `<option value="${esc(c.id)}"${c.id === b.class_id ? ' selected' : ''}>${esc(c.name)} (d${c.hitDie})</option>`;
+
+  return `
+    <div class="card">
+      <div class="head"><h2>Class &amp; Level</h2><span class="soft">Choose any SRD or Arbanis class, levels 1 to 20.</span></div>
+      <div class="grid-2">
+        <label>Class
+          <select id="in-class">
+            <option value="">Choose a class…</option>
+            <optgroup label="SRD 2024 classes">${srdClasses.map(clsOpt).join('')}</optgroup>
+            ${arbanisClasses.length ? `<optgroup label="Arbanis classes">${arbanisClasses.map(clsOpt).join('')}</optgroup>` : ''}
+          </select>
+        </label>
+        <label>Level (1–20)
+          <input id="in-level" type="number" min="1" max="${parts.creation.maxLevel}" value="${now.level}" ${b.class_id ? '' : 'disabled'}>
+        </label>
+      </div>
+      ${cls ? `
+        <p class="soft">${cls.isArbanis ? '<span class="pill arbanis">Arbanis</span> ' : ''}<b>Hit Die:</b> d${cls.hitDie}. <b>Saves:</b> ${cls.savingThrows.map((a) => a.toUpperCase()).join(', ')}. <b>Armor:</b> ${cls.armorTraining.length ? cls.armorTraining.join(', ') : 'none'}. <b>Subclass from level ${cls.subclassLevel}</b>${cls.subclasses.length ? ` (${cls.subclasses.map((s) => s.name + (s.isArbanis ? ' [Arbanis]' : '')).join(', ')})` : ''}.</p>
+        ${cls.description ? `<p class="soft small-text">${esc(cls.description)}</p>` : ''}
+        <details>
+          <summary>Multiclassing &amp; Hit Points per level</summary>
+          <div style="display:grid;gap:10px;margin-top:8px">
+            <p class="soft small-text">Level 1 is ${esc(cls.name)} (max Hit Die: ${cls.hitDie}). Later levels use fixed Hit Points unless you enter a roll.</p>
+            ${now.levels.length ? `<ul class="list">${now.levels.map((lv) => `
+              <li>
+                <span><b>Level ${lv.level}</b></span>
+                <div class="row">
+                  <select data-lv-class="${lv.level}" aria-label="Class at level ${lv.level}">
+                    ${parts.classes.map((c) => `<option value="${esc(c.id)}"${c.id === lv.classId ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}
+                  </select>
+                  <label style="display:flex;align-items:center;gap:6px">HP <input data-lv-hp="${lv.level}" type="number" min="1" max="${lv.hitDie}" value="${lv.hp ?? ''}" placeholder="Fixed (${lv.fixedHp})" style="width:110px"></label>
+                </div>
+              </li>`).join('')}</ul>` : '<p class="soft small-text">Currently level 1.</p>'}
+            ${now.level < parts.creation.maxLevel ? `
+              <div class="row">
+                <label style="flex:1 1 200px">Add next level (Level ${now.level + 1})
+                  <select id="in-levelup-class">
+                    ${now.levelUpOptions.map((o) => `<option value="${esc(o.classId)}"${o.unavailable ? ' disabled' : ''}>${esc(o.name)} (level ${o.classLevel})${o.unavailable ? ` — ${esc(o.unavailable)}` : ''}</option>`).join('')}
+                  </select>
+                </label>
+                <button type="button" id="btn-levelup" style="align-self:end">Add level ${now.level + 1}</button>
+                ${now.level > 1 ? '<button type="button" id="btn-leveldown" style="align-self:end">Remove last level</button>' : ''}
+              </div>
+              ${now.levelUpOptions.some((o) => o.unavailable) ? `<details><summary class="soft small-text">Why some classes cannot be multiclassed yet</summary><ul class="clean-list small-text soft">${now.levelUpOptions.filter((o) => o.unavailable).map((o) => `<li><b>${esc(o.name)}:</b> ${esc(o.unavailable)}</li>`).join('')}</ul></details>` : ''}
+            ` : (now.level > 1 ? '<div class="row"><button type="button" id="btn-leveldown">Remove last level</button></div>' : '')}
+          </div>
+        </details>
+      ` : '<p class="soft">Pick a class first. You can come back and change it any time.</p>'}
+    </div>
+
+    <div class="card">
+      <h2>Species &amp; Background</h2>
+      <div class="grid-2">
+        <label>Species
+          <select id="in-species">
+            <option value="">Choose a species…</option>
+            ${parts.species.map((s) => `<option value="${esc(s.id)}"${s.id === b.species_id ? ' selected' : ''}>${esc(s.name)} (Speed ${s.speed} ft)</option>`).join('')}
+          </select>
+        </label>
+        <label>Background
+          <select id="in-background">
+            <option value="">Choose a background…</option>
+            ${parts.backgrounds.map((x) => `<option value="${esc(x.id)}"${x.id === b.background_id ? ' selected' : ''}>${esc(x.name)} (${x.abilityScores.map((a) => a.toUpperCase()).join('/')})</option>`).join('')}
+          </select>
+        </label>
+      </div>
+      ${sp ? `<p class="soft small-text"><b>${esc(sp.name)}:</b> Speed ${sp.speed} ft. ${sp.traits.map((t) => esc(t.name)).join(', ') || esc(sp.description)}</p>` : ''}
+      ${bg ? `<p class="soft small-text"><b>${esc(bg.name)}:</b> Ability bonuses for ${bg.abilityScores.map((a) => a.toUpperCase()).join(', ')}. Origin feat: ${bg.feats.map(esc).join(', ') || 'none'}. Skills: ${bg.skills.map(cap).join(', ') || 'none'}.</p>` : ''}
+      <div class="grid-2">
+        <label>Alignment (optional)
+          <select id="in-alignment">
+            <option value="">None / not set</option>
+            ${parts.alignments.map((a) => `<option value="${esc(a.id)}"${a.id === b.alignment ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}
+          </select>
+        </label>
+      </div>
+    </div>
+  `;
+}
+
+// --- Step 2: Ability Scores ----------------------------------------------------------------------
+
+function renderAbilities() {
+  const b = now.build;
+  const st = now.abilityStatus;
+  const method = st.method;
+  const pb = st.pointBuy;
+  const bg = parts.backgrounds.find((x) => x.id === b.background_id);
+  const allowedBg = st.backgroundAllowed;
+
+  let scoresHtml = '';
+  if (!method) {
+    scoresHtml = '<p class="soft">Pick a method above to assign your six base ability scores.</p>';
+  } else if (method === 'point_buy' && pb) {
+    scoresHtml = `
+      <p><b>Points remaining:</b> ${pb.remaining} of ${pb.budget} (spent ${pb.spent}). Scores range from ${parts.creation.pointBuy.min_score} to ${parts.creation.pointBuy.max_score}.</p>
+      <div>
+        ${parts.abilities.map((a) => {
+          const info = pb.abilities[a.id];
+          const upWhy = info.can_increase ? '' : (info.score >= parts.creation.pointBuy.max_score ? `Maximum point-buy score is ${parts.creation.pointBuy.max_score}` : `Needs ${info.increase_cost} points, only ${pb.remaining} left`);
+          const downWhy = info.can_decrease ? '' : `Minimum point-buy score is ${parts.creation.pointBuy.min_score}`;
+          return `<div class="ability-row">
+            <div><b>${esc(a.name)}</b> <span class="soft small-text">(${info.cost} pts)</span></div>
+            <div class="stepper">
+              <button type="button" data-pb="${a.id}" data-dir="-1" ${info.can_decrease ? '' : 'disabled'} title="${esc(downWhy)}" aria-label="Decrease ${esc(a.name)}">−</button>
+              <span>${info.score}</span>
+              <button type="button" data-pb="${a.id}" data-dir="1" ${info.can_increase ? '' : 'disabled'} title="${esc(upWhy)}" aria-label="Increase ${esc(a.name)}">+</button>
+            </div>
+            <span class="soft small-text">${info.can_increase ? `Next costs ${info.increase_cost}` : esc(upWhy)}</span>
+            <span class="small-text"><b>Final ${now.sheet.scores[a.id] ?? info.score}</b> (${signed(now.sheet.modifiers[a.id] ?? 0)})</span>
+          </div>`;
+        }).join('')}
+      </div>
+    `;
+  } else {
+    const pool = method === 'standard_array' ? parts.creation.standardArray : st.rolledPool;
+    const unassigned = st.unassigned;
+    scoresHtml = `
+      ${method === 'roll' ? `
+        <div class="row">
+          <p><b>Rolled pool:</b> ${pool.join(', ')}</p>
+          <button type="button" class="small" id="btn-reroll">Roll 4d6 again</button>
+        </div>
+        <details><summary class="soft small-text">Enter your own 6 rolled scores (3–18)</summary>
+          <div class="row" style="margin-top:8px">
+            <input id="in-custom-rolls" value="${esc(pool.join(', '))}" aria-label="Six rolled numbers" style="flex:1 1 200px">
+            <button type="button" class="small" id="btn-apply-rolls">Use these 6 scores</button>
+          </div>
+        </details>
+      ` : `<p class="soft">Standard Array: ${pool.join(', ')}. ${unassigned.length ? `Unassigned: <b>${unassigned.join(', ')}</b>.` : 'All 6 scores assigned.'}</p>`}
+      <div>
+        ${parts.abilities.map((a) => {
+          const cur = b.base_scores[a.id];
+          const choices = [...new Set([...(cur !== undefined ? [cur] : []), ...unassigned])].sort((x, y) => y - x);
+          return `<div class="ability-row">
+            <div><b>${esc(a.name)}</b></div>
+            <select data-score="${a.id}" aria-label="${esc(a.name)} base score">
+              <option value="">Unassigned…</option>
+              ${choices.map((val) => `<option value="${val}"${val === cur ? ' selected' : ''}>${val}</option>`).join('')}
+            </select>
+            <span class="soft small-text">${cur !== undefined ? `Base ${cur}` : 'Pick a value'}</span>
+            <span class="small-text">${cur !== undefined ? `<b>Final ${now.sheet.scores[a.id]}</b> (${signed(now.sheet.modifiers[a.id])})` : ''}</span>
+          </div>`;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  const bgVals = bgDraft ?? b.background_bonus ?? {};
+  const bonusTotal = Object.values(bgVals).reduce((sum, n) => sum + (n || 0), 0);
+
+  let bonusHtml = '';
+  if (!bg) {
+    bonusHtml = '<p class="soft">Choose a background in Step 1 first — each background unlocks 3 abilities for your +2/+1 or +1/+1/+1 bonuses.</p>';
+  } else {
+    const [a0, a1, a2] = allowedBg;
+    bonusHtml = `
+      <p class="soft"><b>${esc(bg.name)}</b> lets you add <b>+2 and +1</b> (or <b>+1 to all three</b>) among <b>${allowedBg.map((a) => a.toUpperCase()).join(', ')}</b>, up to ${parts.creation.maxScoreAtCreation} at creation. (${bonusTotal} of 3 points${bonusTotal > 0 && bonusTotal < 3 ? ` — pick ${3 - bonusTotal} more to apply` : ' assigned'}.)</p>
+      <div class="row">
+        ${a0 && a1 ? `<button type="button" class="small" data-bg-preset="21">+2 ${a0.toUpperCase()}, +1 ${a1.toUpperCase()}</button>` : ''}
+        ${a0 && a1 && a2 ? `<button type="button" class="small" data-bg-preset="111">+1 to all three (${allowedBg.map((a) => a.toUpperCase()).join(', ')})</button>` : ''}
+        <button type="button" class="small" data-bg-preset="clear">Clear bonuses</button>
+      </div>
+      <div>
+        ${parts.abilities.map((a) => {
+          const isAllowed = allowedBg.includes(a.id);
+          const val = bgVals[a.id] ?? 0;
+          const base = b.base_scores[a.id];
+          const atCap = base !== undefined && base + val >= parts.creation.maxScoreAtCreation;
+          const canPlus = isAllowed && val < 2 && bonusTotal < 3 && !atCap;
+          const why = !isAllowed
+            ? `Not one of ${bg.name}'s abilities (${allowedBg.map((x) => x.toUpperCase()).join(', ')})`
+            : atCap ? `Cannot exceed ${parts.creation.maxScoreAtCreation} at creation` : (val >= 2 ? 'Max +2 to one ability' : (bonusTotal >= 3 ? 'All 3 bonus points used' : ''));
+          return `<div class="ability-row">
+            <div><b>${esc(a.name)}</b></div>
+            <div class="stepper">
+              <button type="button" data-bg-bonus="${a.id}" data-dir="-1" ${isAllowed && val > 0 ? '' : 'disabled'} aria-label="Decrease ${esc(a.name)} background bonus">−</button>
+              <span>+${val}</span>
+              <button type="button" data-bg-bonus="${a.id}" data-dir="1" ${canPlus ? '' : 'disabled'} title="${esc(why)}" aria-label="Increase ${esc(a.name)} background bonus">+</button>
+            </div>
+            <span class="soft small-text">${esc(why)}</span>
+            <span class="small-text">${base !== undefined ? `Total <b>${base + val}</b>` : ''}</span>
+          </div>`;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  return `
+    <div class="card">
+      <div class="head">
+        <h2>Base Ability Scores</h2>
+        ${b.class_id ? '<button type="button" class="small" id="btn-rec-scores">Use class recommendation</button>' : ''}
+      </div>
+      <div class="row" role="group" aria-label="Ability score method">
+        <button type="button" data-method="standard_array" class="${method === 'standard_array' ? 'main' : ''}">Standard Array (15, 14, 13, 12, 10, 8)</button>
+        <button type="button" data-method="point_buy" class="${method === 'point_buy' ? 'main' : ''}">Point Buy (27 points)</button>
+        <button type="button" data-method="roll" class="${method === 'roll' ? 'main' : ''}">Roll 4d6 drop lowest</button>
+      </div>
+      ${scoresHtml}
+    </div>
+    <div class="card">
+      <h2>Background Ability Bonuses</h2>
+      ${bonusHtml}
+    </div>
+  `;
+}
+
+// --- Step 3 & Step 4: Engine Choices + Spells + Wild Shape --------------------------------------
+
+function renderChoiceCard(choice) {
+  const done = choice.selected.length >= choice.required;
+  const badge = done ? `<span class="pill ok">${choice.selected.length}/${choice.count}</span>` : `<span class="pill todo">${choice.selected.length}/${choice.count}</span>`;
+
+  if (choice.kind === 'ability_increase') {
+    const counts = {};
+    for (const v of choice.selected) counts[v] = (counts[v] || 0) + 1;
+    const total = choice.selected.length;
+    return `
+      <div class="card" data-choice="${esc(choice.key)}">
+        <div class="head">
+          <div><h3>${esc(choice.label)} ${badge}</h3><p class="soft small-text">Level ${choice.level} · ${esc(choice.sourceName)} · Distribute ${choice.count} point${choice.count === 1 ? '' : 's'} (max score ${choice.maxScore ?? 20})</p></div>
+        </div>
+        <div>
+          ${choice.options.map((o) => {
+            const added = counts[o.id] || 0;
+            const curScore = now.sheet.scores[o.id] ?? 10;
+            const atCap = curScore >= (choice.maxScore ?? 20);
+            const canAdd = total < choice.count && !o.unavailable && !atCap;
+            const why = o.unavailable || (atCap ? `Cannot exceed ${choice.maxScore ?? 20}` : '');
+            return `<div class="ability-row">
+              <div><b>${esc(o.name)}</b></div>
+              <div class="stepper">
+                <button type="button" data-asi="${esc(choice.key)}" data-ab="${esc(o.id)}" data-dir="-1" ${added > 0 ? '' : 'disabled'}>−</button>
+                <span>+${added}</span>
+                <button type="button" data-asi="${esc(choice.key)}" data-ab="${esc(o.id)}" data-dir="1" ${canAdd ? '' : 'disabled'} title="${esc(why)}">+</button>
+              </div>
+              <span class="soft small-text">${esc(why)}</span>
+              <span class="small-text">Score <b>${curScore}</b></span>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  let available = choice.options.filter((o) => !o.unavailable || choice.selected.includes(o.id));
+  let unavailable = choice.options.filter((o) => o.unavailable && !choice.selected.includes(o.id));
+
+  if (choice.kind === 'spell') {
+    const q = spellQuery.trim().toLowerCase();
+    const fits = (o) => {
+      if (spellLevelFilter !== 'all' && String(o.spellLevel ?? '') !== spellLevelFilter) return false;
+      if (q && !`${o.name} ${o.school ?? ''} ${o.castingTime ?? ''}`.toLowerCase().includes(q)) return false;
+      return true;
+    };
+    available = available.filter(fits);
+    unavailable = unavailable.filter(fits);
+  }
+
+  const single = choice.count === 1;
+  const showOff = Boolean(showUnavailable[choice.key]);
+
+  return `
+    <div class="card" data-choice="${esc(choice.key)}">
+      <div class="head">
+        <div><h3>${esc(choice.label)} ${badge}</h3><p class="soft small-text">Level ${choice.level} · ${esc(choice.sourceName)} · Choose ${choice.required === choice.count ? choice.count : `up to ${choice.count}`}</p></div>
+        ${unavailable.length ? `<button type="button" class="small" data-toggle-off="${esc(choice.key)}">${showOff ? 'Hide' : 'Show'} ${unavailable.length} unavailable</button>` : ''}
+      </div>
+      ${available.length ? `<div class="choice-grid">
+        ${available.map((o) => {
+          const checked = choice.selected.includes(o.id);
+          const maxed = !single && !checked && choice.selected.length >= choice.count;
+          const meta = choice.kind === 'spell'
+            ? `${o.spellLevel === 0 ? 'Cantrip' : `Level ${o.spellLevel}`}${o.school ? ` ${o.school}` : ''}${o.concentration ? ' · Conc.' : ''}${o.ritual ? ' · Ritual' : ''}`
+            : (o.description ? o.description.slice(0, 120) + (o.description.length > 120 ? '…' : '') : '');
+          return `<label class="opt${checked ? ' picked' : ''}${maxed ? ' off' : ''}">
+            <input type="${single ? 'radio' : 'checkbox'}" name="ch:${esc(choice.key)}" data-pick-key="${esc(choice.key)}" value="${esc(o.id)}" ${checked ? 'checked' : ''} ${maxed ? 'disabled' : ''}>
+            <span class="opt-body">
+              <span class="opt-name">${esc(o.name)} ${o.isArbanis ? '<span class="pill arbanis">Arbanis</span>' : ''} ${coverageBadge(o.coverage, o.note)}</span>
+              ${meta ? `<span class="soft small-text">${esc(meta)}</span>` : ''}
+              ${o.note && (o.coverage === 'missing' || o.coverage === 'simplified' || choice.kind === 'feat') ? `<span class="soft small-text">${esc(o.note)}</span>` : ''}
+            </span>
+          </label>`;
+        }).join('')}
+      </div>` : '<p class="soft small-text">No matching available options.</p>'}
+      ${showOff && unavailable.length ? `
+        <div style="display:grid;gap:6px">
+          <p class="soft small-text"><b>Not allowed right now (and why):</b></p>
+          <div class="choice-grid">
+            ${unavailable.map((o) => `<div class="opt off">
+              <span class="opt-body">
+                <span class="opt-name">${esc(o.name)}</span>
+                <span class="soft small-text" style="color:var(--theirs)">${esc(o.unavailable)}</span>
+              </span>
+            </div>`).join('')}
+          </div>
+        </div>
+      ` : ''}
+    </div>
+  `;
+}
+
+function renderReplaceChoices(replaces) {
+  if (!replaces.length) return '';
+  return `
+    <details class="card subtle">
+      <summary>Optional level-up replacements (${replaces.filter((r) => r.selected.length === 2).length} used)</summary>
+      <div style="display:grid;gap:12px;margin-top:10px">
+        <p class="soft small-text">You may swap one earlier pick when gaining certain levels. Leave blank to keep what you chose.</p>
+        ${replaces.map((c) => {
+          const [oldId = '', newId = ''] = c.selected;
+          const newOpts = oldId ? (c.newByOld[oldId] ?? []) : [];
+          return `<div class="card">
+            <b>Level ${c.level}: ${esc(c.label)}</b>
+            <div class="grid-2">
+              <label>Replace
+                <select data-rep-old="${esc(c.key)}">
+                  <option value="">No replacement</option>
+                  ${c.oldOptions.map((o) => `<option value="${esc(o.id)}"${o.id === oldId ? ' selected' : ''}${o.unavailable ? ' disabled' : ''}>${esc(o.name)}${o.unavailable ? ` — ${esc(o.unavailable)}` : ''}</option>`).join('')}
+                </select>
+              </label>
+              <label>With
+                <select data-rep-new="${esc(c.key)}" ${oldId ? '' : 'disabled'}>
+                  <option value="">Choose replacement…</option>
+                  ${newOpts.map((o) => `<option value="${esc(o.id)}"${o.id === newId ? ' selected' : ''}${o.unavailable ? ' disabled' : ''}>${esc(o.name)}${o.unavailable ? ` — ${esc(o.unavailable)}` : ''}</option>`).join('')}
+                </select>
+              </label>
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+    </details>
+  `;
+}
+
+function renderWildShape() {
+  const ws = now.wildShape;
+  if (!ws) return '';
+  const q = beastQuery.trim().toLowerCase();
+  const showOff = Boolean(showUnavailable['__wild_shape']);
+  const allowed = parts.beasts.filter((m) => !ws.problems[m.id] && (!q || `${m.name} cr ${m.cr} ${m.size}`.toLowerCase().includes(q)));
+  const blocked = parts.beasts.filter((m) => ws.problems[m.id] && (!q || `${m.name} cr ${m.cr} ${m.size}`.toLowerCase().includes(q)));
+
+  return `
+    <div class="card">
+      <div class="head">
+        <div>
+          <h3>Wild Shape Beast Forms <span class="pill ${ws.selected.length ? 'ok' : 'todo'}">${ws.selected.length}/${ws.maxForms}</span></h3>
+          <p class="soft small-text">Druid level ${ws.druidLevel}: know up to ${ws.maxForms} Beasts (SRD p. 42). The simulator uses these forms in combat.</p>
+        </div>
+        ${blocked.length ? `<button type="button" class="small" data-toggle-off="__wild_shape">${showOff ? 'Hide' : 'Show'} ${blocked.length} disallowed</button>` : ''}
+      </div>
+      <label>Filter beasts <input id="in-beast-search" type="search" value="${esc(beastQuery)}" placeholder="Search by name or CR (e.g. wolf, bear, 1/4)"></label>
+      <div class="choice-grid">
+        ${allowed.map((m) => {
+          const picked = ws.selected.includes(m.id);
+          const maxed = !picked && ws.selected.length >= ws.maxForms;
+          return `<label class="opt${picked ? ' picked' : ''}${maxed ? ' off' : ''}">
+            <input type="checkbox" data-beast="${esc(m.id)}" ${picked ? 'checked' : ''} ${maxed ? 'disabled' : ''}>
+            <span class="opt-body">
+              <span class="opt-name">${esc(m.name)}</span>
+              <span class="soft small-text">CR ${esc(m.cr)} · ${esc(m.size)} · AC ${m.ac}, ${m.hp} HP${m.fly ? ' · Fly' : ''}${m.swim ? ' · Swim' : ''}</span>
+            </span>
+          </label>`;
+        }).join('') || '<p class="soft small-text">No allowed beasts match that search.</p>'}
+      </div>
+      ${showOff && blocked.length ? `
+        <div style="display:grid;gap:6px">
+          <p class="soft small-text"><b>Not allowed at Druid level ${ws.druidLevel}:</b></p>
+          <div class="choice-grid">
+            ${blocked.slice(0, 40).map((m) => `<div class="opt off">
+              <span class="opt-body">
+                <span class="opt-name">${esc(m.name)} (CR ${esc(m.cr)})</span>
+                <span class="soft small-text" style="color:var(--theirs)">${esc(ws.problems[m.id])}</span>
+              </span>
+            </div>`).join('')}
+          </div>
+        </div>
+      ` : ''}
+    </div>
+  `;
+}
+
+function renderChoicesTab() {
+  if (!now.build.class_id) {
+    return '<div class="card"><p class="soft">Choose a class, species and background in Step 1 first to see your subclass, skills, feats and class choices.</p></div>';
+  }
+  const main = now.choices.filter((c) => !c.isReplace && c.step !== 'spells');
+  const reps = now.choices.filter((c) => c.isReplace && c.step !== 'spells');
+  if (!main.length && !now.wildShape) {
+    return '<div class="card"><p class="soft">No open class, feat, skill or equipment choices right now.</p></div>';
+  }
+  return main.map(renderChoiceCard).join('') + renderWildShape() + renderReplaceChoices(reps);
+}
+
+function renderSpellsTab() {
+  const main = now.choices.filter((c) => !c.isReplace && c.step === 'spells');
+  const reps = now.choices.filter((c) => c.isReplace && c.step === 'spells');
+  if (!main.length && !reps.length) {
+    return `<div class="card">
+      <h2>Spells</h2>
+      <p class="soft">${now.build.class_id ? 'This character has no spell choices to pick right now.' : 'Choose a class in Step 1 first.'}</p>
+      ${now.sheet.spells.length ? `<div><p class="soft small-text"><b>Granted spells (always known/prepared):</b> ${now.sheet.spells.map((s) => esc(s.name)).join(', ')}</p></div>` : ''}
+    </div>`;
+  }
+  const levels = [...new Set(main.flatMap((c) => c.options.map((o) => o.spellLevel)).filter((x) => x !== undefined))].sort((a, b) => a - b);
+  return `
+    <div class="card subtle">
+      <div class="grid-2">
+        <label>Search spells <input id="in-spell-search" type="search" value="${esc(spellQuery)}" placeholder="Name, school or casting time"></label>
+        <label>Spell level
+          <select id="in-spell-level">
+            <option value="all"${spellLevelFilter === 'all' ? ' selected' : ''}>All levels</option>
+            ${levels.map((lv) => `<option value="${lv}"${spellLevelFilter === String(lv) ? ' selected' : ''}>${lv === 0 ? 'Cantrips' : `Level ${lv}`}</option>`).join('')}
+          </select>
+        </label>
+      </div>
+    </div>
+    ${main.map(renderChoiceCard).join('')}
+    ${renderReplaceChoices(reps)}
+  `;
+}
+
+// --- Step 5: Gear & Magic Items ------------------------------------------------------------------
+
+function renderGearTab() {
+  const sh = now.sheet;
+  const q = gearQuery.trim().toLowerCase();
+  const list = parts.items[gearKind] || [];
+  const filtered = list.filter((it) => !q || `${it.name} ${it.category ?? ''} ${it.rarity ?? ''} ${it.damageType ?? ''}`.toLowerCase().includes(q));
+
+  const itemRow = (it) => {
+    if (gearKind === 'magicItems') {
+      const needsVar = it.variants.length > 0;
+      const hasBase = it.bases.length > 1;
+      const attuneNote = it.attunement
+        ? `Attunement${it.attunementClasses.length ? ` (${it.attunementClasses.map(cap).join('/')})` : (it.attunementSpellcaster ? ' (Spellcaster)' : '')}`
+        : 'No attunement';
+      return `<li data-magic-row="${esc(it.id)}">
+        <div style="flex:1 1 260px">
+          <div class="opt-name">${esc(it.name)} ${coverageBadge(it.coverage, it.note)}</div>
+          <div class="soft small-text">${cap(it.rarity)} ${it.category} · ${attuneNote}${it.note && it.coverage !== 'works' ? ` · ${esc(it.note)}` : ''}</div>
+          ${(needsVar || hasBase) ? `<div class="row" style="margin-top:6px">
+            ${needsVar ? `<select data-magic-var="${esc(it.id)}" class="small" style="min-height:36px" aria-label="Variant of ${esc(it.name)}">${it.variants.map((v) => `<option value="${esc(v.id)}">${esc(v.name)}</option>`).join('')}</select>` : ''}
+            ${hasBase ? `<select data-magic-base="${esc(it.id)}" class="small" style="min-height:36px" aria-label="Base item for ${esc(it.name)}"><option value="">Auto base item</option>${it.bases.map((b) => `<option value="${esc(b.id)}">${esc(b.name)}</option>`).join('')}</select>` : ''}
+          </div>` : ''}
+        </div>
+        <button type="button" class="small" data-add-magic="${esc(it.id)}">Add</button>
+      </li>`;
+    }
+    const detail = gearKind === 'weapons'
+      ? `${cap(it.category)} ${it.kind} · ${it.damage} ${it.damageType}${it.mastery ? ` · Mastery: ${it.mastery}` : ''}${it.properties.length ? ` · ${it.properties.join(', ')}` : ''}`
+      : gearKind === 'armor'
+        ? `${cap(it.category)} · Base AC ${it.baseAc}${it.dexCap !== null ? ` (max Dex +${it.dexCap})` : ''}${it.strength ? ` · Needs STR ${it.strength}` : ''}${it.stealthDisadvantage ? ' · Stealth Disadv.' : ''}`
+        : (it.cost || '');
+    return `<li>
+      <div style="flex:1 1 240px">
+        <b>${esc(it.name)}</b>
+        ${detail ? `<div class="soft small-text">${esc(detail)}</div>` : ''}
+      </div>
+      <button type="button" class="small" data-add-item="${esc(it.id)}">Add</button>
+    </li>`;
+  };
+
+  return `
+    ${sh.gearWarnings.length ? `<div class="warn-box"><b>Gear &amp; Attunement Notes</b>${sh.gearWarnings.map((w) => `<p class="small-text">${esc(w)}</p>`).join('')}</div>` : ''}
+
+    <div class="card">
+      <div class="head">
+        <h2>Extra Weapons, Armor &amp; Magic Items</h2>
+        <span class="soft small-text">Attuned: <b>${sh.attunedCount} / ${sh.attunementMax}</b></span>
+      </div>
+      ${sh.carried.length ? `<ul class="list">${sh.carried.map((it) => `
+        <li>
+          <div style="flex:1 1 200px">
+            <b>${esc(it.title)}</b>
+            <div class="row" style="margin-top:2px">
+              ${it.equipped ? '<span class="pill ok">Equipped</span>' : ''}
+              ${it.attuned ? '<span class="pill arbanis">Attuned</span>' : (it.requiresAttunement ? '<span class="pill err">Not attuned</span>' : '')}
+            </div>
+          </div>
+          <div class="stepper">
+            <button type="button" data-gear-qty="${esc(it.written)}" data-by="-1" aria-label="One less ${esc(it.title)}">−</button>
+            <span>${it.qty}</span>
+            <button type="button" data-gear-qty="${esc(it.written)}" data-by="1" aria-label="One more ${esc(it.title)}">+</button>
+            <button type="button" class="small" data-gear-qty="${esc(it.written)}" style="width:auto;padding:0 10px;margin-left:4px">Remove</button>
+          </div>
+        </li>`).join('')}</ul>`
+      : '<p class="soft">No extra weapons, armor or magic items added yet. Your character still gets its starting equipment below.</p>'}
+
+      <details>
+        <summary>Starting equipment from class &amp; background (${sh.startingEquipment.length} items${sh.startingGp ? `, ${sh.startingGp} GP` : ''})</summary>
+        <p class="soft small-text" style="margin-top:6px">${sh.startingEquipment.length ? sh.startingEquipment.map((i) => `${i.qty > 1 ? `${i.qty}× ` : ''}${esc(i.name)}`).join(', ') : 'Choose starting equipment in Step 3.'}</p>
+      </details>
+    </div>
+
+    <div class="card">
+      <h3>Add items</h3>
+      <div class="gear-tabs" role="group" aria-label="Item categories">
+        <button type="button" class="small" data-gear-kind="weapons" aria-pressed="${gearKind === 'weapons'}">Weapons (${parts.items.weapons.length})</button>
+        <button type="button" class="small" data-gear-kind="armor" aria-pressed="${gearKind === 'armor'}">Armor &amp; Shields (${parts.items.armor.length})</button>
+        <button type="button" class="small" data-gear-kind="magicItems" aria-pressed="${gearKind === 'magicItems'}">Magic Items (${parts.items.magicItems.length})</button>
+        <button type="button" class="small" data-gear-kind="gear" aria-pressed="${gearKind === 'gear'}">Gear &amp; Tools (${parts.items.gear.length})</button>
+      </div>
+      <label>Search items <input id="in-gear-search" type="search" value="${esc(gearQuery)}" placeholder="Search by name, category or rarity"></label>
+      <ul class="list">${filtered.slice(0, 120).map(itemRow).join('') || '<li class="soft">No items match that search.</li>'}</ul>
+      ${filtered.length > 120 ? `<p class="soft small-text">Showing first 120 of ${filtered.length} matches. Type to narrow the list.</p>` : ''}
+    </div>
+  `;
+}
+
+// --- Step 6: Review & Save -----------------------------------------------------------------------
+
+function renderUnfinishedBlock() {
+  const u = now.unfinished;
+  const rNotes = now.issues.notes || [];
+  const hasAny = u.missing.length || u.simplified.length || u.unlisted.length || rNotes.length;
+  if (!hasAny) {
+    return '<div class="card subtle"><p><b>All chosen features, spells and items work in the simulator.</b></p></div>';
+  }
+  return `
+    <div class="warn-box" id="unfinished-warnings">
+      <h3>What doesn't fully work yet (named before saving)</h3>
+      ${u.missing.length ? `<div><b>Doesn't work yet in fights:</b><ul class="clean-list small-text">${u.missing.map((x) => `<li>${esc(x.what)}${x.note ? ` — ${esc(x.note)}` : ''}</li>`).join('')}</ul></div>` : ''}
+      ${u.simplified.length ? `<div><b>Works in a simpler way:</b><ul class="clean-list small-text">${u.simplified.map((x) => `<li>${esc(x.what)}${x.note ? ` — ${esc(x.note)}` : ''}</li>`).join('')}</ul></div>` : ''}
+      ${u.unlisted.length ? `<div><b>Not on the SRD coverage list (custom / unchecked):</b><ul class="clean-list small-text">${u.unlisted.map((x) => `<li>${esc(x.what)}</li>`).join('')}</ul></div>` : ''}
+      ${rNotes.length ? `<div><b>Builder notes:</b><ul class="clean-list small-text">${rNotes.map((x) => `<li>${esc(x.message)}</li>`).join('')}</ul></div>` : ''}
+    </div>
+  `;
+}
+
+function stepToTab(step) {
+  if (['class', 'species', 'background'].includes(step)) return 'basics';
+  if (step === 'abilities') return 'abilities';
+  if (step === 'spells') return 'spells';
+  return 'choices';
+}
+
+function renderReviewTab() {
+  const blockers = [...now.issues.errors, ...now.issues.pending.filter((i) => i.step !== 'details')];
+  const sh = now.sheet;
+  return `
+    ${blockers.length ? `
+      <div class="err-box">
+        <h3>Still needed before saving (${blockers.length})</h3>
+        <ul class="clean-list small-text">
+          ${blockers.map((i) => `<li>${esc(i.message)} <button type="button" class="small" data-jump="${stepToTab(i.step)}" style="min-height:28px;padding:1px 8px;margin-left:6px">Go fix</button></li>`).join('')}
+        </ul>
+      </div>
+    ` : '<div class="card subtle"><p style="color:var(--good);font-weight:600">All rules checks passed. Enter a name below and click Save.</p></div>'}
+
+    ${renderUnfinishedBlock()}
+
+    ${sh.gearWarnings.length ? `<div class="warn-box"><b>Gear &amp; Attunement Notes</b>${sh.gearWarnings.map((w) => `<p class="small-text">${esc(w)}</p>`).join('')}</div>` : ''}
+
+    <div class="card">
+      <h2>Combat Summary</h2>
+      <div class="grid-2 small-text">
+        <div>
+          <b>Attacks</b>
+          <ul class="clean-list">${sh.attacks.map((a) => `<li>${esc(a.name)}: ${signed(a.attackBonus)} to hit, ${esc(a.damage)} ${esc(a.damageType)}${a.mastery ? ` (${esc(a.mastery)})` : ''}</li>`).join('') || '<li>None</li>'}</ul>
+        </div>
+        <div>
+          <b>Saving Throws</b>
+          <p>${parts.abilities.map((a) => {
+            const sv = sh.savingThrows?.[a.id];
+            return sv ? `${sv.proficient ? '<b>' : ''}${a.short} ${signed(sv.modifier)}${sv.proficient ? '</b>' : ''}` : a.short;
+          }).join(' · ')}</p>
+          ${sh.spellcasting.length ? `<p style="margin-top:8px"><b>Spellcasting:</b> ${sh.spellcasting.map((sc) => `${esc(sc.source)} ${sc.saveDc != null ? `DC ${sc.saveDc}, ${signed(sc.attackBonus)}` : '(pick ability)'}`).join('; ')}</p>` : ''}
+          ${sh.spellSlots.length ? `<p style="margin-top:4px"><b>Spell slots:</b> ${sh.spellSlots.map((s) => `L${s.level}: ${s.total}`).join(', ')}</p>` : ''}
+          ${sh.pactMagic ? `<p style="margin-top:4px"><b>Pact Magic:</b> ${sh.pactMagic.slots} slots at level ${sh.pactMagic.slotLevel}</p>` : ''}
+        </div>
+      </div>
+      ${sh.spells.length ? `<p class="small-text"><b>Spells (${sh.spells.length}):</b> ${sh.spells.map((s) => esc(s.name)).join(', ')}</p>` : ''}
+      ${sh.resources.length ? `<p class="small-text"><b>Resources:</b> ${sh.resources.map((r) => `${esc(r.name)} (${r.max}/${r.recharge} rest)`).join(', ')}</p>` : ''}
+      ${now.wildShape?.selected.length ? `<p class="small-text"><b>Wild Shape forms:</b> ${now.wildShape.selected.map((id) => esc(parts.beasts.find((m) => m.id === id)?.name ?? id)).join(', ')}</p>` : ''}
+    </div>
+  `;
+}
+
+// --- Live Character Sheet Sidebar ----------------------------------------------------------------
+
+function renderSheetHtml() {
+  const b = now.build;
+  const sh = now.sheet;
+  const cls = parts.classes.find((c) => c.id === b.class_id);
+  const sp = parts.species.find((s) => s.id === b.species_id);
+  const bg = parts.backgrounds.find((x) => x.id === b.background_id);
+  const chosen = new Set(Object.values(b.choices || {}).flat());
+  const sub = cls?.subclasses.find((s) => chosen.has(s.id));
+  const uCount = unfinishedTotal();
+
+  return `
+    <div class="card subtle">
+      <div>
+        <h3>${esc($('char-name').value.trim() || b.name || 'Unnamed character')}</h3>
+        <p class="soft small-text">
+          ${cls ? `Level ${now.level} ${esc(cls.name)}${sub ? ` (${esc(sub.name)})` : ''}` : 'No class chosen yet'}
+          ${sp ? ` · ${esc(sp.name)}` : ''}${bg ? ` · ${esc(bg.name)}` : ''}
+        </p>
+      </div>
+      <div class="stat-boxes">
+        <div class="stat-box" title="${esc((sh.acParts || []).map((p) => `${p.source}: ${p.value}`).join(', '))}"><div class="big">${sh.ac ?? '—'}</div><div class="lbl">AC</div></div>
+        <div class="stat-box" title="${esc((sh.hpParts || []).map((p) => `${p.source}: ${p.value}`).join(', '))}"><div class="big">${sh.maxHp ?? '—'}</div><div class="lbl">Max HP</div></div>
+        <div class="stat-box"><div class="big">${sh.speed ?? '—'}</div><div class="lbl">Speed</div></div>
+        <div class="stat-box"><div class="big">${sh.initiative !== undefined ? signed(sh.initiative) : '—'}</div><div class="lbl">Init</div></div>
+        <div class="stat-box"><div class="big">${signed(sh.proficiencyBonus ?? 2)}</div><div class="lbl">Prof</div></div>
+      </div>
+      <div class="scores-mini">
+        ${parts.abilities.map((a) => `<div class="score-cell"><span class="soft" style="font-size:11px">${a.short}</span><b>${sh.scores[a.id] ?? '—'}</b><span class="mod">${sh.modifiers[a.id] !== undefined ? signed(sh.modifiers[a.id]) : '—'}</span></div>`).join('')}
+      </div>
+      ${sh.attacks.length ? `<div class="small-text"><b>Top attacks:</b> ${sh.attacks.slice(0, 3).map((a) => `${esc(a.name)} (${signed(a.attackBonus)}, ${esc(a.damage)})`).join('; ')}</div>` : ''}
+      ${sh.spellcasting.length ? `<div class="small-text"><b>Spell DC:</b> ${sh.spellcasting.map((sc) => `${sc.saveDc ?? '—'} (${sc.ability ? sc.ability.toUpperCase() : 'pick ability'})`).join(', ')}</div>` : ''}
+      ${uCount ? `<div class="small-text" style="color:var(--mark);font-weight:600">⚠ ${uCount} ability/item note${uCount === 1 ? '' : 's'} — check Review before saving.</div>` : ''}
+      ${!now.canSave ? `<div class="small-text" style="color:var(--soft)">${now.issues.errors.length + now.issues.pending.filter((i) => i.step !== 'details').length} choice(s) still open.</div>` : '<div class="small-text" style="color:var(--good);font-weight:600">✓ Ready to save</div>'}
+    </div>
+  `;
+}
+
+/** Remembers which parts are open, how far each list is scrolled and what has the focus, to put it all back after drawing. */
+function placeIn(panel) {
+  const called = (details) => details.querySelector('summary').textContent.replace(/\d+/g, '');
+  const lists = () => [...panel.querySelectorAll('.list')];
+  const open = new Set([...panel.querySelectorAll('details[open]')].map(called));
+  const scrolled = lists().map((list) => list.scrollTop);
+  const total = scrolled.length;
+  const el = panel.contains(document.activeElement) ? document.activeElement : null;
+  const same = el && [el.id && `#${CSS.escape(el.id)}`, ...Object.entries(el.dataset).map(([key, value]) => `[data-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}="${CSS.escape(value)}"]`),
+    el.matches('[type=checkbox],[type=radio]') && `[value="${CSS.escape(el.value)}"]`].filter(Boolean).join('');
+  const tab = activeTab;
+  return () => {
+    if (panel.dataset.tab === tab) {
+      for (const details of panel.querySelectorAll('details')) if (open.has(called(details))) details.open = true;
+      // The list of what is carried comes and goes, so the lists are matched from the last one.
+      lists().forEach((list, i, all) => { list.scrollTop = scrolled[i + total - all.length] ?? 0; });
+      if (same) panel.querySelector(same)?.focus({ preventScroll: true });
+    }
+    panel.dataset.tab = tab;
+  };
+}
+
+// --- Full Draw -----------------------------------------------------------------------------------
+
+function draw() {
+  if (!parts || !now) return;
+  drawSavedDropdown();
+  drawTabs();
+
+  const idx = TABS.findIndex((t) => t.id === activeTab);
+  const body = activeTab === 'basics' ? renderBasics()
+    : activeTab === 'abilities' ? renderAbilities()
+    : activeTab === 'choices' ? renderChoicesTab()
+    : activeTab === 'spells' ? renderSpellsTab()
+    : activeTab === 'gear' ? renderGearTab()
+    : renderReviewTab();
+
+  const nav = `<div class="step-nav">
+    ${idx > 0 ? `<button type="button" data-tab="${TABS[idx - 1].id}">← ${esc(TABS[idx - 1].label)}</button>` : '<span></span>'}
+    ${idx < TABS.length - 1 ? `<button type="button" class="main" data-tab="${TABS[idx + 1].id}">${esc(TABS[idx + 1].label)} →</button>` : '<span></span>'}
+  </div>`;
+
+  const keepPlace = placeIn($('step-panel'));
+  $('step-panel').innerHTML = body + nav;
+  keepPlace();
+
+  const sheetHtml = renderSheetHtml();
+  $('sheet-desktop').innerHTML = sheetHtml;
+  $('sheet-mobile').innerHTML = sheetHtml;
+  const cls = parts.classes.find((c) => c.id === now.build.class_id);
+  $('mobile-sheet-summary').textContent = `${$('char-name').value.trim() || now.build.name || 'Character'} — ${cls ? `L${now.level} ${cls.name}` : 'Pick class'} · AC ${now.sheet.ac ?? '—'} · HP ${now.sheet.maxHp ?? '—'}`;
+
+  const canSaveNow = now.canSave && $('char-name').value.trim().length > 0;
+  $('btn-save').disabled = !canSaveNow;
+  $('btn-save').textContent = fromId && fromOwn ? 'Save changes' : 'Save character';
+  $('btn-save-copy').hidden = !(fromId && fromOwn);
+  $('btn-save-copy').disabled = !canSaveNow;
+}
+
+// --- Events --------------------------------------------------------------------------------------
+
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  const d = btn.dataset;
+  if (d.tab || d.jump) {
+    activeTab = d.tab || d.jump;
+    draw();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
+  if (btn.id === 'btn-new') {
+    mayReplace().then((may) => may && startFresh()).catch((error) => complain(error, 'top-problem'));
+    return;
+  }
+  if (btn.id === 'btn-copy') {
+    fromId = null;
+    fromOwn = false;
+    const base = $('char-name').value.trim() || now.build.name || 'Character';
+    $('char-name').value = `${base} Copy`;
+    $('title').textContent = `Copy of “${base}”`;
+    $('told').textContent = 'Editing a copy. Save it under a new name.';
+    $('use-in-fight').hidden = true;
+    history.replaceState(null, '', '/character');
+    isChanged = true;
+    draw();
+    return;
+  }
+  if (btn.id === 'btn-fill') {
+    sendStep({ do: 'fillRest' });
+    return;
+  }
+  if (btn.id === 'btn-levelup') {
+    sendStep({ do: 'levelUp', classId: $('in-levelup-class').value });
+    return;
+  }
+  if (btn.id === 'btn-leveldown') {
+    sendStep({ do: 'removeLastLevel' });
+    return;
+  }
+  if (d.method) {
+    sendStep({ do: 'abilityMethod', method: d.method });
+    return;
+  }
+  if (btn.id === 'btn-rec-scores') {
+    sendStep({ do: 'useRecommendedScores' });
+    return;
+  }
+  if (btn.id === 'btn-reroll') {
+    sendStep({ do: 'abilityMethod', method: 'roll' });
+    return;
+  }
+  if (btn.id === 'btn-apply-rolls') {
+    const nums = $('in-custom-rolls').value.split(/[^0-9]+/).filter(Boolean).map(Number);
+    sendStep({ do: 'abilityMethod', method: 'roll', rolledPool: nums });
+    return;
+  }
+  if (d.pb) {
+    sendStep(() => {
+      const scores = { ...now.build.base_scores };
+      scores[d.pb] = (scores[d.pb] ?? parts.creation.pointBuy.min_score) + Number(d.dir);
+      return { do: 'baseScores', scores };
+    });
+    return;
+  }
+  if (d.bgPreset) {
+    bgDraft = null;
+    const allowed = now.abilityStatus.backgroundAllowed;
+    const bonus = d.bgPreset === '21' && allowed.length >= 2
+      ? { [allowed[0]]: 2, [allowed[1]]: 1 }
+      : d.bgPreset === '111'
+        ? Object.fromEntries(allowed.slice(0, 3).map((a) => [a, 1]))
+        : {};
+    sendStep({ do: 'backgroundBonus', bonus });
+    return;
+  }
+  if (d.bgBonus) {
+    const bonus = { ...(bgDraft ?? now.build.background_bonus) };
+    const next = (bonus[d.bgBonus] || 0) + Number(d.dir);
+    if (next <= 0) delete bonus[d.bgBonus];
+    else bonus[d.bgBonus] = next;
+    const total = Object.values(bonus).reduce((sum, n) => sum + (n || 0), 0);
+    if (total > 3) return;
+    if (total === 0 || total === 3) {
+      bgDraft = bonus; // Until the answer is here.
+      sendStep({ do: 'backgroundBonus', bonus });
+    } else {
+      bgDraft = bonus;
+      quiet();
+      draw();
+    }
+    return;
+  }
+  if (d.toggleOff) {
+    showUnavailable[d.toggleOff] = !showUnavailable[d.toggleOff];
+    draw();
+    return;
+  }
+  if (d.asi) {
+    sendStep(() => {
+      const ch = now.choices.find((c) => c.key === d.asi);
+      if (!ch) return null;
+      const next = [...ch.selected];
+      if (Number(d.dir) > 0) next.push(d.ab);
+      else {
+        const idx = next.lastIndexOf(d.ab);
+        if (idx >= 0) next.splice(idx, 1);
+      }
+      return { do: 'choice', key: d.asi, values: next };
+    });
+    return;
+  }
+  if (d.gearKind) {
+    gearKind = d.gearKind;
+    draw();
+    return;
+  }
+  if (d.addItem) {
+    sendStep(() => ({ do: 'gear', item: d.addItem, qty: (now.carry[d.addItem] || 0) + 1 }));
+    return;
+  }
+  if (d.addMagic) {
+    const row = btn.closest('[data-magic-row]');
+    const vSel = row?.querySelector('[data-magic-var]');
+    const bSel = row?.querySelector('[data-magic-base]');
+    const partsId = [d.addMagic, vSel?.value, bSel?.value].filter(Boolean).join(':');
+    sendStep(() => ({ do: 'gear', item: partsId, qty: (now.carry[partsId] || 0) + 1 }));
+    return;
+  }
+  if (d.gearQty !== undefined) {
+    sendStep(() => ({ do: 'gear', item: d.gearQty, qty: d.by ? Math.max(0, (now.carry[d.gearQty] || 0) + Number(d.by)) : 0 }));
+    return;
+  }
+});
+
+$('step-panel').addEventListener('change', (e) => {
+  const el = e.target;
+  const d = el.dataset;
+  if (el.id === 'in-class' && el.value) return sendStep({ do: 'class', value: el.value });
+  if (el.id === 'in-level') return sendStep({ do: 'level', value: Number(el.value) });
+  if (el.id === 'in-species' && el.value) return sendStep({ do: 'species', value: el.value });
+  if (el.id === 'in-background' && el.value) return sendStep({ do: 'background', value: el.value });
+  if (el.id === 'in-alignment') return sendStep({ do: 'alignment', value: el.value || null });
+  if (d.lvClass) return sendStep({ do: 'levelClass', level: Number(d.lvClass), classId: el.value });
+  if (d.lvHp) return sendStep({ do: 'levelHp', level: Number(d.lvHp), hp: el.value === '' ? null : Number(el.value) });
+  if (d.score) {
+    return sendStep(() => {
+      const scores = { ...now.build.base_scores };
+      if (el.value === '') delete scores[d.score];
+      else scores[d.score] = Number(el.value);
+      return { do: 'baseScores', scores };
+    });
+  }
+  if (d.pickKey) {
+    const { value, checked } = el;
+    return sendStep(() => {
+      const ch = now.choices.find((c) => c.key === d.pickKey);
+      if (!ch) return null;
+      if (ch.count === 1) return { do: 'choice', key: d.pickKey, values: checked ? [value] : [] };
+      const set = new Set(ch.selected);
+      if (checked) set.add(value);
+      else set.delete(value);
+      return { do: 'choice', key: d.pickKey, values: [...set] };
+    });
+  }
+  if (d.repOld) {
+    if (!el.value) return sendStep({ do: 'choice', key: d.repOld, values: [] });
+    const ch = now.choices.find((c) => c.key === d.repOld);
+    const firstNew = (ch?.newByOld[el.value] ?? []).find((o) => !o.unavailable);
+    if (firstNew) return sendStep({ do: 'choice', key: d.repOld, values: [el.value, firstNew.id] });
+    return;
+  }
+  if (d.repNew) {
+    const oldSel = $('step-panel').querySelector(`[data-rep-old="${CSS.escape(d.repNew)}"]`);
+    if (oldSel?.value && el.value) return sendStep({ do: 'choice', key: d.repNew, values: [oldSel.value, el.value] });
+    return;
+  }
+  if (d.beast) {
+    const { checked } = el;
+    return sendStep(() => {
+      const set = new Set(now.wildShape?.selected ?? []);
+      if (checked) set.add(d.beast);
+      else set.delete(d.beast);
+      return { do: 'forms', forms: [...set] };
+    });
+  }
+  if (el.id === 'in-spell-level') {
+    spellLevelFilter = el.value;
+    draw();
+    return;
+  }
+});
+
+$('step-panel').addEventListener('input', (e) => {
+  const el = e.target;
+  if (el.id === 'in-gear-search') {
+    gearQuery = el.value;
+    const pos = el.selectionStart;
+    draw();
+    const again = $('in-gear-search');
+    if (again) { again.focus(); again.setSelectionRange(pos, pos); }
+  } else if (el.id === 'in-spell-search') {
+    spellQuery = el.value;
+    const pos = el.selectionStart;
+    draw();
+    const again = $('in-spell-search');
+    if (again) { again.focus(); again.setSelectionRange(pos, pos); }
+  } else if (el.id === 'in-beast-search') {
+    beastQuery = el.value;
+    const pos = el.selectionStart;
+    draw();
+    const again = $('in-beast-search');
+    if (again) { again.focus(); again.setSelectionRange(pos, pos); }
+  }
+});
+
+$('saved').addEventListener('change', async () => {
+  const id = $('saved').value;
+  if (!await mayReplace()) return;
+  await (id ? openSaved(id) : startFresh());
+});
+
+const onNameInput = () => {
+  isChanged = true;
+  draw();
+};
+$('char-name').addEventListener('input', onNameInput);
+$('char-name').addEventListener('change', onNameInput);
+
+/** Asks before unsaved work is replaced. */
+async function mayReplace() {
+  await queue;
+  if (!isChanged || confirm('This character has changes that are not saved. Leave them?')) return true;
+  $('saved').value = fromId ?? '';
+  return false;
+}
+
+async function startFresh() {
+  quiet();
+  showNotes([]);
+  bgDraft = null;
+  now = await ask('/api/character');
+  fromId = null;
+  fromOwn = false;
+  isChanged = false;
+  activeTab = 'basics';
+  $('char-name').value = '';
+  $('title').textContent = 'Make a character';
+  $('use-in-fight').hidden = true;
+  history.replaceState(null, '', '/character');
+  draw();
+}
+
+async function openSaved(id) {
+  quiet();
+  showNotes([]);
+  bgDraft = null;
+  try {
+    now = await ask(`/api/character/${encodeURIComponent(id)}`);
+    fromId = now.id;
+    fromOwn = Boolean(now.isOwn);
+    isChanged = false;
+    $('char-name').value = fromOwn ? now.build.name : `${now.build.name} Copy`;
+    $('title').textContent = fromOwn ? `Change “${now.build.name}”` : `Built-in character “${now.build.name}”`;
+    if (!fromOwn) {
+      $('told').textContent = 'This character came with the simulator and cannot be overwritten. Save your changes under a new name.';
+    }
+    $('use-in-fight').hidden = false;
+    history.replaceState(null, '', `/character#${id}`);
+    draw();
+  } catch (error) {
+    complain(error, 'top-problem');
+  }
+}
+
+async function doSave(asCopy) {
+  await queue;
+  quiet();
+  const name = $('char-name').value.trim();
+  $('btn-save').disabled = $('btn-save-copy').disabled = true;
+  try {
+    const saved = await ask('/api/character/save', {
+      build: now.build,
+      carry: now.carry,
+      name,
+      from: fromId,
+      copy: Boolean(asCopy),
+    });
+    fromId = saved.id;
+    fromOwn = true;
+    isChanged = false;
+    [parts, now] = await Promise.all([ask('/api/character-parts'), ask(`/api/character/${saved.id}`)]);
+    $('char-name').value = saved.name;
+    $('title').textContent = `Change “${saved.name}”`;
+    $('use-in-fight').hidden = false;
+    history.replaceState(null, '', `/character#${saved.id}`);
+    const warnN = saved.unfinished.missing.length + saved.unfinished.simplified.length + saved.unfinished.unlisted.length;
+    $('told').textContent = `Saved as “${saved.name}”. It is now available in the encounter screen and quick fights.${warnN ? ` (${warnN} ability/item note${warnN === 1 ? '' : 's'} listed above.)` : ''}`;
+    draw();
+  } catch (error) {
+    complain(error, 'problem');
+    draw();
+  }
+}
+
+$('btn-save').addEventListener('click', () => doSave(false));
+$('btn-save-copy').addEventListener('click', () => doSave(true));
+
+addEventListener('beforeunload', (e) => { if (isChanged) e.preventDefault(); });
+
+(async () => {
+  const hashId = location.hash.slice(1);
+  parts = await ask('/api/character-parts');
+  if (/^[a-z0-9-]+$/.test(hashId) && parts.characters.some((c) => c.id === hashId)) {
+    await openSaved(hashId);
+  } else {
+    await startFresh();
+  }
+})().catch((e) => complain(e, 'top-problem'));
+}
+</script>
+</body>
+</html>

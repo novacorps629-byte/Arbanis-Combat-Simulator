@@ -66,14 +66,15 @@ export function reportErrors(report: ValidationReport): Issue[] {
 }
 
 /** The Beasts a Druid knows for Wild Shape (our addition): each allowed, and not too many. */
-function checkForms(build: CharacterBuild, catalog: Catalog): Issue[] {
+function checkForms(build: CharacterBuild, catalog: Catalog, res: Resolution): Issue[] {
   const forms = build.forms ?? [];
   if (!forms.length) return [];
   const level = [build.class_id, ...build.levels.map((x) => x.class_id)].filter(
     (id) => id === "druid",
   ).length;
   const count = formsKnown(level);
-  const wrong = forms.filter((id) => formProblem(catalog, id, level) !== null);
+  const moon = res.sources.some((src) => src.grants.rules.includes("circle_forms"));
+  const wrong = forms.filter((id) => formProblem(catalog, id, level, moon) !== null);
   return [
     ...wrong.map((id) => {
       const name = lookup(catalog.monsters, id)?.name ?? id;
@@ -131,7 +132,7 @@ export function validateBuild(
       );
     }
   }
-  issues.push(...checkForms(build, catalog));
+  issues.push(...checkForms(build, catalog, res));
   if (!build.name.trim()) issues.push(issue("details", "pending", message("issue.choose_name")));
   if (build.alignment === null) {
     issues.push(issue("details", "pending", message("issue.choose_alignment")));
@@ -216,6 +217,11 @@ function checkLevels(res: Resolution, catalog: Catalog): Issue[] {
       const unknown = message("issue.unknown_entity", { what: "class", id: l.class_id });
       issues.push(issue("class", "error", unknown, null, l.level));
       continue;
+    }
+    // "Fixed hit points: 5 + Con" (the witch's build kit; P35, ours).
+    if (l.hp !== null && cls.fixed_hit_points && l.hp !== Math.floor(cls.hit_die / 2) + 1) {
+      const always = message("issue.fixed_hit_points", { class: cls.name });
+      issues.push(issue("class", "error", always, null, l.level));
     }
     if (l.hp !== null && l.hp > cls.hit_die) {
       issues.push(

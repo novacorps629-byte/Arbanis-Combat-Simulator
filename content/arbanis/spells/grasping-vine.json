@@ -1,0 +1,50 @@
+{
+  "id": "grasping-vine",
+  "name": "Grasping Vine",
+  "source": "arbanis",
+  "level": 4,
+  "school": "conjuration",
+  "lists": [
+    "witch"
+  ],
+  "casting_time": "Bonus Action",
+  "range": "60 feet",
+  "components": "V, S",
+  "duration": "Concentration, up to 1 minute",
+  "concentration": true,
+  "description": "Our own summary of the 2024 rules (this spell isn't in the SRD). A vine sprouts from a surface in an unoccupied space you can see within range. It makes a melee spell attack against a creature within 30 feet of it. On a hit the target takes 4d8 Bludgeoning damage and is pulled up to 30 feet toward the vine, and if it is Huge or smaller it has the Grappled condition (escape DC equal to your spell save DC). As a Bonus Action on each of your later turns the vine can attack again. It holds one creature at a time, and one more for each slot level above 4; when it has no room for another, it lets go of the one it has held longest.",
+  "mechanics": {
+    "attack": "melee",
+    "targets": 1,
+    "damage": [
+      {
+        "dice": "4d8",
+        "type": "bludgeoning"
+      }
+    ],
+    "drags": 30,
+    "grips": {
+      "sizes": [
+        "tiny",
+        "small",
+        "medium",
+        "large",
+        "huge"
+      ],
+      "upcast": 1
+    },
+    "force": {
+      "moves": 0,
+      "reach": 30,
+      "unoccupied": true
+    },
+    "area": {
+      "shape": "cube",
+      "size": 5
+    },
+    "zone": {
+      "triggers": [],
+      "on_cast": false
+    }
+  }
+}

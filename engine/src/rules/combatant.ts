@@ -104,6 +104,8 @@ export interface Combatant {
   readonly condition_immunities: readonly string[];
   /** Advantage on saving throws against spells (Magic Resistance). */
   readonly magic_resistance?: boolean;
+  /** Whose Enchantment spell it saves against, for a Staff of Charming (our addition, P46). */
+  readonly enchanted?: { readonly by: string; readonly spell: string; readonly level: number };
   /** Its saves against magic succeed and spell attacks miss it, by this trait (our addition). */
   readonly magic_proof?: string;
   /** Saving throw effects it can use (a breath weapon), resolved by `useSaveAction`. */
@@ -137,6 +139,12 @@ export interface Combatant {
    * left; `null` without it.
    */
   readonly indomitable?: number | null;
+  /** The bonus of a reroll with Fanatical Focus, while it can (Path of the Zealot; our addition). */
+  readonly fanatical_focus?: number | null;
+  /** It can take a Reaction to reroll it (Living Legend of the Oath of Glory; our addition). */
+  readonly living_legend?: boolean;
+  /** The Superiority Die it can add to a failed check with one of these skills (our addition). */
+  readonly maneuver_checks?: { readonly die: number; readonly skills: readonly string[] } | null;
   /** Dice on its rolls for a while (Bless, Bane). */
   readonly roll_dice?: readonly RollDie[];
   /** Advantage or Disadvantage on its rolls, or on attacks against it, for a while. */
@@ -200,6 +208,12 @@ export interface Decision {
     | "zone_force"
     | "indomitable"
     | "ring_of_evasion"
+    // Our additions, for staffs and rods (P46): what a hit does more, a spell to absorb, and an
+    // Enchantment spell to resist or to turn back.
+    | "item_hit"
+    | "absorb_spell"
+    | "resist_enchantment"
+    | "reflect_enchantment"
     | "deflect_attacks"
     | "relentless_rage"
     | "roll_reaction"
@@ -224,13 +238,21 @@ export interface Decision {
     | "counterspell"
     /** Where to come back (Blink), one of several places (P24). */
     | "returns"
+    /** Where someone else comes back (Banish), one of several places (P33). */
+    | "puts_back"
     // Our additions, for the Bard and the Warlock (P26).
     | "peerless_skill"
     | "dark_ones_own_luck"
     | "chain_resistance"
     // Our additions, for monsters (P31): a hit's other effect, and a stat block's own reactions.
     | "instead"
-    | "monster_reaction";
+    | "monster_reaction"
+    // Our addition, for the witch (P35): a charm, whose options say what it costs and does.
+    | "charm"
+    // Our addition: whom a creature under a Crown of Madness attacks (P35).
+    | "crown"
+    /** A feature of a subclass outside the SRD, named in `about` (P50 to P53). */
+    | "feature_choice";
   /** Who decides. */
   readonly combatant: Combatant;
   /** The question for the table, with the roll: "Brakka: Dexterity saving throw 7 vs 15…". */
@@ -270,7 +292,19 @@ export interface DecisionAbout {
     | "turn_starts"
     | "falls"
     | "missiles"
-    | "spell_leaps";
+    // For the witch's charms (P35), and Passed Down (P36).
+    | "creature_dies"
+    | "save_succeeds"
+    | "save_fails"
+    | "legendary_action"
+    | "spell_leaps"
+    // For Banish (P33).
+    | "comes_back"
+    // Our additions, for staffs and rods (P46).
+    | "item_hits"
+    | "absorb"
+    | "absorb_too_much"
+    | "save_made";
   readonly by: string | null;
   readonly target: string | null;
   readonly feature: string;
@@ -281,7 +315,18 @@ export interface DecisionAbout {
   /** The spell being cast and its level, when the one who reacts may know them (our addition). */
   readonly spell?: string;
   readonly level?: number;
+  /** What the rest of a hit should do on average (our addition). */
+  readonly expects?: number;
 }
+
+/**
+ * Whether it has Advantage on a save against magic: "against spells and other magical effects" (Magic
+ * Resistance, Spellguard Shield), or only against `spell`s (Mantle of Spell Resistance; P46).
+ */
+export const resistsMagic = (c: Combatant, spell: boolean): boolean =>
+  !!c.magic_resistance ||
+  c.rules.includes("magic_resistance") ||
+  (spell && c.rules.includes("spell_resistance"));
 
 /** A decision asking `message` (its text is the `question`). */
 export function decision(
@@ -315,13 +360,16 @@ export type RollToCome = Pick<ReactableRoll, "roller" | "at"> & {
   readonly kind: ReactableRoll["kind"] | "initiative";
   /** What it has to reach, for a save (P37). */
   readonly dc?: number;
+  /** Advantage or Disadvantage it is about to be made with (Restore Balance; P53). */
+  readonly mode?: () => RollMode;
 };
 
 /** What a reaction before a roll does to it: Advantage or Disadvantage, a die, or a d20 set. */
 export interface BeforeReaction {
   readonly by: Combatant;
   readonly name: string;
-  readonly mode: "advantage" | "disadvantage" | null;
+  /** `normal`: neither Advantage nor Disadvantage counts (Restore Balance; P53). */
+  readonly mode: "advantage" | "disadvantage" | "normal" | null;
   /** `die` and `bonus` are added or subtracted (0: no change to the total). */
   readonly sign: 1 | -1 | 0;
   readonly die: number | null;
@@ -331,6 +379,8 @@ export interface BeforeReaction {
   /** Whether `auto` says yes to it: always, unless it says otherwise (P37). */
   readonly wise?: boolean;
   readonly used?: (amount: number) => void;
+  /** Whether it can't be used any more: what was used before it took the Reaction (P35). */
+  readonly gone?: () => boolean;
 }
 
 /** A die added to or taken from a creature's rolls for a while (Bless, Bane). */
@@ -361,7 +411,11 @@ export interface ParryReaction {
   readonly bonus: number;
   /** The AC stays for later attacks (Shield). */
   readonly lasts?: boolean;
-  /** Pays for it. `false`: it came to nothing (a Shield that is countered). */
+  /** The bonus is a die that `used` rolls, about this much (Combat Inspiration; our addition). */
+  readonly likely?: number;
+  /**
+   * Pays for it. `false`: it came to nothing (a Shield that is countered). A number is the bonus.
+   */
   readonly used: () => unknown;
 }
 
@@ -405,6 +459,23 @@ export type Decide = ((decision: Decision) => boolean) & {
   readonly reactions?: (roll: ReactableRoll) => readonly RollReaction[];
   /** Reactions to a roll about to be made, each asked as a `before_roll` decision. */
   readonly before?: (roll: RollToCome) => readonly BeforeReaction[];
+  // The witch's charms and curses (P35, our additions).
+  /** An attack roll that hits is made to miss (Puppet Thread). */
+  readonly thwarts?: (attacker: Combatant, target: Combatant, total: number) => boolean;
+  /** An attack that hits is a Critical Hit whatever its roll (Death Knock). */
+  readonly dooms?: (attacker: Combatant, target: Combatant) => boolean;
+  /** How an attack roll came out. */
+  readonly attacked?: (
+    attacker: Combatant,
+    target: Combatant,
+    how: { hit: boolean; melee: boolean },
+  ) => void;
+  /** A save that succeeds is made to fail, or is rolled again (Witch's Ladder). */
+  readonly undoes?: (roller: Combatant, total: number, dc: number) => "fail" | "reroll" | null;
+  /** A save that fails is made to succeed (Wishbone). */
+  readonly rescues?: (roller: Combatant, total: number, dc: number) => boolean;
+  /** How a save came out in the end. */
+  readonly saved?: (roller: Combatant, success: boolean) => void;
 };
 const recommend: Decide = (d) => d.recommended;
 
@@ -499,6 +570,28 @@ interface BeforeRoll {
   readonly modes: ModeReason[];
   readonly dice: RollDie[];
   readonly d20: { readonly value: number; readonly why: string } | null;
+  /** Why it is a normal roll whatever else there is, if it is. */
+  readonly balanced: Message | null;
+}
+
+/** A roll that a reaction made a normal one. */
+function balance<T extends { mode: RollMode; reasons: string[]; reason_messages: Message[] }>(
+  resolved: T,
+  why: Message | null | undefined,
+): T {
+  if (!why) return resolved;
+  const told = message("reason.balanced", { why });
+  return {
+    ...resolved,
+    mode: "normal",
+    reasons: [...resolved.reasons, told.text],
+    reason_messages: [...resolved.reason_messages, told],
+  };
+}
+
+/** Trance of Order (Clockwork Sorcery; P53): "you can treat a roll of 9 or lower on the d20 as a 10". */
+export function orderly(c: Combatant, roll: D20Roll): D20Roll {
+  return c.rules.includes("trance_of_order") && roll.d20 < 10 ? { ...roll, d20: 10 } : roll;
 }
 
 /** Ask who reacts to a roll about to be made, before any die of it is rolled. */
@@ -506,8 +599,9 @@ export function reactBefore(roll: RollToCome, what: Message, decide: Decide): Be
   const modes: ModeReason[] = [];
   const dice: RollDie[] = [];
   let d20: BeforeRoll["d20"] = null;
+  let balanced: Message | null = null;
   for (const r of decide.before?.(roll) ?? []) {
-    if (r.d20 !== null && d20) continue;
+    if ((r.d20 !== null && d20) || r.gone?.()) continue;
     const question = message("decision.before_roll", {
       name: r.by.name,
       feature: r.name,
@@ -523,7 +617,9 @@ export function reactBefore(roll: RollToCome, what: Message, decide: Decide): Be
       ...(r.d20 === null ? {} : { d20: r.d20 }),
     } as const;
     if (!decide(decision("before_roll", r.by, question, r.wise ?? true, { about }))) continue;
-    if (r.mode) {
+    if (r.mode === "normal") {
+      balanced = message("reason.reaction", { name: r.by.name, feature: r.name });
+    } else if (r.mode) {
       modes.push(
         modeReason(r.mode, message("reason.reaction", { name: r.by.name, feature: r.name })),
       );
@@ -542,7 +638,7 @@ export function reactBefore(roll: RollToCome, what: Message, decide: Decide): Be
     if (r.d20 !== null) d20 = { value: r.d20, why: r.name };
     r.used?.(r.sign * r.bonus);
   }
-  return { modes, dice, d20 };
+  return { modes, dice, d20, balanced };
 }
 
 /**
@@ -736,10 +832,11 @@ export function parryHit(
     target: target.id ?? null,
     feature: parry.name,
   } as const;
-  const wise = total < target.armor_class + parry.bonus;
+  const wise = total < target.armor_class + (parry.likely ?? parry.bonus);
   if (!decide(decision("parry", target, question, wise, { about }))) return null;
-  if (parry.used() === false) return null;
-  return { feature: parry.name, bonus: parry.bonus };
+  const paid = parry.used();
+  if (paid === false) return null;
+  return { feature: parry.name, bonus: typeof paid === "number" ? paid : parry.bonus };
 }
 
 /** A legendary action: an attack it makes, an action it uses, a saving throw effect, or text. */
@@ -902,6 +999,8 @@ export interface AttackModeOptions {
   ability?: Ability | null;
   /** A spell attack (`attack.spell` Advantage: Innate Sorcery). */
   spell?: boolean;
+  /** A reaction made it a normal roll (Restore Balance; P53). */
+  balanced?: Message | null;
 }
 
 /** An Unarmed Strike's Damage option for a stat block, which doesn't list it (SRD p. 190). */
@@ -943,6 +1042,7 @@ export function attackMode(
     modes = [],
     ability = null,
     spell = false,
+    balanced = null,
   }: AttackModeOptions,
 ): {
   mode: RollMode;
@@ -987,8 +1087,10 @@ export function attackMode(
   if (target) reasons.push(...lastingModes(target, "attack", null, true));
   // Elusive (p. 63; our addition): "No attack roll can have Advantage against you unless you have
   // the Incapacitated condition."
+  // Trance of Order (P53): "Attack rolls against you can't benefit from Advantage".
   const elusive =
-    target?.rules.includes("elusive") === true && !target.conditions.includes("incapacitated");
+    (target?.rules.includes("elusive") === true && !target.conditions.includes("incapacitated")) ||
+    target?.rules.includes("trance_of_order") === true;
   const resolved = elusive
     ? resolveMode(
         mode === "advantage" ? "normal" : mode,
@@ -997,8 +1099,9 @@ export function attackMode(
     : resolveMode(mode, reasons);
   const critical_on_hit =
     target !== null && within_5ft && target.condition_rolls.critical_within_5ft.length > 0;
-  const hindered = mode === "disadvantage" || reasons.some((x) => x.mode === "disadvantage");
-  return { ...resolved, critical_on_hit, hindered };
+  const hindered =
+    !balanced && (mode === "disadvantage" || reasons.some((x) => x.mode === "disadvantage"));
+  return { ...balance(resolved, balanced), critical_on_hit, hindered };
 }
 
 /** A saving throw effect with a fixed DC (a monster's breath weapon or gaze). */
@@ -1085,6 +1188,8 @@ export interface AttackResult {
   readonly parry?: { readonly feature: string; readonly bonus: number };
   /** It would have hit, but a duplicate took the hit instead (Mirror Image). */
   readonly decoy?: true;
+  /** It would have hit, but a charm made it miss (Puppet Thread; P35). */
+  readonly thwarted?: true;
   /** Peerless Aim made this miss a hit (our addition). */
   readonly peerless_aim?: boolean;
   /** Peerless Skill (SRD p. 35; P26) was used; `true` if it turned a miss into a hit (spends BI). */
@@ -1120,6 +1225,8 @@ export interface AttackOptions {
   against_source_of?: readonly string[];
   /** More reasons for Advantage or Disadvantage (Help: `{ mode: "advantage", reason: "…" }`). */
   modes?: readonly ModeReason[];
+  /** A reaction made it a normal roll (Restore Balance; P53). */
+  balanced?: Message | null;
   /**
    * The Light property's extra attack: the line's `light_extra_damage_parts` (no positive ability
    * modifier). Throws for an attack that isn't with a Light weapon.
@@ -1133,12 +1240,20 @@ export interface AttackOptions {
   forgo?: readonly { rider: string; dice: number }[];
   /** Extra damage on a hit, of the weapon's type when `type` is `weapon` (Brutal Strike). */
   extra_damage?: readonly { dice: string; type: "weapon" | string }[];
+  /** More damage from one rider, if it is used, in its own type (the Assassin; our addition). */
+  rider_bonus?: { rider: string; bonus: number };
   /** No Advantage on this roll (Brutal Strike); refused if it has Disadvantage. */
   forgo_advantage?: boolean;
   /** A flat bonus to the attack roll (Sundering Blow: +5). */
   bonus?: number;
-  /** The target's reaction to being hit by it (Parry). */
-  parry?: ParryReaction | null;
+  /** The target's reaction to being hit by it (Parry): the first of several it agrees to. */
+  parry?: ParryReaction | readonly ParryReaction[] | null;
+  /** What it adds to a roll that misses (Precision Attack; our addition). */
+  boost?: (total: number, ac: number) => number;
+  /** Whether a miss hits after all, a natural 1 too (Unerring Strike; our addition). */
+  certain?: () => boolean;
+  /** More damage, chosen once it is known to hit (maneuvers, Dreadful Strike; our addition). */
+  on_hit?: (total: number, critical: boolean) => readonly DamagePart[];
   /** Asked once the attack is known to hit: a duplicate takes the hit instead (Mirror Image). */
   decoy?: () => boolean;
   /**
@@ -1257,8 +1372,10 @@ function prepareAttack(
     light_extra = false,
     cleave = false,
     forgo = [],
+    rider_bonus,
     extra_damage = [],
     forgo_advantage = false,
+    balanced = null,
   }: AttackOptions,
 ) {
   const line =
@@ -1275,6 +1392,7 @@ function prepareAttack(
     against_source_of,
     modes: [...modes, ...gearModes(attacker, line)],
     ability: abilityOf(attacker, line),
+    balanced,
   });
   // "The chosen attack roll mustn't have Disadvantage" (Brutal Strike, SRD p. 29): with the Advantage
   // forgone, nothing cancels a Disadvantage out any more (p. 8).
@@ -1338,7 +1456,8 @@ function prepareAttack(
         throw new RuleError(message("rule.dice_forgo", { rider: rider.name, count }));
       dice = count - taken > 0 ? `${count - taken}d${m?.[2]}` : null;
     }
-    if (dice !== null || rider.bonus) extra.push({ dice, bonus: rider.bonus, type });
+    const bonus = rider.bonus + (rider_bonus?.rider === rider.id ? rider_bonus.bonus : 0);
+    if (dice !== null || bonus) extra.push({ dice, bonus, type });
     riderNames.push(rider.name);
   }
   for (const x of extra_damage) {
@@ -1408,12 +1527,17 @@ export function makeAttack(
     options,
   );
   const what = message("roll.attack_with", { attack: announced.line.name });
-  const before = reactBefore({ kind: "attack", roller: attacker, at: target }, what, decide);
+  const before = reactBefore(
+    { kind: "attack", roller: attacker, at: target, mode: () => announced.effective.mode },
+    what,
+    decide,
+  );
   const { line, effective, extra, riderNames } = prepareChanged(attacker, attack, target, {
     ...options,
     modes: [...(options.modes ?? []), ...before.modes],
+    balanced: before.balanced,
   });
-  let roll = d20Or(before.d20, effective.mode, rng);
+  let roll = orderly(attacker, d20Or(before.d20, effective.mode, rng));
   let total = roll.d20 + line.attack_bonus + bonus;
   total += lastingDice(attacker, "attack", line.ability, before.dice, rng);
   let critical_miss = roll.d20 === 1;
@@ -1433,6 +1557,9 @@ export function makeAttack(
       : null;
   if (heroic) {
     ({ roll, total } = heroic);
+    const least = orderly(attacker, roll);
+    total += least.d20 - roll.d20;
+    roll = least;
     critical_miss = roll.d20 === 1;
     criticalRoll = crits();
   }
@@ -1455,6 +1582,8 @@ export function makeAttack(
           rng,
         );
   if (peerless) total += peerless.rolled;
+  if (options.boost && !criticalRoll && !critical_miss && total < target.armor_class)
+    total += options.boost(total, target.armor_class);
   if (!criticalRoll && !critical_miss) {
     total += othersReact(
       { kind: "attack", roller: attacker, total, target: target.armor_class, at: target },
@@ -1495,25 +1624,36 @@ export function makeAttack(
     criticalRoll = crits();
     hit = lands();
   }
+  const thwarted = hit && decide.thwarts?.(attacker, target, total) === true;
+  if (thwarted) hit = false;
   const decoy = hit && options.decoy?.() === true;
   const canParry = hit && !decoy && !criticalRoll && !instead;
-  const parry = canParry
-    ? parryHit(attacker, target, { d20: roll.d20, total }, what, options.parry, decide)
-    : null;
+  let parry: ReturnType<typeof parryHit> = null;
+  for (const way of canParry ? [options.parry ?? []].flat() : []) {
+    parry ??= parryHit(attacker, target, { d20: roll.d20, total }, what, way, decide);
+  }
   if (parry) {
     target = { ...target, armor_class: target.armor_class + parry.bonus };
     hit = lands();
     tryLuck();
   }
-  const aimed_true = !hit && aimTrue(attacker, target, total, what, decide);
+  const aimed_true =
+    !hit &&
+    !thwarted &&
+    (aimTrue(attacker, target, total, what, decide) || options.certain?.() === true);
   if (aimed_true) {
     hit = true;
     critical_miss = false;
   }
   if (decoy) hit = false;
   // Adamantine Armor (our addition): "any Critical Hit against you becomes a normal hit".
+  const doomed = hit && decide.dooms?.(attacker, target) === true;
   const critical_hit =
-    !decoy && (criticalRoll || (hit && critical_on_hit)) && !target.rules.includes("no_criticals");
+    !decoy &&
+    !thwarted &&
+    (criticalRoll || (hit && (critical_on_hit || doomed))) &&
+    !target.rules.includes("no_criticals");
+  decide.attacked?.(attacker, target, { hit, melee: line.kind === "melee" && !options.thrown });
   const base = {
     attacker: attacker.name,
     target: target.name,
@@ -1533,6 +1673,7 @@ export function makeAttack(
     ...(reroll ? { reroll } : {}),
     ...(parry ? { parry } : {}),
     ...(decoy ? { decoy } : {}),
+    ...(thwarted ? { thwarted } : {}),
     ...(aimed_true ? { peerless_aim: true } : {}),
   };
   const dice = [...first, ...(heroic ? [heroic.again] : []), ...(reroll ? [reroll.again] : [])];
@@ -1546,7 +1687,9 @@ export function makeAttack(
     // Pact of the Blade (SRD p. 74): weapon deals Necrotic, Psychic, or Radiant instead of normal type.
     // Investment of the Chain Master (SRD p. 73): familiar B/P/S deals Necrotic or Radiant instead.
     base_parts = base_parts.map((p) =>
-      line.pact_weapon || PHYSICAL.includes(p.type) ? { ...p, type: options.damage_type as string } : p,
+      line.pact_weapon || PHYSICAL.includes(p.type)
+        ? { ...p, type: options.damage_type as string }
+        : p,
     );
   }
   const whens = {
@@ -1565,6 +1708,7 @@ export function makeAttack(
   const counts = (p: DamagePart) =>
     isSo(p) && countsAgainst(p, options.foe ?? "", options.thrown ?? false);
   const parts = [...base_parts, ...extra].filter(counts);
+  parts.push(...(options.on_hit?.(total, critical_hit) ?? []));
   const own = base_parts.filter((p) => !p.extra && counts(p)).length;
   // Overwhelming Strike (p. 88; our addition): "When you roll a 20 on the d20 for an attack roll".
   if (attacker.overwhelming_strike && roll.d20 === 20) {
@@ -1682,6 +1826,11 @@ export interface SaveResult {
   readonly legendary_resistance: boolean;
   /** A failure turned into a success with a Ring of Evasion (our addition). */
   readonly evaded?: boolean;
+  /** A witch's charm made it fail, or succeed, whatever was rolled (P35, our additions). */
+  readonly undone?: boolean;
+  readonly rescued?: boolean;
+  /** A success through a Staff of Charming's Resist Enchantment (our addition, P46). */
+  readonly resisted?: boolean;
   /** Why the roll had Advantage or Disadvantage, if it did. */
   readonly reasons: readonly string[];
   /** `reasons` as messages (for translation). */
@@ -1690,6 +1839,10 @@ export interface SaveResult {
   readonly inspiration: number | null;
   /** It failed and was rerolled with Indomitable (one use spent): `roll` is the new roll. */
   readonly indomitable?: boolean;
+  /** It was rerolled with Fanatical Focus instead (our addition). */
+  readonly refocused?: boolean;
+  /** It was rerolled with Living Legend instead (our addition). */
+  readonly rewritten?: boolean;
   /** The d20 rolled again with Heroic Inspiration: the die it replaced, and the new one. */
   readonly heroic?: { readonly from: number; readonly again: number };
   /** Dark One's Own Luck (SRD p. 76; P26): 1d10 added to the saving throw. */
@@ -1728,6 +1881,7 @@ export function rollSavingThrow(
 ): SaveResult {
   const noted = (result: SaveResult, dice: readonly number[]): SaveResult => {
     rng.note?.({ kind: "save", by: combatant.id, dice, result, why });
+    decide.saved?.(combatant, result.success);
     return result;
   };
   const bonus = combatant.saving_throws[ability];
@@ -1749,14 +1903,16 @@ export function rollSavingThrow(
   const failing = combatant.condition_rolls.fail_saves[ability];
   if (failing) {
     const resisted = resist(null);
+    const rescued = !resisted && decide.rescues?.(combatant, 0, dc) === true;
     const roll = { rolls: [], d20: 0, mode: "normal" as const };
     const failed: SaveResult = {
       ...base,
       roll,
       total: 0,
-      success: resisted,
+      success: resisted || rescued,
       automatic_failure: failing,
       legendary_resistance: resisted,
+      ...(rescued ? { rescued } : {}),
       reasons: [],
       reason_messages: [],
       inspiration: null,
@@ -1764,10 +1920,9 @@ export function rollSavingThrow(
     return noted(failed, []);
   }
   const what = message("roll.save", { ability: message(`ability.${ability}`) });
-  const before = reactBefore({ kind: "save", roller: combatant, dc }, what, decide);
-  const reasons = [...saveModes(combatant, ability), ...modes, ...before.modes];
+  const reasons = [...saveModes(combatant, ability), ...modes];
   if (
-    (["charmed", "poisoned"] as const).some(
+    (["charmed", "frightened", "poisoned"] as const).some(
       (x) => against.includes(x) && combatant.advantages.includes(`save_against.${x}`),
     )
   ) {
@@ -1776,26 +1931,55 @@ export function rollSavingThrow(
   if (combatant.save_against?.some((x) => against.includes(x))) {
     reasons.push(modeReason("advantage", message("reason.features", { name: combatant.name })));
   }
-  const resolved = resolveMode(mode, reasons);
-  let roll = d20Or(before.d20, resolved.mode, rng);
+  const plain = resolveMode(mode, reasons);
+  const before = reactBefore(
+    { kind: "save", roller: combatant, dc, mode: () => plain.mode },
+    what,
+    decide,
+  );
+  const resolved = balance(resolveMode(mode, [...reasons, ...before.modes]), before.balanced);
+  let roll = orderly(combatant, d20Or(before.d20, resolved.mode, rng));
   const dice = [...roll.rolls];
+  // The Dragon of a Starry Form (Circle of the Stars; our addition).
+  if (
+    why === "Concentration" &&
+    combatant.rules.includes("dragon_constellation") &&
+    roll.d20 < 10
+  ) {
+    roll = { ...roll, d20: 10 };
+    const counts = message("reason.dragon_constellation");
+    resolved.reasons.push(counts.text);
+    resolved.reason_messages.push(counts);
+  }
   const lasting = lastingDice(combatant, "save", ability, before.dice, rng);
   let total = roll.d20 + bonus + lasting;
   // Indomitable: "If you fail a saving throw, you can reroll it with a bonus equal to your
   // Fighter level. You must use the new roll."
   let indomitable = false;
-  const reroll = combatant.indomitable ?? null;
+  // Fanatical Focus (Path of the Zealot; our addition) does the same with the Rage Damage bonus.
+  const focus = combatant.indomitable == null ? (combatant.fanatical_focus ?? null) : null;
+  // Living Legend (Oath of Glory; our addition), without a bonus.
+  const legend = combatant.indomitable == null && focus === null && !!combatant.living_legend;
+  const reroll = combatant.indomitable ?? focus ?? (legend ? 0 : null);
   if (total < dc && reroll !== null) {
-    const question = message("decision.indomitable", {
-      name: combatant.name,
-      what,
-      total,
-      dc,
-      bonus: reroll,
-    });
-    if (decide(decision("indomitable", combatant, question, dc - bonus - reroll - lasting <= 20))) {
+    const question = message(
+      legend
+        ? "decision.rewrite_save"
+        : focus === null
+          ? "decision.indomitable"
+          : "decision.refocus",
+      {
+        name: combatant.name,
+        what,
+        total,
+        dc,
+        bonus: reroll,
+      },
+    );
+    const kind = focus === null ? "indomitable" : "feature_choice";
+    if (decide(decision(kind, combatant, question, dc - bonus - reroll - lasting <= 20))) {
       indomitable = true;
-      roll = rollD20({ mode: resolved.mode, rng });
+      roll = orderly(combatant, rollD20({ mode: resolved.mode, rng }));
       dice.push(...roll.rolls);
       total = roll.d20 + bonus + reroll + lasting;
     }
@@ -1812,7 +1996,7 @@ export function rollSavingThrow(
     const can = dc - bonus - lasting <= 20;
     if (decide(decision("disciplined_survivor", combatant, question, can))) {
       const more = indomitable ? (reroll ?? 0) : 0;
-      roll = rollD20({ mode: resolved.mode, rng });
+      roll = orderly(combatant, rollD20({ mode: resolved.mode, rng }));
       dice.push(...roll.rolls);
       total = roll.d20 + bonus + more + lasting;
     }
@@ -1821,7 +2005,13 @@ export function rollSavingThrow(
   // a Bard within 30 feet (including self) can take a Reaction to reroll the save with Advantage.
   let countercharmed = false;
   if (total < dc && against.length) {
-    const reactable: ReactableRoll = { kind: "save", roller: combatant, total, target: dc, against };
+    const reactable: ReactableRoll = {
+      kind: "save",
+      roller: combatant,
+      total,
+      target: dc,
+      against,
+    };
     for (const r of decide.reactions?.(reactable) ?? []) {
       if (!r.reroll_advantage) continue;
       const question = message("decision.roll_reaction", {
@@ -1841,7 +2031,7 @@ export function rollSavingThrow(
       } as const;
       if (!decide(decision("roll_reaction", r.by, question, !r.against, { about }))) continue;
       countercharmed = true;
-      roll = rollD20({ mode: "advantage", rng });
+      roll = orderly(combatant, rollD20({ mode: "advantage", rng }));
       dice.push(...roll.rolls);
       const more = indomitable ? (reroll ?? 0) : 0;
       total = roll.d20 + bonus + more + lasting;
@@ -1875,22 +2065,59 @@ export function rollSavingThrow(
   const luck =
     total < dc ? lucky(combatant, roll, { kind: "save", total, target: dc }, what, decide) : null;
   if (luck) ({ roll, total } = luck);
-  const legendary = total < dc && resist(total);
+  // Witch's Ladder (P35, our addition): a success is a failure after all, or is rolled again. It
+  // comes before Legendary Resistance, which it can't undo.
+  const undoing = total >= dc ? (decide.undoes?.(combatant, total, dc) ?? null) : null;
+  if (undoing === "reroll") {
+    const change = total - roll.d20;
+    roll = rollD20({ mode: resolved.mode, rng });
+    dice.push(...roll.rolls);
+    total = roll.d20 + change;
+  }
+  const undone = undoing === "fail";
+  const fails = total < dc || undone;
+  const legendary = fails && resist(total);
   // Ring of Evasion (our addition): "When you fail a Dexterity saving throw while wearing the ring,
   // you can take a Reaction to expend 1 charge to succeed on that save instead."
   const evades = combatant.rules.includes("evasion_charges") && ability === "dex" && !legendary;
   const asked = message("decision.ring_of_evasion", { name: combatant.name, what, total, dc });
-  const evaded =
-    evades && total < dc && decide(decision("ring_of_evasion", combatant, asked, true));
+  const evaded = evades && fails && decide(decision("ring_of_evasion", combatant, asked, true));
+  // Staff of Charming (P46): "you can turn your failed save into a successful one". The caller gives
+  // the rule while it can, against an Enchantment spell at this creature alone.
+  const resists = combatant.rules.includes("resist_enchantment") && !legendary && !evaded;
+  const staff = message("decision.resist_enchantment", { name: combatant.name, what, total, dc });
+  const turned =
+    resists &&
+    fails &&
+    decide(
+      decision("resist_enchantment", combatant, staff, true, {
+        about: {
+          moment: "save_rolled",
+          by: combatant.enchanted?.by ?? null,
+          target: combatant.id ?? null,
+          feature: "resist_enchantment",
+          spell: combatant.enchanted?.spell,
+          level: combatant.enchanted?.level,
+        },
+      }),
+    );
+  // Wishbone (P35, our addition).
+  const rescued =
+    fails && !legendary && !evaded && !turned && decide.rescues?.(combatant, total, dc) === true;
   const saved: SaveResult = {
     ...base,
     roll,
     total,
-    indomitable,
+    indomitable: indomitable && focus === null && !legend,
+    ...(indomitable && focus !== null ? { refocused: true } : {}),
+    ...(indomitable && legend ? { rewritten: true } : {}),
+    ...(turned ? { resisted: true } : {}),
     ...(evaded ? { evaded } : {}),
     ...(darkLuck !== null ? { dark_ones_own_luck: darkLuck } : {}),
     ...(countercharmed ? { countercharmed: true } : {}),
-    success: total >= dc || legendary || evaded,
+    ...(undone ? { undone } : {}),
+    ...(rescued ? { rescued } : {}),
+    success: !fails || legendary || evaded || turned || rescued,
     automatic_failure: null,
     legendary_resistance: legendary,
     reasons: resolved.reasons,
@@ -1936,10 +2163,10 @@ export function rollDeathSave(
   const dc = 10;
   const what = message("roll.death_save");
   // A foretelling roll can be put in its place (P37), and so can whatever else comes before a save.
-  const before = reactBefore({ kind: "save", roller: c, dc }, what, decide);
-  const resolved = resolveMode(mode, [...before.modes]).mode;
+  const before = reactBefore({ kind: "save", roller: c, dc, mode: () => mode }, what, decide);
+  const resolved = balance(resolveMode(mode, [...before.modes]), before.balanced).mode;
   let bonus = lent + lastingDice(c, "save", null, before.dice, rng);
-  let roll = d20Or(before.d20, resolved, rng);
+  let roll = orderly(c, d20Or(before.d20, resolved, rng));
   const dice = [...roll.rolls];
   const total = () => roll.d20 + bonus + modifiers.trained + modifiers.tired;
   // A 1 fails and a 20 succeeds whatever the total; Defy Death's 18 or 19 counts as a 20, and a
@@ -1960,7 +2187,8 @@ export function rollDeathSave(
   if (roll.d20 > 1 && roll.d20 < (defy ? 18 : 20) && !c.rules.includes("wound_closure")) {
     // Dark One's Own Luck (SRD p. 76; D116): a Death Saving Throw is a saving throw.
     if (fails()) {
-      bonus += darkOnesOwnLuck(c, { kind: "save", total: total(), target: dc }, what, decide, rng) ?? 0;
+      bonus +=
+        darkOnesOwnLuck(c, { kind: "save", total: total(), target: dc }, what, decide, rng) ?? 0;
     }
     bonus += othersReact(
       { kind: "save", roller: c, total: total(), target: dc },
@@ -1972,6 +2200,11 @@ export function rollDeathSave(
   if (fails()) {
     const about = { kind: "save", total: total(), target: dc } as const;
     roll = lucky(c, roll, about, what, decide)?.roll ?? roll;
+  }
+  // Wishbone (P35): "when she or an ally … fails a saving throw, it succeeds instead".
+  if (fails() && decide.rescues?.(c, total(), dc)) {
+    if (roll.d20 === 1) roll = { ...roll, d20: 2, replaced: "Wishbone" };
+    bonus += dc - total();
   }
   return { d20: roll.d20, dice, bonus };
 }
@@ -2210,6 +2443,8 @@ export interface CheckResult {
   readonly heroic?: { readonly from: number; readonly again: number };
   /** Tactical Mind was used, and whether that made it a success, which takes a Second Wind. */
   readonly tactical_mind?: boolean;
+  /** A Superiority Die was added to it (our addition). */
+  readonly maneuver?: true;
   /** Peerless Skill (SRD p. 35; P26): whether it made the check a success (spends BI only then). */
   readonly peerless_skill?: boolean;
   /** Dark One's Own Luck (SRD p. 76; P26): 1d10 added to the check. */
@@ -2258,18 +2493,24 @@ export function rollAbilityCheck(
   }
   const label = message(skill ? `skill.${skill}` : `ability.${ability}`);
   const rolled = message("roll.check", { label });
-  const before = reactBefore({ kind: "check", roller: combatant }, rolled, decide);
-  const resolved = resolveMode(mode, [...reasons, ...before.modes]);
-  let roll = d20Or(before.d20, resolved.mode, rng);
+  const before = reactBefore(
+    { kind: "check", roller: combatant, mode: () => resolveMode(mode, reasons).mode },
+    rolled,
+    decide,
+  );
+  const resolved = balance(resolveMode(mode, [...reasons, ...before.modes]), before.balanced);
+  let roll = orderly(combatant, d20Or(before.d20, resolved.mode, rng));
   const dice = [...roll.rolls];
   // Reliable Talent: "treat a d20 roll of 9 or lower as a 10" with a proficient skill.
   const reliable =
     skill !== null &&
     combatant.rules.includes("reliable_talent") &&
     combatant.proficient_skills.includes(skill);
-  if (reliable && roll.d20 < 10) {
+  const starry =
+    combatant.rules.includes("dragon_constellation") && (ability === "int" || ability === "wis");
+  if ((reliable || starry) && roll.d20 < 10) {
     roll = { ...roll, d20: 10 };
-    const why = message("reason.reliable_talent");
+    const why = message(reliable ? "reason.reliable_talent" : "reason.dragon_constellation");
     resolved.reasons.push(why.text);
     resolved.reason_messages.push(why);
   }
@@ -2292,6 +2533,21 @@ export function rollAbilityCheck(
       rng.note?.({ kind: "bonus_die", by: combatant.id, dice: [d10], total: d10, why });
       total += d10;
       tactical = total >= dc;
+    }
+  }
+  // Ambush, Commanding Presence and Tactical Assessment (Battle Master; our addition).
+  const maneuver = combatant.maneuver_checks;
+  let maneuvered = false;
+  const able = !combatant.conditions.includes("incapacitated");
+  if (dc !== null && total < dc && skill && able && maneuver?.skills.includes(skill)) {
+    const told = { name: combatant.name, what: rolled, total, dc, die: maneuver.die };
+    const ask = message("decision.maneuver_check", told);
+    if (decide(decision("feature_choice", combatant, ask, dc - total <= maneuver.die))) {
+      const die = rng.int(1, maneuver.die);
+      const why = "Superiority Die";
+      rng.note?.({ kind: "bonus_die", by: combatant.id, dice: [die], total: die, why });
+      total += die;
+      maneuvered = true;
     }
   }
   const heroic =
@@ -2333,6 +2589,7 @@ export function rollAbilityCheck(
     ability,
     skill,
     ...(tactical === null ? {} : { tactical_mind: tactical }),
+    ...(maneuvered ? { maneuver: true } : {}),
     ...(peerless === null ? {} : { peerless_skill: dc !== null && total >= dc }),
     ...(darkLuck === null ? {} : { dark_ones_own_luck: darkLuck }),
     dc,
@@ -2429,6 +2686,10 @@ const MONSTER_SECTIONS = [
   "legendary_actions",
 ] as const;
 
+/** A dragon's Shapechange is a disguise: "no Temporary Hit Points gained from the spell" (P27). */
+export const isDisguise = ({ spell, note }: MonsterSpellLine): boolean =>
+  spell === "shapechange" && note.includes("no Temporary Hit Points");
+
 /** Every spell a monster can cast, by the action that casts it (SRD "Spellcasting"). */
 export function monsterSpells(monster: MonsterDef): MonsterSpellLine[] {
   return MONSTER_SECTIONS.flatMap((section) =>
@@ -2460,7 +2721,7 @@ function monsterSpellcasting(
     monster[section].flatMap((action) => {
       const casts = action.casts;
       if (!casts) return [];
-      const modifier = modifiers[casts.ability];
+      const modifier = casts.modifier ?? modifiers[casts.ability];
       const save_dc = casts.save_dc ?? 8 + modifier + monster.proficiency_bonus;
       return [
         {

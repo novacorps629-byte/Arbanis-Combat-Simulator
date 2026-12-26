@@ -1,0 +1,8 @@
+{
+  "id": "festering-hex",
+  "name": "cursed with a Festering Hex",
+  "source": "arbanis",
+  "description": "A Malefic Witch's curse. At the end of each of its turns the creature repeats the save. Each failure deals Necrotic damage, with a bigger die each time, plus the witch's Proficiency Bonus. A success ends the curse, but not on the creature's first turn.",
+  "festers": true,
+  "curse": true
+}

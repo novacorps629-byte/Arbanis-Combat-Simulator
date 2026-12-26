@@ -27,9 +27,16 @@ export const ItemInstanceSchema = z.object({
   powers_spent: z.record(z.string(), z.int().min(1)).optional(),
   /** A spell made it, and it disappears with the next Long Rest (Goodberry; our addition). */
   expires: z.boolean().optional(),
+  /** Nobody holds it: it is planted in the ground, or has become a snake (P46; our addition). */
+  away: z.boolean().optional(),
   notes: z.string().default(""),
 });
 export type ItemInstance = z.infer<typeof ItemInstanceSchema>;
+
+/** The spells that give someone another form (our addition). */
+export const SPELL_SHAPES = z.enum(["polymorph", "shapechange", "true-polymorph", "animal-shapes"]);
+const SHAPE_SOURCES = z.enum(["wild-shape", ...SPELL_SHAPES.options]);
+export type ShapeSource = z.infer<typeof SHAPE_SOURCES>;
 
 export const CURRENCIES = ["cp", "sp", "ep", "gp", "pp"] as const;
 export type Currency = (typeof CURRENCIES)[number];
@@ -66,12 +73,18 @@ export const CharacterStateSchema = z.object({
   active: z.array(z.string()).default([]),
   heroic_inspiration: z.boolean().default(false),
   /** Spells on you that last for hours, until a Long Rest (Mage Armor, Aid; our addition). */
-  lasting: z.array(z.object({ spell: z.string(), slot_level: z.int().min(1).max(9) })).default([]),
+  lasting: z
+    .array(
+      z.object({
+        spell: z.string(),
+        slot_level: z.int().min(1).max(9),
+        /** What its dice gave (Heroes' Feast; P27). */
+        rolled: z.int().optional(),
+      }),
+    )
+    .default([]),
   /** The Beast's form it has now, and what gave it (Wild Shape, Polymorph; our addition). */
-  shape: z
-    .object({ form: z.string(), source: z.enum(["wild-shape", "polymorph"]) })
-    .nullable()
-    .optional(),
+  shape: z.object({ form: z.string(), source: SHAPE_SOURCES }).nullable().optional(),
   /** Spent spell slots per spell level: `[1, 0, 2]`. */
   spell_slots_spent: z.array(z.int().min(0)).default([]),
   /**
@@ -84,6 +97,8 @@ export const CharacterStateSchema = z.object({
   uses_spent: z.record(z.string(), z.int().min(0)).default({}),
   /** Uses that come back only after more than one Long Rest, and how many still (a Wish; P22). */
   uses_owed: z.record(z.string(), z.int().min(1)).optional(),
+  /** What Withering takes off its Hit Point maximum until that use comes back (P35). */
+  withered: z.int().min(1).optional(),
   /** A Prayer of Healing has helped it since its last Long Rest, and can't again (P22). */
   prayed_for: z.boolean().optional(),
   /** Pact of the Blade's bonded weapon (SRD p. 74; P26): a conjured weapon id, or a carried magic item id. */
@@ -235,10 +250,18 @@ export const PlayActionSchema = z
     z.object({ type: z.literal("set_concentration"), spell: z.string().nullable() }),
     z.object({ type: z.literal("set_inspiration"), value: z.boolean() }),
     /** A spell that lasts for hours starts or ends on you (Mage Armor, Aid; our addition). */
-    z.object({ type: z.literal("add_lasting"), spell: id, slot_level: n.min(1).max(9) }),
+    z.object({
+      type: z.literal("add_lasting"),
+      spell: id,
+      slot_level: n.min(1).max(9),
+      rolled: n.min(1).optional(),
+      /** It works again after an Antimagic Field, and gives no Hit Points anew. */
+      back: z.boolean().optional(),
+    }),
     z.object({ type: z.literal("remove_lasting"), spell: id }),
     /** Prayer of Healing: Hit Points and a Short Rest's benefits, once until a Long Rest (P22). */
     z.object({ type: z.literal("prayed_for") }),
+    z.object({ type: z.literal("wither"), amount: n.min(1) }),
     /** Foretelling rolls are rolled anew, or one of them is used up (P37). */
     z.object({ type: z.literal("foretell") }),
     z.object({ type: z.literal("use_foretold"), d20: n.min(1).max(20) }),
@@ -246,7 +269,9 @@ export const PlayActionSchema = z
     z.object({
       type: z.literal("take_shape"),
       form: id,
-      source: z.enum(["wild-shape", "polymorph"]),
+      source: SHAPE_SOURCES,
+      /** The second form of the same spell brings no new Temporary Hit Points (Shapechange; P27). */
+      again: z.boolean().optional(),
     }),
     z.object({ type: z.literal("leave_shape") }),
     /** A dead character is alive again, with this many Hit Points (Revivify; our addition). */
@@ -292,6 +317,8 @@ export const PlayActionSchema = z
       spend_only: z.boolean().optional(),
     }),
     z.object({ type: z.literal("set_charges"), id, spent: n.min(0) }),
+    /** The item leaves its holder's hands, or is back in them (our addition, P46). */
+    z.object({ type: z.literal("set_away"), id, away: z.boolean() }),
     /** Pays for a magic item's power: `charges` of it, a use, or the item itself (our addition). */
     z.object({
       type: z.literal("spend_power"),

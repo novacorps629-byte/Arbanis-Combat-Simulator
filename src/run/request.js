@@ -5,6 +5,7 @@
 // and what the computer had to fill in is said back by whoever uses this.
 
 import { magicItemBases } from '../../engine/dist/index.js';
+import { gainsInLair } from './formats.js';
 import { HERO_CLASSES } from './heroes.js';
 import { listing, plainly } from './names.js';
 
@@ -13,8 +14,10 @@ const COUNTS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', '
   'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
 const ORDINALS = ['zeroth', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth',
   'thirteenth', 'fourteenth', 'fifteenth', 'sixteenth', 'seventeenth', 'eighteenth', 'nineteenth', 'twentieth'];
+/** "An adult red dragon in its lair" */
+const IN_LAIR = / (?:in|inside|at) (?:its|their|his|her|the|a) (?:own )?lairs?(?= |$)/;
 /** The word between the two sides. "Two weapon fighting" isn't one. */
-const AGAINST = /(?<! weapon)\s(?:against|versus|vs|v|fighting|fights?|fought|facing|faces?|taking on|takes? on|battling|battles?)\s/;
+const AGAINST = /(?<! weapon)\s(?:against|versus|vs|v|fighting|fights?|fought|facing|faces?|taking on|takes? on|battling|battles?(?! ?-?masters?\b))\s/;
 const OPENING = /^(?:(?:please|ok|okay|now|can you|could you|i want to|i would like to|lets|let us|simulate|run|play|try|set up|setup|make|do|see|test|a|the|one)\s+)*(?:fight|battle|combat|encounter|simulation)\b\s*(?:(?:with|of|where|for)\s+)?(?=\S)/;
 const POLITE = /^(?:please|ok|okay|now|can you|could you|i want to|i would like to|lets|let us|simulate|run|play|try|set up|setup|make|do|see|test|what if|how would|how do|how does)\s+/;
 /** The party that "four characters" are, in this order. */
@@ -111,6 +114,7 @@ function betweenAnd(text) {
 
 function readMap(text, { maps }) {
   let unknown = false;
+  // A lair is no map, whatever a map is called.
   for (const { index, 0: word } of [...text.matchAll(/ (?:on|in|at|inside) /g)].reverse()) {
     const said = text.slice(index + word.length).replace(/^(?:the|a|an) /, '').replace(/ map$/, '').replace(/[ ,]+$/, '');
     const words = said.split(' ');
@@ -139,7 +143,8 @@ function readSide(text, content, isParty) {
   const giveAll = (words) => {
     giveItems(last, words, content);
   };
-  for (const part of parts) {
+  for (const said of parts) {
+    const part = said.replace(IN_LAIR, '');
     const [who, ...given] = part.split(/(?:^| )with /);
     const head = who.trim();
     if (head) {
@@ -170,6 +175,11 @@ function readSide(text, content, isParty) {
         }
       }
       level = found.level ?? level;
+      if (part !== said) {
+        const other = more.find(({ use }) => !gainsInLair(content.catalog.monsters[use]));
+        if (other) throw new Error(`${other.hero ? 'A character' : content.catalog.monsters[other.use]?.name ?? 'A character'} gets nothing more in a lair by the rules, so leave that out.`);
+        for (const one of more) one.lair = true;
+      }
       for (const { hero } of more) if (hero) hero.level ??= level;
       members.push(...more);
       last = more;
@@ -257,11 +267,23 @@ export function ourParty(content) {
   return found.members.map(({ use }) => ({ use, ...asSaved(use, content) }));
 }
 
-/** The tactics and extra items that someone with a sheet has in the saved fights. */
-export function asSaved(use, { setups, profiles }) {
-  const member = [...setups.values()].filter(({ characters }) => !characters).flatMap(({ sides }) => sides.flatMap(({ members }) => members)).find((x) => x.use === use);
-  const profile = member?.profile ?? (profiles.has(`careful-${use}`) ? `careful-${use}` : undefined);
-  return { ...(profile ? { profile } : {}), ...(member?.carry ? { carry: { ...member.carry } } : {}) };
+const SAVED_TACTICS = {
+  bard: 'careful-healer', cleric: 'careful-healer', druid: 'careful-healer',
+  sorcerer: 'careful-caster', warlock: 'careful-caster', wizard: 'careful-caster', witch: 'careful-caster',
+  ranger: 'archer', rogue: 'archer',
+  barbarian: 'front-line', fighter: 'front-line', monk: 'front-line', paladin: 'front-line',
+};
+
+/** The tactics and extra items that someone with a sheet has in the saved fights, or on its own sheet. */
+export function asSaved(use, { setups, profiles, characters }) {
+  const member = [...setups.values()].filter(({ characters: own }) => !own).flatMap(({ sides }) => sides.flatMap(({ members }) => members)).find((x) => x.use === use);
+  const sheet = characters?.get(use);
+  const isFromScreen = sheet?.source === 'the character screen';
+  const byClass = isFromScreen ? SAVED_TACTICS[sheet.class_id] : undefined;
+  const profile = member?.profile ?? (profiles.has(`careful-${use}`) ? `careful-${use}` : (byClass && profiles.has(byClass) ? byClass : undefined));
+  // The character screen says what its own characters carry now. A saved fight may hold what one carried before.
+  const carry = isFromScreen ? sheet.carry : member?.carry ?? sheet?.carry;
+  return { ...(profile ? { profile } : {}), ...(carry && Object.keys(carry).length ? { carry: { ...carry } } : {}) };
 }
 
 const FILLER = ['a', 'an', 'the', 'of', 'human', 'character', 'characters', 'adventurer', 'adventurers', 'domain', 'path', 'college', 'circle', 'oath', 'warrior', 'patron', 'sorcery', 'way'];
@@ -364,6 +386,7 @@ export function giveItems(members, words, content) {
 function isThing(words, { catalog }) {
   const { rest } = readCount(words);
   if (findCreature(rest, catalog).exact) return false;
+  if (/\bscrolls?\b/.test(rest) && findKind(rest, catalog)) return true;
   return singulars(rest).some((form) => [...GEAR, 'spells', 'feats'].some((table) => Object.values(catalog[table]).some(({ name }) => plain(name) === form)));
 }
 
@@ -375,7 +398,7 @@ function want(hero, said, { catalog }) {
     for (const form of singulars(words)) {
       for (const table of tables) {
         // What an item does is filed among the spells, and isn't one.
-        const all = Object.values(catalog[table]).filter((x) => !x.item_power);
+        const all = Object.values(catalog[table]).filter((x) => !x.item_power && !x.item_version);
         const found = all.find(({ id, name }) => plain(name) === form || plain(id) === form) ?? (table === 'armor' ? all.find(({ name }) => plain(name) === `${form} armor`) : undefined);
         if (found) return { id: found.id, table };
       }
@@ -385,6 +408,12 @@ function want(hero, said, { catalog }) {
   const add = (id, n = 1) => {
     hero.gear[id] = (hero.gear[id] ?? 0) + n;
   };
+  // "+2 wand of the war mage"
+  const numbered = forged && `${forged[2].replaceAll(' ', '-')}-${forged[1]}`;
+  if (forged && Object.hasOwn(catalog.magic_items, numbered) && !/^(?:weapon|armor|shield|ammunition)$/.test(forged[2])) {
+    add(numbered);
+    return;
+  }
   if (forged) {
     const [, bonus, what] = forged;
     const base = find(what, ['weapons', 'armor']);
@@ -398,6 +427,7 @@ function want(hero, said, { catalog }) {
     if (base && kind !== 'shield') add(base.id);
     return;
   }
+  if (/^(?:spell )?scrolls?$/.test(rest)) throw new Error('Say which spell is on the scroll, such as "scroll of fireball".');
   // "Two weapon fighting" isn't two of something.
   const whole = rest === said.trim() ? null : find(said.trim(), SKILLS);
   let found = whole ?? find(rest, [...GEAR, ...SKILLS]) ?? findKind(rest, catalog);
@@ -436,6 +466,9 @@ function baseNames(name, base) {
 /** A kind of a magic item, or one made of a certain weapon or armor: "arrow of dragon slaying". */
 function findKind(said, catalog) {
   const from = { ...catalog.weapons, ...catalog.armor, ...catalog.gear };
+  // "Scroll of Fireball" and "fireball scroll" are both a Spell Scroll.
+  const scroll = /^scrolls? of (.+)$/.exec(said)?.[1] ?? /^(?!spell )(.+?)(?: spell)? scrolls?$/.exec(said)?.[1];
+  if (scroll) said = `spell scroll of ${scroll}`;
   const forms = singulars(said.replace(/^(\w+) dragon scale mail$/, (all, color) => (DRAGONS[color] ? `${DRAGONS[color]} dragon scale mail` : all)));
   const isSaid = (names) => names.some((words) => forms.includes(words));
   for (const { id, name, variants, base } of Object.values(catalog.magic_items)) {

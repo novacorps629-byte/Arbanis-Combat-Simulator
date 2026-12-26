@@ -1,0 +1,225 @@
+{
+  "id": "malefic-witch",
+  "name": "Malefic Witch",
+  "source": "arbanis",
+  "class": "witch",
+  "description": "A witch tradition from the build kit (witch_build_kit_rules.md V4).",
+  "features": {
+    "2": {
+      "spells": [
+        "ray-of-sickness"
+      ],
+      "resources": [
+        {
+          "id": "curse-points",
+          "name": "Curse Points",
+          "max": {
+            "proficiency": true,
+            "plus": 2
+          },
+          "recharge": "short"
+        }
+      ],
+      "rules": [
+        "layered_hex",
+        "malign_bite",
+        "harsher_curses"
+      ],
+      "actions": [
+        {
+          "id": "evil-eye",
+          "name": "Evil Eye",
+          "economy": "bonus_action",
+          "uses": "curse-points",
+          "target": "other",
+          "range": 60,
+          "save": {
+            "ability": "cha",
+            "dc_ability": "spell",
+            "conditions": [
+              "evil-eye"
+            ],
+            "rounds": 10,
+            "curse": true
+          }
+        },
+        {
+          "id": "heavy-limbs",
+          "name": "Heavy Limbs",
+          "economy": "bonus_action",
+          "uses": "curse-points",
+          "target": "other",
+          "range": 60,
+          "save": {
+            "ability": "cha",
+            "dc_ability": "spell",
+            "conditions": [
+              "heavy-limbs"
+            ],
+            "rounds": 10,
+            "curse": true
+          }
+        },
+        {
+          "id": "witchs-brand",
+          "name": "Witch's Brand",
+          "economy": "bonus_action",
+          "uses": "curse-points",
+          "target": "other",
+          "range": 60,
+          "save": {
+            "ability": "cha",
+            "dc_ability": "spell",
+            "conditions": [
+              "witchs-brand"
+            ],
+            "rounds": 10,
+            "curse": true
+          }
+        },
+        {
+          "id": "stolen-voice",
+          "name": "Stolen Voice",
+          "economy": "bonus_action",
+          "uses": "curse-points",
+          "target": "other",
+          "range": 60,
+          "save": {
+            "ability": "cha",
+            "dc_ability": "spell",
+            "conditions": [
+              "stolen-voice"
+            ],
+            "rounds": 10,
+            "curse": true
+          }
+        },
+        {
+          "id": "ill-omen",
+          "name": "Ill Omen",
+          "economy": "bonus_action",
+          "uses": "curse-points",
+          "target": "other",
+          "range": 60,
+          "save": {
+            "ability": "cha",
+            "dc_ability": "spell",
+            "conditions": [
+              "ill-omen"
+            ],
+            "until_its_turn_ends": true,
+            "curse": true
+          }
+        },
+        {
+          "id": "festering-hex",
+          "name": "Festering Hex",
+          "economy": "bonus_action",
+          "uses": "curse-points",
+          "target": "other",
+          "range": 60,
+          "save": {
+            "ability": "cha",
+            "dc_ability": "spell",
+            "conditions": [
+              "festering-hex"
+            ],
+            "rounds": 10,
+            "curse": true
+          }
+        }
+      ],
+      "traits": [
+        {
+          "name": "Cursecraft",
+          "text": "You have 2 extra Curse Points. You know all five basic curses and Festering Hex, which only a Malefic Witch knows. At levels 13 and 17 you learn a greater curse. These spells are always prepared, and don't count against the number you can prepare: Ray of Sickness (level 2), Scorching Ray (3), Vampiric Touch (6), Blight (9), Insect Plague (13), Harm (15) and Finger of Death (18), which doesn't raise its victim as a Zombie."
+        },
+        {
+          "name": "Festering Hex",
+          "text": "A curse. On a failed save the creature takes 1d4 plus your Proficiency Bonus Necrotic damage. At the end of each of its turns it saves again, and each failure deals more: the die grows to 1d6, 1d8, 1d10 and 1d12. A success ends the curse, but not on the creature's first turn. It lasts up to 1 minute, without Concentration."
+        },
+        {
+          "name": "Layered Hex",
+          "text": "You can put several of your curses on one creature. Each one after the first gives it -1 to Charisma saving throws, up to -4."
+        },
+        {
+          "name": "Malign Bite",
+          "text": "When a creature fails its save against one of your curses as you lay it, it takes 1d8 Necrotic damage (2d8 from level 6, 3d8 from level 14)."
+        },
+        {
+          "name": "Harsher Curses",
+          "text": "Witch's Brand deals twice your Proficiency Bonus the first time it triggers each round, and your Proficiency Bonus each time after that."
+        }
+      ]
+    },
+    "3": {
+      "spells": [
+        "scorching-ray"
+      ]
+    },
+    "6": {
+      "spells": [
+        "vampiric-touch"
+      ],
+      "rules": [
+        "baleful",
+        "ripening"
+      ],
+      "traits": [
+        {
+          "name": "Baleful",
+          "text": "Creatures have Disadvantage on the first save against each of your curses."
+        },
+        {
+          "name": "Ripening",
+          "text": "When you curse a creature that already carries one of your curses, it takes 1d8 plus your Proficiency Bonus Necrotic damage."
+        }
+      ]
+    },
+    "9": {
+      "spells": [
+        "blight"
+      ]
+    },
+    "10": {
+      "rules": [
+        "curse_burst"
+      ],
+      "traits": [
+        {
+          "name": "Curse Burst",
+          "text": "When a creature dies with your curses on it, each of them bursts: enemies within 10 feet of it take 1d6 + 4 Necrotic damage, or half as much with a successful Constitution save against your spell save DC. It never hurts you, your allies or your familiar."
+        }
+      ]
+    },
+    "13": {
+      "spells": [
+        "insect-plague"
+      ]
+    },
+    "14": {
+      "rules": [
+        "passed_down"
+      ],
+      "traits": [
+        {
+          "name": "Passed Down",
+          "text": "When a creature dies with your curses on it, you can use your Reaction to pass one of them to another creature you can see within 60 feet of it. It costs no Curse Point, and the new target makes the usual save."
+        }
+      ]
+    },
+    "15": {
+      "spells": [
+        "harm"
+      ]
+    },
+    "18": {
+      "spells": [
+        "finger-of-death"
+      ],
+      "rules": [
+        "leaves_the_dead"
+      ]
+    }
+  }
+}

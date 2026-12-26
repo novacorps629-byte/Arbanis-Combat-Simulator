@@ -6,6 +6,7 @@ import * as engine from '../../engine/dist/index.js';
 import { placeArea } from '../core/area.js';
 import { key, parseSquare, spaceForSize, spaceSquares, squareName, standBlocked } from '../core/grid.js';
 import { effectOf } from './effects.js';
+import { BOIL_OVER, BOILS_WITHIN } from './cauldron.js';
 import { around, context, introduce, isDead, memberOf, viewOf } from './fight.js';
 import { addTask, doNext } from './moments.js';
 import { feetBetween, spaceOf } from './movement.js';
@@ -65,6 +66,12 @@ const COMPANION = 'druid:wild-companion';
 
 /** A spell that brings a creature needs a free place for it that its caster can see, within range. */
 export function arrivalRefusal(state, action) {
+  if (action.feature === BOIL_OVER) {
+    const { to } = action;
+    if (!to) return 'Say where the mephit appears, with "to".';
+    if (!isFree(state, to, 1)) return `There is no room at ${squareName(to)} for a mephit.`;
+    return feetBetween(state, spaceOf(state, action.id), { position: { x: to.x, y: to.y }, size: 1, altitude: 0 }) > BOILS_WITHIN ? `${squareName(to)} is too far away for Boil Over.` : null;
+  }
   const spell = around(state).catalog.spells[action.type === 'cast' ? action.spell : action.feature === COMPANION && 'find-familiar'];
   if (!spell?.mechanics?.summon || action.item || spell.item_power) return null;
   const { to } = action;
@@ -75,6 +82,16 @@ export function arrivalRefusal(state, action) {
   if (feetBetween(state, spaceOf(state, action.id), space) > Number.parseInt(spell.range, 10)) return `${squareName(to)} is out of the range of ${spell.name}.`;
   return null;
 }
+
+/**
+ * What the spirits of the summoning spells outside the SRD do (P53): the average damage of an attack
+ * at the spell's own level, one more for each level of the slot, and Hit Points in the same way.
+ */
+const SPIRITS = {
+  'summon-celestial': { hp: 40, more: 10, avenger: 9, defender: 8.5 },
+  'summon-aberration': { hp: 40, more: 10, beholderkin: 7.5, 'mind-flayer': 7.5, slaad: 8.5 },
+  'summon-construct': { hp: 40, more: 15, clay: 8.5, metal: 8.5, stone: 8.5 },
+};
 
 /** Puts it on the map, once the spell has gone through. */
 addTask('arrives', (work, { by, spell, to }) => {
@@ -119,7 +136,10 @@ function summons(state, me, { spell, slot, range }, offer) {
   }
   for (const form of mechanics.summon.forms) {
     // Poison Jab (page 136): 1d6 + 3 and the spell's level, and 1d4, half the spell's level of times.
-    const does = { roll: 'none', damage: nothing, range, level: slot, concentration: true, summons: { bonus, damage: 9 + slot, attacks: Math.floor(slot / 2), hp: 30 + 10 * (slot - 4) } };
+    const spirit = SPIRITS[spell.id];
+    const damage = (spirit ? spirit[form.id] : 9) + slot;
+    const hp = spirit ? spirit.hp + spirit.more * (slot - spell.level) : 30 + 10 * (slot - 4);
+    const does = { roll: 'none', damage: nothing, range, level: slot, concentration: true, summons: { bonus, damage, attacks: Math.floor(slot / 2), hp } };
     const { at, squares } = placed(form);
     if (at) offer(undefined, { targets: [], summon: { forms: [form.id] }, to: at }, { way: form.name, choose: { to: { feet: range, squares: squares.map(squareName) } }, does });
   }
@@ -210,7 +230,7 @@ function addPacks(state, me, add) {
   const enemies = enemiesOf(state, me);
   for (const zone of state.encounter.zones.filter(({ by, point }) => by === me.id && point)) {
     const feet = spells[zone.spell]?.mechanics?.zone?.moves_along;
-    if (!feet || !me.moved) continue;
+    if (!feet || !me.moved || zone.heals) continue;
     const from = { position: zone.point, size: zone.space, altitude: 0 };
     const already = insideOf(state, zone.area, from, zone.point);
     const average = (dice) => { const [n, sides] = dice.split('d').map(Number); return (n * (sides + 1)) / 2; };
@@ -304,7 +324,7 @@ export function offerNature(state, me, { action, targets }, offer) {
   else if (m.tends_plants) tends(state, me, offer);
   else if (m.zone?.plants) growth(state, me, about, offer);
   else if (m.zone?.bars_except) offer(undefined, { targets: [], area: {} }, { does: { roll: 'none', damage: nothing, range: 0, level: about.slot, concentration: true, shell: { size: m.area.size, except: m.zone.bars_except.map((type) => type.toLowerCase()) } } });
-  else if (['giant-insect', 'animate-objects', 'summon-dragon'].includes(spell.id) && m.summon) summons(state, me, about, offer);
+  else if (['giant-insect', 'animate-objects', 'summon-dragon', ...Object.keys(SPIRITS)].includes(spell.id) && m.summon) summons(state, me, about, offer);
   else return false;
   return true;
 }

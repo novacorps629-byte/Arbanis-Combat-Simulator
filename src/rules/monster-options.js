@@ -3,28 +3,37 @@
 // leave on a creature. Page numbers are from the SRD 5.2.1.
 
 import { distance, inWater, squareName } from '../core/grid.js';
-import { effectOf, NOTHING } from './effects.js';
-import { around, blockOf, engineCheck, follow, isDead, isDown, memberOf, multiattackOf, plain, viewOf } from './fight.js';
+import * as engine from '../../engine/dist/index.js';
+import { effectOf, NOTHING, ownPart } from './effects.js';
+import { around, blockOf, context, engineCheck, follow, isDead, isDown, memberOf, multiattackOf, plain, viewOf } from './fight.js';
 import { attacksOpen } from './multiattack.js';
 import { feetBetween, moveOptions, speedsOf, spaceOf } from './movement.js';
 import { isHiddenFrom } from './senses.js';
 import { averageOf, squaresToAppear } from './spell-options.js';
 
-/** The action or Bonus Action of a creature's stat block with this name. */
+/** The action, Bonus Action, Reaction or Legendary Action of a creature's stat block with this name. */
 export const abilityOf = (state, me, name) => {
   const def = blockOf(state, me);
-  return def && [...def.actions, ...def.bonus_actions, ...def.reactions].find((line) => line.name === name);
+  return def && [...def.actions, ...def.bonus_actions, ...def.reactions, ...def.legendary_actions].find((line) => line.name === name);
 };
 
 // --- abilities inside a Multiattack ---------------------------------------------------------------
 
 /**
  * The names a Multiattack's text can use for a creature's other abilities, each with the ones it can
- * be. A sphinx's "Roar" is whichever of its three comes next.
+ * be. A sphinx's "Roar" is whichever of its three comes next, and "Spellcasting" any spell of it (P32).
+ * @param {object} spells the catalog's
  */
-export function namedAbilities(def) {
+export function namedAbilities(def, spells) {
   const names = new Map();
-  for (const { name, save, deed, attack, sequence } of def.actions) {
+  for (const { name, save, deed, attack, sequence, casts } of def.actions) {
+    if (casts && !attack) {
+      const known = casts.spells.map(({ spell }) => spells[spell]?.name).filter(Boolean);
+      names.set(plain(name), known);
+      // "a use of Spellcasting to cast Shatter" names one of them.
+      if (name === 'Spellcasting') for (const spell of known) if (!names.has(spell)) names.set(spell, [spell]);
+      continue;
+    }
     if (attack || (!save && !deed)) continue;
     const said = plain(sequence?.of ?? name);
     names.set(said, [...(names.get(said) ?? []), plain(name)]);
@@ -32,24 +41,28 @@ export function namedAbilities(def) {
   return names;
 }
 
+/** What an action counts as in a Multiattack: the ability's name, or the spell's. */
+export const partName = (state, { type, spell, ability }) => plain(type === 'cast' ? around(state).catalog.spells[spell]?.name ?? spell : ability);
+
 /**
- * How many of its Multiattack's attacks an ability takes the place of now, or null when it isn't
- * part of the Multiattack, or doesn't go with what the creature has done of it already.
+ * How many of its Multiattack's attacks an ability or a spell takes the place of now, or null when it
+ * isn't part of the Multiattack, or doesn't go with what the creature has done of it already.
  */
-export function multiattackUse(state, me, ability) {
+export function multiattackUse(state, me, action) {
   const def = blockOf(state, me);
-  if (!def?.actions.some(({ name }) => name === ability)) return null;
+  const line = action.type === 'cast' ? action.via : action.ability;
+  if (!def?.actions.some(({ name }) => name === line)) return null;
   const ways = multiattackOf(state, me);
   if (!ways || (me.used.action && !state.attacks.length)) return null;
   const before = me.used.action ? me.attacks_left : viewOf(state, me.id).attacks_per_action;
-  const open = attacksOpen(ways, [...(me.used.action ? state.attacks : []), `*${plain(ability)}`]);
+  const open = attacksOpen(ways, [...(me.used.action ? state.attacks : []), `*${partName(state, action)}`]);
   return open === null ? null : Math.max(0, before - Math.min(before, open));
 }
 
 /** What an ability costs now: nothing more when it goes on with a Multiattack. */
 export function withMultiattack(state, me, entry) {
   if (entry.cost !== 'action') return entry;
-  const replaces = multiattackUse(state, me, entry.action.ability);
+  const replaces = multiattackUse(state, me, entry.action);
   if (replaces === null) return entry;
   // A stat block's other actions, such as Reel, never take an attack's place.
   if (entry.action.type === 'deed' && replaces) return entry;
@@ -62,10 +75,16 @@ export function abilityRefusal(state, me, action) {
   if (action.type === 'deed' && action.to && !placesFor(state, me, action).some(({ to }) => to === squareName(action.to))) {
     return `${me.name} can't get to ${squareName(action.to)} with ${plain(action.ability)}.`;
   }
+  // "touches another creature with its horn" (Unicorn's Blessing).
+  if (action.type === 'cast' && action.targets?.includes(me.id) && noteOf(state, me, action)?.startsWith('another creature')) return `${me.name} can't cast this on itself.`;
+  if (action.trees?.some((at) => !treesNear(state, me, action).some((tree) => tree.x === at.x && tree.y === at.y))) return `${me.name} needs trees that it can see.`;
   if (!action.multiattack && !action.replaces) return null;
-  const replaces = multiattackUse(state, me, action.ability);
-  return action.multiattack && replaces === (action.replaces ?? 0) ? null : `${plain(action.ability)} isn't part of ${me.name}'s Multiattack like that now.`;
+  const replaces = multiattackUse(state, me, action);
+  return action.multiattack && replaces === (action.replaces ?? 0) ? null : `${partName(state, action)} isn't part of ${me.name}'s Multiattack like that now.`;
 }
+
+/** What a stat block says about one of the spells that it casts. */
+const noteOf = (state, me, { via, spell }) => abilityOf(state, me, via)?.casts?.spells.find((line) => line.spell === spell)?.note;
 
 // --- moves and teleports --------------------------------------------------------------------------
 
@@ -195,6 +214,7 @@ export function addMonster(state, me, { add, canPay }) {
 }
 
 function addDeed(state, me, deed, { cost, action }, add) {
+  const def = blockOf(state, me);
   const label = plain(action.ability);
   const offer = (more = {}, change = {}) => add({ kind: 'ability', cost, label, ...more, action: { ...action, ...change } });
   const enemies = enemiesOf(state, me);
@@ -245,13 +265,75 @@ function addDeed(state, me, deed, { cost, action }, add) {
     case 'swallow':
       for (const x of enemies) offer({ label: `${label} ${x.name}`, target: x.id, does: swallowing(deed.effect) }, { target: x.id });
       return;
-    case 'ethereal':
-      offer({ label: me.ethereal ? `${label}: come back` : label });
+    case 'ethereal': {
+      const way = me.ethereal ? `${label}: come back` : label;
+      offer({ label: way });
+      // "The nightmare and up to three willing creatures within 5 feet of it".
+      const { count = 0, feet } = deed.brings ?? {};
+      const along = state.encounter.combatants.filter((x) => x.side === me.side && x.id !== me.id && x.position && !isDown(state, x)
+        && Boolean(x.ethereal) === Boolean(me.ethereal) && feetTo(x) <= feet).map(({ id }) => id);
+      if (count && along.length) offer({ label: `${way} with others`, choose: { targets: along, count } }, { targets: along.slice(0, count) });
       return;
+    }
+    case 'shift': {
+      const now = engine.formOf(context(state), me);
+      for (const { is, name } of deed.forms) if (is !== now) offer({ label: `${label}: ${name}`, becomes: inForm(state, me, is), now: inForm(state, me, now) }, { form: is });
+      return;
+    }
+    case 'raise':
+      for (const x of state.encounter.combatants) {
+        const change = { target: x.id };
+        if (x.position && isDead(state, x) && !engineCheck(state, { ...action, ...change }).length) offer({ named: `${action.ability}:${x.id}`, label: `${label} from ${x.name}`, does: coming(around(state).catalog.monsters[deed.monster], 1) }, change);
+      }
+      return;
+    case 'animate': {
+      // The trees nearest to an enemy first.
+      const near = (at) => Math.min(Infinity, ...enemies.map((x) => feetBetween(state, { position: at, size: 1, altitude: 0 }, spaceOf(state, x.id))));
+      const trees = treesNear(state, me, action).sort((a, b) => near(a) - near(b));
+      if (trees.length) offer({ does: { ...coming(def, Math.min(deed.count, trees.length)), limited: true }, choose: { trees: trees.map(squareName), count: deed.count } }, { trees: trees.slice(0, deed.count) });
+      return;
+    }
     default:
       offer();
   }
 }
+
+/** What so many creatures that fight for it are worth, for the tactics. */
+function coming(def, count) {
+  const strikes = def.actions.filter(({ attack }) => attack).map(({ attack: { bonus, damage } }) => ({ bonus, damage: damage.reduce((sum, { average }) => sum + average, 0) }));
+  const best = strikes.reduce((a, b) => (b.damage > a.damage ? b : a), { bonus: 0, damage: 0 });
+  return { roll: 'none', damage: { ...NOTHING }, range: 0, summons: { ...best, attacks: (def.multiattack ?? 1) * count, hp: def.hit_points * count } };
+}
+
+/** What a creature would be in another of its own forms, for the tactics. */
+function inForm(state, me, form) {
+  const combatants = state.encounter.combatants.map((x) => (x.id === me.id ? { ...x, form } : x));
+  const then = follow({ ...state, encounter: { ...state.encounter, combatants } }, state);
+  const { strikes, attacksPerAction, speed, flies } = ownPart(then, me.id);
+  // What its Multiattack does in a turn: a werewolf's is one Bite and one Scratch, not two Bites.
+  const ways = multiattackOf(then, memberOf(then, me.id));
+  const does = (melee) => {
+    const each = strikes.filter((s) => s.melee === melee).map(({ name, bonus, damage }) => ({ name: plain(name), value: Math.min(0.95, Math.max(0.05, (8 + bonus) / 20)) * damage }));
+    const best = (fits) => Math.max(0, ...each.filter(fits).map(({ value }) => value));
+    if (!ways) return best(() => true) * attacksPerAction;
+    return Math.max(0, ...ways.map((way) => way.reduce((sum, names) => sum + best(({ name }) => names.includes(name)), 0)));
+  };
+  return { near: does(true), far: does(false), speed, flies };
+}
+
+/** The trees that a treant can animate: near enough, in sight, and still rooted. */
+function treesNear(state, me, { ability }) {
+  const { deed } = abilityOf(state, me, ability) ?? {};
+  if (deed?.do !== 'animate' || !me.position) return [];
+  const { map } = around(state);
+  const own = spaceOf(state, me.id);
+  return [...map.trees].filter((name) => !state.uprooted?.includes(name)).map((name) => {
+    const [x, y] = name.split(',').map(Number);
+    return { x, y };
+  }).filter((position) => distance(map, own, { position, size: 1, altitude: 0 }) <= deed.feet
+    && engine.seesSpace(state.encounter, context(state), me, { ...me, size: 'medium', position, altitude: 0 }));
+}
+
 const plainAt = ({ x, y, altitude }) => ({ x, y, ...(altitude ? { altitude } : {}) });
 
 /** What being swallowed without a save does, for the tactics. */

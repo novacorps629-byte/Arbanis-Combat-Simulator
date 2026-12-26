@@ -6,16 +6,18 @@
 import * as engine from '../../engine/dist/index.js';
 import { placeArea } from '../core/area.js';
 import { parseDice } from '../core/dice.js';
-import { key, spaceSquares } from '../core/grid.js';
+import { key, spaceSquares, squareName } from '../core/grid.js';
+import { offerCauldron } from './cauldron.js';
 import { effectOf, itemCasting } from './effects.js';
 import { around, context, engineCheck, isDead, memberOf, viewOf } from './fight.js';
 import { otherWeapons } from './hands.js';
-import { handWords } from './higher-options.js';
+import { handWords, typeAgainst } from './higher-options.js';
 import { canShine, holyWays, offerLayOnHands, offerSacredWeapon } from './holy.js';
 import { inventoryOf, quickly } from './item-options.js';
 import { feetBetween, spaceOf } from './movement.js';
-import { offerCompanion } from './nature.js';
+import { offerCompanion, placesNear } from './nature.js';
 import { isHiddenFrom } from './senses.js';
+import { squaresToAppear } from './spell-options.js';
 
 /** Making Death Saving Throws: at 0 Hit Points, not dead and not Stable. */
 const isDying = (state, { character }) => {
@@ -38,6 +40,9 @@ const doing = (more) => ({ roll: 'none', damage: { dice: 0, flat: 0, types: [] }
 const averageDice = (dice) => parseDice(dice).groups.reduce((sum, { sign, count, sides }) => sum + (sign * count * (sides + 1)) / 2, 0);
 const average = (dice) => averageDice(dice) + parseDice(dice).modifier;
 
+/** What Grasping Vine does to whoever it holds, for the tactics (P35). */
+export const GRIPPED = { condition: 'grappled', until: null, escape: 'either' };
+
 /** A lasting force's attack (Spiritual Weapon) with the slot it was cast with. */
 function forceDoes(state, me, spell, zone) {
   const known = sheetOf(state, me)?.spells.find(({ id }) => id === spell.id);
@@ -45,10 +50,11 @@ function forceDoes(state, me, spell, zone) {
   const [item, power] = spell.id.split('--');
   const casting = spell.item_power ? itemCasting(state, me.id, around(state).catalog.magic_items[item].powers.find(({ id }) => id === power))
     : spellcasting.find(({ source }) => source === known?.source) ?? spellcasting[0];
-  const { damage, upcast, attack } = spell.mechanics;
+  const { damage, upcast, attack, save, drags, grips } = spell.mechanics;
   const above = zone.force.slot_level - spell.level;
   return doing({
-    roll: 'attack', bonus: casting.attack_bonus, critical: 20, melee: attack === 'melee', range: zone.force.moves + 5,
+    roll: 'attack', bonus: casting.attack_bonus, critical: 20, melee: attack === 'melee', range: zone.force.moves + (zone.force.reach ?? 5),
+    ...(drags ? { drags } : {}), ...(grips ? { conditions: [GRIPPED] } : {}),
     damage: {
       dice: damage.reduce((sum, { dice }) => sum + averageDice(dice), 0) + above * (upcast?.damage ?? []).reduce((sum, { dice }) => sum + averageDice(dice), 0),
       flat: damage.reduce((sum, { bonus }) => sum + (bonus ?? 0), 0) + (damage.some((part) => part.add_modifier) ? casting.modifier : 0),
@@ -61,7 +67,7 @@ function forceDoes(state, me, spell, zone) {
 export const isHelpful = (mechanics) =>
   Boolean(mechanics) && !mechanics.save && !mechanics.attack && !mechanics.mark &&
   Boolean(mechanics.heal || mechanics.lasts || mechanics.modifiers?.length || mechanics.removes || mechanics.weapon_bonus || mechanics.stabilizes || mechanics.grants || mechanics.revives || mechanics.forms
-    || mechanics.temp_hp || mechanics.lifts_curses || mechanics.cures || mechanics.rests || mechanics.restores_slot);
+    || mechanics.temp_hp || mechanics.lifts_curses || mechanics.cures || mechanics.rests || mechanics.restores_slot || mechanics.makes_slot);
 
 /**
  * The ways to cast a spell on one target: the word of a Command, the weapon of Magic Weapon, the
@@ -95,6 +101,17 @@ export function forcePoints(state, target, from, wide = 1) {
   return points.sort((a, b) => feet(a) - feet(b));
 }
 
+/**
+ * Where a vine that reaches so many feet can come up to pull a target: beside its caster or on the
+ * way to it, the nearest to the caster first (Grasping Vine).
+ */
+export function vinePoints(state, target, from, reach = 30) {
+  const { position } = spaceOf(state, target);
+  const points = forcePoints(state, target, from);
+  for (let feet = 10; feet <= reach; feet += 5) points.unshift(towards(position, from, feet / 5));
+  return points;
+}
+
 /** Where a Cube, `side` squares wide, starts from a creature and covers a square (Thunderwave), the most centred first. */
 export function cubesBeside(state, me, side, at) {
   const { position, size } = spaceOf(state, me.id);
@@ -123,6 +140,14 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
 
   // Offered at its own moment, as an attack's follow-up or after a roll.
   if (feature.teleports || feature.modifies_roll || feature.after_damage_reduced || feature.spreads_mark || feature.protects) return;
+  if (feature.subclass && !feature.many) {
+    offerSubclass(state, me, feature, entry, { offer, canAimAt });
+    return;
+  }
+  if (feature.cauldron) {
+    offerCauldron(state, me, feature, { offer, placesNear, doseOf });
+    return;
+  }
   if (feature.key === 'druid:wild-companion') {
     offerCompanion(state, me, entry, add);
     return;
@@ -234,6 +259,8 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
     const gap = (x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id));
     const all = (feature.sees ? reached.filter((x) => engine.canSee(state.encounter, context(state), me, x)).sort((a, b) => gap(a) - gap(b)) : reached).map(({ id }) => id);
     const targets = all.slice(0, feature.most ?? all.length);
+    // Radiance of the Dawn ends magical Darkness with no enemy near, too.
+    if (!targets.length && feature.subclass === 'radiance_of_the_dawn' && state.encounter.zones.some(({ spell, point }) => spell === 'darkness' && point && feetBetween(state, spaceOf(state, me.id), { position: { x: Math.floor(point.x), y: Math.floor(point.y) }, size: 1, altitude: 0 }) <= 30 + 15)) offer({ targets: [] }, { label: `${entry.label}, to end the Darkness` });
     if (targets.length) offer({ targets }, all.length > 1 ? { choose: { targets: all, count: Math.min(all.length, feature.most ?? all.length) } } : {});
     return;
   }
@@ -252,6 +279,258 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
   }
 }
 
+/** What a subclass outside the SRD can do in its turn (P50 to P53): whom it is for, and whether it can now. */
+function offerSubclass(state, me, feature, entry, { offer, canAimAt }) {
+  const { subclass: what } = feature;
+  const sheet = sheetOf(state, me);
+  const from = spaceOf(state, me.id);
+  const on = (list) => {
+    for (const x of list.filter(({ id }) => canAimAt(id))) {
+      if (!x.position || (feature.range && feetBetween(state, from, spaceOf(state, x.id)) > feature.range)) continue;
+      offer({ target: x.id }, { label: `${entry.label} ${what === 'bait_and_switch' ? 'with' : 'on'} ${x.name}`, target: x.id });
+    }
+  };
+  const second = SECOND[what];
+  if (second) return second({ state, me, sheet, feature, entry, offer, on });
+  if (MANEUVERS.includes(what) && !engine.superiorityOf(sheet, me.features_used)) return;
+  if (what === 'warrior_of_the_gods') {
+    // As many of its d12s as it takes to be whole again, on average.
+    const { spent, max } = sheet.play.uses.find(({ key }) => key.endsWith(':warrior-of-the-gods'));
+    const { hp, max_hp: most } = viewOf(state, me.id);
+    const amount = Math.min(max - spent, Math.ceil((most - hp) / 6.5));
+    if (amount > 0) offer({ amount }, { choose: { amount: max - spent }, does: doing({ heal: Math.min(6.5 * amount, most - hp), range: 0, limited: true, share: amount / (max - spent) }) });
+  } else if (what === 'rage_of_the_gods') {
+    if (me.toggled_on.some((key) => key.endsWith(':rage'))) offer();
+  } else if (what === 'battle_magic') {
+    if (me.features_used.includes('cast-with-an-action')) offer();
+  } else if (what === 'know_your_enemy') {
+    const known = new Set(state.encounter.marks.filter(({ kind }) => kind === 'known').map(({ on: id }) => id));
+    on(others(state, me, { ally: false }).filter(({ id }) => !known.has(id)));
+  } else if (feature.target === 'self') offer();
+  else on(others(state, me, { ally: ['rally', 'bait_and_switch', 'commanders_strike'].includes(what) }));
+}
+/** The turns that wait for another subclass's own moment, or for a place to go: the second group (P53). */
+/** The Sorcery Points it has left, and the uses of something else. */
+const usesOf = (sheet, id) => {
+  const { max = 0, spent = 0 } = sheet.play.uses.find(({ key }) => key.endsWith(`:${id}`)) ?? {};
+  return max - spent;
+};
+const pointsOf = (sheet) => usesOf(sheet, 'sorcery-points');
+/** How far a square is from the nearest enemy, up to 60 feet. */
+const clear = (state, me, at) => Math.min(60, ...others(state, me, { ally: false }).map((x) => {
+  const { position: { x: left, y: top } } = spaceOf(state, x.id);
+  return 5 * Math.max(Math.abs(at.x - left), Math.abs(at.y - top));
+}));
+/** Whether someone stands in the square area, `side` squares wide, that starts at a point. */
+const touches = (at, side, { position: { x, y }, size }) => x < at.x + side && x + size > at.x && y < at.y + side && y + size > at.y;
+/** What a Wild Magic Surge has left going on for someone. */
+const surging = (state, { id }, word) => state.encounter.marks.some((m) => m.kind === 'surge' && m.on === id && m.word === word);
+const SECOND = {
+  surge_teleport({ state, me, offer }) {
+    if (!surging(state, me, 'hops')) return;
+    const squares = squaresToAppear(state, me, 20);
+    if (squares.length) offer({ to: squares[0] }, { choose: { to: { feet: 20, squares: squares.map(squareName) } } });
+  },
+  revelation_in_flesh({ sheet, entry, offer }) {
+    // One change to the body for a point; more at once when they are chosen by hand.
+    const most = Math.min(4, pointsOf(sheet));
+    if (most) offer({ amount: 1 }, { label: `${entry.label} (Sorcery Points)`, choose: { amount: most } });
+  },
+  warping_implosion({ state, me, sheet, offer }) {
+    if (!usesOf(sheet, 'warping-implosion')) return;
+    const near = (x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) <= 30;
+    const caught = others(state, me, { ally: false }).filter(near);
+    // It gets away from those it leaves behind.
+    const squares = squaresToAppear(state, me, 120).sort((a, b) => clear(state, me, b) - clear(state, me, a));
+    if (squares.length && caught.length) offer({ to: squares[0] }, { target: caught[0].id, choose: { to: { feet: 120, squares: squares.map(squareName) } } });
+  },
+  bastion_of_law({ state, me, sheet, entry, offer }) {
+    const most = Math.min(5, pointsOf(sheet));
+    if (!most) return;
+    const warded = new Set(state.encounter.marks.filter(({ kind }) => kind === 'bastion').map(({ on: id }) => id));
+    for (const x of sideOf(state, me, true)) {
+      if (warded.has(x.id) || !x.position || feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) > 30) continue;
+      offer({ target: x.id, amount: most }, { label: `${entry.label} on ${x.name} (${most}d8)`, target: x.id, choose: { amount: most } });
+    }
+  },
+  arcane_ward({ sheet, entry, offer }) {
+    const spent = (id) => sheet.play.uses.find(({ key }) => key.endsWith(`:${id}`))?.spent ?? 0;
+    if (!spent('arcane-ward-made') || !spent('arcane-ward')) return;
+    for (const { level, spent: gone, total } of sheet.play.spell_slots) {
+      if (gone < total) offer({ amount: level }, { label: `${entry.label} (level ${level} slot, ${2 * level} Hit Points)` });
+    }
+  },
+  clockwork_cavalcade({ state, me, sheet, offer }) {
+    if (!usesOf(sheet, 'clockwork-cavalcade')) return;
+    const side = sideOf(state, me, true).filter((x) => x.position);
+    const lost = (x) => {
+      const { hp, max_hp: whole } = viewOf(state, x.id);
+      return whole - hp;
+    };
+    const heals = (at) => side.filter((x) => x.id === me.id || touches(at, 6, spaceOf(state, x.id))).reduce((sum, x) => sum + lost(x), 0);
+    const cubes = side.flatMap((x) => cubesBeside(state, me, 6, spaceOf(state, x.id).position).map(({ point }) => point));
+    const [best] = cubes.map((at) => ({ at, heal: Math.min(100, heals(at)) })).sort((a, b) => b.heal - a.heal);
+    if (best?.heal) offer({ to: best.at }, { does: doing({ heal: best.heal, range: 30, limited: true, share: 1 }) });
+  },
+  healing_light({ state, me, sheet, entry, offer }) {
+    // As many d6s as it takes for each to be whole again, on average, up to the Charisma modifier.
+    const { spent, max } = sheet.play.uses.find(({ key: id }) => id.endsWith(':healing-light'));
+    const most = Math.min(max - spent, Math.max(1, viewOf(state, me.id).modifiers.cha));
+    for (const x of sideOf(state, me, true)) {
+      if (!x.position || feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) > 60 || (x.id !== me.id && isHiddenFrom(state, me.id, x.id))) continue;
+      const { hp, max_hp: whole } = viewOf(state, x.id);
+      const amount = Math.min(most, Math.ceil((whole - hp) / 3.5));
+      if (amount <= 0) continue;
+      offer({ target: x.id, amount }, {
+        label: `${entry.label} on ${x.name} (${amount}d6)`, target: x.id, choose: { amount: most },
+        does: doing({ heal: Math.min(3.5 * amount, whole - hp), range: 60, limited: true, share: amount / max }),
+      });
+    }
+  },
+  travel_along_the_tree({ state, me, sheet, feature, entry, offer }) {
+    const raging = sheet.toggles.some(({ key: id, active }) => active && id.endsWith(':rage'));
+    if (feature.economy === 'free' ? !me.toggled_on.some((id) => id.endsWith(':rage')) : !raging) return;
+    const { spent, max } = sheet.play.uses.find(({ key: id }) => id.endsWith(':travel-along-the-tree'));
+    const go = (feet, change, more) => {
+      const squares = toEnemies(state, me, squaresToAppear(state, me, feet));
+      if (squares.length) offer({ to: squares[0], ...change }, { ...more, choose: { to: { feet, squares: squares.map(squareName) }, ...more.choose } });
+    };
+    go(60, {}, { label: `${feature.name}, up to 60 feet` });
+    if (max === spent) return;
+    const along = others(state, me, { ally: true }).filter((x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) <= 10).map(({ id }) => id);
+    const targets = along.slice(0, 6);
+    go(150, targets.length ? { targets } : {}, {
+      label: `${feature.name}, up to 150 feet${targets.length ? ` with ${targets.map((id) => byName(state, id)).join(', ')}` : ''}`,
+      ...(targets.length ? { choose: { targets: along, count: targets.length } } : {}),
+    });
+  },
+  shadow_step({ state, me, sheet, entry, offer }) {
+    const dark = (at) => engine.inShadow(context(state), { ...me, ...(at ? { position: at, altitude: 0 } : {}) });
+    const all = toEnemies(state, me, squaresToAppear(state, me, 60));
+    const shaded = dark() ? all.filter(dark) : [];
+    const point = viewOf(state, me.id).rules.includes('improved_shadow_step') && sheet.play.uses.some(({ key: id, max, spent }) => id === 'monk:focus-points' && max > spent);
+    if (shaded.length) offer({ to: shaded[0] }, { choose: { to: { feet: 60, squares: shaded.map(squareName) } } });
+    if (point && all.length) offer({ to: all[0], amount: 1 }, { label: `${entry.label} (1 Focus Point, in any light, with an Unarmed Strike)`, choose: { to: { feet: 60, squares: all.map(squareName) } } });
+  },
+  move_darkness({ state, me, offer }) {
+    const zone = state.encounter.zones.find(({ by, spell, point }) => by === me.id && spell === 'darkness' && point);
+    if (!zone || me.features_used.some((id) => id.endsWith(':move-darkness'))) return;
+    const near = (x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id));
+    for (const x of others(state, me, { ally: false }).filter((y) => near(y) <= 60 && !isHiddenFrom(state, me.id, y.id))) {
+      const { position, size } = spaceOf(state, x.id);
+      offer({ to: { x: position.x + size / 2, y: position.y + size / 2 } }, { label: `Move Darkness onto ${x.name}`, target: x.id, choose: { to: { feet: 60 } } });
+    }
+  },
+  inspiring_smite({ me, offer }) {
+    if (me.features_used.includes('cast:divine-smite')) offer();
+  },
+  hand_of_healing({ state, me, on }) {
+    on(sideOf(state, me, true).filter((x) => {
+      const { hp, max_hp: most, conditions, rules } = viewOf(state, x.id);
+      return hp < most || (rules && viewOf(state, me.id).rules.includes('physicians_touch') && TOUCHED.some((id) => conditions.includes(id)));
+    }));
+  },
+  hand_of_healing_in_flurry(turn) {
+    const { granted_attacks: strikes } = turn.me;
+    if (strikes?.count > 0 && strikes.feature?.endsWith(':flurry-of-blows')) SECOND.hand_of_healing(turn);
+  },
+  elemental_attunement({ sheet, offer }) {
+    if (!sheet.toggles.some(({ key: id, active }) => active && id.endsWith(':elemental-attunement'))) offer();
+  },
+  mantle_of_inspiration({ state, me, entry, offer }) {
+    // Those with the fewest Hit Points left first, as far as the Charisma modifier goes.
+    const near = others(state, me, { ally: true }).filter((x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) <= 60);
+    const part = ({ id }) => { const { hp, max_hp: most } = viewOf(state, id); return hp / most; };
+    const all = near.sort((a, b) => part(a) - part(b)).map(({ id }) => id);
+    const targets = all.slice(0, Math.max(1, viewOf(state, me.id).modifiers.cha));
+    if (targets.length) offer({ targets }, { label: `${entry.label} on ${targets.map((id) => byName(state, id)).join(', ')}`, ...(all.length > 1 ? { choose: { targets: all, count: targets.length } } : {}) });
+  },
+  moonlight_step({ state, me, entry, offer }) {
+    // Right beside an enemy, with a friend along from level 14.
+    const squares = toEnemies(state, me, squaresToAppear(state, me, 30));
+    if (!squares.length) return;
+    const go = { to: { feet: 30, squares: squares.map(squareName) } };
+    offer({ to: squares[0] }, { label: `${entry.label}, up to 30 feet`, choose: go });
+    if (!viewOf(state, me.id).rules.includes('lunar_form')) return;
+    const along = others(state, me, { ally: true }).filter((x) => !isDead(state, x) && feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) <= 10).map(({ id }) => id);
+    if (along.length) offer({ to: squares[0], targets: along.slice(0, 1) }, { label: `${entry.label}, up to 30 feet with ${byName(state, along[0])}`, choose: { ...go, targets: along, count: 1 } });
+  },
+  wrath_of_the_sea({ state, me, offer }) {
+    if (!seaOf(state, me).length) offer();
+  },
+  crashing_waves({ state, me, sheet, offer }) {
+    const feet = sheet.classes.find(({ class_id: id }) => id === 'druid').level >= 6 ? 10 : 5;
+    const around = seaOf(state, me).map(({ on }) => spaceOf(state, on));
+    if (others(state, me, { ally: false }).some(({ id }) => engine.canSee(state.encounter, context(state), me, memberOf(state, id)) && around.some((space) => feetBetween(state, space, spaceOf(state, id)) <= feet))) offer();
+  },
+  oceanic_gift({ state, me, on }) {
+    if (!seaOf(state, me).length) on(others(state, me, { ally: true }));
+  },
+  oceanic_gift_for_both(turn) {
+    const { max, spent } = turn.sheet.play.uses.find(({ key: id }) => id === 'druid:wild-shape');
+    if (max - spent >= 2) SECOND.oceanic_gift(turn);
+  },
+  starry_form({ sheet, feature, offer }) {
+    if (!sheet.toggles.some(({ key: id, active }) => active && id.split(':').at(-1) === feature.key.split(':').at(-1))) offer();
+  },
+  arcane_charge({ state, me, entry, offer }) {
+    if (!me.surged) return;
+    const squares = toEnemies(state, me, squaresToAppear(state, me, 30));
+    if (squares.length) offer({ to: squares[0] }, { label: `${entry.label}, up to 30 feet`, choose: { to: { feet: 30, squares: squares.map(squareName) } } });
+  },
+  mage_hand_legerdemain({ state, me, on }) {
+    // Only for Versatile Trickster does it matter whom the hand is beside.
+    if (!viewOf(state, me.id).rules.includes('versatile_trickster')) return;
+    const beside = state.encounter.marks.find(({ kind, by }) => kind === 'handed' && by === me.id)?.on;
+    on(others(state, me, { ally: false }).filter(({ id }) => id !== beside));
+  },
+  cloak_of_shadows({ state, me, offer }) {
+    if (engine.inShadow(context(state), me)) offer();
+  },
+};
+/** Whom the Wrath of the Sea of a Druid is around. */
+const seaOf = (state, me) => state.encounter.marks.filter(({ label, by }) => label === 'Wrath of the Sea' && by === me.id);
+/** What Physician's Touch ends. */
+const TOUCHED = ['paralyzed', 'stunned', 'blinded', 'poisoned', 'deafened'];
+/** The places nearest to an enemy it knows of first: where someone who fights hand to hand wants to be. */
+const toEnemies = (state, me, squares) => {
+  const foes = others(state, me, { ally: false }).filter((x) => !isHiddenFrom(state, me.id, x.id)).map(({ id }) => spaceOf(state, id));
+  const { size } = spaceOf(state, me.id);
+  const gap = (position) => Math.min(...foes.map((space) => feetBetween(state, { position, size, altitude: 0 }, space)));
+  return squares.map((at) => ({ at, feet: gap(at) })).sort((a, b) => a.feet - b.feet).map(({ at }) => at);
+};
+const MANEUVERS = ['evasive_footwork', 'feinting_attack', 'lunging_attack', 'rally', 'bait_and_switch', 'commanders_strike'];
+
+/**
+ * The cantrips of a College of Valor or an Eldritch Knight in place of an attack, one in each Attack
+ * action, and from level 18 the knight's level 1 and 2 Wizard spells in place of two
+ * (college-of-valor.json, eldritch-knight.json).
+ */
+export function inAttacks(state, me, spells) {
+  const { rules } = viewOf(state, me.id);
+  if (me.character === null || !['cantrip_attack', 'war_magic'].some((id) => rules.includes(id))) return [];
+  // Once in each Attack action, so again after an Action Surge.
+  if (me.attacks_left > 0 && me.features_used.includes('cantrip-attack')) return [];
+  const { catalog } = around(state);
+  const fits = ({ level: own, lists, mechanics }, level = own) => !mechanics?.no_combat_effect && (level === 0 ? rules.includes('cantrip_attack') || lists.includes('wizard') : level < 3 && lists.includes('wizard') && rules.includes('spell_in_attacks'));
+  return spells
+    .filter(({ cost, action }) => cost === 'action' && !action.metamagic && fits(catalog.spells[action.spell], action.slot_level))
+    .map((entry) => ({ ...entry, cost: 'attack', label: `${entry.label} (in place of ${catalog.spells[entry.action.spell].level ? 'two attacks' : 'an attack'})`, action: { ...entry.action, in_attack: true } }));
+}
+
+/** Elder Champion: its spells that take an action, as a Bonus Action too (oath-of-the-ancients.json). */
+export function swiftly(state, me, spells) {
+  const { rules } = viewOf(state, me.id);
+  // A Wild Magic Surge (wild-magic-sorcery.json) makes every spell that quick for a minute.
+  const quick = surging(state, me, 'quick');
+  if (me.character === null || !(quick || ['swift_spells', 'spell_breaker'].some((id) => rules.includes(id)))) return [];
+  // Dispel Magic for an Abjurer (abjurer.json).
+  const swift = (id) => quick || rules.includes('swift_spells') || (rules.includes('spell_breaker') && id === 'dispel-magic');
+  return spells
+    .filter(({ cost, action }) => cost === 'action' && !action.metamagic && swift(action.spell))
+    .map((entry) => ({ ...entry, cost: 'bonus_action', label: `${entry.label} as a Bonus Action`, action: { ...entry.action, bonus_action: true } }));
+}
+
 /**
  * Our own rules on a feature. Martial Arts' Bonus Unarmed Strike is only for someone "unarmed or
  * wielding only Monk weapons" (page 50): the sheet knows about armor, and hands.js what is held.
@@ -262,13 +541,16 @@ export function featureRefusal(state, me, { feature }) {
   return other ? `${me.name} holds a ${other}, which isn't a Monk weapon.` : null;
 }
 
+/** What a Warrior of the Elements can strike with (warrior-of-the-elements.json). */
+const ELEMENTS = ['fire', 'cold', 'lightning', 'acid', 'thunder'];
 const CUNNING = { poison: 'cunning_strike', trip: 'cunning_strike', withdraw: 'cunning_strike', stealth_attack: 'supreme_sneak', daze: 'devious_strikes', knock_out: 'devious_strikes', obscure: 'devious_strikes' };
 const BRUTAL = { forceful: 'brutal_strike', hamstring: 'brutal_strike', staggering: 'improved_brutal_strike', sundering: 'improved_brutal_strike' };
 
 /**
  * What can be chosen with an attack: Cunning Strikes (pages 62 to 64), Brutal Strikes (pages 29 and
  * 30), Open Hand Technique (page 52), Tactical Master (page 48). `usual` is what it has unless that
- * is changed: Frenzy's dice, which come with the first hit (page 30), and Force damage (page 51).
+ * is changed: Frenzy's dice, which come with the first hit (page 30), like the Zealot's Divine Fury,
+ * and Force damage (page 51), or an element while a Warrior of the Elements is attuned.
  */
 export function attackChoices(state, me, { attack, granted }) {
   const view = viewOf(state, me.id);
@@ -281,18 +563,24 @@ export function attackChoices(state, me, { attack, granted }) {
   const level = sheetOf(state, me).classes.find(({ class_id: id }) => id === 'barbarian')?.level ?? 0;
   const cunning = line.riders.some(({ id }) => id === 'sneak-attack') && unused('sneak-attack') ? from(CUNNING) : [];
   const brutal = line.ability === 'str' && unused('brutal-strike') && toggled('reckless-attack') ? from(BRUTAL) : [];
+  const attuned = attack === 'Unarmed Strike' && knows('elemental_attunement');
+  const moonlit = knows('improved_circle_forms') && sheetOf(state, me).form;
   const choose = {
     ...(cunning.length ? { cunning, cunningCount: knows('improved_cunning_strike') ? 2 : 1 } : {}),
     ...(brutal.length ? { brutal, brutalCount: level >= 17 ? 2 : 1 } : {}),
     ...(granted && knows('open_hand_technique') && me.granted_attacks?.feature?.endsWith(':flurry-of-blows') ? { technique: ['addle', 'push', 'topple'] } : {}),
     ...(knows('tactical_master') && line.mastery ? { mastery: ['push', 'sap', 'slow'] } : {}),
     ...(knows('empowered_strikes') && attack === 'Unarmed Strike' ? { force_damage: [true, false] } : {}),
+    ...(attuned ? { damage_type: ELEMENTS } : {}),
+    ...(moonlit ? { damage_type: [...new Set([line.damage_type, 'radiant'])] } : {}),
     ...(line.pact_weapon ? { damage_type: [...new Set([line.damage_type, 'necrotic', 'psychic', 'radiant'])] } : {}),
     ...(canShine(state, me.id, attack) ? { radiant: [true, false] } : {}),
   };
+  const firsts = line.riders.filter(({ id }) => ['frenzy', 'divine-fury'].includes(id) && unused(id))
+    .map(({ id, type }) => ({ rider: id, ...(typeof type === 'string' ? {} : { type: type[0] }) }));
   const usual = {
-    ...(line.riders.some(({ id }) => id === 'frenzy') && unused('frenzy') ? { riders: [{ rider: 'frenzy' }] } : {}),
-    ...(choose.force_damage ? { force_damage: true } : {}),
+    ...(firsts.length ? { riders: firsts } : {}),
+    ...(attuned ? { damage_type: ELEMENTS[0] } : choose.force_damage ? { force_damage: true } : {}),
   };
   return { ...(Object.keys(choose).length ? { choose: { choose } } : {}), usual };
 }
@@ -340,7 +628,7 @@ function shareOut(state, me, feature, offer) {
 
 /**
  * Land's Aid: one option for each hurt ally to heal, and one that only does damage, each with the
- * Sphere where it catches the most enemies. It spares every ally.
+ * Sphere where it catches the most enemies. It spares every ally. An Elemental Burst only does damage.
  */
 function burst(state, me, feature, name, offer) {
   const { area, range, save, heal } = feature;
@@ -369,22 +657,25 @@ function burst(state, me, feature, name, offer) {
     damage: { dice: averageDice(save.damage.dice), flat: save.damage.bonus, types: save.damage.types },
   });
   const hurt = allies.filter((x) => viewOf(state, x.id).hp < viewOf(state, x.id).max_hp);
-  for (const ally of [undefined, ...hurt]) {
-    const [best] = spots.filter(({ helped }) => !ally || helped.includes(ally)).sort((a, b) => b.caught.length - a.caught.length);
+  for (const ally of [undefined, ...(heal ? hurt : [])]) {
+    // Land's Aid spares its user's side, and an Elemental Burst doesn't.
+    const good = ({ caught, helped }) => caught.length - (heal ? 0 : 2 * helped.length);
+    const [best] = spots.filter(({ helped }) => !ally || helped.includes(ally)).sort((a, b) => good(b) - good(a));
     if (!best || (!ally && !best.caught.length)) continue;
-    const healed = averageDice(heal.dice) + heal.bonus;
+    const healed = ally ? averageDice(heal.dice) + heal.bonus : 0;
+    const type = save.damage.types.length > 1 && best.caught.length ? typeAgainst(state, me, save.damage.types, best.caught[0].id) : save.damage.types[0];
     const parts = [
       ...(ally ? [{ target: ally.id, does: doing({ heal: healed }) }] : []),
-      ...best.caught.map(({ id }) => ({ target: id, does: harm })),
+      ...[...best.caught, ...(heal ? [] : best.helped)].map(({ id }) => ({ target: id, does: { ...harm, damage: { ...harm.damage, types: [type] } } })),
     ];
     const caught = best.caught.map((x) => x.name).join(', ');
     offer(
-      { target: ally?.id, area: { point: best.point }, unaffected: allies.map(({ id }) => id) },
+      { target: ally?.id, area: { point: best.point }, ...(heal ? { unaffected: allies.map(({ id }) => id) } : {}), ...(save.damage.types.length > 1 ? { damage_type: type } : {}) },
       {
         label: `${name}${caught ? ` at ${caught}` : ''}${ally ? `, healing ${ally.name}` : ''}`,
         ...(ally ? { target: ally.id } : {}),
         does: doing({ ...(ally ? { heal: healed } : {}), limited: true, parts }),
-        choose: { area },
+        choose: { area, ...(save.damage.types.length > 1 ? { damage_type: save.damage.types } : {}) },
       },
     );
   }
@@ -493,6 +784,14 @@ function turnAreas(state, me, { add, canPay }) {
   }
 }
 
+/** What a magic item does: a brew as strong as its witch makes it (P35), or else as it is written. */
+export function doseOf(state, me, item) {
+  const magic = around(state).catalog.magic_items[item] ?? {};
+  if (!magic.brew) return magic;
+  const { temp_hp: temporary, witch, ...dose } = engine.brewDose(state.encounter, context(state), me, magic.brew);
+  return { ...dose, ...(temporary === undefined ? {} : { temp_hp: temporary + witch }) };
+}
+
 /** The brews a creature carries that are thrown, such as Sleep Dust, each as an action without its place. */
 export function brewsToThrow(state, me) {
   const { magic_items: brews } = around(state).catalog;
@@ -513,7 +812,7 @@ export function addMore(state, me, { add, canPay }) {
   const items = inventoryOf(state, me.id);
   const usable = (kind) => [...new Set(items.filter(({ item }) => kind(item)).map(({ item }) => item))];
   for (const { action, cost, label } of brewsToThrow(state, me).filter((brew) => canPay[brew.cost])) {
-    const { mechanics, range } = catalog.spells[catalog.magic_items[action.item].throws.spell];
+    const { mechanics, range } = catalog.spells[doseOf(state, me, action.item).throws.spell];
     const does = effectOf(state, action);
     const choose = { area: { ...mechanics.area, range: parseInt(range, 10) } };
     // Shown aimed at the first enemy it can reach, or else where it stands.
@@ -525,10 +824,27 @@ export function addMore(state, me, { add, canPay }) {
   const nameOf = (item) => (catalog.magic_items[item] ?? catalog.gear[item]).name;
   if (canPay.bonus_action) {
     for (const item of usable((id) => catalog.magic_items[id]?.category === 'potion' && (catalog.magic_items[id].heal || catalog.magic_items[id].temp_hp))) {
-      const { heal, temp_hp: temporary } = catalog.magic_items[item];
+      const { heal, temp_hp: temporary } = doseOf(state, me, item);
       const does = { ...(heal ? { heal: average(heal) } : { temporary }), range: 5, limited: true };
       use(item, 'bonus_action', `Drink a ${nameOf(item)}`, me.id, does);
       for (const x of allies) use(item, 'bonus_action', `Give a ${nameOf(item)} to ${x.name}`, x.id, does);
+    }
+    // The witch's other support brews (P35), for whoever has something to gain from them.
+    for (const item of usable((id) => catalog.magic_items[id]?.brew && !catalog.magic_items[id].throws && !catalog.magic_items[id].heal && !catalog.magic_items[id].temp_hp)) {
+      const { removes, all, modifiers } = doseOf(state, me, item);
+      const { variant } = items.find((x) => x.item === item);
+      const lays = modifiers.map((x) => ({ ...x, on: 'target', ...(x.resists?.includes('$variant') ? { resists: [variant] } : {}) }));
+      const kind = catalog.magic_items[item].variants.find(({ id }) => id === variant)?.name;
+      for (const x of [me, ...allies]) {
+        const label = `${x === me ? 'Drink' : 'Give'} a ${nameOf(item)}${kind ? ` (${kind})` : ''}${x === me ? '' : ` to ${x.name}`}`;
+        const has = removes.filter((id) => viewOf(state, x.id).conditions.includes(id));
+        const brew = (change, name, does) => add({
+          kind: 'feature', cost: 'bonus_action', label: name, target: x.id, does: doing({ range: 5, limited: true, ...does }),
+          action: { type: 'use_item', id: me.id, item, ...(x === me ? {} : { target: x.id }), ...change },
+        });
+        if (all || !removes.length) brew({}, label, { lays: catalog.magic_items[item].name, modifiers: lays, ...(has.length ? { removes: has } : {}) });
+        else for (const condition of has) brew({ condition }, `${label} against ${conditionName(state, condition)}`, { removes: [condition] });
+      }
     }
     for (const item of usable((id) => catalog.gear[id]?.restores)) use(item, 'bonus_action', `Eat a ${nameOf(item)}`, me.id, { heal: catalog.gear[item].restores, range: 0, limited: true });
   }

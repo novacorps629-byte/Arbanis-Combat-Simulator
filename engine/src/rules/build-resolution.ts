@@ -990,7 +990,35 @@ function optionViews(res: Resolution, choice: ActiveChoice): OptionView[] {
   switch (d.kind) {
     case "option": {
       const taken = takenByOtherInstances(res, choice);
-      return d.options.map((o) => view(o.id, o.name, o.description, chosenFor(taken.get(o.id))));
+      // Our addition: choices of one class with the same tag never have the same option twice (the
+      // witch's curses, recipes and charms; P35).
+      const family = d.tag
+        ? res.choices.filter(
+            (c) =>
+              c.key !== choice.key &&
+              c.definition.tag === d.tag &&
+              c.source.class_id === choice.source.class_id,
+          )
+        : [];
+      const held = new Set(family.flatMap((c) => res.selected(c)));
+      // Nor one that a feature gave before, as long as there is another (a Malefic Witch knows every
+      // basic curse, so she learns greater ones; P36).
+      const given = new Set(
+        d.tag
+          ? res.sources
+              .filter((s) => s.class_id === choice.source.class_id && s.level < choice.level)
+              .flatMap((s) => s.grants.actions.map((a) => a.id))
+          : [],
+      );
+      if (d.options.some((o) => !given.has(o.id))) for (const id of given) held.add(id);
+      return d.options.map((o) =>
+        view(
+          o.id,
+          o.name,
+          o.description,
+          held.has(o.id) ? message("option.have_it") : chosenFor(taken.get(o.id)),
+        ),
+      );
     }
     case "ability":
       return ABILITIES.filter(ok).map((a) => view(a, ABILITY_NAMES[a]));

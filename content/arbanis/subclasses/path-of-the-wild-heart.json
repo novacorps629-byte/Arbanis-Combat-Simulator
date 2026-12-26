@@ -1,0 +1,171 @@
+{
+  "id": "path-of-the-wild-heart",
+  "name": "Path of the Wild Heart",
+  "source": "arbanis",
+  "class": "barbarian",
+  "description": "A Barbarian kin to the beasts, whose Rage takes on an animal's power. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "rules": [
+        "rage_of_the_wilds"
+      ],
+      "toggles": [
+        {
+          "id": "wilds-bear",
+          "name": "Rage of the Wilds: Bear",
+          "grants": {
+            "resistances": [
+              "acid",
+              "bludgeoning",
+              "cold",
+              "fire",
+              "lightning",
+              "piercing",
+              "poison",
+              "slashing",
+              "thunder"
+            ]
+          }
+        },
+        {
+          "id": "wilds-eagle",
+          "name": "Rage of the Wilds: Eagle",
+          "grants": {}
+        },
+        {
+          "id": "wilds-wolf",
+          "name": "Rage of the Wilds: Wolf",
+          "grants": {}
+        }
+      ],
+      "actions": [
+        {
+          "id": "eagle",
+          "name": "Rage of the Wilds: Eagle",
+          "economy": "bonus_action",
+          "while_active": "wilds-eagle",
+          "also": [
+            "dash",
+            "disengage"
+          ]
+        }
+      ],
+      "traits": [
+        {
+          "name": "Animal Speaker",
+          "text": "You can cast Beast Sense and Speak with Animals, only as Rituals, with Wisdom. This does nothing in a fight."
+        },
+        {
+          "name": "Rage of the Wilds",
+          "text": "When you start a Rage, choose an animal. Bear: Resistance to every damage type but Force, Necrotic, Psychic and Radiant. Eagle: you Dash and Disengage as part of the Bonus Action, and can do both again as a Bonus Action while the Rage lasts. Wolf: your allies have Advantage on attack rolls against your enemies within 5 feet of you."
+        }
+      ]
+    },
+    "6": {
+      "choices": [
+        {
+          "id": "aspect_of_the_wilds",
+          "label": "Aspect of the Wilds",
+          "kind": "option",
+          "count": 1,
+          "rest_change": "long",
+          "options": [
+            {
+              "id": "owl",
+              "name": "Owl",
+              "description": "Darkvision out to 60 feet, or 60 feet more than you had.",
+              "grants": {
+                "effects": [
+                  {
+                    "target": "darkvision",
+                    "op": "add",
+                    "value": 60
+                  }
+                ]
+              }
+            },
+            {
+              "id": "panther",
+              "name": "Panther",
+              "description": "A Climb Speed equal to your Speed.",
+              "grants": {
+                "effects": [
+                  {
+                    "target": "speed.climb",
+                    "op": "add",
+                    "value": 0
+                  }
+                ]
+              }
+            },
+            {
+              "id": "salmon",
+              "name": "Salmon",
+              "description": "A Swim Speed equal to your Speed.",
+              "grants": {
+                "effects": [
+                  {
+                    "target": "speed.swim",
+                    "op": "add",
+                    "value": 0
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "traits": [
+        {
+          "name": "Aspect of the Wilds",
+          "text": "Owl, Panther or Salmon: Darkvision, a Climb Speed or a Swim Speed. You can change it after a Long Rest."
+        }
+      ]
+    },
+    "10": {
+      "traits": [
+        {
+          "name": "Nature Speaker",
+          "text": "You can cast Commune with Nature, only as a Ritual, with Wisdom. This does nothing in a fight."
+        }
+      ]
+    },
+    "14": {
+      "rules": [
+        "power_of_the_wilds"
+      ],
+      "toggles": [
+        {
+          "id": "wilds-falcon",
+          "name": "Power of the Wilds: Falcon",
+          "grants": {
+            "effects": [
+              {
+                "target": "speed.fly",
+                "op": "add",
+                "value": 0,
+                "when": "unarmored"
+              }
+            ]
+          }
+        },
+        {
+          "id": "wilds-lion",
+          "name": "Power of the Wilds: Lion",
+          "grants": {}
+        },
+        {
+          "id": "wilds-ram",
+          "name": "Power of the Wilds: Ram",
+          "grants": {}
+        }
+      ],
+      "traits": [
+        {
+          "name": "Power of the Wilds",
+          "text": "When you start a Rage, choose one of these too. Falcon: a Fly Speed equal to your Speed while you wear no armor. Lion: your enemies within 5 feet of you have Disadvantage on attack rolls against anyone but you or another Barbarian with this option. Ram: a Large or smaller creature you hit with a melee attack falls Prone."
+        }
+      ]
+    }
+  }
+}

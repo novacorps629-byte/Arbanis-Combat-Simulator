@@ -1,0 +1,144 @@
+{
+  "id": "cauldron-ice-mephit",
+  "name": "Ice Mephit",
+  "source": "arbanis",
+  "description": "The Ice Mephit of the SRD 5.2.1 that a Cauldron Witch boils over, with what The Great Cauldron gives it from witch level 14.",
+  "stat_block": {
+    "size": "Small",
+    "creature_type": "Elemental",
+    "alignment": "Neutral Evil",
+    "armor_class": 11,
+    "initiative": 1,
+    "hit_points": "=if(class_level >= 14, 21 + class_level, 21)",
+    "hit_dice": null,
+    "speed": {
+      "walk": 30,
+      "fly": 30
+    },
+    "abilities": {
+      "str": 7,
+      "dex": 13,
+      "con": 10,
+      "int": 9,
+      "wis": 11,
+      "cha": 12
+    },
+    "saving_throws": {
+      "str": -2,
+      "dex": 1,
+      "con": 0,
+      "int": -1,
+      "wis": 0,
+      "cha": 1
+    },
+    "skills": {
+      "perception": 2,
+      "stealth": 3
+    },
+    "vulnerabilities": [
+      "fire"
+    ],
+    "immunities": [
+      "cold",
+      "poison"
+    ],
+    "condition_immunities": [
+      "exhaustion",
+      "poisoned"
+    ],
+    "senses": "Darkvision 60 ft.; Passive Perception 12",
+    "passive_perception": 12,
+    "languages": "Primordial (Aquan, Auran)",
+    "cr": "1/2",
+    "xp": 100,
+    "proficiency_bonus": 2,
+    "traits": [
+      {
+        "name": "Death Burst",
+        "text": "The mephit explodes when it dies. _Constitution Saving Throw:_ DC {if(class_level >= 14, spell_dc, 10)}, each creature in a 5-foot Emanation originating from the mephit. _Failure:_ 2d4{if(class_level >= 14, ' + ', '')}{if(class_level >= 14, pb, '')} Cold damage. _Success:_ Half damage.",
+        "trigger": "death",
+        "save": {
+          "ability": "con",
+          "dc": "=if(class_level >= 14, spell_dc, 10)",
+          "damage": [
+            {
+              "average": "=if(class_level >= 14, 5 + pb, 5)",
+              "dice": "2d4",
+              "bonus": "=if(class_level >= 14, pb, 0)",
+              "type": "cold"
+            }
+          ],
+          "on_success": "half",
+          "area": {
+            "shape": "emanation",
+            "size": 5
+          }
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "Claw",
+        "text": "_Melee Attack Roll:_ +{if(class_level >= 14, spell_attack, 3)}, reach 5 ft. _Hit:_ 1d4 + {if(class_level >= 14, 1 + pb, 1)} Slashing damage plus 1d4 Cold damage.",
+        "attack": {
+          "kind": "melee",
+          "bonus": "=if(class_level >= 14, spell_attack, 3)",
+          "reach": 5,
+          "damage": [
+            {
+              "average": "=if(class_level >= 14, 3 + pb, 3)",
+              "dice": "1d4",
+              "bonus": "=if(class_level >= 14, 1 + pb, 1)",
+              "type": "slashing"
+            },
+            {
+              "average": 2,
+              "dice": "1d4",
+              "bonus": 0,
+              "type": "cold"
+            }
+          ]
+        }
+      },
+      {
+        "name": "Fog Cloud (1/Day)",
+        "text": "The mephit casts _Fog Cloud_, requiring no spell components and using Charisma as the spellcasting ability.",
+        "per_day": 1,
+        "casts": {
+          "ability": "cha",
+          "save_dc": null,
+          "attack_bonus": null,
+          "spells": [
+            {
+              "spell": "fog-cloud",
+              "level": null,
+              "per_day": null
+            }
+          ]
+        }
+      },
+      {
+        "name": "Frost Breath",
+        "text": "_Constitution Saving Throw:_ DC {if(class_level >= 14, spell_dc, 10)}, each creature in a 15-foot Cone. _Failure:_ 3d4{if(class_level >= 14, ' + ', '')}{if(class_level >= 14, pb, '')} Cold damage. _Success:_ Half damage.",
+        "recharge": "6",
+        "save": {
+          "ability": "con",
+          "dc": "=if(class_level >= 14, spell_dc, 10)",
+          "damage": [
+            {
+              "average": "=if(class_level >= 14, 7 + pb, 7)",
+              "dice": "3d4",
+              "bonus": "=if(class_level >= 14, pb, 0)",
+              "type": "cold"
+            }
+          ],
+          "on_success": "half",
+          "area": {
+            "shape": "cone",
+            "size": 15
+          }
+        }
+      }
+    ]
+  }
+}

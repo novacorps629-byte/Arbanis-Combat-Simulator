@@ -8,10 +8,11 @@ import { distance, key, spaceSquares, squareName, standBlocked } from '../core/g
 import { itemCasting } from './effects.js';
 import { around, context, isDead, memberOf, viewOf } from './fight.js';
 import { itemPowers } from './item-options.js';
-import { spaceOf } from './movement.js';
+import { feetBetween, spaceOf } from './movement.js';
 import { placesNear } from './nature.js';
 import { isHiddenFrom } from './senses.js';
 import { offerForms } from './shapes.js';
+import { offerHighest } from './highest-options.js';
 import { offerArcane } from './arcane-options.js';
 
 const FEET_UP = 30;
@@ -40,6 +41,15 @@ export function squaresToAppear(state, me, feet, unseen = false, viewer = me) {
     }
   }
   return found;
+}
+
+/** Where Steel Wind Strike can take its caster: the free places beside any of these, for the player to pick. */
+export function landingsBeside(state, me, ids, feet, range) {
+  const { map } = around(state);
+  const { size } = spaceOf(state, me.id);
+  const squares = squaresToAppear(state, me, range + feet).filter((position) =>
+    ids.some((id) => distance(map, { position, size, altitude: 0 }, spaceOf(state, id)) <= feet));
+  return { feet: range + feet, squares: squares.map(squareName) };
 }
 
 const enemiesOf = (state, me) => state.encounter.combatants.filter((x) => x.side !== me.side && x.position && x.hidden === null && !isDead(state, x));
@@ -85,10 +95,14 @@ function dispels(state, { targets, range, level }, offer) {
 }
 const viewSide = (state) => engine.currentCombatant(state.encounter)?.side;
 
+/** What a Wish can duplicate: "any other spell of level 8 or lower" that does something in a fight. */
+const wishesOf = ({ spells }) => Object.values(spells).filter(({ level, mechanics: m, item_power: item, item_version: version }) => level > 0 && level < 9 && m && !m.no_combat_effect && !m.before_fight && !m.counters && !item && !version).map(({ id }) => id);
+
 /** Whom a wall's damage would catch, or null when one of its own side would be among them. */
 function burnt(state, me, wall, spell, slot, casting) {
   const { mechanics, level } = spell;
-  if (!mechanics.damage.length) return undefined;
+  // Only fire burns on the inside. The other walls hurt whoever is in the wall itself (highest-options.js).
+  if (!mechanics.damage.length || !mechanics.wall.side) return undefined;
   const { save_dc: dc } = casting ?? viewOf(state, me.id).spellcasting[0] ?? {};
   const away = mechanics.wall.round / 5;
   const near = (x) => spaceSquares(spaceOf(state, x.id)).some((at) =>
@@ -147,7 +161,13 @@ export function offerSpell(state, me, { action, targets }, offer) {
   const range = Number.parseInt(spell.range, 10) || 5;
   // Cast from an item, at the item's level and with its save DC.
   const power = action.power && itemPowers(state, me.id).find((x) => x.instance.id === action.item && x.power.id === action.power).power;
-  const slot = action.slot_level ?? Math.max(spell.level, power?.level ?? 0);
+  const slot = action.wish ? spell.level : action.slot_level ?? Math.max(spell.level, power?.level ?? 0);
+  // What Wish duplicates costs its own slot, whatever level the spell has (page 175).
+  if (action.wish) {
+    const plain = offer;
+    offer = (target, change, more = {}) => plain(target, change, { ...more, ...(more.does ? { does: { ...more.does, level: 9, above: 0 } } : {}), choose: { ...more.choose, spell: around(state).wishes ??= wishesOf(around(state).catalog) } });
+  }
+  if (offerHighest(state, me, { spell, slot, targets }, offer)) return true;
   if (m.teleports) {
     const squares = squaresToAppear(state, me, m.teleports, Boolean(m.brings));
     const enemies = enemiesOf(state, me);
@@ -173,7 +193,7 @@ export function offerSpell(state, me, { action, targets }, offer) {
       const choose = { to: { feet: m.carries } };
       offer(id, { targets: [id], to: { ...position, altitude: altitude + FEET_UP } }, { way: 'up', choose }) || offer(id, { targets: [id] }, { choose });
     }
-  } else if (m.shapes) offerForms(state, me, { targets, range, slot }, offer);
+  } else if (m.shapes) offerForms(state, me, { spell, targets, range, slot }, offer);
   else if (m.revives) {
     for (const id of targets.ids.filter((x) => memberOf(state, x).side === me.side)) {
       offer(id, { targets: [id] }, { does: { roll: 'none', damage: nothing, range: 5, level: slot, revives: m.revives.hp } });
@@ -218,6 +238,16 @@ export function addLifts(state, me, { add, canPay }) {
     const does = { roll: 'save', ability: m.save.ability, dc, damage: nothing, range: Number.parseInt(spell.range, 10), conditions: [{ condition: 'restrained', until: true }] };
     const option = (to) => ({ id: `spell:lift:${spell.id}:${x.id}`, kind: 'spell', cost: 'action', label: `${held} again at ${x.name}`, target: x.id, does, choose: { to: { feet: m.carries } }, action: action(x, to) });
     add(option({ ...x.position, altitude: Math.min(FEET_UP, x.altitude + FEET_UP) })) || add(option());
+  }
+}
+
+/** A planted Rod of Alertness: "a creature takes a Magic action to pull the rod from the ground" (page 241). */
+export function addPlanted(state, me, { add, canPay }) {
+  if (!canPay.action) return;
+  for (const zone of state.encounter.zones.filter(({ planted, point }) => planted && point)) {
+    const at = { position: { x: Math.floor(zone.point.x), y: Math.floor(zone.point.y) }, size: 1, altitude: 0 };
+    if (feetBetween(state, spaceOf(state, me.id), at) > 5) continue;
+    add({ id: `action:pull-up:${zone.id}`, kind: 'action', cost: 'action', label: `Pull the rod of the ${zone.label} from the ground`, action: { type: 'pull_up', id: me.id, zone: zone.id } });
   }
 }
 

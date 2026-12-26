@@ -15,6 +15,8 @@ import { bestForms } from '../rules/shapes.js';
 
 const { builder } = engine;
 
+/** A Battle Master's maneuvers, the ones that the computer gets the most out of first. */
+const MANEUVERS = ['trip-attack', 'precision-attack', 'riposte', 'menacing-attack', 'parry', 'sweeping-attack', 'feinting-attack', 'rally', 'evasive-footwork'];
 /**
  * What suits each class. `then` is what it raises after its main ability. Whoever isn't `back`
  * fights in front. The array itself is the SRD's own (page 21), and so are backgrounds and feats.
@@ -24,7 +26,7 @@ const CLASSES = {
   bard: { main: 'cha', then: 'dex', background: 'acolyte', back: true },
   cleric: { main: 'wis', then: 'con', background: 'sage', wants: ['protector', 'potent-spellcasting'] },
   druid: { main: 'wis', then: 'con', background: 'sage', back: true, wants: ['warden', 'potent-spellcasting', 'arid'] },
-  fighter: { main: 'str', then: 'con', background: 'soldier', wants: ['defense', 'greatsword', 'flail', 'javelin'] },
+  fighter: { main: 'str', then: 'con', background: 'soldier', wants: ['defense', 'greatsword', 'flail', 'javelin', ...MANEUVERS] },
   monk: { main: 'dex', then: 'wis', background: 'soldier' },
   paladin: { main: 'str', then: 'cha', background: 'soldier', wants: ['defense', 'longsword', 'javelin'] },
   ranger: { main: 'dex', then: 'wis', background: 'soldier', back: true, wants: ['archery', 'longbow', 'shortsword', 'colossus-slayer'] },
@@ -34,7 +36,7 @@ const CLASSES = {
   wizard: { main: 'int', then: 'con', background: 'sage', back: true },
 };
 /** For someone asked for with a bow or a light blade whose class would otherwise rely on Strength. */
-const ARCHER = { main: 'dex', then: 'con', background: 'soldier', back: true, equipment: 'b', wants: ['archery', 'longbow', 'shortsword', 'scimitar'] };
+const ARCHER = { main: 'dex', then: 'con', background: 'soldier', back: true, equipment: 'b', wants: ['archery', 'longbow', 'shortsword', 'scimitar', ...MANEUVERS] };
 const PREPARES = ['cleric', 'druid', 'paladin', 'ranger', 'wizard'];
 export const HERO_CLASSES = Object.keys(CLASSES);
 
@@ -108,8 +110,9 @@ export function makeHero(recipe, catalog, marks, name = catalog.classes[recipe.c
 
   // Wild Shape (page 42): the forms asked for, and then the strongest.
   if (classId === 'druid' && level > 1) {
-    const asked = wants.filter((id) => engine.formProblem(catalog, id, level) === null);
-    build = { ...build, forms: [...new Set([...asked, ...bestForms(catalog, level)])].slice(0, engine.formsKnown(level)) };
+    const moon = engine.computeSheet(build, catalog).rules.includes('circle_forms');
+    const asked = wants.filter((id) => engine.formProblem(catalog, id, level, moon) === null);
+    build = { ...build, forms: [...new Set([...asked, ...bestForms(catalog, level, moon)])].slice(0, engine.formsKnown(level)) };
   }
 
   // Some spells come with a subclass, without a choice.
@@ -128,6 +131,103 @@ export function makeHero(recipe, catalog, marks, name = catalog.classes[recipe.c
   // What was asked for goes before what was bought, down to none at all.
   const carry = Object.fromEntries(Object.entries({ ...bought, ...gear }).filter(([, qty]) => qty > 0));
   return { recipe: full, build, carry, bought: Object.keys(bought).filter((item) => carry[item]) };
+}
+
+/**
+ * Completes a partially built character using the same choices as ready-made characters,
+ * keeping everything the user has already chosen. Works for Arbanis classes as well as SRD ones.
+ */
+export function fillHero(initial, initialCarry, catalog, marks) {
+  let build = initial;
+  const filled = [];
+  if (!build.class_id) {
+    build = builder.setClass(build, catalog, 'fighter').build;
+    filled.push(`class (${catalog.classes.fighter.name})`);
+  }
+  const classId = build.class_id;
+  const cls = catalog.classes[classId];
+  const likes = CLASSES[classId] ?? { main: cls.primary_abilities[0] ?? 'wis', then: 'con', background: 'sage', back: true, wants: [] };
+  if (!build.species_id) {
+    build = builder.setSpecies(build, catalog, 'human').build;
+    filled.push(`species (${catalog.species.human.name})`);
+  }
+  if (!build.background_id) {
+    build = builder.setBackground(build, catalog, likes.background).build;
+    filled.push(`background (${catalog.backgrounds[likes.background].name})`);
+  }
+  if (!build.ability_method) {
+    build = builder.setAbilityMethod(build, catalog, 'standard_array').build;
+    filled.push('ability scores (Standard Array)');
+  }
+  const missingAbilities = engine.ABILITIES.filter((a) => build.base_scores[a] === undefined);
+  if (missingAbilities.length) {
+    const scores = { ...build.base_scores };
+    if (build.ability_method === 'point_buy') {
+      const target = scoresFor(classId, likes, catalog);
+      const wantAll = Object.keys(build.base_scores).length === 0;
+      const min = catalog.creation.point_buy.min_score;
+      for (const a of missingAbilities) scores[a] = wantAll ? target[a] : min;
+      const status = engine.pointBuyStatus(scores, catalog.creation.point_buy);
+      if (status.remaining < 0) {
+        for (const a of missingAbilities) scores[a] = min;
+      }
+    } else {
+      const pool = engine.unassignedValues(build.ability_method, scores, catalog.creation, build.rolled_pool).toSorted((a, b) => b - a);
+      const pref = scoresFor(classId, likes, catalog);
+      const order = missingAbilities.toSorted((a, b) => (pref[b] ?? 10) - (pref[a] ?? 10));
+      order.forEach((a, i) => {
+        if (pool[i] !== undefined) scores[a] = pool[i];
+      });
+    }
+    build = builder.setBaseScores(build, catalog, scores).build;
+    if (!filled.some((x) => x.startsWith('ability scores'))) filled.push('remaining ability scores');
+  }
+  const bonusTotal = Object.values(build.background_bonus).reduce((sum, n) => sum + (n ?? 0), 0);
+  if (bonusTotal < 3) {
+    const bg = catalog.backgrounds[build.background_id];
+    const cap = catalog.creation.max_score_at_creation;
+    const base = build.base_scores;
+    const pref = [...new Set([likes.main, likes.then, 'con', ...bg.ability_scores])].filter((a) => bg.ability_scores.includes(a));
+    let bonus = null;
+    if (pref.length >= 2 && (base[pref[0]] ?? 10) + 2 <= cap && (base[pref[1]] ?? 10) + 1 <= cap) {
+      bonus = { [pref[0]]: 2, [pref[1]]: 1 };
+    } else if (pref.length >= 3 && pref.slice(0, 3).every((a) => (base[a] ?? 10) + 1 <= cap)) {
+      bonus = { [pref[0]]: 1, [pref[1]]: 1, [pref[2]]: 1 };
+    } else {
+      const first = pref.find((a) => (base[a] ?? 10) + 2 <= cap);
+      const second = pref.find((a) => a !== first && (base[a] ?? 10) + 1 <= cap);
+      if (first && second) bonus = { [first]: 2, [second]: 1 };
+    }
+    if (bonus) {
+      build = builder.setBackgroundBonus(build, catalog, bonus).build;
+      filled.push('background ability bonuses');
+    }
+  }
+  const beforeChoices = JSON.stringify(build.choices);
+  const order = [...ordinary(initialCarry, catalog), likes.equipment ?? 'a', ...(likes.wants ?? [])];
+  build = complete(build, { order, likes, catalog, marks });
+  if (JSON.stringify(build.choices) !== beforeChoices) filled.push('open class, feat, skill, and spell choices');
+
+  const druidLevel = [build.class_id, ...build.levels.map((l) => l.class_id)].filter((id) => id === 'druid').length;
+  if (druidLevel >= 2) {
+    const current = (build.forms ?? []).filter((id) => engine.formProblem(catalog, id, druidLevel) === null);
+    const maxForms = engine.formsKnown(druidLevel);
+    if (current.length < maxForms) {
+      const next = [...new Set([...current, ...bestForms(catalog, druidLevel)])].slice(0, maxForms);
+      build = engine.updateBuild(build, { forms: next });
+      filled.push('Wild Shape forms');
+    }
+  }
+
+  let carry = { ...initialCarry };
+  if (!Object.keys(carry).length) {
+    const bought = shopping(build, carry, catalog);
+    if (Object.keys(bought).length) {
+      carry = { ...bought };
+      filled.push('level-appropriate armor and healing potions');
+    }
+  }
+  return { build, carry, filled };
 }
 
 function scoresFor(classId, likes, catalog) {

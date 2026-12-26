@@ -1,0 +1,315 @@
+{
+  "id": "circle-of-the-stars",
+  "name": "Circle of the Stars",
+  "source": "arbanis",
+  "class": "druid",
+  "description": "A Druid who reads the heavens and takes on their light. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "cantrips": [
+        "guidance"
+      ],
+      "spells": [
+        "guiding-bolt"
+      ],
+      "resources": [
+        {
+          "id": "star-map",
+          "name": "Star Map",
+          "max": {
+            "ability": "wis",
+            "min": 1
+          },
+          "recharge": "long",
+          "casts": {
+            "spells": [
+              "guiding-bolt"
+            ]
+          }
+        }
+      ],
+      "toggles": [
+        {
+          "id": "starry-archer",
+          "name": "Starry Form: Archer",
+          "grants": {
+            "rules": [
+              "archer_constellation"
+            ]
+          },
+          "rounds": 100,
+          "ends_on": [
+            "incapacitated"
+          ]
+        },
+        {
+          "id": "starry-chalice",
+          "name": "Starry Form: Chalice",
+          "grants": {
+            "rules": [
+              "chalice_constellation"
+            ]
+          },
+          "rounds": 100,
+          "ends_on": [
+            "incapacitated"
+          ]
+        },
+        {
+          "id": "starry-dragon",
+          "name": "Starry Form: Dragon",
+          "grants": {
+            "rules": [
+              "dragon_constellation"
+            ]
+          },
+          "rounds": 100,
+          "ends_on": [
+            "incapacitated"
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "id": "starry-archer",
+          "name": "Starry Form: Archer",
+          "economy": "bonus_action",
+          "uses": "wild-shape",
+          "activates": "starry-archer",
+          "subclass": "starry_form"
+        },
+        {
+          "id": "starry-chalice",
+          "name": "Starry Form: Chalice",
+          "economy": "bonus_action",
+          "uses": "wild-shape",
+          "activates": "starry-chalice",
+          "subclass": "starry_form"
+        },
+        {
+          "id": "starry-dragon",
+          "name": "Starry Form: Dragon",
+          "economy": "bonus_action",
+          "uses": "wild-shape",
+          "activates": "starry-dragon",
+          "subclass": "starry_form"
+        },
+        {
+          "id": "luminous-arrow",
+          "name": "Luminous Arrow",
+          "economy": "bonus_action",
+          "while_active": "starry-archer",
+          "attacks": {
+            "attack": "Luminous Arrow",
+            "count": 1
+          }
+        }
+      ],
+      "traits": [
+        {
+          "name": "Star Map",
+          "text": "You have Guidance and Guiding Bolt prepared, and can cast Guiding Bolt without a spell slot as many times per Long Rest as your Wisdom modifier (at least once)."
+        },
+        {
+          "name": "Starry Form",
+          "text": "As a Bonus Action, use Wild Shape to take on a starry form for 10 minutes, until you are Incapacitated. Archer: now and as a Bonus Action on later turns, a ranged spell attack within 60 feet for 1d8 plus your Wisdom modifier in Radiant damage. Chalice: when you heal with a spell slot, you or another creature within 30 feet regains 1d8 plus your Wisdom modifier Hit Points. Dragon: a d20 of 9 or lower counts as 10 on Intelligence and Wisdom checks and on Constitution saves to keep Concentration."
+        }
+      ]
+    },
+    "6": {
+      "rules": [
+        "cosmic_omen"
+      ],
+      "resources": [
+        {
+          "id": "cosmic-omen",
+          "name": "Cosmic Omen",
+          "max": {
+            "ability": "wis",
+            "min": 1
+          },
+          "recharge": "long"
+        }
+      ],
+      "actions": [
+        {
+          "id": "cosmic-omen-weal",
+          "name": "Cosmic Omen: Weal",
+          "economy": "reaction",
+          "uses": "cosmic-omen",
+          "range": 30,
+          "modifies_roll": {
+            "rolls": [
+              "attack",
+              "save",
+              "check"
+            ],
+            "when": "before",
+            "sign": "add",
+            "dice": {
+              "count": 1,
+              "sides": 6
+            },
+            "self_ok": true
+          }
+        },
+        {
+          "id": "cosmic-omen-woe",
+          "name": "Cosmic Omen: Woe",
+          "economy": "reaction",
+          "uses": "cosmic-omen",
+          "range": 30,
+          "modifies_roll": {
+            "rolls": [
+              "attack",
+              "save",
+              "check"
+            ],
+            "when": "before",
+            "sign": "subtract",
+            "dice": {
+              "count": 1,
+              "sides": 6
+            }
+          }
+        }
+      ],
+      "traits": [
+        {
+          "name": "Cosmic Omen",
+          "text": "After a Long Rest a die says which omen you have: Weal or Woe. The simulator rolls it as the fight begins. When a creature you can see within 30 feet is about to make a D20 Test, you can use your Reaction to add 1d6 to it (Weal) or subtract 1d6 (Woe), as many times per Long Rest as your Wisdom modifier (at least once)."
+        }
+      ]
+    },
+    "10": {
+      "rules": [
+        "twinkling_constellations"
+      ],
+      "toggles": [
+        {
+          "id": "starry-archer",
+          "name": "Starry Form: Archer",
+          "grants": {
+            "rules": [
+              "archer_constellation"
+            ]
+          },
+          "rounds": 100,
+          "ends_on": [
+            "incapacitated"
+          ]
+        },
+        {
+          "id": "starry-chalice",
+          "name": "Starry Form: Chalice",
+          "grants": {
+            "rules": [
+              "chalice_constellation"
+            ]
+          },
+          "rounds": 100,
+          "ends_on": [
+            "incapacitated"
+          ]
+        },
+        {
+          "id": "starry-dragon",
+          "name": "Starry Form: Dragon",
+          "grants": {
+            "rules": [
+              "dragon_constellation"
+            ],
+            "effects": [
+              {
+                "target": "speed.fly",
+                "op": "max",
+                "value": 20
+              }
+            ]
+          },
+          "rounds": 100,
+          "ends_on": [
+            "incapacitated"
+          ]
+        }
+      ],
+      "traits": [
+        {
+          "name": "Twinkling Constellations",
+          "text": "The Archer and the Chalice use 2d8. The Dragon gives you a Fly Speed of 20 feet, and you hover. At the start of each of your turns in your Starry Form you can change its constellation."
+        }
+      ]
+    },
+    "14": {
+      "toggles": [
+        {
+          "id": "starry-archer",
+          "name": "Starry Form: Archer",
+          "grants": {
+            "rules": [
+              "archer_constellation"
+            ],
+            "resistances": [
+              "bludgeoning",
+              "piercing",
+              "slashing"
+            ]
+          },
+          "rounds": 100,
+          "ends_on": [
+            "incapacitated"
+          ]
+        },
+        {
+          "id": "starry-chalice",
+          "name": "Starry Form: Chalice",
+          "grants": {
+            "rules": [
+              "chalice_constellation"
+            ],
+            "resistances": [
+              "bludgeoning",
+              "piercing",
+              "slashing"
+            ]
+          },
+          "rounds": 100,
+          "ends_on": [
+            "incapacitated"
+          ]
+        },
+        {
+          "id": "starry-dragon",
+          "name": "Starry Form: Dragon",
+          "grants": {
+            "rules": [
+              "dragon_constellation"
+            ],
+            "effects": [
+              {
+                "target": "speed.fly",
+                "op": "max",
+                "value": 20
+              }
+            ],
+            "resistances": [
+              "bludgeoning",
+              "piercing",
+              "slashing"
+            ]
+          },
+          "rounds": 100,
+          "ends_on": [
+            "incapacitated"
+          ]
+        }
+      ],
+      "traits": [
+        {
+          "name": "Full of Stars",
+          "text": "In your Starry Form you have Resistance to Bludgeoning, Piercing and Slashing damage."
+        }
+      ]
+    }
+  }
+}

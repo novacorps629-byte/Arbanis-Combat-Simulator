@@ -1,0 +1,23 @@
+{
+  "id": "celestial-healing-touch",
+  "name": "Healing Touch",
+  "source": "arbanis",
+  "level": 5,
+  "school": "evocation",
+  "lists": [],
+  "casting_time": "Action",
+  "range": "Touch",
+  "components": "",
+  "duration": "Instantaneous",
+  "concentration": false,
+  "description": "What a Celestial Spirit can do once: a creature it touches regains 2d8 plus the level of the spell that called it in Hit Points.",
+  "mechanics": {
+    "targets": 1,
+    "heal": {
+      "dice": "2d8",
+      "bonus": 5,
+      "add_modifier": false,
+      "upcast": 1
+    }
+  }
+}

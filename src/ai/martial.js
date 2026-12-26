@@ -4,7 +4,7 @@
 
 import { distance } from '../core/grid.js';
 import { shinesBetter } from './holy.js';
-import { dangerAt, harm, price, TURNS, worth, worthOn } from './score.js';
+import { dangerAt, failChance, getsThrough, harm, looksImmune, price, shareLost, TURNS, worth, worthOn } from './score.js';
 
 const D6 = 3.5;
 const BRUTAL_DIE = 5.5;
@@ -42,8 +42,23 @@ export function formsOf(scene, does, x, mode, attacks) {
     ...(usable.length ? { riders: usable.map(({ id, type }) => ({ rider: id, ...(type ? { type } : {}) })) } : {}),
     ...(does.twoHanded ? { two_handed: true } : {}),
   };
+  // Divine Fury: "Necrotic or Radiant", whichever isn't known to do less.
+  const through = (type) => getsThrough(scene, { damage: { types: [type] } }, x);
+  if (change.riders && through('necrotic') > through('radiant')) {
+    change.riders = change.riders.map((r) => (r.rider === 'divine-fury' ? { ...r, type: 'necrotic' } : r));
+  }
   const damage = { ...does.damage, ...does.twoHanded };
   if (change.force_damage) damage.types = ['force'];
+  // The first element that isn't known to do nothing.
+  if (scene.me.attuned && does.attack === 'Unarmed Strike') {
+    change.damage_type = choose.damage_type.find((type) => getsThrough(scene, { damage: { types: [type] } }, x) >= 1) ?? choose.damage_type[0];
+    damage.types = [change.damage_type];
+  }
+  // A Druid of the Moon in a form: Radiant damage, when its own type is known not to get through.
+  if (scene.me.shape && choose?.damage_type?.includes('radiant') && getsThrough(scene, { damage }, x) < 1) {
+    change.damage_type = 'radiant';
+    damage.types = ['radiant'];
+  }
   // Sacred Weapon: "either Radiant damage or its normal damage type" (page 56).
   if (scene.me.shines === does.attack && does.melee && !x.friend && shinesBetter(scene, does, x)) {
     damage.types = ['radiant'];
@@ -51,20 +66,27 @@ export function formsOf(scene, does, x, mode, attacks) {
   }
   const extra = usable.reduce((sum, r) => sum + r.damage, 0);
   const rest = { ...does, damage };
-  const usualForm = { does: extra ? { ...rest, damage: { ...damage, dice: damage.dice + extra }, rest } : rest, ...(Object.keys(change).length ? { change } : {}) };
+  // The Assassin's first round: its level on top of a Sneak Attack, and then Death Strike doubles all of it.
+  const sneaks = usable.some(({ needs }) => needs === 'advantage_or_ally');
+  const flat = damage.flat + usable.reduce((sum, r) => sum + (r.ambush ?? 0), 0);
+  const times = sneaks && does.deathStrike ? 1 + failChance(does.deathStrike, x.save ?? 1) : 1;
+  const struck = (dice) => ({ ...damage, dice: dice * times, flat: flat * times });
+  const usualForm = { does: extra ? { ...rest, damage: struck(damage.dice + extra), rest } : rest, ...(Object.keys(change).length ? { change } : {}) };
   if (!choose || x.friend || scene.profile.cunning < 0.25) return usualForm;
 
   const forms = [usualForm];
   const add = (dice, also, more, others = {}) => {
     const { does: base } = usualForm;
-    forms.push({ does: { ...base, ...others, damage: { ...base.damage, dice: base.damage.dice + dice }, also, rest }, change: { ...change, ...more } });
+    forms.push({ does: { ...base, ...others, damage: extra ? struck(damage.dice + extra + dice) : { ...base.damage, dice: base.damage.dice + dice }, also, rest }, change: { ...change, ...more } });
   };
   const { dc } = choose;
+  // The 2d6 of Envenom Weapons only for someone who isn't known to shrug off poison.
+  const venom = does.envenoms && getsThrough(scene, { damage: { types: ['poison'] } }, x) >= 1 ? { hurts: 2 * D6 } : {};
   if (choose.cunning && usable.some(({ needs }) => needs === 'advantage_or_ally')) {
-    const single = choose.cunning.filter((id) => CUNNING[id] && fits(x, CUNNING[id]));
+    const single = choose.cunning.filter((id) => CUNNING[id] && fits(x, CUNNING[id]) && !looksImmune(scene, CUNNING[id], x));
     for (const ids of [...single.map((id) => [id]), ...(choose.cunningCount > 1 ? pairsOf(single) : [])]) {
       const dice = ids.reduce((sum, id) => sum + CUNNING[id].dice, 0) * D6;
-      if (dice <= usable.find(({ needs }) => needs === 'advantage_or_ally').damage) add(-dice, ids.map((id) => ({ id, dc, ...CUNNING[id] })), { cunning: ids });
+      if (dice <= usable.find(({ needs }) => needs === 'advantage_or_ally').damage) add(-dice, ids.map((id) => ({ id, dc, ...CUNNING[id], ...(id === 'poison' ? venom : {}) })), { cunning: ids });
     }
     // Getting away from someone at its throat, when the Bonus Action is gone.
     const near = scene.standing.filter((y) => y.near <= 5);
@@ -101,13 +123,13 @@ const isTucked = ({ standing, tucked }) => standing.length > 0 && tucked === tru
  * What to do before anything else in a turn, or once the attacks are made.
  * @param {object} turn what decide.js has found out so far
  * @param {object[]} turn.options what it can do now, other than moving
- * @param {(space: object, sure: boolean) => number} turn.strikes the best attack from here, as it
- *   is, or with Advantage
+ * @param {(how?: object, anywhere?: boolean) => number} turn.strikes the best attack from here, or
+ *   from anywhere it can get to, as it is, or with Advantage
  * @param {number} turn.elsewhere the worth of the best turn from any place
  * @returns {{ first?: boolean, value: number, option: object, why: string }[]} with `first`, `value`
  *   is what it adds to everything after it
  */
-export function martialSteps(scene, { options, strikes, elsewhere, acted, reached, stay }) {
+export function martialSteps(scene, { options, strikes, elsewhere, main, acted, reached, stay }) {
   const { me, standing, profile } = scene;
   const steps = [];
   if (!standing.length) return steps;
@@ -134,9 +156,12 @@ export function martialSteps(scene, { options, strikes, elsewhere, acted, reache
   if (aim && !acted) {
     // It can't move afterwards, so all of the turn has to be worth it from here.
     const steady = strikes({ steady: true });
-    const gain = steady + stay - elsewhere;
-    if (steady > strikes() && gain > 0) steps.push({ first: true, value: gain, option: aim, why: 'to attack with Advantage' });
+    // Unless it has Roving Aim: then it aims for whatever it can get to.
+    const gain = me.aimsMoving ? strikes({ steady: true }, true) - strikes({}, true) : steady + stay - elsewhere;
+    if ((me.aimsMoving || steady > strikes()) && gain > 0) steps.push({ first: true, value: gain, option: aim, why: 'to attack with Advantage' });
   }
+
+  steps.push(...subclassSteps(scene, { options, strikes, main, acted, reached }));
 
   const superior = find('monk:superior-defense');
   if (superior) {
@@ -160,6 +185,129 @@ export function martialSteps(scene, { options, strikes, elsewhere, acted, reache
   const merge = find('fighter:merge-with-shadows') ?? options.find(({ action }) => action.feature?.endsWith(':merge-with-shadows'));
   if (merge && acted && profile.cunning >= 0.25) steps.push({ value: 0.1 * worth(me) + 0.3 * threat, option: merge, why: 'to be hard to see' });
   return steps;
+}
+
+/**
+ * The Battle Master, Zealot, Oath of Vengeance and the second group (P50 to P53, from Allen's sheets). Rally, Evasive
+ * Footwork and Warrior of the Gods are weighed like spells, by what effects.js says of them.
+ */
+function subclassSteps(scene, { options, strikes, main, acted, reached }) {
+  const { me, friends, standing } = scene;
+  const steps = [];
+  const all = (name) => options.filter(({ action }) => action.feature?.endsWith(`:${name}`));
+  const at = ({ target }) => [...standing, ...friends].find(({ id }) => id === target);
+  const best = (list, valueOf) => list.map((option) => ({ option, x: at(option) })).filter(({ x }) => x)
+    .map((one) => ({ ...one, value: valueOf(one.x) })).sort((a, b) => b.value - a.value)[0];
+  const extra = (x) => strikes({ sureOf: [...(me.sureOf ?? []), x.id] }) - strikes();
+  const die = price(scene, { limited: true, share: 1 / Math.max(1, me.dice?.left) });
+
+  // It lasts a minute, and goes on to the next enemy: more than this one turn.
+  const vow = best(all('vow-of-enmity'), (x) => 2 * extra(x) - 0.5 * price(scene, { limited: true }));
+  if (vow?.value > 0 && !(me.sureOf ?? []).includes(vow.x.id)) steps.push({ first: true, value: vow.value, option: vow.option, why: `to hunt down ${vow.x.name}` });
+  const feint = best(all('feinting-attack'), (x) => extra(x) - 0.5 * die);
+  if (feint?.value > 0 && !acted) steps.push({ first: true, value: feint.value, option: feint.option, why: 'to attack with Advantage' });
+  const [lunge] = all('lunging-attack');
+  if (lunge && !reached) steps.push({ value: 0.03 * worth(me) + 0.1, option: lunge, why: 'to get there and strike harder' });
+  // An ally who hits much harder than it does itself.
+  const own = Math.max(0, ...me.strikes.map(({ damage }) => damage));
+  const strongest = (x) => Math.max(0, ...x.strikes.map(({ damage }) => damage));
+  const order = best(all('commanders-strike'), strongest);
+  if (order && reached && order.value + me.dice.die / 2 > 1.7 * own) steps.push({ value: strikes() + 0.1, option: order.option, why: `because ${order.x.name} hits harder` });
+  const know = best(all('know-your-enemy'), worth);
+  if (know && acted) steps.push({ value: 0.2, option: know.option, why: 'to learn what hurts it' });
+
+  const [divine] = all('rage-of-the-gods');
+  if (divine) steps.push({ first: true, value: 0.2 * worth(me) + 0.2, option: divine, why: 'to fly and be hurt less' });
+  // Advantage on attacks and saves for a round, for everyone near.
+  const [zeal] = all('zealous-presence');
+  if (zeal) {
+    const near = friends.filter((x) => x !== me && !x.down && x.space && distance(scene.grid, me.space, x.space) <= 60);
+    const gain = near.reduce((sum, x) => sum + 0.32 * x.power, 0) - 0.5 * price(scene, { limited: true });
+    if (gain > 0) steps.push({ value: gain, option: zeal, why: 'to spur its friends on' });
+  }
+  // The second group (P53): what makes a tough fight easier for all of it.
+  const lasting = (name, gain, share, why) => {
+    const [option] = all(name);
+    const value = gain - price(scene, { limited: true, ...(share ? { share } : {}) });
+    if (option && value > 0) steps.push({ first: true, value, option, why });
+  };
+  const focus = (cost) => cost / Math.max(cost, me.focus?.left ?? 0);
+  if ((me.focus?.left ?? 0) >= 2) lasting('elemental-attunement', 0.2 * worth(me) + 0.2, focus(1), 'to strike from farther away');
+  lasting('living-legend', 0.25 * worth(me), 0, 'to miss less');
+  const threat = harm(scene, dangerAt(scene, me, me.space));
+  lasting('elder-champion', 0.1 * worth(me) + 0.3 * shareLost(10 * TURNS, Math.max(1, me.left), me.max) * worth(me), 0, 'to heal every turn');
+  const [cloak] = all('cloak-of-shadows');
+  const hides = 0.3 * worth(me) + 0.4 * threat * TURNS - price(scene, { limited: true, share: focus(3) });
+  if (cloak && hides > 0) steps.push({ value: hides, option: cloak, why: 'to be unseen' });
+  // Nobody can be got to on foot: a leap to the nearest of them.
+  if (!reached && !acted) {
+    for (const [name, why] of [['travel-as-rage-starts', 'to get there'], ['eagle', 'to get there'], ['shadow-step', 'to get there and strike with Advantage'], ['travel-along-the-tree', 'to get there'], ['arcane-charge', 'to get there'], ['moonlight-step', 'to get there and strike with Advantage']]) {
+      // With a Focus Point, a strike follows a Shadow Step.
+      const leap = all(name).find(({ action }) => action.amount) ?? all(name)[0];
+      if (leap) steps.push({ value: 0.03 * worth(me) + 0.1, option: leap, why });
+    }
+  }
+  thirdSteps(scene, { main, all, best, lasting, strikes, acted, reached, threat, steps });
+  // One of the strikes of a Flurry of Blows, for a friend who needs it more.
+  const mercy = best(all('hand-of-healing-in-flurry'), (x) => worthOn(scene, { roll: 'none', damage: { dice: 0, flat: 0, types: [] }, range: 5, heal: me.martialDie + 3 }, x));
+  if (mercy?.value > strikes()) steps.push({ value: mercy.value, option: mercy.option, why: `to heal ${mercy.x.name}` });
+  const [angel] = all('avenging-angel');
+  if (angel && me.aura) {
+    const near = standing.filter((x) => distance(scene.grid, me.space, x.space) <= me.aura.feet + 10 && !looksImmune(scene, { conditions: [{ condition: 'frightened' }] }, x));
+    const gain = near.reduce((sum, x) => sum + 0.12 * worth(x), 0) + 0.1 * worth(me) - price(scene, { limited: true });
+    if (gain > 0) steps.push({ first: true, value: gain, option: angel, why: 'to fly and to frighten whoever comes near' });
+  }
+  return steps;
+}
+
+/** The third group (P53): the Colleges, Domains and Circles that do something in their own turn. */
+function thirdSteps(scene, { main, all, best, lasting, strikes, acted, reached, threat, steps }) {
+  const { me, friends, standing } = scene;
+  const gap = (a, b) => (a.space && b.space ? distance(scene.grid, a.space, b.space) : Infinity);
+  const top = (does, list) => Math.max(0, ...list.map((x) => worthOn(scene, does, x)));
+
+  lasting('unbreakable-majesty', 0.4 * threat * TURNS, 0, 'to be hard to hit');
+  const [mantle] = all('mantle-of-inspiration');
+  if (mantle) {
+    const gets = { roll: 'none', damage: { dice: 0, flat: 0, types: [] }, range: 60, temporary: mantle.does?.temporary ?? 9 };
+    const gain = friends.filter(({ id }) => mantle.action.targets.includes(id)).reduce((sum, x) => sum + worthOn(scene, gets, x), 0) - price(scene, { limited: true });
+    if (gain > 0) steps.push({ value: gain, option: mantle, why: 'to shield its friends' });
+  }
+  const [corona] = all('corona-of-light');
+  const lit = standing.filter((x) => gap(me, x) <= 60).length;
+  if (corona && lit >= 3) steps.push({ value: 0.1 * lit * worth(me), option: corona, why: 'to make its light harder to withstand' });
+  // Whom a Trip should also bring down, once the attacks of this turn are made.
+  const hand = best(all('mage-hand-legerdemain'), (x) => 1 / (1 + x.near));
+  if (hand && acted) steps.push({ value: 0.05, option: hand.option, why: `to trip ${hand.x.name} as well` });
+
+  const { circle } = me;
+  if (!circle) return;
+  const use = price(scene, { limited: true, share: 1 / Math.max(1, circle.uses.left) });
+  const shot = top(circle.arrow, standing.filter((x) => gap(me, x) <= 60));
+  const [archer] = all('starry-archer');
+  if (archer && !circle.starry && 2.5 * shot > use) steps.push({ first: true, value: 2.5 * shot - use, option: archer, why: 'to shoot with the light of the stars' });
+  const [arrow] = all('luminous-arrow');
+  if (arrow && shot > 0) steps.push({ value: shot, option: arrow, why: 'to shoot with the light of the stars' });
+
+  const { feet, does } = circle.waves;
+  const strikesAround = (y) => top(does, standing.filter((x) => gap(y, x) <= feet));
+  const own = strikesAround(me);
+  const [wrath] = all('wrath-of-the-sea');
+  if (wrath && 2.5 * own > use) steps.push({ first: true, value: 2.5 * own - use, option: wrath, why: 'to surround itself with the sea' });
+  const gift = best(all('oceanic-gift').filter(({ target }) => target !== me.id), (x) => (x.down ? 0 : strikesAround(x)));
+  if (gift && gift.value > own && 2.5 * gift.value > use) steps.push({ first: true, value: 2.5 * gift.value - use, option: gift.option, why: `to surround ${gift.x.name} with the sea` });
+  const [waves] = all('crashing-waves');
+  if (waves) {
+    const value = Math.max(0, ...friends.concat(me).filter(({ id }) => circle.sea.includes(id)).map(strikesAround));
+    if (value > 0) steps.push({ value, option: waves, why: 'to strike with the sea' });
+  }
+  // The place beside an enemy that it is already at, for the Advantage.
+  const [step] = all('moonlight-step');
+  if (step && reached && !acted) {
+    // Only when attacking is what it will do: Advantage is nothing to a spell that heals or asks for a save.
+    const gain = strikes({ steady: true }) - Math.max(strikes(), main) - 0.5 * price(scene, { limited: true, share: 1 / Math.max(1, circle.steps?.left) });
+    if (gain > 0) steps.push({ first: true, value: gain, option: step, why: 'to strike with Advantage' });
+  }
 }
 
 const TROUBLE = { frightened: 3, poisoned: 2, charmed: 1 };

@@ -1,0 +1,18 @@
+{
+  "id": "parry",
+  "name": "Parry",
+  "source": "arbanis",
+  "category": "maneuver",
+  "description": "When a creature damages you with a melee attack roll, you can use your Reaction and a Superiority Die to reduce the damage by the die plus your Strength or Dexterity modifier. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "grants": {
+    "rules": [
+      "maneuver_parry"
+    ],
+    "traits": [
+      {
+        "name": "Parry",
+        "text": "When a creature damages you with a melee attack roll, you can use your Reaction and a Superiority Die to reduce the damage by the die plus your Strength or Dexterity modifier."
+      }
+    ]
+  }
+}

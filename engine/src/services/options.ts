@@ -26,7 +26,7 @@ import type {
   StrikeOption,
   TargetSpec,
 } from "../models/options";
-import { monsterSpells } from "../rules/combatant";
+import { isDisguise, monsterSpells } from "../rules/combatant";
 import { type DamagePart, formatDamage } from "../rules/damage";
 import { message } from "../rules/messages";
 import { attackOdds, averageDamage, failOdds } from "../rules/odds";
@@ -37,7 +37,6 @@ import {
   applyEncounterAction,
   carrierOf,
   castableWith,
-  usesFor,
   castingEconomy,
   characterRef,
   conditionsOf,
@@ -54,14 +53,16 @@ import {
   outOfFight,
   reachesFar,
   speedOf,
-  spellRangeFeet,
   spellRangeBonus,
+  spellRangeFeet,
   spellTargetRange,
   statBlockOf,
+  usesFor,
 } from "./encounter";
 import { carriedPowers } from "./items";
 import { computePlaySheet, spellSlots } from "./play";
 import { optionReason, refusalCode } from "./refusals";
+import { isGranted } from "./subclasses";
 
 /** Dice that always land in the middle: a dry run checks legality, not outcomes. */
 const middle: Rng = { int: (min, max) => Math.floor((min + max) / 2) };
@@ -230,6 +231,24 @@ export interface OptionsSettings {
   readonly check?: boolean;
 }
 
+/** The spells that Wish is most often for in a fight, as options of their own (P27). */
+const WISHES = [
+  "heal",
+  "sunburst",
+  "maze",
+  "dominate-monster",
+  "power-word-stun",
+  "fire-storm",
+  "finger-of-death",
+  "forcecage",
+  "reverse-gravity",
+  "holy-aura",
+  "globe-of-invulnerability",
+  "antimagic-field",
+  "mind-blank",
+  "greater-restoration",
+] as const;
+
 /** Everything combatant `id` can do now (see `CombatantOptions`). */
 export function combatantOptions(
   encounter: Encounter,
@@ -359,13 +378,15 @@ export function combatantOptions(
   const seen = new Set<string>();
   for (const line of view.attacks) {
     if (seen.has(line.name)) continue;
+    if (line.granted_only && c.granted_attacks?.attack !== line.name) continue;
     seen.add(line.name);
     const base = { type: "attack", id: c.id, attack: line.name } as const;
     const label = attackLabel(line);
     const reach = line.kind === "melee" ? (line.reach ?? 5) : (line.range?.long ?? null);
     const ids = candidates(reach);
     const first = ids[0] ?? "";
-    attacks.push(entry({ ...base, target: first }, label, "attack", creature(reach, ids)));
+    if (!line.granted_only)
+      attacks.push(entry({ ...base, target: first }, label, "attack", creature(reach, ids)));
     if (line.kind === "melee" && line.properties.includes("thrown") && line.range) {
       const far = candidates(line.range.long);
       attacks.push(
@@ -456,7 +477,7 @@ export function combatantOptions(
     }
     if (
       c.granted_attacks &&
-      (c.granted_attacks.attack === line.name || c.granted_attacks.attack === "*") &&
+      isGranted(c.granted_attacks.attack, line.name) &&
       c.granted_attacks.count > 0
     ) {
       attacks.push(
@@ -531,6 +552,28 @@ export function combatantOptions(
 
   // --- spells ----------------------------------------------------------------------------------
   const spells: OptionEntry[] = [];
+  /** What Wish is offered for: any other spell of level 8 or lower can take its place (P27). */
+  const wishes = (levels: readonly number[], via: string | null): OptionEntry[] =>
+    WISHES.flatMap((id) => {
+      const spell = lookup(ctx.catalog.spells, id);
+      if (!spell || (via === null && !levels.length)) return [];
+      const targets = spellTargets(spell);
+      return entry(
+        {
+          type: "cast",
+          id: c.id,
+          spell: spell.id,
+          wish: true,
+          ...(via === null ? {} : { via }),
+          targets: spellAim(targets),
+          slot_level: 9,
+        },
+        message("label.wish", { spell: spell.name }),
+        "action",
+        targets,
+        { slot_levels: [9], ...noted(spellNote(spell)) },
+      );
+    });
   const concentrating =
     c.monster !== null ? c.concentration : characterRef(ctx, c).state.concentration;
   const spellNote = (spell: SpellDef) =>
@@ -542,6 +585,9 @@ export function combatantOptions(
     if (m?.area) {
       return { kind: "area", count: null, range: spellRangeFeet(spell), ids: [], area: m.area };
     }
+    // Eyebite: "One creature of your choice within 60 feet of you", with a range of Self (P27).
+    if (m?.within && !m.leaves && spell.range.startsWith("Self"))
+      return creature(m.within, candidates(m.within), m.targets);
     // Vampiric Touch attacks someone else, for all that its range is Self (P24).
     if (spell.range.startsWith("Self") && (m?.attack !== "melee" || m.wielded)) {
       return { kind: "self", count: null, range: null, ids: [c.id], area: null };
@@ -581,8 +627,13 @@ export function combatantOptions(
     const ref = characterRef(ctx, c);
     const sheet = computePlaySheet(ref.build, ref.state, ctx.catalog);
     const play = sheet.play;
-    for (const known of sheet.spells) {
-      const spell = lookup(ctx.catalog.spells, known.id);
+    // Spell Thief (Arcane Trickster; our addition): a stolen spell goes to the thief.
+    const stolen = e.marks.filter((m) => m.kind === "stolen");
+    const lent = stolen.flatMap((m) => (m.by === c.id && m.word ? [m.word] : []));
+    const gone = stolen.flatMap((m) => (m.on === c.id && m.word ? [m.word] : []));
+    const ids = sheet.spells.map((x) => x.id).filter((id) => !gone.includes(id));
+    for (const id of new Set([...ids, ...lent])) {
+      const spell = lookup(ctx.catalog.spells, id);
       if (!spell) continue;
       const cantrip = spell.level === 0;
       const { slot_levels, pact_slot } = spellSlots(spell.level, play);
@@ -603,6 +654,7 @@ export function combatantOptions(
           { slot_levels: [...slot_levels], pact_slot, ...noted(spellNote(spell)) },
         ),
       );
+      if (spell.id === "wish") spells.push(...wishes(slot_levels, null));
     }
     // What a feature's use casts instead of a spell slot: one spell (Paladin's Smite), or any of a
     // class's list (Divine Intervention). Our addition.
@@ -610,11 +662,14 @@ export function combatantOptions(
       const left = use.max - (play.uses.find((u) => u.key === use.key)?.spent ?? 0);
       const { casts } = use;
       if (!casts || left < 1) continue;
+      // Points it takes, as many as the spell's level (Psionic Sorcery; P53).
+      const pool = casts.points && play.uses.find((u) => u.key.endsWith(`:${casts.points}`));
+      const points = pool ? pool.max - pool.spent : 0;
       for (const spell of Object.values(ctx.catalog.spells)) {
         const m = spell.mechanics;
         if (!m || m.no_combat_effect || m.counters) continue;
         if ((m.before_fight || m.short_rest) && !casts.magic_action) continue;
-        if (!castableWith(casts, spell)) continue;
+        if (!castableWith(casts, spell) || (casts.points && spell.level > points)) continue;
         // The levels its uses left can pay for (P37).
         const levels = casts.costs
           ? [...Array(10).keys()].filter((level) => {
@@ -637,7 +692,7 @@ export function combatantOptions(
               free: use.key,
             },
             message("label.spell_via", { spell: spellLabel(spell), via: use.name }),
-            casts.magic_action ? "action" : spellCost(spell),
+            casts.magic_action ? "action" : casts.bonus_action ? "bonus_action" : spellCost(spell),
             targets,
             {
               uses: { left, max: use.max },
@@ -651,11 +706,15 @@ export function combatantOptions(
   } else {
     const def = monsterDef(ctx, c);
     for (const line of monsterSpells(def)) {
-      if (line.section === "legendary_actions") continue;
+      if (line.section === "legendary_actions" || isDisguise(line)) continue;
       const spell = lookup(ctx.catalog.spells, line.spell);
       if (!spell) continue;
+      if (e.marks.some((m) => m.kind === "stolen" && m.on === c.id && m.word === spell.id))
+        continue;
       const fixed = spell.level === 0 ? null : (line.level ?? spell.level);
-      const targets = spellTargets(spell);
+      const targets: TargetSpec = line.note.startsWith("self only")
+        ? { kind: "self", count: null, range: null, ids: [c.id], area: null }
+        : spellTargets(spell);
       const limits = [
         line.per_day === null
           ? null
@@ -676,7 +735,12 @@ export function combatantOptions(
           ? "bonus_action"
           : line.section === "reactions"
             ? "reaction"
-            : "action";
+            : // The second of two spells with one action (P32).
+              c.casts_on?.via === line.action
+              ? "free"
+              : "action";
+      if (economy === "free" && c.casts_on?.spell && c.casts_on.spell !== spell.id) continue;
+      if (line.recharge && economy !== "free" && c.expended.includes(line.action)) continue;
       spells.push(
         entry(
           {
@@ -695,14 +759,19 @@ export function combatantOptions(
           { slot_levels: fixed === null ? [] : [fixed], uses, ...noted(spellNote(spell)) },
         ),
       );
+      if (spell.id === "wish" && (!uses || uses.left > 0))
+        spells.push(...wishes([9], line.action).map((x) => ({ ...x, uses })));
     }
   }
 
   // --- the powers of magic items (our addition, P45) -------------------------------------------
   const items: OptionEntry[] = [];
   for (const x of carriedPowers(carrierOf(ctx, c), ctx.catalog)) {
-    if (x.blocked) continue;
-    const { economy } = x.power;
+    if (x.blocked || x.power.reacts || x.power.hidden) continue;
+    const { economy, recalls } = x.power;
+    const from = recalls && `${x.instance.item}--${recalls}`;
+    if (from && !e.combatants.some((y) => y.summon?.by === c.id && y.summon.source === from))
+      continue;
     const cost: OptionCost = economy === "utilize" ? "action" : economy;
     const own = { id: c.id, item: x.instance.id, power: x.power.id };
     const label = message("label.item_power", { item: x.item.name, power: x.power.name, on: x.on });

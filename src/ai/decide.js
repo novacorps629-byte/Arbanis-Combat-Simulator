@@ -15,13 +15,16 @@ import { distance, parseSquare } from '../core/grid.js';
 import { coverFrom } from '../core/sight.js';
 import { fullProfile } from './profile.js';
 import { arcaneSteps, changesFor } from './arcane.js';
+import { arbanisSteps } from './arbanis.js';
 import { bardWarlockSteps } from './bard-warlock.js';
 import { holySteps } from './holy.js';
+import { itemSteps } from './items.js';
 import { martialSteps } from './martial.js';
+import { departures, fromAfar, highestSteps, inStoppedTime } from './highest.js';
 import { wildSteps } from './wild.js';
 import { monsterSteps } from './monsters.js';
 import { answerFor } from './react.js';
-import { inOrder, playForward } from './ahead.js';
+import { inOrder, playForward, undoes } from './ahead.js';
 import { aidOf, bestFrom, extrasOf, feetOut, goalOf, goesWith, likedRange, slotOf, placesOf, placeWorth, plansFor, turnsFor, usesOf, wayHarm, waysOut } from './options.js';
 import { dangerAt, harm, lookAt, price, ruleWorth, shareLost, worth, worthOn } from './score.js';
 
@@ -54,15 +57,21 @@ export function decide(state, profiles, tactics = 'fast') {
   const { side } = state.encounter.combatants.find(({ id }) => id === who);
   const scene = lookAt(observe(state, side), who, profileOf(state, who, profiles));
   const ahead = tactics === 'full';
-  if (scene.view.choice) return answerFor(scene, legalOptions(state), ahead);
+  if (scene.view.choice) {
+    const options = legalOptions(state);
+    const answer = answerFor(scene, options, ahead);
+    // A Legendary Action with its own targets or place is a guess. As it was listed, it always works.
+    const changed = answer.action.targets || answer.action.area;
+    return changed && whyNot(state, answer).length ? options.find(({ id }) => id === answer.id) : answer;
+  }
   return takeTurn(state, scene, ahead);
 }
 
 function takeTurn(state, scene, ahead) {
   const { me, profile } = scene;
   const end = { id: 'end-turn', who: me.id, kind: 'end-turn', cost: 'none', label: 'End the turn', action: { type: 'next_turn' } };
-  // Banished, it has nowhere to go and nobody to reach.
-  if (!me.space) return end;
+  // Banished, it has nowhere to go and nobody to reach. In a Maze or a Magic Jar it has something to do.
+  if (!me.space) return fromAfar(scene, legalOptions(state)) ?? end;
   if (!scene.view.can.length && !me.speed && !me.raging) return end;
   // Every step it could take now, with what it is worth.
   const steps = [];
@@ -83,19 +92,28 @@ function takeTurn(state, scene, ahead) {
   // Where to drag someone it has Grappled is not something these tactics can judge.
   const listed = legalOptions(state, { tried: false }).filter(({ drags }) => !drags);
   const others = listed.filter(({ to }) => !to);
-  const uses = usesOf(scene, extrasOf(scene, others)).filter(({ slot }) => !runs || slot !== 'main');
+  const uses = usesOf(scene, extrasOf(scene, others)).filter(({ slot }) => !runs || slot !== 'main')
+    .map((use) => inStoppedTime(scene, use)).filter(({ targets }) => targets.length);
   const goal = scene.standing.length ? goalOf(scene, uses) : null;
   const aid = scene.standing.length ? aidOf(scene, uses) : null;
   const range = likedRange(scene);
   const worthOf = runs
     ? (space) => -feetOut(scene, out, space) / 5 - harm(scene, dangerAt(scene, me, space))
     // A familiar is there to Help, and minds the danger less than its few Hit Points say.
-    : (space) => (me.helper ? 0.3 : 1) * placeWorth(scene, space, goal, range, aid);
+    // So does a witch's, which attacks: it comes back after the fight (P35).
+    : (space) => (me.helper ? 0.3 : me.huntsFor ? 0.6 : 1) * placeWorth(scene, space, goal, range, aid);
 
   const prone = me.conditions.includes('prone');
   if (runs && others.some(({ id }) => id === 'move:leave')) {
     add(1000, others.find(({ id }) => id === 'move:leave'), 'leaves the fight');
   }
+  // Out of everyone's reach first, and then on its way (Etherealness, Ethereal Stride).
+  if (runs && mayAct && !me.ethereal && scene.standing.some(({ near }) => near <= 60)) {
+    const beyond = others.find(({ action }) => action.type === 'deed' && !action.targets && /^Ethereal(ness| Stride)/.test(action.ability));
+    if (beyond) add(950, beyond, 'to get out of reach');
+  }
+  // Away from all of it at once, with whoever stands beside it (Teleport, Plane Shift).
+  if (fleeing) for (const { value, option, why } of departures(scene, others)) add(value, option, why);
   if (prone) {
     // Standing first makes everything after it better, unless there is nothing left to do.
     const stand = others.find(({ action }) => action.type === 'stand');
@@ -127,7 +145,9 @@ function takeTurn(state, scene, ahead) {
         const early = planned && slot !== 'main' && (mark || modifiers || boost || hastens || flies || holds || (cures && target.x === scene.me)) && whole.value > LITTLE ? here.does.main?.value ?? 0 : 0;
         // A smite is for the hit it has just made, and what is free can still come after it.
         const now = planned && use.entry.does.smites && others.some(({ id }) => id === optionOf(whole).id || id === use.entry.id) ? here.does.free?.value ?? 0 : 0;
-        add(whole.value + early + now, optionOf(whole), 'from here');
+        // A charm that the attacks would end comes after them.
+        if (undoes(here.does.main, whole)) add(Math.min(whole.value, here.does.main.value / 2), optionOf(whole), 'from here');
+        else add(whole.value + early + now, optionOf(whole), 'from here');
       }
     }
   }
@@ -239,12 +259,13 @@ function takeTurn(state, scene, ahead) {
 
   if (!runs) {
     const attacksOnly = uses.filter(({ entry, slot }) => entry.kind === 'attack' && slot === 'main');
-    const strikes = (how) => {
+    const strikes = (how, anywhere = false) => {
       const mine = { ...me, ...how };
-      return bestFrom({ ...scene, me: mine, friends: scene.friends.map((y) => (y === me ? mine : y)) }, attacksOnly, me.space, true).main?.value ?? 0;
+      const there = { ...scene, me: mine, friends: scene.friends.map((y) => (y === me ? mine : y)) };
+      return Math.max(0, ...(anywhere ? places.map(({ space }) => space) : [me.space]).map((space) => bestFrom(there, attacksOnly, space, !anywhere).main?.value ?? 0));
     };
     const top = Math.max(0, best.value, ...steps.map(({ value }) => value), ...compared.map(({ value }) => value));
-    const known = { options: others, strikes, elsewhere: best.value, stay: here.stand, acted, reached: mainHere > LITTLE };
+    const known = { options: others, strikes, elsewhere: best.value, main: mainHere, stay: here.stand, acted, reached: mainHere > LITTLE };
     // For a steed's Dash and Disengage: nobody it can get to, or no way there without being struck at.
     const wants = goal !== null && mayAct && mainBest <= LITTLE && feetWanted(scene, goal, range) > 0;
     const unsafe = !me.disengaged && best !== here && Boolean(best.place.move?.provokes?.length);
@@ -252,8 +273,11 @@ function takeTurn(state, scene, ahead) {
       ...martialSteps(scene, known),
       ...holySteps(scene, { options: others, wants, unsafe }),
       ...arcaneSteps(scene, { options: others, elsewhere: mainBest, wants }),
+      ...arbanisSteps(scene, { options: others }),
       ...wildSteps(scene, { options: others, elsewhere: mainBest, acted }),
       ...bardWarlockSteps(scene, { options: others, elsewhere: mainBest }),
+      ...highestSteps(scene, { options: others, uses, elsewhere: mainBest }),
+      ...itemSteps(scene, { options: others }),
       ...monsterSteps(scene, { options: others, here: mainHere, acted, moves }),
     ]) {
       add(first && value > LITTLE ? top + value : value, option, why);
@@ -363,7 +387,7 @@ function optionOf(choice) {
 const aimedLabel = ({ kind, action }, { id, name, friend }) => (kind === 'item' && friend ? id === action.id ? '' : ` for ${name}` : ` at ${name}`);
 
 /** What can be left off an attack, the least important first. */
-const EXTRAS = [['metamagic_more', 'overchannel', 'metamagic'], ['cunning', 'technique', 'mastery'], ['brutal'], ['two_handed'], ['force_damage'], ['riders']];
+const EXTRAS = [['metamagic_more', 'overchannel', 'metamagic'], ['cunning', 'technique', 'mastery'], ['brutal'], ['two_handed'], ['force_damage'], ['damage_type'], ['riders']];
 
 /** The option if it can be taken, without the extras if those are what is refused, or null. */
 function allowed(state, option) {

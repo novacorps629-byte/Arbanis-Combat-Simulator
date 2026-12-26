@@ -12,7 +12,7 @@
   "range": "30 feet",
   "components": "V, S, M",
   "duration": "Instantaneous",
-  "description": "Our own summary of the 2014 wording. Make a melee spell attack against one creature in range. On a hit it deals 1d6 Piercing damage, and if the target is Large or smaller it is pulled up to 10 feet closer to you. The damage increases by 1d6 at levels 5, 11 and 17.",
+  "description": "Our own summary of the 2024 version. Make a melee spell attack against one creature in range. On a hit it deals 1d6 Piercing damage, and if the target is Large or smaller it is pulled up to 10 feet closer to you. The damage increases by 1d6 at levels 5, 11 and 17.",
   "mechanics": {
     "attack": "melee",
     "targets": 1,

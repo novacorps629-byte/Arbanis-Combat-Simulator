@@ -430,6 +430,14 @@ export {
   seededRng,
 } from "./rules/rng";
 export {
+  challenge,
+  formProblem,
+  formsKnown,
+  isBeast,
+  knownForms,
+  type ShapeSource,
+} from "./rules/shapes";
+export {
   type AttackLine,
   type AttackRider,
   type CarriedItem,
@@ -451,14 +459,6 @@ export {
   type TraitLine,
   type UsesLine,
 } from "./rules/sheet";
-export {
-  challenge,
-  formProblem,
-  formsKnown,
-  isBeast,
-  knownForms,
-  type ShapeSource,
-} from "./rules/shapes";
 export { type SummonVars, summonMonster } from "./rules/summons";
 export {
   evaluateExpression,
@@ -498,6 +498,7 @@ export {
   coverBetween,
   createEncounter,
   creatureTypeOf,
+  canMove,
   currentCombatant,
   type DeclaredResult,
   type EncounterContext,
@@ -506,23 +507,28 @@ export {
   encounterCombatant,
   extraAction,
   feetApart,
+  formLimit,
+  formOf,
+  inShadow,
   jumpLimit,
+  keepsShape,
   type MapCover,
   mapCover,
-  monsterDef,
   metalOn,
-  reachesFar,
-  spellRangeBonus,
-  statBlockOf,
+  monsterDef,
   moverOf,
+  reachesFar,
   seesSpace,
   spaceTakenBy,
+  spellRangeBonus,
+  statBlockOf,
   usesFor,
   zoneArea,
   zoneEntrance,
   zoneSquares,
 } from "./services/encounter";
 export { encounterEvents } from "./services/events";
+export { canBeContingent, FORCE_SPELLS } from "./services/highest-spells";
 export {
   createHistory,
   recordAction,
@@ -550,6 +556,7 @@ export {
   rollCheck,
   type SpellSlotChoice,
   spellSlots,
+  spentAtFirst,
   startingEquipment,
   validateState,
 } from "./services/play";
@@ -560,3 +567,6 @@ export {
   reachableSquares,
 } from "./services/previews";
 export { refusalCode } from "./services/refusals";
+export { superiorityOf } from "./services/subclasses";
+export { celestialResilience } from "./services/subclasses-fourth";
+export { brewDose } from "./services/witchcraft";

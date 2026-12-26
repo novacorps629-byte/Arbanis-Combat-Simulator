@@ -51,6 +51,8 @@ a{color:var(--ours)}footer{color:var(--soft);font-size:14px}
     <button class="main" id="go" disabled>Run the fight</button>
     <button type="button" id="change" disabled>Change this fight</button>
     <button type="button" id="make">Make a new fight</button>
+    <button type="button" id="characters">Make or change a character</button>
+    <button type="button" id="paste">Paste a stat block</button>
   </form>
   <p class="soft" style="margin-top:8px">Up to 100 fights, the computer looks ahead before each turn, which is slower. The same seed always plays the same fights, so change it for new dice.</p>
   <p id="problem" role="alert" hidden></p>
@@ -181,6 +183,8 @@ $('form').addEventListener('submit', async (event) => {
 $('setup').addEventListener('change', chooseFight);
 $('change').addEventListener('click', () => { location.href = `/fight#${$('setup').value}`; });
 $('make').addEventListener('click', () => { location.href = '/fight'; });
+$('characters').addEventListener('click', () => { location.href = '/character'; });
+$('paste').addEventListener('click', () => { location.href = '/creature'; });
 $('stop').addEventListener('click', () => ask('/api/stop', {}).catch(complain));
 
 refresh().then((job) => {

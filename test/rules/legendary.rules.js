@@ -414,7 +414,7 @@ test('Command from a red dragon can go to two at once, and an area can be put so
 
 test('in its lair, a creature has one more Legendary Action and one more Legendary Resistance', () => {
   const lairs = Object.values(from.catalog.monsters).filter(({ legendary_uses: uses }) => uses?.in_lair);
-  assert.equal(lairs.length, 27);
+  assert.equal(lairs.filter(({ source }) => source.startsWith('srd')).length, 27);
   for (const { id, legendary_uses: uses, legendary_resistance: resistance } of lairs) {
     assert.deepEqual([uses.in_lair, resistance.in_lair], [uses.uses + 1, resistance.uses + 1], id);
   }

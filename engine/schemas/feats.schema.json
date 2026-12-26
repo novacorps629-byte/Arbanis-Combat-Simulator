@@ -2,6 +2,17 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "anyOf": [
     {
+      "$ref": "#/$defs/__schema0"
+    },
+    {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/__schema0"
+      }
+    }
+  ],
+  "$defs": {
+    "__schema0": {
       "type": "object",
       "properties": {
         "id": {
@@ -168,179 +179,10 @@
       ],
       "additionalProperties": false
     },
-    {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "pattern": "^[a-z0-9][a-z0-9-]*$"
-          },
-          "name": {
-            "type": "string"
-          },
-          "source": {
-            "default": "homebrew",
-            "type": "string"
-          },
-          "description": {
-            "default": "",
-            "type": "string"
-          },
-          "category": {
-            "type": "string"
-          },
-          "prerequisite": {
-            "default": null,
-            "anyOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "level": {
-                    "default": null,
-                    "anyOf": [
-                      {
-                        "type": "integer",
-                        "minimum": -9007199254740991,
-                        "maximum": 9007199254740991
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "class_level": {
-                    "default": null,
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "properties": {
-                          "class": {
-                            "type": "string"
-                          },
-                          "level": {
-                            "default": 1,
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          }
-                        },
-                        "required": [
-                          "class"
-                        ],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "abilities": {
-                    "default": null,
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "properties": {
-                          "any_of": {
-                            "type": "array",
-                            "items": {
-                              "type": "string",
-                              "enum": [
-                                "str",
-                                "dex",
-                                "con",
-                                "int",
-                                "wis",
-                                "cha"
-                              ]
-                            }
-                          },
-                          "min": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          }
-                        },
-                        "required": [
-                          "any_of",
-                          "min"
-                        ],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "requires": {
-                    "default": [],
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  },
-                  "trait": {
-                    "default": null,
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "spellcasting": {
-                    "default": false,
-                    "type": "boolean"
-                  },
-                  "spells": {
-                    "default": [],
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  }
-                },
-                "additionalProperties": false
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "repeatable": {
-            "default": false,
-            "type": "boolean"
-          },
-          "exclusive": {
-            "default": false,
-            "type": "boolean"
-          },
-          "repeat_requires_different": {
-            "default": null,
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "grants": {
-            "default": {},
-            "$ref": "#/$defs/Grants"
-          },
-          "unsupported": {
-            "default": "",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "category"
-        ],
-        "additionalProperties": false
-      }
-    }
-  ],
-  "$defs": {
     "Grants": {
+      "$ref": "#/$defs/__schema1"
+    },
+    "__schema1": {
       "type": "object",
       "properties": {
         "size": {
@@ -533,12 +375,7 @@
                   "maxItems": 20,
                   "type": "array",
                   "items": {
-                    "type": "array",
-                    "items": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
-                    }
+                    "$ref": "#/$defs/__schema2"
                   }
                 },
                 "pact_slots": {
@@ -788,8 +625,7 @@
                         "maximum": 8
                       },
                       "long_rests": {
-                        "type": "string",
-                        "pattern": "^\\d+d\\d+$"
+                        "$ref": "#/$defs/__schema3"
                       }
                     },
                     "required": [
@@ -843,7 +679,7 @@
                           "minItems": 1,
                           "type": "array",
                           "items": {
-                            "type": "string"
+                            "$ref": "#/$defs/__schema4"
                           }
                         },
                         "uses": {
@@ -1105,8 +941,7 @@
               "damage": {
                 "anyOf": [
                   {
-                    "type": "string",
-                    "pattern": "^\\d+d\\d+$"
+                    "$ref": "#/$defs/__schema3"
                   },
                   {
                     "type": "string",
@@ -1163,22 +998,7 @@
                     "minItems": 2,
                     "type": "array",
                     "items": {
-                      "type": "string",
-                      "enum": [
-                        "acid",
-                        "bludgeoning",
-                        "cold",
-                        "fire",
-                        "force",
-                        "lightning",
-                        "necrotic",
-                        "piercing",
-                        "poison",
-                        "psychic",
-                        "radiant",
-                        "slashing",
-                        "thunder"
-                      ]
+                      "$ref": "#/$defs/__schema5"
                     }
                   }
                 ]
@@ -1620,93 +1440,31 @@
             "type": "object",
             "properties": {
               "name": {
-                "type": "string"
+                "$ref": "#/$defs/__schema6"
               },
               "ability": {
-                "default": null,
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "enum": [
-                      "str",
-                      "dex",
-                      "con",
-                      "int",
-                      "wis",
-                      "cha"
-                    ]
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+                "$ref": "#/$defs/__schema7"
               },
               "dice": {
-                "default": null,
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "pattern": "^\\d+d\\d+$"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+                "$ref": "#/$defs/__schema8"
               },
               "cantrip": {
-                "default": false,
-                "type": "boolean"
+                "$ref": "#/$defs/__schema9"
               },
               "list": {
-                "default": null,
-                "type": [
-                  "string",
-                  "null"
-                ]
+                "$ref": "#/$defs/__schema10"
               },
               "school": {
-                "default": null,
-                "type": [
-                  "string",
-                  "null"
-                ]
+                "$ref": "#/$defs/__schema11"
               },
               "damage_type": {
-                "default": null,
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "enum": [
-                      "acid",
-                      "bludgeoning",
-                      "cold",
-                      "fire",
-                      "force",
-                      "lightning",
-                      "necrotic",
-                      "piercing",
-                      "poison",
-                      "psychic",
-                      "radiant",
-                      "slashing",
-                      "thunder"
-                    ]
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+                "$ref": "#/$defs/__schema12"
               },
               "one_roll": {
-                "default": false,
-                "type": "boolean"
+                "$ref": "#/$defs/__schema13"
               },
               "spell": {
-                "default": null,
-                "type": [
-                  "string",
-                  "null"
-                ]
+                "$ref": "#/$defs/__schema14"
               }
             },
             "required": [
@@ -1918,8 +1676,7 @@
                 "type": "object",
                 "properties": {
                   "dice": {
-                    "type": "string",
-                    "pattern": "^\\d+d\\d+$"
+                    "$ref": "#/$defs/__schema3"
                   },
                   "scaling": {
                     "default": [],
@@ -1933,8 +1690,7 @@
                           "maximum": 9007199254740991
                         },
                         "dice": {
-                          "type": "string",
-                          "pattern": "^\\d+d\\d+$"
+                          "$ref": "#/$defs/__schema3"
                         }
                       },
                       "required": [
@@ -2066,8 +1822,7 @@
                         "default": null,
                         "anyOf": [
                           {
-                            "type": "string",
-                            "pattern": "^\\d+d\\d+$"
+                            "$ref": "#/$defs/__schema3"
                           },
                           {
                             "type": "null"
@@ -2086,8 +1841,7 @@
                               "maximum": 9007199254740991
                             },
                             "dice": {
-                              "type": "string",
-                              "pattern": "^\\d+d\\d+$"
+                              "$ref": "#/$defs/__schema3"
                             }
                           },
                           "required": [
@@ -2276,8 +2030,7 @@
                             "type": "object",
                             "properties": {
                               "dice": {
-                                "type": "string",
-                                "pattern": "^\\d+d\\d+$"
+                                "$ref": "#/$defs/__schema3"
                               },
                               "scaling": {
                                 "default": [],
@@ -2291,8 +2044,7 @@
                                       "maximum": 9007199254740991
                                     },
                                     "dice": {
-                                      "type": "string",
-                                      "pattern": "^\\d+d\\d+$"
+                                      "$ref": "#/$defs/__schema3"
                                     }
                                   },
                                   "required": [
@@ -2331,22 +2083,7 @@
                                 "minItems": 1,
                                 "type": "array",
                                 "items": {
-                                  "type": "string",
-                                  "enum": [
-                                    "acid",
-                                    "bludgeoning",
-                                    "cold",
-                                    "fire",
-                                    "force",
-                                    "lightning",
-                                    "necrotic",
-                                    "piercing",
-                                    "poison",
-                                    "psychic",
-                                    "radiant",
-                                    "slashing",
-                                    "thunder"
-                                  ]
+                                  "$ref": "#/$defs/__schema15"
                                 }
                               },
                               "half": {
@@ -2553,8 +2290,7 @@
                     "type": "object",
                     "properties": {
                       "dice": {
-                        "type": "string",
-                        "pattern": "^\\d+d\\d+$"
+                        "$ref": "#/$defs/__schema3"
                       },
                       "abilities": {
                         "default": [],
@@ -2638,13 +2374,7 @@
                         "minItems": 1,
                         "type": "array",
                         "items": {
-                          "type": "string",
-                          "enum": [
-                            "attack",
-                            "save",
-                            "check",
-                            "damage"
-                          ]
+                          "$ref": "#/$defs/__schema16"
                         }
                       },
                       "when": {
@@ -2897,83 +2627,7 @@
                         "minItems": 1,
                         "type": "array",
                         "items": {
-                          "type": "object",
-                          "properties": {
-                            "id": {
-                              "type": "string"
-                            },
-                            "name": {
-                              "type": "string"
-                            },
-                            "summon": {
-                              "default": null,
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "monster": {
-                              "default": null,
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "choices": {
-                              "default": {},
-                              "type": "object",
-                              "propertyNames": {
-                                "type": "string"
-                              },
-                              "additionalProperties": {
-                                "type": "string"
-                              }
-                            },
-                            "weight": {
-                              "default": 1,
-                              "type": "integer",
-                              "minimum": 1,
-                              "maximum": 9007199254740991
-                            },
-                            "min_level": {
-                              "default": null,
-                              "anyOf": [
-                                {
-                                  "type": "integer",
-                                  "minimum": 1,
-                                  "maximum": 9
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
-                            },
-                            "count_by_level": {
-                              "default": null,
-                              "anyOf": [
-                                {
-                                  "type": "object",
-                                  "propertyNames": {
-                                    "type": "string",
-                                    "pattern": "^[1-9]$"
-                                  },
-                                  "additionalProperties": {
-                                    "type": "integer",
-                                    "minimum": 1,
-                                    "maximum": 9007199254740991
-                                  }
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
-                            }
-                          },
-                          "required": [
-                            "id",
-                            "name"
-                          ],
-                          "additionalProperties": false
+                          "$ref": "#/$defs/__schema17"
                         }
                       },
                       "count": {
@@ -3258,315 +2912,338 @@
       },
       "additionalProperties": false
     },
-    "ChoiceDef": {
+    "__schema2": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      }
+    },
+    "__schema3": {
+      "type": "string",
+      "pattern": "^\\d+d\\d+$"
+    },
+    "__schema4": {
+      "type": "string"
+    },
+    "__schema5": {
+      "type": "string",
+      "enum": [
+        "acid",
+        "bludgeoning",
+        "cold",
+        "fire",
+        "force",
+        "lightning",
+        "necrotic",
+        "piercing",
+        "poison",
+        "psychic",
+        "radiant",
+        "slashing",
+        "thunder"
+      ]
+    },
+    "__schema6": {
+      "type": "string"
+    },
+    "__schema7": {
+      "default": null,
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "str",
+            "dex",
+            "con",
+            "int",
+            "wis",
+            "cha"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema8": {
+      "default": null,
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^\\d+d\\d+$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema9": {
+      "default": false,
+      "type": "boolean"
+    },
+    "__schema10": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "__schema11": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "__schema12": {
+      "default": null,
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "acid",
+            "bludgeoning",
+            "cold",
+            "fire",
+            "force",
+            "lightning",
+            "necrotic",
+            "piercing",
+            "poison",
+            "psychic",
+            "radiant",
+            "slashing",
+            "thunder"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema13": {
+      "default": false,
+      "type": "boolean"
+    },
+    "__schema14": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "__schema15": {
+      "type": "string",
+      "enum": [
+        "acid",
+        "bludgeoning",
+        "cold",
+        "fire",
+        "force",
+        "lightning",
+        "necrotic",
+        "piercing",
+        "poison",
+        "psychic",
+        "radiant",
+        "slashing",
+        "thunder"
+      ]
+    },
+    "__schema16": {
+      "type": "string",
+      "enum": [
+        "attack",
+        "save",
+        "check",
+        "damage"
+      ]
+    },
+    "__schema17": {
       "type": "object",
       "properties": {
         "id": {
-          "type": "string"
+          "$ref": "#/$defs/__schema18"
         },
-        "label": {
-          "type": "string"
+        "name": {
+          "$ref": "#/$defs/__schema19"
         },
-        "kind": {
-          "type": "string",
-          "enum": [
-            "option",
-            "ability",
-            "skill",
-            "tool",
-            "skill_or_tool",
-            "language",
-            "feat",
-            "weapon_mastery",
-            "spell",
-            "expertise",
-            "subclass",
-            "ability_increase",
-            "feature"
-          ]
+        "summon": {
+          "$ref": "#/$defs/__schema20"
         },
-        "count": {
-          "default": 1,
+        "monster": {
+          "$ref": "#/$defs/__schema21"
+        },
+        "choices": {
+          "$ref": "#/$defs/__schema22"
+        },
+        "weight": {
+          "$ref": "#/$defs/__schema23"
+        },
+        "min_level": {
+          "$ref": "#/$defs/__schema24"
+        },
+        "count_by_level": {
+          "$ref": "#/$defs/__schema25"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "__schema18": {
+      "type": "string"
+    },
+    "__schema19": {
+      "type": "string"
+    },
+    "__schema20": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "__schema21": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "__schema22": {
+      "default": {},
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "__schema23": {
+      "default": 1,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "__schema24": {
+      "default": null,
+      "anyOf": [
+        {
           "type": "integer",
           "minimum": 1,
-          "maximum": 9007199254740991
+          "maximum": 9
         },
-        "options": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/ChoiceOption"
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema25": {
+      "default": null,
+      "anyOf": [
+        {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[1-9]$"
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
           }
         },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "ChoiceDef": {
+      "$ref": "#/$defs/__schema26"
+    },
+    "__schema26": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/__schema27"
+        },
+        "label": {
+          "$ref": "#/$defs/__schema28"
+        },
+        "kind": {
+          "$ref": "#/$defs/__schema29"
+        },
+        "count": {
+          "$ref": "#/$defs/__schema30"
+        },
+        "options": {
+          "$ref": "#/$defs/__schema31"
+        },
         "allowed": {
-          "default": null,
-          "anyOf": [
-            {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "$ref": "#/$defs/__schema33"
         },
         "category": {
-          "anyOf": [
-            {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                }
-              ]
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "$ref": "#/$defs/__schema34"
         },
         "step": {
-          "default": null,
-          "anyOf": [
-            {
-              "type": "string",
-              "enum": [
-                "class",
-                "species",
-                "background",
-                "abilities",
-                "equipment",
-                "features",
-                "spells",
-                "proficiencies",
-                "languages",
-                "details"
-              ]
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "$ref": "#/$defs/__schema35"
         },
         "hint": {
-          "default": "",
-          "type": "string"
+          "$ref": "#/$defs/__schema36"
         },
         "spell_level": {
-          "default": null,
-          "anyOf": [
-            {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 9
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "$ref": "#/$defs/__schema37"
         },
         "max_spell_level": {
-          "default": null,
-          "anyOf": [
-            {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 9
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "$ref": "#/$defs/__schema38"
         },
         "spell_list": {
-          "anyOf": [
-            {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                }
-              ]
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "$ref": "#/$defs/__schema39"
         },
         "known_only": {
-          "default": false,
-          "type": "boolean"
+          "$ref": "#/$defs/__schema40"
         },
         "tag": {
-          "default": null,
-          "type": [
-            "string",
-            "null"
-          ]
+          "$ref": "#/$defs/__schema41"
         },
         "max_score": {
-          "default": 20,
-          "type": "integer",
-          "minimum": -9007199254740991,
-          "maximum": 9007199254740991
+          "$ref": "#/$defs/__schema42"
         },
         "ritual": {
-          "default": false,
-          "type": "boolean"
+          "$ref": "#/$defs/__schema43"
         },
         "school": {
-          "default": null,
-          "type": [
-            "string",
-            "null"
-          ]
+          "$ref": "#/$defs/__schema44"
         },
         "always_prepared": {
-          "default": false,
-          "type": "boolean"
+          "$ref": "#/$defs/__schema45"
         },
         "subset_of": {
-          "default": null,
-          "type": [
-            "string",
-            "null"
-          ]
+          "$ref": "#/$defs/__schema46"
         },
         "scaling": {
-          "default": null,
-          "anyOf": [
-            {
-              "type": "object",
-              "properties": {
-                "count": {
-                  "default": null,
-                  "anyOf": [
-                    {
-                      "minItems": 20,
-                      "maxItems": 20,
-                      "type": "array",
-                      "items": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 9007199254740991
-                      }
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "count_ability": {
-                  "default": null,
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "enum": [
-                        "str",
-                        "dex",
-                        "con",
-                        "int",
-                        "wis",
-                        "cha"
-                      ]
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "max_spell_level": {
-                  "default": null,
-                  "anyOf": [
-                    {
-                      "minItems": 20,
-                      "maxItems": 20,
-                      "type": "array",
-                      "items": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 9
-                      }
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                }
-              },
-              "additionalProperties": false
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "$ref": "#/$defs/__schema47"
         },
         "swap": {
-          "default": null,
-          "anyOf": [
-            {
-              "type": "string",
-              "enum": [
-                "class_level",
-                "any_level"
-              ]
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "$ref": "#/$defs/__schema50"
         },
         "same_level": {
-          "default": false,
-          "type": "boolean"
+          "$ref": "#/$defs/__schema51"
         },
         "rest_change": {
-          "default": null,
-          "anyOf": [
-            {
-              "type": "string",
-              "enum": [
-                "short",
-                "long"
-              ]
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "$ref": "#/$defs/__schema52"
         },
         "weapon_kind": {
-          "default": null,
-          "anyOf": [
-            {
-              "type": "string",
-              "enum": [
-                "melee",
-                "ranged"
-              ]
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "$ref": "#/$defs/__schema53"
         },
         "unless_proficient": {
-          "default": null,
-          "type": [
-            "string",
-            "null"
-          ]
+          "$ref": "#/$defs/__schema54"
         }
       },
       "required": [
@@ -3576,7 +3253,46 @@
       ],
       "additionalProperties": false
     },
+    "__schema27": {
+      "type": "string"
+    },
+    "__schema28": {
+      "type": "string"
+    },
+    "__schema29": {
+      "type": "string",
+      "enum": [
+        "option",
+        "ability",
+        "skill",
+        "tool",
+        "skill_or_tool",
+        "language",
+        "feat",
+        "weapon_mastery",
+        "spell",
+        "expertise",
+        "subclass",
+        "ability_increase",
+        "feature"
+      ]
+    },
+    "__schema30": {
+      "default": 1,
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "__schema31": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ChoiceOption"
+      }
+    },
     "ChoiceOption": {
+      "$ref": "#/$defs/__schema32"
+    },
+    "__schema32": {
       "type": "object",
       "properties": {
         "id": {
@@ -3599,6 +3315,283 @@
         "name"
       ],
       "additionalProperties": false
+    },
+    "__schema33": {
+      "default": null,
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema34": {
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema35": {
+      "default": null,
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "class",
+            "species",
+            "background",
+            "abilities",
+            "equipment",
+            "features",
+            "spells",
+            "proficiencies",
+            "languages",
+            "details"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema36": {
+      "default": "",
+      "type": "string"
+    },
+    "__schema37": {
+      "default": null,
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema38": {
+      "default": null,
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema39": {
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema40": {
+      "default": false,
+      "type": "boolean"
+    },
+    "__schema41": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "__schema42": {
+      "default": 20,
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "__schema43": {
+      "default": false,
+      "type": "boolean"
+    },
+    "__schema44": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "__schema45": {
+      "default": false,
+      "type": "boolean"
+    },
+    "__schema46": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "__schema47": {
+      "default": null,
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "count": {
+              "default": null,
+              "anyOf": [
+                {
+                  "minItems": 20,
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/__schema48"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "count_ability": {
+              "default": null,
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "str",
+                    "dex",
+                    "con",
+                    "int",
+                    "wis",
+                    "cha"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "max_spell_level": {
+              "default": null,
+              "anyOf": [
+                {
+                  "minItems": 20,
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/__schema49"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema48": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "__schema49": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9
+    },
+    "__schema50": {
+      "default": null,
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "class_level",
+            "any_level"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema51": {
+      "default": false,
+      "type": "boolean"
+    },
+    "__schema52": {
+      "default": null,
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "short",
+            "long"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema53": {
+      "default": null,
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "melee",
+            "ranged"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema54": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
     }
   },
   "title": "feats content"

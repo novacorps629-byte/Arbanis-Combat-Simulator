@@ -41,14 +41,14 @@ const readMe = (version) => lines(
   '',
   `1. Double-click "${START}". A black window and a page in your browser open.`,
   '2. Choose a saved fight and press "Run the fight". The replay appears under the result.',
-  '3. "Make a new fight" opens a screen where you choose who fights, where and how. "Change this fight" opens a saved one there.',
+  '3. "Make a new fight" opens a screen where you choose who fights, where and how. "Change this fight" opens a saved one there. "Make or change a character" builds and saves characters for any fight.',
   '4. "Paste a stat block" turns the text of a creature into one that you can add to any fight, and says which of its abilities won\'t work.',
   '5. Close the black window when you are done.',
   '',
   'It needs no internet and nothing installed. Windows may ask once whether to run it, because it has no paid signature.',
   '',
   'Your results are in the "results" folder. For a newer version, extract the new zip file and move your "results" folder into it.',
-  'Copy the fights, strategies, maps and creatures you made yourself too, or they stay behind. They are in app\\setups, app\\profiles, app\\content\\maps and app\\content\\arbanis\\monsters.',
+  'Copy the fights, strategies, characters, maps and creatures you made yourself too, or they stay behind. They are in app\\setups, app\\profiles, app\\content\\arbanis\\characters, app\\content\\maps and app\\content\\arbanis\\monsters.',
 );
 
 /**

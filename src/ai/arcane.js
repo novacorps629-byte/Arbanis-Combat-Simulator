@@ -4,7 +4,7 @@
 // changed with comes with its option (src/rules/metamagic.js).
 
 import { distance } from '../core/grid.js';
-import { dangerAt, failChance, getsThrough, price, shareLost, TURNS, worth } from './score.js';
+import { dangerAt, failChance, getsThrough, harm, price, shareLost, TURNS, worth, worthOn } from './score.js';
 
 const TRANSMUTABLE = ['acid', 'cold', 'fire', 'lightning', 'poison', 'thunder'];
 
@@ -97,6 +97,51 @@ export function arcaneSteps(scene, { options, elsewhere, wants }) {
     const pressed = standing.some((x) => !x.flies && distance(scene.grid, me.space, x.space) <= 10);
     const value = (wants ? 0.3 * worth(me) : 0) + (pressed ? 0.15 * worth(me) : 0) - price(scene, { limited: true });
     if (value > 0) steps.push({ first: true, value, option: wings, why: wants ? 'to fly to where it wants to be' : 'to fly out of reach' });
+  }
+  steps.push(...subclassSteps(scene, { options, elsewhere, wants }));
+  return steps;
+}
+
+/** The Aberrant and Clockwork Sorcerers and the Abjurer (P53, from Allen's sheets), in their own turn. */
+function subclassSteps(scene, { options, elsewhere, wants }) {
+  const { me, friends, standing } = scene;
+  const steps = [];
+  const all = (name) => options.filter(({ action }) => action.feature?.endsWith(`:${name}`));
+  const points = (amount) => price(scene, { share: amount / Math.max(1, me.sorcery?.left ?? 1) });
+  const gap = (x) => (me.space && x.space ? distance(scene.grid, me.space, x.space) : Infinity);
+  const threat = (x) => (x.space ? dangerAt(scene, x, x.space) : 0);
+
+  // Wings for a Sorcery Point, for the same reasons as a dragon's.
+  const [flesh] = all('revelation-in-flesh');
+  if (flesh && !me.flies && !me.winged) {
+    const pressed = standing.some((x) => !x.flies && gap(x) <= 10);
+    const value = (wants ? 0.3 * worth(me) : 0) + (pressed ? 0.15 * worth(me) : 0) - points(1);
+    if (value > 0) steps.push({ first: true, value, option: flesh, why: wants ? 'to fly to where it wants to be' : 'to fly out of reach' });
+  }
+  // It hurts everyone around, enemy or friend, and leaves them behind.
+  const [implosion] = all('warping-implosion');
+  if (implosion && me.implosion) {
+    const caught = [...standing, ...friends.filter((x) => x !== me && !x.down)].filter((x) => gap(x) <= 30);
+    const hurts = caught.reduce((sum, x) => sum + worthOn(scene, me.implosion, x), 0);
+    const value = hurts + 0.5 * harm(scene, threat(me)) - price(scene, { limited: true });
+    if (value > 0) steps.push({ value, option: implosion, why: 'to be gone, and leave the damage behind' });
+  }
+  // Whoever is about to be hurt the most, itself too.
+  const wards = all('bastion-of-law').map((option) => ({ option, x: friends.find(({ id }) => id === option.target) })).filter(({ x }) => x && !x.down).map(({ option, x }) => {
+    const stops = Math.min(4.5 * option.action.amount, threat(x) * TURNS);
+    return { option, x, value: shareLost(stops, Math.max(1, x.left), x.max) * worth(x) - points(option.action.amount) };
+  }).sort((a, b) => b.value - a.value);
+  if (wards[0]?.value > 0) steps.push({ value: wards[0].value, option: wards[0].option, why: `to ward ${wards[0].x === me ? 'itself' : wards[0].x.name}` });
+  // No roll below 10, and no Advantage against it, for a minute.
+  const [trance] = all('trance-of-order');
+  if (trance && elsewhere > 0) {
+    const value = (0.2 * Math.min(elsewhere, worth(me)) + 0.1 * harm(scene, threat(me))) * TURNS * 0.6 - price(scene, { limited: true });
+    if (value > 0) steps.push({ first: true, value, option: trance, why: 'to leave nothing to chance' });
+  }
+  // The ward takes damage as its own Hit Points would. A slot costs less without the action that goes with a spell.
+  if (threat(me) > 0) {
+    const mends = all('arcane-ward').map((option) => ({ option, value: shareLost(Math.min(2 * option.action.amount, threat(me) * TURNS), Math.max(1, me.left), me.max) * worth(me) - 0.6 * price(scene, { level: option.action.amount }) })).sort((a, b) => b.value - a.value);
+    if (mends[0]?.value > 0) steps.push({ value: mends[0].value, option: mends[0].option, why: 'to mend its ward' });
   }
   return steps;
 }

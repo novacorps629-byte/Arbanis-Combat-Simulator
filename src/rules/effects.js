@@ -600,7 +600,6 @@ const vibrating = (state, id) => state.encounter.marks.filter(({ kind, by }) => 
 /** Reckless Attack shows: "Attack rolls against you have Advantage" (page 28). */
 export const isReckless = (state, c) => c.character !== null && state.characters[c.character].state.active.includes('barbarian:reckless-attack');
 
-/** What a member of a martial class has going for it on its turn, for the tactics. */
 /** What the Circles of the Moon, the Sea and the Stars go by (P53), for a Druid of one of them. */
 function druidPart(state, c) {
   const sheet = sheetOf(state, c.character);
@@ -620,6 +619,16 @@ function druidPart(state, c) {
     },
   };
 }
+/** What an Aberrant Sorcerer goes by (P53): wings, and what Warping Implosion does to everyone within 30 feet. */
+function sorcererPart(state, c) {
+  const { actions, spellcasting } = sheetOf(state, c.character);
+  // Its own wings, which `flies` doesn't tell of once it has used all its movement.
+  const winged = state.encounter.marks.some(({ on, label }) => on === c.id && label === 'Revelation in Flesh: Fly');
+  if (!actions.some(({ key }) => key.endsWith(':warping-implosion'))) return { winged };
+  const { save_dc: dc } = spellcasting.find(({ list }) => list === 'sorcerer');
+  return { winged, implosion: { roll: 'save', ability: 'str', dc, half: true, range: 30, damage: { dice: 16.5, flat: 0, types: ['force'] } } };
+}
+/** What a member of a martial class has going for it on its turn, for the tactics. */
 function martialPart(state, c) {
   if (c.character === null) return {};
   const { state: now } = state.characters[c.character];
@@ -647,6 +656,7 @@ function martialPart(state, c) {
     martialDie: average(viewOf(state, c.id).attacks.find(({ name }) => name === 'Unarmed Strike')?.damage_parts[0]?.dice).dice,
     vibrates: vibrating(state, c.id),
     ...druidPart(state, c),
+    ...sorcererPart(state, c),
     // A Warrior of the Elements, whose strikes can be of any element.
     attuned: viewOf(state, c.id).rules.includes('elemental_attunement'),
   };

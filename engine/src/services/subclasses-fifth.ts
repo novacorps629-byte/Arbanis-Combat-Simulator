@@ -1,7 +1,7 @@
 /**
  * The last group of subclasses outside the SRD (P53, our addition), from the sheets that Allen
- * checked against the 2024 Player's Handbook: the Great Old One Patron, the Illusionist and the Fey
- * Wanderer, and what the spirits of Summon Fey do. `subclasses.ts` calls these at the same moments as its own.
+ * checked against the 2024 Player's Handbook: the Great Old One Patron, the Illusionist, the Fey
+ * Wanderer and the Beast Master, and what the spirits of Summon Fey do. `subclasses.ts` calls these at the same moments as its own.
  */
 
 import type { DamageType, FeatureRule, SpellDef } from "../models/content";
@@ -26,6 +26,7 @@ const STEP = "Fey Step";
 const STRIKES = "Dreadful Strikes";
 const TWIST = "Beguiling Twist";
 const WANDERER = "Misty Wanderer";
+const FURY = "Bestial Fury";
 /** The side of a Tricksy spirit's Cube of Darkness, in squares. */
 const DARK = 2;
 
@@ -132,9 +133,59 @@ export function fifthSubclasses(tools: SubclassTools, kit: SubclassKit) {
     const level = tools.sheetOf(c)?.classes.find((x) => x.class_id === "ranger")?.level ?? 0;
     return [{ dice: level >= 11 ? "1d6" : "1d4", bonus: 0, type: "psychic" }];
   };
+  // --- Beast Master ----------------------------------------------------------------------------
+  /** Whom `c` commands: the companion it brought to the fight. */
+  const beastOf = (c: C): C | undefined =>
+    e.combatants.find(
+      (x) => x.summon?.by === c.id && x.summon.source.endsWith(":primal-companion") && up(x),
+    );
+  /** What the companion may do on its next turn, which comes right after its Ranger's. */
+  const commands = (c: C, f: FeatureActionLine): void => {
+    const beast = beastOf(c);
+    if (!beast) tools.fail(message("refusal.no_companion", { name: c.name }));
+    const told = e.marks.find((m) => m.kind === "heeding" && m.on === beast.id);
+    const word = f.subclass === "command_beast" ? "any" : "strike";
+    if (told?.word === "any" || told?.word === word)
+      tools.fail(message("refusal.already_used_turn_2", { name: c.name, feature: f.name }));
+    e.marks = e.marks.filter((m) => m !== told);
+    e.marks.push({
+      kind: "heeding",
+      label: f.name,
+      by: c.id,
+      on: beast.id,
+      ends: kit.until(beast, "end"),
+      damage: null,
+      word,
+    });
+    says(c, f.name, beast);
+  };
+  /** Bestial Fury: once per turn the companion's hit on its Ranger's quarry deals the mark's damage. */
+  const furious = (c: C, t: C): DamagePart[] => {
+    if (c.features_used.includes(FURY)) return [];
+    const by = e.combatants.find((x) => x.id === c.summon?.by);
+    const mark = e.marks.find(
+      (m) => m.kind === "quarry" && m.label === "Hunter's Mark" && m.by === by?.id && m.on === t.id,
+    );
+    if (!by || !mark?.damage || !knows(by, "bestial_fury")) return [];
+    c.features_used.push(FURY);
+    return [{ dice: mark.damage.dice, bonus: 0, type: mark.damage.type }];
+  };
+  /** Share Spells: the companion that a spell cast on `c` itself also affects. */
+  const shares = (c: C, spell: SpellDef, targets: readonly string[]): string | undefined => {
+    const m = spell.mechanics;
+    if (!m || !knows(c, "share_spells") || !targets.length || targets.some((id) => id !== c.id))
+      return undefined;
+    // What needs a place, a form or a weapon of its own can't be shared.
+    if (m.attack || m.teleports || m.zone || m.summon || m.shapes || m.weapon_attack || m.wielded)
+      return undefined;
+    const beast = beastOf(c);
+    return beast && apart(c, beast) <= 30 ? beast.id : undefined;
+  };
+
   /** Create Thrall: once per turn the spirit's hit on its caster's Hex target deals more. */
   const on_hit = (c: C, t: C, line: AttackLine | undefined): DamagePart[] => {
     if (line?.weapon && knows(c, "dreadful_strikes")) return dreadful(c, t);
+    if (line && c.summon?.source.endsWith(":primal-companion")) return furious(c, t);
     if (!line || c.summon?.source !== "summon-aberration") return [];
     if (c.features_used.includes(THRALL)) return [];
     const by = e.combatants.find((x) => x.id === c.summon?.by);
@@ -346,8 +397,9 @@ export function fifthSubclasses(tools: SubclassTools, kit: SubclassKit) {
   };
 
   const feature = (c: C, t: C, f: FeatureActionLine): boolean => {
-    if (f.subclass !== "clairvoyant_combatant") return false;
-    clairvoyant(c, t, f);
+    if (f.subclass === "command_beast" || f.subclass === "beast_strikes") commands(c, f);
+    else if (f.subclass === "clairvoyant_combatant") clairvoyant(c, t, f);
+    else return false;
     return true;
   };
 
@@ -359,6 +411,7 @@ export function fifthSubclasses(tools: SubclassTools, kit: SubclassKit) {
     on_hit,
     reflects,
     settle,
+    shares,
     steps,
     wanders,
     withstood,

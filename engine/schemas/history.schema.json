@@ -1100,7 +1100,8 @@
                                     "surge",
                                     "linked",
                                     "sly",
-                                    "doubled"
+                                    "doubled",
+                                    "heeding"
                                   ]
                                 },
                                 "kept": {
@@ -3748,6 +3749,9 @@
                                           "survival"
                                         ]
                                       },
+                                      "bonus_action": {
+                                        "type": "boolean"
+                                      },
                                       "stabilize": {
                                         "type": "boolean"
                                       }
@@ -4659,7 +4663,8 @@
                           "surge",
                           "linked",
                           "sly",
-                          "doubled"
+                          "doubled",
+                          "heeding"
                         ]
                       },
                       "kept": {
@@ -9500,6 +9505,9 @@
                 "survival"
               ]
             },
+            "bonus_action": {
+              "type": "boolean"
+            },
             "stabilize": {
               "type": "boolean"
             }
@@ -11218,6 +11226,9 @@
                         "stealth",
                         "survival"
                       ]
+                    },
+                    "bonus_action": {
+                      "type": "boolean"
                     },
                     "stabilize": {
                       "type": "boolean"

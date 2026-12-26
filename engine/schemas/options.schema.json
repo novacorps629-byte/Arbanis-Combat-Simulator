@@ -6102,6 +6102,9 @@
                 "survival"
               ]
             },
+            "bonus_action": {
+              "type": "boolean"
+            },
             "stabilize": {
               "type": "boolean"
             }
@@ -7872,6 +7875,9 @@
                         "stealth",
                         "survival"
                       ]
+                    },
+                    "bonus_action": {
+                      "type": "boolean"
                     },
                     "stabilize": {
                       "type": "boolean"

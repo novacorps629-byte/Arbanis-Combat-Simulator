@@ -957,6 +957,7 @@ export function subclassFeatures(tools: SubclassTools) {
       moods: fifth.steps,
       wanders: fifth.wanders,
       withstood: fifth.withstood,
+      shares: fifth.shares,
       standsIn: duplicity.standsIn,
     } as const),
     /** An attack roll of `c` that hits, and misses after all. */

@@ -696,7 +696,7 @@ const ALLOWED = {
   let_go: ['effect'],
   move: ['path', 'drags'],
   land: [],
-  help: ['target', 'stabilize'],
+  help: ['target', 'stabilize', 'bonus_action'],
   escape: ['effect', 'target', 'slip'],
   invoke: ['spell', 'use', 'target'],
   steed: ['does', 'target', 'to'],
@@ -707,7 +707,7 @@ const ALLOWED = {
   move_zone: ['zone', 'point'],
   dash: ['bonus_action', 'speed'],
   disengage: ['bonus_action'],
-  dodge: [],
+  dodge: ['bonus_action'],
   hide: ['bonus_action'],
   search: [],
   stand: [],
@@ -718,6 +718,18 @@ const ALLOWED = {
 /** What someone may do whom a Suggestion has told to leave. */
 const GOING = ['move', 'land', 'dash', 'disengage', 'dodge', 'stand', 'leave'];
 const FEATURE_REFUSED = ['force', 'cover', 'mode'];
+
+/** What a Beast Master's companion does on its own, and what it needs a command for (P53). */
+const UNTOLD = ['move', 'land', 'dodge', 'stand', 'lie', 'leave', 'escape', 'undo'];
+function beastRefusal(state, me, action) {
+  if (!me.summon?.source.endsWith(':primal-companion') || UNTOLD.includes(action.type) && !action.bonus_action) return null;
+  const ranger = memberOf(state, me.summon.by);
+  // "If you have the Incapacitated condition, the beast acts on its own."
+  if (!ranger || isDead(state, ranger) || !isConscious(state, ranger) || viewOf(state, ranger.id).conditions.includes('incapacitated')) return null;
+  const told = state.encounter.marks.find(({ kind, on }) => kind === 'heeding' && on === me.id)?.word;
+  if (told === 'any' || (told === 'strike' && action.type === 'attack')) return null;
+  return `${me.name} waits for a command from ${ranger.name}.`;
+}
 
 /** Our own rules on top of the engine's. Returns why not, or null. */
 function refusal(state, action) {
@@ -754,6 +766,8 @@ function refusal(state, action) {
     return refusal(there, cast);
   }
   if (isSentAway(state, who) && !GOING.includes(action.type)) return `${me.name} only wants to leave.`;
+  const heeds = beastRefusal(state, me, action);
+  if (heeds) return heeds;
   // Fast Hands is the engine's to check, for an item used so.
   if (action.bonus_action && !['use_item', 'cast'].includes(action.type) && !quickActions(state, who).includes(action.type)) {
     return `${me.name} can't take the ${capital(action.type)} action as a Bonus Action.`;
@@ -1036,6 +1050,14 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     if (quick.length) {
       for (const type of quick) {
         const label = `${capital(type)} as a Bonus Action`;
+        if (type === 'help') {
+          for (const { action, targets } of listed.standard.filter((x) => x.action.type === 'help')) {
+            for (const target of enemies(targets.ids)) {
+              add({ kind: 'action', cost: 'bonus_action', label: `Help against ${name(target)} as a Bonus Action`, target, action: { ...action, target, bonus_action: true } });
+            }
+          }
+          continue;
+        }
         add({ kind: 'action', cost: 'bonus_action', label, action: { type, id: who, bonus_action: true } });
         if (type === 'dash') addDashes({ bonus_action: true }, 'bonus_action', ' as a Bonus Action');
       }

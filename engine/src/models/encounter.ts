@@ -683,6 +683,8 @@ export const SpellMarkSchema = z.object({
     // `word` (Invoke Duplicity).
     "sly",
     "doubled",
+    // P53: `by` has told its companion `on` what to do on its turn: `any` action, or only a `strike`.
+    "heeding",
   ]),
   /** What a `kept` spell needs to do the same again. */
   kept: z
@@ -1617,6 +1619,8 @@ const HelpActionSchema = z.object({
   id: z.string(),
   target: z.string(),
   skill: z.enum(SKILLS).optional(),
+  /** Exceptional Training (Beast Master; our addition). */
+  bonus_action: z.boolean().optional(),
   /** First aid: try to stabilize the target, which is dying at 0 Hit Points (our addition). */
   stabilize: z.boolean().optional(),
 });

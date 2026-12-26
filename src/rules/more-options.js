@@ -319,6 +319,10 @@ const clear = (state, me, at) => Math.min(60, ...others(state, me, { ally: false
 const touches = (at, side, { position: { x, y }, size }) => x < at.x + side && x + size > at.x && y < at.y + side && y + size > at.y;
 /** What a Wild Magic Surge has left going on for someone. */
 const surging = (state, { id }, word) => state.encounter.marks.some((m) => m.kind === 'surge' && m.on === id && m.word === word);
+/** A Beast Master's companion, while it is up, and what it has been told to do on its turn. */
+export const beastOf = (state, me) => state.encounter.combatants.find((x) => x.summon?.by === me.id && x.summon.source.endsWith(':primal-companion') && !isDead(state, x));
+const told = (state, beast) => state.encounter.marks.find(({ kind, on }) => kind === 'heeding' && on === beast.id)?.word;
+
 const SECOND = {
   surge_teleport({ state, me, offer }) {
     if (!surging(state, me, 'hops')) return;
@@ -405,6 +409,14 @@ const SECOND = {
     const point = viewOf(state, me.id).rules.includes('improved_shadow_step') && sheet.play.uses.some(({ key: id, max, spent }) => id === 'monk:focus-points' && max > spent);
     if (shaded.length) offer({ to: shaded[0] }, { choose: { to: { feet: 60, squares: shaded.map(squareName) } } });
     if (point && all.length) offer({ to: all[0], amount: 1 }, { label: `${entry.label} (1 Focus Point, in any light, with an Unarmed Strike)`, choose: { to: { feet: 60, squares: all.map(squareName) } } });
+  },
+  command_beast({ state, me, entry, offer }) {
+    const beast = beastOf(state, me);
+    if (beast && told(state, beast) !== 'any') offer({}, { label: `${entry.label} (any action)`, target: beast.id });
+  },
+  beast_strikes({ state, me, entry, offer }) {
+    const beast = beastOf(state, me);
+    if (beast && !told(state, beast)) offer({}, { label: entry.label, target: beast.id });
   },
   blessing_of_the_trickster({ state, me, entry, offer, on }) {
     const { on: has } = state.encounter.marks.find(({ kind, by }) => kind === 'sly' && by === me.id) ?? {};

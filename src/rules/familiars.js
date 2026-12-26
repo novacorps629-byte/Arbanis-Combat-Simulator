@@ -26,13 +26,15 @@ export function bringFamiliars(state, keepers, act) {
   const turn = state.settings['familiar.initiative'] === 'own' ? 'own' : 'after_caster';
   for (const { id, familiar = {} } of keepers) {
     const { build, state: now } = state.characters[id];
-    if (familiar.form !== undefined) {
+    const own = engine.computePlaySheet(build, now, catalog).actions.filter(({ economy, summon }) => economy === 'before_fight' && summon);
+    // A Beast Master says which of the three beasts it has; a witch has only the one familiar.
+    const wanted = ({ id }) => id === familiar.form;
+    if (familiar.form !== undefined && !own.some(({ summon }) => summon.spec.forms.some(wanted))) {
       callFamiliar(state, id, familiar, act);
       continue;
     }
-    for (const { key, economy, summon } of engine.computePlaySheet(build, now, catalog).actions) {
-      if (economy !== 'before_fight' || !summon) continue;
-      const [{ id: form, summon: template }] = summon.spec.forms;
+    for (const { key, summon } of own) {
+      const { id: form, summon: template } = summon.spec.forms.find(wanted) ?? summon.spec.forms[0];
       act({ type: 'feature', id, feature: key, summon: { forms: [form], turn } });
       const { id: who } = state.encounter.combatants.at(-1);
       act({ type: 'place', id: who, ...(familiar.at ? parseSquare(familiar.at) : beside(state, id)) });

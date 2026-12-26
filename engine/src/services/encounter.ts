@@ -8877,6 +8877,8 @@ function run(
        * a spell, cast with the item.
        */
       brew?: { dc: number; attack_bonus?: number; modifier?: number; spell?: boolean };
+      /** The companion that shares a spell its caster casts on itself (Share Spells, P53). */
+      shared?: string;
       /** The item in its inventory that casts it. */
       item?: string;
       /** Where the caster or the target goes (Misty Step, Telekinesis, Levitate). */
@@ -8945,7 +8947,8 @@ function run(
     const kept = (t: EncounterCombatant) => magic && !!highest.shielded(c, t, reach);
     const aimed = targetIds.map(find).filter((t) => !options.area || !kept(t));
     const hands = options.through ? deliverer(c, spell, options.through) : c;
-    if (!options.area && !force) checkSpellRange(c, spell, aimed, hands);
+    const reached = aimed.filter((t) => t.id !== options.shared);
+    if (!options.area && !force) checkSpellRange(c, spell, reached, hands);
     let targets = options.area || force ? aimed : reflected(c, spell, aimed);
     checkSpellNeeds(c, spell, targets, options);
     // Broken Mirror (P35): "It affects the caster instead".
@@ -9304,6 +9307,7 @@ function run(
           })),
         ],
         keeps_concentration: again || !!force?.zone,
+        more_targets: options.shared ? 1 : 0,
         willing: new Set(
           casting?.unwilling_only
             ? targets.flatMap((t, i) => (alliesOf(e, c.id, t) ? [i] : []))
@@ -13920,7 +13924,7 @@ function run(
         if (d !== null && d > 5)
           refuse(message("refusal.feet_away_help_distracts", { target: t.name, d }));
       }
-      takeAction(c, "Help");
+      takeAction(c, "Help", action.bonus_action);
       e.helps.push({ by: c.id, on: t.id, skill: action.skill ?? null });
       notes.push(
         action.skill
@@ -16930,7 +16934,9 @@ function run(
       }
       const had = new Set<unknown>([...e.marks, ...e.zones]);
       dispelled = false;
-      result = castBy(c, given, aimed, {
+      const shared = area === null ? subclasses.shares(c, spell, aimed) : undefined;
+      result = castBy(c, given, shared ? [...aimed, shared] : aimed, {
+        shared,
         toward: action.area?.toward,
         through: action.through,
         two_handed: action.two_handed,

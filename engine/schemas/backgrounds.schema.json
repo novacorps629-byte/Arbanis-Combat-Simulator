@@ -1352,7 +1352,9 @@
               "misty_wanderer",
               "invoke_duplicity",
               "tricksters_transposition",
-              "improved_duplicity"
+              "improved_duplicity",
+              "bestial_fury",
+              "share_spells"
             ]
           }
         },
@@ -1587,7 +1589,9 @@
                   "blessing_of_the_trickster",
                   "invoke_duplicity",
                   "move_duplicity",
-                  "end_duplicity"
+                  "end_duplicity",
+                  "command_beast",
+                  "beast_strikes"
                 ]
               },
               "activates": {

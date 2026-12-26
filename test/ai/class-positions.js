@@ -2,6 +2,7 @@
 // have the same shape as those in positions.js, with the class that chooses as `class`. Both kinds
 // of tactics are asked for each of them (class-positions.rules.js), and what they get wrong is listed there.
 
+import { content } from '../rules/arena.js';
 import { hero } from '../rules/heroes.js';
 
 const did = (id) => ({ ids }) => ids.some((x) => x.startsWith(id));
@@ -14,6 +15,16 @@ const attacksFirst = (id) => ({ done }) => done.find(({ kind, target }) => targe
 const wakes = (id) => ({ events }) => events.some(({ type, who, change, from }) => type === 'hp' && who === id && change === 'healing' && from === 0);
 /** How many of the other side a spell with an area made roll a save. */
 const caught = (least) => ({ done, events }) => done.some(({ action }) => action.area && action.slot_level) && new Set(events.filter(({ type }) => type === 'save').map(({ who }) => who)).size >= least;
+
+/** Nobody of the other side stands beside it at the end of its turn. */
+const keepsAway = ({ state }) => {
+  const { combatants } = state.encounter;
+  const [me] = combatants;
+  return combatants.filter(({ side, position }) => side === 'right' && position)
+    .every(({ position: { x, y } }) => Math.max(x - me.position.x, me.position.x - x - 1, y - me.position.y, me.position.y - y - 1) > 1);
+};
+/** No spell with a slot above this level. */
+const slotsUpTo = (most) => ({ done }) => done.every(({ action }) => !(action.slot_level > most));
 
 const sheet = (copy, id) => copy.characters[id].state;
 const down = (copy, id) => {
@@ -39,6 +50,15 @@ const noSlots = (copy, id) => {
   state.spell_slots_spent = [4, 3, 3, 3, 3, 2, 2, 1, 1];
   state.pact_slots_spent = 4;
 };
+/** A hero with these spells prepared for certain, in the place of the first ones that fill up the list. */
+const prepares = (id, classId, ...spells) => {
+  const build = structuredClone(content.characters.get(id));
+  const key = `class:${classId}#prepared`;
+  const list = build.choices[key];
+  build.choices[key] = [...spells, ...list.filter((spell) => !spells.includes(spell))].slice(0, list.length);
+  content.characters.set(id, build);
+  return id;
+};
 const regrows = { amount: 15, stoppedBy: ['acid', 'fire'], max: 94 };
 
 const barbarian = (level) => hero('barbarian', level, { wanted: ['path-of-the-berserker'], name: `p-barbarian-${level}` });
@@ -54,8 +74,9 @@ const sorcerer = (level) => hero('sorcerer', level, { wanted: ['draconic-sorcery
 const aberrant = hero('sorcerer', 6, { wanted: ['aberrant-sorcery', 'fire-bolt'], name: 'p-aberrant-6' });
 const abjurer = hero('wizard', 6, { wanted: ['abjurer', 'mage-armor', 'shield', 'burning-hands', 'fire-bolt'], name: 'p-abjurer-6' });
 const warlock = (level, ...wanted) => hero('warlock', level, { wanted: ['fiend-patron', 'eldritch-blast', 'agonizing-blast', 'hex', 'poison-spray', 'fireball', 'ascendant-step', ...wanted], name: `p-warlock-${level}` });
-const wizard = (level) => hero('wizard', level, { wanted: ['evoker', 'fireball', 'hold-person', 'banishment'], name: `p-wizard-${level}` });
-const witch = (level) => hero('witch', level, { wanted: ['cauldron-witch', 'evil-eye', 'hideous-laughter', 'healing-word', 'hold-person'], name: `p-witch-${level}` });
+const wizard = (level) => prepares(hero('wizard', level, { wanted: ['evoker', 'fire-bolt', 'ray-of-frost', 'mage-armor', 'shield', 'misty-step', 'fireball', 'hold-person', 'banishment', 'cone-of-cold', 'counterspell'], name: `p-wizard-${level}` }),
+  'wizard', 'fireball', 'hold-person', 'chromatic-orb', ...(level >= 7 ? ['banishment'] : []), ...(level >= 11 ? ['cone-of-cold'] : []));
+const witch = (level) => hero('witch', level, { wanted: ['cauldron-witch', 'evil-eye', 'hideous-laughter', 'hold-person', 'healing-draught'], name: `p-witch-${level}` });
 
 export const classPositions = [
   {
@@ -98,7 +119,7 @@ export const classPositions = [
   {
     class: 'cleric', says: 'two friends are down: a level 5 Cleric wakes them both at once',
     left: [`${cleric(5)} C5`, `${fighter(5)} F5`, `${rogue(5)} F7`], right: ['ogre H5', 'ogre H7'], as: {}, change: (copy) => { down(copy, fighter(5)); down(copy, rogue(5)); },
-    best: both(wakes(fighter(5)), wakes(rogue(5))),
+    best: both(wakes(fighter(5)), wakes(rogue(5)), slotsUpTo(2)),
   },
   {
     class: 'cleric', says: 'six Skeletons close in on a level 5 Cleric: it turns them, or catches them in an area',
@@ -123,7 +144,7 @@ export const classPositions = [
   {
     class: 'druid', says: 'a level 11 Druid wakes a friend before it does anything else',
     left: [`${druid(11)} C5`, `${fighter(11)} F5`], right: ['stone-giant H5'], as: {}, change: (copy) => down(copy, fighter(11)),
-    best: wakes(fighter(11)),
+    best: both(wakes(fighter(11)), slotsUpTo(3)),
   },
   {
     class: 'fighter', says: 'a level 5 Fighter with few Hit Points takes a Second Wind, and attacks twice',
@@ -194,7 +215,7 @@ export const classPositions = [
   {
     class: 'sorcerer', says: 'a level 5 Sorcerer throws a Fireball at four Ogres who stand together',
     left: [`${sorcerer(5)} B5`], right: ['ogre I4', 'ogre I6', 'ogre K4', 'ogre K6'], as: {},
-    best: caught(3),
+    best: both(did('spell:fireball'), caught(3), keepsAway),
   },
   {
     class: 'sorcerer', says: 'a level 5 Sorcerer leaves the friends beside them out of its Fireball',
@@ -224,7 +245,7 @@ export const classPositions = [
   {
     class: 'warlock', says: 'a level 5 Warlock without slots aims a cantrip at the Ogre, and doesn\'t float up in the air instead',
     left: [`${warlock(5)} B5`, `${fighter(5)} F5`], right: ['ogre G5'], as: {}, change: (copy) => noSlots(copy, warlock(5)),
-    best: both(({ done }) => done.some(({ kind, target }) => kind === 'spell' && target === 'ogre'), never('levitate')),
+    best: both(({ done }) => done.some(({ kind, target }) => kind === 'spell' && target === 'ogre'), never('levitate'), keepsAway),
   },
   {
     class: 'warlock', says: 'poison did nothing to the first Glabrezu: a level 10 Warlock doesn\'t try it on the second',
@@ -239,12 +260,12 @@ export const classPositions = [
   {
     class: 'wizard', says: 'a level 5 Wizard throws a Fireball at four Ogres who stand together',
     left: [`${wizard(5)} B5`], right: ['ogre I4', 'ogre I6', 'ogre K4', 'ogre K6'], as: {},
-    best: caught(3),
+    best: both(did('spell:fireball'), caught(3), keepsAway),
   },
   {
-    class: 'wizard', says: 'a Fire Giant has burnt a friend: a level 11 Wizard tries something other than fire on it',
-    left: [`${wizard(11)} B5`, `${fighter(11)} H5`], right: ['fire-giant I5'], as: {}, change: (copy) => seen(copy, 'fire-giant', { dealt: 30, deals: { fire: 8, slashing: 22 } }),
-    best: ({ done }) => done.some(({ kind }) => kind === 'spell') && done.every(({ action }) => !/^(fire|burning|scorching)/.test(action.spell ?? '')),
+    class: 'wizard', says: 'a Fire Giant has burnt a friend: a level 11 Wizard spends a slot on something other than fire',
+    left: [`${wizard(11)} B5`, `${fighter(11)} H5`], right: ['fire-giant I5'], as: 'careful-caster', change: (copy) => seen(copy, 'fire-giant', { dealt: 30, deals: { fire: 8, slashing: 22 } }),
+    best: both(({ done }) => done.some(({ action }) => action.slot_level) && done.every(({ action }) => !/^(fire|burning|scorching)/.test(action.spell ?? '')), keepsAway),
   },
   {
     class: 'wizard', says: 'three giants are left: a level 13 Wizard doesn\'t banish them all, which would only put the fight off',
@@ -258,9 +279,9 @@ export const classPositions = [
   },
   {
     class: 'wizard', says: 'a level 6 Abjurer has Mage Armor and an Arcane Ward from before the fight, and keeps away from the Ogres',
-    left: [`${abjurer} C5`, `${fighter(6)} D5`], right: ['ogre H5', 'ogre H8'], as: 'careful-caster',
-    best: ({ state }) => sheet(state, abjurer).lasting.some(({ spell }) => spell === 'mage-armor') && sheet(state, abjurer).uses_spent['wizard:arcane-ward-made'] === 1
-      && state.encounter.combatants.filter(({ side }) => side === 'right').every(({ position: { x } }) => x - state.encounter.combatants[0].position.x > 1),
+    left: [`${abjurer} C5`, `${fighter(6)} D5`], right: ['ogre H5', 'ogre H8'], as: 'careful-party',
+    best: both(({ state }) => sheet(state, abjurer).lasting.some(({ spell }) => spell === 'mage-armor') && sheet(state, abjurer).uses_spent['wizard:arcane-ward-made'] === 1,
+      ({ done }) => done.some(({ action }) => action.slot_level), keepsAway),
   },
   {
     class: 'witch', says: 'a level 5 Witch lays a hex with its Bonus Action beside a spell',
@@ -268,9 +289,10 @@ export const classPositions = [
     best: both(({ done }) => done.some(({ cost }) => cost === 'bonus_action'), ({ done }) => done.some(({ cost }) => cost === 'action')),
   },
   {
-    class: 'witch', says: 'a friend is down: a level 11 Witch wakes them',
+    // Healing Word is on no witch's list. Withering is the only healing she has.
+    class: 'witch', says: 'a friend is down: a level 11 Witch wakes them, and stays out of reach herself',
     left: [`${witch(11)} C5`, `${fighter(11)} E5`], right: ['stone-giant H5'], as: {}, change: (copy) => down(copy, fighter(11)),
-    best: wakes(fighter(11)),
+    best: both(wakes(fighter(11)), keepsAway),
   },
   {
     class: 'witch', says: 'the Ogre laughs already: a level 5 Witch leaves it, and turns to the other',

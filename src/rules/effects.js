@@ -228,6 +228,15 @@ function spellEffect(state, me, { spell: id, slot_level: slot, pact, via, free, 
   const potent = spell.level === 0 && view.rules.includes('potent_cantrip');
   const damage = damageOf(m.damage.map((part) => ({ ...part, bonus: part.bonus + (part.add_modifier ? casting.modifier ?? 0 : 0) })));
   if (m.cantrip_scaling === 'dice') damage.dice *= cantrip;
+  // Agonizing Blast, Potent Spellcasting, Empowered Evocation: more damage from the caster's own spells (P28).
+  const more = from || !m.damage.length ? [] : (view.spell_damage ?? []).filter((x) => (!x.cantrip || spell.level === 0) && (x.list === null || spell.lists.includes(x.list) || x.also?.includes(id))
+    && (x.school === null || spell.school.toLowerCase() === x.school) && (x.damage_type === null || damage.types.includes(x.damage_type)) && (x.spell == null || x.spell === id));
+  // What only one of the damage rolls gets is shared out over the rays.
+  const rolls = m.projectiles ? m.projectiles.count + above * m.projectiles.upcast : m.cantrip_scaling === 'beams' ? cantrip : 1;
+  for (const { bonus, dice, one_roll: once } of more) {
+    damage.flat += (bonus ?? 0) / (once ? rolls : 1);
+    if (dice) damage.dice += average(dice).dice / (once ? rolls : 1);
+  }
   for (const part of m.upcast?.damage ?? []) damage.dice += above * average(part.dice).dice;
   const tricks = from ? {} : tricksFor(state, me, spell, level, metamagic);
   if (tricks.overchannel) damage.dice *= highest(m.damage);
@@ -272,6 +281,8 @@ function spellEffect(state, me, { spell: id, slot_level: slot, pact, via, free, 
   return {
     roll: m.attack ? 'attack' : m.save ? 'save' : 'none',
     ...(m.modifiers?.length || m.weapon_bonus ? { lays: spell.name } : {}),
+    // Magic Weapon "ends early if you cast it again": who has it from this caster already (P28).
+    ...(m.weapon_bonus ? { endsOn: state.encounter.marks.filter(({ by, label, modifier }) => modifier && by === me.id && label === spell.name).map(({ on }) => on) } : {}),
     // "ends early if the dryad casts the spell again": whom it would let go of.
     ...(via && me.monster !== null && castsOf(state, me.id, via)?.spells.some((x) => x.spell === id && x.note.includes('casts the spell again'))
       ? { letsGo: state.encounter.marks.filter(({ by, label }) => by === me.id && label === spell.name).map(({ on }) => on) } : {}),
@@ -1028,6 +1039,25 @@ export function legendaryLeft(state, me) {
   return ((me.in_lair && inLair) || uses) - me.legendary_used;
 }
 
+/**
+ * The best a character does from afar with a cantrip, turn after turn, and how far that reaches. It
+ * tells whoever fights with those to keep a distance, also when the action is spent (P28).
+ */
+function boltOf(state, c) {
+  if (c.monster !== null || c.form) return null;
+  const { catalog } = around(state);
+  let best = null;
+  for (const { id } of sheetOf(state, c.character).spells) {
+    const { level, mechanics: m } = catalog.spells[id] ?? {};
+    if (level !== 0 || !m?.damage.length || !(m.attack === 'ranged' || m.save)) continue;
+    const does = effectOf(state, { type: 'cast', id: c.id, spell: id });
+    if (!does || does.range < 20) continue;
+    const damage = (does.damage.dice + does.damage.flat) * (does.times ?? 1);
+    if (!best || damage > best.damage) best = { damage, range: does.range };
+  }
+  return best;
+}
+
 /** The parts of a creature that only its own side knows. */
 export function ownPart(state, id) {
   const view = viewOf(state, id);
@@ -1079,6 +1109,7 @@ export function ownPart(state, id) {
     // Who its Hunter's Mark or Hex is on, and the damage that adds to each hit.
     quarry: state.encounter.marks.filter(({ kind, by, damage }) => kind === 'quarry' && by === id && damage)
       .map(({ on, damage, item }) => ({ on, damage: average(damage.dice).dice, ...(item ? { attack: view.attacks.find((line) => line.item === item)?.name } : {}) })),
+    bolt: boltOf(state, c),
     strikes: c.summon?.cannot_attack ? [] : view.attacks.filter((line) => !line.granted_only).map((line) => {
       const { dice, flat, types } = damageOf(line.damage_parts);
       return {

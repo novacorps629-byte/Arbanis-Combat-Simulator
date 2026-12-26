@@ -914,17 +914,23 @@ function lyingRefusal(state, me) {
 
 /**
  * "You can end Concentration at any time (no action required)" (page 179). It is only an option when
- * every enemy that is left is away by that spell, as with Banishment, and comes back when it ends.
- * One from another plane stays away once the minute is over, so then it is better to wait.
+ * every enemy that is left is away by a spell that this side concentrates on, as with Banishment,
+ * this one's among them, and comes back when it ends. One from another plane stays away once the
+ * minute is over, so then it is better to wait. When two casters each hold one, the first to act
+ * lets go, and the other holds on.
  */
 function bringsBack(state, me) {
-  const spell = me.monster === null ? state.characters[me.character].state.concentration : me.concentration;
-  if (!spell) return false;
+  const spellOf = (c) => (c.monster === null ? state.characters[c.character].state.concentration : c.concentration);
+  if (!spellOf(me)) return false;
   const left = state.encounter.combatants.filter((c) => c.side !== me.side && !c.defeated && !c.departed && !isDead(state, c) && !(isDown(state, c) && !comesBack(c)));
   const { catalog } = around(state);
-  const forever = Object.values(catalog.spells).find(({ name }) => name === spell)?.mechanics?.banishes?.forever_types ?? [];
-  const stays = (c) => forever.some((type) => type.toLowerCase() === engine.creatureTypeOf(context(state), c).toLowerCase());
-  return left.length > 0 && left.every((c) => c.away?.by === me.id && c.away.spell === spell) && !left.some(stays);
+  const holds = ({ away }) => {
+    const by = away?.by ? memberOf(state, away.by) : null;
+    return by?.side === me.side && spellOf(by) === away.spell;
+  };
+  const stays = (c) => (Object.values(catalog.spells).find(({ name }) => name === c.away.spell)?.mechanics?.banishes?.forever_types ?? [])
+    .some((type) => type.toLowerCase() === engine.creatureTypeOf(context(state), c).toLowerCase());
+  return left.some(({ away }) => away?.by === me.id) && left.every((c) => holds(c) && !stays(c));
 }
 
 /**
@@ -1555,7 +1561,7 @@ export function isOver(state) {
  * all, once it has dropped (P28). `saves` counts what it made of its saves with each ability: up by
  * one for each that it made, and down by one for each that it failed.
  */
-const UNKNOWN = { damage: 0, acAbove: null, acAtMost: null, whole: 0, bloodiedAt: null, dealt: 0, deals: {}, spells: false, shrugs: [], saves: {} };
+const UNKNOWN = { damage: 0, acAbove: null, acAtMost: null, whole: 0, bloodiedAt: null, dealt: 0, deals: {}, spells: false, shrugs: [], takes: [], saves: {} };
 
 /** What the attacks in these events teach each side about the creatures they were aimed at. */
 function learn(state, events, action) {
@@ -1598,6 +1604,8 @@ function learn(state, events, action) {
       const regrowth = hurt.monster !== null && monsterOf(state, hurt).traits.find((trait) => trait.regeneration)?.regeneration;
       const shows = regrowth && !regrowth.needs_life && ((lost < 0 && !event.cause) || (event.to === 0 && !isDead(state, hurt)));
       const shrugs = (event.parts ?? []).filter(({ amount, taken, type }) => taken < amount && !(wet && type === 'fire')).map(({ type }) => type);
+      // What did all of its damage once: then it has no Resistance to it (P28).
+      const takes = (event.parts ?? []).filter(({ amount, taken, type }) => type && amount > 0 && taken >= amount).map(({ type }) => type);
       for (const side of foes(event.who)) {
         update(side, event.who, (old) => {
           const damage = Math.max(0, old.damage + lost);
@@ -1607,6 +1615,7 @@ function learn(state, events, action) {
             ...(bloodied ? { bloodiedAt: old.bloodiedAt ?? damage } : { whole: Math.max(old.whole, damage) }),
             ...(shows ? { regrows: { amount: regrowth.amount, stoppedBy: [...regrowth.stopped_by], max: event.to === 0 ? damage : old.regrows?.max ?? null } } : {}),
             ...(shrugs.length ? { shrugs: [...new Set([...old.shrugs, ...shrugs])] } : {}),
+            ...(takes.length ? { takes: [...new Set([...old.takes, ...takes])] } : {}),
           };
         });
       }
@@ -1657,7 +1666,7 @@ function knownOf(state, side, c) {
   const saves = { ...own.saves };
   for (const other of alike) for (const [ability, count] of Object.entries(other.saves)) saves[ability] = (saves[ability] ?? 0) + count;
   return {
-    ...own, saves, shrugs: [...new Set([own, ...alike].flatMap(({ shrugs }) => shrugs))],
+    ...own, saves, shrugs: [...new Set([own, ...alike].flatMap(({ shrugs }) => shrugs))], takes: [...new Set([own, ...alike].flatMap(({ takes }) => takes))],
     ...(own.regrows || !seen ? {} : { regrows: { ...seen, max: null } }),
   };
 }

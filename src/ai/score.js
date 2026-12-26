@@ -567,7 +567,7 @@ export function getsThrough(scene, { damage: { types }, choices }, target) {
   // Whoever chooses the damage type takes one that works.
   if (choices) return choices.every(knows) ? 0.3 : 1;
   if (types.length > 0 && types.every(knows)) return 0.3;
-  const own = (type) => !target.friend && noticesKind(scene) && OWN_ELEMENT.includes(type) && target.deals?.[type] > 0 && !target.kind.startsWith('humanoid');
+  const own = (type) => !target.friend && noticesKind(scene) && OWN_ELEMENT.includes(type) && target.deals?.[type] > 0 && !target.takes?.includes(type) && !target.kind.startsWith('humanoid');
   return types.length > 0 && types.every((type) => knows(type) || own(type)) ? 0.5 : 1;
 }
 
@@ -687,10 +687,12 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
     const care = (target === me ? priorities.survive : priorities.heal * (0.5 + teamwork)) / 3;
     let sum = 0;
     if (does.heal && target.left < target.max) {
-      const gained = Math.min(does.heal, target.max - target.left) / target.max;
-      // Waking someone gives back all their turns, a scratch hardly matters.
-      const need = target.down ? 0 : target.left <= target.max / 4 ? 1.6 : target.left <= target.max / 2 ? 1 : 0.3;
-      sum += care * Math.max(target.power, 4) * TURNS * (target.down ? 0.75 + 0.4 * gained : gained * need);
+      const from = target.left / target.max;
+      const to = Math.min(1, from + does.heal / target.max);
+      // Waking someone gives back all their turns, a scratch hardly matters. The Hit Points up to a
+      // quarter are worth the most, and those above half the least (P28).
+      const part = (low, high) => Math.max(0, Math.min(to, high) - Math.max(from, low));
+      sum += care * Math.max(target.power, 4) * TURNS * (target.down ? 0.75 + 0.4 * (to - from) : 1.6 * part(0, 0.25) + part(0.25, 0.5) + 0.3 * part(0.5, 1));
     }
     // A witch's familiar comes back after the fight, so it needs them least (P35).
     if (does.temporary > target.temporary && !target.down) sum += (target.huntsFor ? 0.4 : 1) * care * Math.max(target.power, 4) * TURNS * 0.3 * (does.temporary - target.temporary) / target.max;
@@ -720,7 +722,8 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
     if (does.arms && !target.down && !again(does, target)) sum += 0.6 * (priorities.kill / 3) * Math.max(0, does.arms - target.power) * TURNS;
     // An image between it and the enemy: whoever can't see it attacks with Disadvantage.
     if (does.veils && !target.down) sum += ((target === me ? priorities.survive : priorities.protect) / 3) * 0.2 * 1.6 * does.veils * dangerAt(scene, target, target.space);
-    if (does.weaponBonus && !target.down && !again(does, target)) {
+    // To move it from one friend who fights to another wins nothing (P28).
+    if (does.weaponBonus && !target.down && !again(does, target) && !scene.friends.some(({ id, down }) => !down && does.endsOn?.includes(id))) {
       const { damage = 0 } = bestWeapon(target) ?? {};
       sum += (priorities.kill / 3) * does.weaponBonus * (0.05 * damage + 0.6) * (damage ? target.attacksPerAction * TURNS : 0);
     }
@@ -827,11 +830,11 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
   if (does.conditions) sum += control * conditionWorth(target, does.conditions, chance, scene.standing.length - 1) * (does.level ? outlasts(scene, target) : 1);
   sum += brokenWorth(scene, does, target);
   // A scratch would only wake it.
-  if (target.wakes && expected > 0 && expected < left) sum -= chance * HOLDS.unconscious * target.power * (onlyHeld(scene) ? 1 - strengthOf(scene, expected, target) : 1);
+  if (target.wakes && expected > 0 && expected < left) sum -= chance * HOLDS.unconscious * target.power * (comesFirst(scene, target) ? 1 - strengthOf(scene, expected, target) : 1);
   // Whoever is paralyzed as well stays helpless when the laughing stops (P28).
   if (target.rouses && !has(target, 'paralyzed', 'stunned', 'petrified') && expected > 0 && expected < left) sum -= control * rousedWorth(scene, does, target, { chance, expected, attacks });
   // Whoever a Hypnotic Pattern holds can wait, as long as someone else is still fighting.
-  if (target.dazed && expected > 0 && expected < left && !onlyHeld(scene) && scene.standing.some(({ dazed, wakes }) => !dazed && !wakes)) sum -= chance * HOLDS.incapacitated * target.power;
+  if (target.dazed && expected > 0 && expected < left && !comesFirst(scene, target) && scene.standing.some(({ dazed, wakes }) => !dazed && !wakes)) sum -= chance * HOLDS.incapacitated * target.power;
   if (does.also) {
     // It only matters for someone the hit itself doesn't drop.
     const stays = clamp(0, 2 * (1.25 - full(does.damage) * dulls / left), 1);
@@ -880,6 +883,16 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
  * those who hit hard finish them one by one, and only what was summoned leaves them be.
  */
 const onlyHeld = ({ me, standing }) => !me.summoned && !me.huntsFor && standing.every((x) => x.wakes || x.tamed || x.rouses || x.dazed);
+/**
+ * Whether this is the one to begin with when all of them are held: the one hurt the most, or else the
+ * nearest to everybody. The others can sleep on until it is their turn, so nobody wakes two at once.
+ */
+function comesFirst(scene, target) {
+  if (!onlyHeld(scene)) return false;
+  scene.comesFirst ??= [...scene.standing].sort((a, b) => b.damage - a.damage || feetFromAll(scene, a) - feetFromAll(scene, b))[0].id;
+  return scene.comesFirst === target.id;
+}
+const feetFromAll = ({ friends, grid }, x) => friends.filter(({ down, space }) => !down && space).reduce((sum, { space }) => sum + distance(grid, space, x.space), 0);
 /** Friends who can act, and get at this enemy on their next turn. */
 function othersFor({ me, friends, grid }, target) {
   const gets = ({ space, strikes, speed }) => strikes.some(({ melee, reach, range }) => distance(grid, space, target.space) <= (melee ? speed + reach : range));
@@ -890,7 +903,7 @@ function othersFor({ me, friends, grid }, target) {
  * next turn. When there is none who can act and get at it, there is nobody to wait for.
  */
 function strengthOf(scene, expected, target) {
-  const better = othersFor(scene, target).filter(({ power }) => power > scene.me.power);
+  const better = othersFor(scene, target).filter(({ power, keeps = [] }) => power > scene.me.power && !keeps.some(({ on, condition }) => on === target.id && condition));
   return better.length ? Math.min(1, expected / Math.max(1, ...better.map(({ power }) => power))) : 1;
 }
 
@@ -901,9 +914,9 @@ function strengthOf(scene, expected, target) {
  * so do a familiar and whatever else was summoned, unless it is nearly dead.
  */
 function rousedWorth(scene, { roll, half, festers }, target, { chance, expected, attacks }) {
-  const { me, standing } = scene;
+  const { me } = scene;
   const mine = (me.keeps ?? []).some(({ on, condition }) => on === target.id && condition);
-  const alone = !me.summoned && !me.huntsFor && standing.every((x) => x === target || x.rouses);
+  const alone = comesFirst(scene, target);
   const strength = strengthOf(scene, expected, target);
   // Half damage is damage too, and a Festering Hex hurts again and again.
   const wakes = 1 - (1 - 0.6) ** (Math.max(1, attacks) + (festers ? 1 : 0));

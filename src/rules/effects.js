@@ -875,6 +875,7 @@ export function ownPart(state, id) {
     attackAdvantage: traits.find((trait) => trait.attack_advantage)?.attack_advantage ?? null,
     ...traitPart(state, c),
     immunities: [...view.defenses.immunities],
+    summoned: Boolean(c.summon),
     // The witch whose curses it hunts, as Crann does with Ill-Wishing.
     huntsFor: view.attacks.some((line) => line.hunts_cursed) ? c.summon?.by ?? null : null,
     // A witch's save DC, and her familiar (P35).

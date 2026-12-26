@@ -103,3 +103,20 @@ test('a Cauldron Witch fights at every tier, and her mephits fight with her', ()
   }
   assert.ok(fought >= 4, `mephits acted in ${fought} fights of 5`);
 });
+
+test('Master of the Cauldron makes a Healing Draught when a friend is badly hurt and she has none', () => {
+  const me = witch('cauldron-witch', 10, 'healing-draught');
+  // With three mephits about, another one is no gain, so her Bonus Action is free.
+  const made = placed([`${me} C5`, 'fighter D5'], ['ogre M5'], me, (copy) => carrying(copy, me, ['smoke-pot', 'smoke-pot', 'smoke-pot']));
+  for (let i = 0; i < 3; i++) {
+    const boil = legalOptions(made.state).find(({ action }) => action.feature === 'witch:boil-over');
+    made.state = onTurnOf(applyOption(made.state, boil).state, me, (_, get) => { get(me).used.bonus_action = false; }, made.from);
+  }
+  const makes = (hp, brews) => turn({ ...made, state: changed(made.state, (copy) => {
+    carrying(copy, me, brews);
+    if (hp) copy.characters.fighter.state.hp.current = hp;
+  }, made.from) }, 'fast').done.some(({ action }) => action.becomes === 'healing-draught');
+  assert.equal(makes(4, ['smoke-pot']), true);
+  assert.equal(makes(4, ['smoke-pot', 'healing-draught']), false, 'she has one already');
+  assert.equal(makes(0, ['smoke-pot']), false, 'nobody is hurt');
+});

@@ -132,7 +132,7 @@ export function arbanisSteps(scene, { options }) {
   }
 
   // Master of the Cauldron: a Healing Draught for someone who needs one, when she has none left (P36).
-  const hurt = friends.some((x) => !x.dead && x.max >= me.max / 2 && x.left < 0.4 * x.max);
+  const hurt = friends.some((x) => !x.dead && !x.summoned && x.left < 0.4 * x.max);
   const makes = hurt && options.find(({ action, id }) => action.becomes === 'healing-draught' && !id.includes(':healing-draught:'));
   if (makes && !options.some(({ action }) => action.type === 'use_item' && action.item === 'healing-draught')) {
     steps.push({ value: 3 * profile.priorities.heal / 3, option: makes, why: 'to have something that heals' });

@@ -17,6 +17,7 @@ import { fullProfile } from './profile.js';
 import { arcaneSteps, changesFor } from './arcane.js';
 import { bardWarlockSteps } from './bard-warlock.js';
 import { holySteps } from './holy.js';
+import { itemSteps } from './items.js';
 import { martialSteps } from './martial.js';
 import { departures, fromAfar, highestSteps, inStoppedTime } from './highest.js';
 import { wildSteps } from './wild.js';
@@ -260,6 +261,7 @@ function takeTurn(state, scene, ahead) {
       ...wildSteps(scene, { options: others, elsewhere: mainBest, acted }),
       ...bardWarlockSteps(scene, { options: others, elsewhere: mainBest }),
       ...highestSteps(scene, { options: others, uses, elsewhere: mainBest }),
+      ...itemSteps(scene, { options: others }),
       ...monsterSteps(scene, { options: others, here: mainHere, acted, moves }),
     ]) {
       add(first && value > LITTLE ? top + value : value, option, why);

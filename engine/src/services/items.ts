@@ -104,7 +104,9 @@ export function carriedPowers(carrier: Carrier, catalog: Catalog): CarriedPower[
           ? null
           : Math.max(0, power.uses - (instance.powers_spent?.[usesOfPower(power)] ?? 0));
       // A potion or a thrown bead needs no hand before it's used.
-      const usable = item.active || (power.uses_up && !magic.attunement);
+      // The snake that a Staff of the Python has become still answers its owner.
+      const answers = power.recalls && item.away && (!magic.attunement || item.attuned);
+      const usable = item.active || answers || (power.uses_up && !magic.attunement);
       const wrongClass =
         power.classes.length > 0 && !power.classes.some((x) => carrier.classes.includes(x));
       const variant = power.variants && !power.variants.includes(item.variant ?? "");
@@ -299,7 +301,7 @@ function attacksWith(
   for (const i of items) {
     const plain = lookup(catalog.weapons, i.base);
     const magic = i.magic;
-    if (!plain || !magic || (magic.attunement && !i.attuned)) continue;
+    if (!plain || !magic || i.away || (magic.attunement && !i.attuned)) continue;
     const weapon = changedWeapon(plain, magic, i.charges_left ?? null);
     const at = attacks.findIndex((a) => !a.item && a.name === plain.name);
     const own = attacks[at];

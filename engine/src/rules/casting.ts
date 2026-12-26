@@ -33,6 +33,7 @@ import {
   reactBefore,
   rerollHit,
   rerollInspired,
+  resistsMagic,
   rollD20,
   rollSavingThrow,
   type SaveResult,
@@ -116,6 +117,8 @@ export interface CastOptions {
   willing?: ReadonlySet<number>;
   /** It isn't magic, though it does what a spell does: a witch's thrown brew (our addition). */
   nonmagical?: boolean;
+  /** It is magic, but not a spell: what a rod or a staff does (P46; our addition). */
+  not_a_spell?: boolean;
   /** Whether a duplicate of `targets[target]` takes the hit instead (Mirror Image; ours). */
   decoyFor?: (target: number) => boolean;
   /**
@@ -292,6 +295,7 @@ export function castSpell(
     extraOnHit,
     willing,
     nonmagical = false,
+    not_a_spell = false,
     decoyFor,
     leapFrom,
     missed,
@@ -616,7 +620,9 @@ export function castSpell(
       // and you must use the new roll."
       const again = hit ? null : (seek?.(index, total, target.armor_class) ?? null);
       const sought =
-        again === null ? null : {
+        again === null
+          ? null
+          : {
               by: caster.id ?? caster.name,
               feature: "Seeking Spell",
               from: roll.d20,
@@ -743,6 +749,7 @@ export function castSpell(
       careful,
       heightened,
       magic: !nonmagical,
+      spell: !not_a_spell,
       modesFor: saveModesFor,
       succeed,
       willing,
@@ -792,6 +799,7 @@ export function castSpell(
     const effect = { ...f.save, dc, conditions: [] };
     const resolved = resolveSave(effect, followParts, [...targets, ...nearby], rng, decide, false, {
       magic: !nonmagical,
+      spell: !not_a_spell,
       damageRoll,
       dealer: caster,
     });
@@ -979,6 +987,8 @@ function resolveSave(
     heightened?: readonly number[];
     /** A spell's save (Magic Resistance applies). */
     magic?: boolean;
+    /** `false`: a magical effect that isn't a spell. */
+    spell?: boolean;
     modesFor?: CastOptions["saveModesFor"];
     succeed?: CastOptions["succeed"];
     willing?: CastOptions["willing"];
@@ -1020,7 +1030,7 @@ function resolveSave(
       modes.push(modeReason("disadvantage", message("reason.heightened")));
     }
     // Magic Resistance: "Advantage on saving throws against spells".
-    if (metamagic.magic && (t.magic_resistance || t.rules.includes("spell_resistance"))) {
+    if (metamagic.magic && resistsMagic(t, metamagic.spell !== false)) {
       modes.push(modeReason("advantage", message("reason.magic_resistance", { name: t.name })));
     }
     return rollSavingThrow(t, effect.ability, effect.dc, {

@@ -17,7 +17,7 @@ import { engineGrid } from '../core/engine-grid.js';
 import { createGrid, key, parseSquare, segmentsMeet, spaceForSize, squareName } from '../core/grid.js';
 import { createStreams, rollDie } from '../core/rng.js';
 import { credit, describeAction } from '../log/events.js';
-import { abilitiesOf, cursersOf, effectOf, healReachOf, hitPowers, itemCost, isReckless, kindOf, looksOf, ownPart } from './effects.js';
+import { abilitiesOf, castBack, cursersOf, effectOf, healReachOf, hitPowers, itemCost, isReckless, kindOf, looksOf, ownPart } from './effects.js';
 import { isCharmedBy, isHiddenFrom, isSentAway, preyOf } from './senses.js';
 import { addTask, answer, ask, carryOn, doNext, lookAfter, question, wouldAsk } from './moments.js';
 import { addFeature, addMore, inAttacks, recoverable, attackChoices, castWays, featureRefusal, cubesBeside, forcePoints, isHelpful } from './more-options.js';
@@ -25,7 +25,7 @@ import { inventoryOf, itemPowers, listedPowers } from './item-options.js';
 import { addHigher, boostOn, elementsFor, typeAgainst } from './higher-options.js';
 import { addFromAfar, addHighest } from './highest-options.js';
 import { addNature, arrivalRefusal, offerNature, treeRefusal } from './nature.js';
-import { addBatters, addLifts, offerSpell } from './spell-options.js';
+import { addBatters, addLifts, addPlanted, offerSpell } from './spell-options.js';
 import { addShapes, shapeOf, shapeRefusal } from './shapes.js';
 import { addArcane } from './arcane-options.js';
 import { feetBetween, moveOptions, quickActions, spaceOf, specialMoves, startLift, startMove } from './movement.js';
@@ -670,6 +670,7 @@ const ALLOWED = {
   study: ['zone', 'phantasm'],
   lift: ['spell', 'target', 'to'],
   batter: ['zone', 'section', 'attack'],
+  pull_up: ['zone'],
   feature: null,
   save_action: ['ability', 'targets', 'area', 'multiattack', 'replaces', 'path'],
   deed: ['ability', 'to', 'target', 'multiattack'],
@@ -1024,6 +1025,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     addMore(state, me, { add, canPay });
     addLifts(state, me, { add, canPay });
     addBatters(state, me, { add, canPay });
+    addPlanted(state, me, { add, canPay });
     addHoly(state, me, { add, canPay });
     addShapes(state, me, { add, canPay });
     addNature(state, me, { add, canPay });
@@ -1472,9 +1474,17 @@ const isInBody = (state, id) => state.encounter.effects.some(({ source, place })
 function askedOf(state, side, { kind, recommended, about, action }) {
   const { dc, ...known } = about ?? {};
   const isOwn = (id) => memberOf(state, id)?.side === side;
-  const does = about?.d20 !== undefined && action.type === 'cast' && isOwn(action.id) ? effectOf(state, action) : null;
+  const does = about?.d20 !== undefined && action.type === 'cast' && isOwn(action.id) ? effectOf(state, action)
+    : kind === 'reflect_enchantment' ? castBack(state, about.target, about) : null;
   const powers = kind === 'item_hit' ? hitPowers(state, about.by, about.target) : null;
   return { kind, recommended, ...(powers ? { powers } : {}), ...known, ...(dc !== undefined && !isOwn(about.by) ? { dc } : {}), ...(does ? { does } : {}) };
+}
+
+/** The smoke and fog that stands in this creature's way: not the insects of its own staff (page 246). */
+function cloudsFor(state, who) {
+  const { clouds } = state.map;
+  const own = state.encounter.zones.filter((z) => z.clear_to_caster && z.by === who).map(({ id }) => id);
+  return own.length ? clouds.filter(({ zone }) => !own.includes(zone)) : clouds;
 }
 
 export function observe(state, side) {
@@ -1559,7 +1569,7 @@ export function observe(state, side) {
     can: onTurn ? abilitiesOf(state, who, listedFor(state, who), optionId) : [],
     map: state.map.id,
     // The whole map, with its doors and clouds as they are now. createGrid reads it.
-    ground: { map: around(state).content.maps.get(state.map.id), doors: state.map.doors, clouds: state.map.clouds, lights: state.map.lights, flooded: state.map.flooded, glows: state.map.glows, openings: state.map.openings, settings: state.settings.grid },
+    ground: { map: around(state).content.maps.get(state.map.id), doors: state.map.doors, clouds: mine ? cloudsFor(state, who) : state.map.clouds, lights: state.map.lights, flooded: state.map.flooded, glows: state.map.glows, openings: state.map.openings, settings: state.settings.grid },
     zones: encounter.zones.map((z) => ({
       id: z.id,
       label: z.label,

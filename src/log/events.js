@@ -388,6 +388,7 @@ function causeOf(action, nameOf) {
     case 'deed': return action.ability;
     case 'undo': return 'Getting free';
     case 'let_go': return 'Let go';
+    case 'pull_up': return 'Pull up the rod';
     case 'shift': return 'Wild Shape';
     case 'wake': return 'Shake awake';
     case 'wield': return nameOf('spell', action.spell);

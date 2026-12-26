@@ -186,7 +186,9 @@ export function carriedItems(
     )?.[1];
     const base = shifted ?? (magic ? (i.base ?? onlyBase(magic)) : i.item);
     const active = magic
-      ? (magic.active_when === "carried" || i.equipped) && (!magic.attunement || i.attuned)
+      ? (magic.active_when === "carried" || i.equipped) &&
+        (!magic.attunement || i.attuned) &&
+        !i.away
       : false;
     return {
       id: i.id,
@@ -197,6 +199,7 @@ export function carriedItems(
       equipped: i.equipped,
       active,
       attuned: i.attuned,
+      ...(i.away ? { away: true } : {}),
       variant: i.variant,
       charges_left: magic?.charges == null ? null : magic.charges - i.charges_spent,
     };
@@ -616,8 +619,7 @@ export function combatantFromCharacter(
       (sum, u) => (u.key === "bard:bardic-inspiration" ? sum + u.max - u.spent : sum),
       0,
     ),
-    dark_ones_own_luck:
-      sheet.rules.includes("dark_ones_own_luck") && left("dark-ones-own-luck"),
+    dark_ones_own_luck: sheet.rules.includes("dark_ones_own_luck") && left("dark-ones-own-luck"),
     proficient_skills: sheet.skills.flatMap((line) => (line.proficient_from ? [line.skill] : [])),
     spell_damage: sheet.spell_damage,
     inspiration_die: null,
@@ -1684,6 +1686,12 @@ export function applyAction(
       if (action.spent < 0 || action.spent > (magic?.charges ?? 0))
         fail(message("refusal.charges_range", { max: magic?.charges ?? 0 }));
       item.charges_spent = action.spent;
+      break;
+    }
+    case "set_away": {
+      const item = needItem(action.id);
+      if (action.away) item.away = true;
+      else delete item.away;
       break;
     }
     case "spend_power": {

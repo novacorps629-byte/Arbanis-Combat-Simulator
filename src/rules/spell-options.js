@@ -8,7 +8,7 @@ import { distance, key, spaceSquares, squareName, standBlocked } from '../core/g
 import { itemCasting } from './effects.js';
 import { around, context, isDead, memberOf, viewOf } from './fight.js';
 import { itemPowers } from './item-options.js';
-import { spaceOf } from './movement.js';
+import { feetBetween, spaceOf } from './movement.js';
 import { placesNear } from './nature.js';
 import { isHiddenFrom } from './senses.js';
 import { offerForms } from './shapes.js';
@@ -229,6 +229,16 @@ export function addLifts(state, me, { add, canPay }) {
     const does = { roll: 'save', ability: m.save.ability, dc, damage: nothing, range: Number.parseInt(spell.range, 10), conditions: [{ condition: 'restrained', until: true }] };
     const option = (to) => ({ id: `spell:lift:${spell.id}:${x.id}`, kind: 'spell', cost: 'action', label: `${held} again at ${x.name}`, target: x.id, does, choose: { to: { feet: m.carries } }, action: action(x, to) });
     add(option({ ...x.position, altitude: Math.min(FEET_UP, x.altitude + FEET_UP) })) || add(option());
+  }
+}
+
+/** A planted Rod of Alertness: "a creature takes a Magic action to pull the rod from the ground" (page 241). */
+export function addPlanted(state, me, { add, canPay }) {
+  if (!canPay.action) return;
+  for (const zone of state.encounter.zones.filter(({ planted, point }) => planted && point)) {
+    const at = { position: { x: Math.floor(zone.point.x), y: Math.floor(zone.point.y) }, size: 1, altitude: 0 };
+    if (feetBetween(state, spaceOf(state, me.id), at) > 5) continue;
+    add({ id: `action:pull-up:${zone.id}`, kind: 'action', cost: 'action', label: `Pull the rod of the ${zone.label} from the ground`, action: { type: 'pull_up', id: me.id, zone: zone.id } });
   }
 }
 

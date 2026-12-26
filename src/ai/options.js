@@ -57,7 +57,8 @@ function shared(scene, entry) {
   const parts = entry.does.parts.map(({ target, does }) => ({ does, x: all.find(({ id }) => id === target) })).filter(({ x }) => x);
   if (!parts.length) return [];
   const extra = Math.max(...parts.map((part) => ruleWorth(scene, { ...entry, does: part.does }, part.x))) - price(scene, entry.does);
-  const value = parts.reduce((sum, part) => sum + worthOn(scene, part.does, part.x), 0) + extra;
+  // A scroll that is hard to read may do nothing at all.
+  const value = (entry.does.works ?? 1) * parts.reduce((sum, part) => sum + worthOn(scene, part.does, part.x), 0) + extra;
   return value > 0 ? [{ x: scene.me, by: [value, value, value], does: entry.does, attacks: 1, extra, parts }] : [];
 }
 
@@ -90,11 +91,16 @@ export function usesOf(scene, extras = []) {
   const { me, foes, friends, view } = scene;
   const uses = [];
   const help = me.helper && !me.used.action ? [{ ...HELP, action: { type: 'help', id: me.id } }] : [];
+  // One's own slots come back, and a scroll or a wand that crumbles does not: the same spell is cast
+  // from a slot first, unless the item makes it much stronger.
+  const ownFirst = ({ kind, action, does: { charge } }) => kind === 'item' && (charge?.gone || charge?.last)
+    && view.can.some((own) => own.kind === 'spell' && own.action.spell === action.spell && own.does.level <= charge.level + 1 && charge.level <= own.does.level + 1);
   for (const entry of [...view.can, ...extras, ...help]) {
     const { does, kind } = entry;
+    if (ownFirst(entry)) continue;
     // Another shape is weighed against all of a turn (wild.js).
     // So is leaving, and stopping time (highest.js).
-    if (does.extraAction || does.grants || does.shape || does.parts?.[0]?.does.shape || does.leaves || does.stops || does.useless) continue;
+    if (does.extraAction || does.grants || does.shape || does.parts?.[0]?.does.shape || does.leaves || does.stops || does.useless || does.recalls) continue;
     if (does.parts) {
       const targets = shared(scene, entry);
       if (targets.length) uses.push({ entry, slot: slotOf(entry), targets, reach: 0 });

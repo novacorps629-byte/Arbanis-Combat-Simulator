@@ -263,6 +263,9 @@
                 },
                 "sighted": {
                   "type": "boolean"
+                },
+                "seen": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -3564,6 +3567,9 @@
                   ]
                 },
                 "clear_to_caster": {
+                  "type": "boolean"
+                },
+                "planted": {
                   "type": "boolean"
                 },
                 "light": {

@@ -98,10 +98,11 @@ export function wildSteps(scene, { options, elsewhere, acted }) {
   // A command for its companion (P53): worth what the beast could do with it on its own turn, right after.
   const beast = me.companion && friends.find(({ id }) => id === me.companion.id);
   if (beast?.space && !beast.down) {
-    const reach = beast.speed + 5;
+    // Exceptional Training lets it Dash there with a Bonus Action, when it is told with one.
+    const reach = beast.speed * (me.companion.trained && options.some(({ action }) => action.feature?.endsWith(':command-beast')) ? 2 : 1) + 5;
     const near = standing.filter((x) => distance(scene.grid, beast.space, x.space) <= reach);
-    const blow = (who, x, melee) => Math.max(0, ...who.strikes.filter((y) => !melee || y.melee).map(({ melee: close, bonus, damage }) =>
-      worthOn(scene, { roll: 'attack', bonus, critical: 20, melee: close, damage: { dice: damage, flat: 0, types: [] } }, x)));
+    const blow = (who, x, melee) => Math.max(0, ...who.strikes.filter((y) => !melee || y.melee).map(({ melee: close, bonus, damage, types = [] }) =>
+      worthOn(scene, { roll: 'attack', bonus, critical: 20, melee: close, damage: { dice: damage, flat: 0, types } }, x)));
     const value = Math.max(0, ...near.map((x) => blow(beast, x, true))) * Math.max(1, beast.attacksPerAction ?? 1);
     const tell = (name) => options.find(({ action }) => action.feature?.endsWith(`:${name}`));
     const command = tell('command-beast');

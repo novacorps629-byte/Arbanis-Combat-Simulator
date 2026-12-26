@@ -1752,7 +1752,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -2642,7 +2651,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -4494,7 +4512,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -5384,7 +5411,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -6962,7 +6998,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -7852,7 +7897,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -9454,7 +9508,16 @@
                               "maximum": 9007199254740991
                             },
                             "sees_invisible": {
-                              "type": "boolean"
+                              "anyOf": [
+                                {
+                                  "type": "boolean"
+                                },
+                                {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 9007199254740991
+                                }
+                              ]
                             },
                             "unless_senses": {
                               "type": "array",
@@ -10906,7 +10969,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -11796,7 +11868,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -13515,7 +13596,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -14405,7 +14495,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -16155,7 +16254,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -17045,7 +17153,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -18728,7 +18845,16 @@
                                 "maximum": 9007199254740991
                               },
                               "sees_invisible": {
-                                "type": "boolean"
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  }
+                                ]
                               },
                               "unless_senses": {
                                 "type": "array",
@@ -19618,7 +19744,16 @@
                                 "maximum": 9007199254740991
                               },
                               "sees_invisible": {
-                                "type": "boolean"
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  }
+                                ]
                               },
                               "unless_senses": {
                                 "type": "array",
@@ -21931,7 +22066,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -22821,7 +22965,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -23722,6 +23875,9 @@
                   "type"
                 ],
                 "additionalProperties": false
+              },
+              "scorches_held": {
+                "type": "boolean"
               },
               "barbed": {
                 "type": "object",
@@ -25770,7 +25926,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -26660,7 +26825,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -28512,7 +28686,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -29402,7 +29585,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -30980,7 +31172,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -31870,7 +32071,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -33472,7 +33682,16 @@
                               "maximum": 9007199254740991
                             },
                             "sees_invisible": {
-                              "type": "boolean"
+                              "anyOf": [
+                                {
+                                  "type": "boolean"
+                                },
+                                {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 9007199254740991
+                                }
+                              ]
                             },
                             "unless_senses": {
                               "type": "array",
@@ -34924,7 +35143,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -35814,7 +36042,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -37533,7 +37770,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -38423,7 +38669,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -40173,7 +40428,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -41063,7 +41327,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -42746,7 +43019,16 @@
                                 "maximum": 9007199254740991
                               },
                               "sees_invisible": {
-                                "type": "boolean"
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  }
+                                ]
                               },
                               "unless_senses": {
                                 "type": "array",
@@ -43636,7 +43918,16 @@
                                 "maximum": 9007199254740991
                               },
                               "sees_invisible": {
-                                "type": "boolean"
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  }
+                                ]
                               },
                               "unless_senses": {
                                 "type": "array",
@@ -45949,7 +46240,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -46839,7 +47139,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -47740,6 +48049,9 @@
                   "type"
                 ],
                 "additionalProperties": false
+              },
+              "scorches_held": {
+                "type": "boolean"
               },
               "barbed": {
                 "type": "object",
@@ -49788,7 +50100,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -50678,7 +50999,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -52530,7 +52860,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -53420,7 +53759,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -54998,7 +55346,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -55888,7 +56245,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -57490,7 +57856,16 @@
                               "maximum": 9007199254740991
                             },
                             "sees_invisible": {
-                              "type": "boolean"
+                              "anyOf": [
+                                {
+                                  "type": "boolean"
+                                },
+                                {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 9007199254740991
+                                }
+                              ]
                             },
                             "unless_senses": {
                               "type": "array",
@@ -58942,7 +59317,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -59832,7 +60216,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -61551,7 +61944,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -62441,7 +62843,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -64191,7 +64602,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -65081,7 +65501,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -66764,7 +67193,16 @@
                                 "maximum": 9007199254740991
                               },
                               "sees_invisible": {
-                                "type": "boolean"
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  }
+                                ]
                               },
                               "unless_senses": {
                                 "type": "array",
@@ -67654,7 +68092,16 @@
                                 "maximum": 9007199254740991
                               },
                               "sees_invisible": {
-                                "type": "boolean"
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  }
+                                ]
                               },
                               "unless_senses": {
                                 "type": "array",
@@ -69967,7 +70414,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -70857,7 +71313,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -71758,6 +72223,9 @@
                   "type"
                 ],
                 "additionalProperties": false
+              },
+              "scorches_held": {
+                "type": "boolean"
               },
               "barbed": {
                 "type": "object",
@@ -73806,7 +74274,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -74696,7 +75173,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -76548,7 +77034,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -77438,7 +77933,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -79016,7 +79520,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -79906,7 +80419,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -81508,7 +82030,16 @@
                               "maximum": 9007199254740991
                             },
                             "sees_invisible": {
-                              "type": "boolean"
+                              "anyOf": [
+                                {
+                                  "type": "boolean"
+                                },
+                                {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 9007199254740991
+                                }
+                              ]
                             },
                             "unless_senses": {
                               "type": "array",
@@ -82960,7 +83491,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -83850,7 +84390,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -85569,7 +86118,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -86459,7 +87017,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -88209,7 +88776,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -89099,7 +89675,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -90782,7 +91367,16 @@
                                 "maximum": 9007199254740991
                               },
                               "sees_invisible": {
-                                "type": "boolean"
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  }
+                                ]
                               },
                               "unless_senses": {
                                 "type": "array",
@@ -91672,7 +92266,16 @@
                                 "maximum": 9007199254740991
                               },
                               "sees_invisible": {
-                                "type": "boolean"
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  }
+                                ]
                               },
                               "unless_senses": {
                                 "type": "array",
@@ -93985,7 +94588,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -94875,7 +95487,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -95776,6 +96397,9 @@
                   "type"
                 ],
                 "additionalProperties": false
+              },
+              "scorches_held": {
+                "type": "boolean"
               },
               "barbed": {
                 "type": "object",
@@ -97898,7 +98522,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -98788,7 +99421,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -100640,7 +101282,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -101530,7 +102181,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -103108,7 +103768,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -103998,7 +104667,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -105600,7 +106278,16 @@
                               "maximum": 9007199254740991
                             },
                             "sees_invisible": {
-                              "type": "boolean"
+                              "anyOf": [
+                                {
+                                  "type": "boolean"
+                                },
+                                {
+                                  "type": "integer",
+                                  "minimum": 5,
+                                  "maximum": 9007199254740991
+                                }
+                              ]
                             },
                             "unless_senses": {
                               "type": "array",
@@ -107052,7 +107739,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -107942,7 +108638,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -109661,7 +110366,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -110551,7 +111265,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -112301,7 +113024,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -113191,7 +113923,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -114874,7 +115615,16 @@
                                 "maximum": 9007199254740991
                               },
                               "sees_invisible": {
-                                "type": "boolean"
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  }
+                                ]
                               },
                               "unless_senses": {
                                 "type": "array",
@@ -115764,7 +116514,16 @@
                                 "maximum": 9007199254740991
                               },
                               "sees_invisible": {
-                                "type": "boolean"
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  }
+                                ]
                               },
                               "unless_senses": {
                                 "type": "array",
@@ -118077,7 +118836,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -118967,7 +119735,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -119868,6 +120645,9 @@
                   "type"
                 ],
                 "additionalProperties": false
+              },
+              "scorches_held": {
+                "type": "boolean"
               },
               "barbed": {
                 "type": "object",
@@ -122241,7 +123021,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -123131,7 +123920,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -124983,7 +125781,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -125873,7 +126680,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -127451,7 +128267,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -128341,7 +129166,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -129943,7 +130777,16 @@
                                 "maximum": 9007199254740991
                               },
                               "sees_invisible": {
-                                "type": "boolean"
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  }
+                                ]
                               },
                               "unless_senses": {
                                 "type": "array",
@@ -131395,7 +132238,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -132285,7 +133137,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -134004,7 +134865,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -134894,7 +135764,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -136644,7 +137523,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -137534,7 +138422,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -139217,7 +140114,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -140107,7 +141013,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -142420,7 +143335,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -143310,7 +144234,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -144211,6 +145144,9 @@
                     "type"
                   ],
                   "additionalProperties": false
+                },
+                "scorches_held": {
+                  "type": "boolean"
                 },
                 "barbed": {
                   "type": "object",
@@ -146259,7 +147195,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -147149,7 +148094,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -149001,7 +149955,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -149891,7 +150854,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -151469,7 +152441,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -152359,7 +153340,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -153961,7 +154951,16 @@
                                 "maximum": 9007199254740991
                               },
                               "sees_invisible": {
-                                "type": "boolean"
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  }
+                                ]
                               },
                               "unless_senses": {
                                 "type": "array",
@@ -155413,7 +156412,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -156303,7 +157311,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -158022,7 +159039,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -158912,7 +159938,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -160662,7 +161697,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -161552,7 +162596,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -163235,7 +164288,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -164125,7 +165187,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -166438,7 +167509,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -167328,7 +168408,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -168229,6 +169318,9 @@
                     "type"
                   ],
                   "additionalProperties": false
+                },
+                "scorches_held": {
+                  "type": "boolean"
                 },
                 "barbed": {
                   "type": "object",
@@ -170277,7 +171369,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -171167,7 +172268,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -173019,7 +174129,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -173909,7 +175028,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -175487,7 +176615,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -176377,7 +177514,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -177979,7 +179125,16 @@
                                 "maximum": 9007199254740991
                               },
                               "sees_invisible": {
-                                "type": "boolean"
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  }
+                                ]
                               },
                               "unless_senses": {
                                 "type": "array",
@@ -179431,7 +180586,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -180321,7 +181485,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -182040,7 +183213,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -182930,7 +184112,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -184680,7 +185871,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -185570,7 +186770,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -187253,7 +188462,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -188143,7 +189361,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -190456,7 +191683,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -191346,7 +192582,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -192247,6 +193492,9 @@
                     "type"
                   ],
                   "additionalProperties": false
+                },
+                "scorches_held": {
+                  "type": "boolean"
                 },
                 "barbed": {
                   "type": "object",
@@ -194295,7 +195543,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -195185,7 +196442,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -197037,7 +198303,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -197927,7 +199202,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -199505,7 +200789,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -200395,7 +201688,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -201997,7 +203299,16 @@
                                 "maximum": 9007199254740991
                               },
                               "sees_invisible": {
-                                "type": "boolean"
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  }
+                                ]
                               },
                               "unless_senses": {
                                 "type": "array",
@@ -203449,7 +204760,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -204339,7 +205659,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -206058,7 +207387,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -206948,7 +208286,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -208698,7 +210045,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -209588,7 +210944,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -211271,7 +212636,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -212161,7 +213535,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -214474,7 +215857,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -215364,7 +216756,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -216265,6 +217666,9 @@
                     "type"
                   ],
                   "additionalProperties": false
+                },
+                "scorches_held": {
+                  "type": "boolean"
                 },
                 "barbed": {
                   "type": "object",
@@ -218387,7 +219791,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -219277,7 +220690,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -221129,7 +222551,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -222019,7 +223450,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -223597,7 +225037,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -224487,7 +225936,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -226089,7 +227547,16 @@
                                 "maximum": 9007199254740991
                               },
                               "sees_invisible": {
-                                "type": "boolean"
+                                "anyOf": [
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": 5,
+                                    "maximum": 9007199254740991
+                                  }
+                                ]
                               },
                               "unless_senses": {
                                 "type": "array",
@@ -227541,7 +229008,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -228431,7 +229907,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -230150,7 +231635,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -231040,7 +232534,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -232790,7 +234293,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -233680,7 +235192,16 @@
                                     "maximum": 9007199254740991
                                   },
                                   "sees_invisible": {
-                                    "type": "boolean"
+                                    "anyOf": [
+                                      {
+                                        "type": "boolean"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 5,
+                                        "maximum": 9007199254740991
+                                      }
+                                    ]
                                   },
                                   "unless_senses": {
                                     "type": "array",
@@ -235363,7 +236884,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -236253,7 +237783,16 @@
                                   "maximum": 9007199254740991
                                 },
                                 "sees_invisible": {
-                                  "type": "boolean"
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 5,
+                                      "maximum": 9007199254740991
+                                    }
+                                  ]
                                 },
                                 "unless_senses": {
                                   "type": "array",
@@ -238566,7 +240105,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -239456,7 +241004,16 @@
                                       "maximum": 9007199254740991
                                     },
                                     "sees_invisible": {
-                                      "type": "boolean"
+                                      "anyOf": [
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "integer",
+                                          "minimum": 5,
+                                          "maximum": 9007199254740991
+                                        }
+                                      ]
                                     },
                                     "unless_senses": {
                                       "type": "array",
@@ -240357,6 +241914,9 @@
                     "type"
                   ],
                   "additionalProperties": false
+                },
+                "scorches_held": {
+                  "type": "boolean"
                 },
                 "barbed": {
                   "type": "object",

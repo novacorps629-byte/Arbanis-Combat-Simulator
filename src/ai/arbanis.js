@@ -3,7 +3,7 @@
 
 import { distance } from '../core/grid.js';
 import { hitOf } from './react.js';
-import { easeOf, price, shareLost, TURNS, wanted, worth, worthOn } from './score.js';
+import { dangerAt, easeOf, price, shareLost, TURNS, wanted, worth, worthOn } from './score.js';
 
 const nothing = { dice: 0, flat: 0, types: [] };
 const saving = (more) => ({ roll: 'save', dc: 0, damage: nothing, range: 60, ...more });
@@ -69,8 +69,10 @@ function charmWorth(scene, { feature, by, target, total = 0, stake }, choice) {
       const [condition, to] = (choice ?? '').split('@');
       const next = find(to);
       if (!next || next.friend || next.down) return 0;
-      const bites = (me.bites ?? 0) + (next.cursedBy.includes(me.id) ? me.ripens ?? 0 : 0);
-      return worthOn(scene, saving({ dc, ability: 'cha', dire: true, damage: damage(bites, 'necrotic'), conditions: [{ condition, repeat_save: true }] }), next);
+      // A Festering Hex starts again with its smallest die, and hurts more with each failed save.
+      const [first = 0, ...later] = condition === 'festering-hex' ? me.festers ?? [] : [];
+      const does = { dc, ability: 'cha', dire: true, damage: damage((me.bites ?? 0) + first, 'necrotic'), conditions: [{ condition, repeat_save: true }] };
+      return worthOn(scene, saving({ ...does, ...(later.length ? { festers: later.slice(0, 3) } : {}), ripens: me.ripens ?? 0 }), next);
     }
     default: return 0;
   }
@@ -132,10 +134,14 @@ export function arbanisSteps(scene, { options }) {
   }
 
   // Master of the Cauldron: a Healing Draught for someone who needs one, when she has none left (P36).
-  const hurt = friends.some((x) => !x.dead && !x.summoned && x.left < 0.4 * x.max);
-  const makes = hurt && options.find(({ action, id }) => action.becomes === 'healing-draught' && !id.includes(':healing-draught:'));
+  // She gives up the brew that is worth the least. It is drunk on a later turn, so it is worth a bit less than
+  // healing now, and more for someone who will fall before then.
+  const hurt = friends.filter((x) => !x.dead && !x.summoned && x.left < 0.4 * x.max);
+  const [makes] = options.filter(({ action, heals }) => heals && action.becomes === 'healing-draught').sort((a, b) => a.kept - b.kept);
   if (makes && !options.some(({ action }) => action.type === 'use_item' && action.item === 'healing-draught')) {
-    steps.push({ value: 3 * profile.priorities.heal / 3, option: makes, why: 'to have something that heals' });
+    const gain = Math.max(0, ...hurt.map((x) => 0.8 * worthOn(scene, { roll: 'none', damage: nothing, heal: makes.heals }, x)
+      + (x.down || !x.space || dangerAt(scene, x, x.space) < x.left ? 0 : 0.3 * (profile.priorities.heal / 3) * worth({ power: Math.max(x.power, 4) }))));
+    if (gain) steps.push({ value: gain - price(scene, { share: 0.4 * makes.kept }), option: makes, why: 'to have something that heals' });
   }
 
   // Crusader's Mantle: 1d4 more with every weapon hit of whoever is near.

@@ -276,7 +276,7 @@ function addDeed(state, me, deed, { cost, action }, add, canPay = {}) {
         const near = ({ at }) => Math.min(Infinity, ...enemies.map((x) => feetTo(x, at)));
         const first = [...places].sort((a, b) => (deed.do === 'teleport' ? near(b) - near(a) : near(a) - near(b)))[0];
         const ways = places.map(({ path, at, drags, ...place }) => ({ ...place, at }));
-        offer({ ...extra, ...(deed.followed_by ? { attacks: deed.followed_by } : {}), choose: { to: { feet: deed.feet ?? null, squares: places.map(({ to }) => to), ways } } }, { ...(target ? { target } : {}), to: { ...plainAt(first.at) } });
+        offer({ ...extra, ...(deed.then === 'fuming' ? { steadies: true } : {}), ...(deed.followed_by ? { attacks: deed.followed_by } : {}), choose: { to: { feet: deed.feet ?? null, squares: places.map(({ to }) => to), ways } } }, { ...(target ? { target } : {}), to: { ...plainAt(first.at) } });
       };
       goes(undefined);
       if (deed.or_ally) {

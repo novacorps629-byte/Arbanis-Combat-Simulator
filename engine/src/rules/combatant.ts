@@ -87,6 +87,8 @@ export interface Combatant {
   /** Skill check bonuses by skill id (a monster lists only its proficient skills). */
   readonly skills: Readonly<Record<string, number>>;
   readonly defenses: Readonly<Required<Defenses>>;
+  /** Its Resistance to Fire comes only from being underwater (our addition). */
+  readonly soaked?: boolean;
   /** Active condition ids, implied ones included. */
   readonly conditions: readonly string[];
   readonly attacks: readonly AttackLine[];

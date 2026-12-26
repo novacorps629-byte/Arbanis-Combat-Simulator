@@ -6,7 +6,7 @@ import * as engine from '../../engine/dist/index.js';
 import { placeArea } from '../core/area.js';
 import { key, parseSquare, spaceForSize, spaceSquares, squareName, standBlocked } from '../core/grid.js';
 import { effectOf } from './effects.js';
-import { BOIL_OVER, BOILS_WITHIN } from './cauldron.js';
+import { BOIL_OVER, BOILS_WITHIN, seesPlace } from './cauldron.js';
 import { around, context, introduce, isDead, memberOf, viewOf } from './fight.js';
 import { addTask, doNext } from './moments.js';
 import { feetBetween, spaceOf } from './movement.js';
@@ -70,7 +70,9 @@ export function arrivalRefusal(state, action) {
     const { to } = action;
     if (!to) return 'Say where the mephit appears, with "to".';
     if (!isFree(state, to, 1)) return `There is no room at ${squareName(to)} for a mephit.`;
-    return feetBetween(state, spaceOf(state, action.id), { position: { x: to.x, y: to.y }, size: 1, altitude: 0 }) > BOILS_WITHIN ? `${squareName(to)} is too far away for Boil Over.` : null;
+    if (feetBetween(state, spaceOf(state, action.id), { position: { x: to.x, y: to.y }, size: 1, altitude: 0 }) > BOILS_WITHIN) return `${squareName(to)} is too far away for Boil Over.`;
+    const witch = memberOf(state, action.id);
+    return seesPlace(state, witch, to) ? null : `${witch.name} can't see ${squareName(to)}, and Boil Over needs that.`;
   }
   const spell = around(state).catalog.spells[action.type === 'cast' ? action.spell : action.feature === COMPANION && 'find-familiar'];
   if (!spell?.mechanics?.summon || action.item || spell.item_power) return null;
@@ -140,6 +142,8 @@ function summons(state, me, { spell, slot, range, phantasm }, offer) {
     dragons(state, me, { spell, slot, range, bonus, placed }, offer);
     return;
   }
+  // Another spirit would end the one it keeps up now. That is a waste while that one is still healthy.
+  const kept = state.encounter.combatants.some((x) => x.summon?.by === me.id && x.summon.concentration && !isDead(state, x) && viewOf(state, x.id).hp > viewOf(state, x.id).max_hp / 2);
   for (const form of mechanics.summon.forms) {
     // Poison Jab (page 136): 1d6 + 3 and the spell's level, and 1d4, half the spell's level of times.
     const spirit = SPIRITS[spell.id];
@@ -150,10 +154,12 @@ function summons(state, me, { spell, slot, range, phantasm }, offer) {
     const does = { roll: 'none', damage: nothing, range, level: slot, concentration: true, summons: { bonus, damage, attacks: Math.floor(slot / 2), hp } };
     const { at, squares } = placed(form);
     if (!at) continue;
-    // Create Thrall: without Concentration, for a minute (P53).
-    for (const unbound of UNBOUND[spell.id] && rules.includes(UNBOUND[spell.id]) ? [true, false] : [false]) {
+    // Create Thrall: without Concentration, for a minute (P53). A fight is over by then, so the computer
+    // has no use for the other way.
+    const freely = Boolean(UNBOUND[spell.id]) && rules.includes(UNBOUND[spell.id]);
+    for (const unbound of freely ? [true, false] : [false]) {
       offer(undefined, { targets: [], summon: { forms: [form.id] }, to: at, ...(unbound ? { unbound } : {}) }, {
-        way: unbound ? `${form.name}, without Concentration` : form.name, choose: { to: { feet: range, squares: squares.map(squareName) } }, does: { ...does, concentration: !unbound },
+        way: unbound ? `${form.name}, without Concentration` : form.name, choose: { to: { feet: range, squares: squares.map(squareName) } }, does: { ...does, concentration: !unbound, ...(!unbound && (freely || kept) ? { useless: true } : {}) },
       });
     }
   }
@@ -331,7 +337,7 @@ export function offerNature(state, me, { action, targets }, offer) {
   const spell = around(state).catalog.spells[action.spell];
   const m = spell?.mechanics;
   if (!m) return false;
-  const about = { action, spell, targets, slot: action.slot_level ?? spell.level, range: Number.parseInt(spell.range, 10) || 5, phantasm: /:phantasmal-(beast|fey)$/.test(action.free ?? '') };
+  const about = { action, spell, targets, slot: action.slot_level ?? spell.level, range: (Number.parseInt(spell.range, 10) || 5) + engine.spellRangeBonus(context(state), me, spell), phantasm: /:phantasmal-(beast|fey)$/.test(action.free ?? '') };
   if (m.imbues) imbues(state, me, about, offer);
   else if (m.heats_metal) heats(state, me, about, offer);
   else if (m.zone?.moves_along) packs(state, me, about, offer);

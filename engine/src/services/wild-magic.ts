@@ -132,7 +132,7 @@ export function wildMagic(tools: SubclassTools, kit: SubclassKit) {
     } else if (id === "magic-missile") {
       if (seen[0]) tools.castWildly(c, id, Array(7).fill(seen[0].id), 5);
     } else if (id === "polymorph") {
-      const { dc } = { dc: tools.sheetOf(c)?.spellcasting[0]?.save_dc ?? 10 };
+      const dc = tools.sheetOf(c)?.spellcasting.find((x) => x.list === "sorcerer")?.save_dc ?? 10;
       if (kit.fails(c, c, "wis", dc, "Polymorph")) tools.castWildly(c, id, [c.id], 4, "goat");
     } else if (["confusion", "fireball", "fog-cloud", "grease"].includes(id)) {
       tools.castWildly(c, id, null, { confusion: 4, fireball: 3 }[id as string] ?? 1);
@@ -147,9 +147,16 @@ export function wildMagic(tools: SubclassTools, kit: SubclassKit) {
       notes.push(message("feature.heals", { name: t.name, amount: total }));
     };
     const slot = (t: C) => {
-      const spent = (tools.sheetOf(t)?.play.spell_slots ?? [])
+      const now = tools.sheetOf(t)?.play;
+      const spent = (now?.spell_slots ?? [])
         .filter((x) => x.spent > 0)
         .sort((a, b) => a.level - b.level)[0];
+      const pact = now?.pact_magic;
+      if (pact?.spent && (!spent || pact.slot_level < spent.level)) {
+        tools.play(t, { type: "restore_pact_slot" });
+        notes.push(message("subclass.regains_slot", { name: t.name, level: pact.slot_level }));
+        return;
+      }
       if (!spent) return;
       tools.play(t, { type: "restore_slot", level: spent.level });
       notes.push(message("subclass.regains_slot", { name: t.name, level: spent.level }));
@@ -341,6 +348,10 @@ export function wildMagic(tools: SubclassTools, kit: SubclassKit) {
   /** After a spell cast with a slot. */
   const stirs = (c: C, spell: SpellDef): void => {
     if (e.round === 0 || !knows(c, "wild_magic_surge") || !spell.lists.includes("sorcerer")) return;
+    // The spell brings Tides of Chaos back, whether the surge it owes is rolled or chosen.
+    const tides = poolOf(c, TIDES);
+    const owed = !!tides?.spent;
+    if (tides && owed) tools.play(c, { type: "restore_use", key: tides.key });
     const tamed = poolOf(c, "tamed-surge");
     if (tamed && tamed.spent < tamed.max) {
       const ways = ROWS.slice(0, -1)
@@ -359,11 +370,8 @@ export function wildMagic(tools: SubclassTools, kit: SubclassKit) {
         return;
       }
     }
-    const tides = poolOf(c, TIDES);
-    if (tides?.spent) {
-      tools.play(c, { type: "restore_use", key: tides.key });
-      surges(c);
-    } else if (!c.features_used.includes(SURGE)) {
+    if (owed) surges(c);
+    else if (!c.features_used.includes(SURGE)) {
       c.features_used.push(SURGE);
       if (die(c, 20, SURGE) === 20) surges(c);
     }

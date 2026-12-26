@@ -570,6 +570,7 @@ test('The computer hides a wickmite in an item only while others of its side fig
   assert.ok(did.includes('Nestle') || did.includes('Gnaw'), did.join());
   const alone = turnOf(nestled(), 'wickmite', (_, get) => { get('wickmite').used.bonus_action = false; });
   assert.equal(chosen(alone).action.type, 'let_go');
+});
 
 // --- what the review of 26 December 2026 found ------------------------------------------------------
 

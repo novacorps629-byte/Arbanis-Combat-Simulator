@@ -57,11 +57,12 @@
       {
         "only": "form == 'metal'",
         "name": "Heated Body",
-        "text": "A creature that hits it with a melee attack takes 1d10 Fire damage.",
+        "text": "A creature that hits it with a melee attack, or starts its turn Grappled by it, takes 1d10 Fire damage.",
         "scorches": {
           "dice": "1d10",
           "type": "fire"
-        }
+        },
+        "scorches_held": true
       },
       {
         "only": "form == 'stone'",
@@ -99,7 +100,7 @@
       {
         "only": "form == 'clay'",
         "name": "Berserk Lashing",
-        "text": "When a creature within its reach hits it, it makes one Slam attack against that creature.",
+        "text": "When a creature damages it, it makes one Slam attack against that creature, or moves up to half its Speed toward it when it is out of reach.",
         "reacts": {
           "to": "struck",
           "uses": "Slam",

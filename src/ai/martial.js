@@ -267,15 +267,26 @@ function fifthSteps(scene, { all, best, threat, steps }) {
   const gap = (a, b) => (a.space && b.space ? distance(scene.grid, a.space, b.space) : Infinity);
   const goesOn = 0.6 * TURNS;
   // Half of those it tries it on shake it off. The strongest is also the likeliest to come for it.
-  const link = best(all('clairvoyant-combatant').filter(({ target }) => !(me.sureOf ?? []).includes(target)), (x) =>
-    0.5 * goesOn * (0.32 * me.power + 0.2 * threat * (x.power / Math.max(1, ...standing.map(({ power }) => power)))) - price(scene, { limited: true }));
+  // Another link would only end the one it has.
+  const isLinked = standing.some(({ id }) => id === me.mind?.on);
+  const link = best(isLinked ? [] : all('clairvoyant-combatant'), (x) =>
+    0.5 * goesOn * (0.32 * me.power + 0.2 * threat * (x.power / Math.max(1, ...standing.map(({ power }) => power)))) - price(scene, me.mind?.level ? { level: me.mind.level } : { limited: true }));
   if (link?.value > 0) steps.push({ first: true, value: link.value, option: link.option, why: `to foresee what ${link.x.name} does` });
 
   // Advantage for those who fight beside the illusion: the Cleric, and from level 17 its friends.
   const shares = me.rules?.includes('improved_duplicity');
   const helps = (x, foe) => !x.down && x.space && x.strikes?.some(({ melee }) => melee) && gap(x, foe) <= 5 + (x === me ? 0 : x.speed ?? 0);
   const gains = (foe) => [me, ...(shares ? friends.filter((x) => x !== me) : [])].filter((x) => helps(x, foe)).reduce((sum, x) => sum + 0.32 * x.power, 0);
-  const near = [...standing].sort((a, b) => a.near - b.near)[0];
+  // Not beside someone whom a blow would only wake.
+  const near = standing.filter((x) => !x.wakes && (!x.dazed || standing.every(({ dazed }) => dazed))).sort((a, b) => a.near - b.near)[0];
+  // Improved Duplicity heals someone beside the illusion as it ends, which takes no action.
+  const [over] = all('end-duplicity');
+  if (over && shares && me.double) {
+    const heals = { roll: 'none', damage: { dice: 0, flat: 0, types: [] }, range: 1000, heal: me.clericLevel };
+    const mended = Math.max(0, ...friends.concat(me).filter((x) => x === me || (x.space && gap({ space: me.double }, x) <= 5)).map((x) => worthOn(scene, heals, x)));
+    const leaves = near && distance(scene.grid, me.double, near.space) <= 5 ? goesOn * gains(near) : 0;
+    if (mended > leaves + price(scene, { limited: true, share: 0.2 })) steps.push({ first: true, value: mended - leaves, option: over, why: 'to be healed by its illusion' });
+  }
   const [double] = all('invoke-duplicity');
   const value = near && !me.double ? goesOn * gains(near) - price(scene, { limited: true, share: 0.4 }) : 0;
   const [follow] = all('move-duplicity');

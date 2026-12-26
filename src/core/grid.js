@@ -179,7 +179,7 @@ export function createGrid(map, { doors = {}, clouds = [], lights = [], flooded 
     width,
     height,
     wallSquares: listed(wallSquares),
-    difficult: listed(squares.difficult),
+    difficult: new Set([...listed(squares.difficult), ...listed(squares.shallow)]),
     water: new Set([...listed(squares.water), ...flooded]),
     running: listed(squares.running),
     ice: listed(squares.ice),

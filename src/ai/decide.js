@@ -23,7 +23,7 @@ import { departures, fromAfar, highestSteps, inStoppedTime } from './highest.js'
 import { wildSteps } from './wild.js';
 import { monsterSteps } from './monsters.js';
 import { answerFor } from './react.js';
-import { inOrder, playForward } from './ahead.js';
+import { inOrder, playForward, undoes } from './ahead.js';
 import { aidOf, bestFrom, extrasOf, feetOut, goalOf, goesWith, likedRange, slotOf, placesOf, placeWorth, plansFor, turnsFor, usesOf, wayHarm, waysOut } from './options.js';
 import { dangerAt, harm, lookAt, price, ruleWorth, shareLost, worth, worthOn } from './score.js';
 
@@ -99,6 +99,11 @@ function takeTurn(state, scene, ahead) {
   if (runs && others.some(({ id }) => id === 'move:leave')) {
     add(1000, others.find(({ id }) => id === 'move:leave'), 'leaves the fight');
   }
+  // Out of everyone's reach first, and then on its way (Etherealness, Ethereal Stride).
+  if (runs && mayAct && !me.ethereal && scene.standing.some(({ near }) => near <= 60)) {
+    const beyond = others.find(({ action }) => action.type === 'deed' && !action.targets && /^Ethereal(ness| Stride)/.test(action.ability));
+    if (beyond) add(950, beyond, 'to get out of reach');
+  }
   // Away from all of it at once, with whoever stands beside it (Teleport, Plane Shift).
   if (fleeing) for (const { value, option, why } of departures(scene, others)) add(value, option, why);
   if (prone) {
@@ -132,7 +137,9 @@ function takeTurn(state, scene, ahead) {
         const early = planned && slot !== 'main' && (mark || modifiers || boost || hastens || flies || holds || (cures && target.x === scene.me)) && whole.value > LITTLE ? here.does.main?.value ?? 0 : 0;
         // A smite is for the hit it has just made, and what is free can still come after it.
         const now = planned && use.entry.does.smites && others.some(({ id }) => id === optionOf(whole).id || id === use.entry.id) ? here.does.free?.value ?? 0 : 0;
-        add(whole.value + early + now, optionOf(whole), 'from here');
+        // A charm that the attacks would end comes after them.
+        if (undoes(here.does.main, whole)) add(Math.min(whole.value, here.does.main.value / 2), optionOf(whole), 'from here');
+        else add(whole.value + early + now, optionOf(whole), 'from here');
       }
     }
   }

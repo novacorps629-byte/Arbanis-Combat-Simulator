@@ -11,18 +11,21 @@ import {
   ABILITIES,
   type Ability,
   type MonsterDef,
+  type Size,
   SKILL_ABILITY,
   SKILLS,
   type Skill,
-  type Size,
   type SpellDef,
 } from "../models/content";
+import type { ShapeSource } from "../models/state";
 import type { ActiveSource, Resolution } from "./build-resolution";
 import { combatantFromMonster } from "./combatant";
 import { abilityModifier } from "./dice";
 import { type AttackLine, computeSheet, type DerivedSheet, type PlayContext, stat } from "./sheet";
 
-export type ShapeSource = "wild-shape" | "polymorph" | "shapechange";
+export type { ShapeSource };
+
+const isMind = (a: Ability): boolean => a === "int" || a === "wis" || a === "cha";
 
 /** The Beast Shapes table (p. 42), by Druid level: how many forms, their highest CR, and flying. */
 const BEAST_SHAPES = [
@@ -220,6 +223,35 @@ export function polymorphSheet(
   };
 }
 
+/** Animal Shapes (p. 108): as with Polymorph, but it retains these three scores. */
+export function animalSheet(own: DerivedSheet, form: MonsterDef, play: PlayContext): DerivedSheet {
+  const sheet = polymorphSheet(own, form, play);
+  const tired = -2 * play.exhaustion;
+  const kept = <T>(mine: Record<Ability, T>, its: Record<Ability, T>) =>
+    Object.fromEntries(ABILITIES.map((a) => [a, isMind(a) ? mine[a] : its[a]])) as Record<
+      Ability,
+      T
+    >;
+  const plain = (a: Ability) => own.modifiers[a] + tired;
+  return {
+    ...sheet,
+    scores: kept(own.scores, sheet.scores),
+    modifiers: kept(own.modifiers, sheet.modifiers),
+    saving_throws: Object.fromEntries(
+      ABILITIES.map((a) => [
+        a,
+        isMind(a) ? { modifier: plain(a), proficient: false } : sheet.saving_throws[a],
+      ]),
+    ) as DerivedSheet["saving_throws"],
+    ability_checks: Object.fromEntries(
+      ABILITIES.map((a) => [a, isMind(a) ? plain(a) : sheet.ability_checks[a]]),
+    ) as DerivedSheet["ability_checks"],
+    skills: sheet.skills.map((x) =>
+      isMind(x.ability) && !x.proficient_from ? { ...x, modifier: plain(x.ability) } : x,
+    ),
+  };
+}
+
 /**
  * A character's sheet while its own Shapechange lasts (p. 161, P27): as with Polymorph, but it
  * retains its "Intelligence, Wisdom, and Charisma scores", its proficiencies and its Spellcasting.
@@ -230,7 +262,7 @@ export function shapechangeSheet(
   play: PlayContext,
 ): DerivedSheet {
   const sheet = polymorphSheet(own, form, play);
-  const mind = (a: Ability) => a === "int" || a === "wis" || a === "cha";
+  const mind = isMind;
   const kept = <T>(mine: Record<Ability, T>, its: Record<Ability, T>) =>
     Object.fromEntries(ABILITIES.map((a) => [a, mind(a) ? mine[a] : its[a]])) as Record<Ability, T>;
   const modifiers = kept(own.modifiers, sheet.modifiers);
@@ -267,25 +299,95 @@ export function shapechangeSheet(
   };
 }
 
+/** The Beast's statistics with the target's own Intelligence, Wisdom and Charisma (Animal Shapes). */
+function withMind(own: MonsterDef, form: MonsterDef): Partial<MonsterDef> {
+  const kept = <T>(mine: (a: Ability) => T, its: Record<Ability, T>) =>
+    Object.fromEntries(ABILITIES.map((a) => [a, isMind(a) ? mine(a) : its[a]])) as Record<
+      Ability,
+      T
+    >;
+  return {
+    abilities: kept((a) => own.abilities[a], form.abilities),
+    saving_throws: kept((a) => abilityModifier(own.abilities[a]), form.saving_throws),
+  };
+}
+
 /** Stat blocks in another's form, made once: the reducer asks for them often. */
-const SHAPED = new WeakMap<MonsterDef, WeakMap<MonsterDef, MonsterDef>>();
+const SHAPED = new WeakMap<MonsterDef, WeakMap<MonsterDef, Map<ShapeSource, MonsterDef>>>();
 
 /** A monster's stat block while Polymorph lasts on it: the Beast's, with what the target retains. */
-export function shapedMonster(own: MonsterDef, form: MonsterDef): MonsterDef {
-  const known = SHAPED.get(own)?.get(form);
+export function shapedMonster(
+  own: MonsterDef,
+  form: MonsterDef,
+  source: ShapeSource = "polymorph",
+): MonsterDef {
+  const known = SHAPED.get(own)?.get(form)?.get(source);
   if (known) return known;
   const made: MonsterDef = {
     ...form,
     id: own.id,
     name: own.name,
-    creature_type: own.creature_type,
+    // True Polymorph (p. 170) doesn't say that the target retains its creature type.
+    creature_type: source === "true-polymorph" ? form.creature_type : own.creature_type,
+    ...(source === "animal-shapes" ? withMind(own, form) : {}),
     alignment: own.alignment,
     hit_points: own.hit_points,
     hit_dice: own.hit_dice,
     cr: own.cr,
     xp: own.xp,
   };
-  const forms = SHAPED.get(own) ?? new WeakMap<MonsterDef, MonsterDef>();
-  SHAPED.set(own, forms.set(form, made));
+  const forms = SHAPED.get(own) ?? new WeakMap<MonsterDef, Map<ShapeSource, MonsterDef>>();
+  const ways = forms.get(form) ?? new Map<ShapeSource, MonsterDef>();
+  SHAPED.set(own, forms.set(form, ways.set(source, made)));
+  return made;
+}
+
+type Shift = Extract<NonNullable<MonsterDef["actions"][number]["deed"]>, { do: "shift" }>;
+export type MonsterForm = Shift["forms"][number];
+
+/** What a stat block's Shape-Shift can do, found once (P32). */
+const SHIFTS = new WeakMap<MonsterDef, Shift | null>();
+export function shiftOf(def: MonsterDef): Shift | null {
+  const known = SHIFTS.get(def);
+  if (known !== undefined) return known;
+  const deeds = [...def.actions, ...def.bonus_actions].map((x) => x.deed);
+  const found = deeds.find((x): x is Shift => x?.do === "shift") ?? null;
+  SHIFTS.set(def, found);
+  return found;
+}
+
+/** Whether an ability is there in a form: "Bite (Wolf or Hybrid Form Only)". */
+const inForm = (name: string, { is }: MonsterForm): boolean => {
+  const only = /\(([^()]*) Form Only\)/i.exec(name)?.[1];
+  if (!only) return true;
+  // A mimic's "small object" is an object as well.
+  const words = only.toLowerCase().split(/,\s*|\s+or\s+/);
+  return words.some((word) => is === word || is.endsWith(` ${word}`));
+};
+
+/** Stat blocks in one of their own forms, made once. */
+const FORMED = new WeakMap<MonsterDef, Map<string, MonsterDef>>();
+
+/** A stat block in one of the forms of its own Shape-Shift: its size, Speeds and abilities (P32). */
+export function formedMonster(own: MonsterDef, form: MonsterForm): MonsterDef {
+  const known = FORMED.get(own)?.get(form.is);
+  if (known) return known;
+  const has = <T extends { name: string }>(list: readonly T[]) =>
+    list.filter(({ name }) => inForm(name, form));
+  const actions = has(own.actions);
+  const several = actions.some(({ name }) => name.startsWith("Multiattack"));
+  const made: MonsterDef = {
+    ...own,
+    ...(form.size ? { size: form.size } : {}),
+    ...(form.speed ? { speed: form.speed, hover: form.hover ?? false } : {}),
+    ...(several ? {} : { multiattack: null }),
+    traits: has(own.traits),
+    actions,
+    bonus_actions: has(own.bonus_actions),
+    reactions: has(own.reactions),
+    legendary_actions: has(own.legendary_actions),
+  };
+  const forms = FORMED.get(own) ?? new Map<string, MonsterDef>();
+  FORMED.set(own, forms.set(form.is, made));
   return made;
 }

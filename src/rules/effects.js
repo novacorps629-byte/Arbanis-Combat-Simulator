@@ -4,11 +4,14 @@
 
 import * as engine from '../../engine/dist/index.js';
 import { parseDice } from '../core/dice.js';
-import { around, blockOf, context, memberOf, monsterOf, viewOf } from './fight.js';
+import { spaceSquares } from '../core/grid.js';
+import { lightAt } from '../core/sight.js';
+import { around, blockOf, context, goesWith, memberOf, monsterOf, plain, viewOf } from './fight.js';
 import { holdsWeapon, readyHands } from './hands.js';
 import { holyEffect, holyPart, isWorthAUse } from './holy.js';
 import { inventoryOf, itemPowers, listedPowers } from './item-options.js';
 import { GRIPPED, attackChoices, brewsToThrow, doseOf, recoverable } from './more-options.js';
+import { spaceOf } from './movement.js';
 import { formOf } from './shapes.js';
 import { isHighest } from './highest-options.js';
 import { wieldEffect, wieldsOf } from './arcane-options.js';
@@ -253,6 +256,9 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
   return {
     roll: m.attack ? 'attack' : m.save ? 'save' : 'none',
     ...(m.modifiers?.length ? { lays: spell.name } : {}),
+    // "ends early if the dryad casts the spell again": whom it would let go of.
+    ...(via && me.monster !== null && castsOf(state, me.id, via)?.spells.some((x) => x.spell === id && x.note.includes('casts the spell again'))
+      ? { letsGo: state.encounter.marks.filter(({ by, label }) => by === me.id && label === spell.name).map(({ on }) => on) } : {}),
     ...(m.attack ? { bonus: casting.attack_bonus ?? 0, critical: 20, melee: m.attack === 'melee', ...(potent ? { onMiss: (damage.dice + damage.flat) / 2 } : {}) } : {}),
     ...(m.save ? { ability: m.save.ability, dc: casting.save_dc ?? 10, half: potent || m.save.on_success === 'half' } : {}),
     range: hit ? 10_000 : (feet + farther) * (metamagic?.option === 'distant' ? 2 : 1),
@@ -655,7 +661,10 @@ export const kindOf = (state, id) => engine.creatureTypeOf(context(state), membe
 export function abilitiesOf(state, who, listed, idOf) {
   const { economy } = listed;
   const pays = { action: economy.action, bonus_action: economy.bonus_action, attack: economy.action || economy.attacks_left > 0 || economy.extra_action.includes('attack'), free: true };
-  const attacks = listed.attacks.filter(({ action }) => holdsWeapon(state, who, action));
+  const me = memberOf(state, who);
+  // What its Multiattack doesn't allow after what it has done of it already.
+  const goesOn = ({ action, cost }) => cost !== 'attack' || !me.attacks_left || !blockOf(state, me) || goesWith(state, me, state.attacks, plain(action.attack));
+  const attacks = listed.attacks.filter((entry) => holdsWeapon(state, who, entry.action) && goesOn(entry));
   const groups = [['item', listedPowers(state, who, listed)], ['attack', attacks], ['spell', [...listed.spells, ...recoverable(state, memberOf(state, who), listed.free)]], ['feature', listed.features], ['ability', listed.save_actions],
     ['spell', wieldsOf(state, memberOf(state, who))],
     ['feature', brewsToThrow(state, memberOf(state, who)).map((brew) => ({ ...brew, targets: { kind: 'area' } }))]];
@@ -664,6 +673,9 @@ export function abilitiesOf(state, who, listed, idOf) {
       if (uses && uses.left < 1) return [];
       if (kind === 'spell' && action.slot_level && levels.length === 0 && !uses) return [];
       const m = action.spell && around(state).catalog.spells[action.spell].mechanics;
+      const casts = action.via && castsOf(state, who, action.via);
+      // Phantasms would end with this turn already.
+      if (casts?.shuns_light && isBright(state, who)) return [];
       if (m && (m.force || (kind === 'spell' && describesItself(m)))) return [];
       const spell = kind === 'spell' && around(state).catalog.spells[action.spell];
       if (action.free && cost === 'action' && !levels.length && !isWorthAUse(spell, mostOf(entries, action.free))) return [];
@@ -680,11 +692,20 @@ export function abilitiesOf(state, who, listed, idOf) {
         const id = idOf({ kind, named, action });
         const how = i && (way.charges ? `charges-${way.charges}` : `slot-${way.slot_level}`);
         const title = kind === 'item' ? `${label}${way.charges > 1 ? ` (${way.charges} charges)` : ''}` : label;
-        return [{ id: i ? `${id}:${how}` : id, kind, cost, ...(['feature', 'item'].includes(kind) ? { label: title } : {}), action: rest, aim: does.summons ? 'self' : targets?.kind ?? 'self', does }];
+        return [{ id: i ? `${id}:${how}` : id, kind, cost, ...(casts?.twice ? { twice: casts.twice } : {}), ...(['feature', 'item'].includes(kind) ? { label: title } : {}), action: rest, aim: does.summons ? 'self' : targets?.kind ?? 'self', does }];
       });
     }),
   );
 }
+
+/** How a stat block's line of this name casts its spells. */
+function castsOf(state, who, name) {
+  const def = blockOf(state, memberOf(state, who));
+  return def && [...def.actions, ...def.bonus_actions].find((line) => line.name === name)?.casts;
+}
+
+/** Whether any of it stands in Bright Light. */
+const isBright = (state, who) => memberOf(state, who).position && spaceSquares(spaceOf(state, who)).some(({ x, y }) => lightAt(around(state).map, x, y) === 'bright');
 
 /** What its traits make of places, for whoever has any: the damage it takes, and the damage it does. */
 function traitPart(state, c) {
@@ -698,7 +719,13 @@ function traitPart(state, c) {
     burns: has('entering') && average(has('entering').dice).dice,
   };
   const known = Object.fromEntries(Object.entries(minds).filter(([, value]) => value));
-  return Object.keys(known).length ? { minds: known } : {};
+  return { ...(Object.keys(known).length ? { minds: known } : {}), ...shieldCost(def) };
+}
+
+/** What Shield costs a stat block that casts it (Protective Magic): one of its uses, or nothing. */
+function shieldCost(def) {
+  const line = def?.reactions.find(({ casts }) => casts?.spells.some(({ spell }) => spell === 'shield'));
+  return line ? { shieldCost: { limited: line.per_day !== null && line.per_day !== undefined } } : {};
 }
 
 /**
@@ -732,6 +759,30 @@ function keepsUp(state, c) {
   ];
 }
 
+/**
+ * What the spell it concentrates on does besides (levels 6 to 9): who is in a Maze or a Forcecage,
+ * who has another form, and whom a globe covers. Null without one.
+ */
+function holdingOf(state, c) {
+  const { marks, zones, combatants } = state.encounter;
+  const held = c.monster === null ? state.characters[c.character].state.concentration : c.concentration;
+  if (!held) return null;
+  const { level = 0 } = Object.values(around(state).catalog.spells).find(({ name }) => name === held) ?? {};
+  const does = [
+    ...combatants.filter(({ away }) => away?.by === c.id && away.spell === held).map(({ id }) => ({ on: id, condition: 'gone' })),
+    ...marks.filter(({ kind, by, label }) => kind === 'shaped' && by === c.id && label === held).map(({ on }) => ({ on, condition: 'shaped' })),
+  ];
+  for (const zone of zones.filter(({ by, label }) => by === c.id && label === held)) {
+    if ((zone.unique !== 'forcecage' || zone.breached) && !zone.shields_from) continue;
+    const squares = new Set((engine.zoneSquares(state.encounter, zone.id, context(state)) ?? []).map(({ x, y }) => `${x},${y}`));
+    for (const { id, side, position } of combatants.filter((x) => x.position && squares.has(`${x.position.x},${x.position.y}`))) {
+      if (zone.shields_from && side === c.side) does.push({ on: id, modifier: { shields_from: zone.shields_from } });
+      else if (!zone.shields_from && side !== c.side && position) does.push({ on: id, condition: zone.choice === 'box' ? 'enclosed' : 'caged' });
+    }
+  }
+  return { level, does };
+}
+
 /** What the tactics need to know about a witch: the DC of her charms, and who her familiar is. */
 function witchPart(state, c) {
   if (c.character === null) return {};
@@ -762,6 +813,7 @@ export function ownPart(state, id) {
     ...martialPart(state, c),
     ...holyPart(state, c),
     keeps: keepsUp(state, c),
+    holding: holdingOf(state, c),
     // The extra damage of its hits on whoever is near enough (Conjure Minor Elementals).
     boosted: state.encounter.zones.filter(({ by, boosts }) => by === id && boosts).map(({ area, boosts }) => ({ feet: area.size, damage: average(boosts.dice).dice })),
     disengaged: c.disengaged,

@@ -1198,6 +1198,8 @@ export interface AttackOptions {
   parry?: ParryReaction | readonly ParryReaction[] | null;
   /** What it adds to a roll that misses (Precision Attack; our addition). */
   boost?: (total: number, ac: number) => number;
+  /** Whether a miss hits after all, a natural 1 too (Unerring Strike; our addition). */
+  certain?: () => boolean;
   /** More damage, chosen once it is known to hit (maneuvers, Dreadful Strike; our addition). */
   on_hit?: (total: number, critical: boolean) => readonly DamagePart[];
   /** Asked once the attack is known to hit: a duplicate takes the hit instead (Mirror Image). */
@@ -1573,7 +1575,10 @@ export function makeAttack(
     hit = lands();
     tryLuck();
   }
-  const aimed_true = !hit && !thwarted && aimTrue(attacker, target, total, what, decide);
+  const aimed_true =
+    !hit &&
+    !thwarted &&
+    (aimTrue(attacker, target, total, what, decide) || options.certain?.() === true);
   if (aimed_true) {
     hit = true;
     critical_miss = false;

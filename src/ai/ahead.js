@@ -313,7 +313,9 @@ function call(board, p, { bonus, damage, attacks, hp }) {
   join(board, p, 3);
   Object.assign(board.pieces.at(-1), { left: hp ?? 40, max: hp ?? 40, bonus, damage, attacks, power: damage * attacks * 0.6 });
 }
-const unseen = (by) => ({ by, rolls: ['attack'], ac: 0, against: false, once: false, shift: 0, quick: 0, copies: 0, adds: 0, more: 0, renews: 0, dodges: 0, halves: false, turns: 9 });
+/** A changed roll with nothing else to it. */
+const PLAIN = { by: null, rolls: ['attack'], ac: 0, against: false, once: false, shift: 0, quick: 0, copies: 0, adds: 0, more: 0, renews: 0, dodges: 0, halves: false, mode: 0, turns: 9 };
+const unseen = (by) => ({ ...PLAIN, by });
 
 /** One use of the turn that is being compared, as decide() would do it. */
 function carryOut(board, dice, me, { use, target, targets, caught }) {
@@ -353,7 +355,7 @@ function carryOut(board, dice, me, { use, target, targets, caught }) {
       if (does.revives) p.left = Math.max(p.left, does.revives);
       if (does.temporary) p.left += does.temporary;
       if (does.arms > p.damage * p.attacks * 0.65) Object.assign(p, { attacks: 1, damage: does.arms / 0.65 });
-      if (does.veils) p.mods.push({ by, rolls: ['attack'], ac: 0, against: true, shift: 0, quick: 0, copies: 0, adds: 0, mode: -1, turns: 3 });
+      if (does.veils) p.mods.push({ ...PLAIN, by, against: true, mode: -1, turns: 3 });
       if (does.removes) {
         p.holds = p.holds.filter(({ condition }) => !does.removes.includes(condition));
         if (does.removes.includes('curse')) p.mods = p.mods.filter(({ curse }) => !curse);
@@ -379,7 +381,7 @@ function carryOut(board, dice, me, { use, target, targets, caught }) {
       continue;
     }
     if (does.aids) {
-      p.mods.push({ by: null, rolls: ['attack'], ac: 0, against: true, shift: 0, quick: 0, copies: 0, adds: 0, mode: 1, turns: 1 });
+      p.mods.push({ ...PLAIN, against: true, mode: 1, turns: 1 });
       continue;
     }
     if (does.mark) {

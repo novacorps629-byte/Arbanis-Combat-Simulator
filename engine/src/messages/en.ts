@@ -761,6 +761,8 @@ export const MESSAGES_EN = {
     "{name} hasn't hit a creature with a Cleave weapon this turn",
   "refusal.cleave_attack_made": "The Cleave attack is made with {attack}",
   "refusal.cleave_attack_against_second": "The Cleave attack is against a second creature",
+  "refusal.cleave_attack_beside_first":
+    "The Cleave attack is against a creature within 5 feet of the first",
   "refusal.already_made_light_extra_attack":
     "{name} has already made the Light property's extra attack this turn",
   "refusal.isnt_light_weapon": "{attack} isn't a Light weapon",

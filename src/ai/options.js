@@ -615,7 +615,7 @@ export function turnsFor(scene, uses, plans, most) {
 }
 
 /** The squares beside a way off the map, or an empty list when walls stand all around. */
-export function waysOut({ grid }) {
+export function waysOut({ grid: now, ways: grid = now }) {
   const open = [];
   const isOpen = (x, y, dx, dy) => !grid.wallSquares.has(key(x, y)) && !grid.moveWalls.some(({ from, to }) =>
     (dx ? from.x === to.x && from.x === x + (dx > 0 ? 1 : 0) && Math.min(from.y, to.y) <= y && Math.max(from.y, to.y) >= y + 1

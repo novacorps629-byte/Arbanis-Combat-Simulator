@@ -872,6 +872,15 @@ From the sheets Allen checked against the 2024 Player's Handbook. The subclasses
 
 The tests are in `test/rules` (one file for each subclass) and `test/ai/phb-fifth.rules.js`, outside the engine.
 
+### Fast Hands and the Utilize action (doors, 2026-12-26)
+
+- **`bonus_action`** on `utilize`: a Thief with Fast Hands takes it as a Bonus Action (SRD page 64), to open a second door in a turn.
+
+- `src/models/encounter.ts`, `src/services/encounter.ts`: the new value.
+- `schemas/`: regenerated with `npm run content`.
+
+The test is in `test/rules/doors.rules.js`, outside the engine.
+
 ### The creatures of Arbanis, batch 1 (P38, 2026-12-26)
 
 What the first ten creatures from the sheets Allen approved (D178) do that no SRD monster does. Their stat blocks are in `content/arbanis/monsters`, outside the engine.

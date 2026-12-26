@@ -6854,6 +6854,9 @@
             },
             "what": {
               "type": "string"
+            },
+            "bonus_action": {
+              "type": "boolean"
             }
           },
           "required": [

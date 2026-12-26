@@ -15989,7 +15989,8 @@ function run(
     }
     case "utilize": {
       const c = find(action.id);
-      takeAction(c, "Utilize");
+      needsFastHands(c, action.bonus_action);
+      takeAction(c, "Utilize", action.bonus_action);
       notes.push(
         message("action.utilize", {
           name: c.name,

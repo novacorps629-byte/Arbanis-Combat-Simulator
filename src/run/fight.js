@@ -16,7 +16,7 @@ import { applyOption, createFight } from '../rules/fight.js';
 import { itemTitle } from '../rules/gear.js';
 import { fightSettings } from '../rules/settings.js';
 import { carriable } from './content.js';
-import { checkDay, checkProfile, checkSetup } from './formats.js';
+import { checkDay, checkProfile, checkSetup, gainsInLair } from './formats.js';
 import { idsIn } from './members.js';
 import { findNamed, listing, plainly } from './names.js';
 import { openingMove } from './opening.js';
@@ -196,6 +196,7 @@ function applySet(content, plan, setups, profiles, text) {
     for (const { setup, member } of chosen) {
       member.use = written;
       delete member.carry;
+      delete member.lair;
       if (profiles.has(`careful-${written}`)) member.profile = `careful-${written}`;
       else if (isQuick(setup) && content.catalog.monsters[written]) {
         member.profile = tacticsOf(content.catalog.monsters[written]);
@@ -208,6 +209,16 @@ function applySet(content, plan, setups, profiles, text) {
     if (chosen.length > setups.length) throw new Error(`"${who}" is more than one creature, and they can't all start at ${written}.`);
     for (const { member } of chosen) member.at = written;
     return done(`with ${whose} starting at ${written}`);
+  }
+  if (field === 'lair') {
+    if (typeof value !== 'boolean') throw new Error(`"--set ${text}" needs yes or no.`);
+    const none = value && chosen.find(({ member }) => !gainsInLair(content.catalog.monsters[member.use]));
+    if (none) throw new Error(`${nameOfUse(content, setups, none.member.use) ?? who} gets nothing more in a lair by the rules.`);
+    for (const { member } of chosen) {
+      if (value) member.lair = true;
+      else delete member.lair;
+    }
+    return done(`with ${whose} ${value ? 'in' : 'away from'} ${chosen.length > setups.length ? 'their lairs' : 'its lair'}`);
   }
   if (field.startsWith('carry.')) {
     const item = field.slice(6);

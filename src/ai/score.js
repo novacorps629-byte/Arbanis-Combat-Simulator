@@ -290,6 +290,8 @@ function modifierWorth(target, modifiers, danger, foes = []) {
     if (more) sum += (target.friend ? 1 : -1) * more * 0.65 * (target.attacksPerAction ?? (target.power >= 7 ? 2 : 1)) * TURNS;
     if ((m.sees_invisible || m.truesight) && target.friend && foes.some((x) => has(x, 'invisible') && x.seen === false)) sum += 0.4 * worth(target);
     if (m.speed_times < 1 && !target.friend) sum += 0.1 * worth(target);
+    // Cloud of Insects: worse saves to keep a spell going.
+    if (m.concentration_saves === 'disadvantage' && target.concentrating && !target.friend) sum += 0.25 * HELD;
     sum += holyWorth(target, m, danger) + arcaneWorth(target, m, danger, foes);
     // Barkskin: at least this AC, which is nothing for whoever has it already.
     if (m.ac_min && target.friend) sum += (Math.max(0, m.ac_min - target.ac) / 20) * 1.6 * danger * lasts;
@@ -392,8 +394,9 @@ export function heldWorth(scene) {
  * Looking ahead doesn't see it, because the board doesn't know what an enemy keeps up.
  */
 export function brokenWorth({ me, profile }, does, target) {
-  if (!does.breaks || !(target.concentrating || target.id === me.id)) return 0;
-  const chance = failChance(does.dc, target.save ?? 1);
+  if (!(does.breaks || does.loses) || !(target.concentrating || target.id === me.id)) return 0;
+  // World-Shaking Movement gives no save.
+  const chance = does.loses ? 1 : failChance(does.dc, target.save ?? 1);
   return (profile.priorities.control / 3) * (1 - (1 - chance) ** 2) * 1.5 * HELD;
 }
 /** The part of that which looking ahead sees for itself, so that it isn't counted twice. */

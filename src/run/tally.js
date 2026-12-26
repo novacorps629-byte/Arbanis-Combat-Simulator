@@ -231,8 +231,10 @@ export function tallyFight(events) {
       case 'reaction': {
         if (e.used === null) break;
         actor = e.who;
+        // The second part of a Legendary Action belongs to the use of the first.
+        if (e.moment === 'legendary_goes_on') break;
         const id = String(e.used).split(':')[0];
-        const use = used(e.who, REACTIONS[id] ?? title(id), { n: e.n });
+        const use = used(e.who, e.line ?? REACTIONS[id] ?? title(id), { n: e.n });
         if (INDIRECT.includes(id)) Object.assign(use, { ability: id, changed: null });
         reacted = use;
         break;

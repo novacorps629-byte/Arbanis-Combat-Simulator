@@ -44,7 +44,10 @@ function together(effects) {
   for (const effect of effects) {
     does.conditions.push(...conditionsOf(effect));
     const short = isShort(effect.until) || !effect.until;
-    does.modifiers.push(...effect.modifiers.map((m) => ({ ...m, ...(short ? { until: true } : {}) })));
+    // A Speed of 0 is worth as much as one that is halved.
+    does.modifiers.push(...effect.modifiers.map((m) => ({ ...m, ...(m.speed_zero ? { speed_times: 0 } : {}), ...(short ? { until: true } : {}) })));
+    // Each Exhaustion level takes 2 from every D20 Test, for as long as a fight lasts (page 181).
+    if (effect.exhausts) does.modifiers.push({ rolls: ['attack', 'save', 'check'], bonus: 2 * effect.exhausts, sign: 'subtract' });
     does.marks.push(...effect.marks);
     const { turn_damage: burns, lets_out: once, push, pull } = effect;
     if (burns) does.later += averageOf(burns.damage) * (once ? 1 : effect.repeats || effect.undo || effect.escape_dc ? 1.5 : TURNS - 1);

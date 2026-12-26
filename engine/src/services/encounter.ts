@@ -734,14 +734,17 @@ export function hasSwimSpeed(ctx: EncounterContext, c: EncounterCombatant, e: En
   return speedWithItems(c, ctx.catalog, "swim", (kind) => speed[kind] ?? 0) > 0;
 }
 
+/** Kinds of weapon in stat blocks that the weapons table doesn't have ("Necrotic Sword", "Harpoon"). */
+const OTHER_WEAPONS =
+  /(?:^| )(?:Axe|Blade|Bow|Chain|Cudgel|Fork|Hammer|Harpoon|Staff|Sword)(?: |$)/;
+
 /**
  * Whether an attack's name is that of a weapon (our addition): one in the weapons table, as in
- * "Ritual Sickle", or a Blade. A stat block doesn't say which of its attacks are weapons'.
+ * "Ritual Sickle", or another kind. A stat block doesn't say which of its attacks are weapons'.
  */
 export const namesWeapon = (catalog: Catalog, attack: string): boolean =>
-  [...Object.values(catalog.weapons).map(({ name }) => name), "Blade"].some((name) =>
-    ` ${attack} `.includes(` ${name} `),
-  );
+  OTHER_WEAPONS.test(attack) ||
+  Object.values(catalog.weapons).some(({ name }) => ` ${attack} `.includes(` ${name} `));
 
 /** Whether an attack is one with a weapon, of a character or of a stat block (our addition). */
 export const isWeaponAttack = (catalog: Catalog, line: AttackLine): boolean =>
@@ -759,7 +762,10 @@ function isImpeded(
   ranged: boolean,
 ): boolean {
   if (!isUnderwater(ctx, c) || !isWeaponAttack(ctx.catalog, line)) return false;
-  return ranged || (line.damage_type !== "piercing" && !hasSwimSpeed(ctx, c, e));
+  if (ranged) return true;
+  // The weapon's own damage type, whatever this attack turns it into (True Strike).
+  const own = encounterCombatant(e, c.id, ctx).attacks.find(({ name }) => name === line.name);
+  return (own ?? line).damage_type !== "piercing" && !hasSwimSpeed(ctx, c, e);
 }
 
 /**

@@ -181,7 +181,7 @@ node bin/sim.js page latest --out replay.html
 
 `fight` finds everyone a starting square. `import-map` puts the map and its picture in `content/maps`. To change a map later, open the saved file on the page, save it again and add `--replace`. A map that came from a virtual tabletop can be opened there too, from `content/maps`: choose its picture as well.
 
-Nobody opens doors during a fight yet, so a closed door stays shut for the whole fight.
+A door is open, closed or locked. During a fight a closed one can be opened, and a locked one stays shut.
 
 ## Content
 

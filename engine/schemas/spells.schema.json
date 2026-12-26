@@ -56,6 +56,9 @@
         "item_power": {
           "type": "boolean"
         },
+        "brew": {
+          "type": "boolean"
+        },
         "item_version": {
           "type": "boolean"
         },
@@ -139,6 +142,9 @@
             "type": "boolean"
           },
           "item_power": {
+            "type": "boolean"
+          },
+          "brew": {
             "type": "boolean"
           },
           "item_version": {
@@ -850,6 +856,9 @@
               "one_attack": {
                 "type": "boolean"
               },
+              "no_legendary": {
+                "type": "boolean"
+              },
               "spell_fails": {
                 "type": "integer",
                 "minimum": 1,
@@ -875,6 +884,9 @@
                 "type": "boolean"
               },
               "wards": {
+                "type": "boolean"
+              },
+              "keeps_warding": {
                 "type": "boolean"
               },
               "resists": {
@@ -958,6 +970,9 @@
                   },
                   "type": {
                     "type": "string"
+                  },
+                  "unarmed": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -1693,6 +1708,9 @@
                 "one_attack": {
                   "type": "boolean"
                 },
+                "no_legendary": {
+                  "type": "boolean"
+                },
                 "spell_fails": {
                   "type": "integer",
                   "minimum": 1,
@@ -1718,6 +1736,9 @@
                   "type": "boolean"
                 },
                 "wards": {
+                  "type": "boolean"
+                },
+                "keeps_warding": {
                   "type": "boolean"
                 },
                 "resists": {
@@ -1801,6 +1822,9 @@
                     },
                     "type": {
                       "type": "string"
+                    },
+                    "unarmed": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -2953,12 +2977,17 @@
           "properties": {
             "moves": {
               "type": "integer",
-              "minimum": 5,
+              "minimum": 0,
               "maximum": 9007199254740991
             },
             "space": {
               "type": "integer",
               "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "reach": {
+              "type": "integer",
+              "minimum": 5,
               "maximum": 9007199254740991
             }
           },
@@ -2966,6 +2995,40 @@
             "moves"
           ],
           "additionalProperties": false
+        },
+        "drags": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 9007199254740991
+        },
+        "grips": {
+          "type": "object",
+          "properties": {
+            "sizes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "upcast": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "sizes",
+            "upcast"
+          ],
+          "additionalProperties": false
+        },
+        "arrives": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 9007199254740991
+        },
+        "crowns": {
+          "type": "boolean"
         },
         "shapes": {
           "type": "boolean"
@@ -3870,6 +3933,9 @@
                         "one_attack": {
                           "type": "boolean"
                         },
+                        "no_legendary": {
+                          "type": "boolean"
+                        },
                         "spell_fails": {
                           "type": "integer",
                           "minimum": 1,
@@ -3895,6 +3961,9 @@
                           "type": "boolean"
                         },
                         "wards": {
+                          "type": "boolean"
+                        },
+                        "keeps_warding": {
                           "type": "boolean"
                         },
                         "resists": {
@@ -3978,6 +4047,9 @@
                             },
                             "type": {
                               "type": "string"
+                            },
+                            "unarmed": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -4604,6 +4676,42 @@
                 },
                 "gas": {
                   "type": "boolean"
+                },
+                "starts": {
+                  "type": "object",
+                  "properties": {
+                    "dice": {
+                      "type": "string",
+                      "pattern": "^\\d+d\\d+$"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "acid",
+                        "bludgeoning",
+                        "cold",
+                        "fire",
+                        "force",
+                        "lightning",
+                        "necrotic",
+                        "piercing",
+                        "poison",
+                        "psychic",
+                        "radiant",
+                        "slashing",
+                        "thunder"
+                      ]
+                    },
+                    "upcast": {
+                      "type": "string",
+                      "pattern": "^\\d+d\\d+$"
+                    }
+                  },
+                  "required": [
+                    "dice",
+                    "type"
+                  ],
+                  "additionalProperties": false
                 },
                 "stays": {
                   "type": "boolean"

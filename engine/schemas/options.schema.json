@@ -6478,6 +6478,9 @@
             "target": {
               "type": "string"
             },
+            "condition": {
+              "type": "string"
+            },
             "area": {
               "type": "object",
               "properties": {
@@ -8328,6 +8331,9 @@
                   "one_attack": {
                     "type": "boolean"
                   },
+                  "no_legendary": {
+                    "type": "boolean"
+                  },
                   "spell_fails": {
                     "type": "integer",
                     "minimum": 1,
@@ -8353,6 +8359,9 @@
                     "type": "boolean"
                   },
                   "wards": {
+                    "type": "boolean"
+                  },
+                  "keeps_warding": {
                     "type": "boolean"
                   },
                   "resists": {
@@ -8436,6 +8445,9 @@
                       },
                       "type": {
                         "type": "string"
+                      },
+                      "unarmed": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -10964,6 +10976,25 @@
           },
           "required": [
             "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "wither"
+            },
+            "amount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "type",
+            "amount"
           ],
           "additionalProperties": false
         },

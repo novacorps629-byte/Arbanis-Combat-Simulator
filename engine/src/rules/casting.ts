@@ -666,6 +666,8 @@ export function castSpell(
         critical_miss = roll.d20 === 1;
         hit = lands();
       }
+      const thwarted = hit && decide.thwarts?.(caster, target, total) === true;
+      if (thwarted) hit = false;
       const decoy = hit && decoyFor?.(index) === true;
       const canParry = hit && !decoy ? parryFor?.(index) : null;
       const parry = parryHit(caster, target, { d20: roll.d20, total }, what, canParry, decide);
@@ -675,7 +677,7 @@ export function castSpell(
         hit = lands();
         tryLuck();
       }
-      const aimed_true = !hit && aimTrue(roller, target, total, what, decide);
+      const aimed_true = !hit && !thwarted && aimTrue(roller, target, total, what, decide);
       if (aimed_true) {
         roller = { ...roller, peerless_aim: false };
         hit = true;
@@ -686,8 +688,10 @@ export function castSpell(
         const uses = (roller.peerless_uses ?? 1) - 1;
         roller = { ...roller, peerless_uses: uses, ...(uses > 0 ? {} : { peerless_skill: null }) };
       }
-      const natural = roll.d20 === 20 && !target.magic_proof;
-      const critical_hit = !decoy && (natural || (hit && critical_on_hit));
+      const natural = roll.d20 === 20 && !target.magic_proof && !thwarted;
+      const doomed = hit && decide.dooms?.(caster, target) === true;
+      const critical_hit = !decoy && (natural || (hit && (critical_on_hit || doomed)));
+      decide.attacked?.(caster, target, { hit, melee: m.attack === "melee" });
       const { reasons, reason_messages } = effective;
       const attack = {
         ...{ roll, total, hit, critical_hit, critical_miss },
@@ -698,6 +702,7 @@ export function castSpell(
         ...(reroll ? { reroll } : {}),
         ...(parry ? { parry } : {}),
         ...(decoy ? { decoy } : {}),
+        ...(thwarted ? { thwarted } : {}),
         ...(aimed_true ? { peerless_aim: true } : {}),
       };
       const dice = [

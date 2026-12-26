@@ -372,5 +372,203 @@
     "op": "append",
     "path": "lists",
     "value": "witch"
+  },
+  {
+    "target": "spells/fear",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/gaseous-form",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/hypnotic-pattern",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/plant-growth",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/remove-curse",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/sleet-storm",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/slow",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/speak-with-dead",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/stinking-cloud",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/banishment",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/black-tentacles",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/confusion",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/dominate-beast",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/greater-invisibility",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/phantasmal-killer",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/polymorph",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/cloudkill",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/contagion",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/dominate-person",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/dream",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/geas",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/hold-monster",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/modify-memory",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/scrying",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/eyebite",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/flesh-to-stone",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/irresistible-dance",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/magic-jar",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/mass-suggestion",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/etherealness",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/mirage-arcane",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/project-image",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
+  },
+  {
+    "target": "spells/symbol",
+    "op": "append",
+    "path": "lists",
+    "value": "witch"
   }
 ]

@@ -110,6 +110,8 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         parry: result.parry && { cause: result.parry.feature, ac: result.parry.bonus },
         cover: seen && { degree: seen.degree, by: seen.by ?? undefined, ac: COVER_AC[seen.degree] },
         hit: result.hit,
+        // It would have hit, but for a Puppet Thread.
+        thwarted: result.thwarted ? 'Puppet Thread' : undefined,
         critical: result.critical_hit || undefined,
         // The hit fell on one of the target's duplicates instead (Mirror Image).
         decoy: result.decoy && copies ? { cause: copies.why, dice: copies.dice } : undefined,
@@ -163,6 +165,8 @@ export function describeAction({ action, notes, changes, dice, view, nameOf, end
         success: result.success,
         automatic: result.automatic_failure ?? result.automatic_success ?? undefined,
         legendaryResistance: result.legendary_resistance || undefined,
+        // A charm turned it around.
+        turned: result.undone ? "Witch's Ladder" : result.rescued ? 'Wishbone' : undefined,
         cause: why ?? cause,
       });
     },

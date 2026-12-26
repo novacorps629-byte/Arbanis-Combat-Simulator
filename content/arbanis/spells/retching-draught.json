@@ -1,0 +1,41 @@
+{
+  "id": "retching-draught",
+  "name": "Retching Draught",
+  "source": "arbanis",
+  "level": 1,
+  "school": "transmutation",
+  "lists": [],
+  "casting_time": "Action",
+  "brew": true,
+  "range": "30 feet",
+  "components": "M",
+  "duration": "1 minute",
+  "description": "What a thrown brew does. The area is a Stinking Cloud's: a 20-foot-radius Sphere, without Concentration. Nobody casts this as a spell.",
+  "mechanics": {
+    "save": {
+      "ability": "con"
+    },
+    "conditions": [
+      {
+        "condition": "poisoned",
+        "on": "failed_save",
+        "until": "end_of_its_turn"
+      }
+    ],
+    "area": {
+      "shape": "sphere",
+      "size": 20
+    },
+    "zone": {
+      "triggers": [
+        "start_turn"
+      ],
+      "on_cast": false,
+      "on_fail": [
+        "no_actions"
+      ],
+      "obscures": "heavy",
+      "gas": true
+    }
+  }
+}

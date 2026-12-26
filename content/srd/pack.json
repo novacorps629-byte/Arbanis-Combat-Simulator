@@ -1,6 +1,6 @@
 {
   "id": "srd-corrections",
-  "version": "1.22.0",
+  "version": "1.25.0",
   "ruleset": "2024",
   "source": "srd-5.2.1",
   "requires": [

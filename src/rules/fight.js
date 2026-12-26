@@ -20,12 +20,12 @@ import { credit, describeAction } from '../log/events.js';
 import { abilitiesOf, castBack, cursersOf, effectOf, healReachOf, hitPowers, itemCost, isReckless, kindOf, looksOf, ownPart } from './effects.js';
 import { isCharmedBy, isHiddenFrom, isSentAway, preyOf } from './senses.js';
 import { addTask, answer, ask, carryOn, doNext, lookAfter, question, wouldAsk } from './moments.js';
-import { addFeature, addMore, inAttacks, recoverable, attackChoices, castWays, featureRefusal, cubesBeside, forcePoints, isHelpful } from './more-options.js';
+import { addFeature, addMore, inAttacks, recoverable, attackChoices, castWays, featureRefusal, cubesBeside, forcePoints, isHelpful, vinePoints } from './more-options.js';
 import { inventoryOf, itemPowers, listedPowers } from './item-options.js';
 import { addHigher, boostOn, elementsFor, typeAgainst } from './higher-options.js';
 import { addFromAfar, addHighest } from './highest-options.js';
 import { addNature, arrivalRefusal, offerNature, treeRefusal } from './nature.js';
-import { addBatters, addLifts, addPlanted, offerSpell } from './spell-options.js';
+import { addBatters, addLifts, addPlanted, landingsBeside, offerSpell } from './spell-options.js';
 import { addShapes, shapeOf, shapeRefusal } from './shapes.js';
 import { addArcane } from './arcane-options.js';
 import { feetBetween, moveOptions, quickActions, spaceOf, specialMoves, startLift, startMove } from './movement.js';
@@ -178,8 +178,8 @@ export function createFight(setup, content, seed, changes = {}, carried = {}) {
   };
   for (const id in state.profiles) if (content.profiles?.get(state.profiles[id])?.ruthless) state.ruthless.push(id);
 
-  // The foretelling rolls of someone who starts after a Long Rest (Prescience). Nobody else rolls any.
-  const foreseen = keepers.filter(({ id }) => !carried[id] && viewOf(state, id).rules.includes('prescience')).flatMap(({ id }) => {
+  // The foretelling rolls of someone who starts after a Long Rest (Prescience, Omens). Nobody else rolls any.
+  const foreseen = keepers.filter(({ id }) => !carried[id] && ['prescience', 'omens', 'threads_in_hand'].some((rule) => viewOf(state, id).rules.includes(rule))).flatMap(({ id }) => {
     const rolled = run(state, { type: 'effects', id, actions: [{ type: 'foretell' }] });
     keep(state, rolled);
     return rolled.events;
@@ -449,6 +449,8 @@ export const context = (state, rng) => ({
     images: state.settings['images.caster'] === 'knows' ? 'caster_knows' : 'caster_fooled',
     wind: state.settings['wind.turned'],
     raised: state.settings['weirdWords.covers'] === 'all' ? 'all' : 'first',
+    charms_hurt: state.settings['charms.hurt'] === 'before_damage' ? 'before' : 'after',
+    corn_dolly: state.settings['cornDolly.lasts'] === 'until_her_turn' ? 'turn' : 'damage',
   },
   empty_handed: state.dropped ?? [],
   other_weapons: Object.keys(state.hands ?? {}).filter((id) => state.hands[id].hinders),
@@ -684,7 +686,7 @@ const ALLOWED = {
   invoke: ['spell', 'use', 'target'],
   steed: ['does', 'target', 'to'],
   wake: ['target'],
-  use_item: ['item', 'power', 'target', 'area', 'bonus_action'],
+  use_item: ['item', 'power', 'target', 'area', 'bonus_action', 'condition'],
   strike: ['zone', 'target', 'point', 'word', 'element'],
   move_mark: ['target', 'spell'],
   move_zone: ['zone', 'point'],
@@ -1085,12 +1087,16 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
       else if (mechanics?.force) {
         // Shown with its force beside each enemy it can attack at once.
         for (const target of enemies(state.encounter.combatants.filter((x) => x.position && !isDead(state, x)).map(({ id }) => id))) {
-          forcePoints(state, target, me.position).some((point) => offer(target, { targets: [target], area: { point } }, { ...more, area: targets.area }, undefined, effectOf(state, action)));
+          const { reach } = mechanics.force;
+          (reach ? vinePoints : forcePoints)(state, target, me.position, reach).some((point) => offer(target, { targets: [target], area: { point } }, { ...more, area: targets.area }, undefined, effectOf(state, action)));
         }
       } else if (targets?.kind === 'area') {
         // The caster picks who sleeps, and spares its own side.
         const picked = mechanics?.zone?.designate ? usualPicks(state, me, mechanics) : null;
-        const types = picked?.damage_type ? { damage_type: mechanics.damage_types } : {};
+        // Hunger of Hadar: which of its two kinds of damage a higher slot adds to.
+        const { starts } = mechanics?.zone ?? {};
+        const types = picked?.damage_type ? { damage_type: mechanics.damage_types }
+          : starts?.upcast && levels.length > 1 ? { damage_type: [starts.type, ...mechanics.damage.map(({ type }) => type)] } : {};
         const spared = picked ?? (mechanics?.save?.spares === 'chosen' ? { unaffected: state.encounter.combatants.filter(({ side }) => side === me.side).map(({ id }) => id) } : {});
         // Shown aimed at the first enemy it can reach.
         const aims = state.encounter.combatants.filter((x) => x.side !== me.side && x.position && !isDead(state, x) && !isHiddenFrom(state, who, x.id));
@@ -1119,6 +1125,8 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
         const ids = targets.ids.filter((id) => (harms ? enemies([id]).length : canAimAt(id) && (!helps || memberOf(state, id).side === me.side))
           && !(told && viewOf(state, id).conditions.includes('deafened')) && !(mechanics?.heard && isSpeechless(state, id)));
         const several = targets.count === 1 || ids.length < 2 ? {} : { targets: ids, count: targets.count };
+        // Steel Wind Strike: where to appear afterwards, beside one of its targets.
+        if (mechanics?.arrives) several.to = landingsBeside(state, me, ids, mechanics.arrives, targets.range ?? 30);
         for (const target of ids) {
           for (const way of castWays(state, mechanics, target)) offer(target, { targets: [target], ...way.change }, { ...more, ...several, ...way.choose }, way.name);
         }

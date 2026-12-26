@@ -1,0 +1,111 @@
+{
+  "id": "trickery-domain",
+  "name": "Trickery Domain",
+  "source": "arbanis",
+  "class": "cleric",
+  "description": "A Cleric of deceit, who fights beside a double that isn't there. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "spells": [
+        "charm-person",
+        "disguise-self",
+        "invisibility",
+        "pass-without-trace"
+      ],
+      "at_class_level": [
+        {
+          "level": 5,
+          "grants": {
+            "spells": [
+              "hypnotic-pattern",
+              "nondetection"
+            ]
+          }
+        },
+        {
+          "level": 7,
+          "grants": {
+            "spells": [
+              "confusion",
+              "dimension-door"
+            ]
+          }
+        },
+        {
+          "level": 9,
+          "grants": {
+            "spells": [
+              "dominate-person",
+              "modify-memory"
+            ]
+          }
+        }
+      ],
+      "rules": [
+        "invoke_duplicity"
+      ],
+      "actions": [
+        {
+          "id": "blessing-of-the-trickster",
+          "name": "Blessing of the Trickster",
+          "economy": "action",
+          "target": "creature",
+          "range": 30,
+          "subclass": "blessing_of_the_trickster"
+        },
+        {
+          "id": "invoke-duplicity",
+          "name": "Invoke Duplicity",
+          "economy": "bonus_action",
+          "uses": "channel-divinity",
+          "range": 30,
+          "subclass": "invoke_duplicity"
+        },
+        {
+          "id": "move-duplicity",
+          "name": "Invoke Duplicity: Move",
+          "economy": "bonus_action",
+          "subclass": "move_duplicity"
+        },
+        {
+          "id": "end-duplicity",
+          "name": "Invoke Duplicity: End",
+          "economy": "free",
+          "subclass": "end_duplicity"
+        }
+      ],
+      "traits": [
+        {
+          "name": "Blessing of the Trickster",
+          "text": "As a Magic action, give yourself or a willing creature within 30 feet Advantage on Stealth checks, until you finish a Long Rest or use this again."
+        },
+        {
+          "name": "Invoke Duplicity",
+          "text": "As a Bonus Action, spend a use of Channel Divinity to make an illusion of yourself in a free space you can see within 30 feet. It is intangible, takes no space, and lasts 1 minute, or until you end it or are Incapacitated. You can cast spells as if you were in its space, with your own senses. You have Advantage on attack rolls against a creature that can see the illusion, while both of you are within 5 feet of it. A Bonus Action moves the illusion up to 30 feet, to a space within 120 feet of you."
+        }
+      ]
+    },
+    "6": {
+      "rules": [
+        "tricksters_transposition"
+      ],
+      "traits": [
+        {
+          "name": "Trickster's Transposition",
+          "text": "When you make or move the illusion of Invoke Duplicity, you can teleport and swap places with it."
+        }
+      ]
+    },
+    "17": {
+      "rules": [
+        "improved_duplicity"
+      ],
+      "traits": [
+        {
+          "name": "Improved Duplicity",
+          "text": "You and your allies have Advantage on attack rolls against a creature within 5 feet of the illusion. When the illusion ends, you or a creature of your choice within 5 feet of it regains Hit Points equal to your Cleric level."
+        }
+      ]
+    }
+  }
+}

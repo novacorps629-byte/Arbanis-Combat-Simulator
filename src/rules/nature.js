@@ -92,6 +92,8 @@ export function arrivalRefusal(state, action) {
 const SPIRITS = {
   'summon-celestial': { hp: 40, more: 10, avenger: 9, defender: 8.5 },
   'summon-aberration': { hp: 40, more: 10, beholderkin: 7.5, 'mind-flayer': 7.5, slaad: 8.5 },
+  'summon-beast': { hp: 30, more: 5, air: 8.5, land: 8.5, water: 8.5 },
+  'summon-fey': { hp: 30, more: 10, fuming: 10, mirthful: 10, tricksy: 10 },
   'summon-construct': { hp: 40, more: 15, clay: 8.5, metal: 8.5, stone: 8.5 },
 };
 
@@ -117,10 +119,14 @@ addTask('ordered', (work) => {
   work.events.push({ type: 'order', order: [...work.state.encounter.order] });
 });
 
-function summons(state, me, { spell, slot, range }, offer) {
+/** Spells that some subclasses can cast without Concentration, with the rule that lets them. */
+const UNBOUND = { 'summon-aberration': 'create_thrall', 'summon-fey': 'fey_reinforcements' };
+
+function summons(state, me, { spell, slot, range, phantasm }, offer) {
   const { mechanics } = spell;
   const [enemy] = nearestFirst(state, me, enemiesOf(state, me));
-  const { attack_bonus: bonus = 0, modifier = 0 } = viewOf(state, me.id).spellcasting[0] ?? {};
+  const { rules, spellcasting } = viewOf(state, me.id);
+  const { attack_bonus: bonus = 0, modifier = 0 } = spellcasting[0] ?? {};
   // Beside the nearest enemy, or else beside its caster.
   const placed = (form) => {
     const size = broughtBy(state, spell, { forms: [form.id] });
@@ -140,10 +146,18 @@ function summons(state, me, { spell, slot, range }, offer) {
     // Poison Jab (page 136): 1d6 + 3 and the spell's level, and 1d4, half the spell's level of times.
     const spirit = SPIRITS[spell.id];
     const damage = (spirit ? spirit[form.id] : 9) + slot;
-    const hp = spirit ? spirit.hp + spirit.more * (slot - spell.level) : 30 + 10 * (slot - 4);
+    // A phantasm of an Illusionist's has half the Hit Points, and a spirit of the air has fewer.
+    const less = (phantasm ? 0.5 : 1) * (form.id === 'air' ? 2 / 3 : 1);
+    const hp = less * (spirit ? spirit.hp + spirit.more * (slot - spell.level) : 30 + 10 * (slot - 4));
     const does = { roll: 'none', damage: nothing, range, level: slot, concentration: true, summons: { bonus, damage, attacks: Math.floor(slot / 2), hp } };
     const { at, squares } = placed(form);
-    if (at) offer(undefined, { targets: [], summon: { forms: [form.id] }, to: at }, { way: form.name, choose: { to: { feet: range, squares: squares.map(squareName) } }, does });
+    if (!at) continue;
+    // Create Thrall: without Concentration, for a minute (P53).
+    for (const unbound of UNBOUND[spell.id] && rules.includes(UNBOUND[spell.id]) ? [true, false] : [false]) {
+      offer(undefined, { targets: [], summon: { forms: [form.id] }, to: at, ...(unbound ? { unbound } : {}) }, {
+        way: unbound ? `${form.name}, without Concentration` : form.name, choose: { to: { feet: range, squares: squares.map(squareName) } }, does: { ...does, concentration: !unbound },
+      });
+    }
   }
 }
 
@@ -319,7 +333,7 @@ export function offerNature(state, me, { action, targets }, offer) {
   const spell = around(state).catalog.spells[action.spell];
   const m = spell?.mechanics;
   if (!m) return false;
-  const about = { action, spell, targets, slot: action.slot_level ?? spell.level, range: Number.parseInt(spell.range, 10) || 5 };
+  const about = { action, spell, targets, slot: action.slot_level ?? spell.level, range: Number.parseInt(spell.range, 10) || 5, phantasm: /:phantasmal-(beast|fey)$/.test(action.free ?? '') };
   if (m.imbues) imbues(state, me, about, offer);
   else if (m.heats_metal) heats(state, me, about, offer);
   else if (m.zone?.moves_along) packs(state, me, about, offer);

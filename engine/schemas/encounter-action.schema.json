@@ -1268,6 +1268,9 @@
                 "survival"
               ]
             },
+            "bonus_action": {
+              "type": "boolean"
+            },
             "stabilize": {
               "type": "boolean"
             }
@@ -2340,6 +2343,9 @@
                         }
                       }
                     },
+                    "from_double": {
+                      "type": "boolean"
+                    },
                     "wish": {
                       "type": "boolean"
                     },
@@ -3067,6 +3073,9 @@
                         "stealth",
                         "survival"
                       ]
+                    },
+                    "bonus_action": {
+                      "type": "boolean"
                     },
                     "stabilize": {
                       "type": "boolean"
@@ -4756,6 +4765,9 @@
                   }
                 }
               }
+            },
+            "from_double": {
+              "type": "boolean"
             },
             "wish": {
               "type": "boolean"

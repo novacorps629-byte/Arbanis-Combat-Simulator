@@ -26,6 +26,8 @@ import { message } from "../rules/messages";
 import type { AttackLine, FeatureActionLine } from "../rules/sheet";
 import type { HighestTools } from "./highest-spells";
 import type { computePlaySheet } from "./play";
+import { duplicitySubclass } from "./subclasses-duplicity";
+import { fifthSubclasses } from "./subclasses-fifth";
 import { fourthSubclasses } from "./subclasses-fourth";
 import { secondSubclasses } from "./subclasses-second";
 import { sorcererSubclasses } from "./subclasses-sorcerers";
@@ -312,6 +314,8 @@ export function subclassFeatures(tools: SubclassTools) {
   const wards = wardingSubclasses(tools, kit);
   const sorcerers = sorcererSubclasses(tools, kit);
   const wild = wildMagic(tools, kit);
+  const fifth = fifthSubclasses(tools, kit);
+  const duplicity = duplicitySubclass(tools, kit);
   const largeAtMost = (t: C): boolean => !["huge", "gargantuan"].includes(tools.sizeOf(t));
   const nameOf = ({ name }: AttackLine): Option => ({ id: name, label: name });
   /** A Reaction: one melee attack against `t`, if it wants to. `die`: it takes a Superiority Die. */
@@ -452,6 +456,7 @@ export function subclassFeatures(tools: SubclassTools) {
         }
       }
       parts.push(...dreadful(t, critical), ...also.on_hit(expects(critical).expects), ...lunar());
+      parts.push(...fifth.on_hit(c, t, line));
       // Combat Inspiration, Offense: the die goes on the damage.
       const bard = inspirer(c);
       if (bard && c.inspiration && rolls) {
@@ -667,7 +672,11 @@ export function subclassFeatures(tools: SubclassTools) {
 
   /** Advantage on attack rolls against someone: a feint, a vow, the fear of an Avenging Angel. */
   const modes = (c: C, t: C, melee: boolean): ModeReason[] => {
-    const out: ModeReason[] = later.modes(c, t, melee);
+    const out: ModeReason[] = [
+      ...later.modes(c, t, melee),
+      ...fifth.modes(c, t),
+      ...duplicity.modes(c, t),
+    ];
     const add = (label: string) =>
       out.push(modeReason("advantage", message("reason.lasting", { name: t.name, label })));
     for (const m of e.marks) {
@@ -708,6 +717,8 @@ export function subclassFeatures(tools: SubclassTools) {
     const changed = later.settle();
     third.settle();
     fourth.settle();
+    fifth.settle();
+    duplicity.settle();
     wild.settle();
     // "If the target drops to 0 Hit Points before the vow ends, you can transfer the vow".
     for (const m of e.marks.filter((x) => x.kind === "vowed")) {
@@ -778,7 +789,8 @@ export function subclassFeatures(tools: SubclassTools) {
   ): void => {
     if (later.feature(c, t, f, amount, more) || third.feature(c, t, f, more)) return;
     if (fourth.feature(c, t, f, amount) || wards.feature(c, t, f, amount, more)) return;
-    if (sorcerers.feature(c, f, amount, more)) return;
+    if (sorcerers.feature(c, f, amount, more) || fifth.feature(c, t, f)) return;
+    if (duplicity.feature(c, t, f, more)) return;
     const sheet = tools.sheetOf(c) as Sheet;
     const level = (id: string) => sheet.classes.find((x) => x.class_id === id)?.level ?? 0;
     const dodges = (x: C, ac: number) => {
@@ -932,7 +944,6 @@ export function subclassFeatures(tools: SubclassTools) {
       taken: fourth.taken,
       wards: wards.wards,
       flares: third.flares,
-      majestic: third.majestic,
       majesty: third.majesty,
       obeys: third.obeys,
       dazzled: third.dazzled,
@@ -942,7 +953,16 @@ export function subclassFeatures(tools: SubclassTools) {
       foretold: third.foretold,
       wounded: third.wounded,
       tripsToo: third.tripsToo,
+      called: fifth.called,
+      reflects: fifth.reflects,
+      moods: fifth.steps,
+      wanders: fifth.wanders,
+      withstood: fifth.withstood,
+      shares: fifth.shares,
+      standsIn: duplicity.standsIn,
     } as const),
+    /** An attack roll of `c` that hits, and misses after all. */
+    majestic: (c: C, t: C): boolean => third.majestic(c, t) || fifth.duped(c, t),
     /** Right after a spell cast with a slot. */
     enchants: (c: C, spell: SpellDef, level: number, action: boolean) => {
       third.enchants(c, spell);

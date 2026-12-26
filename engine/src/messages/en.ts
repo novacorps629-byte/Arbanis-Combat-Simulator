@@ -379,6 +379,7 @@ export const MESSAGES_EN = {
     "Words of Creation's second target must be within 10 feet of the first",
   "refusal.no_pact_weapon": "{name} has no Pact Weapon bonded",
   "refusal.pact_weapon_only": "{name} has only attacks with its pact weapon left",
+  "refusal.no_companion": "{name} has no companion to command",
   "refusal.no_familiar": "{name} has no familiar to command",
   "refusal.familiar_no_reaction": "{familiar} has no Reaction left to attack",
   "refusal.not_compelled": "{name} isn't affected by Compulsion",

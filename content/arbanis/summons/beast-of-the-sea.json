@@ -1,0 +1,123 @@
+{
+  "id": "beast-of-the-sea",
+  "name": "Beast of the Sea",
+  "source": "arbanis",
+  "description": "The companion of a Beast Master, in our own words. It takes no action but the Dodge action unless its Ranger commands it.",
+  "stat_block": {
+    "size": "Medium",
+    "creature_type": "Beast",
+    "alignment": "Neutral",
+    "armor_class": "=13 + ability_mod",
+    "initiative": 2,
+    "hit_points": "=5 + 5 * class_level",
+    "hit_dice": null,
+    "speed": {
+      "walk": 5,
+      "swim": 60
+    },
+    "abilities": {
+      "str": 14,
+      "dex": 14,
+      "con": 15,
+      "int": 8,
+      "wis": 14,
+      "cha": 11
+    },
+    "saving_throws": {
+      "str": "=pb + 2",
+      "dex": "=pb + 2",
+      "con": "=pb + 2",
+      "int": "=pb - 1",
+      "wis": "=pb + 2",
+      "cha": "=pb + 0"
+    },
+    "skills": {
+      "acrobatics": "=pb + 2",
+      "athletics": "=pb + 2",
+      "perception": "=pb + 2",
+      "stealth": "=pb + 2"
+    },
+    "senses": "Darkvision 60 ft.; Passive Perception 12",
+    "passive_perception": 12,
+    "languages": "Understands the languages you know",
+    "cr": "None",
+    "xp": 0,
+    "proficiency_bonus": "=pb",
+    "multiattack": "=if(class_level >= 11, 2, 1)",
+    "traits": [
+      {
+        "name": "Amphibious",
+        "text": "The beast can breathe air and water."
+      },
+      {
+        "name": "Primal Bond",
+        "text": "The beast adds its Ranger's Proficiency Bonus to its ability checks and saving throws."
+      }
+    ],
+    "actions": [
+      {
+        "only": "class_level >= 11",
+        "name": "Multiattack",
+        "text": "The beast makes two attacks, using Beast's Strike and Beast's Strike (Force) in any combination."
+      },
+      {
+        "name": "Beast's Strike",
+        "text": "_Melee Attack Roll:_ +{spell_attack}, reach 5 ft. _Hit:_ 1d6 + {2 + ability_mod} Piercing damage. The target is Grappled (escape DC {spell_dc}).",
+        "attack": {
+          "kind": "melee",
+          "bonus": "=spell_attack",
+          "reach": 5,
+          "damage": [
+            {
+              "average": "=5 + ability_mod",
+              "dice": "1d6",
+              "bonus": "=2 + ability_mod",
+              "type": "piercing"
+            }
+          ],
+          "on_hit": [
+            {
+              "escape_dc": "=spell_dc",
+              "conditions": [
+                "grappled"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "only": "class_level >= 7",
+        "name": "Beast's Strike (Force)",
+        "text": "_Melee Attack Roll:_ +{spell_attack}, reach 5 ft. _Hit:_ 1d6 + {2 + ability_mod} Force damage. The target is Grappled (escape DC {spell_dc}).",
+        "attack": {
+          "kind": "melee",
+          "bonus": "=spell_attack",
+          "reach": 5,
+          "damage": [
+            {
+              "average": "=5 + ability_mod",
+              "dice": "1d6",
+              "bonus": "=2 + ability_mod",
+              "type": "force"
+            }
+          ],
+          "on_hit": [
+            {
+              "escape_dc": "=spell_dc",
+              "conditions": [
+                "grappled"
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "bonus_actions": [
+      {
+        "only": "class_level >= 7",
+        "name": "Exceptional Training",
+        "text": "The beast takes the Dash, Disengage, Dodge, or Help action."
+      }
+    ]
+  }
+}

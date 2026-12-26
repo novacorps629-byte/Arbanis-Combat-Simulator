@@ -719,6 +719,8 @@ export const isDown = (state, c) => {
   const { hp, dead } = state.characters[c.character].state;
   return dead || hp.current === 0;
 };
+/** A Troll at 0 Hit Points gets up again unless something stops it, so it can still be struck (P28). */
+export const comesBack = (c) => c.character === null && c.hp === 0 && !c.defeated;
 export const isDead = (state, c) => (c.character === null ? c.defeated : state.characters[c.character].state.dead);
 // One whom Banishment has sent home for good is neither dead nor in the fight any more (page 112).
 const isConscious = (state, c) => !isDown(state, c) && !(c.away && c.defeated) && !c.departed && !viewOf(state, c.id).conditions.includes('unconscious');
@@ -879,7 +881,7 @@ export function targetRefusal(state, who, action) {
       if (!prey.includes(id)) return `${me.name} is berserk, and attacks the nearest creature it can see.`;
     } else if (target.side === me.side) {
       if (attacks) return `${target.name} is on ${me.name}'s side.`;
-    } else if (isDown(state, target) && !(action.type === 'deed' && isDead(state, target)) && !state.settings.attackDowned && !state.ruthless.includes(who)) {
+    } else if (isDown(state, target) && !(action.type === 'deed' && isDead(state, target)) && !comesBack(target) && !state.settings.attackDowned && !state.ruthless.includes(who)) {
       // D15: only ruthless enemies attack someone who is down. An area can still catch them. Create Specter wants a corpse.
       return `${target.name} is at 0 Hit Points, and this fight's settings leave the fallen alone.`;
     }
@@ -1527,15 +1529,19 @@ export function isOver(state) {
  * `damage` is what it has lost, `whole` the most it had lost without being Bloodied and
  * `bloodiedAt` what it had lost when it was. `dealt` is the damage it has done to this side,
  * `deals` how much of each type, `spells` whether it has been seen casting, and `shrugs` the damage types it takes less of.
+ * `regrows`, once it has been seen: what stops its wounds from closing, how many Hit Points come
+ * back on each of its turns, whether they are stopped for its next one, and how many it has in
+ * all, once it has dropped (P28). `saves` counts what it made of its saves with each ability: up by
+ * one for each that it made, and down by one for each that it failed.
  */
-const UNKNOWN = { damage: 0, acAbove: null, acAtMost: null, whole: 0, bloodiedAt: null, dealt: 0, deals: {}, spells: false, shrugs: [] };
+const UNKNOWN = { damage: 0, acAbove: null, acAtMost: null, whole: 0, bloodiedAt: null, dealt: 0, deals: {}, spells: false, shrugs: [], saves: {} };
 
 /** What the attacks in these events teach each side about the creatures they were aimed at. */
 function learn(state, events, action) {
   let { learnt, hurtBy } = state;
   const sideOf = (id) => memberOf(state, id).side;
   const update = (side, id, change) => {
-    const old = learnt[side][id] ?? { ...UNKNOWN };
+    const old = { ...UNKNOWN, ...learnt[side][id] };
     learnt = { ...learnt, [side]: { ...learnt[side], [id]: change(old) } };
   };
   let dealer = null;
@@ -1556,11 +1562,20 @@ function learn(state, events, action) {
         return { ...old, acAbove: Math.max(total, old.acAbove ?? total), acAtMost: old.acAtMost !== null && old.acAtMost <= total ? null : old.acAtMost };
       });
     }
+    // Who rolled how well is seen by everyone. One made by Legendary Resistance had failed (P28).
+    if (event.type === 'save' && event.ability && event.success !== undefined) {
+      const by = event.success && !event.legendaryResistance ? 1 : -1;
+      for (const side of foes(event.who)) update(side, event.who, (old) => ({ ...old, saves: { ...old.saves, [event.ability]: (old.saves[event.ability] ?? 0) + by } }));
+    }
     if (event.type === 'hp') {
       const lost = event.from - event.to;
       const { bloodied } = viewOf(state, event.who);
       // Fire does less to anyone underwater, which says nothing about the creature itself.
       const wet = engine.isUnderwater(context(state), memberOf(state, event.who));
+      // A troll that gets Hit Points back, or drops without dying, shows what it is.
+      const hurt = memberOf(state, event.who);
+      const regrowth = hurt.monster !== null && monsterOf(state, hurt).traits.find((trait) => trait.regeneration)?.regeneration;
+      const shows = regrowth && !regrowth.needs_life && ((lost < 0 && !event.cause) || (event.to === 0 && !isDead(state, hurt)));
       const shrugs = (event.parts ?? []).filter(({ amount, taken, type }) => taken < amount && !(wet && type === 'fire')).map(({ type }) => type);
       for (const side of foes(event.who)) {
         update(side, event.who, (old) => {
@@ -1569,6 +1584,7 @@ function learn(state, events, action) {
             ...old,
             damage,
             ...(bloodied ? { bloodiedAt: old.bloodiedAt ?? damage } : { whole: Math.max(old.whole, damage) }),
+            ...(shows ? { regrows: { amount: regrowth.amount, stoppedBy: [...regrowth.stopped_by], max: event.to === 0 ? damage : old.regrows?.max ?? null } } : {}),
             ...(shrugs.length ? { shrugs: [...new Set([...old.shrugs, ...shrugs])] } : {}),
           };
         });
@@ -1604,6 +1620,25 @@ function loreOf(state, side, c, learnt = UNKNOWN) {
   const { defenses, condition_immunities: immune } = viewOf(state, c.id);
   const { resistances = [], immunities = [], vulnerabilities = [] } = defenses;
   return { shrugs: [...new Set([...learnt.shrugs, ...resistances, ...immunities])], weakTo: [...vulnerabilities], immuneTo: [...immune] };
+}
+
+/**
+ * What a side has learnt about a creature, with what it has seen of others that are plainly of the
+ * same kind (P28): when poison does nothing to one Glabrezu, nobody tries it on the next.
+ */
+function knownOf(state, side, c) {
+  const own = { ...UNKNOWN, ...state.learnt[side][c.id] };
+  if (c.monster === null || c.form) return own;
+  const alike = state.encounter.combatants.filter((x) => x.id !== c.id && x.side === c.side && x.monster === c.monster && !x.form)
+    .map(({ id }) => ({ ...UNKNOWN, ...state.learnt[side][id] }));
+  if (!alike.length) return own;
+  const seen = alike.find(({ regrows }) => regrows)?.regrows;
+  const saves = { ...own.saves };
+  for (const other of alike) for (const [ability, count] of Object.entries(other.saves)) saves[ability] = (saves[ability] ?? 0) + count;
+  return {
+    ...own, saves, shrugs: [...new Set([own, ...alike].flatMap(({ shrugs }) => shrugs))],
+    ...(own.regrows || !seen ? {} : { regrows: { ...seen, max: null } }),
+  };
 }
 
 /** The monster that a creature is inside of, if there is one. */
@@ -1697,9 +1732,11 @@ export function observe(state, side) {
     if (c.side === side) {
       return { ...shared, own: true, hp: view.hp, max: view.max_hp, temporary: view.temp_hp, ac: view.armor_class, hurtBy: state.hurtBy[c.id] ?? null, ...ownPart(state, c.id), ...(shut && opensDoors(state, c.id) ? { opens: true } : {}) };
     }
-    const known = { ...(state.learnt[side][c.id] ?? UNKNOWN), ...loreOf(state, side, c, state.learnt[side][c.id]) };
+    const learnt = knownOf(state, side, c);
+    const known = { ...learnt, ...loreOf(state, side, c, learnt) };
     // Anyone can see who is in deep water, where Fire does half.
     if (!lost && engine.isUnderwater(context(state), c)) known.shrugs = [...new Set([...known.shrugs, 'fire'])];
+    if (known.regrows) known.regrows = { ...known.regrows, stopped: c.regeneration_blocked === true };
     // Being Invisible from hiding would say more than the side knows.
     if (lost) shared.conditions = [];
     return { ...shared, own: false, seen: sees(c), ...known };

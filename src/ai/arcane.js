@@ -4,7 +4,7 @@
 // changed with comes with its option (src/rules/metamagic.js).
 
 import { distance } from '../core/grid.js';
-import { dangerAt, failChance, getsThrough, harm, has, price, shareLost, TURNS, worth, worthOn } from './score.js';
+import { dangerAt, failChance, getsThrough, harm, has, price, saveOf, shareLost, TURNS, worth, worthOn } from './score.js';
 
 const TRANSMUTABLE = ['acid', 'cold', 'fire', 'lightning', 'poison', 'thunder'];
 
@@ -65,7 +65,7 @@ export function changesFor(scene, { use, target, targets, caught }, already) {
   if (does.roll === 'save' && tricks.can.includes('heightened')) {
     const at = foes.filter((x) => (caught ?? targets).includes(x.id) && !x.down).sort((a, b) => worth(b) - worth(a))[0] ?? (target.x.friend ? null : target.x);
     if (at) {
-      const chance = failChance(does.dc, at.save ?? 1);
+      const chance = failChance(does.dc, saveOf(at, does.ability));
       const holds = does.conditions?.length || does.modifiers?.some(({ charmed }) => charmed);
       const lost = holds ? 0.6 * worth(at) : 0.5 * shareLost(does.damage.dice + does.damage.flat, at.left, at.max) * worth(at);
       if ((1 - (1 - chance) ** 2 - chance) * lost > pointsFor(scene, tricks, 2)) return { ...change, ...named(tricks, { option: 'heightened', targets: [at.id] }) };

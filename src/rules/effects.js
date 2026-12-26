@@ -198,7 +198,7 @@ function attackEffect(view, { attack, thrown, light_extra: light, cleave, bonus,
  * What a spell does. Cast from an item, `from` has the item's numbers: the attack bonus, the save
  * DC and the level it is cast at.
  */
-function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metamagic, wish }, from = null) {
+function spellEffect(state, me, { spell: id, slot_level: slot, pact, via, free, metamagic, wish }, from = null) {
   const { catalog } = around(state);
   const spell = catalog.spells[id];
   // Wish casts it at its own level, for a level 9 slot.
@@ -271,17 +271,18 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
   const farther = (feet >= 10 && engine.reachesFar(view, spell) ? 300 : 0) + engine.spellRangeBonus(context(state), me, spell);
   return {
     roll: m.attack ? 'attack' : m.save ? 'save' : 'none',
-    ...(m.modifiers?.length ? { lays: spell.name } : {}),
+    ...(m.modifiers?.length || m.weapon_bonus ? { lays: spell.name } : {}),
     // "ends early if the dryad casts the spell again": whom it would let go of.
     ...(via && me.monster !== null && castsOf(state, me.id, via)?.spells.some((x) => x.spell === id && x.note.includes('casts the spell again'))
       ? { letsGo: state.encounter.marks.filter(({ by, label }) => by === me.id && label === spell.name).map(({ on }) => on) } : {}),
     ...(m.attack ? { bonus: casting.attack_bonus ?? 0, critical: 20, melee: m.attack === 'melee', ...(potent ? { onMiss: (damage.dice + damage.flat) / 2 } : {}) } : {}),
-    ...(m.save ? { ability: m.save.ability, dc: casting.save_dc ?? 10, half: potent || m.save.on_success === 'half' } : {}),
+    ...(m.save ? { ability: m.save.ability, dc: casting.save_dc ?? 10, half: potent || m.save.on_success === 'half', ...(m.save.grounded ? { grounded: true } : {}) } : {}),
     range: hit ? 10_000 : (feet + farther) * (metamagic?.option === 'distant' ? 2 : 1),
     damage,
     ...tricks,
     level,
     ...(above ? { above } : {}),
+    ...(pact ? { pactSlot: true } : {}),
     // The first Command of a Mantle of Majesty is what it concentrates on from then on.
     concentration: (spell.concentration && !casts?.blessed) || Boolean(free?.endsWith(':mantle-command') && state.characters[me.character].state.concentration !== 'Mantle of Majesty'),
     ...witheringCost(state, me, free),
@@ -305,7 +306,8 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
     ...(m.zone?.on_fail.includes('lose_concentration') ? { breaks: true } : {}),
     ...(m.dominates ? { dominates: true } : {}),
     ...uniquePart(m),
-    ...(m.levitates ? { conditions: [{ condition: 'aloft' }] } : {}),
+    // Ascendant Step lifts nobody but the Warlock (page 72), so it takes no enemy off its feet (P28).
+    ...(m.levitates ? casts?.self_only ? { useless: true } : { conditions: [{ condition: 'aloft' }] } : {}),
     ...(m.carries ? { conditions: [{ condition: 'restrained', until: true }] } : {}),
     // Feign Death: nobody who still has a turn to take wants to be Incapacitated (P35).
     ...(m.grants?.condition === 'feigned-death' ? { useless: true } : {}),
@@ -867,7 +869,8 @@ export function abilitiesOf(state, who, listed, idOf) {
   return groups.flatMap(([kind, entries]) =>
     entries.filter(({ cost }) => pays[cost]).flatMap(({ action, named, cost, label, targets, slot_levels: levels = [], charges = [], uses }) => {
       if (uses && uses.left < 1) return [];
-      if (kind === 'spell' && action.slot_level && levels.length === 0 && !uses) return [];
+      // A Warlock's own slots are all of one level, and the engine names them apart (`pact`).
+      if (kind === 'spell' && action.slot_level && levels.length === 0 && !action.pact && !uses) return [];
       const m = action.spell && around(state).catalog.spells[action.spell].mechanics;
       const casts = action.via && castsOf(state, who, action.via);
       // Phantasms would end with this turn already.
@@ -938,7 +941,7 @@ export function healReachOf(state, who, spells) {
   const { magic_items: items, spells: known } = around(state).catalog;
   const potion = inventoryOf(state, who).some(({ item }) => items[item]?.category === 'potion' && items[item].heal);
   const ranges = spells
-    .filter(({ action, slot_levels: levels, uses, targets }) => known[action.spell]?.mechanics?.heal && targets?.kind !== 'self' && (uses ? uses.left > 0 : !action.slot_level || levels?.length > 0))
+    .filter(({ action, slot_levels: levels, uses, targets }) => known[action.spell]?.mechanics?.heal && targets?.kind !== 'self' && (uses ? uses.left > 0 : !action.slot_level || action.pact || levels?.length > 0))
     .map(({ action }) => { const does = effectOf(state, action); return does?.heal ? does.range || does.reach || 5 : 0; });
   return Math.max(potion ? 5 : 0, ...ranges);
 }

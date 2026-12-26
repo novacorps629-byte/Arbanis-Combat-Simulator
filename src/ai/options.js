@@ -8,7 +8,7 @@ import { coverFrom, lineClear, look } from '../core/sight.js';
 import { sparing, transmuted, twins } from './arcane.js';
 import { auraWorth } from './holy.js';
 import { formsOf } from './martial.js';
-import { bestBlow, bestWeapon, brokenWorth, burstHarm, burstsBeside, caution, dangerAt, feetLeft, feetTo, getsThrough, groundHarm, harm, heldWorth, looksImmune, modeOf, price, ruleWorth, seenAhead, suffers, typeFor, wanted, worth, worthOn } from './score.js';
+import { bestBlow, bestWeapon, brokenWorth, burns, burstHarm, burstsBeside, caution, dangerAt, feetLeft, feetTo, getsThrough, groundHarm, harm, heldWorth, looksImmune, modeOf, price, ruleWorth, seenAhead, suffers, typeFor, wanted, worth, worthOn } from './score.js';
 
 /** How many places are looked at closely. */
 const CLOSER = 8;
@@ -122,10 +122,12 @@ export function usesOf(scene, extras = []) {
       : does.dispels ? [...friends, ...foes].filter((x) => x.space && entry.ways?.has(x.id))
       : helps
       ? friends.filter((x) => x.space && (!entry.ways || entry.ways.has(x.id)) && (entry.aim !== 'self' || x === me))
-      : foes.filter((x) => (!entry.ways || entry.ways.has(x.id)) && (does.down ? x.down && scene.profile.ruthless : !x.down || (kind === 'attack' && scene.profile.ruthless)));
+      : foes.filter((x) => (!entry.ways || entry.ways.has(x.id)) && (does.down ? x.down && scene.profile.ruthless : !x.down || burns(scene, does, x) || (kind === 'attack' && scene.profile.ruthless)));
     for (const x of consider) {
       // Some features only work on those it has hit, or done something else to, already.
       if (does.only && !does.only.includes(x.id)) continue;
+      // Entangle and the like take hold of nobody in the air (P28).
+      if (does.grounded && x.space.altitude > 0) continue;
       // An attack can be made in more than one way: the best with Disadvantage, without either, and with Advantage.
       const forms = kind === 'attack' ? [-1, 0, 1].map((mode) => formsOf(scene, does, x, mode, attacks)) : null;
       // Which spells Dispel Magic could end is different for each creature.
@@ -337,7 +339,10 @@ function choicesFrom(scene, uses, space, closely) {
     }
     if (!found.length) continue;
     found.sort((a, b) => b.value - a.value);
-    const { everyone, count = everyone ? Infinity : 1 } = use.entry.does;
+    const { everyone, conditions } = use.entry.does;
+    let { count = everyone ? Infinity : 1 } = use.entry.does;
+    // Banishing everyone at once only puts the fight off, so one of them stays to be fought (P28).
+    if (count > 1 && conditions?.some(({ condition }) => condition === 'gone')) count = Math.max(1, Math.min(count, scene.standing.length - 1));
     const taken = found.filter(({ value }) => value > 0);
     // Each target could come first, with the best of the others when it takes several.
     const { chains } = use.entry.does;
@@ -438,7 +443,7 @@ export function bestArea(scene, uses, space) {
     const { does } = use.entry;
     const { area, range, everyone } = does;
     if (!area || everyone) continue;
-    const own = does.sparesFriends ? [] : friends.filter((x) => x.space).map((x) => ({ x, space: x === me ? space : x.space, cost: regret(scene, does, x) }));
+    const own = does.sparesFriends ? [] : friends.filter((x) => x.space && !(does.grounded && (x === me ? space : x.space).altitude > 0)).map((x) => ({ x, space: x === me ? space : x.space, cost: regret(scene, does, x) }));
     const blow = does.damage.dice + does.damage.flat;
     /** What an area is worth that has these squares in it. */
     const valueOf = (has) => {

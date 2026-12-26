@@ -231,8 +231,8 @@ export function likedRange(scene) {
   const { profile, me } = scene;
   if (profile.preferredRange) return profile.preferredRange;
   const best = (melee) => Math.max(0, ...me.strikes.filter((s) => s.melee === melee).map((s) => (8 + s.bonus) * s.damage));
-  // Whoever does more with a cantrip than with a weapon in hand has no business beside an enemy (P28).
-  if (me.bolt && me.bolt.damage > Math.max(0, ...me.strikes.map((s) => s.damage * me.attacksPerAction))) return [20, Math.max(30, me.bolt.range)];
+  // Whoever is careful, and does more with a cantrip than with a weapon in hand, has no business beside an enemy (P28).
+  if (profile.aggression < 0.5 && me.bolt && me.bolt.damage > Math.max(0, ...me.strikes.map((s) => s.damage * me.attacksPerAction))) return [20, Math.max(30, me.bolt.range)];
   if (best(true) >= best(false)) return [0, 5];
   return [20, Math.max(30, ...me.strikes.filter((s) => !s.melee).map((s) => s.range))];
 }

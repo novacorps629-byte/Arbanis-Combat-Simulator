@@ -214,7 +214,7 @@ export const classPositions = [
   },
   {
     class: 'sorcerer', says: 'a level 5 Sorcerer throws a Fireball at four Ogres who stand together',
-    left: [`${sorcerer(5)} B5`], right: ['ogre I4', 'ogre I6', 'ogre K4', 'ogre K6'], as: {},
+    left: [`${sorcerer(5)} B5`], right: ['ogre I4', 'ogre I6', 'ogre K4', 'ogre K6'], as: 'careful-caster',
     best: both(did('spell:fireball'), caught(3), keepsAway),
   },
   {
@@ -244,7 +244,7 @@ export const classPositions = [
   },
   {
     class: 'warlock', says: 'a level 5 Warlock without slots aims a cantrip at the Ogre, and doesn\'t float up in the air instead',
-    left: [`${warlock(5)} B5`, `${fighter(5)} F5`], right: ['ogre G5'], as: {}, change: (copy) => noSlots(copy, warlock(5)),
+    left: [`${warlock(5)} B5`, `${fighter(5)} F5`], right: ['ogre G5'], as: 'careful-caster', change: (copy) => noSlots(copy, warlock(5)),
     best: both(({ done }) => done.some(({ kind, target }) => kind === 'spell' && target === 'ogre'), never('levitate'), keepsAway),
   },
   {
@@ -259,7 +259,7 @@ export const classPositions = [
   },
   {
     class: 'wizard', says: 'a level 5 Wizard throws a Fireball at four Ogres who stand together',
-    left: [`${wizard(5)} B5`], right: ['ogre I4', 'ogre I6', 'ogre K4', 'ogre K6'], as: {},
+    left: [`${wizard(5)} B5`], right: ['ogre I4', 'ogre I6', 'ogre K4', 'ogre K6'], as: 'careful-caster',
     best: both(did('spell:fireball'), caught(3), keepsAway),
   },
   {
@@ -291,7 +291,7 @@ export const classPositions = [
   {
     // Healing Word is on no witch's list. Withering is the only healing she has.
     class: 'witch', says: 'a friend is down: a level 11 Witch wakes them, and stays out of reach herself',
-    left: [`${witch(11)} C5`, `${fighter(11)} E5`], right: ['stone-giant H5'], as: {}, change: (copy) => down(copy, fighter(11)),
+    left: [`${witch(11)} C5`, `${fighter(11)} E5`], right: ['stone-giant H5'], as: 'careful-caster', change: (copy) => down(copy, fighter(11)),
     best: both(wakes(fighter(11)), keepsAway),
   },
   {

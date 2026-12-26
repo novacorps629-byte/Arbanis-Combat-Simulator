@@ -693,7 +693,7 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
       // Waking someone gives back all their turns, a scratch hardly matters. The Hit Points up to a
       // quarter are worth the most, and those above half the least (P28).
       const part = (low, high) => Math.max(0, Math.min(to, high) - Math.max(from, low));
-      sum += care * Math.max(target.power, 4) * TURNS * (target.down ? 0.75 + 0.4 * (to - from) : 1.6 * part(0, 0.25) + part(0.25, 0.5) + 0.3 * part(0.5, 1));
+      sum += care * Math.max(target.power, 4) * TURNS * (target.down ? 0.75 + 0.4 * (to - from) : 1.6 * part(0, 0.25) + 1.3 * part(0.25, 0.5) + 0.3 * part(0.5, 1));
     }
     // A witch's familiar comes back after the fight, so it needs them least (P35).
     if (does.temporary > target.temporary && !target.down) sum += (target.huntsFor ? 0.4 : 1) * care * Math.max(target.power, 4) * TURNS * 0.3 * (does.temporary - target.temporary) / target.max;

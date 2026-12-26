@@ -3895,6 +3895,28 @@ function run(
     const spell = spellNamed(label);
     return spell ? subclasses.dazzled(t, burnsOf(spell), view) : view;
   };
+  /** Advantage for someone who sees through it (Forget Me against Truth Sense; P38). */
+  const eased = (by: string | undefined, t: EncounterCombatant, view: Combatant): Combatant => {
+    const rules: readonly string[] = view.rules;
+    const trait = (name: string) => name.toLowerCase().replaceAll(" ", "_") === by;
+    const has = by && (rules.includes(by) || defOf(ctx, t)?.traits.some((x) => trait(x.name)));
+    if (!has) return view;
+    const label = by.replaceAll("_", " ").replace(/\b[a-z]/g, (x) => x.toUpperCase());
+    const mode = { label, mode: "advantage" as const, rolls: ["save" as const] };
+    const modes = [...(view.roll_modes ?? []), { ...mode, abilities: [], against: false }];
+    return { ...view, roll_modes: modes };
+  };
+  /** The creatures that Weird Words reach differently (P38), while such a spell is cast. */
+  let wordsCast = false;
+  const wordedBy = (t: EncounterCombatant) =>
+    wordsCast ? traitWith(defOf(ctx, t), "worded") : undefined;
+  const throughWords = (t: EncounterCombatant, view: Combatant): Combatant => {
+    const trait = wordedBy(t);
+    if (!trait) return view;
+    const mode = { label: trait.name, mode: "disadvantage" as const, rolls: ["save" as const] };
+    const modes = [...(view.roll_modes ?? []), { ...mode, abilities: [], against: false }];
+    return { ...view, roll_modes: modes };
+  };
   /** Not Twice (P38): Advantage against a spell that it has been a target of already. */
   const notTwice = (t: EncounterCombatant, spell: SpellDef, view: Combatant): Combatant => {
     const trait = traitWith(defOf(ctx, t), "wary");
@@ -8402,9 +8424,13 @@ function run(
         guarded(
           c,
           t,
-          withCover(
-            encounterCombatant(e, t.id, ctx),
-            coverFor(c, t, cover?.[t.id], { area, relevant }),
+          eased(
+            line?.eased_by,
+            t,
+            withCover(
+              encounterCombatant(e, t.id, ctx),
+              coverFor(c, t, cover?.[t.id], { area, relevant }),
+            ),
           ),
         ),
       );
@@ -9551,7 +9577,7 @@ function run(
         encounterCombatant(e, c.id, ctx).rules.includes("spells_past_half_cover");
       const counts = (ignored && found !== "total") || past ? undefined : found;
       const view = withCover(encounterCombatant(e, t.id, ctx), counts);
-      return guardedFromSpell(c, t, notTwice(t, spell, view));
+      return guardedFromSpell(c, t, throughWords(t, notTwice(t, spell, view)));
     });
     views.splice(0, views.length, ...evading(targets, views));
     const casting = spell.mechanics?.save;
@@ -10957,7 +10983,7 @@ function run(
           fail(message("refusal.wears_armor", { name: t.name }));
         }
       }
-      const type = creatureTypeOf(ctx, t).toLowerCase();
+      const type = wordedBy(t) ? "humanoid" : creatureTypeOf(ctx, t).toLowerCase();
       if (m.only_types && !m.only_types.some((x) => x.toLowerCase() === type)) {
         fail(message("refusal.not_creature_type", { name: t.name, types: m.only_types }));
       }
@@ -13468,7 +13494,7 @@ function run(
       case "shift": {
         const to = deed.forms.find((x) => x.is === action.form);
         const was = formNow(ctx, c, deed);
-        if (!to || to === was) {
+        if (!to || to === was || (deed.stays && was === deed.forms[0])) {
           no();
           return;
         }
@@ -17880,6 +17906,7 @@ function run(
       const plainCast = minds ? psychicSpell(changed) : changed;
       // Divine Intervention and the like cast it with a use of their own, not with a slot (P22).
       const free = action.free ? freeCast(c, spell, action.free, slot_level) : null;
+      wordsCast = free?.key.endsWith(":focus-points") === true;
       if (free?.magic_action) what = "action";
       if (free?.bonus_action) what = "bonus_action";
       if (free?.key.endsWith(":mantle-command")) subclasses.majesty(c);
@@ -18273,6 +18300,8 @@ function run(
       const had = new Set<unknown>([...e.marks, ...e.zones]);
       dispelled = false;
       const shared = area === null ? subclasses.shares(c, spell, aimed) : undefined;
+      const exposed = aimed.map(find).filter((x) => wordedBy(x));
+      for (const x of exposed) x.exposed = [wordedBy(x)?.worded as DamageType];
       result = castBy(c, given, shared ? [...aimed, shared] : aimed, {
         shared,
         toward: action.area?.toward,
@@ -18337,6 +18366,7 @@ function run(
             }
           : {}),
       });
+      for (const x of exposed) delete x.exposed;
       if (free?.blessed)
         for (const x of [...e.marks, ...e.zones])
           if (!had.has(x) && x.by === c.id && x.label === spell.name) x.blessed = true;
@@ -18680,6 +18710,7 @@ function formNow(
     (c.form && forms.find((x) => x.is === c.form)) ||
     (ctx.settings?.mimic !== "own_form" && start("hiding")) ||
     (ctx.settings?.shapes === "fighting" && start("fighting")) ||
+    start("always") ||
     (forms[0] as MonsterForm)
   );
 }
@@ -19556,8 +19587,9 @@ function ownSenses(ctx: EncounterContext, c: EncounterCombatant): Senses {
 }
 
 /**
- * Whether `c` can tell where `t` is when one of them is a creature of the snow (P38): nobody sees
- * what is under it, and what hunts there goes by footsteps. `null`: neither of them is.
+ * Whether `c` can tell where `t` is when a creature of Arbanis says so (P38): nobody sees what is
+ * under the snow, what hunts there goes by footsteps, and Forget Me hides whoever used it.
+ * `null`: nothing of the kind.
  */
 function seesSnow(
   e: Encounter,
@@ -19566,6 +19598,7 @@ function seesSnow(
   t: EncounterCombatant,
 ): boolean | null {
   if (c.id === t.id) return null;
+  if (e.marks.some((m) => m.on === c.id && m.by === t.id && m.modifier?.overlooks)) return false;
   if (isSnowed(ctx, t)) return false;
   const feels = traitWith(defOf(ctx, c), "feels")?.feels;
   if (feels === undefined || !c.position || !t.position) return null;

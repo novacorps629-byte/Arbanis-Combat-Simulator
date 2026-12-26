@@ -1112,6 +1112,8 @@ export interface SaveActionLine {
   readonly ability: Ability;
   /** Or this one, as the target chooses (P38). */
   readonly or?: Ability;
+  /** Whoever has this rule or trait has Advantage on the save (P38). */
+  readonly eased_by?: string;
   readonly dc: number;
   /** Damage on a failed save. */
   readonly damage_parts: readonly DamagePart[];
@@ -2871,6 +2873,7 @@ export function combatantFromMonster(
           name: action.name,
           ability: action.save.ability,
           ...(action.save.or ? { or: action.save.or } : {}),
+          ...(action.save.eased_by ? { eased_by: action.save.eased_by } : {}),
           dc: action.save.dc,
           damage_parts: parts(action.save.damage),
           on_success: action.save.on_success,

@@ -1189,6 +1189,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "overlooks": {
+                                    "type": "boolean"
+                                  },
                                   "forgotten": {
                                     "type": "boolean"
                                   },
@@ -2012,6 +2015,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -2955,6 +2961,9 @@
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
                       },
+                      "eased_by": {
+                        "type": "string"
+                      },
                       "damage": {
                         "default": [],
                         "type": "array",
@@ -3753,6 +3762,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -4577,6 +4589,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -6058,6 +6073,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "overlooks": {
+                                    "type": "boolean"
+                                  },
                                   "forgotten": {
                                     "type": "boolean"
                                   },
@@ -6881,6 +6899,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -8140,7 +8161,8 @@
                               "type": "string",
                               "enum": [
                                 "hiding",
-                                "fighting"
+                                "fighting",
+                                "always"
                               ]
                             }
                           },
@@ -8150,6 +8172,9 @@
                           ],
                           "additionalProperties": false
                         }
+                      },
+                      "stays": {
+                        "type": "boolean"
                       },
                       "dry": {
                         "type": "boolean"
@@ -8381,6 +8406,9 @@
                             },
                             "locks": {
                               "type": "string"
+                            },
+                            "overlooks": {
+                              "type": "boolean"
                             },
                             "forgotten": {
                               "type": "boolean"
@@ -9761,6 +9789,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "overlooks": {
+                                  "type": "boolean"
+                                },
                                 "forgotten": {
                                   "type": "boolean"
                                 },
@@ -10584,6 +10615,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "overlooks": {
+                                  "type": "boolean"
                                 },
                                 "forgotten": {
                                   "type": "boolean"
@@ -12105,6 +12139,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "overlooks": {
+                                  "type": "boolean"
+                                },
                                 "forgotten": {
                                   "type": "boolean"
                                 },
@@ -12928,6 +12965,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "overlooks": {
+                                  "type": "boolean"
                                 },
                                 "forgotten": {
                                   "type": "boolean"
@@ -14429,6 +14469,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "overlooks": {
+                                  "type": "boolean"
+                                },
                                 "forgotten": {
                                   "type": "boolean"
                                 },
@@ -15252,6 +15295,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "overlooks": {
+                                  "type": "boolean"
                                 },
                                 "forgotten": {
                                   "type": "boolean"
@@ -16837,6 +16883,9 @@
                               "locks": {
                                 "type": "string"
                               },
+                              "overlooks": {
+                                "type": "boolean"
+                              },
                               "forgotten": {
                                 "type": "boolean"
                               },
@@ -17660,6 +17709,9 @@
                               },
                               "locks": {
                                 "type": "string"
+                              },
+                              "overlooks": {
+                                "type": "boolean"
                               },
                               "forgotten": {
                                 "type": "boolean"
@@ -19712,6 +19764,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "overlooks": {
+                                    "type": "boolean"
+                                  },
                                   "forgotten": {
                                     "type": "boolean"
                                   },
@@ -20535,6 +20590,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -22071,6 +22129,24 @@
                 "type": "integer",
                 "minimum": 5,
                 "maximum": 9007199254740991
+              },
+              "worded": {
+                "type": "string",
+                "enum": [
+                  "acid",
+                  "bludgeoning",
+                  "cold",
+                  "fire",
+                  "force",
+                  "lightning",
+                  "necrotic",
+                  "piercing",
+                  "poison",
+                  "psychic",
+                  "radiant",
+                  "slashing",
+                  "thunder"
+                ]
               },
               "wary": {
                 "type": "boolean"
@@ -23125,6 +23201,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "overlooks": {
+                                    "type": "boolean"
+                                  },
                                   "forgotten": {
                                     "type": "boolean"
                                   },
@@ -23948,6 +24027,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -24891,6 +24973,9 @@
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
                       },
+                      "eased_by": {
+                        "type": "string"
+                      },
                       "damage": {
                         "default": [],
                         "type": "array",
@@ -25689,6 +25774,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -26513,6 +26601,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -27994,6 +28085,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "overlooks": {
+                                    "type": "boolean"
+                                  },
                                   "forgotten": {
                                     "type": "boolean"
                                   },
@@ -28817,6 +28911,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -30076,7 +30173,8 @@
                               "type": "string",
                               "enum": [
                                 "hiding",
-                                "fighting"
+                                "fighting",
+                                "always"
                               ]
                             }
                           },
@@ -30086,6 +30184,9 @@
                           ],
                           "additionalProperties": false
                         }
+                      },
+                      "stays": {
+                        "type": "boolean"
                       },
                       "dry": {
                         "type": "boolean"
@@ -30317,6 +30418,9 @@
                             },
                             "locks": {
                               "type": "string"
+                            },
+                            "overlooks": {
+                              "type": "boolean"
                             },
                             "forgotten": {
                               "type": "boolean"
@@ -31697,6 +31801,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "overlooks": {
+                                  "type": "boolean"
+                                },
                                 "forgotten": {
                                   "type": "boolean"
                                 },
@@ -32520,6 +32627,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "overlooks": {
+                                  "type": "boolean"
                                 },
                                 "forgotten": {
                                   "type": "boolean"
@@ -34041,6 +34151,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "overlooks": {
+                                  "type": "boolean"
+                                },
                                 "forgotten": {
                                   "type": "boolean"
                                 },
@@ -34864,6 +34977,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "overlooks": {
+                                  "type": "boolean"
                                 },
                                 "forgotten": {
                                   "type": "boolean"
@@ -36365,6 +36481,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "overlooks": {
+                                  "type": "boolean"
+                                },
                                 "forgotten": {
                                   "type": "boolean"
                                 },
@@ -37188,6 +37307,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "overlooks": {
+                                  "type": "boolean"
                                 },
                                 "forgotten": {
                                   "type": "boolean"
@@ -38773,6 +38895,9 @@
                               "locks": {
                                 "type": "string"
                               },
+                              "overlooks": {
+                                "type": "boolean"
+                              },
                               "forgotten": {
                                 "type": "boolean"
                               },
@@ -39596,6 +39721,9 @@
                               },
                               "locks": {
                                 "type": "string"
+                              },
+                              "overlooks": {
+                                "type": "boolean"
                               },
                               "forgotten": {
                                 "type": "boolean"
@@ -41648,6 +41776,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "overlooks": {
+                                    "type": "boolean"
+                                  },
                                   "forgotten": {
                                     "type": "boolean"
                                   },
@@ -42471,6 +42602,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -44007,6 +44141,24 @@
                 "type": "integer",
                 "minimum": 5,
                 "maximum": 9007199254740991
+              },
+              "worded": {
+                "type": "string",
+                "enum": [
+                  "acid",
+                  "bludgeoning",
+                  "cold",
+                  "fire",
+                  "force",
+                  "lightning",
+                  "necrotic",
+                  "piercing",
+                  "poison",
+                  "psychic",
+                  "radiant",
+                  "slashing",
+                  "thunder"
+                ]
               },
               "wary": {
                 "type": "boolean"
@@ -45061,6 +45213,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "overlooks": {
+                                    "type": "boolean"
+                                  },
                                   "forgotten": {
                                     "type": "boolean"
                                   },
@@ -45884,6 +46039,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -46827,6 +46985,9 @@
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
                       },
+                      "eased_by": {
+                        "type": "string"
+                      },
                       "damage": {
                         "default": [],
                         "type": "array",
@@ -47625,6 +47786,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -48449,6 +48613,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -49930,6 +50097,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "overlooks": {
+                                    "type": "boolean"
+                                  },
                                   "forgotten": {
                                     "type": "boolean"
                                   },
@@ -50753,6 +50923,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -52012,7 +52185,8 @@
                               "type": "string",
                               "enum": [
                                 "hiding",
-                                "fighting"
+                                "fighting",
+                                "always"
                               ]
                             }
                           },
@@ -52022,6 +52196,9 @@
                           ],
                           "additionalProperties": false
                         }
+                      },
+                      "stays": {
+                        "type": "boolean"
                       },
                       "dry": {
                         "type": "boolean"
@@ -52253,6 +52430,9 @@
                             },
                             "locks": {
                               "type": "string"
+                            },
+                            "overlooks": {
+                              "type": "boolean"
                             },
                             "forgotten": {
                               "type": "boolean"
@@ -53633,6 +53813,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "overlooks": {
+                                  "type": "boolean"
+                                },
                                 "forgotten": {
                                   "type": "boolean"
                                 },
@@ -54456,6 +54639,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "overlooks": {
+                                  "type": "boolean"
                                 },
                                 "forgotten": {
                                   "type": "boolean"
@@ -55977,6 +56163,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "overlooks": {
+                                  "type": "boolean"
+                                },
                                 "forgotten": {
                                   "type": "boolean"
                                 },
@@ -56800,6 +56989,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "overlooks": {
+                                  "type": "boolean"
                                 },
                                 "forgotten": {
                                   "type": "boolean"
@@ -58301,6 +58493,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "overlooks": {
+                                  "type": "boolean"
+                                },
                                 "forgotten": {
                                   "type": "boolean"
                                 },
@@ -59124,6 +59319,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "overlooks": {
+                                  "type": "boolean"
                                 },
                                 "forgotten": {
                                   "type": "boolean"
@@ -60709,6 +60907,9 @@
                               "locks": {
                                 "type": "string"
                               },
+                              "overlooks": {
+                                "type": "boolean"
+                              },
                               "forgotten": {
                                 "type": "boolean"
                               },
@@ -61532,6 +61733,9 @@
                               },
                               "locks": {
                                 "type": "string"
+                              },
+                              "overlooks": {
+                                "type": "boolean"
                               },
                               "forgotten": {
                                 "type": "boolean"
@@ -63584,6 +63788,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "overlooks": {
+                                    "type": "boolean"
+                                  },
                                   "forgotten": {
                                     "type": "boolean"
                                   },
@@ -64407,6 +64614,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -65943,6 +66153,24 @@
                 "type": "integer",
                 "minimum": 5,
                 "maximum": 9007199254740991
+              },
+              "worded": {
+                "type": "string",
+                "enum": [
+                  "acid",
+                  "bludgeoning",
+                  "cold",
+                  "fire",
+                  "force",
+                  "lightning",
+                  "necrotic",
+                  "piercing",
+                  "poison",
+                  "psychic",
+                  "radiant",
+                  "slashing",
+                  "thunder"
+                ]
               },
               "wary": {
                 "type": "boolean"
@@ -66997,6 +67225,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "overlooks": {
+                                    "type": "boolean"
+                                  },
                                   "forgotten": {
                                     "type": "boolean"
                                   },
@@ -67820,6 +68051,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -68763,6 +68997,9 @@
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
                       },
+                      "eased_by": {
+                        "type": "string"
+                      },
                       "damage": {
                         "default": [],
                         "type": "array",
@@ -69561,6 +69798,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -70385,6 +70625,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -71866,6 +72109,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "overlooks": {
+                                    "type": "boolean"
+                                  },
                                   "forgotten": {
                                     "type": "boolean"
                                   },
@@ -72689,6 +72935,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -73948,7 +74197,8 @@
                               "type": "string",
                               "enum": [
                                 "hiding",
-                                "fighting"
+                                "fighting",
+                                "always"
                               ]
                             }
                           },
@@ -73958,6 +74208,9 @@
                           ],
                           "additionalProperties": false
                         }
+                      },
+                      "stays": {
+                        "type": "boolean"
                       },
                       "dry": {
                         "type": "boolean"
@@ -74189,6 +74442,9 @@
                             },
                             "locks": {
                               "type": "string"
+                            },
+                            "overlooks": {
+                              "type": "boolean"
                             },
                             "forgotten": {
                               "type": "boolean"
@@ -75569,6 +75825,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "overlooks": {
+                                  "type": "boolean"
+                                },
                                 "forgotten": {
                                   "type": "boolean"
                                 },
@@ -76392,6 +76651,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "overlooks": {
+                                  "type": "boolean"
                                 },
                                 "forgotten": {
                                   "type": "boolean"
@@ -77913,6 +78175,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "overlooks": {
+                                  "type": "boolean"
+                                },
                                 "forgotten": {
                                   "type": "boolean"
                                 },
@@ -78736,6 +79001,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "overlooks": {
+                                  "type": "boolean"
                                 },
                                 "forgotten": {
                                   "type": "boolean"
@@ -80237,6 +80505,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "overlooks": {
+                                  "type": "boolean"
+                                },
                                 "forgotten": {
                                   "type": "boolean"
                                 },
@@ -81060,6 +81331,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "overlooks": {
+                                  "type": "boolean"
                                 },
                                 "forgotten": {
                                   "type": "boolean"
@@ -82645,6 +82919,9 @@
                               "locks": {
                                 "type": "string"
                               },
+                              "overlooks": {
+                                "type": "boolean"
+                              },
                               "forgotten": {
                                 "type": "boolean"
                               },
@@ -83468,6 +83745,9 @@
                               },
                               "locks": {
                                 "type": "string"
+                              },
+                              "overlooks": {
+                                "type": "boolean"
                               },
                               "forgotten": {
                                 "type": "boolean"
@@ -85520,6 +85800,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "overlooks": {
+                                    "type": "boolean"
+                                  },
                                   "forgotten": {
                                     "type": "boolean"
                                   },
@@ -86343,6 +86626,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -87879,6 +88165,24 @@
                 "type": "integer",
                 "minimum": 5,
                 "maximum": 9007199254740991
+              },
+              "worded": {
+                "type": "string",
+                "enum": [
+                  "acid",
+                  "bludgeoning",
+                  "cold",
+                  "fire",
+                  "force",
+                  "lightning",
+                  "necrotic",
+                  "piercing",
+                  "poison",
+                  "psychic",
+                  "radiant",
+                  "slashing",
+                  "thunder"
+                ]
               },
               "wary": {
                 "type": "boolean"
@@ -89007,6 +89311,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "overlooks": {
+                                    "type": "boolean"
+                                  },
                                   "forgotten": {
                                     "type": "boolean"
                                   },
@@ -89830,6 +90137,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -90773,6 +91083,9 @@
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
                       },
+                      "eased_by": {
+                        "type": "string"
+                      },
                       "damage": {
                         "default": [],
                         "type": "array",
@@ -91571,6 +91884,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -92395,6 +92711,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -93876,6 +94195,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "overlooks": {
+                                    "type": "boolean"
+                                  },
                                   "forgotten": {
                                     "type": "boolean"
                                   },
@@ -94699,6 +95021,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -95958,7 +96283,8 @@
                               "type": "string",
                               "enum": [
                                 "hiding",
-                                "fighting"
+                                "fighting",
+                                "always"
                               ]
                             }
                           },
@@ -95968,6 +96294,9 @@
                           ],
                           "additionalProperties": false
                         }
+                      },
+                      "stays": {
+                        "type": "boolean"
                       },
                       "dry": {
                         "type": "boolean"
@@ -96199,6 +96528,9 @@
                             },
                             "locks": {
                               "type": "string"
+                            },
+                            "overlooks": {
+                              "type": "boolean"
                             },
                             "forgotten": {
                               "type": "boolean"
@@ -97579,6 +97911,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "overlooks": {
+                                  "type": "boolean"
+                                },
                                 "forgotten": {
                                   "type": "boolean"
                                 },
@@ -98402,6 +98737,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "overlooks": {
+                                  "type": "boolean"
                                 },
                                 "forgotten": {
                                   "type": "boolean"
@@ -99923,6 +100261,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "overlooks": {
+                                  "type": "boolean"
+                                },
                                 "forgotten": {
                                   "type": "boolean"
                                 },
@@ -100746,6 +101087,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "overlooks": {
+                                  "type": "boolean"
                                 },
                                 "forgotten": {
                                   "type": "boolean"
@@ -102247,6 +102591,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "overlooks": {
+                                  "type": "boolean"
+                                },
                                 "forgotten": {
                                   "type": "boolean"
                                 },
@@ -103070,6 +103417,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "overlooks": {
+                                  "type": "boolean"
                                 },
                                 "forgotten": {
                                   "type": "boolean"
@@ -104655,6 +105005,9 @@
                               "locks": {
                                 "type": "string"
                               },
+                              "overlooks": {
+                                "type": "boolean"
+                              },
                               "forgotten": {
                                 "type": "boolean"
                               },
@@ -105478,6 +105831,9 @@
                               },
                               "locks": {
                                 "type": "string"
+                              },
+                              "overlooks": {
+                                "type": "boolean"
                               },
                               "forgotten": {
                                 "type": "boolean"
@@ -107530,6 +107886,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "overlooks": {
+                                    "type": "boolean"
+                                  },
                                   "forgotten": {
                                     "type": "boolean"
                                   },
@@ -108353,6 +108712,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -109889,6 +110251,24 @@
                 "type": "integer",
                 "minimum": 5,
                 "maximum": 9007199254740991
+              },
+              "worded": {
+                "type": "string",
+                "enum": [
+                  "acid",
+                  "bludgeoning",
+                  "cold",
+                  "fire",
+                  "force",
+                  "lightning",
+                  "necrotic",
+                  "piercing",
+                  "poison",
+                  "psychic",
+                  "radiant",
+                  "slashing",
+                  "thunder"
+                ]
               },
               "wary": {
                 "type": "boolean"
@@ -111260,6 +111640,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "overlooks": {
+                                      "type": "boolean"
+                                    },
                                     "forgotten": {
                                       "type": "boolean"
                                     },
@@ -112083,6 +112466,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "overlooks": {
+                                      "type": "boolean"
                                     },
                                     "forgotten": {
                                       "type": "boolean"
@@ -113026,6 +113412,9 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "eased_by": {
+                          "type": "string"
+                        },
                         "damage": {
                           "default": [],
                           "type": "array",
@@ -113824,6 +114213,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "overlooks": {
+                                      "type": "boolean"
                                     },
                                     "forgotten": {
                                       "type": "boolean"
@@ -114648,6 +115040,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "overlooks": {
+                                      "type": "boolean"
                                     },
                                     "forgotten": {
                                       "type": "boolean"
@@ -116129,6 +116524,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "overlooks": {
+                                      "type": "boolean"
+                                    },
                                     "forgotten": {
                                       "type": "boolean"
                                     },
@@ -116952,6 +117350,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "overlooks": {
+                                      "type": "boolean"
                                     },
                                     "forgotten": {
                                       "type": "boolean"
@@ -118211,7 +118612,8 @@
                                 "type": "string",
                                 "enum": [
                                   "hiding",
-                                  "fighting"
+                                  "fighting",
+                                  "always"
                                 ]
                               }
                             },
@@ -118221,6 +118623,9 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "stays": {
+                          "type": "boolean"
                         },
                         "dry": {
                           "type": "boolean"
@@ -118452,6 +118857,9 @@
                               },
                               "locks": {
                                 "type": "string"
+                              },
+                              "overlooks": {
+                                "type": "boolean"
                               },
                               "forgotten": {
                                 "type": "boolean"
@@ -119832,6 +120240,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "overlooks": {
+                                    "type": "boolean"
+                                  },
                                   "forgotten": {
                                     "type": "boolean"
                                   },
@@ -120655,6 +121066,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -122176,6 +122590,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "overlooks": {
+                                    "type": "boolean"
+                                  },
                                   "forgotten": {
                                     "type": "boolean"
                                   },
@@ -122999,6 +123416,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -124500,6 +124920,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "overlooks": {
+                                    "type": "boolean"
+                                  },
                                   "forgotten": {
                                     "type": "boolean"
                                   },
@@ -125323,6 +125746,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -126908,6 +127334,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "overlooks": {
+                                  "type": "boolean"
+                                },
                                 "forgotten": {
                                   "type": "boolean"
                                 },
@@ -127731,6 +128160,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "overlooks": {
+                                  "type": "boolean"
                                 },
                                 "forgotten": {
                                   "type": "boolean"
@@ -129783,6 +130215,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "overlooks": {
+                                      "type": "boolean"
+                                    },
                                     "forgotten": {
                                       "type": "boolean"
                                     },
@@ -130606,6 +131041,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "overlooks": {
+                                      "type": "boolean"
                                     },
                                     "forgotten": {
                                       "type": "boolean"
@@ -132142,6 +132580,24 @@
                   "type": "integer",
                   "minimum": 5,
                   "maximum": 9007199254740991
+                },
+                "worded": {
+                  "type": "string",
+                  "enum": [
+                    "acid",
+                    "bludgeoning",
+                    "cold",
+                    "fire",
+                    "force",
+                    "lightning",
+                    "necrotic",
+                    "piercing",
+                    "poison",
+                    "psychic",
+                    "radiant",
+                    "slashing",
+                    "thunder"
+                  ]
                 },
                 "wary": {
                   "type": "boolean"
@@ -133196,6 +133652,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "overlooks": {
+                                      "type": "boolean"
+                                    },
                                     "forgotten": {
                                       "type": "boolean"
                                     },
@@ -134019,6 +134478,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "overlooks": {
+                                      "type": "boolean"
                                     },
                                     "forgotten": {
                                       "type": "boolean"
@@ -134962,6 +135424,9 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "eased_by": {
+                          "type": "string"
+                        },
                         "damage": {
                           "default": [],
                           "type": "array",
@@ -135760,6 +136225,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "overlooks": {
+                                      "type": "boolean"
                                     },
                                     "forgotten": {
                                       "type": "boolean"
@@ -136584,6 +137052,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "overlooks": {
+                                      "type": "boolean"
                                     },
                                     "forgotten": {
                                       "type": "boolean"
@@ -138065,6 +138536,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "overlooks": {
+                                      "type": "boolean"
+                                    },
                                     "forgotten": {
                                       "type": "boolean"
                                     },
@@ -138888,6 +139362,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "overlooks": {
+                                      "type": "boolean"
                                     },
                                     "forgotten": {
                                       "type": "boolean"
@@ -140147,7 +140624,8 @@
                                 "type": "string",
                                 "enum": [
                                   "hiding",
-                                  "fighting"
+                                  "fighting",
+                                  "always"
                                 ]
                               }
                             },
@@ -140157,6 +140635,9 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "stays": {
+                          "type": "boolean"
                         },
                         "dry": {
                           "type": "boolean"
@@ -140388,6 +140869,9 @@
                               },
                               "locks": {
                                 "type": "string"
+                              },
+                              "overlooks": {
+                                "type": "boolean"
                               },
                               "forgotten": {
                                 "type": "boolean"
@@ -141768,6 +142252,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "overlooks": {
+                                    "type": "boolean"
+                                  },
                                   "forgotten": {
                                     "type": "boolean"
                                   },
@@ -142591,6 +143078,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -144112,6 +144602,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "overlooks": {
+                                    "type": "boolean"
+                                  },
                                   "forgotten": {
                                     "type": "boolean"
                                   },
@@ -144935,6 +145428,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -146436,6 +146932,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "overlooks": {
+                                    "type": "boolean"
+                                  },
                                   "forgotten": {
                                     "type": "boolean"
                                   },
@@ -147259,6 +147758,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -148844,6 +149346,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "overlooks": {
+                                  "type": "boolean"
+                                },
                                 "forgotten": {
                                   "type": "boolean"
                                 },
@@ -149667,6 +150172,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "overlooks": {
+                                  "type": "boolean"
                                 },
                                 "forgotten": {
                                   "type": "boolean"
@@ -151719,6 +152227,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "overlooks": {
+                                      "type": "boolean"
+                                    },
                                     "forgotten": {
                                       "type": "boolean"
                                     },
@@ -152542,6 +153053,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "overlooks": {
+                                      "type": "boolean"
                                     },
                                     "forgotten": {
                                       "type": "boolean"
@@ -154078,6 +154592,24 @@
                   "type": "integer",
                   "minimum": 5,
                   "maximum": 9007199254740991
+                },
+                "worded": {
+                  "type": "string",
+                  "enum": [
+                    "acid",
+                    "bludgeoning",
+                    "cold",
+                    "fire",
+                    "force",
+                    "lightning",
+                    "necrotic",
+                    "piercing",
+                    "poison",
+                    "psychic",
+                    "radiant",
+                    "slashing",
+                    "thunder"
+                  ]
                 },
                 "wary": {
                   "type": "boolean"
@@ -155132,6 +155664,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "overlooks": {
+                                      "type": "boolean"
+                                    },
                                     "forgotten": {
                                       "type": "boolean"
                                     },
@@ -155955,6 +156490,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "overlooks": {
+                                      "type": "boolean"
                                     },
                                     "forgotten": {
                                       "type": "boolean"
@@ -156898,6 +157436,9 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "eased_by": {
+                          "type": "string"
+                        },
                         "damage": {
                           "default": [],
                           "type": "array",
@@ -157696,6 +158237,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "overlooks": {
+                                      "type": "boolean"
                                     },
                                     "forgotten": {
                                       "type": "boolean"
@@ -158520,6 +159064,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "overlooks": {
+                                      "type": "boolean"
                                     },
                                     "forgotten": {
                                       "type": "boolean"
@@ -160001,6 +160548,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "overlooks": {
+                                      "type": "boolean"
+                                    },
                                     "forgotten": {
                                       "type": "boolean"
                                     },
@@ -160824,6 +161374,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "overlooks": {
+                                      "type": "boolean"
                                     },
                                     "forgotten": {
                                       "type": "boolean"
@@ -162083,7 +162636,8 @@
                                 "type": "string",
                                 "enum": [
                                   "hiding",
-                                  "fighting"
+                                  "fighting",
+                                  "always"
                                 ]
                               }
                             },
@@ -162093,6 +162647,9 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "stays": {
+                          "type": "boolean"
                         },
                         "dry": {
                           "type": "boolean"
@@ -162324,6 +162881,9 @@
                               },
                               "locks": {
                                 "type": "string"
+                              },
+                              "overlooks": {
+                                "type": "boolean"
                               },
                               "forgotten": {
                                 "type": "boolean"
@@ -163704,6 +164264,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "overlooks": {
+                                    "type": "boolean"
+                                  },
                                   "forgotten": {
                                     "type": "boolean"
                                   },
@@ -164527,6 +165090,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -166048,6 +166614,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "overlooks": {
+                                    "type": "boolean"
+                                  },
                                   "forgotten": {
                                     "type": "boolean"
                                   },
@@ -166871,6 +167440,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -168372,6 +168944,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "overlooks": {
+                                    "type": "boolean"
+                                  },
                                   "forgotten": {
                                     "type": "boolean"
                                   },
@@ -169195,6 +169770,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -170780,6 +171358,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "overlooks": {
+                                  "type": "boolean"
+                                },
                                 "forgotten": {
                                   "type": "boolean"
                                 },
@@ -171603,6 +172184,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "overlooks": {
+                                  "type": "boolean"
                                 },
                                 "forgotten": {
                                   "type": "boolean"
@@ -173655,6 +174239,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "overlooks": {
+                                      "type": "boolean"
+                                    },
                                     "forgotten": {
                                       "type": "boolean"
                                     },
@@ -174478,6 +175065,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "overlooks": {
+                                      "type": "boolean"
                                     },
                                     "forgotten": {
                                       "type": "boolean"
@@ -176014,6 +176604,24 @@
                   "type": "integer",
                   "minimum": 5,
                   "maximum": 9007199254740991
+                },
+                "worded": {
+                  "type": "string",
+                  "enum": [
+                    "acid",
+                    "bludgeoning",
+                    "cold",
+                    "fire",
+                    "force",
+                    "lightning",
+                    "necrotic",
+                    "piercing",
+                    "poison",
+                    "psychic",
+                    "radiant",
+                    "slashing",
+                    "thunder"
+                  ]
                 },
                 "wary": {
                   "type": "boolean"
@@ -177068,6 +177676,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "overlooks": {
+                                      "type": "boolean"
+                                    },
                                     "forgotten": {
                                       "type": "boolean"
                                     },
@@ -177891,6 +178502,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "overlooks": {
+                                      "type": "boolean"
                                     },
                                     "forgotten": {
                                       "type": "boolean"
@@ -178834,6 +179448,9 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "eased_by": {
+                          "type": "string"
+                        },
                         "damage": {
                           "default": [],
                           "type": "array",
@@ -179632,6 +180249,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "overlooks": {
+                                      "type": "boolean"
                                     },
                                     "forgotten": {
                                       "type": "boolean"
@@ -180456,6 +181076,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "overlooks": {
+                                      "type": "boolean"
                                     },
                                     "forgotten": {
                                       "type": "boolean"
@@ -181937,6 +182560,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "overlooks": {
+                                      "type": "boolean"
+                                    },
                                     "forgotten": {
                                       "type": "boolean"
                                     },
@@ -182760,6 +183386,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "overlooks": {
+                                      "type": "boolean"
                                     },
                                     "forgotten": {
                                       "type": "boolean"
@@ -184019,7 +184648,8 @@
                                 "type": "string",
                                 "enum": [
                                   "hiding",
-                                  "fighting"
+                                  "fighting",
+                                  "always"
                                 ]
                               }
                             },
@@ -184029,6 +184659,9 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "stays": {
+                          "type": "boolean"
                         },
                         "dry": {
                           "type": "boolean"
@@ -184260,6 +184893,9 @@
                               },
                               "locks": {
                                 "type": "string"
+                              },
+                              "overlooks": {
+                                "type": "boolean"
                               },
                               "forgotten": {
                                 "type": "boolean"
@@ -185640,6 +186276,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "overlooks": {
+                                    "type": "boolean"
+                                  },
                                   "forgotten": {
                                     "type": "boolean"
                                   },
@@ -186463,6 +187102,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -187984,6 +188626,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "overlooks": {
+                                    "type": "boolean"
+                                  },
                                   "forgotten": {
                                     "type": "boolean"
                                   },
@@ -188807,6 +189452,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -190308,6 +190956,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "overlooks": {
+                                    "type": "boolean"
+                                  },
                                   "forgotten": {
                                     "type": "boolean"
                                   },
@@ -191131,6 +191782,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -192716,6 +193370,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "overlooks": {
+                                  "type": "boolean"
+                                },
                                 "forgotten": {
                                   "type": "boolean"
                                 },
@@ -193539,6 +194196,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "overlooks": {
+                                  "type": "boolean"
                                 },
                                 "forgotten": {
                                   "type": "boolean"
@@ -195591,6 +196251,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "overlooks": {
+                                      "type": "boolean"
+                                    },
                                     "forgotten": {
                                       "type": "boolean"
                                     },
@@ -196414,6 +197077,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "overlooks": {
+                                      "type": "boolean"
                                     },
                                     "forgotten": {
                                       "type": "boolean"
@@ -197950,6 +198616,24 @@
                   "type": "integer",
                   "minimum": 5,
                   "maximum": 9007199254740991
+                },
+                "worded": {
+                  "type": "string",
+                  "enum": [
+                    "acid",
+                    "bludgeoning",
+                    "cold",
+                    "fire",
+                    "force",
+                    "lightning",
+                    "necrotic",
+                    "piercing",
+                    "poison",
+                    "psychic",
+                    "radiant",
+                    "slashing",
+                    "thunder"
+                  ]
                 },
                 "wary": {
                   "type": "boolean"
@@ -199078,6 +199762,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "overlooks": {
+                                      "type": "boolean"
+                                    },
                                     "forgotten": {
                                       "type": "boolean"
                                     },
@@ -199901,6 +200588,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "overlooks": {
+                                      "type": "boolean"
                                     },
                                     "forgotten": {
                                       "type": "boolean"
@@ -200844,6 +201534,9 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "eased_by": {
+                          "type": "string"
+                        },
                         "damage": {
                           "default": [],
                           "type": "array",
@@ -201642,6 +202335,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "overlooks": {
+                                      "type": "boolean"
                                     },
                                     "forgotten": {
                                       "type": "boolean"
@@ -202466,6 +203162,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "overlooks": {
+                                      "type": "boolean"
                                     },
                                     "forgotten": {
                                       "type": "boolean"
@@ -203947,6 +204646,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "overlooks": {
+                                      "type": "boolean"
+                                    },
                                     "forgotten": {
                                       "type": "boolean"
                                     },
@@ -204770,6 +205472,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "overlooks": {
+                                      "type": "boolean"
                                     },
                                     "forgotten": {
                                       "type": "boolean"
@@ -206029,7 +206734,8 @@
                                 "type": "string",
                                 "enum": [
                                   "hiding",
-                                  "fighting"
+                                  "fighting",
+                                  "always"
                                 ]
                               }
                             },
@@ -206039,6 +206745,9 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "stays": {
+                          "type": "boolean"
                         },
                         "dry": {
                           "type": "boolean"
@@ -206270,6 +206979,9 @@
                               },
                               "locks": {
                                 "type": "string"
+                              },
+                              "overlooks": {
+                                "type": "boolean"
                               },
                               "forgotten": {
                                 "type": "boolean"
@@ -207650,6 +208362,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "overlooks": {
+                                    "type": "boolean"
+                                  },
                                   "forgotten": {
                                     "type": "boolean"
                                   },
@@ -208473,6 +209188,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -209994,6 +210712,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "overlooks": {
+                                    "type": "boolean"
+                                  },
                                   "forgotten": {
                                     "type": "boolean"
                                   },
@@ -210817,6 +211538,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -212318,6 +213042,9 @@
                                   "locks": {
                                     "type": "string"
                                   },
+                                  "overlooks": {
+                                    "type": "boolean"
+                                  },
                                   "forgotten": {
                                     "type": "boolean"
                                   },
@@ -213141,6 +213868,9 @@
                                   },
                                   "locks": {
                                     "type": "string"
+                                  },
+                                  "overlooks": {
+                                    "type": "boolean"
                                   },
                                   "forgotten": {
                                     "type": "boolean"
@@ -214726,6 +215456,9 @@
                                 "locks": {
                                   "type": "string"
                                 },
+                                "overlooks": {
+                                  "type": "boolean"
+                                },
                                 "forgotten": {
                                   "type": "boolean"
                                 },
@@ -215549,6 +216282,9 @@
                                 },
                                 "locks": {
                                   "type": "string"
+                                },
+                                "overlooks": {
+                                  "type": "boolean"
                                 },
                                 "forgotten": {
                                   "type": "boolean"
@@ -217601,6 +218337,9 @@
                                     "locks": {
                                       "type": "string"
                                     },
+                                    "overlooks": {
+                                      "type": "boolean"
+                                    },
                                     "forgotten": {
                                       "type": "boolean"
                                     },
@@ -218424,6 +219163,9 @@
                                     },
                                     "locks": {
                                       "type": "string"
+                                    },
+                                    "overlooks": {
+                                      "type": "boolean"
                                     },
                                     "forgotten": {
                                       "type": "boolean"
@@ -219960,6 +220702,24 @@
                   "type": "integer",
                   "minimum": 5,
                   "maximum": 9007199254740991
+                },
+                "worded": {
+                  "type": "string",
+                  "enum": [
+                    "acid",
+                    "bludgeoning",
+                    "cold",
+                    "fire",
+                    "force",
+                    "lightning",
+                    "necrotic",
+                    "piercing",
+                    "poison",
+                    "psychic",
+                    "radiant",
+                    "slashing",
+                    "thunder"
+                  ]
                 },
                 "wary": {
                   "type": "boolean"

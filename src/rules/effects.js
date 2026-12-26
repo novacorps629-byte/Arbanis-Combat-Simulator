@@ -364,7 +364,7 @@ function pointsFor(state, me, spell, free, level) {
     return { points: true, limited: true, share: level / Math.max(1, pool.max - pool.spent) };
   }
   if (!use?.casts?.costs) return {};
-  return { points: true, limited: true, share: engine.usesFor(use.casts, spell, level) / Math.max(1, poolOf(state, me, free).left) };
+  return { points: true, limited: true, ...(free.endsWith(':focus-points') ? { words: true } : {}), share: engine.usesFor(use.casts, spell, level) / Math.max(1, poolOf(state, me, free).left) };
 }
 
 /** What only the powers of magic items do. */
@@ -899,6 +899,7 @@ function traitPart(state, c) {
     water: has('harmed_by_water') && average(has('harmed_by_water').dice).dice,
     inside: has('incorporeal') && average(has('incorporeal').dice).dice,
     burns: has('entering') && average(has('entering').dice).dice,
+    words: has('worded'),
     snow: has('under_snow') && { under: Boolean(c.snowed) },
     drops: has('deed')?.do === 'drop' && { from: has('deed').from, does: dropping(has('deed')) },
   };

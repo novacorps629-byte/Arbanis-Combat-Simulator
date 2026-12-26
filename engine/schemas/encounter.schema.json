@@ -1365,6 +1365,9 @@
                         "locks": {
                           "type": "string"
                         },
+                        "overlooks": {
+                          "type": "boolean"
+                        },
                         "forgotten": {
                           "type": "boolean"
                         },
@@ -5239,6 +5242,9 @@
               "locks": {
                 "type": "string"
               },
+              "overlooks": {
+                "type": "boolean"
+              },
               "forgotten": {
                 "type": "boolean"
               },
@@ -6907,6 +6913,9 @@
                   },
                   "locks": {
                     "type": "string"
+                  },
+                  "overlooks": {
+                    "type": "boolean"
                   },
                   "forgotten": {
                     "type": "boolean"
@@ -11598,6 +11607,9 @@
                   },
                   "locks": {
                     "type": "string"
+                  },
+                  "overlooks": {
+                    "type": "boolean"
                   },
                   "forgotten": {
                     "type": "boolean"

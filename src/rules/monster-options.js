@@ -313,6 +313,7 @@ function addDeed(state, me, deed, { cost, action }, add) {
     }
     case 'shift': {
       const now = engine.formOf(context(state), me);
+      if (deed.stays && now === deed.forms[0].is) return;
       for (const { is, name } of deed.forms) if (is !== now) offer({ label: `${label}: ${name}`, becomes: inForm(state, me, is), now: inForm(state, me, now) }, { form: is });
       return;
     }

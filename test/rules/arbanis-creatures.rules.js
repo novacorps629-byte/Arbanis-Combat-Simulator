@@ -379,3 +379,33 @@ test('Not Twice: it has Advantage on its save the second time a spell is cast at
   assert.notEqual(a.mode, 'advantage');
   assert.equal(b.mode, 'advantage');
 });
+
+// --- Pale Lurker ----------------------------------------------------------------------------------
+
+const lash = (state, target) => legalOptions(state).find((o) => o.kind === 'attack' && o.target === target && o.action.attack.startsWith('Lash'));
+test('Unfold: a lurker starts folded, with one short Lash, and unfolds for the rest of the fight', () => {
+  const start = standing(fight(['pale-lurker A1'], ['weak B1', 'strong C1']), 'pale-lurker');
+  assert.equal(lash(start, 'weak').action.attack, 'Lash (Folded Form Only)');
+  assert.equal(lash(start, 'strong'), undefined, 'reach 5 feet');
+  assert.equal(lash(taking(start, lash(start, 'weak')).state, 'weak'), undefined, 'one attack');
+  const open = taking(start, uses(start, 'Unfold')[0]).state;
+  let state = open;
+  for (let n = 0; n < 3; n++) state = taking(state, lash(state, 'strong')).state;
+  assert.equal(lash(state, 'strong'), undefined, 'three attacks, with a reach of 15 feet');
+  const later = standing(open, 'pale-lurker', (_, get) => { get('pale-lurker').used.bonus_action = false; });
+  assert.equal(uses(later, 'Unfold').length, 0, 'there is no way back');
+  assert.equal(uses(start, 'Unfold').length, 1);
+});
+test("Forget Me: whoever fails can't see the lurker until the end of its next turn", () => {
+  const start = standing(fight(['pale-lurker A1'], ['weak B1', 'strong B2']), 'pale-lurker');
+  const { state, events } = taking(start, uses(start, 'Forget Me').find(({ target }) => target === 'weak'));
+  assert.equal(roll(events, 'save', 'weak').dc, 14);
+  assert.ok(hurtBy(events) >= 4);
+  const modeOf = (who) => {
+    const at = standing(state, who);
+    const swing = legalOptions(at).find((o) => o.kind === 'attack' && o.target === 'pale-lurker' && o.action.attack === 'acid');
+    return attackOf(taking(at, swing).events, who).mode;
+  };
+  assert.equal(modeOf('weak'), 'disadvantage');
+  assert.notEqual(modeOf('strong'), 'disadvantage');
+});

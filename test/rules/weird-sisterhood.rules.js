@@ -302,3 +302,34 @@ test('the setting only takes the values it knows', () => {
   const me = sister(6);
   assert.throws(() => fight([`${me} C3`], ['ogre G3'], { changes: { 'weirdWords.covers': 'some' } }), /can't be/);
 });
+
+const rolled = (events) => only(events, 'damage')[0].total;
+test('The Pale Lurker (P38): Weird Words reach it as a Humanoid, with Disadvantage, and Whispers hurt double', () => {
+  const me = sister(6);
+  const state = scene([`${me} C3`], ['pale-lurker E3', 'ogre G3'], me, tough('pale-lurker'));
+  assert.ok(ids(state).includes('spell:charm-person:free:pale-lurker'), 'Charm Person is for Humanoids');
+  assert.ok(ids(state).includes('spell:hold-person:free:pale-lurker'));
+  const { state: after, events } = take(state, 'spell:dissonant-whispers:free:pale-lurker', { dice: [MAKE, FAIL, [6, 4], [6, 4]] });
+  const save = only(events, 'save')[0];
+  assert.equal(save.mode, 'disadvantage');
+  assert.equal(save.success, false);
+  assert.equal(lost(events, 'pale-lurker'), 2 * rolled(events));
+  assert.ok(!at(after, 'pale-lurker').exposed, 'and nothing else does');
+  // A wizard's own spell sees an Aberration, and has no such hold on it.
+  mage(5, 'charm-person', 'dissonant-whispers');
+  const other = scene(['mage C3'], ['pale-lurker E3', 'ogre G3'], 'mage', tough('pale-lurker'));
+  assert.ok(!ids(other).includes('spell:charm-person:pale-lurker'));
+  const plain = take(other, 'spell:dissonant-whispers:pale-lurker', { dice: [FAIL, [6, 4], [6, 4]] });
+  assert.notEqual(only(plain.events, 'save')[0].mode, 'disadvantage');
+  assert.equal(lost(plain.events, 'pale-lurker'), rolled(plain.events));
+});
+test("Forget Me (P38): Truth Sense gives Advantage on the save", () => {
+  const me = sister(3);
+  const state = scene(['pale-lurker C3'], [`${me} E3`, 'ogre G3'], 'pale-lurker');
+  const saves = ['ogre', me].map((who) => {
+    const id = ids(state).find((x) => /forget/i.test(x) && x.endsWith(`:${who}`));
+    return only(take(state, id).events, 'save')[0].mode;
+  });
+  assert.notEqual(saves[0], 'advantage');
+  assert.equal(saves[1], 'advantage');
+});

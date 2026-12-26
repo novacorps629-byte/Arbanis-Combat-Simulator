@@ -592,6 +592,7 @@ export const FEATURE_RULES = [
   "controlled_chaos",
   // P53, group 5.
   "psychic_spells",
+  "truth_sense",
   "eldritch_hex",
   "thought_shield",
   "create_thrall",
@@ -1846,6 +1847,8 @@ export const ModifierSchema = z.object({
   speed: z.int().default(0),
   /** It can't use this ability of its stat block (Doused; P38). */
   locks: z.string().optional(),
+  /** It can't see whoever did this to it (Forget Me; P38). */
+  overlooks: z.boolean().optional(),
   /** Its allies can't choose it for a helpful spell or action (Who?; P38). */
   forgotten: z.boolean().optional(),
   /** Special speeds it has meanwhile: feet, or `speed` for "equal to its Speed" (Fly). */
@@ -3684,10 +3687,12 @@ const MonsterDeedSchema = z.discriminatedUnion("do", [
           /** A cloud of mist: no actions, in anyone's space, Resistance to all damage but sunlight's. */
           mist: z.boolean().optional(),
           /** The one a mimic lies in wait in, and the one to fight in (settings `mimic`, `shapes`). */
-          starts: z.enum(["hiding", "fighting"]).optional(),
+          starts: z.enum(["hiding", "fighting", "always"]).optional(),
         }),
       )
       .min(2),
+    /** Once in its true form it stays in it for the rest of the fight (Unfold; P38). */
+    stays: z.boolean().optional(),
     /** Not in sunlight or running water (the vampire). */
     dry: z.boolean().optional(),
   }),
@@ -3916,6 +3921,8 @@ const MonsterActionObject = z.strictObject({
       /** Or this one, as the target chooses (Seize; P38). */
       or: z.enum(ABILITIES).optional(),
       dc: z.int(),
+      /** A character with this rule, or a creature with this trait, has Advantage (Forget Me; P38). */
+      eased_by: z.string().optional(),
       /** On a failed save. */
       damage: z.array(MonsterDamageSchema).default([]),
       on_success: z.enum(["half", "none"]).default("none"),
@@ -4196,6 +4203,11 @@ const MonsterActionObject = z.strictObject({
    * neither moved nor acted since the start of its own last turn (Feels Footsteps; P38).
    */
   feels: z.int().min(5).optional(),
+  /**
+   * To the spells that Weird Words cast it is a Humanoid, with Disadvantage on its saves, and
+   * Vulnerable to this type of damage from them (P38).
+   */
+  worded: z.enum(DAMAGE_TYPES).optional(),
   /** Advantage on saves against any spell that it has been a target of already (Not Twice; P38). */
   wary: z.boolean().optional(),
   /** Immune to these conditions while an ally with this stat block is still up (Hive Mind; P38). */

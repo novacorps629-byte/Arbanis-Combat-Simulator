@@ -1,0 +1,141 @@
+{
+  "id": "pale-lurker",
+  "name": "Pale Lurker",
+  "source": "arbanis",
+  "description": "Folded up it could pass for a person. Unfolded it could not. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Medium",
+  "creature_type": "Aberration",
+  "alignment": "Unaligned",
+  "armor_class": 15,
+  "initiative": 4,
+  "hit_points": 97,
+  "hit_dice": "13d8+39",
+  "speed": {
+    "walk": 30,
+    "climb": 30
+  },
+  "abilities": {
+    "str": 12,
+    "dex": 18,
+    "con": 16,
+    "int": 14,
+    "wis": 13,
+    "cha": 17
+  },
+  "saving_throws": {
+    "str": 1,
+    "dex": 4,
+    "con": 3,
+    "int": 2,
+    "wis": 1,
+    "cha": 3
+  },
+  "skills": {
+    "deception": 9,
+    "insight": 4,
+    "stealth": 7
+  },
+  "senses": "Darkvision 60 ft.; Passive Perception 11",
+  "passive_perception": 11,
+  "languages": "Common",
+  "cr": "5",
+  "xp": 1800,
+  "proficiency_bonus": 3,
+  "multiattack": 3,
+  "traits": [
+    {
+      "name": "Heard by Weird Words",
+      "text": "A Warrior of the Weird Sisterhood's Weird Words affect the lurker as if it were a Humanoid, and it has Disadvantage on saving throws against them. _Dissonant Whispers_ cast with Weird Words deals double damage to it.",
+      "worded": "psychic"
+    }
+  ],
+  "actions": [
+    {
+      "name": "Multiattack (Unfolded Form Only)",
+      "text": "The lurker makes three Lash attacks."
+    },
+    {
+      "name": "Lash (Unfolded Form Only)",
+      "text": "_Melee Attack Roll:_ +7, reach 15 ft. _Hit:_ 11 (2d6 + 4) Slashing damage.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 7,
+        "reach": 15,
+        "damage": [
+          {
+            "average": 11,
+            "dice": "2d6",
+            "bonus": 4,
+            "type": "slashing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Lash (Folded Form Only)",
+      "text": "_Melee Attack Roll:_ +7, reach 5 ft. _Hit:_ 11 (2d6 + 4) Slashing damage.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 7,
+        "reach": 5,
+        "damage": [
+          {
+            "average": 11,
+            "dice": "2d6",
+            "bonus": 4,
+            "type": "slashing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Forget Me",
+      "recharge": "5–6",
+      "text": "_Wisdom Saving Throw:_ DC 14, one creature within 30 feet. A creature with Truth Sense has Advantage on the save. _Failure:_ 14 (4d6) Psychic damage, and the target can't see the lurker until the end of the lurker's next turn.",
+      "save": {
+        "ability": "wis",
+        "dc": 14,
+        "eased_by": "truth_sense",
+        "range": 30,
+        "damage": [
+          {
+            "average": 14,
+            "dice": "4d6",
+            "type": "psychic"
+          }
+        ],
+        "effects": [
+          {
+            "until": "end_of_mine",
+            "modifiers": [
+              {
+                "overlooks": true
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "bonus_actions": [
+    {
+      "name": "Unfold",
+      "text": "The lurker opens into its true form for the rest of the fight.",
+      "deed": {
+        "do": "shift",
+        "stays": true,
+        "forms": [
+          {
+            "is": "unfolded",
+            "name": "true form"
+          },
+          {
+            "is": "folded",
+            "name": "folded form",
+            "starts": "always"
+          }
+        ]
+      }
+    }
+  ]
+}

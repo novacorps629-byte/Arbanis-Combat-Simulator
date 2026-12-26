@@ -386,6 +386,9 @@
                     "locks": {
                       "type": "string"
                     },
+                    "overlooks": {
+                      "type": "boolean"
+                    },
                     "forgotten": {
                       "type": "boolean"
                     },
@@ -1615,6 +1618,9 @@
                         },
                         "locks": {
                           "type": "string"
+                        },
+                        "overlooks": {
+                          "type": "boolean"
                         },
                         "forgotten": {
                           "type": "boolean"
@@ -2917,6 +2923,9 @@
                       "locks": {
                         "type": "string"
                       },
+                      "overlooks": {
+                        "type": "boolean"
+                      },
                       "forgotten": {
                         "type": "boolean"
                       },
@@ -4146,6 +4155,9 @@
                           },
                           "locks": {
                             "type": "string"
+                          },
+                          "overlooks": {
+                            "type": "boolean"
                           },
                           "forgotten": {
                             "type": "boolean"
@@ -6318,6 +6330,7 @@
               "wild_magic_surge",
               "controlled_chaos",
               "psychic_spells",
+              "truth_sense",
               "eldritch_hex",
               "thought_shield",
               "create_thrall",
@@ -8869,6 +8882,9 @@
               "locks": {
                 "type": "string"
               },
+              "overlooks": {
+                "type": "boolean"
+              },
               "forgotten": {
                 "type": "boolean"
               },
@@ -9759,6 +9775,9 @@
                 },
                 "locks": {
                   "type": "string"
+                },
+                "overlooks": {
+                  "type": "boolean"
                 },
                 "forgotten": {
                   "type": "boolean"
@@ -12038,6 +12057,9 @@
                         },
                         "locks": {
                           "type": "string"
+                        },
+                        "overlooks": {
+                          "type": "boolean"
                         },
                         "forgotten": {
                           "type": "boolean"

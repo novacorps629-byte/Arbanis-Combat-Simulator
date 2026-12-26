@@ -30,6 +30,7 @@
           }
         }
       ],
+      "rules": ["truth_sense"],
       "traits": [
         {
           "name": "Truth Sense",

@@ -3411,6 +3411,9 @@
                   "locks": {
                     "type": "string"
                   },
+                  "overlooks": {
+                    "type": "boolean"
+                  },
                   "forgotten": {
                     "type": "boolean"
                   },

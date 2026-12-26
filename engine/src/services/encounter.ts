@@ -54,7 +54,7 @@ import {
 } from "../models/encounter";
 import { type EncounterEvent, FORCEABLE_REFUSALS, type RefusalCode } from "../models/events";
 import type { Message } from "../models/messages";
-import type { CharacterState, PlayAction } from "../models/state";
+import { type CharacterState, type PlayAction, SPELL_SHAPES } from "../models/state";
 import {
   type AreaPlacement,
   areaSquares,
@@ -1408,20 +1408,61 @@ function run(
       }
       return monsterSpells(monsterDef(ctx, c)).some((x) => x.spell === id);
     },
-    beside: (t) => {
-      if (!t.position) return false;
-      const at = { ...t.position, altitude: 0 };
-      const size = spaceOf(ctx, t);
-      const plain = { ...terrainOf(e, ctx, t, 0), creatures: new Map() };
-      return [
-        [1, 0],
-        [-1, 0],
-        [0, 1],
-        [0, -1],
-      ].some(
-        ([dx = 0, dy = 0]) =>
-          !!stepBlocked(plain, at, { x: at.x + dx, y: at.y + dy, altitude: 0 }, size),
+    beside: (t) => besideFixed(t),
+    speed: (c, kind) => speedOf(ctx, c, e, kind),
+    seesWall: (z, c) => {
+      if (conditionsOf(ctx, c).has("blinded")) return false;
+      if (!ctx.grid || !c.position) return true;
+      const { grid } = ctx;
+      // The wall doesn't hide itself: what counts is what stands before it.
+      const own = new Set<GridWall>(z.segments);
+      const walls = sightWallsOf(e, ctx, c).filter((w) => !own.has(w));
+      const senses = sensesOf(e, ctx, c);
+      const here = gridSpace(ctx, c);
+      return z.segments.some(({ from, to }) => {
+        const [dx, dy] = [Math.sign(to.x - from.x), Math.sign(to.y - from.y)];
+        const steps = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y));
+        for (let i = 0; i < steps; i++) {
+          const [x, y] = [
+            Math.min(from.x + dx * i, from.x + dx * (i + 1)),
+            Math.min(from.y + dy * i, from.y + dy * (i + 1)),
+          ];
+          // The squares on both sides of this piece of it.
+          const sides = dx && dy ? [{ x, y }] : [{ x, y }, dx ? { x, y: y - 1 } : { x: x - 1, y }];
+          for (const position of sides) {
+            if (position.x < 0 || position.y < 0 || grid.offMap?.(position, 1)) continue;
+            if (grid.look(here, senses, { ...here, position, size: 1 }, walls).sees) return true;
+          }
+        }
+        return false;
+      });
+    },
+    lastingOn: (c) => {
+      if (c.character === null) return [];
+      // What is Instantaneous isn't an ongoing spell any more (Heroes' Feast).
+      return (characterRef(ctx, c).state.lasting ?? []).filter(
+        ({ spell }) => lookup(ctx.catalog.spells, spell)?.duration !== "Instantaneous",
       );
+    },
+    unshape: (c) => {
+      const shape = shapeOf(c);
+      if (!shape || shape.source === "wild-shape") return null;
+      const { temp_hp } = encounterCombatant(e, c.id, ctx);
+      resized(c, () => dropForm(c));
+      surfaces(c);
+      return { form: shape.form, source: shape.source, temp_hp };
+    },
+    reshape: (c, { form, source, temp_hp }) => {
+      resized(c, () => {
+        if (c.monster === null) {
+          play(c, { type: "take_shape", form, source, again: true });
+          play(c, { type: "set_temp_hp", amount: temp_hp, replace: true });
+        } else {
+          c.shape = form;
+          c.shape_source = source === "polymorph" ? undefined : source;
+          c.temp_hp = temp_hp;
+        }
+      });
     },
     canLeave: (t, label) => leavesCage(t, null, label),
     copy: (c, t, label) => copyOf(c, t, label),
@@ -1467,6 +1508,22 @@ function run(
     auraOf: (c) => paladinAuras().find(({ by }) => by === c)?.squares ?? null,
     fail: (why) => fail(why),
   });
+  /** Whether something fixed is right beside it: a wall, or a square nobody can stand on. */
+  const besideFixed = (t: EncounterCombatant): boolean => {
+    if (!t.position) return false;
+    const at = { ...t.position, altitude: 0 };
+    const size = spaceOf(ctx, t);
+    const plain = { ...terrainOf(e, ctx, t, 0), creatures: new Map() };
+    return [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ].some(
+      ([dx = 0, dy = 0]) =>
+        !!stepBlocked(plain, at, { x: at.x + dx, y: at.y + dy, altitude: 0 }, size),
+    );
+  };
   /** What the saving throw being made is against, when it isn't what the action says (P35). */
   let saving: SaveSource | null | undefined;
   const against = <T>(source: SaveSource | null, run: () => T): T => {
@@ -1568,7 +1625,7 @@ function run(
       return false;
     }
     for (const z of e.zones) {
-      const squares = z.unique === "forcecage" ? zoneSquares(z) : null;
+      const squares = z.unique === "forcecage" && !z.breached ? zoneSquares(z) : null;
       if (!squares || !standsIn(squares, t) || (to && standsIn(squares, there))) continue;
       const save = rollSavingThrow(encounterCombatant(e, t.id, ctx), "cha", z.save?.dc ?? 10, {
         rng,
@@ -4249,7 +4306,13 @@ function run(
   /** Whether `label`, cast by `by`, still holds or marks any creature. */
   const holdsSomeone = (by: string, label: string): boolean =>
     e.effects.some((x) => x.source === by && x.label === label) ||
-    e.marks.some((m) => m.by === by && m.label === label);
+    e.marks.some((m) => m.by === by && m.label === label) ||
+    // In an Antimagic Field it is only suppressed (P27).
+    e.combatants.some(
+      ({ suppressed: x }) =>
+        x?.effects.some((y) => y.source === by && y.label === label) ||
+        x?.marks.some((y) => y.by === by && y.label === label),
+    );
   const stopConcentrating = (
     c: EncounterCombatant,
     label: string,
@@ -4775,6 +4838,10 @@ function run(
     for (const x of e.effects) (c.time_stop && x.target !== c.id ? still : goesOn).push(x);
     const effects = countDown(goesOn, at, c.id);
     e.effects = [...effects.items, ...still];
+    if (effects.expired.length) {
+      const over = new Set(effects.expired.map((x) => x.id));
+      e.effects = e.effects.filter((x) => !over.has(x.id) || x.tally_ends !== x.condition);
+    }
     for (const effect of effects.expired) {
       // Flesh to Stone (p. 133): "If you maintain your Concentration on this spell for the entire
       // possible duration, the target is Petrified until the condition is ended".
@@ -4805,6 +4872,30 @@ function run(
     const zones = countDown(e.zones, at, c.id);
     e.zones = zones.items;
     for (const zone of zones.expired) endZone(zone, message("why.duration_over"));
+    for (const x of e.combatants) if (x.suppressed && !(c.time_stop && x !== c)) runOut(x, at, c);
+  };
+  /**
+   * Antimagic Field (p. 109): "the time it spends suppressed counts against its duration". What has
+   * run out meanwhile doesn't come back.
+   */
+  const runOut = (t: EncounterCombatant, at: "start" | "end", c: EncounterCombatant): void => {
+    if (!t.suppressed) return;
+    const effects = countDown(t.suppressed.effects, at, c.id);
+    const marks = countDown(t.suppressed.marks, at, c.id);
+    t.suppressed = {
+      ...t.suppressed,
+      effects: effects.items.filter((x) => !effects.expired.includes(x)),
+      marks: marks.items.filter((x) => !marks.expired.includes(x)),
+    };
+    const over = [
+      ...effects.expired.map((x) => ({ by: x.source, label: x.label })),
+      ...marks.expired.map((x) => ({ by: x.by, label: x.label })),
+    ];
+    for (const { by, label } of over) {
+      const source = e.combatants.find((x) => x.id === by);
+      if (source && !holdsSomeone(source.id, label))
+        stopConcentrating(source, label, message("why.duration_over"));
+    }
   };
   /**
    * Whoever is away until the end of someone's next turn comes back when that turn would have been,
@@ -5852,7 +5943,7 @@ function run(
       const to: AirPoint = { x: start.x + off(dx), y: start.y + off(dy), altitude: t.altitude };
       // The bars of a Forcecage hold whoever is pushed against them.
       const caged = e.zones.some((z) => {
-        const squares = z.unique === "forcecage" ? zoneSquares(z) : null;
+        const squares = z.unique === "forcecage" && !z.breached ? zoneSquares(z) : null;
         const within = (p: GridPoint) => spaceKeys(p, size).filter((sq) => squares?.has(sq)).length;
         return !!squares && within(at) !== within(to);
       });
@@ -9050,7 +9141,10 @@ function run(
         willing: new Set(
           casting?.unwilling_only
             ? targets.flatMap((t, i) => (alliesOf(e, c.id, t) ? [i] : []))
-            : [],
+            : spell.mechanics?.unique === "reverse_gravity"
+              ? // Only "to grab a fixed object it can reach" (p. 159): without one there is no save.
+                targets.flatMap((t, i) => (t.altitude > 0 || !besideFixed(t) ? [i] : []))
+              : [],
         ),
       });
     } catch (error) {
@@ -10454,7 +10548,7 @@ function run(
   /** The Beast whose form a creature has now, and from what, or `null`. */
   const shapeOf = (c: EncounterCombatant): { form: string; source: ShapeSource } | null => {
     if (c.monster === null) return characterRef(ctx, c).state.shape ?? null;
-    return c.shape === undefined ? null : { form: c.shape, source: "polymorph" };
+    return c.shape === undefined ? null : { form: c.shape, source: c.shape_source ?? "polymorph" };
   };
   /**
    * Runs `change`, which gives `c` another form, and finds room for its new size: over the space it
@@ -10510,6 +10604,7 @@ function run(
       if (c.monster === null) play(c, { type: "take_shape", form: id, source, again });
       else {
         c.shape = id;
+        c.shape_source = source === "polymorph" || source === "wild-shape" ? undefined : source;
         if (!again) c.temp_hp = form.hit_points;
       }
     });
@@ -10517,19 +10612,32 @@ function run(
     notes.push(message("shape.takes", { name: c.name, form: form.name }));
     return fits;
   };
-  /** `c` has its true form again. */
-  const leaveForm = (c: EncounterCombatant, source: ShapeSource, why: Message): void => {
-    resized(c, () => {
-      if (c.monster === null) play(c, { type: "leave_shape" });
-      else {
-        delete c.shape;
-        c.temp_hp = 0;
-      }
-    });
-    // Whoever had burrowed in that form and can't do so itself comes up out of the ground (our
-    // addition, P35: the rules don't say what happens to it).
+  /** Which rules a spell's new form follows: what its target retains is different (P27). */
+  const sourceOf = (spell: SpellDef): ShapeSource =>
+    SPELL_SHAPES.options.find((x) => x === spell.id) ??
+    (spell.mechanics?.form_rules?.casts ? "shapechange" : "polymorph");
+  /** Its own form, without a word or anything that comes with it. */
+  const dropForm = (c: EncounterCombatant): void => {
+    if (c.monster === null) {
+      play(c, { type: "leave_shape" });
+      return;
+    }
+    delete c.shape;
+    delete c.shape_source;
+    c.temp_hp = 0;
+  };
+  /**
+   * Whoever had burrowed in a form that is gone and can't do so itself comes up out of the ground
+   * (our addition, P35: the rules don't say what happens to it).
+   */
+  const surfaces = (c: EncounterCombatant): void => {
     const digs = c.monster !== null && ownMonsterDef(ctx, c).speed.burrow;
     if (c.altitude < 0 && !digs) makeRoom(c, spaceOf(ctx, c), 0);
+  };
+  /** `c` has its true form again. */
+  const leaveForm = (c: EncounterCombatant, source: ShapeSource, why: Message): void => {
+    resized(c, () => dropForm(c));
+    surfaces(c);
     const over = e.marks.filter((m) => m.kind === "shaped" && m.on === c.id);
     e.marks = e.marks.filter((m) => !over.includes(m));
     const what = over[0]?.label ?? (source === "wild-shape" ? "Wild Shape" : "Polymorph");
@@ -10852,7 +10960,7 @@ function run(
           damage: null,
           concentration: spell.concentration,
         });
-        takeForm(t, options.form, m.form_rules?.casts ? "shapechange" : "polymorph", spell.name);
+        takeForm(t, options.form, sourceOf(spell), spell.name);
       }
       if (m.weapon_attack) {
         attackOn(c, t, options.weapon ?? "", {
@@ -12363,7 +12471,7 @@ function run(
   };
   /** Gust of Wind: "The gust disperses gas or vapor". */
   const scatter = (): void => {
-    for (const wind of e.zones.filter((z) => z.wind)) {
+    for (const wind of e.zones.filter((z) => z.wind || z.gusts)) {
       const blown = zoneSquares(wind);
       for (const z of e.zones.filter((x) => x.gas)) {
         if (![...(zoneSquares(z) ?? [])].some((k) => blown?.has(k))) continue;
@@ -13743,6 +13851,13 @@ function run(
     }
     case "shift": {
       const c = find(action.id);
+      if (action.form === null && shapeOf(c)?.source === "animal-shapes") {
+        // Animal Shapes (p. 108): "or until the target ends it as a Bonus Action".
+        canAct(c);
+        takeAction(c, "Animal Shapes", true);
+        leaveForm(c, "animal-shapes", message("why.leaves_form"));
+        break;
+      }
       if (c.character === null) fail(message("refusal.no_class_features", { name: c.name }));
       const ref = characterRef(ctx, c);
       const { wild_shape: wild } = computePlaySheet(ref.build, ref.state, ctx.catalog);
@@ -14392,8 +14507,8 @@ function run(
         if (!whom.length) fail(message("refusal.not_concentrating", { name: c.name }));
         for (const t of whom) checkForm(t, spell, action.form);
         takeAction(c, "Magic", bonus);
-        const source = spell.mechanics.form_rules?.casts ? "shapechange" : "polymorph";
-        for (const t of whom) takeForm(t, action.form as string, source, spell.name, true);
+        for (const t of whom)
+          takeForm(t, action.form as string, sourceOf(spell), spell.name, true);
         break;
       }
       const aims = action.target === undefined ? undefined : find(action.target);
@@ -17119,7 +17234,7 @@ export function statBlockOf(ctx: EncounterContext, c: EncounterCombatant): Monst
 export function monsterDef(ctx: EncounterContext, c: EncounterCombatant): MonsterDef {
   const own = ownMonsterDef(ctx, c);
   const form = c.shape && lookup(ctx.catalog.monsters, c.shape);
-  if (form) return shapedMonster(own, form);
+  if (form) return shapedMonster(own, form, c.shape_source);
   const shift = shiftOf(own);
   const now = shift && formNow(ctx, c, shift);
   const def = now ? formedMonster(own, now) : own;
@@ -17527,7 +17642,7 @@ function reorder(e: Encounter, ctx: EncounterContext): void {
   // A creature that takes its turn right after its caster's shares the caster's Initiative.
   const followers = e.combatants.filter((c) => followsCaster(e, c));
   for (const f of followers) {
-    f.initiative = e.combatants.find((c) => c.id === f.summon?.by)?.initiative ?? null;
+    f.initiative = e.combatants.find((c) => c.id === leaderOf(f))?.initiative ?? null;
   }
   const ready = e.combatants.filter((c) => c.initiative !== null && !followers.includes(c));
   const bonus = new Map(ready.map((c) => [c.id, initiativeBonus(ctx, c)]));
@@ -17544,7 +17659,7 @@ function reorder(e: Encounter, ctx: EncounterContext): void {
   for (const f of followers) {
     if (f.initiative === null) continue;
     // After the caster and the creatures already following it.
-    let at = e.order.indexOf(f.summon?.by as string);
+    let at = e.order.indexOf(leaderOf(f) as string);
     while (at + 1 < e.order.length && followers.some((x) => x.id === e.order[at + 1])) at++;
     e.order.splice(at + 1, 0, f.id);
   }
@@ -17573,8 +17688,12 @@ function reorder(e: Encounter, ctx: EncounterContext): void {
 
 /** A summoned creature whose turn comes right after its caster's (the caster still there). */
 function followsCaster(e: Encounter, c: EncounterCombatant): boolean {
-  return c.summon?.turn === "after_caster" && e.combatants.some((x) => x.id === c.summon?.by);
+  const by = leaderOf(c);
+  return by !== undefined && e.combatants.some((x) => x.id === by);
 }
+/** After whom it takes its turns. A simulacrum "acts on your turn in combat" (p. 162; P27). */
+const leaderOf = (c: EncounterCombatant): string | undefined =>
+  c.summon?.turn === "after_caster" ? c.summon.by : c.simulacrum?.by;
 
 /**
  * Move to the next combatant who can take a turn (from the current one if `advance` is false),
@@ -18270,7 +18389,13 @@ const resizedTo = (size: string, by: number): string =>
 export function creatureTypeOf(ctx: EncounterContext, c: EncounterCombatant): string {
   if (c.simulacrum) return "Construct";
   if (c.monster !== null) return monsterDef(ctx, c).creature_type.replace(/ \(.*\)$/, "");
-  const species = characterRef(ctx, c).build.species_id;
+  const { build, state } = characterRef(ctx, c);
+  // True Polymorph (p. 170) replaces its creature type too: of its own it retains "its Hit Points,
+  // Hit Point Dice, alignment, and personality".
+  const form =
+    state.shape?.source === "true-polymorph" && lookup(ctx.catalog.monsters, state.shape.form);
+  if (form) return form.creature_type.replace(/ \(.*\)$/, "");
+  const species = build.species_id;
   return lookup(ctx.catalog.species, species)?.creature_type ?? "Humanoid";
 }
 
@@ -18614,7 +18739,7 @@ export function moverOf(
       return [{ label: z.label, stops: (a: AirPoint, b: AirPoint) => within(a) !== within(b) }];
     }
     // Forcecage (p. 134): "a creature inside the spell's area can't leave it by nonmagical means".
-    if (z.unique === "forcecage" && !z.segments.length) {
+    if (z.unique === "forcecage" && !z.segments.length && !z.breached) {
       const area = zoneArea(e, ctx, z);
       // No part of it can be on the other side of the bars.
       const within = (at: AirPoint) => spaceKeys(at, size).filter((sq) => area?.has(sq)).length;

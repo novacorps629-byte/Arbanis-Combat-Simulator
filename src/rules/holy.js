@@ -405,15 +405,27 @@ export function lightsOf(state) {
     const { position, size } = spaceOf(state, x.id);
     return { x: position.x + size / 2, y: position.y + size / 2 };
   };
-  for (const { light, point } of encounter.zones) if (light && typeof light === 'object' && point) shed({ x: point.x, y: point.y }, light.bright, light.dim, light.sunlight);
+  for (const { light, point, segments } of encounter.zones) {
+    if (!light || typeof light !== 'object') continue;
+    if (point && !segments.length) shed({ x: point.x, y: point.y }, light.bright, light.dim, light.sunlight);
+    // Prismatic Wall (page 155): from all along it, on both of its sides, because nobody sees through it.
+    segments.forEach(({ from: a, to: b }, i) => {
+      if (i % 3 && i < segments.length - 1) return;
+      const [x, y] = [(a.x + b.x) / 2, (a.y + b.y) / 2];
+      const long = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      const [dx, dy] = [(0.4 * (b.y - a.y)) / long, (0.4 * (b.x - a.x)) / long];
+      for (const side of [1, -1]) shed({ x: x + side * dx, y: y - side * dy }, light.bright, light.dim);
+    });
+  }
   for (const { on, label, kind, modifier } of encounter.marks) {
     const x = memberOf(state, on);
     if (!x?.position) continue;
     // Sacred Weapon: "Bright Light in a 20-foot radius and Dim Light 20 feet beyond that" (page 56).
     if (modifier?.hallowed) shed(from(x), 20, 20);
-    if (kind === 'outlined') {
+    if (kind === 'outlined' || kind === 'kept') {
       const { glows } = Object.values(spells).find(({ name }) => name === label)?.mechanics ?? {};
-      if (glows) shed(from(x), glows.bright, glows.dim);
+      // What is kept up is above its caster: the mote of Sunbeam, whose "light is sunlight" (page 167).
+      if (glows) shed(from(x), glows.bright, glows.dim, glows.sunlight);
     }
   }
   for (const x of encounter.combatants) {
@@ -574,7 +586,7 @@ export function holyEffect(state, me, spell, { free, above, casting }) {
     ...(m.banishes ? { conditions: [{ condition: 'gone' }] } : {}),
     ...(modifiers?.length ? { modifiers: calms ? undefined : modifiers } : {}),
     ...(calms ? { conditions: [{ condition: 'calm', ends_on_damage: true }], sparesFriends: true } : {}),
-    ...(m.choose_condition ? { conditions: m.conditions.slice(0, 1) } : {}),
+    ...(m.choose_condition ? { conditions: m.conditions, choosesOne: m.conditions.length > 1 } : {}),
     ...(m.zone?.aura?.modifier?.no_verbal ? { conditions: [{ condition: 'silenced' }] } : {}),
     ...(m.burns ? { burns: 1.5 * averageOf(m.burns.dice) * (1 + above) } : {}),
     ...(m.only_types ? { creatureTypes: m.only_types.map((x) => x.toLowerCase()) } : {}),

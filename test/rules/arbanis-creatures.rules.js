@@ -262,3 +262,53 @@ test("Who?: a creature's allies can't choose it for a spell until the fiend's ne
   assert.ok(heals(start) > 0);
   assert.equal(heals(state), 0);
 });
+
+// --- the deep ones --------------------------------------------------------------------------------
+
+const upTheWall = (altitude) => turnOf(fight(['deep-stalker A1'], ['weak C1', 'strong C2'], { map: 'walled-hall-12x8' }), 'deep-stalker', (_, get) => { get('deep-stalker').altitude = altitude; });
+test('Drop from Above: from 10 feet up a wall it lands on someone below, who saves or is hurt and Prone', () => {
+  assert.equal(uses(upTheWall(5), 'Drop from Above').length, 0, 'not from 5 feet');
+  const start = upTheWall(10);
+  const on = (who) => uses(start, 'Drop from Above').find(({ target }) => target === who);
+  const { state, events } = taking(start, on('weak'));
+  assert.equal(roll(events, 'save', 'weak').dc, 15);
+  assert.ok(hurtBy(events, 'weak') > 0);
+  assert.ok(conditionsOf(state, 'weak').includes('prone'));
+  assert.equal(find(state, 'deep-stalker').altitude, 0);
+  assert.equal(find(state, 'deep-stalker').used.action, false, 'it still has its attacks');
+  const saved = taking(start, on('strong'));
+  assert.equal(hurtBy(saved.events, 'strong'), 0);
+  assert.ok(!conditionsOf(saved.state, 'strong').includes('prone'));
+});
+
+test('Venom Bite: Poisoned on a first failure, and Paralyzed for an hour on a second', () => {
+  const start = standing(fight(['deep-stalker A1'], ['weak C1']), 'deep-stalker');
+  const bitten = hitting(start, 'deep-stalker', 'Venom Bite').state;
+  assert.ok(conditionsOf(bitten, 'weak').includes('poisoned'));
+  const { state } = untilTurnOf(untilTurnOf(bitten, 'weak').state, 'deep-stalker');
+  assert.ok(conditionsOf(state, 'weak').includes('paralyzed'));
+  assert.ok(!conditionsOf(state, 'weak').includes('poisoned'));
+});
+
+test('Command the Pack: a stalker or chewer attacks, or moves, with its own Reaction', () => {
+  const start = standing(fight(['deep-listener A1', 'deep-stalker A3', 'bandit A6'], ['weak C3']), 'deep-listener');
+  const told = uses(start, 'Command the Pack');
+  assert.ok(told.length && told.every(({ action }) => action.ally === 'deep-stalker'), 'nobody but its pack');
+  const { state, events } = taking(dice(start, [20, 15]), told.find(({ action }) => action.attack === 'Claw'));
+  assert.equal(attackOf(events, 'deep-stalker').with, 'Claw');
+  assert.ok(find(state, 'deep-stalker').used.reaction);
+  assert.ok(find(state, 'deep-listener').used.bonus_action);
+  assert.equal(uses(change(state, (_, get) => { get('deep-listener').used.bonus_action = false; }), 'Command the Pack').length, 0, 'it has no other Reaction');
+  const far = standing(fight(['deep-listener A1', 'deep-stalker A3'], ['weak M3']), 'deep-listener');
+  const [move] = uses(far, 'Command the Pack');
+  const moved = taking(far, move).state;
+  assert.equal(feetApart(far, 'deep-stalker', 'weak') - feetApart(moved, 'deep-stalker', 'weak'), 40);
+  assert.ok(find(moved, 'deep-stalker').used.reaction);
+});
+
+test('Hive Mind: the pack loses it when its last Deep Listener dies', () => {
+  const start = fight(['deep-listener A1', 'deep-chewer A5'], ['weak M3']);
+  const immune = (state) => viewOf(state, 'deep-chewer').condition_immunities;
+  assert.ok(immune(start).includes('charmed'));
+  assert.ok(!immune(change(start, (_, get) => Object.assign(get('deep-listener'), { hp: 0, defeated: true }))).includes('charmed'));
+});

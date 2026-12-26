@@ -1,0 +1,153 @@
+{
+  "id": "deep-stalker",
+  "name": "Deep Stalker",
+  "source": "arbanis",
+  "description": "A hunter that waits on the ceilings of deep tunnels. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Large",
+  "creature_type": "Aberration",
+  "alignment": "Unaligned",
+  "armor_class": 16,
+  "initiative": 3,
+  "hit_points": 85,
+  "hit_dice": "10d10+30",
+  "speed": {
+    "walk": 40,
+    "burrow": 15,
+    "climb": 40
+  },
+  "abilities": {
+    "str": 18,
+    "dex": 16,
+    "con": 16,
+    "int": 6,
+    "wis": 12,
+    "cha": 4
+  },
+  "saving_throws": {
+    "str": 4,
+    "dex": 3,
+    "con": 3,
+    "int": -2,
+    "wis": 1,
+    "cha": -3
+  },
+  "skills": {
+    "stealth": 9
+  },
+  "senses": "Blindsight 10 ft., Tremorsense 60 ft.; Passive Perception 11",
+  "passive_perception": 11,
+  "languages": "None",
+  "cr": "5",
+  "xp": 1800,
+  "proficiency_bonus": 3,
+  "multiattack": 2,
+  "traits": [
+    {
+      "name": "Drop from Above",
+      "text": "When the stalker drops onto a creature from a ceiling or wall at least 10 feet up, the target makes a DC 15 Dexterity saving throw. On a failure, it takes 7 (2d6) Bludgeoning damage and has the Prone condition.",
+      "deed": {
+        "do": "drop",
+        "from": 10,
+        "effect": {
+          "save": {
+            "ability": "dex",
+            "dc": 15
+          },
+          "damage": [
+            {
+              "average": 7,
+              "dice": "2d6",
+              "type": "bludgeoning"
+            }
+          ],
+          "conditions": [
+            "prone"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Hive Mind",
+      "text": "While a Deep Listener is within 1 mile, the stalker can't have the Charmed or Frightened condition and never retreats. Without one, it attacks the nearest creature it senses.",
+      "hive": {
+        "monster": "deep-listener",
+        "conditions": [
+          "charmed",
+          "frightened"
+        ]
+      }
+    },
+    {
+      "name": "Pack Tactics",
+      "text": "The stalker has Advantage on an attack roll against a creature if at least one of the stalker's allies is within 5 feet of the creature and the ally doesn't have the Incapacitated condition.",
+      "pack_tactics": true
+    },
+    {
+      "name": "Spider Climb",
+      "text": "The stalker can climb difficult surfaces, including along ceilings, without needing to make an ability check.",
+      "clings": true
+    }
+  ],
+  "actions": [
+    {
+      "name": "Multiattack",
+      "text": "The stalker makes one Claw attack and one Venom Bite attack."
+    },
+    {
+      "name": "Claw",
+      "text": "_Melee Attack Roll:_ +7, reach 10 ft. _Hit:_ 11 (2d6 + 4) Slashing damage.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 7,
+        "reach": 10,
+        "damage": [
+          {
+            "average": 11,
+            "dice": "2d6",
+            "bonus": 4,
+            "type": "slashing"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Venom Bite",
+      "text": "_Melee Attack Roll:_ +7, reach 5 ft. _Hit:_ 9 (1d10 + 4) Piercing damage plus 7 (2d6) Poison damage. If the target is a creature, it is subjected to the following effect. _Constitution Saving Throw:_ DC 14. _First Failure:_ The target has the Poisoned condition. The target repeats the save at the end of its next turn if it is still Poisoned, ending the effect on itself on a success. _Second Failure:_ The target has the Paralyzed condition, instead of the Poisoned condition, for 1 hour.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 7,
+        "reach": 5,
+        "damage": [
+          {
+            "average": 9,
+            "dice": "1d10",
+            "bonus": 4,
+            "type": "piercing"
+          },
+          {
+            "average": 7,
+            "dice": "2d6",
+            "type": "poison"
+          }
+        ],
+        "on_hit": [
+          {
+            "save": {
+              "ability": "con",
+              "dc": 14
+            },
+            "conditions": [
+              "poisoned"
+            ],
+            "second": {
+              "conditions": [
+                "paralyzed"
+              ],
+              "until": "hour"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

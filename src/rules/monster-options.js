@@ -4,17 +4,17 @@
 
 import { distance, inWater, squareName } from '../core/grid.js';
 import * as engine from '../../engine/dist/index.js';
-import { effectOf, NOTHING, ownPart } from './effects.js';
+import { dropping, effectOf, NOTHING, ownPart } from './effects.js';
 import { around, blockOf, context, engineCheck, follow, isDead, isDown, memberOf, multiattackOf, plain, viewOf } from './fight.js';
 import { attacksOpen } from './multiattack.js';
 import { feetBetween, moveOptions, speedsOf, spaceOf } from './movement.js';
-import { isHiddenFrom } from './senses.js';
+import { canReact, isHiddenFrom } from './senses.js';
 import { averageOf, squaresToAppear } from './spell-options.js';
 
 /** The action, Bonus Action, Reaction or Legendary Action of a creature's stat block with this name. */
 export const abilityOf = (state, me, name) => {
   const def = blockOf(state, me);
-  return def && [...def.actions, ...def.bonus_actions, ...def.reactions, ...def.legendary_actions].find((line) => line.name === name);
+  return def && [...def.actions, ...def.bonus_actions, ...def.reactions, ...def.legendary_actions, ...def.traits].find((line) => line.name === name);
 };
 
 // --- abilities inside a Multiattack ---------------------------------------------------------------
@@ -208,6 +208,8 @@ export function addMonster(state, me, { add, canPay }) {
       }
     }
     // Prowl: "At the end of this movement, the weretiger can take the Hide action."
+    // Drop from Above (P38): a trait that is something to do, once it is up a wall.
+    for (const { name, deed } of def.traits) if (deed) addDeed(state, me, deed, { cost: 'free', action: { type: 'deed', id: me.id, ability: name } }, add);
     if (me.owed === 'Hide') add({ kind: 'action', named: 'hide-after', cost: 'free', label: 'Hide', action: { type: 'hide', id: me.id } });
   }
   addEndings(state, me, { add, canPay });
@@ -274,6 +276,28 @@ function addDeed(state, me, deed, { cost, action }, add) {
       }
       return;
     }
+    // Drop from Above: whoever is under it, or beside the wall.
+    case 'drop': {
+      if (me.altitude < deed.from) return;
+      for (const x of enemies) {
+        const change = { target: x.id };
+        if (!engineCheck(state, { ...action, ...change }).length) offer({ label: `${label} on ${x.name}`, target: x.id, does: dropping(deed) }, change);
+      }
+      return;
+    }
+    // Command the Pack: each attack that one of its pack could make now, or its way to the nearest enemy.
+    case 'command':
+      for (const x of state.encounter.combatants) {
+        if (!deed.monsters.includes(x.monster) || x.side !== me.side || !x.position || isDown(state, x) || !canReact(state, x.id)) continue;
+        const strikes = [...new Set(viewOf(state, x.id).attacks.map(({ name }) => name))].flatMap((attack) => enemies.map((y) => ({ attack, y })))
+          .filter(({ attack, y }) => !engineCheck(state, { type: 'attack', id: x.id, attack, target: y.id, reaction: true }).length);
+        for (const { attack, y } of strikes) {
+          offer({ named: `${action.ability}:${x.id}:${attack}`, label: `${label}: ${x.name} attacks ${y.name} with ${attack}`, target: y.id, orders: x.id, does: effectOf(state, { type: 'attack', id: x.id, attack }) }, { ally: x.id, attack, target: y.id });
+        }
+        const way = strikes.length ? null : wayNearer(state, x, enemies);
+        if (way) offer({ named: `${action.ability}:${x.id}:move`, label: `${label}: ${x.name} moves to ${way.to}`, orders: x.id, nearer: way.nearer, ...(way.provokes ? { provokes: way.provokes } : {}) }, { ally: x.id, to: way.action.path.at(-1) });
+      }
+      return;
     case 'swallow':
       for (const x of enemies) offer({ label: `${label} ${x.name}`, target: x.id, does: swallowing(deed.effect) }, { target: x.id });
       return;
@@ -349,6 +373,15 @@ function treesNear(state, me, { ability }) {
 const plainAt = ({ x, y, altitude }) => ({ x, y, ...(altitude ? { altitude } : {}) });
 
 /** What being swallowed without a save does, for the tactics. */
+/** The way of someone who uses its Reaction to move its Speed that ends nearest to one of these. */
+export function wayNearer(state, x, them) {
+  const near = (at) => Math.min(Infinity, ...them.map((y) => feetBetween(state, spaceOf(state, x.id, at), spaceOf(state, y.id))));
+  const now = near();
+  const ways = moveOptions(state, x, null, { apart: true }).map((way) => ({ ...way, left: near(way.action.path.at(-1)) }))
+    .sort((a, b) => a.left - b.left || (a.provokes?.length ?? 0) - (b.provokes?.length ?? 0) || a.feet - b.feet);
+  return ways[0]?.left < now ? { ...ways[0], nearer: now - ways[0].left } : null;
+}
+
 const swallowing = (effect) => ({
   roll: 'none', range: 5, damage: { ...NOTHING },
   conditions: effect.conditions.map((condition) => ({ condition, until: true })),

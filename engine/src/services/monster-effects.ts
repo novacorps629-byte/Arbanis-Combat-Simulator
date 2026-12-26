@@ -626,7 +626,9 @@ export function monsterEffects(tools: MonsterTools) {
           tools.endEffect(y, message("why.released"));
       }
       if (x.weakens) {
-        const amount = roll(x.weakens.dice, rng).total;
+        const lost = roll(x.weakens.dice, rng);
+        const amount = lost.total;
+        rng.note?.({ kind: "item", by: c.id, dice: lost.rolls, total: amount, why: label });
         const { ability } = x.weakens;
         notes.push(
           message("monster.weakens", {

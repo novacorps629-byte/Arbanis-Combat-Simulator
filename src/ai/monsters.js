@@ -94,6 +94,17 @@ export function monsterSteps(scene, { options, here, acted, moves }) {
     const x = find(option.target);
     if (x && !x.down) add(option.chance * worthOn(scene, option.does, x), option, `to bind ${x.name}`);
   }
+  // Command the Pack (P38): what one of the pack can do now with its Reaction, which it might have needed later.
+  for (const option of options.filter(({ orders }) => orders)) {
+    const x = option.does && find(option.target);
+    if (x && !x.down) add(0.85 * worthOn(scene, option.does, x), option, `to send its pack at ${x.name}`);
+    else if (!option.does) add(0.004 * option.nearer - provoked(scene, option), option, 'to bring its pack nearer');
+  }
+  // Drop from Above (P38): it costs nothing, and it still has its attacks.
+  for (const option of options.filter(({ action, does, cost }) => action.type === 'deed' && does?.roll === 'save' && cost === 'free')) {
+    const x = find(option.target);
+    if (x && !x.down) add(worthOn(scene, option.does, x), option, `to land on ${x.name}`, true);
+  }
   // Reel: whoever it holds from afar comes within reach of its bite.
   for (const option of deed((name) => name.startsWith('Reel'))) {
     const held = option.target ? [find(option.target)] : standing.filter((x) => x.conditions.includes('grappled') && x.near > 5);

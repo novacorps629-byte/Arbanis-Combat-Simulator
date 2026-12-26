@@ -13195,7 +13195,11 @@ function run(
       return;
     }
     const own = legend ? undefined : def.actions.find((a) => a.name === action.ability);
-    const line = legend ?? own ?? def.bonus_actions.find((a) => a.name === action.ability);
+    const line =
+      legend ??
+      own ??
+      def.bonus_actions.find((a) => a.name === action.ability) ??
+      def.traits.find((a) => a.name === action.ability);
     const deed = line?.deed;
     if (!line || !deed) {
       no();
@@ -13250,6 +13254,52 @@ function run(
         no();
         return;
       }
+    }
+    // Command the Pack (P38): whom it can sense, through rock as well, and who can still react.
+    if (deed.do === "command") {
+      const x = find(action.ally ?? "");
+      const able =
+        x !== c &&
+        alliesOf(e, x.id, c) &&
+        x.monster !== null &&
+        deed.monsters.includes(x.monster) &&
+        !outOfFight(ctx, x) &&
+        !conditionsOf(ctx, x).has("incapacitated") &&
+        hasReaction(x);
+      if (!able) {
+        no();
+        return;
+      }
+    }
+    // Drop from Above (P38): no action, but a fall that it chooses.
+    if (deed.do === "drop") {
+      const t = find(action.target ?? "");
+      const level = t.position && { ...t, altitude: c.altitude };
+      const under = !!level && (feetApart(ctx, c, level) ?? 99) <= 5 && t.altitude < c.altitude;
+      const fits =
+        current()?.id === c.id &&
+        t !== c &&
+        !outOfFight(ctx, t) &&
+        c.altitude >= deed.from &&
+        under &&
+        canMove(ctx, c, e);
+      if (!fits || !c.position) {
+        no();
+        return;
+      }
+      canAct(c);
+      notes.push(message("monster.uses", { name: c.name, label: line.name }));
+      const here = { x: c.position.x, y: c.position.y, altitude: 0 };
+      if (spaceTaken(c, here) || ctx.grid?.standBlocked(here, spaceOf(ctx, c))) {
+        const free = special.nearestSpace({ ...c, altitude: 0 }, t, 30);
+        if (!free) {
+          no();
+          return;
+        }
+        putAt(c, { ...free, altitude: 0 });
+      } else putAt(c, here);
+      special.apply(c, t, [deed.effect], { label: line.name });
+      return;
     }
     // Part of its Multiattack, it costs nothing more (the Roper's Reel).
     const part = !!own && action.multiattack === true;
@@ -13308,6 +13358,14 @@ function run(
           return;
         }
         for (const x of who) displace(find(x.target), c, deed.feet, "pull");
+        break;
+      }
+      case "command": {
+        // The attack uses the Reaction itself, and the caller makes the move right after this.
+        const x = find(action.ally ?? "");
+        if (!action.attack) x.used.reaction = true;
+        const told = { name: c.name, reaction: line.name, ally: x.name };
+        notes.push(message("reaction.calls", told));
         break;
       }
       case "bind": {

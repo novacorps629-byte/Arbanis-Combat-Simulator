@@ -746,7 +746,7 @@ const ALLOWED = {
   pull_up: ['zone'],
   feature: null,
   save_action: ['ability', 'targets', 'area', 'multiattack', 'replaces', 'path'],
-  deed: ['ability', 'to', 'target', 'multiattack', 'form', 'targets', 'trees'],
+  deed: ['ability', 'to', 'target', 'multiattack', 'form', 'targets', 'trees', 'ally', 'attack'],
   undo: ['target', 'effect'],
   sever: ['effect', 'attack'],
   let_go: ['effect'],

@@ -246,6 +246,10 @@ export function placeWorth(scene, space, goal, range = likedRange(scene), aid = 
     for (const x of burnt) sum += worthOn(scene, { roll: 'none', damage: { dice: me.minds.burns, flat: 0, types: ['fire'] } }, x);
   }
   if (!standing.length) return sum;
+  // Up a wall with someone below: it can drop on them for nothing (Drop from Above, P38).
+  if (me.minds?.drops && space.altitude >= me.minds.drops.from) {
+    sum += Math.max(0, ...standing.filter((x) => distance(grid, { ...space, altitude: x.space.altitude ?? 0 }, x.space) <= 5).map((x) => worthOn(scene, me.minds.drops.does, x)));
+  }
   // Under the ground, a dragon can't use its Legendary Actions on anyone.
   if (space.altitude < 0 && me.legendaryLeft) sum -= me.legendaryLeft * LOST_USE * bestBlow(scene);
   const unit = worth({ power: Math.max(me.power, 4) }) / TURNS_TO_MATTER;

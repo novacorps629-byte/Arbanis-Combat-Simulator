@@ -899,10 +899,18 @@ function traitPart(state, c) {
     water: has('harmed_by_water') && average(has('harmed_by_water').dice).dice,
     inside: has('incorporeal') && average(has('incorporeal').dice).dice,
     burns: has('entering') && average(has('entering').dice).dice,
+    drops: has('deed')?.do === 'drop' && { from: has('deed').from, does: dropping(has('deed')) },
   };
   const known = Object.fromEntries(Object.entries(minds).filter(([, value]) => value));
   return { ...(Object.keys(known).length ? { minds: known } : {}), ...shieldCost(def) };
 }
+
+/** The save and the damage of a Drop from Above (P38). */
+export const dropping = ({ effect: { save, damage, conditions } }) => ({
+  roll: 'save', ability: save.ability, dc: save.dc, half: false, range: 5,
+  damage: { dice: damage.reduce((sum, { average: amount }) => sum + amount, 0), flat: 0, types: damage.map(({ type }) => type) },
+  conditions: conditions.map((condition) => ({ condition })),
+});
 
 /** What Shield costs a stat block that casts it (Protective Magic): one of its uses, or nothing. */
 function shieldCost(def) {

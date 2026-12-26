@@ -2032,6 +2032,8 @@ export const EncounterActionSchema = z
       target: z.string().optional(),
       /** Whom it calls to act with a Reaction of its own (Take Them!; P38). */
       ally: z.string().optional(),
+      /** The attack it calls for, or else a move (Command the Pack; P38). */
+      attack: z.string().optional(),
       /** Part of its Multiattack: it takes no action of its own. */
       multiattack: z.boolean().optional(),
       /** The form it takes (Shape-Shift; P32). */

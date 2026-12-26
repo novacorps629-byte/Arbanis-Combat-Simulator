@@ -3733,6 +3733,16 @@ const MonsterDeedSchema = z.discriminatedUnion("do", [
     sizes: z.array(z.string()).min(1),
     effect: MonsterEffectSchema,
   }),
+  /**
+   * One of these monsters on its side uses its Reaction to move up to its Speed or make one attack
+   * (Command the Pack; P38). The caller makes the move or the attack.
+   */
+  z.strictObject({ do: z.literal("command"), monsters: z.array(z.string()).min(1) }),
+  /**
+   * It lets go of a wall at least `from` feet up and lands on a creature under it or beside the
+   * wall, which costs it nothing (Drop from Above; P38). `effect` has the save.
+   */
+  z.strictObject({ do: z.literal("drop"), from: z.int().min(5), effect: MonsterEffectSchema }),
   /** It swallows a creature it has Grappled, without a save. */
   z.strictObject({
     do: z.literal("swallow"),
@@ -3827,7 +3837,7 @@ export type MonsterReaction = z.infer<typeof MonsterReactionSchema>;
  * A trait or action of a stat block. `text` is always the SRD's; `attack` (an attack roll) or
  * `save` (a saving throw effect, like a breath weapon) hold what combat can resolve.
  */
-export const MonsterActionSchema = z.strictObject({
+const MonsterActionObject = z.strictObject({
   name: z.string(),
   text: z.string(),
   /** `5–6`: it recharges on those d6 rolls. */
@@ -4211,7 +4221,11 @@ export const MonsterActionSchema = z.strictObject({
    */
   origin: z.enum(DAMAGE_TYPES).optional(),
 });
-export type MonsterAction = z.infer<typeof MonsterActionSchema>;
+export interface MonsterAction extends z.infer<typeof MonsterActionObject> {}
+interface MonsterActionInput extends z.input<typeof MonsterActionObject> {}
+/** Typed by name: a stat block has five lists of them, too long for the compiler to write out (TS7056). */
+export const MonsterActionSchema: z.ZodType<MonsterAction, MonsterActionInput> =
+  MonsterActionObject;
 
 const abilityRecord = z.strictObject({
   str: z.int(),

@@ -1150,7 +1150,7 @@ export function unreadLegendary(entry, origin = null) {
 function traitLeft({ text, ...entry }) {
   const said = asciiDash(stripInlineMd(text)).split(/(?<=[.!?]) +/);
   if (entry.aura) return said.slice(said.findIndex((x) => /\bdamage\b/i.test(x)) + 1).join(' ');
-  const isRead = ['entering', 'incorporeal', 'harmed_by_water', 'corrodes', 'barbed', 'light_weakness', 'berserk'].some((key) => entry[key]);
+  const isRead = ['entering', 'incorporeal', 'harmed_by_water', 'corrodes', 'barbed', 'light_weakness', 'berserk'].some((key) => entry[key]) || entry.deed?.do === 'drop';
   if (isRead || !isWorkingAction(entry)) return '';
   return said.filter((x) => /\btakes?\b[^.]*\d+d\d+[^.]*\bdamage\b/i.test(x)).join(' ');
 }

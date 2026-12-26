@@ -1606,6 +1606,9 @@
             "ally": {
               "type": "string"
             },
+            "attack": {
+              "type": "string"
+            },
             "multiattack": {
               "type": "boolean"
             },

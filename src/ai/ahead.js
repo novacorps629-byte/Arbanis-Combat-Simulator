@@ -563,5 +563,13 @@ export function inOrder({ main, bonus, free }) {
   const early = does && (does.mark || does.boost || does.cures || (does.modifiers && does.roll === 'none'));
   // A smite is for the hit just made, so nothing may come before it.
   if (does?.smites) return [bonus, free, main].filter(Boolean);
+  if (undoes(main, free)) return [main, free, bonus].filter(Boolean);
   return [free, ...(early ? [bonus, main] : [main, bonus])].filter(Boolean);
 }
+
+/**
+ * Whether an attack would end the charm that goes with it: on the same creature, as Charm Person ends when
+ * its target takes damage. Then the attack comes first, and the charm keeps the target quiet afterwards.
+ */
+export const undoes = (main, charm) => main?.use.entry.kind === 'attack' && charm?.target.x === main.target.x
+  && !charm.use.entry.does.dominates && Boolean(charm.use.entry.does.modifiers?.some(({ charmed }) => charmed && charmed !== 'charmer'));

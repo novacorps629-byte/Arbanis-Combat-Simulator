@@ -1592,12 +1592,73 @@
             },
             "multiattack": {
               "type": "boolean"
+            },
+            "form": {
+              "type": "string"
+            },
+            "targets": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "trees": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "y": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "x",
+                  "y"
+                ]
+              }
             }
           },
           "required": [
             "type",
             "id",
             "ability"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "store"
+            },
+            "id": {
+              "type": "string"
+            },
+            "by": {
+              "type": "string"
+            },
+            "spell": {
+              "type": "string"
+            },
+            "level": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "by",
+            "spell",
+            "level"
           ]
         },
         {
@@ -2178,6 +2239,14 @@
                     },
                     "via": {
                       "type": "string"
+                    },
+                    "multiattack": {
+                      "type": "boolean"
+                    },
+                    "replaces": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
                     },
                     "in_attack": {
                       "type": "boolean"
@@ -4510,6 +4579,14 @@
             },
             "via": {
               "type": "string"
+            },
+            "multiattack": {
+              "type": "boolean"
+            },
+            "replaces": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
             },
             "in_attack": {
               "type": "boolean"

@@ -3383,6 +3383,8 @@ export const MonsterTargetsSchema = z.strictObject({
   /** It has one of these conditions, from the monster itself with `mine`. */
   conditions: z.array(z.string()).optional(),
   mine: z.boolean().optional(),
+  /** Or it's Charmed by the monster's spell of this name, and so willing (a vampire's Bite; P32). */
+  or_charmed: z.string().optional(),
   /** "each enemy": its own side is left out. */
   enemies: z.boolean().optional(),
   /** It can see the monster, or the monster can see it. */
@@ -3454,8 +3456,58 @@ const MonsterDeedSchema = z.discriminatedUnion("do", [
   }),
   /** It is Invisible while it concentrates, until it attacks or uses one of these (Vanish). */
   z.strictObject({ do: z.literal("vanish"), ends_with: z.array(z.string()).default([]) }),
-  /** It goes to the Ethereal Plane, or comes back. */
-  z.strictObject({ do: z.literal("ethereal") }),
+  /** It goes to the Ethereal Plane, or comes back, with this many willing creatures near it (P32). */
+  z.strictObject({
+    do: z.literal("ethereal"),
+    /** It casts this spell for it, without components (the ghost's Etherealness). */
+    spell: z.string().optional(),
+    brings: z.strictObject({ count: z.int().min(1), feet: z.int() }).optional(),
+  }),
+  /**
+   * Shape-Shift (P32): it takes one of these forms. The first is its true form. Abilities named
+   * "(… Form Only)" are there in the forms whose `is` those words name.
+   */
+  z.strictObject({
+    do: z.literal("shift"),
+    forms: z
+      .array(
+        z.strictObject({
+          is: z.string(),
+          name: z.string(),
+          /** Its size and Speeds in this form, when they aren't the stat block's. */
+          size: z.string().optional(),
+          speed: z.record(z.string(), z.int()).optional(),
+          hover: z.boolean().optional(),
+          /** A cloud of mist: no actions, in anyone's space, Resistance to all damage but sunlight's. */
+          mist: z.boolean().optional(),
+          /** The one a mimic lies in wait in, and the one to fight in (settings `mimic`, `shapes`). */
+          starts: z.enum(["hiding", "fighting"]).optional(),
+        }),
+      )
+      .min(2),
+    /** Not in sunlight or running water (the vampire). */
+    dry: z.boolean().optional(),
+  }),
+  /** A creature rises from a corpse near it and fights for it (Create Specter; P32). */
+  z.strictObject({
+    do: z.literal("raise"),
+    monster: z.string(),
+    type: z.string(),
+    feet: z.int(),
+    /** The corpse has been dead for no longer than this many rounds. */
+    rounds: z.int(),
+    /** It has no more than so many of them at a time. */
+    most: z.int().min(1),
+  }),
+  /** Trees near it rise and fight for it, with its own stat block (Animate Trees; P32). */
+  z.strictObject({
+    do: z.literal("animate"),
+    count: z.int().min(1),
+    feet: z.int(),
+    /** They take root again when they are farther away from it than this. */
+    leash: z.int(),
+    abilities: z.partialRecord(z.enum(ABILITIES), z.int().min(1)),
+  }),
   /** Temporary Hit Points and changed rolls for itself or a creature that sees or hears it. */
   z.strictObject({
     do: z.literal("bolster"),
@@ -3555,6 +3607,8 @@ export const MonsterActionSchema = z.strictObject({
       ability: z.enum(ABILITIES),
       save_dc: z.int().nullable(),
       attack_bonus: z.int().nullable(),
+      /** The ability modifier, when it is someone else's (Spell Storing; P32). */
+      modifier: z.int().optional(),
       spells: z.array(
         z.strictObject({
           spell: z.string(),
@@ -3566,6 +3620,10 @@ export const MonsterActionSchema = z.strictObject({
           note: z.string().default(""),
         }),
       ),
+      /** It casts two of them at once, and at least one is this spell (Hellfire Spellcasting; P32). */
+      twice: z.string().optional(),
+      /** Its spells end when it starts or ends its turn in Bright Light (Phantasms; P32). */
+      shuns_light: z.boolean().optional(),
     })
     .nullable()
     .default(null),
@@ -3820,6 +3878,11 @@ export const MonsterActionSchema = z.strictObject({
   barbed: z.strictObject({ dice: Dice, type: z.enum(DAMAGE_TYPES) }).optional(),
   /** Bloodied at the start of its turn, it goes berserk on a 6 on 1d6 (Berserk). */
   berserk: z.boolean().optional(),
+  // P32.
+  /** A spell of this level or lower can be stored in it before a fight (Spell Storing). */
+  stores: z.int().min(0).max(9).optional(),
+  /** At 0 Hit Points it becomes mist and gets away, unless it can't shape-shift (Misty Escape). */
+  escapes: z.boolean().optional(),
   /** Damage of this type gives it Disadvantage on attack rolls and checks (Aversion to Fire). */
   averse_to: z.enum(DAMAGE_TYPES).optional(),
   /** Damage of this type slows it by so many feet (Freeze). */

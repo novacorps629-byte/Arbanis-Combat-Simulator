@@ -921,3 +921,12 @@ From the review of group 5, checked the same way:
 - **Spirits.** A Tricksy spirit's Darkness is right beside it. Summon Fey isn't on the Sorcerer's list.
 
 The tests are in `test/rules/fifth-corrections.rules.js`, and those of the tactics in `test/ai/phb-fourth.rules.js` and `phb-fifth.rules.js`.
+
+## Canon changes to the Weird Sisterhood (26 December 2026)
+
+Allen's canon changed, and Allen chose to bring it in.
+
+- **Ki, not magic.** `casts.ki` marks spells that Counterspell can't stop (Weird Words). Slow still can.
+- **Weird Mastery.** `limit` in `casts.costs` names another resource that each casting takes a use of: Geas twice and Mass Suggestion once per Long Rest.
+
+The code is in `src/services/encounter.ts`, `src/services/options.ts` and `src/models/content.ts`. The tests are in `test/rules/weird-sisterhood.rules.js`.

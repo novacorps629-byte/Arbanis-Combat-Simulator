@@ -12,8 +12,8 @@ import { placesFor } from '../../src/run/places.js';
 // The page is one file that opens without a server, so its script is taken out of it here.
 const page = readFileSync(new URL('../../web/mark.html', import.meta.url), 'utf8');
 const [, script] = /<script id="marking">([\s\S]*?)<\/script>/.exec(page);
-const { startMap, addLine, markSquare, markOn, eraseAt, finishMap, guessGrid, squareName, squareAt, idFor } = new Function(
-  `${script}\nreturn { startMap, addLine, markSquare, markOn, eraseAt, finishMap, guessGrid, squareName, squareAt, idFor };`,
+const { startMap, addLine, markSquare, markOn, eraseAt, finishMap, guessGrid, squareName, squareAt, idFor, squaresAround, areaOf, regrid, gridOver, findGrid } = new Function(
+  `${script}\nreturn { startMap, addLine, markSquare, markOn, eraseAt, finishMap, guessGrid, squareName, squareAt, idFor, squaresAround, areaOf, regrid, gridOver, findGrid };`,
 )();
 
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
@@ -83,6 +83,57 @@ test('in a quick fight, only swimmers start in deep water while there is dry gro
   assert.ok(!water.includes(walker) && water.includes(swimmer), `${walker} and ${swimmer}`);
   const lake = { ...map, squares: { water: Array.from({ length: 96 }, (_, i) => squareName(i % 12, Math.floor(i / 12))) } };
   assert.equal(placesFor(lake, [[one()], [one()]]).flat().length, 2);
+});
+
+test('a wide brush stays on the map, and fill stops at other marks, walls and trees', () => {
+  assert.deepEqual(squaresAround([0, 0], 3, [12, 8]), ['A1', 'B1', 'A2', 'B2']);
+  assert.equal(squaresAround([5, 5], 5, [12, 8]).length, 25);
+  const marks = startMap();
+  addLine(marks, 'wall', [3, 0], [3, 3]);
+  for (const name of ['A4', 'B4']) markSquare(marks, 'water', name, 'water');
+  markSquare(marks, 'trees', 'C4', true);
+  assert.deepEqual(areaOf(marks, 'water', 'A1', [12, 8]).sort(), ['A1', 'A2', 'A3', 'B1', 'B2', 'B3', 'C1', 'C2', 'C3']);
+  assert.deepEqual(areaOf(marks, 'water', 'B4', [12, 8]).sort(), ['A4', 'B4']);
+});
+
+test('another grid over the same picture leaves the marks where they are on it', () => {
+  const marks = startMap();
+  addLine(marks, 'wall', [0, 5], [10, 5]);
+  addLine(marks, 'door', [2, 5], [4, 5]);
+  markSquare(marks, 'trees', 'C1', true);
+  markSquare(marks, 'raised', 'A1', 10);
+  markSquare(marks, 'water', 'J10', 'running');
+  const [coarse, fine] = [{ size: [10, 10], pixels: 100, offset: [0, 0] }, { size: [20, 20], pixels: 50, offset: [0, 0] }];
+  const now = regrid(marks, coarse, fine);
+  assert.deepEqual(now.squares.trees, ['E1', 'F1', 'E2', 'F2']);
+  assert.deepEqual(now.squares.raised, { A1: 10, B1: 10, A2: 10, B2: 10 });
+  assert.deepEqual(now.squares.water, ['S19', 'T19', 'S20', 'T20']);
+  assert.deepEqual(now.squares.running, now.squares.water);
+  assert.deepEqual(now.doors, [{ from: [4, 10], to: [8, 10], state: 'open' }]);
+  assert.equal(now.walls.length, 2 + 4 * 4, 'the wall on both sides of the door, and the lines around four trees');
+  assert.deepEqual(checkMap(finish(now, { size: [20, 20] })), []);
+  assert.deepEqual(finish(regrid(now, fine, coarse), { size: [10, 10] }), finish(marks, { size: [10, 10] }), 'and back');
+  // A lone mark isn't lost under bigger squares.
+  const lone = startMap();
+  markSquare(lone, 'trees', 'C3', true);
+  assert.deepEqual(regrid(lone, { size: [30, 20], pixels: 83.2, offset: [0, 0] }, { size: [25, 17], pixels: 99.84, offset: [0, 0] }).squares.trees, ['C3']);
+  // A nudge of the grid moves nothing to another square.
+  assert.deepEqual(regrid(marks, coarse, { ...coarse, offset: [8, -8] }).squares, marks.squares);
+});
+
+test('the grid drawn in a picture is found, and none is found where there is none', () => {
+  const [width, height] = [600, 400];
+  let seed = 7;
+  const noise = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
+  const picture = (apart, [x, y]) => Float32Array.from({ length: width * height }, (_, i) => {
+    const isLine = [(i % width) - x, Math.floor(i / width) - y].some((v) => apart && ((v % apart) + apart) % apart < 1);
+    return 100 + 60 * noise() + (isLine ? 25 : 0);
+  });
+  const over = ({ apart, start }) => gridOver(width, height, apart, start);
+  assert.deepEqual(over(findGrid(picture(40, [0, 0]), width, height)), { size: [15, 10], pixels: 40, offset: [0, 0] });
+  const moved = over(findGrid(picture(37, [12, 9]), width, height));
+  assert.ok(Math.abs(moved.pixels - 37) < 0.1 && Math.abs(moved.offset[0] - 12) <= 1 && Math.abs(moved.offset[1] - 9) <= 1, JSON.stringify(moved));
+  assert.equal(findGrid(picture(0, [0, 0]), width, height), null);
 });
 
 test('a wall stops sight; a window and furniture do not, and only the window stops flyers (D35)', () => {

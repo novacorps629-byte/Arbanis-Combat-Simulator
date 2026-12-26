@@ -25,28 +25,61 @@ label{display:grid;gap:2px;font-size:15px}
 .tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tools button{padding:6px 4px}
 .soft{color:var(--soft);font-size:15px}
 .board{overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--ground);height:min(78vh,1000px)}
-.board svg{display:block;touch-action:none;cursor:crosshair;user-select:none}.board svg.move{touch-action:auto;cursor:default}
+.board{touch-action:none;overscroll-behavior:contain}.board svg{display:block;cursor:crosshair;user-select:none;-webkit-user-select:none;transform-origin:0 0}.board svg.move{cursor:grab}
+.tabs{display:none}
+summary{cursor:pointer;padding:6px 0}
 #status{background:var(--panel);border-radius:8px;padding:10px 14px;margin:0 0 10px;overflow-wrap:anywhere;white-space:pre-line}
-@media(max-width:860px){.work{grid-template-columns:minmax(0,1fr)}.board{height:65vh}}
+@media(max-width:860px){
+/* A phone: the map fills the screen, one step's controls at a time, and the tools within reach of a thumb. */
+body{height:100vh;height:100dvh;overflow:hidden}
+main{height:100%;padding:8px;display:flex;flex-direction:column;gap:8px}
+h1,section h2{display:none}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+button,select{min-height:44px}
+.work{flex:1;min-height:0;display:flex;flex-direction:column;align-items:stretch;gap:8px}
+.side{flex:none;gap:10px;max-height:42vh;overflow:auto}
+[data-step=mark] .side{order:2}
+[data-step=setup] section:not(.setup),[data-step=mark] section:not(.mark),[data-step=save] section:not(.save){display:none}
+.stage{flex:1;min-height:0;display:flex;flex-direction:column}
+.board{flex:1;height:auto;min-height:0}
+.tools{display:flex;overflow-x:auto;padding-bottom:4px;order:9}.tools button{flex:none;padding:6px 14px}
+.mark{display:flex;flex-direction:column}
+.setup label{flex:1 1 30%}
+input[type=file]{width:100%;font-size:14px;padding:8px}
+label{font-size:14px}
+#gridHelp{display:none}
+#help{margin:0 0 8px!important;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#help.whole{display:block}
+.soft,#status{font-size:14px;line-height:1.35}
+#status{padding:6px 10px;margin:0 0 6px;max-height:5.6em;overflow:auto}
+.zoom{margin-bottom:6px!important;flex-wrap:nowrap!important}
+}
 </style>
 </head>
-<body>
+<body data-step="setup">
 <main>
 <h1>Mark a map</h1>
+<nav class="tabs" id="tabs" aria-label="Steps"><button data-to="setup">1. Picture</button><button data-to="mark">2. Mark</button><button data-to="save">3. Save</button></nav>
 <div class="work">
 <div class="side">
-  <section>
+  <section class="setup">
     <h2>1. Picture</h2>
     <div class="row">
-      <label>Choose the map's picture <input type="file" id="picture" accept="image/*"></label>
-      <label>Or go on with a saved map <input type="file" id="open" accept=".json,application/json"></label>
+      <label>The map's picture <input type="file" id="picture" accept="image/*"></label>
+      <label>Or a saved file <input type="file" id="open" accept=".json,application/json"></label>
       <label id="kept" hidden>Or one saved here <select id="saved"></select></label>
-      <button id="new">Start a new map</button>
+      <button id="new">New map</button>
     </div>
   </section>
-  <section>
+  <section class="setup">
     <h2>2. Grid</h2>
-    <p class="soft">Change these until the lines sit on the picture's own squares.</p>
+    <p class="soft" id="gridHelp">The lines should sit on the picture's own squares. If they don't, zoom in and draw a box over one of its squares. Your marks stay where they are on the picture.</p>
+    <div class="row" style="margin:8px 0">
+      <button id="find">Find the grid</button>
+      <button id="box" aria-pressed="false">Draw a box</button>
+      <label>The box covers <select id="covers"><option value="1">1 square</option><option value="2">2 by 2</option><option value="3">3 by 3</option><option value="5">5 by 5</option></select></label>
+    </div>
+    <details id="numbers"><summary>Type the numbers instead</summary>
     <div class="row">
       <label>Squares across <input id="across" type="number" min="1" max="500" value="20"></label>
       <label>Squares down <input id="down" type="number" min="1" max="500" value="12"></label>
@@ -56,12 +89,14 @@ label{display:grid;gap:2px;font-size:15px}
       <label>Move right (pixels) <input id="right" type="number" step="any" value="0"></label>
       <label>Move down (pixels) <input id="lower" type="number" step="any" value="0"></label>
     </div>
+    </details>
   </section>
-  <section>
+  <section class="mark">
     <h2>3. Mark</h2>
     <div class="tools" id="tools"></div>
     <p class="soft" id="help" style="margin:8px 0"></p>
     <div class="row">
+      <label data-for="square cover raised water">Brush <select id="brush"><option value="1">1 square</option><option value="3">3 squares wide</option><option value="5">5 squares wide</option><option value="box">a box</option><option value="fill">fill an area</option></select></label>
       <label data-for="line">Draw <select id="shape"><option value="line">a line</option><option value="box">a box</option></select></label>
       <label data-for="line door">Ends go to <select id="snap"><option value="1">corners</option><option value="2">half squares</option><option value="0">anywhere</option></select></label>
       <label data-for="door">The door is <select id="state"><option>open</option><option>closed</option></select></label>
@@ -70,7 +105,7 @@ label{display:grid;gap:2px;font-size:15px}
       <label data-for="raised">Feet up <input id="feet" type="number" min="1" max="1000" step="5" value="5"></label>
     </div>
   </section>
-  <section>
+  <section class="save">
     <h2>4. Save</h2>
     <div class="row">
       <label>Name of the map <input id="name" maxlength="60" placeholder="Old Barn"></label>
@@ -82,9 +117,9 @@ label{display:grid;gap:2px;font-size:15px}
     <textarea id="text" readonly hidden rows="6" aria-label="The map as text" style="width:100%;margin-top:8px"></textarea>
   </section>
 </div>
-<div>
+<div class="stage">
   <p id="status" role="status">Choose a picture to begin.</p>
-  <div class="row" style="margin-bottom:10px">
+  <div class="row zoom" style="margin-bottom:10px">
     <button id="undo" disabled>Undo</button>
     <button id="out" aria-label="Zoom out">−</button><button id="in" aria-label="Zoom in">+</button><button id="fit">Fit</button>
     <span class="soft" id="where"></span>
@@ -271,6 +306,156 @@ function finishMap(marks, { name, size, light, picture }) {
   return { map, left };
 }
 
+/** The squares a brush of this width covers around one square. */
+function squaresAround([x, y], wide, [w, h]) {
+  const reach = Math.floor(wide / 2);
+  const names = [];
+  for (let b = Math.max(0, y - reach); b <= Math.min(h - 1, y + reach); b++) {
+    for (let a = Math.max(0, x - reach); a <= Math.min(w - 1, x + reach); a++) names.push(squareName(a, b));
+  }
+  return names;
+}
+
+/** The squares joined to this one that have the same mark of a kind, or none. Walls and trees stop it. */
+function areaOf(map, kind, name, [w, h]) {
+  const kept = markOn(map, kind, name);
+  const walls = map.walls.filter(({ blocks }) => blocks.includes('sight'));
+  const side = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  const meets = (a, b) => walls.some(({ from, to }) => side(a, b, from) * side(a, b, to) <= 0 && side(from, to, a) * side(from, to, b) <= 0);
+  const found = new Set([name]);
+  for (const one of found) {
+    const [x, y] = squareAt(one);
+    for (const [a, b] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+      if (a < 0 || b < 0 || a >= w || b >= h) continue;
+      const next = squareName(a, b);
+      if (found.has(next) || markOn(map, kind, next) !== kept || (kind !== 'trees' && markOn(map, 'trees', next))) continue;
+      if (!meets([x + 0.5, y + 0.5], [a + 0.5, b + 0.5])) found.add(next);
+    }
+  }
+  return [...found];
+}
+
+/**
+ * The marks after a grid is laid differently over the same picture: each stays where it was on the
+ * picture, as nearly as the new squares allow. A grid is { size, pixels, offset }.
+ */
+function regrid(marks, from, to) {
+  const old = JSON.parse(JSON.stringify(marks));
+  const { trees = [] } = marks.squares;
+  // The lines around a tree belong to its square, so they are drawn again with it.
+  for (const name of trees) markSquare(old, 'trees', name, null);
+  const move = (v, axis) => (from.offset[axis] + v * from.pixels - to.offset[axis]) / to.pixels;
+  const back = (v, axis) => (to.offset[axis] + v * to.pixels - from.offset[axis]) / from.pixels;
+  // What was on a corner goes to a corner.
+  const place = (point) => point.map((v, axis) => {
+    const parts = [1, 2].find((n) => Number.isInteger(v * n));
+    const next = move(v, axis);
+    return parts ? Math.round(next * parts) / parts : +next.toFixed(3);
+  });
+  const lines = (list) => list.map((line) => ({ ...line, from: place(line.from), to: place(line.to) })).filter((line) => !same(line.from, line.to));
+  const map = { ...old, squares: {}, walls: lines(old.walls), doors: lines(old.doors) };
+  if (old.lights) map.lights = old.lights.map((light) => ({ ...light, at: light.at.map((v, axis) => +move(v, axis).toFixed(3)) }));
+  const names = [];
+  for (let y = 0; y < to.size[1]; y++) {
+    for (let x = 0; x < to.size[0]; x++) {
+      const [a, b] = [Math.floor(back(x + 0.5, 0)), Math.floor(back(y + 0.5, 1))];
+      if (a >= 0 && b >= 0) names.push([squareName(x, y), squareName(a, b)]);
+    }
+  }
+  // Under bigger squares, some have no middle of a new one in them. Their marks go where there is none yet.
+  const marked = new Set([...trees, ...Object.values(old.squares).flatMap((value) => (Array.isArray(value) ? value : value === 'all' ? [] : Object.keys(value)))]);
+  const [kept, taken] = [new Set(), new Set()];
+  for (const [name, was] of names) if (marked.has(was)) { kept.add(was); taken.add(name); }
+  for (const was of marked) {
+    const at = squareAt(was).map((v, axis) => Math.floor(move(v + 0.5, axis)));
+    const name = squareName(...at);
+    if (kept.has(was) || taken.has(name) || at.some((v, axis) => v < 0 || v >= to.size[axis])) continue;
+    names.push([name, was]);
+    taken.add(name);
+  }
+  for (const [kind, value] of Object.entries(old.squares)) {
+    if (value === 'all') map.squares[kind] = value;
+    else if (Array.isArray(value)) {
+      const had = new Set(value);
+      map.squares[kind] = names.filter(([, was]) => had.has(was)).map(([name]) => name);
+    } else map.squares[kind] = Object.fromEntries(names.filter(([, was]) => was in value).map(([name, was]) => [name, value[was]]));
+  }
+  const had = new Set(trees);
+  for (const [name, was] of names) if (had.has(was)) markSquare(map, 'trees', name, true);
+  return map;
+}
+
+/** The grid whose lines are this far apart, with one of them at `start`, over a whole picture. */
+function gridOver(width, height, apart, start) {
+  const offset = start.map((at) => { const rest = ((at % apart) + apart) % apart; return +(rest > apart / 2 ? rest - apart : rest).toFixed(3); });
+  const count = (length, from) => Math.min(500, Math.max(1, Math.round((length - from) / apart)));
+  const size = [count(width, offset[0]), count(height, offset[1])];
+  // Most pictures are a whole number of squares. Then a pixel of doubt would add up along them.
+  const slack = apart * 0.06;
+  if (offset.every((v) => Math.abs(v) < slack) && [width, height].every((length, axis) => Math.abs(length - size[axis] * apart) < slack * 2)) {
+    return { size, pixels: width / size[0], offset: [0, 0] };
+  }
+  return { size, pixels: apart, offset };
+}
+
+/**
+ * Looks for the lines of a grid that is drawn in a picture.
+ * @param {ArrayLike<number>} light how bright each pixel is, from 0 to 255, row by row
+ * @param {number} [near] about how far apart the lines are, when that is known
+ * @returns {{ apart: number, start: number[] } | null} null when no grid is plain enough
+ */
+function findGrid(light, width, height, near = 0) {
+  // How much each column or row stands out from both its neighbours, always lighter or always darker.
+  const strengths = (length, other, at) => {
+    const out = new Float64Array(length);
+    for (let i = 2; i < length - 2; i++) {
+      let sum = 0;
+      for (let j = 0; j < other; j += 2) {
+        const here = at(i, j), a = here - at(i - 2, j), b = here - at(i + 2, j);
+        if (a * b > 0) sum += Math.sign(a) * Math.min(Math.abs(a), Math.abs(b), 40);
+      }
+      out[i] = Math.abs(sum) / other;
+    }
+    return out;
+  };
+  const best = (sharp, from, to) => {
+    // A line can fall between two pixels.
+    const strength = sharp.map((v, i) => Math.max(v, sharp[i - 1] ?? 0, sharp[i + 1] ?? 0));
+    const { length } = strength;
+    const mean = strength.reduce((sum, v) => sum + v, 0) / length;
+    const spread = Math.sqrt(strength.reduce((sum, v) => sum + (v - mean) ** 2, 0) / length);
+    let top = { score: 0 };
+    if (!spread) return top;
+    for (let apart = from; apart <= to; apart *= 1 + 0.25 / length) {
+      for (let start = 0; start < apart; start++) {
+        let sum = 0, count = 0;
+        for (let x = start; x < length - 1; x += apart, count++) sum += strength[Math.round(x)];
+        const score = (sum / count - mean) / spread * Math.sqrt(count);
+        if (score > top.score) top = { score, apart, start, count };
+      }
+    }
+    // The straight line through where each of its lines really is, the plainest counting most.
+    const seen = [];
+    for (let n = 0; n < top.count; n++) {
+      let at = Math.round(top.start + n * top.apart);
+      for (const near of [at - 1, at + 1, at - 2, at + 2]) if ((sharp[near] ?? 0) > (sharp[at] ?? 0)) at = near;
+      seen.push([n, at, sharp[at] ?? 0]);
+    }
+    const sum = (of) => seen.reduce((all, [n, at, weight]) => all + weight * of(n, at), 0);
+    const [all, n1, at1, n2, both] = [sum(() => 1), sum((n) => n), sum((_, at) => at), sum((n) => n * n), sum((n, at) => n * at)];
+    const apart = (all * both - n1 * at1) / (all * n2 - n1 * n1);
+    return apart > 0 ? { ...top, apart, start: (at1 - apart * n1) / all } : top;
+  };
+  const longest = Math.max(width, height);
+  const range = near ? [near * 0.85, near * 1.15] : [longest / 80, longest / 6];
+  const x = best(strengths(width, height, (i, j) => light[j * width + i]), ...range);
+  const y = best(strengths(height, width, (i, j) => light[i * width + j]), ...range);
+  // Lines that belong to a grid stand out one by one. Chance finds many weak ones.
+  const isPlain = ({ score, count }) => score > 6 && score / Math.sqrt(count) > (near ? 2 : 2.5);
+  if (!isPlain(x) || !isPlain(y) || Math.abs(x.apart / y.apart - 1) > 0.015) return null;
+  return { apart: width >= height ? x.apart : y.apart, start: [x.start, y.start] };
+}
+
 /** A first guess at the grid of a picture: from a file name such as "tavern 30x20.jpg", or 100 pixels in a square. */
 function guessGrid(file, width, height) {
   const [, across, down] = /(?:^|\D)(\d{1,3}) ?x ?(\d{1,3})(?:\D|$)/i.exec(file) ?? [];
@@ -282,24 +467,26 @@ function guessGrid(file, width, height) {
 </script>
 <script>
 const $ = (id) => document.getElementById(id);
+const TOGGLE = ' Start on a marked square to take marks away.';
 const TOOLS = {
   wall: ['Wall', 'line', 'Drag from one end to the other. Nobody can see, walk or fly past it.'],
   door: ['Door', 'door', 'Drag along the doorway, on a wall if there is one. Nobody opens doors during a fight yet, so a closed door stays shut like a wall.'],
-  window: ['Window, tall thing', 'line', 'Drag along it. It can be seen past, gives Half Cover, and nobody can walk through it or fly over it. For a window, a statue or a hedge.'],
+  trees: ['Tree', 'square', `The square of the trunk. It gives Half Cover, and nobody can enter it or fly over it.${TOGGLE}`],
+  water: ['Water', 'water', `Shallow water is Difficult Terrain. In deep water, whoever has no Swim Speed moves at half speed. Leave a bridge's squares unmarked.${TOGGLE}`],
+  difficult: ['Difficult Terrain', 'square', `Rubble, undergrowth and the like. Every foot costs 1 extra foot.${TOGGLE}`],
   furniture: ['Furniture', 'line', 'Drag along it, or draw a box around it. It can be seen past and gives Half Cover. Nobody walks through it, but someone 10 feet up can fly over it.'],
-  trees: ['Tree', 'square', 'Click the square of the trunk. It gives Half Cover, and nobody can enter it or fly over it.'],
-  difficult: ['Difficult Terrain', 'square', 'Click squares, or drag over them. Click a marked one to take the mark away.'],
-  water: ['Water', 'water', 'Click squares, or drag over them. Shallow water is Difficult Terrain. In deep water, everyone without a Swim Speed moves at half speed. Leave the squares of a bridge unmarked. Click a marked one to take the mark away.'],
-  cover: ['Cover', 'cover', 'Click squares, or drag over them. Whoever stands there has this cover. Click a marked one to take the mark away.'],
-  raised: ['Height', 'raised', 'Click squares, or drag over them. This is how many feet the ground is above the lowest ground.'],
+  window: ['Window, tall thing', 'line', 'Drag along it. It can be seen past, gives Half Cover, and nobody can walk through it or fly over it. For a window, a statue or a hedge.'],
+  cover: ['Cover', 'cover', `Whoever stands on these squares has this cover.${TOGGLE}`],
+  raised: ['Height', 'raised', `How many feet the ground is above the lowest ground.${TOGGLE}`],
   erase: ['Eraser', '', 'Click a line, or a square to clear it. A door leaves a gap: draw the wall there again.'],
-  move: ['Look around', '', 'Nothing is marked. On a phone, use this to move the map with a finger.'],
+  move: ['Look around', '', 'Nothing is marked. Drag to move the map. Two fingers move and zoom it with every tool.'],
 };
+let grid = { size: [20, 12], pixels: 100, offset: [0, 0] };
 let marks = startMap(), picture = null, tool = 'wall', zoom = 40, drag = null, undo = [], isSaved = true;
 
-const size = () => [$('across'), $('down')].map((box) => Math.min(500, Math.max(1, Math.round(Number(box.value)) || 1)));
-const pixels = () => Math.max(1, Number($('pixels').value) || 100);
-const offset = () => [Number($('right').value) || 0, Number($('lower').value) || 0];
+const size = () => grid.size;
+const pixels = () => grid.pixels;
+const offset = () => grid.offset;
 const say = (words) => { $('status').textContent = words; };
 
 const COLORS = { wall: '#e8112d', window: '#00b7ff', furniture: '#ff9d00', door: '#19c232' };
@@ -327,6 +514,7 @@ function resize() {
   $('map').setAttribute('width', w * zoom);
   $('map').setAttribute('height', h * zoom);
   $('map').classList.toggle('move', tool === 'move');
+  $('box').setAttribute('aria-pressed', tool === 'grid');
 }
 function drawMarks() {
   const { difficult = [], cover = {}, raised = {}, trees = [], shallow = [], water = [], running = [] } = marks.squares;
@@ -347,10 +535,30 @@ function drawMarks() {
 function choose(name) {
   tool = name;
   for (const button of $('tools').children) button.setAttribute('aria-pressed', button.dataset.tool === name);
-  $('help').textContent = TOOLS[name][2];
-  for (const label of document.querySelectorAll('[data-for]')) label.hidden = !label.dataset.for.split(' ').includes(TOOLS[name][1]);
+  if (TOOLS[name]) {
+    $('help').textContent = TOOLS[name][2];
+    for (const label of document.querySelectorAll('[data-for]')) label.hidden = !label.dataset.for.split(' ').includes(TOOLS[name][1]);
+  }
   resize();
 }
+
+// --- the steps on a phone. On a wide screen they are all there at once ---
+const isPhone = matchMedia('(max-width:860px)');
+let marking = 'wall';
+function go(step) {
+  document.body.dataset.step = step;
+  for (const button of $('tabs').children) button.setAttribute('aria-pressed', button.dataset.to === step);
+  // Beside the other steps, a finger on the map moves it.
+  if (isPhone.matches) {
+    if (tool in TOOLS && tool !== 'move') marking = tool;
+    choose(step === 'mark' ? marking : 'move');
+  }
+}
+for (const button of $('tabs').children) button.addEventListener('click', () => go(button.dataset.to));
+isPhone.addEventListener('change', () => { go(document.body.dataset.step); if (!isPhone.matches) choose(marking); });
+
+// On a phone the help is two lines until it is touched.
+$('help').addEventListener('click', () => $('help').classList.toggle('whole'));
 
 // --- marking ---
 const point = (event) => {
@@ -360,30 +568,98 @@ const point = (event) => {
 };
 const nameUnder = ([x, y]) => { const [w, h] = size(); return squareName(Math.min(w - 1, Math.floor(x)), Math.min(h - 1, Math.floor(y))); };
 const snapped = (at) => { const n = Number($('snap').value); return at.map((v) => (n ? Math.round(v * n) / n : +v.toFixed(3))); };
-const isLine = () => ['line', 'door'].includes(TOOLS[tool][1]);
+const isLine = () => ['line', 'door'].includes(TOOLS[tool]?.[1]);
 const valueOf = () => ({ water: $('depth').value, cover: $('cover').value, raised: Math.min(1000, Math.max(1, Number($('feet').value) || 5)) })[tool] ?? true;
-const isBox = () => TOOLS[tool][1] === 'line' && $('shape').value === 'box';
+const isBox = () => tool === 'grid' || (isLine() ? tool !== 'door' && $('shape').value === 'box' : tool !== 'erase' && $('brush').value === 'box');
+const state = () => JSON.stringify({ marks, grid });
+
+// One finger or the mouse marks. Two fingers move and zoom the map, whatever the tool.
+const fingers = new Map();
+let gesture = null;
+function startGesture() {
+  if (drag) { marks = JSON.parse(drag.before).marks; drag = null; $('draft').innerHTML = ''; drawMarks(); }
+  const board = $('board').getBoundingClientRect();
+  gesture = { ...span(), board, zoom, left: $('board').scrollLeft, top: $('board').scrollTop, to: zoom };
+}
+/** The middle of the fingers, and how far apart they are. */
+function span() {
+  const [a, b = a] = [...fingers.values()];
+  return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, apart: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])) };
+}
+const zoomTo = (value) => Math.min(200, Math.max(4, value));
+function moveGesture() {
+  const now = span();
+  const { board, left, top } = gesture;
+  gesture.to = fingers.size > 1 ? zoomTo(gesture.zoom * now.apart / gesture.apart) : gesture.zoom;
+  const times = gesture.to / gesture.zoom;
+  gesture.toLeft = (left + gesture.x - board.left) * times - (now.x - board.left);
+  gesture.toTop = (top + gesture.y - board.top) * times - (now.y - board.top);
+  // The picture is only drawn again at its new size once the fingers are up, which keeps this smooth.
+  $('map').style.transform = `translate(${left - gesture.toLeft}px,${top - gesture.toTop}px) scale(${times})`;
+}
+function endGesture() {
+  const { to, toLeft, toTop } = gesture;
+  gesture = null;
+  $('map').style.transform = '';
+  if (toLeft === undefined) return;
+  zoom = to;
+  resize();
+  $('board').scrollTo(toLeft, toTop);
+}
+/** Zooms and keeps one point of the screen where it is: the middle of the board, if none is given. */
+function zoomBy(times, x, y) {
+  const board = $('board').getBoundingClientRect();
+  const [a, b] = [(x ?? board.left + board.width / 2) - board.left, (y ?? board.top + board.height / 2) - board.top];
+  const next = zoomTo(zoom * times);
+  const [left, top] = [($('board').scrollLeft + a) * next / zoom - a, ($('board').scrollTop + b) * next / zoom - b];
+  zoom = next;
+  resize();
+  $('board').scrollTo(left, top);
+}
+$('board').addEventListener('wheel', (event) => {
+  if (!event.ctrlKey) return;
+  event.preventDefault();
+  zoomBy(Math.exp(-event.deltaY / 200), event.clientX, event.clientY);
+}, { passive: false });
 
 $('board').addEventListener('pointerdown', (event) => {
-  if (tool === 'move' || event.button !== 0 || !event.target.closest('#map')) return;
+  const isTouch = event.pointerType === 'touch';
+  if (event.button !== 0 || fingers.size === 2) return;
+  if (isTouch || tool === 'move') {
+    fingers.set(event.pointerId, [event.clientX, event.clientY]);
+    $('board').setPointerCapture(event.pointerId);
+    if (fingers.size === 2 || tool === 'move') {
+      event.preventDefault();
+      if (gesture) endGesture();
+      startGesture();
+      return;
+    }
+  }
+  if (!event.target.closest('#map')) return;
   event.preventDefault();
   $('board').setPointerCapture(event.pointerId);
   const at = point(event);
-  drag = { id: event.pointerId, before: JSON.stringify(marks), from: at, changed: false };
-  if (!isLine() && tool !== 'erase') drag.value = markOn(marks, tool, nameUnder(at)) === valueOf() ? null : valueOf();
+  drag = { id: event.pointerId, before: state(), from: at, changed: false };
+  if (!isLine() && !['erase', 'grid'].includes(tool)) drag.value = markOn(marks, tool, nameUnder(at)) === valueOf() ? null : valueOf();
+  if ($('brush').value === 'fill' && 'value' in drag) {
+    paint(areaOf(marks, tool, nameUnder(at), size()));
+    drawMarks();
+    return;
+  }
   during(at);
 });
 $('board').addEventListener('pointermove', (event) => {
+  if (fingers.has(event.pointerId)) fingers.set(event.pointerId, [event.clientX, event.clientY]);
+  if (gesture) { moveGesture(); return; }
   if (!event.target.closest('#map') && !drag) return;
   $('where').textContent = nameUnder(point(event));
-  if (drag?.id === event.pointerId) during(point(event));
+  if (drag?.id === event.pointerId && !('value' in drag && $('brush').value === 'fill')) during(point(event));
 });
 function during(at) {
-  if (isLine()) {
-    const [from, to] = [snapped(drag.from), snapped(at)];
-    drag.to = at;
+  if (isLine() || isBox()) {
+    const [from, to] = isLine() ? [snapped(drag.from), snapped(at)] : tool === 'grid' ? [drag.from, at] : wholeSquares(drag.from, at);
     const corners = isBox() ? [from, [to[0], from[1]], to, [from[0], to[1]]] : [from, to];
-    $('draft').innerHTML = corners.map((corner, i) => (isBox() || i === 0 ? line({ from: corner, to: corners[(i + 1) % corners.length] }, COLORS[tool]) : '')).join('');
+    $('draft').innerHTML = corners.map((corner, i) => (isBox() || i === 0 ? line({ from: corner, to: corners[(i + 1) % corners.length] }, COLORS[tool] ?? '#fff200') : '')).join('');
     return;
   }
   // A quick hand jumps over squares between two moves, so the way between them is followed.
@@ -392,30 +668,55 @@ function during(at) {
   drag.last = at;
   let isNew = false;
   for (let i = 1; i <= steps; i++) isNew = touch([0, 1].map((axis) => before[axis] + (at[axis] - before[axis]) * i / steps)) || isNew;
-  if (!isNew) return;
-  drag.changed = true;
-  drawMarks();
+  if (isNew) drawMarks();
 }
+/** The corners of the box of whole squares between two points. */
+const wholeSquares = (a, b) => {
+  const [p, q] = [a, b].map((at) => squareAt(nameUnder(at)));
+  return [p.map((v, axis) => Math.min(v, q[axis])), p.map((v, axis) => Math.max(v, q[axis]) + 1)];
+};
 function touch(at) {
-  if (tool === 'erase') return eraseAt(marks, at);
-  const name = nameUnder(at);
-  if ((markOn(marks, tool, name) ?? null) === drag.value) return false;
-  markSquare(marks, tool, name, drag.value);
-  return true;
+  if (tool === 'erase') {
+    const isGone = eraseAt(marks, at);
+    drag.changed ||= isGone;
+    return isGone;
+  }
+  return paint(squaresAround(squareAt(nameUnder(at)), Number($('brush').value) || 1, size()));
 }
+/** Puts the mark on these squares, or takes it away. */
+function paint(names) {
+  const news = names.filter((name) => (markOn(marks, tool, name) ?? null) !== drag.value);
+  for (const name of news) markSquare(marks, tool, name, drag.value);
+  if (news.length) drag.changed = true;
+  return news.length > 0;
+}
+const release = (event) => {
+  fingers.delete(event.pointerId);
+  if (!gesture) return false;
+  // A finger that stays down goes on moving the map.
+  endGesture();
+  if (fingers.size) startGesture();
+  return true;
+};
 $('board').addEventListener('pointerup', (event) => {
-  if (drag?.id !== event.pointerId) return;
-  if (isLine()) drag.changed = addLine(marks, tool, snapped(drag.from), snapped(point(event)), { box: isBox(), state: $('state').value });
+  if (release(event) || drag?.id !== event.pointerId) return;
+  const at = point(event);
+  if (tool === 'grid') { const { from } = drag; drag = null; $('draft').innerHTML = ''; useBox(from, at); return; }
+  if (isLine()) drag.changed = addLine(marks, tool, snapped(drag.from), snapped(at), { box: isBox(), state: $('state').value });
+  else if (isBox()) {
+    const [from, to] = wholeSquares(drag.from, at);
+    for (let y = from[1]; y < to[1]; y++) paint(Array.from({ length: to[0] - from[0] }, (_, i) => squareName(from[0] + i, y)));
+  }
   finishDrag();
 });
-$('board').addEventListener('pointercancel', () => {
-  if (!drag) return;
-  marks = JSON.parse(drag.before);
+$('board').addEventListener('pointercancel', (event) => {
+  if (release(event) || !drag) return;
+  ({ marks } = JSON.parse(drag.before));
   drag.changed = false;
   finishDrag();
 });
 function finishDrag() {
-  if (drag.changed) { undo.push(drag.before); isSaved = false; asked = ''; }
+  if (drag.changed) { undo.push(drag.before); isSaved = false; asked = ''; base = null; }
   drag = null;
   $('draft').innerHTML = '';
   drawMarks();
@@ -423,9 +724,12 @@ function finishDrag() {
 }
 function takeBack() {
   if (!undo.length || drag) return;
-  marks = JSON.parse(undo.pop());
+  const last = JSON.parse(undo.pop());
+  const isOther = JSON.stringify(last.grid) !== JSON.stringify(grid);
+  ({ marks } = last);
+  base = null;
   isSaved = false;
-  drawMarks();
+  if (isOther) { setGrid(last.grid); drawGround(); fit(); } else drawMarks();
   keepDraft();
 }
 $('undo').addEventListener('click', takeBack);
@@ -450,11 +754,82 @@ async function loadPicture(data) {
     canvas.getContext('2d').drawImage(image, 0, 0);
     data = canvas.toDataURL('image/png');
   }
-  return { data, width: image.naturalWidth, height: image.naturalHeight };
+  return { data, image, width: image.naturalWidth, height: image.naturalHeight };
 }
 const round = (value) => +value.toFixed(3);
-function setGrid([across, down], inSquare, [x, y] = [0, 0]) {
-  $('across').value = across; $('down').value = down; $('pixels').value = round(inSquare); $('right').value = round(x); $('lower').value = round(y);
+function setGrid(next) {
+  grid = next;
+  $('across').value = grid.size[0]; $('down').value = grid.size[1]; $('pixels').value = round(grid.pixels);
+  $('right').value = round(grid.offset[0]); $('lower').value = round(grid.offset[1]);
+}
+const hasMarks = () => Boolean(marks.walls.length || marks.doors.length || Object.values(marks.squares).some((kind) => Object.keys(kind).length));
+// The marks as they were drawn, with their grid. Trying one grid after another starts from these each time.
+let base = null;
+/** Lays another grid over the picture. The marks stay where they are on it. */
+function changeGrid(next) {
+  if (JSON.stringify(next) === JSON.stringify(grid)) return;
+  if (hasMarks()) {
+    undo.push(state());
+    if (picture) {
+      base ??= JSON.parse(state());
+      marks = regrid(base.marks, base.grid, next);
+    }
+  }
+  setGrid(next);
+  isSaved = false;
+  drawGround();
+  fit();
+  keepDraft();
+}
+/** Looks for the grid that is drawn in the picture. `near` is about how many pixels a square is. */
+function searchGrid(near) {
+  // Small enough to be quick, and large enough for a thin line to last.
+  const scale = Math.min(1, 1500 / Math.max(picture.width, picture.height));
+  const [w, h] = [Math.round(picture.width * scale), Math.round(picture.height * scale)];
+  const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const brush = canvas.getContext('2d', { willReadFrequently: true });
+  brush.drawImage(picture.image, 0, 0, w, h);
+  const { data } = brush.getImageData(0, 0, w, h);
+  const light = new Float32Array(w * h);
+  for (let i = 0; i < light.length; i++) light[i] = (data[4 * i] + data[4 * i + 1] + data[4 * i + 2]) / 3;
+  const found = findGrid(light, w, h, near && near * scale);
+  return found && gridOver(picture.width, picture.height, found.apart / scale, found.start.map((v) => v / scale));
+}
+const painted = () => new Promise((done) => { requestAnimationFrame(() => setTimeout(done)); });
+const inWords = () => `${size()[0]} by ${size()[1]} squares`;
+async function lookForGrid() {
+  const { data } = picture;
+  say('Looking for the grid in the picture.');
+  await painted();
+  if (picture?.data !== data) return;
+  const found = searchGrid();
+  if (found) changeGrid(found);
+  say(found ? `The picture's grid is ${inWords()}. If the lines don't sit on its squares, press "Draw a box".`
+    : 'I can\'t find a grid in the picture. Press "Draw a box", zoom in with two fingers, and draw it over one square. Or type how many squares there are.');
+}
+$('find').addEventListener('click', () => { if (picture) lookForGrid(); else say('Choose a picture first.'); });
+let before = 'wall';
+$('box').addEventListener('click', () => {
+  if (!picture) { say('Choose a picture first.'); return; }
+  if (tool === 'grid') { choose(before); return; }
+  before = tool;
+  choose('grid');
+  say('Zoom in with two fingers, then draw a box over the picture\'s own squares with one.');
+});
+/** The box that was drawn, as a grid. The lines near it are used when the picture has any. */
+function useBox(from, to) {
+  const covers = Number($('covers').value);
+  const sides = [0, 1].map((axis) => Math.abs(to[axis] - from[axis]) * pixels());
+  const near = (sides[0] + sides[1]) / 2 / covers;
+  if (Math.min(...sides) < Math.max(...sides) / 2 || near < Math.max(picture.width, picture.height) / 500) {
+    say('That box is too small or too narrow. Draw it from one corner of a square to the opposite one.');
+    return;
+  }
+  const start = [0, 1].map((axis) => offset()[axis] + Math.min(from[axis], to[axis]) * pixels());
+  const found = searchGrid(near);
+  changeGrid(found ?? gridOver(picture.width, picture.height, near, start));
+  choose(before);
+  say(`The grid is now ${inWords()}. ${found ? 'It follows the lines in the picture.' : 'I found no lines there, so it is as exact as your box. A box over 5 by 5 squares is more exact.'}`);
 }
 function fit() {
   const [w, h] = size();
@@ -467,18 +842,19 @@ $('picture').addEventListener('change', async ({ target }) => {
   try {
     const next = await loadPicture(await read(file, 'readAsDataURL'));
     // A saved map that came without its picture keeps its own grid. So does one that has marks.
-    const keeps = marks.picture || marks.walls.length || marks.doors.length || Object.keys(marks.squares).length;
+    const keeps = marks.picture || hasMarks();
     picture = next;
     if (!keeps) {
       const { size: guess, pixels: inSquare } = guessGrid(file.name, picture.width, picture.height);
-      setGrid(guess, inSquare);
+      setGrid({ size: guess, pixels: inSquare, offset: [0, 0] });
       if (!$('name').value) $('name').value = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim().slice(0, 60);
     }
     isSaved = false;
     drawGround();
     fit();
     keepDraft();
-    say(keeps ? 'The picture is in. The grid and marks are as they were.' : `The picture is ${picture.width} by ${picture.height} pixels. Set how many squares it has, then mark it.`);
+    if (keeps) say('The picture is in. The grid and marks are as they were.');
+    else await lookForGrid();
   } catch (error) { say(error.message); }
 });
 // A map that was chosen while another one isn't saved waits for a second press. Claude's viewer has no confirm().
@@ -498,7 +874,8 @@ async function openWaiting() {
   asked = '';
   marks = startMap(saved);
   if (marks.picture) marks.picture = { ...marks.picture, data: undefined };
-  setGrid(saved.size, saved.picture?.pixelsPerSquare ?? 100, saved.picture?.offset);
+  setGrid({ size: saved.size, pixels: saved.picture?.pixelsPerSquare ?? 100, offset: saved.picture?.offset ?? [0, 0] });
+  base = null;
   $('name').value = saved.name ?? '';
   $('light').value = saved.light ?? 'bright';
   undo = [];
@@ -509,9 +886,10 @@ async function openWaiting() {
   say(picture || !saved.picture ? `${saved.name} is open.` : `${saved.name} is open. Choose its picture too: ${saved.picture.file}.`);
 }
 $('new').addEventListener('click', () => {
-  if (!isSaved && !isSure('new', 'This map isn\'t saved. Press "Start a new map" again to clear it.')) return;
+  if (!isSaved && !isSure('new', 'This map isn\'t saved. Press "New map" again to clear it.')) return;
   marks = startMap(); picture = null; undo = []; isSaved = true; asked = ''; openId = null;
-  setGrid([20, 12], 100);
+  setGrid({ size: [20, 12], pixels: 100, offset: [0, 0] });
+  base = null;
   for (const id of ['name', 'picture', 'saved']) $(id).value = '';
   $('light').value = 'bright';
   drawGround();
@@ -532,22 +910,24 @@ $('open').addEventListener('change', async ({ target }) => {
 });
 for (const id of ['across', 'down', 'pixels', 'right', 'lower']) {
   $(id).addEventListener('change', () => {
-    if (picture && id === 'across') {
-      $('pixels').value = round((picture.width - offset()[0]) / size()[0]);
-      $('down').value = Math.min(500, Math.max(1, Math.round((picture.height - offset()[1]) / pixels())));
-    } else if (picture && id === 'pixels') {
-      // A last square that is nearly whole still counts.
-      const fits = (length) => Math.min(500, Math.max(1, Math.floor(length / pixels() + 0.05)));
-      $('across').value = fits(picture.width - offset()[0]);
-      $('down').value = fits(picture.height - offset()[1]);
-    }
-    isSaved = false;
-    drawGround();
-    keepDraft();
+    const value = Number($(id).value) || 0;
+    const whole = Math.min(500, Math.max(1, Math.round(value) || 1));
+    const next = JSON.parse(JSON.stringify(grid));
+    const fits = (axis) => Math.min(500, Math.max(1, Math.round(([picture.width, picture.height][axis] - next.offset[axis]) / next.pixels)));
+    if (id === 'across') {
+      next.size[0] = whole;
+      if (picture) { next.pixels = (picture.width - next.offset[0]) / whole; next.size[1] = fits(1); }
+    } else if (id === 'down') next.size[1] = whole;
+    else if (id === 'pixels') {
+      next.pixels = Math.max(1, value || 100);
+      if (picture) next.size = [fits(0), fits(1)];
+    } else next.offset[id === 'right' ? 0 : 1] = value;
+    changeGrid(next);
+    setGrid(grid);
   });
 }
-$('in').addEventListener('click', () => { zoom = Math.min(200, zoom * 1.25); resize(); });
-$('out').addEventListener('click', () => { zoom = Math.max(4, zoom / 1.25); resize(); });
+$('in').addEventListener('click', () => zoomBy(1.4));
+$('out').addEventListener('click', () => zoomBy(1 / 1.4));
 $('fit').addEventListener('click', fit);
 
 // --- a draft in this browser, so that a page that closes doesn't lose the marks ---
@@ -691,14 +1071,15 @@ async function start() {
   if (isWorthIt) {
     marks = startMap(draft.marks);
     ({ isSaved, openId = null } = draft);
-    setGrid(draft.size, draft.pixels, draft.offset);
+    setGrid({ size: draft.size, pixels: draft.pixels, offset: draft.offset });
     $('name').value = draft.name;
     $('light').value = draft.light;
     say(`Your last map is back.${draft.hasPicture && !draft.asset ? ' Choose its picture again. The grid and marks stay.' : ''}`);
   }
   drawGround();
-  fit();
   choose('wall');
+  go(isWorthIt ? 'mark' : 'setup');
+  fit();
   const here = await store;
   if (!here) return;
   listSaved(here.db).catch(() => {});

@@ -169,7 +169,7 @@ The saved file holds each character's full build under `characters`, so the figh
 
 Open `web/mark.html` in a browser, by double-clicking it. It is one file and needs no internet.
 
-1. Choose the map's picture, and set how many squares it has across. The lines should then sit on the picture's own squares.
+1. Choose the map's picture. The page looks for the grid that is drawn in it. If the lines don't sit on the picture's own squares, draw a box over one of them, or type the numbers. Marks stay where they are on the picture when the grid changes.
 2. Mark walls, doors, windows, furniture, trees, water, Difficult Terrain, cover and height. Water is shallow, deep, or deep with a current. Windows, other tall things and trees get the `tall` mark, so nobody flies over them (D35).
 3. "Save map" downloads one file with the picture inside it. Then:
 

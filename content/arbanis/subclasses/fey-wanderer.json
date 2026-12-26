@@ -1,0 +1,149 @@
+{
+  "id": "fey-wanderer",
+  "name": "Fey Wanderer",
+  "source": "arbanis",
+  "class": "ranger",
+  "description": "A Ranger touched by the Feywild, who unsettles minds and slips from place to place. From the sheet Allen checked against the 2024 Player's Handbook on 25 December 2026. Not SRD content.",
+  "features": {
+    "3": {
+      "spells": [
+        "charm-person"
+      ],
+      "at_class_level": [
+        {
+          "level": 5,
+          "grants": {
+            "spells": [
+              "misty-step"
+            ]
+          }
+        },
+        {
+          "level": 9,
+          "grants": {
+            "spells": [
+              "summon-fey"
+            ]
+          }
+        },
+        {
+          "level": 13,
+          "grants": {
+            "spells": [
+              "dimension-door"
+            ]
+          }
+        },
+        {
+          "level": 17,
+          "grants": {
+            "spells": [
+              "mislead"
+            ]
+          }
+        }
+      ],
+      "rules": [
+        "dreadful_strikes"
+      ],
+      "effects": [
+        {
+          "target": "checks.cha",
+          "value": "wis",
+          "min": 1
+        }
+      ],
+      "choices": [
+        {
+          "id": "otherworldly_skill",
+          "label": "Otherworldly Glamour (skill)",
+          "kind": "skill",
+          "count": 1,
+          "allowed": [
+            "deception",
+            "performance",
+            "persuasion"
+          ]
+        }
+      ],
+      "traits": [
+        {
+          "name": "Dreadful Strikes",
+          "text": "When you hit a creature with a weapon, it takes 1d4 Psychic damage more, or 1d6 from Ranger level 11. A creature can take this only once per turn."
+        },
+        {
+          "name": "Otherworldly Glamour",
+          "text": "You add your Wisdom modifier, at least +1, to your Charisma checks. You also have proficiency in Deception, Performance or Persuasion."
+        }
+      ]
+    },
+    "7": {
+      "rules": [
+        "beguiling_twist"
+      ],
+      "advantages": [
+        "save_against.charmed",
+        "save_against.frightened"
+      ],
+      "traits": [
+        {
+          "name": "Beguiling Twist",
+          "text": "You have Advantage on saves to avoid or end the Charmed or Frightened condition. When you or a creature you can see within 120 feet succeeds on such a save, you can use your Reaction to turn the magic on another creature you can see within 120 feet of you. It makes a Wisdom save against your spell save DC or is Charmed or Frightened by you, as you choose, for 1 minute. It repeats the save at the end of each of its turns."
+        }
+      ]
+    },
+    "11": {
+      "rules": [
+        "fey_reinforcements"
+      ],
+      "resources": [
+        {
+          "id": "fey-reinforcements",
+          "name": "Fey Reinforcements",
+          "max": {
+            "value": 1
+          },
+          "recharge": "long",
+          "casts": {
+            "spells": [
+              "summon-fey"
+            ]
+          }
+        }
+      ],
+      "traits": [
+        {
+          "name": "Fey Reinforcements",
+          "text": "You can cast Summon Fey without its Material component, and once in each Long Rest without a spell slot. Whenever you cast it, you can choose that it lasts 1 minute without Concentration."
+        }
+      ]
+    },
+    "15": {
+      "rules": [
+        "misty_wanderer"
+      ],
+      "resources": [
+        {
+          "id": "misty-wanderer",
+          "name": "Misty Wanderer",
+          "max": {
+            "ability": "wis",
+            "min": 1
+          },
+          "recharge": "long",
+          "casts": {
+            "spells": [
+              "misty-step"
+            ]
+          }
+        }
+      ],
+      "traits": [
+        {
+          "name": "Misty Wanderer",
+          "text": "You can cast Misty Step without a spell slot as many times as your Wisdom modifier, at least once, in each Long Rest. Whenever you cast it, you can bring a willing creature within 5 feet of you along. It arrives within 5 feet of you."
+        }
+      ]
+    }
+  }
+}

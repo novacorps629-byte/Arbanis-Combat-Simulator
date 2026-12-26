@@ -17,9 +17,10 @@ import { engineGrid } from '../core/engine-grid.js';
 import { createGrid, key, parseSquare, segmentsMeet, spaceForSize, squareName } from '../core/grid.js';
 import { createStreams, rollDie } from '../core/rng.js';
 import { credit, describeAction } from '../log/events.js';
-import { abilitiesOf, castBack, cursersOf, effectOf, healReachOf, hitPowers, itemCost, isReckless, kindOf, looksOf, ownPart, witheringCost } from './effects.js';
+import { abilitiesOf, castBack, cursersOf, effectOf, healReachOf, hitPowers, itemCost, isReckless, kindOf, looksOf, ownPart, turnsPsychic, witheringCost } from './effects.js';
 import { isCharmedBy, isHiddenFrom, isSentAway, preyOf } from './senses.js';
 import { addTask, answer, answerRefusal, ask, carryOn, doNext, lookAfter, question, wouldAsk } from './moments.js';
+import { fromDouble, onlyFromDouble } from './double.js';
 import { addFeature, addMore, inAttacks, recoverable, swiftly, attackChoices, castWays, featureRefusal, cubesBeside, forcePoints, isHelpful, vinePoints } from './more-options.js';
 import { inventoryOf, itemPowers, listedPowers } from './item-options.js';
 import { addHigher, boostOn, elementsFor, typeAgainst } from './higher-options.js';
@@ -720,7 +721,7 @@ const isConscious = (state, c) => !isDown(state, c) && !(c.away && c.defeated) &
 const ALLOWED = {
   attack: ['target', 'attack', 'two_handed', 'riders', 'light_extra', 'cleave', 'granted', 'thrown', 'bonus', 'mastery', 'cunning', 'brutal', 'technique', 'force_damage', 'horde', 'radiant', 'element', 'damage_type'],
   unarmed: ['target', 'option', 'shove', 'granted'],
-  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'metamagic_more', 'overchannel', 'unbound', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'ability', 'choice', 'creature_types', 'free', 'vitality', 'form', 'except', 'recovery', 'through', 'two_handed', 'item', 'power', 'charges', 'bonus_action', 'passage', 'element', 'push', 'wish', 'multiattack', 'replaces', 'in_attack'],
+  cast: ['spell', 'via', 'targets', 'area', 'slot_level', 'pact', 'wall', 'damage_type', 'condition', 'sculpt', 'metamagic', 'metamagic_more', 'overchannel', 'unbound', 'unaffected', 'summon', 'weapon', 'word', 'to', 'zone', 'ability', 'choice', 'creature_types', 'free', 'vitality', 'form', 'except', 'recovery', 'through', 'two_handed', 'item', 'power', 'charges', 'bonus_action', 'passage', 'element', 'push', 'wish', 'multiattack', 'replaces', 'in_attack', 'from_double'],
   again: ['spell', 'area', 'target', 'word', 'condition', 'form'],
   recover: [],
   end_zone: ['zone'],
@@ -741,7 +742,7 @@ const ALLOWED = {
   let_go: ['effect'],
   move: ['path', 'drags'],
   land: [],
-  help: ['target', 'stabilize'],
+  help: ['target', 'stabilize', 'bonus_action'],
   escape: ['effect', 'target', 'slip'],
   invoke: ['spell', 'use', 'target'],
   steed: ['does', 'target', 'to'],
@@ -752,7 +753,7 @@ const ALLOWED = {
   move_zone: ['zone', 'point'],
   dash: ['bonus_action', 'speed'],
   disengage: ['bonus_action'],
-  dodge: [],
+  dodge: ['bonus_action'],
   hide: ['bonus_action'],
   search: [],
   stand: [],
@@ -763,6 +764,18 @@ const ALLOWED = {
 /** What someone may do whom a Suggestion has told to leave. */
 const GOING = ['move', 'land', 'dash', 'disengage', 'dodge', 'stand', 'leave'];
 const FEATURE_REFUSED = ['force', 'cover', 'mode'];
+
+/** What a Beast Master's companion does on its own, and what it needs a command for (P53). */
+const UNTOLD = ['move', 'land', 'dodge', 'stand', 'lie', 'leave', 'escape', 'undo'];
+function beastRefusal(state, me, action) {
+  if (!me.summon?.source.endsWith(':primal-companion') || UNTOLD.includes(action.type) && !action.bonus_action) return null;
+  const ranger = memberOf(state, me.summon.by);
+  // "If you have the Incapacitated condition, the beast acts on its own."
+  if (!ranger || isDead(state, ranger) || !isConscious(state, ranger) || viewOf(state, ranger.id).conditions.includes('incapacitated')) return null;
+  const told = state.encounter.marks.find(({ kind, on }) => kind === 'heeding' && on === me.id)?.word;
+  if (told === 'any' || (told === 'strike' && action.type === 'attack')) return null;
+  return `${me.name} waits for a command from ${ranger.name}.`;
+}
 
 /** Our own rules on top of the engine's. Returns why not, or null. */
 function refusal(state, action) {
@@ -793,7 +806,15 @@ function refusal(state, action) {
   }
 
   const me = memberOf(state, who);
+  if (action.type === 'cast' && action.from_double) {
+    const there = fromDouble(state, me);
+    if (!there) return `${me.name} has no illusion to cast from.`;
+    const { from_double: _, ...cast } = action;
+    return refusal(there, cast);
+  }
   if (isSentAway(state, who) && !GOING.includes(action.type)) return `${me.name} only wants to leave.`;
+  const heeds = beastRefusal(state, me, action);
+  if (heeds) return heeds;
   // Fast Hands is the engine's to check, for an item used so.
   if (action.bonus_action && !['use_item', 'cast'].includes(action.type) && !quickActions(state, who).includes(action.type)) {
     return `${me.name} can't take the ${capital(action.type)} action as a Bonus Action.`;
@@ -1086,6 +1107,14 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     if (quick.length) {
       for (const type of quick) {
         const label = `${capital(type)} as a Bonus Action`;
+        if (type === 'help') {
+          for (const { action, targets } of listed.standard.filter((x) => x.action.type === 'help')) {
+            for (const target of enemies(targets.ids)) {
+              add({ kind: 'action', cost: 'bonus_action', label: `Help against ${name(target)} as a Bonus Action`, target, action: { ...action, target, bonus_action: true } });
+            }
+          }
+          continue;
+        }
         add({ kind: 'action', cost: 'bonus_action', label, action: { type, id: who, bonus_action: true } });
         if (type === 'dash') addDashes({ bonus_action: true }, 'bonus_action', ' as a Bonus Action');
       }
@@ -1130,7 +1159,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     function addAimed({ action, named, cost, label, targets, slot_levels: levels = [], charges = [] }, kind) {
       const { mechanics } = (kind !== 'ability' && around(state).catalog.spells[action.spell]) || {};
       const harms = kind === 'ability' || mechanics?.attack || mechanics?.save || mechanics?.projectiles || mechanics?.mark || mechanics?.power_word || mechanics?.unique === 'maze';
-      const more = { ...(levels.length > 1 ? { slot_level: levels } : {}), ...(charges.length > 1 ? { charges } : {}), ...(kind === 'spell' ? { ...changesTo(state, me, action), ...vitalityFrom(state, me, action) } : {}) };
+      const more = { ...(levels.length > 1 ? { slot_level: levels } : {}), ...(charges.length > 1 ? { charges } : {}), ...(kind === 'spell' ? { ...changesTo(state, me, action), ...(turnsPsychic(state, me, around(state).catalog.spells[action.spell]) ? { damage_type: ['psychic'] } : {}), ...vitalityFrom(state, me, action) } : {}) };
       const offer = (target, change, choose, way, does) =>
         add({
           kind,
@@ -1211,6 +1240,13 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
           }
         }
       } else offer(undefined, {}, more);
+    }
+
+    // From where its illusion stands (Invoke Duplicity).
+    const there = fromDouble(state, me);
+    if (there) {
+      const more = onlyFromDouble(state, me, options, legalOptions(there, { tried, moves: false }));
+      options.push(...more.filter((option) => !tried || !whyNot(state, option).length));
     }
 
     if (economy.action && !me.readied) addReadied(state, me, listed, add);

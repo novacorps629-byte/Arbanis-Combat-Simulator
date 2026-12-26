@@ -1113,7 +1113,11 @@
                                     "stolen",
                                     "omen",
                                     "bastion",
-                                    "surge"
+                                    "surge",
+                                    "linked",
+                                    "sly",
+                                    "doubled",
+                                    "heeding"
                                   ]
                                 },
                                 "kept": {
@@ -3240,6 +3244,9 @@
                                           }
                                         }
                                       },
+                                      "from_double": {
+                                        "type": "boolean"
+                                      },
                                       "wish": {
                                         "type": "boolean"
                                       },
@@ -3967,6 +3974,9 @@
                                           "stealth",
                                           "survival"
                                         ]
+                                      },
+                                      "bonus_action": {
+                                        "type": "boolean"
                                       },
                                       "stabilize": {
                                         "type": "boolean"
@@ -4908,7 +4918,11 @@
                           "stolen",
                           "omen",
                           "bastion",
-                          "surge"
+                          "surge",
+                          "linked",
+                          "sly",
+                          "doubled",
+                          "heeding"
                         ]
                       },
                       "kept": {
@@ -6503,6 +6517,19 @@
                       },
                       "opaque": {
                         "type": "boolean"
+                      },
+                      "double": {
+                        "type": "object",
+                        "properties": {
+                          "altitude": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "altitude"
+                        ]
                       },
                       "image": {
                         "type": "object",
@@ -9788,6 +9815,9 @@
                 "survival"
               ]
             },
+            "bonus_action": {
+              "type": "boolean"
+            },
             "stabilize": {
               "type": "boolean"
             }
@@ -10860,6 +10890,9 @@
                         }
                       }
                     },
+                    "from_double": {
+                      "type": "boolean"
+                    },
                     "wish": {
                       "type": "boolean"
                     },
@@ -11587,6 +11620,9 @@
                         "stealth",
                         "survival"
                       ]
+                    },
+                    "bonus_action": {
+                      "type": "boolean"
                     },
                     "stabilize": {
                       "type": "boolean"
@@ -13276,6 +13312,9 @@
                   }
                 }
               }
+            },
+            "from_double": {
+              "type": "boolean"
             },
             "wish": {
               "type": "boolean"

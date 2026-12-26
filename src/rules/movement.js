@@ -506,7 +506,7 @@ export function specialMoves(state, me) {
 
 // --- actions taken as a Bonus Action ------------------------------------------------------------
 
-const QUICK = ['dash', 'disengage', 'hide'];
+const QUICK = ['dash', 'disengage', 'hide', 'dodge', 'help'];
 
 /**
  * Which of Dash, Disengage and Hide a creature can take as a Bonus Action: what its stat block's

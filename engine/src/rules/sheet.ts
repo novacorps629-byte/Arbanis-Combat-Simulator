@@ -900,7 +900,11 @@ export function computeSheet(
     const proficient = ownedSkills.has(skill);
     const expert = proficient && expertise.has(skill);
     const bonus =
-      sum(effects(`skill.${skill}`)) + (proficient ? 0 : unproficientBonus) + checks + d20Penalty;
+      sum(effects(`skill.${skill}`)) +
+      sum(effects(`checks.${ability}`)) +
+      (proficient ? 0 : unproficientBonus) +
+      checks +
+      d20Penalty;
     return {
       skill,
       ability,
@@ -1173,7 +1177,7 @@ export function computeSheet(
     recovery_spells: classLevels.get("druid") ? landSpells(res) : [],
     attunement_max: attunement,
     saving_throws: savingThrows,
-    ability_checks: mapAbilities((a) => mod[a] + checks + d20Penalty),
+    ability_checks: mapAbilities((a) => mod[a] + sum(effects(`checks.${a}`)) + checks + d20Penalty),
     skills,
     passive_perception:
       10 +

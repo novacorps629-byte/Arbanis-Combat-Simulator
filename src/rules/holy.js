@@ -52,6 +52,18 @@ const picksType = (m) => Boolean(m?.damage_types && m.modifiers?.some((x) => x.c
  * What is picked with a spell when nobody says otherwise, and so what the computer takes: Contagion
  * against the save that would end it, Bestow Curse for the action it can cost, Blindness.
  */
+/**
+ * The ability to choose for Hex: with Eldritch Hex (Great Old One, P53) its target saves badly with
+ * it too, so the one that most of the caster's own spells ask for.
+ */
+function hexed(state, me) {
+  if (me.character === null || !viewOf(state, me.id).rules.includes('eldritch_hex')) return 'str';
+  const { build, state: now } = state.characters[me.character];
+  const asked = engine.computePlaySheet(build, now, around(state).catalog).spells
+    .flatMap(({ id }) => around(state).catalog.spells[id]?.mechanics?.save?.ability ?? []);
+  const often = (ability) => asked.filter((x) => x === ability).length;
+  return ['wis', 'con', 'dex', 'int', 'str', 'cha'].reduce((best, x) => (often(x) > often(best) ? x : best));
+}
 export function usualPicks(state, me, m) {
   if (picksType(m)) return { damage_type: likelyType(state, me.side, m.damage_types).type };
   // Spirit Guardians (page 164): Radiant "if you are good or neutral", and its own side unaffected.
@@ -61,7 +73,7 @@ export function usualPicks(state, me, m) {
   if (m?.choose_condition) return { condition: m.conditions[0].condition };
   if (m?.choices?.includes('dodge')) return { choice: 'dodge' };
   if (m?.choose_ability && m.conditions?.some(({ tally }) => tally)) return { ability: 'con' };
-  if (m?.choose_ability && m.mark) return { ability: 'str' };
+  if (m?.choose_ability && m.mark) return { ability: hexed(state, me) };
   return null;
 }
 
@@ -80,7 +92,7 @@ export function holyWays(state, m, target) {
       : { name: choice, change: { choice } }));
   }
   if (m.choose_ability) {
-    const ability = m.conditions?.some(({ tally }) => tally) ? 'con' : 'str';
+    const ability = m.conditions?.some(({ tally }) => tally) ? 'con' : m.mark ? hexed(state, memberOf(state, state.encounter.order[state.encounter.turn])) : 'str';
     return [{ name: ability, change: { ability }, choose: { ability: m.choose_ability } }];
   }
   if (m.lifts_curses) return isCursed(state, target) ? [{ change: {} }] : [];

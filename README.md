@@ -181,7 +181,7 @@ node bin/sim.js page latest --out replay.html
 
 `fight` finds everyone a starting square. `import-map` puts the map and its picture in `content/maps`. To change a map later, open the saved file on the page, save it again and add `--replace`. A map that came from a virtual tabletop can be opened there too, from `content/maps`: choose its picture as well.
 
-Nobody opens doors during a fight yet, so a closed door stays shut for the whole fight.
+A door is open, closed or locked. During a fight a closed one can be opened, and a locked one stays shut.
 
 ## Content
 
@@ -204,6 +204,7 @@ Nobody opens doors during a fight yet, so a closed door stays shut for the whole
 - A map's `squares` can have `water`, a list of squares deep enough to swim in. Moving through them costs 1 extra foot for each foot, except with a Swim Speed. Whoever is all in it fights underwater (page 16, D231): Resistance to Fire, Disadvantage with ranged weapons and no hits beyond their normal range, and Disadvantage with melee weapons that don't deal Piercing damage, except with a Swim Speed. A stat block's attack counts as a weapon's when it is named after one, so claws and teeth don't. The setting `water.swimmers: surface` leaves all of this out. An octopus's Ink Cloud and the other abilities that work only "while underwater" need it too. `shallow` lists the squares of water up to the waist, which are Difficult Terrain. In a quick fight, nobody without a Swim Speed starts in deep water if there is room elsewhere.
 - A map can also mark `sunlight: true` (or `squares.sunlight` for sunlit squares), `floor: "rock"` (default `"earth"`), `squares.running` (running water, which must also be in `water`), `squares.ice` (Difficult Terrain except with Ice Walk), and `squares.rock` (solid rock, which may overlap `wall` squares for natural rock). All are optional.
 - A map's `squares` can also have `trees`, a list of the squares with living trees, and `plants`, a list of the squares where plants grow, or `"all"`. They change nothing by themselves. Tree Stride (the spell and the dryad's), Plant Growth and Speak with Plants go by them. The Forest Road, the Light Woodland and the Open Field have them.
+- A door on a map has a `state`: `open`, `closed` or `locked`. During a fight, whoever stands beside a closed door can open it, with the one free interaction of a turn (SRD page 13) or else the Utilize action. A locked door stays shut for the whole fight, and nobody closes doors yet. The rules are in `src/rules/doors.js`, and `src/ai/doors.js` says when the tactics open one. The setting `doors.who` is `able` (not most beasts, oozes, swarms and creatures with Intelligence below 5) or `anyone`.
 - `content/maps`, `setups` and `profiles` hold maps, saved fights and tactics profiles, in the Build Plan's formats. `src/run/formats.js` has the exact rules.
 - The version in each `pack.json` is the rules version of everything in that folder. Raise it whenever a number or a wording changes.
 

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { applyEvent, framesOf, stepsOf } from '../../web/frames.js';
+import { doorsOf } from '../../web/ground.js';
 import { applyOption, legalOptions, observe, restoreFight, viewOf, whoDecides } from '../../src/rules/fight.js';
 import { decide } from '../../src/ai/decide.js';
 import { spaceForSize, squareName } from '../../src/core/grid.js';
@@ -238,4 +239,18 @@ test('the map worked out from the log follows new forms and creatures that come 
     assert.deepEqual(here, now.encounter.combatants.map(({ id }) => id).sort(), `event ${until}`);
   }
   assert.equal(framesOf(events).length, stepsOf(events).length);
+});
+
+test('the page shows a door that somebody opens, from then on', () => {
+  const map = { size: [4, 2], doors: [{ from: [2, 0], to: [2, 1], state: 'closed' }, { from: [2, 1], to: [2, 2], state: 'locked' }] };
+  const creature = { id: 'a', name: 'A', side: 'party', at: 'B1', hp: 5, max: 5, ac: 10 };
+  const events = [
+    { type: 'fight', creatures: [creature] }, { type: 'turn', who: 'a', round: 1, turn: 'a' },
+    { type: 'decision', who: 'a', round: 1, turn: 'a' }, { type: 'door', who: 'a', door: 0, state: 'open', where: 'between B1 and C1', round: 1, turn: 'a' },
+  ];
+  const [start, , after] = framesOf(events).map(({ frame }) => doorsOf(map, frame.doors));
+  assert.equal(start, doorsOf(map));
+  assert.doesNotMatch(start, /dasharray/);
+  assert.equal(after.match(/dasharray/g).length, 1);
+  assert.equal(after, doorsOf({ ...map, doors: [{ ...map.doors[0], state: 'open' }, map.doors[1]] }));
 });

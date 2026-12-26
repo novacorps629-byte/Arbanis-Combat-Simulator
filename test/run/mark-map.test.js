@@ -244,10 +244,14 @@ test('a map without its picture, or that is no map, gives a clear error', () => 
   assert.throws(() => fromMarked(map, '../up'), /not valid/);
 });
 
-test('closed doors are named, because nobody opens them during a fight', () => {
+test('locked doors are named, because nobody opens them during a fight', () => {
   const marks = startMap();
-  addLine(marks, 'door', [5, 3], [5, 4], { state: 'closed' });
-  assert.match(fromMarked(finish(marks)).notes.join(' '), /1 door is closed/);
-  marks.doors[0].state = 'open';
-  assert.deepEqual(fromMarked(finish(marks)).notes, []);
+  addLine(marks, 'door', [5, 3], [5, 4], { state: 'locked' });
+  const { map, notes } = fromMarked(finish(marks));
+  assert.equal(map.doors[0].state, 'locked');
+  assert.match(notes.join(' '), /1 door is locked/);
+  for (const state of ['closed', 'open']) {
+    marks.doors[0].state = state;
+    assert.deepEqual(fromMarked(finish(marks)).notes, []);
+  }
 });

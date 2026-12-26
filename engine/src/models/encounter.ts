@@ -2133,8 +2133,17 @@ export const EncounterActionSchema = z
       target: z.string().optional(),
       dc: n.optional(),
     }),
-    /** The Utilize action: use an object that needs an action (`what`, for the notes). */
-    z.object({ type: z.literal("utilize"), force, id: z.string(), what: z.string().optional() }),
+    /**
+     * The Utilize action: use an object that needs an action (`what`, for the notes).
+     * `bonus_action`: with Fast Hands (our addition).
+     */
+    z.object({
+      type: z.literal("utilize"),
+      force,
+      id: z.string(),
+      what: z.string().optional(),
+      bonus_action: z.boolean().optional(),
+    }),
     /**
      * The Ready action: `trigger` (the caller watches for it) and the action to take then with the
      * reaction (`action`: an attack, an Unarmed Strike, a spell with a casting time of an action, a

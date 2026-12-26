@@ -884,3 +884,12 @@ SRD page 16, "Underwater Combat", for every creature whose whole space is in the
 - `src/services/encounter.ts`, `src/models/encounter.ts`, `src/rules/combatant.ts` and `src/messages/en.ts` have the rules. `schemas/` is regenerated.
 
 The tests are in `test/rules/underwater.rules.js` and `test/ai/underwater.rules.js`, outside the engine.
+
+### Fast Hands and the Utilize action (doors, 2026-12-26)
+
+- **`bonus_action`** on `utilize`: a Thief with Fast Hands takes it as a Bonus Action (SRD page 64), to open a second door in a turn.
+
+- `src/models/encounter.ts`, `src/services/encounter.ts`: the new value.
+- `schemas/`: regenerated with `npm run content`.
+
+The test is in `test/rules/doors.rules.js`, outside the engine.

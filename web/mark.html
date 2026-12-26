@@ -99,7 +99,7 @@ label{font-size:14px}
       <label data-for="square cover raised water">Brush <select id="brush"><option value="1">1 square</option><option value="3">3 squares wide</option><option value="5">5 squares wide</option><option value="box">a box</option><option value="fill">fill an area</option></select></label>
       <label data-for="line">Draw <select id="shape"><option value="line">a line</option><option value="box">a box</option></select></label>
       <label data-for="line door">Ends go to <select id="snap"><option value="1">corners</option><option value="2">half squares</option><option value="0">anywhere</option></select></label>
-      <label data-for="door">The door is <select id="state"><option>open</option><option>closed</option></select></label>
+      <label data-for="door">The door is <select id="state"><option>open</option><option>closed</option><option>locked</option></select></label>
       <label data-for="cover">Cover <select id="cover"><option value="half">Half</option><option value="three-quarters">Three-Quarters</option><option value="total">Total</option></select></label>
       <label data-for="water">The water is <select id="depth"><option value="shallow">shallow, up to the waist</option><option value="water">deep</option><option value="running">deep, with a current</option></select></label>
       <label data-for="raised">Feet up <input id="feet" type="number" min="1" max="1000" step="5" value="5"></label>
@@ -470,7 +470,7 @@ const $ = (id) => document.getElementById(id);
 const TOGGLE = ' Start on a marked square to take marks away.';
 const TOOLS = {
   wall: ['Wall', 'line', 'Drag from one end to the other. Nobody can see, walk or fly past it.'],
-  door: ['Door', 'door', 'Drag along the doorway, on a wall if there is one. Nobody opens doors during a fight yet, so a closed door stays shut like a wall.'],
+  door: ['Door', 'door', 'Drag along the doorway, on a wall if there is one. During a fight a closed door can be opened, and a locked one stays shut like a wall.'],
   trees: ['Tree', 'square', `The square of the trunk. It gives Half Cover, and nobody can enter it or fly over it.${TOGGLE}`],
   water: ['Water', 'water', `Shallow water is Difficult Terrain. In deep water, whoever has no Swim Speed moves at half speed, most weapons have Disadvantage, and everyone has Resistance to Fire. Leave a bridge's squares unmarked.${TOGGLE}`],
   difficult: ['Difficult Terrain', 'square', `Rubble, undergrowth and the like. Every foot costs 1 extra foot.${TOGGLE}`],
@@ -527,7 +527,8 @@ function drawMarks() {
     ...Object.entries(cover).filter(([name]) => !trees.includes(name)).map(([name, kind]) => fill(name, 'rgba(0,110,255,.35)', words[kind])),
     ...trees.map((name) => fill(name, 'rgba(0,140,40,.5)', 'Tree')),
     ...marks.walls.map((wall) => line(wall, COLORS[kindOf(wall)])),
-    ...marks.doors.map((door) => line(door, COLORS.door, door.state === 'open' ? '.15 .2' : '')),
+    // Open is dotted, and locked has a dark line through it, as in the replay.
+    ...marks.doors.map((door) => line(door, COLORS.door, door.state === 'open' ? '.15 .2' : '') + (door.state === 'locked' ? `<line x1="${door.from[0]}" y1="${door.from[1]}" x2="${door.to[0]}" y2="${door.to[1]}" stroke="#000" stroke-width=".04"/>` : '')),
   ].join('');
   $('undo').disabled = !undo.length;
 }

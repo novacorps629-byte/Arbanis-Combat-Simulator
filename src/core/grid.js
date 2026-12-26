@@ -106,7 +106,7 @@ const everySquare = (width, height) =>
  * appears, make a new one.
  * @param {object} map the map file's contents
  * @param {object} [now] what has changed since the fight began, and can be saved with it
- * @param {Object<number, string>} [now.doors] "open" or "closed" by the door's place in the
+ * @param {Object<number, string>} [now.doors] "open", "closed" or "locked" by the door's place in the
  *   map's list, for doors that aren't as the map has them
  * @param {{ squares: string[], level: string, magical?: boolean }[]} [now.clouds] smoke, fog and
  *   magical Darkness, from cloud() in area.js
@@ -140,7 +140,7 @@ export function createGrid(map, { doors = {}, clouds = [], lights = [], flooded 
     from: corner(w.from), to: corner(w.to), blocks: w.blocks ?? ['move', 'sight'], tall: w.tall ?? false,
   }));
   (map.doors ?? []).forEach((door, i) => {
-    if ((doors[i] ?? door.state ?? 'closed') === 'closed') {
+    if ((doors[i] ?? door.state ?? 'closed') !== 'open') {
       walls.push({ from: corner(door.from), to: corner(door.to), blocks: ['move', 'sight'] });
     }
   });

@@ -12,7 +12,18 @@ export const box = (square, attributes) => {
 };
 const COVER = { half: '½', 'three-quarters': '¾', total: '■' };
 
-/** What never changes during a fight. */
+const line = ({ from, to }, attributes) => `<path d="M${from[0] * SIZE} ${from[1] * SIZE}L${to[0] * SIZE} ${to[1] * SIZE}" fill="none" stroke-linecap="round" ${attributes}/>`;
+
+/** The doors: an open one is dotted, and a locked one has a dark line through it. `now` is those that have opened. */
+export function doorsOf(map, now = {}) {
+  return (map.doors ?? []).map((x, i) => {
+    const state = now[i] ?? x.state;
+    return line(x, `stroke="var(--good)" stroke-width="5"${state === 'open' ? ' stroke-dasharray="4 9"' : ''}`)
+      + (state === 'locked' ? line(x, 'stroke="var(--ink)" stroke-width="2"') : '');
+  }).join('');
+}
+
+/** What never changes during a fight, but for its doors. */
 export function ground(map) {
   const [w, h] = map.size;
   const { wall = [], difficult = [], raised = {}, obscured = {}, cover = {}, water = [], shallow = [] } = map.squares ?? {};
@@ -33,10 +44,9 @@ export function ground(map) {
   const small = (s, text, dy) => { const { x, y } = placeOf(s); return `<text x="${(x + 1) * SIZE - 3}" y="${y * SIZE + dy}" text-anchor="end" font-size="10" fill="var(--soft)">${text}</text>`; };
   out += Object.entries(cover).map(([s, how]) => small(s, COVER[how] ?? '', 10)).join('');
   out += Object.entries(raised).map(([s, feet]) => small(s, `+${Number(feet)}`, SIZE - 3)).join('');
-  const line = ({ from, to }, attributes) => `<path d="M${from[0] * SIZE} ${from[1] * SIZE}L${to[0] * SIZE} ${to[1] * SIZE}" fill="none" stroke-linecap="round" ${attributes}/>`;
   // A wall that can be seen past, such as a tree or a window, is thinner.
   out += (map.walls ?? []).map((x) => line(x, x.blocks?.includes('sight') === false ? 'stroke="var(--rough)" stroke-width="3"' : 'stroke="var(--ink)" stroke-width="5"')).join('');
-  out += (map.doors ?? []).map((x) => line(x, `stroke="var(--good)" stroke-width="5"${x.state === 'open' ? ' stroke-dasharray="4 9"' : ''}`)).join('');
+  out += `<g id="doors">${doorsOf(map)}</g>`;
   return out;
 }
 

@@ -32,6 +32,7 @@ import { addShapes, shapeOf, shapeRefusal } from './shapes.js';
 import { addArcane } from './arcane-options.js';
 import { feetBetween, moveOptions, quickActions, spaceOf, specialMoves, startLift, startMove } from './movement.js';
 import { carriesShield, dropWeapons, holdsWeapon, readyHands, useWeapon } from './hands.js';
+import { addDoors, hasShutDoors, openDoor, openRefusal, opensDoors } from './doors.js';
 import { changesTo, farther, quickened } from './metamagic.js';
 import { fitsMultiattack, readMultiattack } from './multiattack.js';
 import { bringFamiliars, placeCalled } from './familiars.js';
@@ -658,6 +659,13 @@ function spreadClouds(state) {
   attach(state, content, content.maps.get(state.map.id));
 }
 
+/** Reads the map again after a door has opened. Smoke and light then go through it. */
+function redraw(state) {
+  const { content } = around(state);
+  attach(state, content, content.maps.get(state.map.id));
+  spreadClouds(state);
+}
+
 /** An item somebody uses: "Flame Tongue", or with one of its powers "Flame Tongue (Flames on)". */
 function itemNamed(state, { id: who, power }, id) {
   const { catalog } = around(state);
@@ -743,6 +751,7 @@ const ALLOWED = {
   let_go: ['effect'],
   move: ['path', 'drags'],
   land: [],
+  open: ['door', 'free', 'bonus_action'],
   help: ['target', 'stabilize', 'bonus_action'],
   escape: ['effect', 'target', 'slip'],
   invoke: ['spell', 'use', 'target'],
@@ -763,7 +772,7 @@ const ALLOWED = {
   ready: ['trigger', 'action'],
 };
 /** What someone may do whom a Suggestion has told to leave. */
-const GOING = ['move', 'land', 'dash', 'disengage', 'dodge', 'stand', 'leave'];
+const GOING = ['move', 'open', 'land', 'dash', 'disengage', 'dodge', 'stand', 'leave'];
 const FEATURE_REFUSED = ['force', 'cover', 'mode'];
 
 /** What a Beast Master's companion does on its own, and what it needs a command for (P53). */
@@ -816,8 +825,8 @@ function refusal(state, action) {
   if (isSentAway(state, who) && !GOING.includes(action.type)) return `${me.name} only wants to leave.`;
   const heeds = beastRefusal(state, me, action);
   if (heeds) return heeds;
-  // Fast Hands is the engine's to check, for an item used so.
-  if (action.bonus_action && !['use_item', 'cast'].includes(action.type) && !quickActions(state, who).includes(action.type)) {
+  // Fast Hands is the engine's to check, for an item or a door.
+  if (action.bonus_action && !['use_item', 'cast', 'open'].includes(action.type) && !quickActions(state, who).includes(action.type)) {
     return `${me.name} can't take the ${capital(action.type)} action as a Bonus Action.`;
   }
   if (action.type === 'move' && !(Array.isArray(action.path) && action.path.length)) return 'A move needs a "path" of squares.';
@@ -833,6 +842,7 @@ function refusal(state, action) {
     if (why) return why;
   }
   if (action.type === 'lie') return lyingRefusal(state, me);
+  if (action.type === 'open') return openRefusal(state, me, action);
   if (action.type === 'leave') return leavingRefusal(state, me);
   if (action.type === 'ready') return readyRefusal(state, who, action);
   const wrong = targetRefusal(state, who, action);
@@ -956,7 +966,7 @@ export function whyNot(state, option) {
   const action = actionOf(option);
   const ours = refusal(state, action);
   if (ours) return [ours];
-  if (['decide', 'react', 'next_turn', 'lie', 'leave'].includes(action.type)) return [];
+  if (['decide', 'react', 'next_turn', 'lie', 'leave', 'open'].includes(action.type)) return [];
   return engineCheck(state, action);
 }
 
@@ -1126,6 +1136,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     const steps = me.fleet && !canPay.bonus_action ? listed.features.filter(({ action }) => action.feature.endsWith(':step-of-the-wind')) : [];
     for (const entry of [...payable(listed.features), ...steps]) addFeature(state, me, entry, { add, canAimAt });
     addMore(state, me, { add, canPay });
+    addDoors(state, me, { add, canPay });
     addLifts(state, me, { add, canPay });
     addBatters(state, me, { add, canPay });
     addPlanted(state, me, { add, canPay });
@@ -1337,6 +1348,7 @@ export function applyOption(state, option) {
     work.act(inEngine(state, action));
     work.state.readied = { ...state.readied, [action.id]: action.trigger };
   } else if (action.type === 'move') startMove(work, action);
+  else if (action.type === 'open') openDoor(work, action, redraw);
   else if (action.type === 'deed') startDeed(work, action);
   else if (action.type === 'lift') startLift(work, action);
   else if (action.type === 'lie') {
@@ -1630,6 +1642,7 @@ export function observe(state, side) {
   // Blindsight and Truesight count too (pages 177 and 190).
   const sees = (target) => eyes.some((c) => engine.canSee(encounter, context(state), c, target));
 
+  const shut = hasShutDoors(state);
   const creatures = encounter.combatants.map((c) => {
     const view = viewOf(state, c.id);
     const lost = c.side !== side && c.hidden !== null && !sees(c);
@@ -1678,7 +1691,7 @@ export function observe(state, side) {
       ...(c.berserk ? { berserk: preyOf(state, c.id) ?? [] } : {}),
     };
     if (c.side === side) {
-      return { ...shared, own: true, hp: view.hp, max: view.max_hp, temporary: view.temp_hp, ac: view.armor_class, hurtBy: state.hurtBy[c.id] ?? null, ...ownPart(state, c.id) };
+      return { ...shared, own: true, hp: view.hp, max: view.max_hp, temporary: view.temp_hp, ac: view.armor_class, hurtBy: state.hurtBy[c.id] ?? null, ...ownPart(state, c.id), ...(shut && opensDoors(state, c.id) ? { opens: true } : {}) };
     }
     const known = { ...(state.learnt[side][c.id] ?? UNKNOWN), ...loreOf(state, side, c, state.learnt[side][c.id]) };
     // Anyone can see who is in deep water, where Fire does half.

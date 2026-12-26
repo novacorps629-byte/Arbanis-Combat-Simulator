@@ -170,7 +170,8 @@ const mapFormat = group(
     }),
     // "tall" marks what nobody can fly over, such as a tree or a window (D35).
     walls: listOf(group({ ...line, blocks: listOf(oneOf('move', 'sight'), { min: 1 }) }, { tall: yesNo })),
-    doors: listOf(group({ ...line, state: oneOf('open', 'closed') })),
+    // During a fight a closed door can be opened, and a locked one can't.
+    doors: listOf(group({ ...line, state: oneOf('open', 'closed', 'locked') })),
     lights: listOf(group({ at: point, bright: feet, dim: feet })),
     // The whole map is in sunlight.
     sunlight: yesNo,

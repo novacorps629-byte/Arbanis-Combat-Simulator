@@ -33,6 +33,11 @@ export const spaceOf = (state, id, at = placeOf(memberOf(state, id))) => ({
 });
 /** The feet of each of its Speeds, whatever it has moved. */
 export const speedsOf = (state, me) => engine.moverOf(state.encounter, context(state), me, { extra: 0 }).budgets;
+/** Whether it has any movement left this turn. */
+export function hasFeetLeft(state, me) {
+  const { budgets, spent } = engine.moverOf(state.encounter, context(state), me, {});
+  return Object.values(budgets).some((feet) => feet > spent);
+}
 export const feetBetween = (state, one, two) => around(state).grid.distance(one, two);
 
 /** The state with one creature somewhere else, to ask what would be true there. */

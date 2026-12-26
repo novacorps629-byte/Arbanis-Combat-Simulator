@@ -629,6 +629,18 @@ What each item does is data in `content/srd/magic-items.json`. These are the rul
 
 The code is in `src/models`, `src/content/catalog.ts`, `src/rules` (`combatant.ts`, `grid.ts`, `items.ts`, `rng.ts`), `src/services` (`encounter.ts`, `items.ts`, `options.ts`, `play.ts`, `wonder.ts`), `src/index.ts` and `src/messages/en.ts`. `schemas/` is regenerated. The tests are in `test/rules/items-wands.rules.js` and `test/ai/items.rules.js`, outside the engine.
 
+### Correction after the review of P46 (2026-12-26)
+
+- **Magic Resistance (p. 185, and "Magic Items", p. 205)** helps against whatever an item does. Only a witch's thrown brew is `nonmagical`. The new rule `magic_resistance` is "against spells and other magical effects" (Holy Avenger p. 226, Robe of the Archmagi p. 240, Spellguard Shield p. 244), and `spell_resistance` stays "against spells": `resistsMagic` in `src/rules/combatant.ts`.
+- **Out of its holder's hands (`away` on an item).** A planted Rod of Alertness (`planted` on its zone, p. 241) and a Staff of the Python that is a snake (p. 247) give nothing and aren't attacked with. The new action `pull_up` takes the rod from the ground, for anyone within 5 feet.
+- **Creatures its user can see (`seen` on a save):** Terrify (p. 242) and Rod of Rulership (p. 242).
+- **Rod of Lordly Might (pp. 241 and 242):** its powers need a melee attack, so not a throw, and a hit can use more than one. Drain Life heals half of the damage that gets through.
+- **Spells from an item are at the lowest caster level (p. 206)**, which is what a cantrip goes by. Use Magic Device adds Intelligence (p. 64).
+- **Staff of Charming (p. 245)** resists cantrips too, and the question says which spell it is.
+- **Wand of Wonder (pp. 251 and 252):** the Restrained creature turns to stone, its Lines end at the chosen point, Polymorph does nothing to a creature that keeps its shape, and Enlarge falls on the holder when the nearest creature can't be seen.
+
+The tests are in `test/rules/items-wands.rules.js` and `test/ai/items.rules.js`.
+
 ### The Battle Master, Gloom Stalker, Oath of Vengeance, Path of the Zealot and College of Valor (P50, P51 and P53, 2026-12-25)
 
 The rules of five subclasses that aren't in the SRD, from the sheets Allen checked. The subclasses and the maneuvers are in `content/arbanis`, outside the engine. `src/services/subclasses.ts` is new and holds what they do. `encounter.ts` calls it where an attack, a save, a turn or a fall to 0 Hit Points needs it.
@@ -698,6 +710,7 @@ The rules are Allen's (the build kit V4, and the War Domain sheet, D177), so non
 - **Choices.** Choices of one class with the same `tag` never offer the same option twice.
 - **Settings.** `charms_hurt` and `corn_dolly`.
 - **Changing shape.** Whoever had burrowed in a form that ends, and can't burrow itself, comes up out of the ground. The rules don't say what happens to it.
+- **After Antigravity's review of pull request 69.** `fixed_hit_points` on a class refuses a rolled level. `force.unoccupied` has a force appear in a free space its caster can see (Grasping Vine). `needs_melee_weapon` asks for the Material component of Steel Wind Strike. The modifier `lends_temp_hp` takes a brew's Temporary Hit Points away when its time is over, unless others have taken their place. A save against the last of a brew still counts as one against a brew.
 
 The code is in `src/models`, `src/rules` (`build-resolution.ts`, `casting.ts`, `combatant.ts`, `sheet.ts`), `src/services` (`encounter.ts`, `play.ts`, `witchcraft.ts`), `src/index.ts` and `src/messages/en.ts`. `schemas/` and the saved list of public names are regenerated. The tests are in `test/rules/witch-levels.rules.js`, `witch-charms.rules.js`, `war-domain.rules.js` and `test/ai/arbanis.rules.js`, outside the engine.
 
@@ -760,6 +773,19 @@ From Antigravity's review of group 2. The disputed points were checked against p
 - **Left as it was:** the computer doesn't cast the Shadow Monk's Darkness. In 24 test fights it won 10 with it and 14 without.
 
 The code is in `src/rules/combatant.ts`, `src/services/encounter.ts`, `subclasses.ts` and `subclasses-second.ts`, and `src/messages/en.ts`. The tests are in `test/rules/second-corrections.rules.js`.
+
+### Corrections to the seven (P53, 2026-12-26)
+
+From Antigravity's review of group 3. The disputed points were checked against Roll20's pages of the 2024 rules, not against the book.
+
+- **Eldritch Knight.** War Magic has its own rule, `war_magic`: only a Wizard cantrip, and once in each Attack action (`newAttackAction`), so again after an Action Surge. Improved War Magic takes no slot above level 2.
+- **Arcane Trickster.** The Mage Hand is gone beyond 30 feet. Spell Thief asks for an Intelligence save, and is used up only when a spell is stolen.
+- **Light.** Radiance of the Dawn ends Darkness that its area only touches, also with no enemy near. Corona of Light spoils saves against anyone's spell that deals Fire or Radiant damage, now or later (`dazzled`, `basking`).
+- **Moon.** Fount of Moonlight adds to melee attacks with a spell. A friend taken along by Moonlight Step lands where the Druid can see.
+- **Sea.** Wrath of the Sea needs sight. **Stars.** Cosmic Omen: Weal works on its own rolls.
+- **Left as it was:** the simulator treats an unconscious friend as willing, and Oceanic Gift is steered with the Druid's own Bonus Action.
+
+The code is in `src/services/encounter.ts`, `subclasses.ts` and `subclasses-third.ts`, and `src/models/content.ts`. The tests are in `test/rules/third-corrections.rules.js`.
 
 ### Celestial, Archfey, Aberrant, Clockwork, Wild Magic, Abjurer and Diviner (P53, group 4, 2026-12-26)
 

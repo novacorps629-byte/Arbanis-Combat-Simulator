@@ -149,7 +149,8 @@
             "dice": {
               "count": 1,
               "sides": 6
-            }
+            },
+            "self_ok": true
           }
         },
         {

@@ -254,6 +254,8 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
     const gap = (x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id));
     const all = (feature.sees ? reached.filter((x) => engine.canSee(state.encounter, context(state), me, x)).sort((a, b) => gap(a) - gap(b)) : reached).map(({ id }) => id);
     const targets = all.slice(0, feature.most ?? all.length);
+    // Radiance of the Dawn ends magical Darkness with no enemy near, too.
+    if (!targets.length && feature.subclass === 'radiance_of_the_dawn' && state.encounter.zones.some(({ spell, point }) => spell === 'darkness' && point && feetBetween(state, spaceOf(state, me.id), { position: { x: Math.floor(point.x), y: Math.floor(point.y) }, size: 1, altitude: 0 }) <= 30 + 15)) offer({ targets: [] }, { label: `${entry.label}, to end the Darkness` });
     if (targets.length) offer({ targets }, all.length > 1 ? { choose: { targets: all, count: Math.min(all.length, feature.most ?? all.length) } } : {});
     return;
   }
@@ -454,7 +456,7 @@ const SECOND = {
   crashing_waves({ state, me, sheet, offer }) {
     const feet = sheet.classes.find(({ class_id: id }) => id === 'druid').level >= 6 ? 10 : 5;
     const around = seaOf(state, me).map(({ on }) => spaceOf(state, on));
-    if (others(state, me, { ally: false }).some(({ id }) => around.some((space) => feetBetween(state, space, spaceOf(state, id)) <= feet))) offer();
+    if (others(state, me, { ally: false }).some(({ id }) => engine.canSee(state.encounter, context(state), me, memberOf(state, id)) && around.some((space) => feetBetween(state, space, spaceOf(state, id)) <= feet))) offer();
   },
   oceanic_gift({ state, me, on }) {
     if (!seaOf(state, me).length) on(others(state, me, { ally: true }));
@@ -501,11 +503,13 @@ const MANEUVERS = ['evasive_footwork', 'feinting_attack', 'lunging_attack', 'ral
  */
 export function inAttacks(state, me, spells) {
   const { rules } = viewOf(state, me.id);
-  if (me.character === null || !rules.includes('cantrip_attack') || me.features_used.includes('cantrip-attack')) return [];
+  if (me.character === null || !['cantrip_attack', 'war_magic'].some((id) => rules.includes(id))) return [];
+  // Once in each Attack action, so again after an Action Surge.
+  if (me.attacks_left > 0 && me.features_used.includes('cantrip-attack')) return [];
   const { catalog } = around(state);
-  const fits = ({ level, lists, mechanics }) => !mechanics?.no_combat_effect && (level === 0 || (level < 3 && lists.includes('wizard') && rules.includes('spell_in_attacks')));
+  const fits = ({ level: own, lists, mechanics }, level = own) => !mechanics?.no_combat_effect && (level === 0 ? rules.includes('cantrip_attack') || lists.includes('wizard') : level < 3 && lists.includes('wizard') && rules.includes('spell_in_attacks'));
   return spells
-    .filter(({ cost, action }) => cost === 'action' && !action.metamagic && fits(catalog.spells[action.spell]))
+    .filter(({ cost, action }) => cost === 'action' && !action.metamagic && fits(catalog.spells[action.spell], action.slot_level))
     .map((entry) => ({ ...entry, cost: 'attack', label: `${entry.label} (in place of ${catalog.spells[entry.action.spell].level ? 'two attacks' : 'an attack'})`, action: { ...entry.action, in_attack: true } }));
 }
 

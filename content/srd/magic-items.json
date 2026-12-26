@@ -827,7 +827,7 @@
   "helm-of-telepathy": { "page": 226, "powers": [ { "id": "suggestion", "name": "Suggestion", "spell": "suggestion", "dc": 13, "uses": 1 } ] },
   "holy-avenger": {
     "page": 226,
-    "grants": { "rules": [ "spell_resistance" ] },
+    "grants": { "rules": [ "magic_resistance" ] },
     "on_hit": [ { "name": "Holy Avenger", "dice": "2d10", "type": "radiant", "versus": [ "fiend", "undead" ] } ]
   },
   "horn-of-blasting": {
@@ -1789,7 +1789,7 @@
     "grants": {
       "ac_calculations": [ { "name": "Robe of the Archmagi", "base": 15, "abilities": [ "dex" ] } ],
       "effects": [ { "target": "spell.save_dc", "value": 2 } ],
-      "rules": [ "spell_resistance" ]
+      "rules": [ "magic_resistance" ]
     }
   },
   "rod-of-absorption": {
@@ -1826,6 +1826,7 @@
               "triggers": [],
               "on_cast": false,
               "stays": true,
+              "planted": true,
               "light": { "bright": 60, "dim": 60 },
               "aura": { "who": "allies", "modifier": { "ac": 1, "rolls": [ "save" ], "bonus": 1 } }
             }
@@ -1859,7 +1860,7 @@
           "range": "Self",
           "duration": "1 minute",
           "mechanics": {
-            "save": { "ability": "wis", "spares": "caster" },
+            "save": { "ability": "wis", "spares": "caster", "seen": true },
             "area": { "shape": "emanation", "size": 30 },
             "conditions": [ { "condition": "frightened", "on": "failed_save", "repeat_save": true } ]
           }
@@ -1895,7 +1896,7 @@
           "range": "Self",
           "duration": "8 hours",
           "mechanics": {
-            "save": { "ability": "wis", "spares": "chosen" },
+            "save": { "ability": "wis", "spares": "chosen", "seen": true },
             "area": { "shape": "emanation", "size": 120 },
             "conditions": [ { "condition": "charmed", "on": "failed_save", "rounds": 4800 } ],
             "modifiers": [ { "on": "failed_save", "charmed": "friend" } ]
@@ -1937,7 +1938,7 @@
   "shield-of-missile-attraction": { "page": 243, "grants": { "rules": [ "missile_resistance" ] } },
   "slippers-of-spider-climbing": { "page": 244, "grants": { "effects": [ { "target": "speed.climb", "value": 0 } ] } },
   "spell-scroll": { "page": 244, "powers": [ { "id": "read", "name": "Read", "spell": "$variant", "uses_up": true } ] },
-  "spellguard-shield": { "page": 244, "grants": { "rules": [ "spell_resistance", "spell_guard" ] } },
+  "spellguard-shield": { "page": 244, "grants": { "rules": [ "magic_resistance", "spell_guard" ] } },
   "staff-of-charming": {
     "page": 245,
     "base": { "kind": "weapon", "ids": [ "quarterstaff" ] },

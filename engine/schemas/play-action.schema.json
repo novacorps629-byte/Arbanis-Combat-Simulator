@@ -964,6 +964,26 @@
           "properties": {
             "type": {
               "type": "string",
+              "const": "set_away"
+            },
+            "id": {
+              "type": "string"
+            },
+            "away": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "away"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
               "const": "spend_power"
             },
             "id": {

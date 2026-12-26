@@ -935,6 +935,7 @@ export function subclassFeatures(tools: SubclassTools) {
       majestic: third.majestic,
       majesty: third.majesty,
       obeys: third.obeys,
+      dazzled: third.dazzled,
       stolenBy: third.stolenBy,
       stolenFrom: third.stolenFrom,
       steals: third.steals,

@@ -486,6 +486,9 @@
                     "speed_zero": {
                       "type": "boolean"
                     },
+                    "lends_temp_hp": {
+                      "type": "boolean"
+                    },
                     "extra_action": {
                       "type": "array",
                       "items": {
@@ -1698,6 +1701,9 @@
                           "exclusiveMinimum": 0
                         },
                         "speed_zero": {
+                          "type": "boolean"
+                        },
+                        "lends_temp_hp": {
                           "type": "boolean"
                         },
                         "extra_action": {
@@ -2985,6 +2991,9 @@
                       "speed_zero": {
                         "type": "boolean"
                       },
+                      "lends_temp_hp": {
+                        "type": "boolean"
+                      },
                       "extra_action": {
                         "type": "array",
                         "items": {
@@ -4197,6 +4206,9 @@
                             "exclusiveMinimum": 0
                           },
                           "speed_zero": {
+                            "type": "boolean"
+                          },
+                          "lends_temp_hp": {
                             "type": "boolean"
                           },
                           "extra_action": {
@@ -6072,6 +6084,7 @@
               "restoring_touch",
               "no_criticals",
               "spell_resistance",
+              "magic_resistance",
               "spell_guard",
               "displaced",
               "sure_footed",
@@ -6182,6 +6195,7 @@
               "rage_of_the_gods",
               "combat_inspiration",
               "cantrip_attack",
+              "war_magic",
               "rage_of_the_wilds",
               "power_of_the_wilds",
               "vitality_of_the_tree",
@@ -8289,6 +8303,9 @@
                 },
                 "sighted": {
                   "type": "boolean"
+                },
+                "seen": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -8843,6 +8860,9 @@
                 "exclusiveMinimum": 0
               },
               "speed_zero": {
+                "type": "boolean"
+              },
+              "lends_temp_hp": {
                 "type": "boolean"
               },
               "extra_action": {
@@ -9718,6 +9738,9 @@
                   "exclusiveMinimum": 0
                 },
                 "speed_zero": {
+                  "type": "boolean"
+                },
+                "lends_temp_hp": {
                   "type": "boolean"
                 },
                 "extra_action": {
@@ -11055,6 +11078,9 @@
               "type": "integer",
               "minimum": 5,
               "maximum": 9007199254740991
+            },
+            "unoccupied": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -11092,6 +11118,9 @@
           "type": "integer",
           "minimum": 5,
           "maximum": 9007199254740991
+        },
+        "needs_melee_weapon": {
+          "type": "boolean"
         },
         "crowns": {
           "type": "boolean"
@@ -11704,6 +11733,9 @@
                 "clear_to_caster": {
                   "type": "boolean"
                 },
+                "planted": {
+                  "type": "boolean"
+                },
                 "light": {
                   "anyOf": [
                     {
@@ -11972,6 +12004,9 @@
                           "exclusiveMinimum": 0
                         },
                         "speed_zero": {
+                          "type": "boolean"
+                        },
+                        "lends_temp_hp": {
                           "type": "boolean"
                         },
                         "extra_action": {

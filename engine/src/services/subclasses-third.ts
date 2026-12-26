@@ -7,7 +7,7 @@
 
 import { type DamageType, ModifierSchema, type SpellDef } from "../models/content";
 import type { EncounterCombatant, SpellMark } from "../models/encounter";
-import { type AttackResult, type ModeReason, modeReason } from "../rules/combatant";
+import { type AttackResult, type Combatant, type ModeReason, modeReason } from "../rules/combatant";
 import { type DamagePart, rollDamage } from "../rules/damage";
 import type { AirPoint } from "../rules/grid";
 import { message } from "../rules/messages";
@@ -32,7 +32,13 @@ const SEA = "Wrath of the Sea";
 const CHALICE = "Starry Form: Chalice";
 const TWINKLING = "Twinkling Constellations";
 const OMEN = "Cosmic Omen";
+/** The hand is gone when it is more than 30 feet away, and it hovers up to 5 feet from its target. */
+const HAND = 35;
 const STARRY = ["archer", "chalice", "dragon"] as const;
+
+/** The damage types a spell deals, at once or for as long as it lasts. */
+export const burnsOf = (spell: SpellDef): string[] =>
+  (spell.mechanics?.damage ?? []).map((x) => x.type);
 
 export function thirdSubclasses(tools: SubclassTools, kit: SubclassKit) {
   const { e, rng, notes } = tools;
@@ -88,8 +94,7 @@ export function thirdSubclasses(tools: SubclassTools, kit: SubclassKit) {
       add(ELDRITCH);
     }
     if (knows(c, "magical_ambush") && tools.conditionsOf(c).has("invisible")) add(AMBUSH);
-    const burns = spell.mechanics?.damage.some((x) => x.type === "fire" || x.type === "radiant");
-    if (burns && inCorona(c, t)) add(CORONA);
+    if (burns(burnsOf(spell)) && shone(t)) add(CORONA);
     return out;
   };
 
@@ -99,7 +104,8 @@ export function thirdSubclasses(tools: SubclassTools, kit: SubclassKit) {
     if (!knows(c, "versatile_trickster")) return;
     const hand = e.marks.find((m) => m.kind === "handed" && m.by === c.id && m.on !== first.id);
     const t = hand && e.combatants.find((x) => x.id === hand.on);
-    if (!t || !up(t) || ["huge", "gargantuan"].includes(tools.sizeOf(t))) return;
+    if (!t || !up(t) || apart(c, t) > HAND || ["huge", "gargantuan"].includes(tools.sizeOf(t)))
+      return;
     if (tools.conditionsOf(t).has("prone") || !ask(c, TRICKSTER, t, true)) return;
     if (fails(c, t, "dex", dc, TRICKSTER, ["prone"]))
       tools.applyTo(t, [{ type: "add_condition", condition: "prone" }]);
@@ -117,13 +123,13 @@ export function thirdSubclasses(tools: SubclassTools, kit: SubclassKit) {
       if (!leftOf(t, "spell-thief") || !tools.hasReaction(t)) return true;
       if (!ask(t, THIEF, c, !tools.allied(c.id, t))) return true;
       t.used.reaction = true;
-      spend(t, "spell-thief");
       says(t, THIEF, c);
       const dc = tools.sheetOf(t)?.spellcasting.find((x) => x.list === "wizard")?.save_dc ?? 10;
-      const ability = tools.view(c.id).spellcasting[0]?.ability ?? "int";
-      if (!fails(t, c, ability, dc, THIEF)) return true;
+      if (!fails(t, c, "int", dc, THIEF)) return true;
       const slots = tools.sheetOf(t)?.play.spell_slots ?? [];
       if (spell.level > 0 && slots.some((x) => x.level >= spell.level)) {
+        // "Once you steal a spell with this feature": only then is it used up.
+        spend(t, "spell-thief");
         mark("stolen", THIEF, t, c, { word: spell.id });
         notes.push(message("subclass.steals", { name: t.name, spell: spell.name, from: c.name }));
       }
@@ -131,9 +137,19 @@ export function thirdSubclasses(tools: SubclassTools, kit: SubclassKit) {
     });
 
   // --- Light Domain ----------------------------------------------------------------------------
+  const burns = (types: readonly string[]) => types.includes("fire") || types.includes("radiant");
   /** An enemy in the Bright Light of its Corona of Light. */
   const inCorona = (c: C, t: C): boolean =>
     active(c, "corona-of-light") && !tools.allied(t.id, c) && apart(c, t) <= 60;
+  /** In that of anyone: "any spell that deals Fire or Radiant damage", whoever casts it. */
+  const shone = (t: C): boolean => e.combatants.some((c) => c.character !== null && inCorona(c, t));
+  /** `view` as it saves later on against a spell with these damage types. */
+  const dazzled = (t: C, types: readonly string[], view: Combatant): Combatant => {
+    if (!burns(types) || !shone(t)) return view;
+    const mode = { label: CORONA, mode: "disadvantage" as const, rolls: ["save" as const] };
+    const all = [...(view.roll_modes ?? []), { ...mode, abilities: [], against: false }];
+    return { ...view, roll_modes: all };
+  };
   /** The same for the save of Radiance of the Dawn. */
   const dazzles = (c: C, t: C, f: FeatureActionLine): ModeReason[] =>
     f.subclass === "radiance_of_the_dawn" && inCorona(c, t)
@@ -215,6 +231,9 @@ export function thirdSubclasses(tools: SubclassTools, kit: SubclassKit) {
   const settle = (): void => {
     for (const c of e.combatants) {
       if (c.character === null) continue;
+      const hand = e.marks.find((m) => m.kind === "handed" && m.by === c.id);
+      const beside = hand && e.combatants.find((x) => x.id === hand.on);
+      if (beside && apart(c, beside) > HAND) e.marks = e.marks.filter((m) => m !== hand);
       const sheet = tools.sheetOf(c);
       const on = sheet?.toggles.find((x) => x.active && x.key.endsWith(":mantle-of-majesty"));
       const holds = sheet?.play.concentration === MAJESTY;
@@ -270,7 +289,9 @@ export function thirdSubclasses(tools: SubclassTools, kit: SubclassKit) {
   /** The spray around one creature after another: once in all, at whoever is easiest to finish. */
   const crashes = (c: C): void => {
     const feet = druidLevel(c) >= 6 ? 10 : 5;
+    // "another creature you can see in the Emanation".
     const near = foes(c)
+      .filter((x) => tools.sees(c, x))
       .map((x) => ({ x, at: oceans(c).find((o) => apart(o, x) <= feet) }))
       .filter((one): one is { x: C; at: C } => one.at !== undefined)
       .sort((a, b) => tools.view(a.x.id).hp - tools.view(b.x.id).hp);
@@ -333,9 +354,17 @@ export function thirdSubclasses(tools: SubclassTools, kit: SubclassKit) {
   const turnStarts = (c: C): void => {
     const now = knows(c, "twinkling_constellations") ? starryNow(c) : undefined;
     if (!now || !up(c)) return;
-    const hurt = [c, ...friends(c)].some((x) => tools.view(x.id).hp < tools.view(x.id).max_hp / 2);
+    // The Chalice only pays with a healing spell, and that is sure to come when a friend is down.
+    const fallen = e.combatants.some(
+      (x) =>
+        x !== c &&
+        tools.allied(x.id, c) &&
+        !!tools.sheetOf(x) &&
+        !up(x) &&
+        !tools.sheetOf(x)?.play.dead,
+    );
     const slots = tools.sheetOf(c)?.play.spell_slots.some((x) => x.spent < x.total) ?? false;
-    const best = hurt && slots ? "chalice" : "archer";
+    const best = fallen && slots ? "chalice" : "archer";
     const ways = [best, ...STARRY.filter((x) => x !== best)]
       .filter((x) => !now.key.endsWith(`-${x}`))
       .map((id) => ({ id, label: `${id[0]?.toUpperCase()}${id.slice(1)}` }));
@@ -378,7 +407,8 @@ export function thirdSubclasses(tools: SubclassTools, kit: SubclassKit) {
         for (const z of e.zones.filter((x) => x.spell === "darkness" && x.point)) {
           const { x, y } = z.point as { x: number; y: number };
           const at = { x: Math.floor(x), y: Math.floor(y) };
-          if (apart(c, { ...c, position: at }) > 30) continue;
+          // However little of it the Emanation reaches.
+          if (apart(c, { ...c, position: at }) > 30 + z.area.size) continue;
           e.zones = e.zones.filter((y) => y !== z);
           notes.push(message("subclass.dispels", { feature: f.name, spell: z.label }));
         }
@@ -416,7 +446,8 @@ export function thirdSubclasses(tools: SubclassTools, kit: SubclassKit) {
         for (const x of along) {
           const { x: a, y: b, altitude = 0 } = at as AirPoint;
           const there = { ...x, position: { x: a, y: b }, altitude };
-          const close = (p: { x: number; y: number }) => apart(c, { ...there, position: p }) <= 10;
+          const close = (p: { x: number; y: number }) =>
+            apart(c, { ...there, position: p }) <= 10 && tools.seesAt(c, there, p);
           const free = tools.nearestPlace(there, 10, close);
           if (free) tools.teleport(x, { ...free, altitude });
         }
@@ -467,6 +498,7 @@ export function thirdSubclasses(tools: SubclassTools, kit: SubclassKit) {
   };
 
   return {
+    dazzled,
     dazzles,
     enchants,
     feature,

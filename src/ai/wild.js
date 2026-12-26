@@ -82,12 +82,17 @@ export function wildSteps(scene, { options, elsewhere, acted }) {
   }
 
   // Polymorph on a friend: a strong Beast with Hit Points of its own, for someone who does less.
+  // It does no more damage than the enemies can take, and stops no more than they can deal, so that a
+  // Shapechange isn't spent on two Bandits (P35).
+  const toKill = standing.reduce((sum, x) => sum + x.left, 0);
+  const toStop = standing.reduce((sum, x) => sum + x.power, 0) * TURNS;
   for (const option of options.filter(({ action, does }) => action.type === 'cast' && (does?.shape || does?.parts?.[0]?.does.shape))) {
-    const { range, level, concentration, parts = [{ target: option.target, does: option.does }] } = option.does;
+    const { range, level, concentration, limited, backfires, withers, parts = [{ target: option.target, does: option.does }] } = option.does;
     const whom = parts.map(({ target, does: { shape } }) => ({ x: friends.find(({ id }) => id === target), shape }));
     if (whom.some(({ x }) => !x?.space || x.down || x.shape || x.concentrating || (x !== me && distance(scene.grid, me.space, x.space) > range))) continue;
-    const gain = whom.reduce((sum, { x, shape }) => sum + (profile.priorities.kill / 3) * (powerOf(shape) - x.power) * TURNS * 0.6 + (x.left <= x.max / 2 ? 2 : 1) * cushion(scene, shape.temporary, x), 0);
-    steps.push({ value: gain - price(scene, { level, concentration }), option, why: `to make ${whom.map(({ x }) => x.name).join(', ')} a ${whom[0].shape.name}` });
+    const gain = whom.reduce((sum, { x, shape }) => sum + (profile.priorities.kill / 3) * Math.min((powerOf(shape) - x.power) * TURNS * 0.6, toKill)
+      + (x.left <= x.max / 2 ? 2 : 1) * cushion(scene, Math.min(shape.temporary, toStop), x), 0);
+    steps.push({ value: gain - price(scene, { level, concentration, limited, backfires, withers }), option, why: `to make ${whom.map(({ x }) => x.name).join(', ')} a ${whom[0].shape.name}` });
   }
 
   // A use of Wild Shape for a spell slot, once there is no better one left (page 43).

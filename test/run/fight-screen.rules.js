@@ -94,6 +94,14 @@ test('a fight is made step by step, saved, run and changed again', async () => {
   await refused('api/fight/save', { setup: again.setup, name: 'One troll' }, /already a saved fight called "One troll"/);
 });
 
+test('a dragon can be in its lair, and a troll has no such choice', async () => {
+  const { monsters } = await get('api/parts');
+  assert.equal(monsters.filter(({ lair }) => lair).length, 27);
+  const now = await steps(await start(), party, { do: 'add', side: 1, who: { use: 'adult-red-dragon', lair: true } }, { do: 'add', side: 1, who: { use: 'troll', lair: true } });
+  assert.deepEqual(now.setup.sides[1].members.map(({ lair }) => lair), [true, undefined]);
+  assert.match(now.called, /an Adult Red Dragon in its lair and a Troll/);
+});
+
 test('without a name, a fight is called after who is in it, and never takes the place of another', async () => {
   const { setup } = await steps(await start(), { do: 'add', side: 0, who: { use: 'halvard' } }, { do: 'add', side: 1, who: { use: 'cat' } });
   assert.deepEqual(await post('api/fight/save', { setup }), { id: 'halvard-against-a-cat', name: 'Halvard against a Cat' });

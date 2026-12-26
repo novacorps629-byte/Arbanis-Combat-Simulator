@@ -11,10 +11,10 @@ import { feetBetween, moveOptions, speedsOf, spaceOf } from './movement.js';
 import { isHiddenFrom } from './senses.js';
 import { averageOf, squaresToAppear } from './spell-options.js';
 
-/** The action or Bonus Action of a creature's stat block with this name. */
+/** The action, Bonus Action, Reaction or Legendary Action of a creature's stat block with this name. */
 export const abilityOf = (state, me, name) => {
   const def = blockOf(state, me);
-  return def && [...def.actions, ...def.bonus_actions, ...def.reactions].find((line) => line.name === name);
+  return def && [...def.actions, ...def.bonus_actions, ...def.reactions, ...def.legendary_actions].find((line) => line.name === name);
 };
 
 // --- abilities inside a Multiattack ---------------------------------------------------------------

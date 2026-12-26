@@ -112,7 +112,8 @@ export function effectOf(state, action) {
     return does ? { ...does, ...(does.roll === 'save' ? { dc: throws.dc } : {}), level: 0, limited: true } : null;
   }
   if (action.type === 'save_action') {
-    const line = viewOf(state, who).save_actions.find(({ name }) => name === action.ability);
+    const { save_actions: lines, legendary_actions: legendary } = viewOf(state, who);
+    const line = (action.legendary && legendary.find(({ name }) => name === action.ability)?.save) || lines.find(({ name }) => name === action.ability);
     if (!line) return null;
     return abilityEffect(state, me, line, damageOf);
   }
@@ -799,7 +800,7 @@ export function abilitiesOf(state, who, listed, idOf) {
 /** How a stat block's line of this name casts its spells. */
 function castsOf(state, who, name) {
   const def = blockOf(state, memberOf(state, who));
-  return def && [...def.actions, ...def.bonus_actions].find((line) => line.name === name)?.casts;
+  return def && [...def.actions, ...def.bonus_actions, ...def.legendary_actions].find((line) => line.name === name)?.casts;
 }
 
 /** Whether any of it stands in Bright Light. */
@@ -890,6 +891,12 @@ function witchPart(state, c) {
   return { dc: line.save_dc, ...(pet ? { familiar: pet.id } : {}) };
 }
 
+/** How many more Legendary Actions a creature can take before its next turn. */
+export function legendaryLeft(state, me) {
+  const { uses = 0, in_lair: inLair = null } = blockOf(state, me)?.legendary_uses ?? {};
+  return ((me.in_lair && inLair) || uses) - me.legendary_used;
+}
+
 /** The parts of a creature that only its own side knows. */
 export function ownPart(state, id) {
   const view = viewOf(state, id);
@@ -898,6 +905,8 @@ export function ownPart(state, id) {
   const traits = blockOf(state, c)?.traits ?? [];
   return {
     attacksPerAction: view.attacks_per_action,
+    // The Legendary Actions it can still take before its next turn (P33).
+    ...(blockOf(state, c)?.legendary_uses ? { legendaryLeft: legendaryLeft(state, c) } : {}),
     // Thirsting Blade and Devouring Blade (pages 72 and 74): more, but with the pact weapon only.
     pactAttacks: c.character === null ? 0 : sheetOf(state, c.character).pact_attacks ?? 0,
     pactOnly: c.pact_extra ?? 0,

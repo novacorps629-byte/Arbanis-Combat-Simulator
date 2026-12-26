@@ -96,6 +96,7 @@ A fight, day or result can be called by its name, its id or the words in its `sa
 - `--set halvard.aggression=0.9` changes one part of the tactics: a dial, a priority such as `kill`, `target`, `preferredRange` (written `5-30`), `retreat.whenHpBelow`, or `heal-first=off`
 - `--set halvard.at=C5`, `--set tough.use=bandit` and `--set halvard.carry.potion-of-healing=2` change where someone starts, who they are and what they carry. A newcomer has its own tactics and gear: `--set ailsa-kit.use=comparison-wizard`
 - `--tactics fast` or `--tactics full` chooses the kind of tactics. Without it, a run of up to 100 fights looks ahead and a larger one doesn't (`--set tactics.fullUpTo=50` moves that line). The result names the one used
+- `--set adult-red-dragon.lair=yes` puts a creature in its lair, and `no` takes it out
 - `--set limits.maxRounds=10` changes a setting of `src/rules/settings.js`, and `--set map=old-barn` the map
 - `--add enemies:tough@Q6` adds someone, and `--without P3` leaves out whoever starts there
 
@@ -128,6 +129,7 @@ This makes the whole fight, says what it chose, saves it in `setups` and plays i
 
 - **Who**: classes with a level (`a level 5 dwarf life cleric`), characters with a sheet (`Halvard`, `the party`) and any creature (`six goblins and a goblin boss`), on either side. `four characters` are a Fighter, a Cleric, a Wizard and a Rogue. A level goes on to those named after it
 - **With what**: `a wizard with fireball and web`, `a fighter with a plus one longsword and two potions of healing`. Magic items can be given to anyone: `an ogre with a flame tongue`, `halvard with a potion of fire resistance`. In a saved fight `carry` holds them, with the kind or the weapon after a colon: `potion-of-resistance:fire`, `flame-tongue:greatsword`. A creature attunes to 3 at most, as characters do
+- **In its lair**: `an adult red dragon in its lair`. 27 monsters have one more Legendary Action and one more Legendary Resistance there. In a saved fight that is `"lair": true`
 - **Where**: `... on the forest road`. Without a map it is the Open Field
 
 Something it can't place is an error that names the word. It never guesses in silence.
@@ -224,7 +226,7 @@ The same file offers jumps and dragging. An option with `jumps: true` is a leap,
 
 `src/rules/familiars.js` puts a familiar on the map before the fight starts: a witch's, or that of a character who knows Find Familiar. For the second, a setup says `"familiar": { "form": "owl", "type": "fey", "at": "D8" }`.
 
-`src/handlers` holds the few rules that data can't describe. `knotted-cord.js` is the witch's Knotted Cord and Iron Nail, the two charms that answer a step. `command.js` carries out the word of a Command at the start of the target's turn, and `critical-move.js` offers the Champion's move after a Critical Hit. The Barbarian, Fighter, Monk and Rogue have `free-moves.js` (moves that come with something else, such as Tactical Shift), `retaliation.js`, `monk.js` (Deflect Attacks' redirect and Self-Restoration) and `initiative.js` (what comes back when Initiative is rolled). A creature that dropped its weapons picks them up again as `src/rules/hands.js` says.
+`src/handlers` holds the few rules that data can't describe. `knotted-cord.js` is the witch's Knotted Cord and Iron Nail, the two charms that answer a step. `command.js` carries out the word of a Command at the start of the target's turn, and `critical-move.js` offers the Champion's move after a Critical Hit. `legendary.js` asks for Legendary Actions after each turn, and does their parts one by one. The Barbarian, Fighter, Monk and Rogue have `free-moves.js` (moves that come with something else, such as Tactical Shift), `retaliation.js`, `monk.js` (Deflect Attacks' redirect and Self-Restoration) and `initiative.js` (what comes back when Initiative is rolled). A creature that dropped its weapons picks them up again as `src/rules/hands.js` says.
 
 `src/log/events.js` turns what the engine says into events, and `readableLog(events)` in `src/log/readable.js` turns a fight's events into the log people read. If a die were ever rolled without a reason, the log would show it as `unexplained-dice`.
 
@@ -243,6 +245,8 @@ There are two kinds. The **fast** tactics take the whole turn with the best scor
 `src/ai/highest.js` has the tactics for the spells of levels 6 to 9 that aren't weighed like others: leaving a lost fight with a Teleport, what to do in stopped time, how to get out of a Maze or a dance, and whose body to take with Magic Jar. `test/ai/highest-spells.rules.js` has their test positions.
 
 An area of effect is placed where it catches the most enemies and spares friends, also those at 0 Hit Points. Giving up Concentration costs what it still keeps up, such as the turns of whoever Hold Person holds. Parry and Uncanny Dodge are kept when someone worse is about to attack.
+
+`src/ai/legendary.js` picks a Legendary Action after someone else's turn, as often as it is worth a use, and says where a gold dragon puts back whom it banished. `test/ai/legendary.rules.js` has its test positions.
 
 `src/ai/items.js` has the tactics of magic items that aren't weighed like a spell or an attack: when to call back the snake of a Staff of the Python. What a charge or a scroll costs is in `price` in `score.js`. `test/ai/items.rules.js` has their test positions.
 

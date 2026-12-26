@@ -987,6 +987,7 @@ export const MESSAGES_EN = {
   "decision.empowered_spell":
     "{name}: use Empowered Spell on {spell} ({total} damage), and roll up to {most, plural, one {# die} other {# dice}} again?",
   "decision.seeking_spell": "{name}: use Seeking Spell on {spell} ({total} misses)?",
+  "decision.puts_back": "{name}: where does {target} come back?",
   "decision.returns": "{name}: where does it come back from {spell}?",
   "decision.charm": "{name}: use the charm {charm}?",
   "decision.crown": "{name}: whom does {target} attack?",
@@ -1007,6 +1008,10 @@ export const MESSAGES_EN = {
   "familiar.recalled": "{name} calls {familiar} back.",
   "feature.withers": "Withering: {name}'s Hit Point maximum drops by {amount}.",
   "refusal.no_room": "There is no free space for {name}",
+  "refusal.no_legendary_begun": "{id} hasn't begun a legendary action",
+  "refusal.legendary_done": "{action} does that only once",
+  "refusal.not_in_legendary": "{name} can't do that with {action}",
+  "refusal.needs_water": "{name} has to be underwater for {ability}",
   "refusal.no_legendary_actions_now": "{name} can't take Legendary Actions now",
   "why.cast_again": "the spell was cast again",
   // Subclasses outside the SRD (P50 to P53).

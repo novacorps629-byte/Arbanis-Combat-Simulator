@@ -1157,6 +1157,7 @@
               "restoring_touch",
               "no_criticals",
               "spell_resistance",
+              "magic_resistance",
               "spell_guard",
               "displaced",
               "sure_footed",

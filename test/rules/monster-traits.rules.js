@@ -131,7 +131,11 @@ test('a patch of sunlight is Bright Light, and counts only for who is in it', ()
 
 test('a vampire takes 20 Radiant damage when it starts its turn in sunlight (page 334)', (t) => {
   for (const { key, id } of proven(t)) {
-    const start = (where) => endTurn(turnOf(fight(['weak F1'], [`${id} C3`], where), 'weak'));
+    // It could take a Legendary Action first, and doesn't.
+    const start = (where) => {
+      const state = turnOf(fight(['weak F1'], [`${id} C3`], where), 'weak');
+      return calmly(state, legalOptions(state).find((option) => option.id === 'end-turn'));
+    };
     assert.deepEqual(damageTo(start('sunny').events, id).map(({ type, amount }) => [type, amount]), [['radiant', 20]], key);
     assert.equal(hp(start('field').state, id), def(id).hit_points, key);
   }

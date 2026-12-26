@@ -35,6 +35,9 @@
                   "minimum": 0,
                   "maximum": 9007199254740991
                 },
+                "turn_over": {
+                  "type": "boolean"
+                },
                 "order": {
                   "default": [],
                   "type": "array",
@@ -298,6 +301,11 @@
                           },
                           "by": {
                             "type": "string"
+                          },
+                          "within": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
                           }
                         },
                         "required": [
@@ -436,6 +444,9 @@
                               }
                             },
                             "expires": {
+                              "type": "boolean"
+                            },
+                            "away": {
                               "type": "boolean"
                             },
                             "notes": {
@@ -1430,6 +1441,13 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "concentration_saves": {
+                                      "type": "string",
+                                      "enum": [
+                                        "advantage",
+                                        "disadvantage"
+                                      ]
+                                    },
                                     "speed_times": {
                                       "type": "number",
                                       "exclusiveMinimum": 0
@@ -2207,6 +2225,49 @@
                           "type": "string"
                         }
                       },
+                      "legendary_owed": {
+                        "type": "object",
+                        "properties": {
+                          "action": {
+                            "type": "string"
+                          },
+                          "done": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "left": {
+                            "type": "object",
+                            "properties": {
+                              "x": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "y": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "altitude": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "x",
+                              "y",
+                              "altitude"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "action",
+                          "done"
+                        ]
+                      },
                       "legendary_resistance_used": {
                         "default": 0,
                         "type": "integer",
@@ -2836,6 +2897,9 @@
                                       "id": {
                                         "type": "string"
                                       },
+                                      "legendary": {
+                                        "type": "boolean"
+                                      },
                                       "target": {
                                         "type": "string"
                                       },
@@ -3064,6 +3128,9 @@
                                       },
                                       "id": {
                                         "type": "string"
+                                      },
+                                      "legendary": {
+                                        "type": "boolean"
                                       },
                                       "spell": {
                                         "type": "string"
@@ -3629,6 +3696,9 @@
                                       },
                                       "id": {
                                         "type": "string"
+                                      },
+                                      "legendary": {
+                                        "type": "boolean"
                                       },
                                       "ability": {
                                         "type": "string"
@@ -5143,6 +5213,13 @@
                             ],
                             "additionalProperties": false
                           },
+                          "concentration_saves": {
+                            "type": "string",
+                            "enum": [
+                              "advantage",
+                              "disadvantage"
+                            ]
+                          },
                           "speed_times": {
                             "type": "number",
                             "exclusiveMinimum": 0
@@ -6438,6 +6515,9 @@
                       "clear_to_caster": {
                         "type": "boolean"
                       },
+                      "planted": {
+                        "type": "string"
+                      },
                       "since": {
                         "type": "object",
                         "properties": {
@@ -6765,6 +6845,13 @@
                                   "bonus"
                                 ],
                                 "additionalProperties": false
+                              },
+                              "concentration_saves": {
+                                "type": "string",
+                                "enum": [
+                                  "advantage",
+                                  "disadvantage"
+                                ]
                               },
                               "speed_times": {
                                 "type": "number",
@@ -7597,6 +7684,7 @@
                             "slow_fall",
                             "counterspell",
                             "returns",
+                            "puts_back",
                             "instead",
                             "monster_reaction",
                             "charm",
@@ -8282,6 +8370,9 @@
                         "expires": {
                           "type": "boolean"
                         },
+                        "away": {
+                          "type": "boolean"
+                        },
                         "notes": {
                           "default": "",
                           "type": "string"
@@ -8465,6 +8556,9 @@
                     }
                   },
                   "expires": {
+                    "type": "boolean"
+                  },
+                  "away": {
                     "type": "boolean"
                   },
                   "notes": {
@@ -8948,6 +9042,10 @@
             "type": {
               "type": "string",
               "const": "next_turn"
+            },
+            "phase": {
+              "type": "string",
+              "const": "end"
             }
           },
           "required": [
@@ -9923,6 +10021,12 @@
             "id": {
               "type": "string"
             },
+            "legendary": {
+              "type": "boolean"
+            },
+            "wave": {
+              "type": "boolean"
+            },
             "ability": {
               "type": "string"
             },
@@ -10373,6 +10477,9 @@
                     "id": {
                       "type": "string"
                     },
+                    "legendary": {
+                      "type": "boolean"
+                    },
                     "target": {
                       "type": "string"
                     },
@@ -10601,6 +10708,9 @@
                     },
                     "id": {
                       "type": "string"
+                    },
+                    "legendary": {
+                      "type": "boolean"
                     },
                     "spell": {
                       "type": "string"
@@ -11166,6 +11276,9 @@
                     },
                     "id": {
                       "type": "string"
+                    },
+                    "legendary": {
+                      "type": "boolean"
                     },
                     "ability": {
                       "type": "string"
@@ -11830,6 +11943,13 @@
                     ],
                     "additionalProperties": false
                   },
+                  "concentration_saves": {
+                    "type": "string",
+                    "enum": [
+                      "advantage",
+                      "disadvantage"
+                    ]
+                  },
                   "speed_times": {
                     "type": "number",
                     "exclusiveMinimum": 0
@@ -12473,6 +12593,9 @@
             "id": {
               "type": "string"
             },
+            "legendary": {
+              "type": "boolean"
+            },
             "target": {
               "type": "string"
             },
@@ -12864,6 +12987,9 @@
             "id": {
               "type": "string"
             },
+            "legendary": {
+              "type": "boolean"
+            },
             "ability": {
               "type": "string"
             },
@@ -12982,6 +13108,9 @@
             },
             "id": {
               "type": "string"
+            },
+            "legendary": {
+              "type": "boolean"
             },
             "spell": {
               "type": "string"
@@ -13619,6 +13748,29 @@
           "properties": {
             "type": {
               "type": "string",
+              "const": "pull_up"
+            },
+            "force": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string"
+            },
+            "zone": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "zone"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
               "const": "move_mark"
             },
             "id": {
@@ -13804,6 +13956,9 @@
             },
             "action": {
               "type": "string"
+            },
+            "begins": {
+              "type": "boolean"
             },
             "target": {
               "type": "string"
@@ -14823,6 +14978,26 @@
             "type",
             "id",
             "spent"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "set_away"
+            },
+            "id": {
+              "type": "string"
+            },
+            "away": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "away"
           ]
         },
         {

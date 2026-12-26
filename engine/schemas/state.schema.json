@@ -342,6 +342,9 @@
           "expires": {
             "type": "boolean"
           },
+          "away": {
+            "type": "boolean"
+          },
           "notes": {
             "default": "",
             "type": "string"

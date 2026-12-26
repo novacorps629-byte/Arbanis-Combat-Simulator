@@ -99,11 +99,12 @@ function addAll(setup, sides, content) {
   const total = (id) => heroes.filter(({ hero }) => hero.class === id).length;
   const lone = Object.fromEntries(heroes.map(({ hero }) => [hero.class, total(hero.class) === 1 && !Object.values(setup.characters ?? {}).some((x) => x.class === hero.class)]));
   sides.forEach((members, i) => {
-    for (const { hero, use, profile, carry } of members) {
+    for (const { hero, use, profile, carry, lair } of members) {
       const member = hero ? newHero(setup, hero, lone[hero.class], content) : {
         use,
         ...(profile || !content.characters.has(use) ? { profile: profile ?? tacticsOf(content.catalog.monsters[use]) } : { profile: 'careful-party' }),
         ...(carry ? { carry } : {}),
+        ...(lair ? { lair } : {}),
       };
       setup.sides[i].members.push(member);
     }
@@ -250,16 +251,16 @@ function plural(name) {
 export function nameOf(setup, content) {
   return setup.sides.map(({ members }) => {
     const groups = new Map();
-    for (const { use } of members) {
+    for (const { use, lair } of members) {
       const hero = setup.characters?.[use];
-      const key = hero ? `${hero.level} ${hero.class}` : use;
-      groups.set(key, { hero, use, n: (groups.get(key)?.n ?? 0) + 1 });
+      const key = hero ? `${hero.level} ${hero.class}` : `${use}${lair ? ' in its lair' : ''}`;
+      groups.set(key, { hero, use, lair, n: (groups.get(key)?.n ?? 0) + 1 });
     }
     let level = null;
-    return listing([...groups.values()].map(({ hero, use, n }) => {
+    return listing([...groups.values()].map(({ hero, use, lair, n }) => {
       if (!hero) {
         level = null;
-        return content.characters.get(use)?.name ?? some(n, content.catalog.monsters[use].name);
+        return content.characters.get(use)?.name ?? `${some(n, content.catalog.monsters[use].name)}${lair ? ` in ${n > 1 ? 'their' : 'its'} lair` : ''}`;
       }
       const { name } = content.catalog.classes[hero.class];
       // "a level 5 Fighter, Cleric and Rogue": said once while it stays the same.
@@ -276,9 +277,9 @@ export function choices(setup, content) {
   const lines = [];
   for (const { name, members, profile: shared } of setup.sides) {
     lines.push(`${name[0].toUpperCase()}${name.slice(1)}:`);
-    const groups = Map.groupBy(members, ({ use, profile }) => (setup.characters?.[use] ? use : `${use} ${profile}`));
+    const groups = Map.groupBy(members, ({ use, profile, lair }) => (setup.characters?.[use] ? use : `${use} ${profile} ${lair ? 'lair' : ''}`));
     for (const group of groups.values()) {
-      const [{ use, profile = shared, carry = {} }] = group;
+      const [{ use, profile = shared, carry = {}, lair }] = group;
       const fights = `${profiles.get(profile)?.name ?? profile ?? 'ordinary'} (${profile ?? 'no profile'})`;
       const starts = `Start${group.length === 1 ? 's' : ''} at ${listing(group.map(({ at }) => at))}.`;
       const hero = setup.characters?.[use];
@@ -286,7 +287,7 @@ export function choices(setup, content) {
       const extra = carried ? ` Carries ${carried} besides starting equipment.` : '';
       if (!hero) {
         const called = content.characters.get(use)?.name ?? (group.length === 1 ? catalog.monsters[use].name : `${group.length} ${plural(catalog.monsters[use].name)}`);
-        lines.push(`  ${called}.${extra} Tactics: ${fights}. ${starts}`);
+        lines.push(`  ${called}${lair ? `, in ${group.length === 1 ? 'its' : 'their'} lair` : ''}.${extra} Tactics: ${fights}. ${starts}`);
         continue;
       }
       const state = withGear(hero.build, engine.createState(hero.build, catalog), catalog, carry);

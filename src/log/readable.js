@@ -75,7 +75,7 @@ function teller(events) {
       const way = `${e.from}${up(e.fromUp)} to ${e.to}${up(e.toUp)}`.replace(/,$/, '');
       if (e.cause === 'Falling') return `${name(e.who)} falls from ${way}`;
       // Being pushed uses none of its movement, so there are no feet to give.
-      return e.cause ? `${e.cause} moves ${name(e.who)} ${way}` : `${e.jumps ? 'jumps' : 'moves'} ${way} (${e.free ? 'free, without provoking' : `${e.feet} feet${e.readied ? ' of a readied move' : ''}`})${e.drags ? `, dragging ${listing(e.drags.map(name))}` : ''}`;
+      return e.cause ? `${e.cause} moves ${name(e.who)} ${way}` : `${e.legendary ? `${name(e.who)} ` : ''}${e.jumps ? 'jumps' : 'moves'} ${way} (${e.free ? 'free, without provoking' : `${e.feet} feet${e.readied ? ' of a readied move' : ''}`})${e.drags ? `, dragging ${listing(e.drags.map(name))}` : ''}`;
     },
     joins: (e) => `${name(e.who)} appears at ${e.at} (AC ${e.ac}, ${e.hp}/${e.max} HP)`,
     arrives: ({ creature: c }) => {
@@ -140,7 +140,12 @@ function teller(events) {
     concentration: (e) => `${name(e.who)} ${e.on ? `concentrates on ${e.on}` : `stops concentrating on ${e.ended}`}`,
     choice: (e) => `${name(e.who)} has a choice: ${e.question}`,
     answer: (e) => `${name(e.who)} says ${typeof e.use === 'string' ? `yes, with ${e.with ?? answered(e.use)}` : e.use ? 'yes' : 'no'}`,
-    reaction: (e) => (e.used === null ? `${name(e.who)} doesn't react` : `${name(e.who)} reacts: ${e.label}`),
+    reaction: (e) => {
+      if (e.moment === 'turn_over') return e.used === null ? `${name(e.who)} takes no Legendary Action` : `${name(e.who)} takes a Legendary Action: ${e.label}`;
+      // The attack or the move that comes next says it all.
+      if (e.moment === 'legendary_goes_on') return null;
+      return e.used === null ? `${name(e.who)} doesn't react` : `${name(e.who)} reacts: ${e.label}`;
+    },
     drops: (e) => `${name(e.who)} drops what it holds`,
     shape: (e) => (e.form ? `${name(e.who)} takes the form of a ${e.form}` : `${name(e.who)} has its own form again`),
     item: (e) => `${name(e.who)}'s ${e.item} ${e.does}`,
@@ -207,7 +212,10 @@ export function readableLog(events) {
       const how = event.reason === 'fled' ? `, and the others have fled` : '';
       lines.push('', '## Result', '', event.winner ? `${event.winner} wins after ${rounds}${how}.` : `A draw after ${rounds}.`);
       for (const c of creatures.values()) lines.push(`- ${c.name}: ${c.hp}/${c.max} HP.`);
-    } else if (turn && tell[event.type]) told.push(tell[event.type](event, event.turn));
+    } else if (turn && tell[event.type]) {
+      const words = tell[event.type](event, event.turn);
+      if (words !== null) told.push(words);
+    }
   }
   finish();
   return `${lines.join('\n')}\n`;

@@ -292,6 +292,8 @@ function modifierWorth(target, modifiers, danger, foes = []) {
     if (more) sum += (target.friend ? 1 : -1) * more * 0.65 * (target.attacksPerAction ?? (target.power >= 7 ? 2 : 1)) * TURNS;
     if ((m.sees_invisible || m.truesight) && target.friend && foes.some((x) => has(x, 'invisible') && x.seen === false)) sum += 0.4 * worth(target);
     if (m.speed_times < 1 && !target.friend) sum += 0.1 * worth(target);
+    // Cloud of Insects: worse saves to keep a spell going.
+    if (m.concentration_saves === 'disadvantage' && target.concentrating && !target.friend) sum += 0.25 * HELD;
     sum += holyWorth(target, m, danger) + arcaneWorth(target, m, danger, foes);
     // Barkskin: at least this AC, which is nothing for whoever has it already.
     if (m.ac_min && target.friend) sum += (Math.max(0, m.ac_min - target.ac) / 20) * 1.6 * danger * lasts;
@@ -418,8 +420,9 @@ function keptWorth(scene) {
  * Looking ahead doesn't see it, because the board doesn't know what an enemy keeps up.
  */
 export function brokenWorth({ me, profile }, does, target) {
-  if (!does.breaks || !(target.concentrating || target.id === me.id)) return 0;
-  const chance = failChance(does.dc, target.save ?? 1);
+  if (!(does.breaks || does.loses) || !(target.concentrating || target.id === me.id)) return 0;
+  // World-Shaking Movement gives no save.
+  const chance = does.loses ? 1 : failChance(does.dc, target.save ?? 1);
   return (profile.priorities.control / 3) * (1 - (1 - chance) ** 2) * 1.5 * HELD;
 }
 /** The part of that which looking ahead sees for itself, so that it isn't counted twice. */
@@ -438,13 +441,20 @@ function itemWorth(scene, does, target) {
   let sum = 0;
   const { boost } = does;
   if (boost && !(boost.own && target !== me)) {
-    const { weapons, hit, damage, melee, once, brief } = boost;
+    const { weapons, hit, melee, once, brief, typed, thrown } = boost;
+    const isWasted = typed && standing.every((x) => x.shrugs?.includes(typed.type));
+    const damage = boost.damage - (isWasted ? 0.7 * typed.damage : 0);
     const best = (list) => Math.max(0, ...list.map(strikeWorth));
     const able = armsOf(target).filter((s) => (!weapons || weapons.includes(s.name)) && (!melee || s.melee));
     const raised = best(able.map((s) => ({ bonus: s.bonus + hit, damage: s.damage + damage })));
     // Flames on a sword only count when that sword then does more than anything else in its hands.
     const gain = damage < 0 ? raised - best(able) : Math.max(0, raised - best(target.strikes));
     sum += kill * gain * (once ? 1 : target.attacksPerAction * (brief ? 1 : TURNS));
+    // Nobody to get at on foot, and a spear to throw at them.
+    const out = (x) => x.space.altitude >= 10 || x.near > target.speed + 5;
+    if (thrown && standing.every(out) && standing.some((x) => x.near <= target.speed + 20)) {
+      sum += kill * target.attacksPerAction * Math.max(0, raised - best(target.strikes.filter((s) => !s.melee)));
+    }
   }
   if (target !== me) return sum;
   const own = worth({ power: Math.max(me.power, 4) });
@@ -481,10 +491,9 @@ export function price(scene, { level = 0, above = 0, limited = false, concentrat
   // Above level 5 there are few slots, and few spells that need them, so each level adds less (P27).
   const slot = Math.min(level, 5) + 0.4 * Math.max(0, level - 5);
   // Charges of an item come back with the dawn, so they are cheaper than a slot for the same spell.
-  // The last ones are dearer: nothing is left then, and the item may break. A scroll is gone for good,
-  // so one's own slot goes first.
-  // An animal's running charge is only a number of feet, and costs nothing.
-  const charges = charge?.level ? charge.level * each * (charge.gone ? 1.1 : 0.5 * Math.min(1.5, 0.5 + charge.share)) : 0;
+  // The last ones are dearer, and most of all the very last when the item may break. A scroll is gone
+  // for good. An animal's running charge is only a number of feet, and costs nothing.
+  const charges = charge?.level ? charge.level * each * (charge.gone ? 1.5 : charge.last ? 1.1 : 0.5 * Math.min(1.5, 0.5 + charge.share)) : 0;
   return charges + (points ? 0 : slot + above) * each + (limited || share !== undefined ? 0.6 * each * Math.min(1, 2.5 * (share ?? 1)) : 0) + (concentration && scene.me.concentrating ? heldWorth(scene) : 0) + (backfires ? harm(scene, backfires) : 0) + (withers ? (3 + 2 * withers) * each * easeOf(scene) : 0);
 }
 
@@ -598,6 +607,8 @@ function heeded(does, { left, kind }) {
  */
 export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1 } = {}) {
   // With few Hit Points left, something else happens instead of the damage (Nightmare).
+  // A scroll that is hard to read may do nothing at all.
+  if (given.works < 1) return given.works * worthOn(scene, { ...given, works: 1 }, target, { mode, cover, attacks });
   const { below } = given;
   const does = given.heeds && !target.friend ? heeded(given, target)
     : below && !target.friend && target.left <= below.hp ? { ...given, damage: { ...given.damage, dice: 0, flat: 0 }, ...below } : given;
@@ -780,6 +791,13 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
   const freed = target.tamed && expected > 0 && scene.profile.cunning >= 0.25 && scene.standing.some((x) => !x.tamed) ? chance * CHARMED.friend * worth(target) * (1 - shareLost(expected, left, max)) : 0;
   // `gains` is what a hit does for itself, such as staying hidden.
   return sum * wanted(scene, target) - freed + chance * (does.gains ?? 0);
+}
+
+/** What the best of its attacks is worth against whoever it would hurt most. */
+export function bestBlow(scene) {
+  const { me, standing } = scene;
+  scene.bestBlow ??= Math.max(0, ...standing.flatMap((x) => me.strikes.map((s) => worthOn(scene, { roll: 'attack', bonus: s.bonus, critical: 20, melee: s.melee, damage: { dice: s.damage, flat: 0, types: [] } }, x))));
+  return scene.bestBlow;
 }
 
 // --- places ---------------------------------------------------------------------------------------

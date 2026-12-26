@@ -5,6 +5,7 @@
 // and what the computer had to fill in is said back by whoever uses this.
 
 import { magicItemBases } from '../../engine/dist/index.js';
+import { gainsInLair } from './formats.js';
 import { HERO_CLASSES } from './heroes.js';
 import { listing, plainly } from './names.js';
 
@@ -13,6 +14,8 @@ const COUNTS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', '
   'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
 const ORDINALS = ['zeroth', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth',
   'thirteenth', 'fourteenth', 'fifteenth', 'sixteenth', 'seventeenth', 'eighteenth', 'nineteenth', 'twentieth'];
+/** "An adult red dragon in its lair" */
+const IN_LAIR = / (?:in|inside|at) (?:its|their|his|her|the|a) (?:own )?lairs?(?= |$)/;
 /** The word between the two sides. "Two weapon fighting" isn't one. */
 const AGAINST = /(?<! weapon)\s(?:against|versus|vs|v|fighting|fights?|fought|facing|faces?|taking on|takes? on|battling|battles?(?! ?-?masters?\b))\s/;
 const OPENING = /^(?:(?:please|ok|okay|now|can you|could you|i want to|i would like to|lets|let us|simulate|run|play|try|set up|setup|make|do|see|test|a|the|one)\s+)*(?:fight|battle|combat|encounter|simulation)\b\s*(?:(?:with|of|where|for)\s+)?(?=\S)/;
@@ -111,6 +114,7 @@ function betweenAnd(text) {
 
 function readMap(text, { maps }) {
   let unknown = false;
+  // A lair is no map, whatever a map is called.
   for (const { index, 0: word } of [...text.matchAll(/ (?:on|in|at|inside) /g)].reverse()) {
     const said = text.slice(index + word.length).replace(/^(?:the|a|an) /, '').replace(/ map$/, '').replace(/[ ,]+$/, '');
     const words = said.split(' ');
@@ -139,7 +143,8 @@ function readSide(text, content, isParty) {
   const giveAll = (words) => {
     giveItems(last, words, content);
   };
-  for (const part of parts) {
+  for (const said of parts) {
+    const part = said.replace(IN_LAIR, '');
     const [who, ...given] = part.split(/(?:^| )with /);
     const head = who.trim();
     if (head) {
@@ -170,6 +175,11 @@ function readSide(text, content, isParty) {
         }
       }
       level = found.level ?? level;
+      if (part !== said) {
+        const other = more.find(({ use }) => !gainsInLair(content.catalog.monsters[use]));
+        if (other) throw new Error(`${other.hero ? 'A character' : content.catalog.monsters[other.use]?.name ?? 'A character'} gets nothing more in a lair by the rules, so leave that out.`);
+        for (const one of more) one.lair = true;
+      }
       for (const { hero } of more) if (hero) hero.level ??= level;
       members.push(...more);
       last = more;

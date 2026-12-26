@@ -629,6 +629,18 @@ What each item does is data in `content/srd/magic-items.json`. These are the rul
 
 The code is in `src/models`, `src/content/catalog.ts`, `src/rules` (`combatant.ts`, `grid.ts`, `items.ts`, `rng.ts`), `src/services` (`encounter.ts`, `items.ts`, `options.ts`, `play.ts`, `wonder.ts`), `src/index.ts` and `src/messages/en.ts`. `schemas/` is regenerated. The tests are in `test/rules/items-wands.rules.js` and `test/ai/items.rules.js`, outside the engine.
 
+### Correction after the review of P46 (2026-12-26)
+
+- **Magic Resistance (p. 185, and "Magic Items", p. 205)** helps against whatever an item does. Only a witch's thrown brew is `nonmagical`. The new rule `magic_resistance` is "against spells and other magical effects" (Holy Avenger p. 226, Robe of the Archmagi p. 240, Spellguard Shield p. 244), and `spell_resistance` stays "against spells": `resistsMagic` in `src/rules/combatant.ts`.
+- **Out of its holder's hands (`away` on an item).** A planted Rod of Alertness (`planted` on its zone, p. 241) and a Staff of the Python that is a snake (p. 247) give nothing and aren't attacked with. The new action `pull_up` takes the rod from the ground, for anyone within 5 feet.
+- **Creatures its user can see (`seen` on a save):** Terrify (p. 242) and Rod of Rulership (p. 242).
+- **Rod of Lordly Might (pp. 241 and 242):** its powers need a melee attack, so not a throw, and a hit can use more than one. Drain Life heals half of the damage that gets through.
+- **Spells from an item are at the lowest caster level (p. 206)**, which is what a cantrip goes by. Use Magic Device adds Intelligence (p. 64).
+- **Staff of Charming (p. 245)** resists cantrips too, and the question says which spell it is.
+- **Wand of Wonder (pp. 251 and 252):** the Restrained creature turns to stone, its Lines end at the chosen point, Polymorph does nothing to a creature that keeps its shape, and Enlarge falls on the holder when the nearest creature can't be seen.
+
+The tests are in `test/rules/items-wands.rules.js` and `test/ai/items.rules.js`.
+
 ### The Battle Master, Gloom Stalker, Oath of Vengeance, Path of the Zealot and College of Valor (P50, P51 and P53, 2026-12-25)
 
 The rules of five subclasses that aren't in the SRD, from the sheets Allen checked. The subclasses and the maneuvers are in `content/arbanis`, outside the engine. `src/services/subclasses.ts` is new and holds what they do. `encounter.ts` calls it where an attack, a save, a turn or a fall to 0 Hit Points needs it.
@@ -730,6 +742,19 @@ What monsters do with spells, forms and other creatures, as data in `content/srd
 - **After Antigravity's review of pull request 68.** The deed `ethereal` can be a spell (`spell`, the ghost's), can't be done in an Antimagic Field (p. 109) or while befuddled, and needs a save in a Forcecage (p. 134). Moonbeam holds only whoever was shape-shifted when it failed the save, and a vampire that it holds is destroyed at 0 Hit Points. A cloud of mist can't be on a water square, only above it (p. 336). The dryad's Charm Monster ends when it casts the spell again (p. 282).
 
 The code is in `src/models` (`content.ts`, `encounter.ts`), `src/rules` (`shapes.ts`, `rng.ts`), `src/services` (`encounter.ts`, `monster-effects.ts`, `options.ts`), `src/index.ts` and `src/messages/en.ts`. `schemas/` and the bundled content are regenerated. The tests are in `test/rules/casters-shapes.rules.js` and `test/ai/casters-shapes.rules.js`, outside the engine.
+
+### Legendary Actions (P33, 2026-12-26)
+
+The engine had Legendary Resistance and Legendary Actions of one step. Now they can do several things in the order of their text, as data in `content/srd/patches.json`. Pages are from the SRD 5.2.1; the rule is on p. 257.
+
+- **What a stat block can say.** A Legendary Action can have a `deed` that moves or teleports before its attack, or after its spell or save (`deed_last`), Hit Points it `regains` (Psychic Drain, p. 258), and a `wave` around the monster or around the space it left (Deathly Teleport, p. 304; World-Shaking Movement, p. 332). `bolster` can shield someone else for a time (Shimmering Shield, p. 334). Effects can have `concentration_saves` (Cloud of Insects, p. 264), `banishes` (Banish, p. 292) and `exhausts` (Weight of Years, p. 328).
+- **After a turn and before the next.** `next_turn` with `phase: "end"` only ends the turn, and the next `next_turn` goes on from there (`turn_over`). Without `phase` nothing changes.
+- **Step by step.** `legendary` with `begins` spends the use, and `legendary_owed` holds what it still may do. Its parts are the usual actions `attack`, `cast`, `save_action` and `deed` with `legendary: true`, in the order of the text and each only once, and its moves have `apart`. None of them takes an action, an attack or movement of its own turn. The old form in one step still works.
+- **Coffin Nail** (P35) is asked when a Legendary Action begins, so nothing of it happens.
+- **Cloud of Insects** gives its Disadvantage before its damage, so that the save this damage calls for has it already. The dice of `regains` are told to the log.
+- **The decision `puts_back`** asks the dragon where a banished creature comes back, within 120 feet of itself.
+
+The code is in `src/models` (`content.ts`, `encounter.ts`), `src/rules/combatant.ts`, `src/services` (`by-hand.ts`, `encounter.ts`, `monster-effects.ts`) and `src/messages/en.ts`. `schemas/` is regenerated. The tests are in `engine/tests/legendary.test.ts`, and in `test/rules/legendary.rules.js` and `test/ai/legendary.rules.js` outside the engine.
 
 ### Corrections to the spells of levels 6 to 9 (P27, 2026-12-25)
 

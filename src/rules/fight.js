@@ -17,16 +17,16 @@ import { engineGrid } from '../core/engine-grid.js';
 import { createGrid, key, parseSquare, segmentsMeet, spaceForSize, squareName } from '../core/grid.js';
 import { createStreams, rollDie } from '../core/rng.js';
 import { credit, describeAction } from '../log/events.js';
-import { abilitiesOf, cursersOf, effectOf, healReachOf, hitPowers, itemCost, isReckless, kindOf, looksOf, ownPart, witheringCost } from './effects.js';
+import { abilitiesOf, castBack, cursersOf, effectOf, healReachOf, hitPowers, itemCost, isReckless, kindOf, looksOf, ownPart, witheringCost } from './effects.js';
 import { isCharmedBy, isHiddenFrom, isSentAway, preyOf } from './senses.js';
-import { addTask, answer, ask, carryOn, doNext, lookAfter, question, wouldAsk } from './moments.js';
+import { addTask, answer, answerRefusal, ask, carryOn, doNext, lookAfter, question, wouldAsk } from './moments.js';
 import { addFeature, addMore, inAttacks, recoverable, swiftly, attackChoices, castWays, featureRefusal, cubesBeside, forcePoints, isHelpful, vinePoints } from './more-options.js';
 import { inventoryOf, itemPowers, listedPowers } from './item-options.js';
 import { addHigher, boostOn, elementsFor, typeAgainst } from './higher-options.js';
 import { addFromAfar, addHighest } from './highest-options.js';
 import { BOIL_OVER } from './cauldron.js';
 import { addNature, arrivalRefusal, offerNature, treeRefusal } from './nature.js';
-import { addBatters, addLifts, landingsBeside, offerSpell } from './spell-options.js';
+import { addBatters, addLifts, addPlanted, landingsBeside, offerSpell } from './spell-options.js';
 import { addShapes, shapeOf, shapeRefusal } from './shapes.js';
 import { addArcane } from './arcane-options.js';
 import { feetBetween, moveOptions, quickActions, spaceOf, specialMoves, startLift, startMove } from './movement.js';
@@ -52,6 +52,7 @@ import '../handlers/monk.js';
 import '../handlers/retaliation.js';
 import '../handlers/hellish-rebuke.js';
 import '../handlers/on-hit.js';
+import '../handlers/legendary.js';
 import '../handlers/dissonant-whispers.js';
 import { atInitiative } from '../handlers/initiative.js';
 
@@ -146,7 +147,7 @@ export function createFight(setup, content, seed, changes = {}, carried = {}) {
   const keepers = [];
   for (const side of setup.sides) {
     state.learnt[side.name] = {};
-    for (const { use, at, carry = {}, profile = side.profile, id: given, familiar } of side.members) {
+    for (const { use, at, carry = {}, profile = side.profile, id: given, familiar, lair } of side.members) {
       count[use] = (count[use] ?? 0) + 1;
       const several = uses.filter((x) => x === use).length > 1;
       // In a later fight of a day, everyone keeps the id they had when others aren't there any more.
@@ -163,7 +164,7 @@ export function createFight(setup, content, seed, changes = {}, carried = {}) {
         setUp(state, { type: 'add_character', character: id, id, name, side: side.name });
       } else {
         const items = itemsFor(catalog.monsters[use], catalog, carry);
-        setUp(state, { type: 'add_monster', monster: use, id, name, side: side.name, ...(items.length ? { items } : {}) });
+        setUp(state, { type: 'add_monster', monster: use, id, name, side: side.name, ...(items.length ? { items } : {}), ...(lair ? { in_lair: true } : {}) });
       }
       setUp(state, { type: 'place', id, ...parseSquare(at) });
       if (profile !== undefined) state.profiles[id] = profile;
@@ -550,6 +551,7 @@ function run(state, action) {
         view,
         nameOf: (kind, id) => (kind === 'item' ? itemNamed(state, action, id) : nameOf(state, kind, id, action.id)),
         ending: engine.currentCombatant(state.encounter)?.id ?? null,
+        owed: memberOf(state, action.id)?.legendary_owed ?? null,
       });
   credit(events, state.encounter, result.encounter);
   if (!result.pending) events.push(...suppliesSpent(state, result, events));
@@ -714,6 +716,7 @@ const ALLOWED = {
   study: ['zone', 'phantasm'],
   lift: ['spell', 'target', 'to'],
   batter: ['zone', 'section', 'attack'],
+  pull_up: ['zone'],
   feature: null,
   save_action: ['ability', 'targets', 'area', 'multiattack', 'replaces', 'path'],
   deed: ['ability', 'to', 'target', 'multiattack', 'form', 'targets', 'trees'],
@@ -758,7 +761,8 @@ function refusal(state, action) {
   const asked = question(state);
   if (asked) {
     if (action.type !== 'react') return `${memberOf(state, asked.who).name} has to say first whether to react.`;
-    return action.with === null || asked.choices.some(({ id }) => id === action.with) ? null : `"${action.with}" isn't one of the choices.`;
+    const { type, with: used, ...how } = action;
+    return answerRefusal(state, used, how);
   }
   if (action.type === 'react') return 'There is nothing to react to.';
   if (action.type === 'next_turn') return null;
@@ -964,11 +968,13 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
   if (pending) {
     const { question: asks, options: ways, about } = pending;
     const option = (id, label, use) => ({ id, who, kind: 'choice', cost: 'none', label, ...(about ? { about } : {}), action: { type: 'decide', use } });
-    // Someone who blinked away comes back somewhere: "no" is the nearest place, which is the first.
-    if (pending.kind === 'returns') {
+    // Someone who blinked away, or whom a dragon banished, comes back somewhere: "no" is the nearest
+    // place, which is the first. The dragon chooses for whom it banished (page 292).
+    if (['returns', 'puts_back'].includes(pending.kind)) {
+      const whom = pending.kind === 'puts_back' ? memberOf(state, about?.target)?.name : null;
       const places = ways.map(({ id }, i) => {
         const [x, y] = id.split(',').map(Number);
-        const label = `Come back at ${squareName({ x, y })}`;
+        const label = `${whom ? `Bring ${whom} back` : 'Come back'} at ${squareName({ x, y })}`;
         return { ...(i ? option(`use:${id}`, label, id) : option('decline', label, false)), to: squareName({ x, y }) };
       });
       return [...places.slice(1), places[0]];
@@ -1076,6 +1082,7 @@ export function legalOptions(state, { tried = true, moves = true } = {}) {
     addMore(state, me, { add, canPay });
     addLifts(state, me, { add, canPay });
     addBatters(state, me, { add, canPay });
+    addPlanted(state, me, { add, canPay });
     addHoly(state, me, { add, canPay });
     addShapes(state, me, { add, canPay });
     addNature(state, me, { add, canPay });
@@ -1256,9 +1263,10 @@ export function applyOption(state, option) {
   if (option.thinking) work.events.push({ type: 'decision', who: whoDecides(state), ...structuredClone(option.thinking) });
   if (action.type === 'react') {
     const { who, moment, choices } = question(state);
-    const label = choices.find(({ id }) => id === action.with)?.label;
-    work.events.push({ type: 'reaction', who, moment: moment.kind, used: action.with, ...(label ? { label } : {}) });
-    answer(work, action.with);
+    const { label, line } = choices.find(({ id }) => id === action.with) ?? {};
+    work.events.push({ type: 'reaction', who, moment: moment.kind, used: action.with, ...(label ? { label } : {}), ...(line ? { line } : {}) });
+    const { type, with: used, ...how } = action;
+    answer(work, used, how);
   } else if (action.type === 'decide') {
     const { combatant: who, kind, options: ways } = pendingOf(state);
     // A power of an item goes by its name: "Striking (2 charges)".
@@ -1415,9 +1423,9 @@ function emptyHands(state) {
 
 /** The attack an action counts as for Multiattack: its name, or null for an Unarmed Strike. */
 function attackMade(state, action) {
-  const { type, attack, multiattack, id, granted, bonus, cleave, horde, light_extra: light, opportunity, reaction } = action;
+  const { type, attack, multiattack, id, granted, bonus, cleave, horde, light_extra: light, opportunity, reaction, legendary } = action;
   const me = memberOf(state, id);
-  if (!me || !blockOf(state, me) || opportunity || reaction || granted || bonus || cleave || horde || light) return [];
+  if (!me || !blockOf(state, me) || opportunity || reaction || legendary || granted || bonus || cleave || horde || light) return [];
   if (multiattack) return [`*${partName(state, action)}`];
   return ['attack', 'batter', 'sever'].includes(type) ? [plain(attack)] : type === 'unarmed' ? [null] : [];
 }
@@ -1543,12 +1551,20 @@ const isInBody = (state, id) => state.encounter.effects.some(({ source, place })
 function askedOf(state, side, { kind, recommended, about, action }) {
   const { dc, ...known } = about ?? {};
   const isOwn = (id) => memberOf(state, id)?.side === side;
-  const does = about?.d20 !== undefined && action.type === 'cast' && isOwn(action.id) ? effectOf(state, action) : null;
+  const does = about?.d20 !== undefined && action.type === 'cast' && isOwn(action.id) ? effectOf(state, action)
+    : kind === 'reflect_enchantment' ? castBack(state, about.target, about) : null;
   // A charm that turns a save round is told which spell that was against. Everyone saw it cast (P35).
   const against = kind === 'charm' && /^save_/.test(about?.moment ?? '') && action.type === 'cast' ? effectOf(state, action) : null;
   const { dc: _, bonus: __, ...stake } = against ?? {};
   const powers = kind === 'item_hit' ? hitPowers(state, about.by, about.target) : null;
   return { kind, recommended, ...(powers ? { powers } : {}), ...known, ...(dc !== undefined && !isOwn(about.by) ? { dc } : {}), ...(does ? { does } : {}), ...(against ? { stake } : {}) };
+}
+
+/** The smoke and fog that stands in this creature's way: not the insects of its own staff (page 246). */
+function cloudsFor(state, who) {
+  const { clouds } = state.map;
+  const own = state.encounter.zones.filter((z) => z.clear_to_caster && z.by === who).map(({ id }) => id);
+  return own.length ? clouds.filter(({ zone }) => !own.includes(zone)) : clouds;
 }
 
 export function observe(state, side) {
@@ -1633,7 +1649,7 @@ export function observe(state, side) {
     can: onTurn ? abilitiesOf(state, who, listedFor(state, who), optionId) : [],
     map: state.map.id,
     // The whole map, with its doors and clouds as they are now. createGrid reads it.
-    ground: { map: around(state).content.maps.get(state.map.id), doors: state.map.doors, clouds: state.map.clouds, lights: state.map.lights, flooded: state.map.flooded, glows: state.map.glows, openings: state.map.openings, settings: state.settings.grid },
+    ground: { map: around(state).content.maps.get(state.map.id), doors: state.map.doors, clouds: mine ? cloudsFor(state, who) : state.map.clouds, lights: state.map.lights, flooded: state.map.flooded, glows: state.map.glows, openings: state.map.openings, settings: state.settings.grid },
     zones: encounter.zones.map((z) => ({
       id: z.id,
       label: z.label,

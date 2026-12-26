@@ -13,7 +13,7 @@ const CR = /^(0|1\/8|1\/4|1\/2|[1-9]|[12]\d|30)$/;
 const modifier = (score) => Math.floor((score - 10) / 2);
 const signed = (n) => (n < 0 ? `-${-n}` : `+${n}`);
 /** A text with plain minus signs, without its marks for italics, and with "ft." for "feet" where three attacks have that. */
-const plainText = (text) => text.replace(/[\u2212\u2013]/g, '-').replace(/[_*]/g, '').replace(/\bmagical (?=\w+ damage)/g, '').replace(/(reach|range) ([\d/]+) feet/, '$1 $2 ft.');
+const plainText = (text) => text.replace(/\s+/g, ' ').replace(/[\u2212\u2013]/g, '-').replace(/[_*]/g, '').replace(/\bmagical (?=\w+ damage)/g, '').replace(/(reach|range) ([\d/]+) feet/, '$1 $2 ft.');
 const SAVES = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
 const AREA = /(\d+)-foot(?:-radius|-long)?(?:, \d+-foot-(?:high|wide))? (Sphere|Cylinder|Cone|Cube|Line|Emanation)/i;
 

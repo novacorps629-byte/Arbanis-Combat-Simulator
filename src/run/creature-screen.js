@@ -58,8 +58,10 @@ const areaOf = ({ shape, size, width }) => (shape === 'emanation' ? `everyone wi
 const REACHES = { melee: 'Melee', ranged: 'Ranged', melee_or_ranged: 'Melee or ranged' };
 
 /** What the simulator does with an ability, as short sentences. Empty when its data says nothing to show. */
-function doesOf({ attack, save, casts, aura, attacks, parry, redirect, regeneration }, spells) {
+function doesOf({ attack, save, casts, aura, attacks, parry, redirect, regeneration, deed, uses, regains }, spells, legendary = false) {
   const does = [];
+  if (legendary && deed?.do === 'move') does.push(`Moves up to ${deed.share === 1 ? '' : 'half '}its ${deed.flies ? 'Fly ' : ''}Speed${deed.safe ? ' without provoking Opportunity Attacks' : ''}.`);
+  if (legendary && deed?.do === 'teleport') does.push(`Teleports up to ${deed.feet} feet.`);
   if (attack) {
     does.push(`${REACHES[attack.kind]} attack, ${signed(attack.bonus)} to hit${attack.reach ? `, reach ${attack.reach} feet` : ''}${attack.range ? `, range ${attack.range} feet` : ''}.`);
     if (attack.damage.length) does.push(`Hit: ${damageOf(attack.damage)} damage.`);
@@ -74,7 +76,8 @@ function doesOf({ attack, save, casts, aura, attacks, parry, redirect, regenerat
   if (casts) {
     does.push(`Casts ${listing(casts.spells.map(({ spell, per_day: times, level }) => `${spells[spell]?.name ?? plain(spell)}${times || level ? ` (${[level && `level ${level}`, times && `${times} a day`].filter(Boolean).join(', ')})` : ''}`))}${casts.save_dc ? `, save DC ${casts.save_dc}` : ''}${casts.attack_bonus ? `, ${signed(casts.attack_bonus)} to hit` : ''}.`);
   }
-  if (attacks?.length) does.push(`${attacks.length} attacks.`);
+  if (attacks?.length) does.push(legendary ? `Makes one ${listing(attacks, 'or')} attack.` : `${attacks.length} attacks.`);
+  if (legendary && uses) does.push(`Uses ${uses}${regains ? `, and regains ${regains} Hit Points` : ''}.`);
   if (parry) does.push(`Adds ${parry} to its AC against one hit.`);
   if (redirect) does.push('Makes an ally take the hit.');
   if (regeneration) does.push(`Regains ${regeneration.amount} Hit Points each turn${regeneration.stopped_by.length ? `, but not after ${listing(regeneration.stopped_by.map(capital), 'or')} damage` : ''}.`);
@@ -87,6 +90,9 @@ function doesOf({ attack, save, casts, aura, attacks, parry, redirect, regenerat
 const QUICK_ACTION = /^The [\w -]+ takes the [\w, ]+ action\.$/i;
 const PART = ' (in part)';
 
+/** "3 (4 in its lair)" */
+const inLair = ({ uses, in_lair: more }) => `${uses}${more ? ` (${more} in its lair)` : ''}`;
+
 /** Each ability with what works of it: 'all', 'part', 'none', 'outside' of fights only, or null when it matters little in a fight. */
 function abilitiesOf(monster, unfinished, spells) {
   return Object.entries(SECTIONS).flatMap(([section, title]) => {
@@ -96,9 +102,9 @@ function abilitiesOf(monster, unfinished, spells) {
       title,
       entries: entries.map((entry, i) => {
         const own = unfinished.filter((x) => x.section === section && (x.name === entry.name || x.name === entry.name + PART || x.name.startsWith(`${entry.name}: `)));
-        const does = doesOf(entry, spells);
+        const does = doesOf(entry, spells, section === 'legendary_actions');
         if (/^Multiattack\b/i.test(entry.name) && monster.multiattack && !own.length) does.push(`${monster.multiattack} attacks a turn.`);
-        if (/^Legendary Resistance\b/i.test(entry.name) && monster.legendary_resistance) does.push(`Turns a failed save into a success, ${monster.legendary_resistance.uses} a day.`);
+        if (/^Legendary Resistance\b/i.test(entry.name) && monster.legendary_resistance) does.push(`Turns a failed save into a success, ${inLair(monster.legendary_resistance)} a day.`);
         if (entry.name === 'Evasion') does.push('No damage after a successful Dexterity save for half, and half after a failed one.');
         if (isChoice(entry, entries[i + 1])) does.push('Chooses one of those below.');
         if (section !== 'legendary_actions' && !own.length && QUICK_ACTION.test(entry.text)) does.push('Takes that action.');
@@ -136,7 +142,8 @@ function numbersOf(m) {
     ['Languages', m.languages],
     ['Challenge', `${m.cr} (${m.xp.toLocaleString('en-US')} XP)`],
     ['Proficiency Bonus', signed(m.proficiency_bonus)],
-    ['Legendary Resistance', m.legendary_resistance && `${m.legendary_resistance.uses} a day`],
+    ['Legendary Resistance', m.legendary_resistance && `${inLair(m.legendary_resistance)} a day`],
+    ['Legendary Actions', m.legendary_uses && `${inLair(m.legendary_uses)} a round`],
   ].filter(([, value]) => value !== undefined && value !== null && value !== '').map(([name, value]) => ({ name, value: String(value) }));
 }
 

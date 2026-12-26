@@ -18,6 +18,7 @@ import { arcaneSteps, changesFor } from './arcane.js';
 import { arbanisSteps } from './arbanis.js';
 import { bardWarlockSteps } from './bard-warlock.js';
 import { holySteps } from './holy.js';
+import { itemSteps } from './items.js';
 import { martialSteps } from './martial.js';
 import { departures, fromAfar, highestSteps, inStoppedTime } from './highest.js';
 import { wildSteps } from './wild.js';
@@ -56,7 +57,13 @@ export function decide(state, profiles, tactics = 'fast') {
   const { side } = state.encounter.combatants.find(({ id }) => id === who);
   const scene = lookAt(observe(state, side), who, profileOf(state, who, profiles));
   const ahead = tactics === 'full';
-  if (scene.view.choice) return answerFor(scene, legalOptions(state), ahead);
+  if (scene.view.choice) {
+    const options = legalOptions(state);
+    const answer = answerFor(scene, options, ahead);
+    // A Legendary Action with its own targets or place is a guess. As it was listed, it always works.
+    const changed = answer.action.targets || answer.action.area;
+    return changed && whyNot(state, answer).length ? options.find(({ id }) => id === answer.id) : answer;
+  }
   return takeTurn(state, scene, ahead);
 }
 
@@ -270,6 +277,7 @@ function takeTurn(state, scene, ahead) {
       ...wildSteps(scene, { options: others, elsewhere: mainBest, acted }),
       ...bardWarlockSteps(scene, { options: others, elsewhere: mainBest }),
       ...highestSteps(scene, { options: others, uses, elsewhere: mainBest }),
+      ...itemSteps(scene, { options: others }),
       ...monsterSteps(scene, { options: others, here: mainHere, acted, moves }),
     ]) {
       add(first && value > LITTLE ? top + value : value, option, why);

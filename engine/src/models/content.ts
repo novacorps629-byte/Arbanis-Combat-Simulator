@@ -380,6 +380,8 @@ export const FEATURE_RULES = [
   // spell attacks against it (Spellguard Shield).
   "no_criticals",
   "spell_resistance",
+  // The same against every magical effect (Spellguard Shield, Robe of the Archmagi; P46).
+  "magic_resistance",
   "spell_guard",
   // Attacks against it have Disadvantage until it takes damage (Cloak of Displacement).
   "displaced",
@@ -1778,6 +1780,8 @@ export const ModifierSchema = z.object({
         .optional(),
     })
     .optional(),
+  /** Its Constitution saves to maintain Concentration only (Cloud of Insects; P33). */
+  concentration_saves: z.enum(["advantage", "disadvantage"]).optional(),
   /** Its Speed is doubled or halved (Haste: 2, Slow: 0.5). */
   speed_times: z.number().positive().optional(),
   /** Its Speed is 0 (the end of Haste). */
@@ -2070,6 +2074,8 @@ export const SpellMechanicsSchema = z
         fail_types: z.array(z.string()).optional(),
         /** Only creatures that can see it are in its area (Hypnotic Pattern). */
         sighted: z.boolean().optional(),
+        /** Only creatures its caster can see (Rod of Rulership, Terrify; P46). */
+        seen: z.boolean().optional(),
       })
       .nullable()
       .default(null),
@@ -2640,6 +2646,8 @@ export const SpellMechanicsSchema = z
         obscures: z.enum(["light", "heavy", "darkness"]).optional(),
         /** Its caster sees through it (Staff of Swarming Insects; P46). */
         clear_to_caster: z.boolean().optional(),
+        /** It comes from the item itself, until someone pulls that up (Rod of Alertness; P46). */
+        planted: z.boolean().optional(),
         /**
          * Light it sheds: `"dim"` fills its area with Dim Light (Moonbeam), or feet of Bright and
          * Dim Light from its middle (Daylight).
@@ -3447,6 +3455,14 @@ export const MonsterEffectSchema = z.strictObject({
   corrodes: z.enum(["armor", "any"]).optional(),
   /** The target is on the monster's side while the first condition lasts (Dominate Mind). */
   controls: z.boolean().optional(),
+  // P33, for legendary actions.
+  /**
+   * The target is on a harmless demiplane while the first condition lasts, and comes back in a
+   * place that the monster chooses, within so many feet of the monster (Banish).
+   */
+  banishes: z.int().min(5).optional(),
+  /** So many Exhaustion levels (Weight of Years). */
+  exhausts: z.int().min(1).optional(),
 });
 export type MonsterEffect = z.infer<typeof MonsterEffectSchema>;
 
@@ -3588,6 +3604,10 @@ const MonsterDeedSchema = z.discriminatedUnion("do", [
     do: z.literal("bolster"),
     temp_hp: z.strictObject({ dice: Dice, bonus: z.int() }),
     modifiers: z.array(ModifierSchema),
+    /** For itself or a creature within so many feet that it can see (Shimmering Shield; P33). */
+    feet: z.int().optional(),
+    /** When it ends, if not at the start of the monster's next turn. */
+    until: MonsterUntil.optional(),
   }),
   /** Magical Darkness around it while it concentrates (Darkness Aura). */
   z.strictObject({ do: z.literal("darkness"), size: z.int() }),
@@ -3797,6 +3817,24 @@ export const MonsterActionSchema = z.strictObject({
   sequence: z.strictObject({ of: z.string(), n: z.int().min(1) }).optional(),
   /** What it does without a roll (P31, our addition). */
   deed: MonsterDeedSchema.optional(),
+  // P33, our additions for legendary actions, which can do several things one after the other.
+  /** Its `deed` comes after its spell or saving throw, not before (Cloaked Flight, Toxic Ink). */
+  deed_last: z.boolean().optional(),
+  /** Then it regains these Hit Points (Psychic Drain). */
+  regains: Dice.optional(),
+  /**
+   * What happens to each creature within `feet` of it, or of the space that it has just left, with
+   * no saving throw (Deathly Teleport, World-Shaking Movement).
+   */
+  wave: z
+    .strictObject({
+      feet: z.int().min(5),
+      from: z.enum(["here", "left"]).default("here"),
+      damage: z.array(MonsterDamageSchema).default([]),
+      effects: z.array(MonsterEffectSchema).default([]),
+      breaks_concentration: z.boolean().optional(),
+    })
+    .optional(),
   /** What a reaction does (P31, our addition), when the rules above don't say it. */
   reacts: MonsterReactionSchema.optional(),
   /** Its heads (Hydra): one dies for so much damage in a turn, and two grow for each that did. */

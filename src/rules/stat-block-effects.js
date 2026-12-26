@@ -236,7 +236,7 @@ export function readTargets(words) {
   cut(" that can see (?:it|the [a-z' -]+?)(?= and\\b|[,. ]*$)", () => { targets.sees = true; });
   cut(" (?:and |that is )?aware of (?:it|its presence|the [a-z' -]+?)(?=[,. ]*$)");
   cut(' that isn\'t currently affected by this [a-z]+', () => { targets.unaffected = true; });
-  cut(` (?:and |that )?isn't an? (${KINDS})(?: or (${KINDS}))?(?=[,. ]*$)`, (_, one, two) => { targets.not_types = [one, two].filter(Boolean).map((x) => x.toLowerCase()); });
+  cut(` (?:and |that )?isn't an? (${KINDS})(?: or (${KINDS}))?(?=(?: in an?)?[,. ]*$)`, (_, one, two) => { targets.not_types = [one, two].filter(Boolean).map((x) => x.toLowerCase()); });
   cut(` that has the (${CONDITION}) condition`, (_, one) => { targets.conditions = [one.toLowerCase()]; });
   cut(` (?:that is )?(${CONDITION})(?: or (${CONDITION}))? by the [a-z' -]+?(?=[,. ]*$)`, (_, one, two) => {
     Object.assign(targets, { conditions: [one, two].filter(Boolean).map((x) => x.toLowerCase()), mine: true, ...(each ? { each: true } : {}) });

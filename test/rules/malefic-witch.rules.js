@@ -331,3 +331,15 @@ test('Passed Down: the log says which curse goes to whom', () => {
   const text = tellEach([{ type: 'fight', creatures: names }, ...events]).join('\n');
   assert.match(text, /says yes, with Festering Hex for Bandit/);
 });
+
+test('Passed Down: with One Shadow, her familiar can be the one who sees who gets it', () => {
+  const asks = (level) => {
+    const who = malefic(level);
+    let asked = false;
+    const state = later(dying(who, ['evil-eye']), 'fighter', (copy, get) => { copy.characters[who].state.conditions.push('blinded'); get('ogre').hp = 1; });
+    kill(state, { yes: ({ id }) => { asked ||= id.includes('pass:'); return false; } });
+    return asked;
+  };
+  assert.equal(asks(17), false);
+  assert.equal(asks(18), true);
+});

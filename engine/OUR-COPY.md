@@ -728,6 +728,8 @@ The rules are Allen's (the build kit V4), so none has an SRD page. The mephits' 
 
 The code is in `src/models` (`content.ts`, `encounter.ts`), `src/rules` (`build-resolution.ts`, `combatant.ts`, `sheet.ts`), `src/services` (`encounter.ts`, `highest-spells.ts`, `witchcraft.ts`) and `src/messages/en.ts`. `schemas/` is regenerated. The tests are in `test/rules/malefic-witch.rules.js`, `test/rules/cauldron-witch.rules.js` and `test/ai/witch-traditions.rules.js`, outside the engine.
 
+After Antigravity's review, `src/services/witchcraft.ts` also lets a witch use her own brews at her own strength, and gives everyone else the strongest on their side. Passed Down reaches whoever her familiar sees from level 18 (One Shadow).
+
 ### Casters, shape-changers and summoners (P32, 2026-12-25)
 
 What monsters do with spells, forms and other creatures, as data in `content/srd/patches.json`. Pages are from the SRD 5.2.1.

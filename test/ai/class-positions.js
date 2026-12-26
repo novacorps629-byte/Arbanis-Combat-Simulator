@@ -70,6 +70,7 @@ const monk = (level) => hero('monk', level, { wanted: ['warrior-of-the-open-hand
 const paladin = (level) => hero('paladin', level, { wanted: ['oath-of-devotion', 'divine-smite', 'magic-weapon', 'command', 'bless'], name: `p-paladin-${level}` });
 const ranger = (level) => hero('ranger', level, { wanted: ['hunter', 'longbow', 'hunters-mark', 'entangle', 'magic-weapon', 'archery'], name: `p-ranger-${level}` });
 const rogue = (level) => hero('rogue', level, { wanted: ['thief', 'shortbow'], name: `p-rogue-${level}` });
+const lightCleric = hero('cleric', 17, { wanted: ['light-domain', 'healing-word', 'sacred-flame', 'banishment', 'guiding-bolt'], name: 'p-light-cleric-17' });
 const sorcerer = (level) => hero('sorcerer', level, { wanted: ['draconic-sorcery', 'fireball', 'fire-bolt', 'shield', 'hold-person', 'banishment'], name: `p-sorcerer-${level}` });
 const aberrant = hero('sorcerer', 6, { wanted: ['aberrant-sorcery', 'fire-bolt'], name: 'p-aberrant-6' });
 const abjurer = hero('wizard', 6, { wanted: ['abjurer', 'mage-armor', 'shield', 'burning-hands', 'fire-bolt'], name: 'p-abjurer-6' });
@@ -125,6 +126,11 @@ export const classPositions = [
     class: 'cleric', says: 'six Skeletons close in on a level 5 Cleric: it turns them, or catches them in an area',
     left: [`${cleric(5)} E5`], right: ['skeleton G4', 'skeleton G5', 'skeleton G6', 'skeleton D3', 'skeleton E3', 'skeleton F3'], as: {},
     best: ({ ids, done }) => ids.some((id) => id.includes('turn-undead')) || done.some(({ action }) => action.area),
+  },
+  {
+    class: 'cleric', says: 'a Fighter is badly hurt: a level 17 Cleric heals with a slot of level 5 at most, and keeps the big ones',
+    left: [`${lightCleric} B5`, `${fighter(17)} F6`], right: ['fire-giant H5'], as: 'careful-healer', change: (copy) => { sheet(copy, fighter(17)).hp.current = 35; },
+    best: ({ done }) => done.every(({ action }) => !(['healing-word', 'cure-wounds'].includes(action.spell) && action.slot_level > 5)),
   },
   {
     class: 'cleric', says: 'a Balor has shaken off three saves of Charisma: a level 17 Cleric tries something other than Banishment',
@@ -221,6 +227,12 @@ export const classPositions = [
     class: 'sorcerer', says: 'a level 5 Sorcerer leaves the friends beside them out of its Fireball',
     left: [`${sorcerer(5)} B5`, `${fighter(5)} H5`], right: ['ogre I4', 'ogre I6', 'ogre K4', 'ogre K6'], as: {},
     best: ({ events }) => !events.some(({ type, who }) => type === 'save' && who === fighter(5)),
+  },
+  {
+    class: 'sorcerer', says: 'a level 11 Sorcerer keeps a friend out of the Fireball, however much it wants the Hill Giant beside them dead',
+    left: [`${sorcerer(11)} B5`, `${fighter(11)} G5`], right: ['hill-giant H5', 'ogre H8'], as: { target: ['most-dangerous'], focusFire: 1 },
+    change: (copy) => { seen(copy, 'hill-giant', { damage: 60, dealt: 40, deals: { bludgeoning: 40 } }); },
+    best: ({ events }) => !events.some(({ type, who }) => type === 'save' && who === fighter(11)),
   },
   {
     class: 'sorcerer', says: 'a Troll that has got up before lies there again: a level 11 Sorcerer burns it, so that it stays down',

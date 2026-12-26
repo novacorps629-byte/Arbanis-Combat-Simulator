@@ -4,7 +4,8 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { legalOptions, viewOf } from '../../src/rules/fight.js';
+import { legalOptions, observe, viewOf } from '../../src/rules/fight.js';
+import { changed } from './arena.js';
 import { duel, get, has, hp, left, only, take } from './duel.js';
 import { hero, mage } from './heroes.js';
 import { later } from './spell-scenes.js';
@@ -181,4 +182,29 @@ test('Draining Swipe and the Death Dog\'s Bite: the log tells what was rolled fo
   const again = take(state, 'attack:Bite:ogre', { dice: [[20, 19], [4, null], [20, 1]] });
   assert.equal(rolled(again.events, 'Bite').length, 1);
   assert.ok(viewOf(again.state, 'ogre').max_hp < viewOf(state, 'ogre').max_hp);
+});
+
+test('a Troll\'s severed limb can appear in Hunger of Hadar, which hurts it there', () => {
+  const sorcerer = hero('sorcerer', 6, { wanted: ['aberrant-sorcery', 'hunger-of-hadar'], name: 'aberrant-sorcery-6' });
+  const start = duel([`${sorcerer} B5`], ['troll H5'], { change: (_, find) => Object.assign(find('troll'), { hp: 30, max_hp: 94 }) });
+  const cast = take(start, 'spell:hunger-of-hadar', { change: { area: { point: { x: 8, y: 5 } } } });
+  assert.equal(cast.state.encounter.zones.length, 1);
+  const cut = changed(take(cast.state, 'end-turn').state, (_, find) => { find('troll').taken = { total: 20, types: { slashing: 20 }, by: {} }; });
+  const { state, events } = take(cut, 'end-turn');
+  const limb = state.encounter.combatants.find(({ id }) => id.startsWith('troll-limb'));
+  assert.ok(limb && state.encounter.zones.length);
+  const named = events.filter(({ who, target }) => [who, target].includes(limb.id));
+  assert.ok(named.length, 'the log says what the darkness does to it');
+});
+
+test('Cleave is for someone within 5 feet of the first target, and the tactics know it (page 90)', () => {
+  const barbarian = hero('barbarian', 5, { wanted: ['berserker', 'greataxe'], name: 'cleaving-berserker' });
+  // The bandit stands beside the guard, and the commoner behind the Barbarian.
+  const start = duel([`${barbarian} C5`], ['guard D5', 'bandit D4', 'commoner B5']);
+  const hit = take(start, 'attack:Greataxe:guard', { dice: [[20, 19]] }).state;
+  const cleave = legalOptions(hit).filter(({ action }) => action.cleave);
+  assert.deepEqual([...new Set(cleave.map(({ target }) => target))], ['bandit']);
+  assert.throws(() => take(hit, { ...cleave[0], action: { ...cleave[0].action, target: 'commoner' } }));
+  const seen = observe(hit, 'left').can.find(({ action }) => action.cleave);
+  assert.deepEqual(seen.does.only, ['bandit']);
 });

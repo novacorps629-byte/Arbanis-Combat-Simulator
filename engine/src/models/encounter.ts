@@ -307,10 +307,9 @@ export const EncounterCombatantSchema = z.object({
   features_used: z.array(z.string()).default([]),
   // Our additions, for P50 to P53: a failed save was rerolled in this Rage (Fanatical Focus); a
   // move it may make at once, up to half its Speed, without Opportunity Attacks (until the next
-  // action); and who is in its aura (Avenging Angel).
+  // action).
   refocused: z.boolean().optional(),
   free_move: z.string().optional(),
-  haunts: z.array(z.string()).optional(),
   // Our additions, for the Hunter (P25). Attacks with a weapon this turn, for Horde Breaker, and
   // everyone it attacked; whom it has just hurt with Hunter's Mark (Superior Hunter's Prey, until
   // the next action); who has hit it this turn (Multiattack Defense); what it resists until the
@@ -995,6 +994,8 @@ export const PendingSchema = z.object({
       dc: z.int().optional(),
       /** P37: the number the d20 would be. */
       d20: z.int().optional(),
+      /** What the rest of a hit should do on average, for a die that would go on top of it. */
+      expects: z.int().optional(),
     })
     .optional(),
 });

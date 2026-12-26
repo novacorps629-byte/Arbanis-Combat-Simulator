@@ -42,6 +42,11 @@ export function formsOf(scene, does, x, mode, attacks) {
     ...(usable.length ? { riders: usable.map(({ id, type }) => ({ rider: id, ...(type ? { type } : {}) })) } : {}),
     ...(does.twoHanded ? { two_handed: true } : {}),
   };
+  // Divine Fury: "Necrotic or Radiant", whichever isn't known to do less.
+  const through = (type) => getsThrough(scene, { damage: { types: [type] } }, x);
+  if (change.riders && through('necrotic') > through('radiant')) {
+    change.riders = change.riders.map((r) => (r.rider === 'divine-fury' ? { ...r, type: 'necrotic' } : r));
+  }
   const damage = { ...does.damage, ...does.twoHanded };
   if (change.force_damage) damage.types = ['force'];
   // The first element that isn't known to do nothing.

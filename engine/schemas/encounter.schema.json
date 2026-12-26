@@ -2517,12 +2517,6 @@
           "free_move": {
             "type": "string"
           },
-          "haunts": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
           "horde": {
             "type": "array",
             "items": {
@@ -7469,6 +7463,11 @@
                   "maximum": 9007199254740991
                 },
                 "d20": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "expects": {
                   "type": "integer",
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991

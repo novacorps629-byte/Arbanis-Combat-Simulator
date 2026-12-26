@@ -149,6 +149,7 @@ export const MESSAGES_EN = {
   "refusal.no_darkness": "{name} has no Darkness to move.",
   "refusal.after_a_smite": "{name} can only use {feature} right after casting Divine Smite.",
   "refusal.no_superiority": "{name} has no Superiority Dice left.",
+  "refusal.no_attack_action": "{name} hasn't taken the Attack action this turn.",
   "refusal.cant_switch": "{name} can't switch places with {target}.",
   "refusal.no_reaction_left": "{name} can't take a Reaction now.",
   "refusal.nobody_in_reach": "{name} has nobody to attack from there.",
@@ -982,7 +983,8 @@ export const MESSAGES_EN = {
   "crown.kept": "{name} keeps {label} up.",
   "decision.straw_double": "{name}: where does the Straw Double leave it?",
   "charm.used": "{name} uses its Reaction and a charm charge: {charm}.",
-  "charm.used_free": "{name} uses a charm charge, and Marked Fate instead of its Reaction: {charm}.",
+  "charm.used_free":
+    "{name} uses a charm charge, and Marked Fate instead of its Reaction: {charm}.",
   "charm.save": "{label}: {name} saves ({save}).",
   "charm.sleepless": "{label}: {name} doesn't sleep.",
   "charm.mirrored": "The Broken Mirror turns {spell} back on {name}.",

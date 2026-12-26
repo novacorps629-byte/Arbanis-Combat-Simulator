@@ -308,6 +308,8 @@ export interface DecisionAbout {
   /** The spell being cast and its level, when the one who reacts may know them (our addition). */
   readonly spell?: string;
   readonly level?: number;
+  /** What the rest of a hit should do on average (our addition). */
+  readonly expects?: number;
 }
 
 /** A decision asking `message` (its text is the `question`). */
@@ -1996,14 +1998,12 @@ export function rollSavingThrow(
   // you can take a Reaction to expend 1 charge to succeed on that save instead."
   const evades = combatant.rules.includes("evasion_charges") && ability === "dex" && !legendary;
   const asked = message("decision.ring_of_evasion", { name: combatant.name, what, total, dc });
-  const evaded =
-    evades && fails && decide(decision("ring_of_evasion", combatant, asked, true));
+  const evaded = evades && fails && decide(decision("ring_of_evasion", combatant, asked, true));
   // Staff of Charming (P46): "you can turn your failed save into a successful one". The caller gives
   // the rule while it can, against an Enchantment spell at this creature alone.
   const resists = combatant.rules.includes("resist_enchantment") && !legendary && !evaded;
   const staff = message("decision.resist_enchantment", { name: combatant.name, what, total, dc });
-  const turned =
-    resists && fails && decide(decision("resist_enchantment", combatant, staff, true));
+  const turned = resists && fails && decide(decision("resist_enchantment", combatant, staff, true));
   // Wishbone (P35, our addition).
   const rescued =
     fails && !legendary && !evaded && !turned && decide.rescues?.(combatant, total, dc) === true;
@@ -2435,7 +2435,8 @@ export function rollAbilityCheck(
   // Ambush, Commanding Presence and Tactical Assessment (Battle Master; our addition).
   const maneuver = combatant.maneuver_checks;
   let maneuvered = false;
-  if (dc !== null && total < dc && skill && maneuver?.skills.includes(skill)) {
+  const able = !combatant.conditions.includes("incapacitated");
+  if (dc !== null && total < dc && skill && able && maneuver?.skills.includes(skill)) {
     const told = { name: combatant.name, what: rolled, total, dc, die: maneuver.die };
     const ask = message("decision.maneuver_check", told);
     if (decide(decision("feature_choice", combatant, ask, dc - total <= maneuver.die))) {

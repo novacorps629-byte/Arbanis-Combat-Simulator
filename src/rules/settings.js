@@ -82,6 +82,8 @@ const SETTINGS = {
   'charms.hurt': { value: 'before_damage', isRight: (value) => ['before_damage', 'after_damage'].includes(value) },
   // D195: whether a Corn Dolly keeps someone up 'until_her_turn' starts again, or only for 'that_damage'.
   'cornDolly.lasts': { value: 'until_her_turn', isRight: (value) => ['until_her_turn', 'that_damage'].includes(value) },
+  // D228: who can open a closed door: those 'able' to, by their body and their wits (doors.js), or 'anyone'.
+  'doors.who': { value: 'able', isRight: (value) => ['able', 'anyone'].includes(value) },
   // D38: whether the tactics can tell roughly how dangerous an enemy is by looking at it.
   'tactics.looks': { value: 'rough', isRight: (value) => ['rough', 'nothing'].includes(value) },
   // D9: a run of at most this many fights looks ahead, and a larger one uses the fast tactics.

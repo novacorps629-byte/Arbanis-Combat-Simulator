@@ -9,6 +9,7 @@
 // happened to them so far, never by their real numbers.
 
 import { createGrid, distance, groundIn, key, parseSquare, spaceSquares, stepBlocked, stepCost } from '../core/grid.js';
+import { doorState } from '../core/doors.js';
 import { lightAt } from '../core/sight.js';
 import { CONDITIONS } from './profile.js';
 
@@ -63,6 +64,19 @@ function gridOf({ map, doors, clouds, lights, flooded, glows, openings, settings
   return grid;
 }
 
+const doorless = new WeakMap();
+/** The same map with every door open that isn't locked: the ways for someone who can open them. */
+function openedUp(ground, grid) {
+  if (!doorless.has(grid)) {
+    const doors = Object.fromEntries((ground.map.doors ?? []).map((door, i) => [i, doorState(door, ground.doors[i]) === 'closed' ? 'open' : doorState(door, ground.doors[i])]));
+    doorless.set(grid, gridWith(ground, doors));
+  }
+  return doorless.get(grid);
+}
+/** The map as it would be with these doors. */
+export const gridWith = ({ map, clouds, lights, flooded, glows, openings, settings }, doors) =>
+  createGrid(map, { doors, clouds, lights, flooded, glows, openings, settings });
+
 /** Everything the choice depends on, from what the side can see. */
 export function lookAt(view, who, given) {
   const prey = view.creatures.find(({ id }) => id === who).berserk;
@@ -94,7 +108,7 @@ export function lookAt(view, who, given) {
     const space = { position: parseSquare(x.at), size: x.size, altitude: 0 };
     return { ...x, max: x.max, left: 0, down: true, power: ownPower(x), friend: true, space, near: me.space ? distance(grid, me.space, space) : 0 };
   });
-  return { view, round: view.round, grid, profile, me, everyone: creatures, foes, friends, fallen, standing: foes.filter((x) => !x.down) };
+  return { view, round: view.round, grid, ways: mine.opens ? openedUp(view.ground, grid) : grid, profile, me, everyone: creatures, foes, friends, fallen, standing: foes.filter((x) => !x.down) };
 }
 
 // --- chances --------------------------------------------------------------------------------------
@@ -890,10 +904,10 @@ export const harm = (scene, damage) => {
   return caution(scene) * shareLost(damage, Math.max(1, me.left), me.max) * worth({ power: Math.max(me.power, 4) });
 };
 
-/** The feet from every square to a goal, round walls and over rough ground. Kept for the map. */
+/** The feet from every square to a goal, round walls, over rough ground and through doors it can open. Kept for the map. */
 const fields = new WeakMap();
 export function feetTo(scene, name, goals) {
-  const { grid, me } = scene;
+  const { ways: grid = scene.grid, me } = scene;
   if (!fields.has(grid)) fields.set(grid, new Map());
   const kept = fields.get(grid);
   const label = `${name}/${me.size}`;
@@ -924,7 +938,7 @@ const isOpenField = (grid) => !grid.moveWalls.length && !grid.wallSquares.size &
 
 /** The feet a creature would still have to go from a place to stand next to an enemy. */
 export function feetLeft(scene, x, at) {
-  if (isOpenField(scene.grid)) return Math.max(0, distance(scene.grid, { position: at, size: scene.me.size }, x.space) - 5);
+  if (isOpenField(scene.ways ?? scene.grid)) return Math.max(0, distance(scene.grid, { position: at, size: scene.me.size }, x.space) - 5);
   const feet = feetTo(scene, `${x.space.position.x},${x.space.position.y},${x.size}`, spaceSquares(x.space));
   const far = feet.get(key(at.x, at.y));
   return far === undefined ? 500 : Math.max(0, far - 5);

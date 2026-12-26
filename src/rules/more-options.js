@@ -515,7 +515,6 @@ export function swiftly(state, me, spells) {
   // A Wild Magic Surge (wild-magic-sorcery.json) makes every spell that quick for a minute.
   const quick = surging(state, me, 'quick');
   if (me.character === null || !(quick || ['swift_spells', 'spell_breaker'].some((id) => rules.includes(id)))) return [];
-  const { catalog } = around(state);
   // Dispel Magic for an Abjurer (abjurer.json).
   const swift = (id) => quick || rules.includes('swift_spells') || (rules.includes('spell_breaker') && id === 'dispel-magic');
   return spells

@@ -128,6 +128,8 @@ export const EncounterCombatantSchema = z.object({
       altitude: z.int(),
       spell: z.string(),
       by: z.string(),
+      /** It comes back within so many feet of `by`, who chooses where (Banish; P33). */
+      within: z.int().optional(),
     })
     .optional(),
   rides: z.string().optional(),
@@ -211,6 +213,17 @@ export const EncounterCombatantSchema = z.object({
   /** Legendary action uses spent since the start of its last turn, and once-per-round ones taken. */
   legendary_used: z.int().min(0).default(0),
   legendary_taken: z.array(z.string()).default([]),
+  /**
+   * A legendary action it has begun (`begins`), the parts it has done of it, and the space it left
+   * with it. Until the next turn starts (P33, our addition).
+   */
+  legendary_owed: z
+    .object({
+      action: z.string(),
+      done: z.array(z.string()),
+      left: z.object({ x: z.int(), y: z.int(), altitude: z.int() }).optional(),
+    })
+    .optional(),
   /** Legendary Resistance uses spent, and whether it spends them automatically on a failed save. */
   legendary_resistance_used: z.int().min(0).default(0),
   auto_legendary_resistance: z.boolean().default(true),
@@ -1015,6 +1028,8 @@ export const PendingSchema = z.object({
     // Our addition: cast Counterspell on the spell a creature is casting.
     "counterspell",
     "returns",
+    // Our addition: where someone else comes back (Banish; P33).
+    "puts_back",
     // Our addition: what a monster does instead of its attack's damage (Smother).
     "instead",
     "monster_reaction",
@@ -1129,6 +1144,11 @@ export const EncounterSchema = z.object({
   round: z.int().min(0).default(0),
   /** Index into `order` of whose turn it is. */
   turn: z.int().min(0).default(0),
+  /**
+   * The turn has ended and the next one hasn't begun: the moment for legendary actions, when it is
+   * nobody's turn (P33, our addition).
+   */
+  turn_over: z.boolean().optional(),
   /** Combatant ids in initiative order (set when the fight starts). */
   order: z.array(z.string()).default([]),
   combatants: z.array(EncounterCombatantSchema).default([]),
@@ -1379,6 +1399,8 @@ const AttackActionSchema = z.object({
   type: z.literal("attack"),
   force,
   id: z.string(),
+  /** Part of the legendary action it has begun (P33, our addition). */
+  legendary: z.boolean().optional(),
   target: z.string(),
   attack: z.string(),
   mode: z.enum(["normal", "advantage", "disadvantage"]).optional(),
@@ -1455,6 +1477,8 @@ const CastActionSchema = z.object({
   type: z.literal("cast"),
   force,
   id: z.string(),
+  /** Part of the legendary action it has begun (P33, our addition). */
+  legendary: z.boolean().optional(),
   spell: z.string(),
   via: z.string().optional(),
   /** Part of a monster's Multiattack, in the place of `replaces` of its attacks (P32, our addition). */
@@ -1639,6 +1663,8 @@ const SaveActionSchema = z.object({
   type: z.literal("save_action"),
   force,
   id: z.string(),
+  /** Part of the legendary action it has begun (P33, our addition). */
+  legendary: z.boolean().optional(),
   ability: z.string(),
   /** Part of its Multiattack, in the place of `replaces` of its attacks (P31, our addition). */
   multiattack: z.boolean().optional(),
@@ -1804,7 +1830,8 @@ export const EncounterActionSchema = z
     /** Put tied combatants in the order the GM and players decide: every id, in order. */
     z.object({ type: z.literal("set_order"), ids: z.array(z.string()) }),
     z.object({ type: z.literal("start") }),
-    z.object({ type: z.literal("next_turn") }),
+    /** `phase: end` only ends the turn. The next `next_turn` then goes on from there (P33). */
+    z.object({ type: z.literal("next_turn"), phase: z.literal("end").optional() }),
     z.object({ type: z.literal("end") }),
     z.object({ type: z.literal("use"), force, id: z.string(), what: z.enum(ECONOMY) }),
     /**
@@ -1986,6 +2013,9 @@ export const EncounterActionSchema = z
       type: z.literal("deed"),
       force,
       id: z.string(),
+      /** Part of the legendary action it has begun, or the `wave` that comes last (P33). */
+      legendary: z.boolean().optional(),
+      wave: z.boolean().optional(),
       ability: z.string(),
       to: z.object({ x: n, y: n, altitude: n.min(0).optional() }).optional(),
       target: z.string().optional(),
@@ -2316,6 +2346,11 @@ export const EncounterActionSchema = z
       force,
       id: z.string(),
       action: z.string(),
+      /**
+       * It only begins: the use is spent. What it does follows as actions of their own with
+       * `legendary`, in the order of its text, and its moves with `apart` (P33, our addition).
+       */
+      begins: z.boolean().optional(),
       target: z.string().optional(),
       targets: z.array(z.string()).optional(),
       /** An area spell or effect: its point (Sphere, Cube) or the square it's aimed toward (Cone,

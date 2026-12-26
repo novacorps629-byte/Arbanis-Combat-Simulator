@@ -1,6 +1,7 @@
 // The end of a turn, and the moments around it when someone may react:
 //
 //   turn_ends     { who, round }   the creature is about to end its turn
+//   turn_over     { who, round }   it has ended, and nobody else's has begun: for Legendary Actions
 //   round_ends    { round }        that was the last turn of the round
 //   round_starts  { round }
 //   turn_starts   { who, round }   after what the engine does at the start of a turn, such as a
@@ -13,6 +14,7 @@
 import { currentCombatant } from '../../engine/dist/index.js';
 import { isDead } from './fight.js';
 import { addTask, ask, doNext } from './moments.js';
+import { isAwaited } from '../handlers/legendary.js';
 
 /** Ends the turn, once everyone who wants to has reacted. */
 export function endTurn(work) {
@@ -23,6 +25,17 @@ export function endTurn(work) {
 }
 
 addTask('after-turn', (work, { round }) => {
+  const { encounter } = work.state;
+  const { id, time_stop: stopped } = currentCombatant(encounter);
+  // Time stands still for everyone else between the turns of a Time Stop.
+  if (stopped?.left > 0 || !isAwaited(work.state, id)) return void doNext(work, { kind: 'turn-closed', round });
+  doNext(work, { kind: 'turn-over', who: id, round });
+  work.act({ type: 'next_turn', phase: 'end' });
+});
+
+addTask('turn-over', (work, { who, round }) => ask(work, { kind: 'turn_over', who, round }, { kind: 'turn-closed', round }));
+
+addTask('turn-closed', (work, { round }) => {
   const { state } = work;
   const { order, turn } = state.encounter;
   const left = order.slice(turn + 1).some((id) => !isDead(state, state.encounter.combatants.find((c) => c.id === id)));

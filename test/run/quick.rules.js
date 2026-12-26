@@ -3,7 +3,7 @@
 
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -47,6 +47,27 @@ const planOf = (said, how) => {
   return preparePlan({ ...content, setups: new Map([[setup.id, setup]]) }, setup.id);
 };
 
+/** A creature with a Legendary Action that nobody can work out. */
+const GLOAM_OX = `
+Gloam Ox
+Large Monstrosity, Unaligned
+AC 13 Initiative +0 (10)
+HP 76 (9d10 + 27)
+Speed 40 ft.
+MOD SAVE MOD SAVE MOD SAVE
+Str 18 +4 +4 Dex 10 +0 +0 Con 16 +3 +3
+Int 3 -4 -4 Wis 12 +1 +1 Cha 6 -2 -2
+Senses Darkvision 60 ft.; Passive Perception 11
+Languages None
+CR 3 (XP 700; PB +2)
+Actions
+Gore. Melee Attack Roll: +6, reach 5 ft. Hit: 13 (2d8 + 4) Piercing damage.
+Legendary Actions
+Legendary Action Uses: 3 (4 in Lair). Immediately after another creature's turn, the ox can expend a use to take one of the following actions.
+Butt. The ox makes one Gore attack.
+Dusk Bellow. The ox lows, and every shadow in the valley turns to face it.
+`;
+
 // --- done when: one request, a saved setup and a result ---------------------------------------
 
 const TROLLS = 'four-level-5-characters-against-two-trolls';
@@ -68,12 +89,15 @@ test('one short request gives a saved setup and a result', async () => {
 });
 
 test('a fight with an unfinished ability names it, and its result is never called accurate', async () => {
-  // The Trolls have nothing unfinished any more. A Unicorn's Legendary Actions wait for P33.
-  await sim('fight', 'four level 5 characters against a Unicorn', '--fights', '2');
+  // Every ability of the SRD's monsters works by now, so this one is made up.
+  const file = join(contentRoot, 'gloam-ox.txt');
+  writeFileSync(file, GLOAM_OX);
+  await sim('import-monster', file, '--save');
+  await sim('fight', 'four level 5 characters against a Gloam Ox', '--fights', '2');
   const { sentence, lines } = await sim('ask', 'latest', '--about', 'damage');
-  assert.match(sentence, /This isn't accurate yet: .*Legendary Actions for the Unicorn/);
+  assert.match(sentence, /This isn't accurate yet: .*Dusk Bellow.* for the Gloam Ox/);
   assert.match(sentence, /provisional/);
-  assert.ok(lines.some((line) => /The Unicorn, Legendary Actions: Charging Horn/.test(line)));
+  assert.ok(lines.some((line) => /The Gloam Ox.*Dusk Bellow/.test(line)));
   const replay = await sim('replay', 'latest');
   assert.match(replay.sentence, /isn't accurate yet.*provisional/);
 });
@@ -283,9 +307,12 @@ test('unfinished abilities of creatures come from their stat blocks', () => {
   const missing = (use) => unfinishedIn({ sides: [{ members: [{ use }] }] }, content).missing.map(({ what }) => what);
   assert.deepEqual(missing('troll'), []);
   assert.deepEqual(missing('wolf'), []);
-  assert.deepEqual(missing('unicorn'), ['Legendary Actions']);
+  assert.deepEqual(missing('unicorn'), []);
   assert.deepEqual(missing('wraith'), []);
-  assert.ok(missing('adult-red-dragon').includes('Legendary Actions'));
+  // Since P33 that is so for all 330 of them (the Build Plan's "done when").
+  const srd = Object.values(catalog.monsters).filter(({ source }) => source === 'srd-5.2.1');
+  assert.equal(srd.length, 330);
+  assert.deepEqual(srd.filter(({ id }) => missing(id).length).map(({ id }) => id), []);
   // The stage 1 creatures were built and tested completely.
   const text = readFileSync(join(home, 'test/content/srd-stage-1-creatures.txt'), 'utf8');
   const stage1 = [...text.matchAll(/^== (.+), page/gm)].map(([, name]) => name.toLowerCase().replaceAll(' ', '-'));
@@ -317,6 +344,23 @@ test('with everything working, a quick fight is still provisional but isn\'t cal
   const plan = planOf('Halvard against a bandit');
   plan.quick.unfinished.missing = [];
   assert.equal(caution(plan), 'This is provisional until the replays are approved.');
+});
+
+test('a creature is in its lair when the request says so, and only if that gives it something (page 255)', async () => {
+  const { data, sentence } = await sim('fight', 'four level 13 characters against an adult red dragon in its lair', '--fights', '1');
+  assert.match(sentence, /against an Adult Red Dragon in its lair/);
+  const lair = () => savedFight(data.setup).sides[1].members[0].lair;
+  assert.equal(lair(), true);
+  await sim('change', data.setup, '--set', 'adult-red-dragon.lair=no', '--fights', '0');
+  assert.equal(lair(), undefined);
+  await sim('change', data.setup, '--set', 'adult-red-dragon.lair=yes', '--fights', '0');
+  assert.equal(lair(), true);
+  await assert.rejects(sim('change', data.setup, '--set', 'adult-red-dragon.lair=perhaps'), /yes or no/);
+  await assert.rejects(sim('change', data.setup, '--set', 'fighter.lair=yes'), /nothing more in a lair/);
+  assert.throws(() => makeFight('a level 5 fighter against a troll in its lair', content), /Troll gets nothing more in a lair/);
+  // Without the word there is no lair, and in the fight the dragon has its fourth use.
+  assert.equal(makeFight('a level 5 fighter against an adult red dragon', content).setup.sides[1].members[0].lair, undefined);
+  assert.ok((await check(contentRoot)).ok);
 });
 
 test('names of fights read well', () => {

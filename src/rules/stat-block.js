@@ -1110,6 +1110,37 @@ export function unreadPart(entry, origin = null) {
   return (here?.length ?? 0) > (read?.length ?? 0) ? '' : again.left;
 }
 
+// How a Legendary Action begins that moves: "The dragon moves up to half its Speed, and it makes ...",
+// or "The sphinx can teleport up to 30 feet to an unoccupied space it can see, and ...".
+const MOVES_FIRST = /^The [^.]+? (?:can )?moves? up to (half )?its (Fly )?Speed( without provoking Opportunity Attacks)?(?:,? and |\.\s*|$)/i;
+const TELEPORTS_FIRST = /^The [^.]+? (?:can )?teleports? up to (\d+) feet to an unoccupied space (?:that )?it can see(?:,? and |\.\s*|$)/i;
+const FLIES_LAST = /, and it can fly up to half its Fly Speed(?=\.)/i;
+const ONCE = /(?:Failure or Success:\s*)?The [^.]+? can't take this action again until the start of its next turn\.?/i;
+
+/** The words of a Legendary Action, without the ones that say how often. */
+const legendaryWords = (text) => asciiDash(stripInlineMd(text)).replace(/\s+/g, ' ').replace(ONCE, '').trim();
+
+/** The move or teleport in a Legendary Action's text, as `MonsterActionSchema.deed` has it, or nothing. */
+function legendaryMove(text) {
+  const words = legendaryWords(text);
+  const goes = MOVES_FIRST.exec(words);
+  if (goes) return { deed: { do: 'move', share: goes[1] ? 0.5 : 1, ...(goes[2] ? { flies: true } : {}), ...(goes[3] ? { safe: true } : {}) } };
+  const teleports = TELEPORTS_FIRST.exec(words);
+  if (teleports) return { deed: { do: 'teleport', feet: Number(teleports[1]) } };
+  return FLIES_LAST.test(words) ? { deed: { do: 'move', share: 0.5, flies: true }, deed_last: true } : {};
+}
+
+/** What the text of a Legendary Action says that its data doesn't do, or ''. For data that this reader made. */
+export function unreadLegendary(entry, origin = null) {
+  const words = legendaryWords(entry.text).replace(entry.deed_last ? FLIES_LAST : /$^/, '');
+  const rest = entry.deed && !entry.deed_last ? words.replace(MOVES_FIRST, '').replace(TELEPORTS_FIRST, '') : words;
+  if (entry.save) return parseSave(entry.text.replace(/\s+/g, ' ').replace(ONCE, ''), origin)?.left ?? '';
+  if (entry.casts) return rest.split(/(?<=\.) /).filter((x) => !/\bcasts?\b/i.test(x)).join(' ');
+  if (entry.attacks?.length) return rest.replace(/^(?:it|the [^.]+?) makes? (?:one|a|an) [A-Z][^.,]*? attack\.?/i, '').trim();
+  if (entry.uses) return rest.replace(/^If the [^,]+? has at least one creature Charmed or Grappled, (?=it )/, '').replace(entry.regains ? / and regains \d+ \(\d+d\d+\) Hit Points/i : /$^/, '').replace(/^(?:it|the [^.]+?) uses [^.,]+?\.?$/i, '').trim();
+  return rest;
+}
+
 /** The damage in a trait's text that its data leaves out, and whatever else an aura does. */
 function traitLeft({ text, ...entry }) {
   const said = asciiDash(stripInlineMd(text)).split(/(?<=[.!?]) +/);
@@ -2013,8 +2044,10 @@ export function readStatBlock(rawText, catalog = {}) {
       name: entryName,
       text: raw.text,
       ...(once_per_round ? { once_per_round: true } : {}),
+      ...legendaryMove(raw.text),
     };
     if (costs && costs > 1) {
+      partly(entryName, 'legendary_actions', `It costs ${costs} uses, and takes only one here.`);
       doubtful.push(`Legendary Action "${entryName}" costs ${costs} actions in 2014 rules; the 2024 simulator tracks legendary actions as 1 use each.`);
     }
 
@@ -2033,17 +2066,23 @@ export function readStatBlock(rawText, catalog = {}) {
       const usesM = /\buses\s+([A-Z][\w' -]+?)(?:\.|,|\s+if\s+available|\s+and\s+)/.exec(clean);
       if (usesM && usesM[1] !== 'Spellcasting' && actionNames.includes(usesM[1])) {
         entry.uses = usesM[1];
+        const [, regains] = /\band regains \d+ \((\d+d\d+)\) Hit Points\b/i.exec(clean) ?? [];
+        if (regains) entry.regains = regains;
       }
     }
     if (!entry.attacks?.length && !entry.uses) {
       const parsedCasts = parseCasts(entryName, raw.text, spellMap, baseCast, doubtful, unfinished, 'legendary_actions');
       if (parsedCasts) entry.casts = parsedCasts;
       else {
-        const parsedSave = parseSave(raw.text, origin);
+        // A line can end in the middle of the damage, as in the SRD's Thunderclap.
+        const parsedSave = parseSave(raw.text.replace(/\s+/g, ' '), origin);
         if (parsedSave) entry.save = parsedSave.save;
       }
     }
-    unfinished.push({ name: entryName, section: 'legendary_actions', reason: 'Legendary Actions are kept as text and reported as unfinished in quick fights.' });
+    const works = entry.deed || entry.attacks?.length || entry.uses || entry.casts || entry.save;
+    const left = works ? unreadLegendary(entry, origin) : '';
+    if (!works) unfinished.push({ name: entryName, section: 'legendary_actions', reason: 'Legendary Action is kept as text only.' });
+    else if (left) partly(entryName, 'legendary_actions', left);
     return entry;
   });
 

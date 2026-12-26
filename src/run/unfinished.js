@@ -7,7 +7,7 @@
 import * as engine from '../../engine/dist/index.js';
 import { namedAbilities } from '../rules/monster-options.js';
 import { readMultiattack } from '../rules/multiattack.js';
-import { isChoice, tooSlow, unreadPart } from '../rules/stat-block.js';
+import { isChoice, tooSlow, unreadLegendary, unreadPart } from '../rules/stat-block.js';
 import { abilityId } from './coverage.js';
 import { listing } from './names.js';
 
@@ -19,7 +19,9 @@ const WORKING = ['attack', 'save', 'casts', 'aura', 'save_advantage', 'attack_ad
   'entering', 'harmed_by_water', 'corrodes', 'barbed', 'berserk', 'averse_to', 'slowed_by', 'rough_ground', 'blurred', 'always_has', 'reactive', 'magic_proof', 'bound',
   'adhesive', 'origin',
   // What monsters do besides, and their Reactions and bodies.
-  'deed', 'reacts', 'heads', 'head_reactions', 'limbs', 'reflects_spells', 'stores', 'escapes'];
+  'deed', 'reacts', 'heads', 'head_reactions', 'limbs', 'reflects_spells', 'stores', 'escapes',
+  // The end of a Legendary Action.
+  'wave', 'regains'];
 /** Text that changes nothing in a fight on these maps, or that is handled without data. */
 const NOTHING_LOST = /^(?:Amphibious|Limited Amphibiousness|Hold Breath|Water Breathing|Illumination|Mimicry|Legendary Resistance|Evasion|Beast of Burden|Compression|Treasure Sense|Sense Magic|Iron Scent|Ethereal Sight|Telepathic Bond|Probing Telepathy|Shark Telepathy|Shielded Mind|Divine Awareness|Speak with Beasts and Plants|Siege Monster|Soul Bag|Spirit Jar|Wishes|Troll Spawn|Training|Vampiric Connection|Forbiddance|Heart Sight|Inscrutable|.* Restoration)(?: \(.*)?$/;
 /** "The goblin takes the Disengage or Hide action.", which movement.js reads. */
@@ -135,7 +137,7 @@ function ofCreature(monster, { coverage, catalog }, found) {
   const clean = (name) => name.replace(/ \(.*\)$/, '');
   const isListed = monster.source === 'srd-5.2.1';
   const attacks = monster.actions.filter(({ attack }) => attack).map(({ name }) => clean(name));
-  for (const section of ['traits', 'actions', 'bonus_actions', 'reactions']) {
+  for (const section of ['traits', 'actions', 'bonus_actions', 'reactions', 'legendary_actions']) {
     for (const [i, entry] of monster[section].entries()) {
       if (!isListed && (isChoice(entry, monster[section][i + 1]) || (!entry.save && tooSlow(entry)))) continue;
       const name = clean(entry.name);
@@ -150,7 +152,9 @@ function ofCreature(monster, { coverage, catalog }, found) {
         }
       }
       // What the data of a creature that isn't in the SRD leaves out, by its own words.
-      const unread = isListed ? '' : unreadPart(entry, monster.traits.find(({ origin }) => origin)?.origin);
+      const readBy = section === 'legendary_actions' ? unreadLegendary : unreadPart;
+      const works = section !== 'legendary_actions' || WORKING.some((key) => key !== 'once_per_round' && entry[key]) || entry.attacks?.length;
+      const unread = isListed ? '' : works ? readBy(entry, monster.traits.find(({ origin }) => origin)?.origin) : '';
       if (!isListed && section === 'reactions' && !entry.parry && !entry.redirect && !entry.reacts && !entry.casts) {
         add(name);
         continue;
@@ -171,7 +175,7 @@ function ofCreature(monster, { coverage, catalog }, found) {
         if (rest && !isRead) add(`what ${name} does besides damage`, rest);
         continue;
       }
-      if (WORKING.some((key) => (Array.isArray(entry[key]) ? entry[key].length : entry[key])) || entry.attacks?.length) continue;
+      if (works && (WORKING.some((key) => (Array.isArray(entry[key]) ? entry[key].length : entry[key])) || entry.attacks?.length)) continue;
       if (NOTHING_LOST.test(entry.name) || QUICK_ACTION.test(entry.text)) continue;
       if (name === 'Multiattack') {
         if (!readMultiattack(entry.text, attacks, 'same', monster.multiattack, namedAbilities(monster, catalog.spells))) add('Multiattack', entry.text);
@@ -180,7 +184,6 @@ function ofCreature(monster, { coverage, catalog }, found) {
       add(name);
     }
   }
-  if (monster.legendary_actions.length) add('Legendary Actions', listing(monster.legendary_actions.map(({ name }) => clean(name))));
   for (const spell of new Set(engine.monsterSpells(monster).map((line) => line.spell))) {
     const entry = coverage.spells[spell];
     if (entry?.mark === 'missing') add(`the spell ${catalog.spells[spell].name}`, entry.note);

@@ -100,6 +100,39 @@
         "step": "equipment",
         "options": [
           {
+            "id": "a",
+            "name": "Package",
+            "description": "Leather Armor, Sickle, Iron Pot, Broom, Explorer's Pack, 27 GP",
+            "grants": {
+              "items": [
+                {
+                  "item": "leather-armor"
+                },
+                {
+                  "item": "sickle"
+                },
+                {
+                  "item": "iron-pot"
+                },
+                {
+                  "item": "broom"
+                },
+                {
+                  "item": "explorers-pack"
+                }
+              ],
+              "gp": 27
+            }
+          },
+          {
+            "id": "b",
+            "name": "Gold",
+            "description": "50 GP",
+            "grants": {
+              "gp": 50
+            }
+          },
+          {
             "id": "ailsa",
             "name": "Ailsa's gear",
             "description": "The combat gear on the character's sheet. Her brews come from the setup.",
@@ -2948,5 +2981,6 @@
         }
       ]
     }
-  }
+  },
+  "fixed_hit_points": true
 }

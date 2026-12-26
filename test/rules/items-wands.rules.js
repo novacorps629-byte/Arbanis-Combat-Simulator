@@ -3,9 +3,10 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyOption, legalOptions, whoDecides } from '../../src/rules/fight.js';
+import { applyOption, legalOptions, observe, whoDecides } from '../../src/rules/fight.js';
+import { afterFight } from '../../src/rules/rest.js';
 import { changed, content, withDice } from './arena.js';
-import { hero } from './heroes.js';
+import { hero, mage } from './heroes.js';
 import { carrying, choose, creature, effectsOn, facts, nextTurn, optionsOf, rolled, seen, settle, sheet, use } from './items.js';
 
 const WIZARD = 'comparison-wizard';
@@ -208,8 +209,9 @@ test('Retributive Strike: the staff breaks, for 4 or 6 times its charges to ever
   for (const [id, times] of [['staff-of-power', 4], ['staff-of-the-magi', 6]]) {
     for (const [d20, share] of [[1, 1], [20, 0.5]]) {
       const state = carrying({ [id]: 1 }, { who: WIZARD, foe: 'tarrasque H3', change: left(id, 10) });
+      // The Tarrasque's Magic Resistance rolls two dice.
       const lost = (d100) => {
-        const { events, state: after } = use(state, `item:${id}:retributive-strike`, [20, d20], [100, d100]);
+        const { events, state: after } = use(state, `item:${id}:retributive-strike`, [20, d20], [20, d20], [100, d100]);
         assert.equal(events.find(({ type }) => type === 'save').dc, 17);
         assert.match(tells(events).join(), /breaks, with 10 charges in it/);
         assert.equal(item(after, WIZARD, id), undefined);
@@ -376,8 +378,27 @@ test('Rod of Alertness: Advantage on Initiative and Perception, See Invisibility
   const lit = use(state, 'item:rod-of-alertness:aura').state;
   for (const who of ['fighter', 'cleric']) assert.equal(hits(lit, who), hits(state, who) + 1, who);
   assert.ok(lit.encounter.marks.every(({ modifier }) => modifier.bonus === 1 && modifier.rolls.includes('save')));
-  // The aura is once a day. The spell is free.
-  assert.deepEqual(labels(nextTurn(lit)).filter((id) => id.startsWith('item:')), ['item:rod-of-alertness:see-invisibility']);
+  // Its spell is free, but not while the rod stands in the ground: only its holder's hands work it.
+  const spell = 'item:rod-of-alertness:see-invisibility';
+  assert.ok(labels(state).includes(spell));
+  assert.deepEqual(labels(nextTurn(lit)).filter((id) => id.startsWith('item:')), []);
+  assert.ok(sheet(state).advantages.some((x) => (x.target ?? x) === 'check.perception'));
+  assert.ok(!sheet(lit).advantages.some((x) => (x.target ?? x) === 'check.perception'));
+  // Pulled up again with a Magic action, the light is out. The aura is once a day.
+  const up = use(nextTurn(lit), 'action:pull-up').state;
+  assert.equal(up.encounter.zones.length, 0);
+  assert.equal(hits(up, 'cleric'), hits(state, 'cleric'));
+  assert.deepEqual(labels(nextTurn(up)).filter((id) => id.startsWith('item:')), [spell]);
+});
+
+test('Rod of Alertness: an enemy beside it can pull it up too, and after the fight it is in its owner\'s hands', () => {
+  const lit = use(carrying({ 'rod-of-alertness': 1 }, { foe: 'ogre D3, bandit H3' }), 'item:rod-of-alertness:aura').state;
+  assert.equal(optionsOf(nextTurn(lit, 'bandit'), 'action:pull-up').length, 0, 'too far away');
+  const taken = use(nextTurn(lit, 'ogre'), 'action:pull-up').state;
+  assert.equal(taken.encounter.zones.length, 0);
+  assert.equal(optionsOf(nextTurn(taken), 'item:').length, 0);
+  const [mine] = afterFight(taken, 'left').fighter.state.inventory.filter((x) => x.item === 'rod-of-alertness');
+  assert.equal(mine.away, undefined);
 });
 
 test('Rod of Lordly Might: a +3 Mace that becomes a Longsword of fire, a Battleaxe or a Spear', () => {
@@ -479,4 +500,146 @@ test('Use Magic Device (Thief, page 64): a 6 on a d6 keeps the charges, and any 
   // A check with Intelligence (Arcana) for whatever is above level 1. This Rogue's Reliable Talent makes a 1 a 10.
   const check = use(scroll(13), 'item:spell-scroll', [20, 1]).events.find(({ type }) => type === 'check');
   assert.deepEqual([check.ability, check.skill, check.dc, check.success], ['int', 'arcana', 13, true]);
+});
+
+test('Spell Scroll: scrolls with different spells are different choices, and two of the same are one', () => {
+  const read = (carry) => optionsOf(carrying(carry, { who: WIZARD, foe: 'ogre J3' }), 'item:spell-scroll').map(({ action }) => action.spell);
+  assert.deepEqual([...new Set(read({ 'spell-scroll:fireball': 1, 'spell-scroll:cone-of-cold': 1, 'spell-scroll:haste': 1 }))].sort(), ['cone-of-cold', 'fireball', 'haste']);
+  assert.deepEqual(read({ 'spell-scroll:fireball': 2 }), ['fireball']);
+});
+
+test('Spell Scroll: a cantrip is cast at the lowest caster level (page 206)', () => {
+  const reader = hero('wizard', 11);
+  const state = carrying({ 'spell-scroll:fire-bolt': 1 }, { who: reader, foe: 'ogre J3' });
+  assert.deepEqual(rolled(use(state, 'item:spell-scroll', [20, 15]).events), ['1d10 fire']);
+  assert.equal(observe(state, 'left').can.find(({ id }) => id.startsWith('item:spell-scroll')).does.damage.dice, 5.5);
+});
+
+test('Use Magic Device: Intelligence is the spellcasting ability of any scroll it reads', () => {
+  const thief = hero('rogue', 13, { wanted: ['shortsword'] });
+  const state = carrying({ 'spell-scroll:cure-wounds': 1 }, { who: thief, foe: 'ogre J3', change: (copy) => { copy.characters[thief].state.hp.current = 1; } });
+  const { int } = sheet(state, thief).modifiers;
+  assert.notEqual(int, 0);
+  assert.deepEqual(rolled(use(state, 'item:spell-scroll').events), [`2d8+${int} healing`]);
+});
+
+// --- Magic Resistance, and what a creature can see ---------------------------------------------------
+
+const saveOf = (events, who) => events.find((x) => x.type === 'save' && x.who === who);
+
+test('Magic Resistance helps against what wands, staffs and rods do, and not against a witch\'s brew', () => {
+  const against = (id, power, more = {}, change = {}) => {
+    const state = carrying({ [id]: 1 }, { who: WIZARD, foe: 'unicorn H3', ...more });
+    return saveOf(choose(state, `item:${id}:${power}`, change).events, 'unicorn').mode;
+  };
+  assert.equal(against('wand-of-fireballs', 'fireball'), 'advantage');
+  assert.equal(against('wand-of-paralysis', 'ray:unicorn'), 'advantage');
+  assert.equal(against('staff-of-fire', 'fireball'), 'advantage');
+  const witch = 'ailsa-kit';
+  const dust = (copy) => {
+    const { inventory } = copy.characters[witch].state;
+    inventory.push({ ...inventory[0], id: 'dust', item: 'sleep-dust', qty: 1, equipped: false });
+  };
+  const thrown = choose(carrying({}, { who: witch, foe: 'unicorn H3', change: dust }), 'feature:sleep-dust', { area: { point: { x: 7.5, y: 2.5 } } });
+  assert.equal(saveOf(thrown.events, 'unicorn').mode ?? 'normal', 'normal');
+});
+
+test('Magic Resistance helps against the breath that Dragon\'s Breath gives', () => {
+  const caster = mage(3, 'dragons-breath');
+  let state = carrying({}, { who: caster, at: 'C3', friends: 'fighter C4', foe: 'unicorn D4' });
+  state = nextTurn(use(state, 'spell:dragons-breath:acid:fighter').state, 'fighter');
+  assert.equal(saveOf(use(state, 'spell:wield:dragons-breath').events, 'unicorn').mode, 'advantage');
+});
+
+test('a Mantle of Spell Resistance helps against spells alone, and a Spellguard Shield against other magic too (pages 229 and 244)', () => {
+  const save = (worn, item, power) => {
+    const state = carrying({ [item]: 1 }, { who: WIZARD, foe: 'fighter F3', change: (copy) => {
+      const { inventory } = copy.characters.fighter.state;
+      if (worn) inventory.push({ id: 'worn', item: worn, base: null, variant: null, qty: 1, equipped: true, attuned: true, charges_spent: 0, notes: '' });
+    } });
+    return saveOf(use(state, `item:${item}:${power}`).events, 'fighter').mode ?? 'normal';
+  };
+  const FIREBALL = ['wand-of-fireballs', 'fireball'];
+  const RAY = ['wand-of-paralysis', 'ray:fighter'];
+  assert.deepEqual([save(null, ...FIREBALL), save(null, ...RAY)], ['normal', 'normal']);
+  assert.deepEqual([save('mantle-of-spell-resistance', ...FIREBALL), save('mantle-of-spell-resistance', ...RAY)], ['advantage', 'normal']);
+  assert.deepEqual([save('spellguard-shield', ...FIREBALL), save('spellguard-shield', ...RAY)], ['advantage', 'advantage']);
+});
+
+test('Rod of Rulership and Terrify only reach creatures that their holder can see', () => {
+  const invisible = (copy, get) => { get('ogre').conditions = ['invisible']; };
+  for (const [id, power] of [['rod-of-rulership', 'rule'], ['rod-of-lordly-might', 'terrify']]) {
+    const cast = (change) => {
+      const state = carrying({ [id]: 1 }, { foe: 'ogre E3, bandit E5', change });
+      return facts(use(state, `item:${id}:${power}`, [20, 1], [20, 1]).events).saves.map((x) => x.split(' ')[0]);
+    };
+    assert.deepEqual(cast(), ['bandit', 'ogre'], id);
+    assert.deepEqual(cast(invisible), ['bandit'], id);
+  }
+});
+
+test('Rod of Lordly Might: a hit can use Drain Life and Paralyze together, but not when the rod is thrown', () => {
+  const NAME = 'Rod of Lordly Might';
+  const both = strikes('rod-of-lordly-might', NAME, /Drain|Paralyze/, { dice: [[20, 12], [20, 1], [20, 1]] });
+  assert.deepEqual(Object.keys(item(both.state, 'fighter', 'rod-of-lordly-might').powers_spent).sort(), ['drain', 'paralyze']);
+  assert.equal(both.events.filter(({ type }) => type === 'save').length, 2);
+  const spear = use(carrying({ 'rod-of-lordly-might': 1 }, { at: 'C3', foe: 'ogre E3' }), 'item:rod-of-lordly-might:spear').state;
+  const [thrown] = optionsOf(spear, `attack:${NAME}:thrown`);
+  const { state, events } = settle(withDice(spear, [20, 15]), thrown, /Drain|Paralyze/);
+  assert.ok(events.some(({ type, hit }) => type === 'attack' && hit));
+  assert.equal(item(state, 'fighter', 'rod-of-lordly-might').powers_spent, undefined);
+});
+
+test('Drain Life heals half of the damage that gets through', () => {
+  const drained = (foe) => {
+    const change = (copy) => { copy.characters.fighter.state.hp.current = 10; };
+    const { state, events } = strikes('rod-of-lordly-might', 'Rod of Lordly Might', /Drain/, { foe: `${foe} F4`, change, dice: [[20, 15], [6, 1], [20, 1]] });
+    const { total } = events.filter(({ type }) => type === 'damage').flatMap(({ parts }) => parts).find(({ type }) => type === 'necrotic');
+    return { gained: state.characters.fighter.state.hp.current - 10, half: Math.floor(total / 2) };
+  };
+  const ogre = drained('ogre');
+  assert.equal(ogre.gained, ogre.half);
+  // A Wraith's Immunity to Necrotic damage leaves nothing to drain.
+  assert.equal(drained('wraith').gained, 0);
+});
+
+test('Staff of Charming: Resist Enchantment works against a cantrip too', () => {
+  const mocker = mage(5, 'vicious-mockery');
+  const state = carrying({ 'staff-of-charming': 1 }, { who: 'cleric', foe: `${mocker} H3`, turn: mocker });
+  const [option] = optionsOf(state, 'spell:vicious-mockery:cleric');
+  const { events } = settle(withDice(state, [20, 1]), option, /into a success/);
+  assert.ok(events.some(({ type, dice }) => type === 'save' && dice[0] === 1));
+  assert.ok(!events.some(({ type, who }) => type === 'hp' && who === 'cleric'));
+});
+
+test('Staff of the Python: nobody fights with the staff while it is a snake', () => {
+  const state = carrying({ 'staff-of-the-python': 1 }, { who: 'cleric', at: 'C3', foe: 'ogre D3' });
+  const attacks = (now) => optionsOf(now, 'attack:Staff of the Python').length;
+  assert.ok(attacks(state) > 0);
+  const snake = nextTurn(use(state, 'item:staff-of-the-python:snake').state, 'cleric');
+  assert.equal(attacks(snake), 0);
+  assert.ok(attacks(use(snake, 'item:staff-of-the-python:staff').state) > 0);
+});
+
+test('Wand of Wonder: Petrified after a second failed save, lines that end at the point, and shapes that hold', () => {
+  const happens = (d100, { foe = 'ogre H3', x = 7.5, change, dice = [] } = {}) => {
+    const state = carrying({ 'wand-of-wonder': 1 }, { who: WIZARD, at: 'C3', foe, change });
+    return choose(state, 'item:wand-of-wonder', { area: { point: { x, y: 2.5 } } }, [100, d100], ...dice);
+  };
+  const stiff = happens(99, { dice: [[20, 1]] }).state;
+  assert.deepEqual(effectsOn(stiff, 'ogre'), ['restrained']);
+  assert.deepEqual(effectsOn(use(nextTurn(stiff, 'ogre'), 'end-turn', [20, 1]).state, 'ogre'), ['petrified']);
+  assert.deepEqual(effectsOn(use(nextTurn(stiff, 'ogre'), 'end-turn', [20, 20]).state, 'ogre'), []);
+  // Lightning Bolt and Gust of Wind go to the point, and no further.
+  const struck = (d100, x) => facts(happens(d100, { foe: 'bandit H3, bandit M3', x }).events).saves?.map((text) => text.split(' ')[0]) ?? [];
+  assert.deepEqual(struck(48, 7.5), ['bandit-1']);
+  assert.deepEqual(struck(48, 12.5), ['bandit-1', 'bandit-2']);
+  // Polymorph does nothing to a golem, and it doesn't turn on the holder instead.
+  const golem = happens(95, { foe: 'clay-golem H3', dice: [[4, 1]] });
+  assert.deepEqual(golem.state.encounter.marks, []);
+  assert.match(tells(golem.events).join(), /does nothing to Clay Golem/);
+  // Enlarge falls on the holder when the nearest creature can't be seen.
+  const grown = (change) => happens(53, { change, dice: [[20, 1]] }).state.encounter.marks.map(({ on }) => on);
+  assert.deepEqual([...new Set(grown())], ['ogre']);
+  assert.deepEqual([...new Set(grown((copy, get) => { get('ogre').conditions = ['invisible']; }))], [WIZARD]);
 });

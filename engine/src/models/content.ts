@@ -380,6 +380,8 @@ export const FEATURE_RULES = [
   // spell attacks against it (Spellguard Shield).
   "no_criticals",
   "spell_resistance",
+  // The same against every magical effect (Spellguard Shield, Robe of the Archmagi; P46).
+  "magic_resistance",
   "spell_guard",
   // Attacks against it have Disadvantage until it takes damage (Cloak of Displacement).
   "displaced",
@@ -1592,6 +1594,8 @@ export const ClassSchema = z.strictObject({
   /** `any` (Str OR Dex) or `all` (Dex AND Wis). */
   primary_mode: z.enum(["any", "all"]).default("any"),
   hit_die: z.int(),
+  /** Its Hit Points for a level are always the fixed value, never a roll (the witch; P35, ours). */
+  fixed_hit_points: z.boolean().optional(),
   complexity: z.string(),
   standard_array: z.record(z.enum(ABILITIES), z.int()),
   /** Core traits, gained only when this is your first class: saves, skills, proficiencies, gear. */
@@ -1788,6 +1792,8 @@ export const ModifierSchema = z.object({
   speed_times: z.number().positive().optional(),
   /** Its Speed is 0 (the end of Haste). */
   speed_zero: z.boolean().optional(),
+  /** The Temporary Hit Points that came with it are lost when it ends (Vigor Broth; P35, ours). */
+  lends_temp_hp: z.boolean().optional(),
   /** One more action on each of its turns, only for these (Haste). Attack is one attack. */
   extra_action: z.array(z.enum(["attack", "dash", "disengage", "hide", "utilize"])).optional(),
   no_reactions: z.boolean().optional(),
@@ -2076,6 +2082,8 @@ export const SpellMechanicsSchema = z
         fail_types: z.array(z.string()).optional(),
         /** Only creatures that can see it are in its area (Hypnotic Pattern). */
         sighted: z.boolean().optional(),
+        /** Only creatures its caster can see (Rod of Rulership, Terrify; P46). */
+        seen: z.boolean().optional(),
       })
       .nullable()
       .default(null),
@@ -2434,6 +2442,8 @@ export const SpellMechanicsSchema = z
         space: z.int().min(1).optional(),
         /** How far it reaches, when that isn't 5 feet (Grasping Vine; P35). */
         reach: z.int().min(5).optional(),
+        /** It appears in an unoccupied space that its caster can see (Grasping Vine; P35). */
+        unoccupied: z.boolean().optional(),
       })
       .optional(),
     // Our additions, for the witch's and the War Domain's spells that aren't in the SRD (P35).
@@ -2446,6 +2456,8 @@ export const SpellMechanicsSchema = z
     grips: z.strictObject({ sizes: z.array(z.string()), upcast: z.int().min(0) }).optional(),
     /** Its caster can appear in a free space within so many feet of a target (Steel Wind Strike). */
     arrives: z.int().min(5).optional(),
+    /** Its Material component is a melee weapon, which its caster has to carry (Steel Wind Strike). */
+    needs_melee_weapon: z.boolean().optional(),
     /**
      * As each of its turns starts, its target uses its action for a melee attack against a creature
      * of the caster's choice, if one is in reach. The caster spends an action on each later turn to
@@ -2642,6 +2654,8 @@ export const SpellMechanicsSchema = z
         obscures: z.enum(["light", "heavy", "darkness"]).optional(),
         /** Its caster sees through it (Staff of Swarming Insects; P46). */
         clear_to_caster: z.boolean().optional(),
+        /** It comes from the item itself, until someone pulls that up (Rod of Alertness; P46). */
+        planted: z.boolean().optional(),
         /**
          * Light it sheds: `"dim"` fills its area with Dim Light (Moonbeam), or feet of Bright and
          * Dim Light from its middle (Daylight).

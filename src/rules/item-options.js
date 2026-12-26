@@ -33,8 +33,12 @@ export function listedPowers(state, who, { items }) {
     const named = `${kinds.get(action.item)}:${action.power}`;
     // Two Flame Tongues are two weapons, but the second of two potions waits for its turn.
     let name = named;
-    for (let n = 2; found.has(name); n++) name = `${named}-${n}`;
-    const isSame = action.type === 'cast' && found.has(named);
+    let isSame = false;
+    for (let n = 2; found.has(name); n++) {
+      // Scrolls with different spells are different things.
+      isSame ||= action.type === 'cast' && found.get(name).action.spell === action.spell;
+      name = `${named}-${n}`;
+    }
     if (!isSame) found.set(name, { ...entry, named: name });
   }
   return quickly(state, who, [...found.values()]);

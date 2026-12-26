@@ -4885,6 +4885,9 @@
                   "expires": {
                     "type": "boolean"
                   },
+                  "away": {
+                    "type": "boolean"
+                  },
                   "notes": {
                     "default": "",
                     "type": "string"
@@ -8376,6 +8379,9 @@
                   "speed_zero": {
                     "type": "boolean"
                   },
+                  "lends_temp_hp": {
+                    "type": "boolean"
+                  },
                   "extra_action": {
                     "type": "array",
                     "items": {
@@ -10215,6 +10221,30 @@
           "properties": {
             "type": {
               "type": "string",
+              "const": "pull_up"
+            },
+            "force": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string"
+            },
+            "zone": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "zone"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
               "const": "move_mark"
             },
             "id": {
@@ -11475,6 +11505,27 @@
             "type",
             "id",
             "spent"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "set_away"
+            },
+            "id": {
+              "type": "string"
+            },
+            "away": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "away"
           ],
           "additionalProperties": false
         },

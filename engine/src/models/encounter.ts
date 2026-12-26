@@ -899,6 +899,8 @@ export const ZoneSchema = z.object({
   breached: z.boolean().optional(),
   /** Whoever made it sees through it (Staff of Swarming Insects; P46). */
   clear_to_caster: z.boolean().optional(),
+  /** The item in its maker's inventory that is stuck in the ground here (Rod of Alertness; P46). */
+  planted: z.string().optional(),
   /** The round and turn it was cast in, when it can only be moved on a later one. */
   since: z.object({ round: z.int(), turn: z.int() }).optional(),
   breaks: z
@@ -2241,6 +2243,8 @@ export const EncounterActionSchema = z
       onto: z.string().optional(),
     }),
     z.object({ type: z.literal("end_zone"), zone: z.string() }),
+    /** Our addition: a Magic action to pull a planted rod from the ground (Rod of Alertness; P46). */
+    z.object({ type: z.literal("pull_up"), force, id: z.string(), zone: z.string() }),
     /**
      * Move a Hunter's Mark or Hex to a new creature (a Bonus Action), once its target dropped to 0
      * Hit Points; `spell` picks the mark when the caster has several.

@@ -371,6 +371,8 @@ export interface CarriedItem {
   /** Its magic applies: worn or held (or carried, for some), and attuned if it must be. */
   readonly active: boolean;
   readonly attuned: boolean;
+  /** It isn't in its holder's hands: planted in the ground, or a snake (P46; our addition). */
+  readonly away?: boolean;
   readonly variant: string | null;
   /** Charges it has left; `null` without any. */
   readonly charges_left?: number | null;
@@ -962,7 +964,7 @@ export function computeSheet(
     let bondedFound = false;
     for (const item of play.items) {
       const plain = lookup(catalog.weapons, item.base);
-      if (!plain) continue;
+      if (!plain || item.away) continue;
       const works = item.magic && (!item.magic.attunement || item.attuned);
       const magic = works ? item.magic : null;
       const weapon = magic ? changedWeapon(plain, magic, item.charges_left ?? null) : plain;

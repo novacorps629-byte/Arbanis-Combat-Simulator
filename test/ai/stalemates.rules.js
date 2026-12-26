@@ -126,6 +126,13 @@ for (const tactics of ['fast', 'full']) {
     }
   });
 
+  test(`the ${tactics} tactics come up from under the ground when nobody else fights`, () => {
+    const made = between(['badger F5'], ['baboon F6', 'cat G5', 'crab G6'], (_, get) => { get('badger').altitude = -5; });
+    const { state } = playOut(made, () => {}, tactics);
+    assert.ok(state.over.winner);
+    assert.ok(state.encounter.round < 15, `round ${state.encounter.round}`);
+  });
+
   test(`the ${tactics} tactics bring the last enemy back from its Banishment, and win`, () => {
     const made = between([`${cleric} C5`, `${rogue} D7`], ['stone-golem H5'], (copy, get) => {
       seenHurt(copy, get, 'stone-golem', 60, 220);

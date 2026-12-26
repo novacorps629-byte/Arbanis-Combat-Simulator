@@ -684,6 +684,8 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
     if (does.strike) sum += (priorities.kill / 3) * Math.max(0, struck(does.strike, target.attacksPerAction) - ownPower(target)) * TURNS * 0.8;
     // Giant Insect: one more on its side, for as long as it and the spell last.
     if (does.summons && !Array.isArray(does.summons)) sum += (priorities.kill / 3) * struck(does.summons, does.summons.attacks) * TURNS * 0.8;
+    // A Healing Draught that is boiled over heals nobody, and there may be several who need it (P36).
+    if (does.denies) sum -= [...new Set([me, ...scene.friends])].reduce((all, x) => all + (x.dead || x.summoned ? 0 : worthOn(scene, { roll: 'none', damage: does.damage, heal: does.denies }, x)), 0);
     // Antilife Shell: nobody who lives comes close.
     if (does.shell && scene.standing.length) {
       const kept = scene.standing.filter(({ kind }) => !does.shell.except.some((type) => kind.startsWith(type))).length / scene.standing.length;
@@ -768,6 +770,7 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
   sum += brokenWorth(scene, does, target);
   // A scratch would only wake it.
   if (target.wakes && expected > 0 && expected < left) sum -= chance * HOLDS.unconscious * target.power;
+  if (target.rouses && expected > 0 && expected < left) sum -= control * rousedWorth(scene, does, target, { chance, expected, attacks });
   if (does.also) {
     // It only matters for someone the hit itself doesn't drop.
     const stays = clamp(0, 2 * (1.25 - full(does.damage) * dulls / left), 1);
@@ -808,6 +811,21 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
   const freed = target.tamed && expected > 0 && scene.profile.cunning >= 0.25 && scene.standing.some((x) => !x.tamed) ? chance * CHARMED.friend * worth(target) * (1 - shareLost(expected, left, max)) : 0;
   // `gains` is what a hit does for itself, such as staying hidden.
   return sum * wanted(scene, target) - freed + chance * (does.gains ?? 0);
+}
+
+/**
+ * What it costs to hurt someone who gets a new save with each blow, with Advantage (Hideous Laughter):
+ * the turns it would have lost. Whoever holds it gives up a spell as well. When nobody else is left to
+ * fight, those who hit the hardest go ahead, because waiting wins nothing. The others leave it be, and
+ * so do a familiar and whatever else was summoned, unless it is nearly dead.
+ */
+function rousedWorth({ me, friends, standing }, { roll, half, festers }, target, { chance, expected, attacks }) {
+  const mine = (me.keeps ?? []).some(({ on, condition }) => on === target.id && condition);
+  const alone = !me.summoned && !me.huntsFor && standing.every((x) => x === target || x.rouses);
+  const strength = Math.min(1, expected / Math.max(1, me.power, ...friends.filter((x) => !x.down).map(({ power }) => power)));
+  // Half damage is damage too, and a Festering Hex hurts again and again.
+  const wakes = 1 - (1 - 0.6) ** (Math.max(1, attacks) + (festers ? 1 : 0));
+  return (roll === 'none' || half ? 1 : chance) * wakes * 1.5 * (mine ? 1.5 : alone ? 1 - 0.9 * strength ** 4 : 1) * HOLDS.incapacitated * target.power;
 }
 
 /** What the best of its attacks is worth against whoever it would hurt most. */
@@ -855,6 +873,27 @@ export function groundHarm(scene, space) {
   // Attacks with Disadvantage do about a third less.
   if (lit) sum += 0.3 * worth({ power: Math.max(me.power, 4) }) / TURNS + (light.damage ? harm(scene, light.damage) + 0.02 * light.damage : 0);
   return sum + 0.02 * damage;
+}
+
+/** Where something that flies ends up when it dies, and bursts: it falls first. */
+const fallen = (space) => (space.altitude > 0 ? { ...space, altitude: 0 } : space);
+/** What a friend that bursts as it dies, such as a mephit, will do to whoever stands beside it (P36). */
+export function burstHarm(scene, space) {
+  const { me, friends, grid, standing } = scene;
+  if (!standing.length || me.summoned && me.bursts) return 0;
+  const near = friends.filter((x) => x !== me && !x.down && x.space && x.bursts && distance(grid, space, fallen(x.space)) <= x.bursts.feet);
+  return near.reduce((sum, { bursts: { damage } }) => sum + Math.max(harm(scene, damage), 0.3 * shareLost(damage, Math.max(1, me.left), me.max) * worth({ power: Math.max(me.power, 4) })) + (me.concentrating ? 0.25 * heldWorth(scene) : 0), 0);
+}
+/** The other way round: a creature that bursts keeps away from its friends when it can. */
+export function burstsBeside(scene, space) {
+  const { me, friends, grid, profile } = scene;
+  if (!me.bursts) return 0;
+  // Another mephit is no loss, but a witch's familiar is. Nearly always there is a place as good that is
+  // clear of friends, so even a small blast counts for more than being a few steps nearer to the enemy.
+  // For a friend who is down it is a failed death save.
+  const least = 0.5 * Math.max(me.power, 4);
+  return friends.filter((x) => x !== me && !x.dead && x.space && (!x.summoned || x.huntsFor) && distance(grid, fallen(space), x.space) <= me.bursts.feet)
+    .reduce((sum, x) => sum + least + (0.5 + profile.teamwork) * shareLost(me.bursts.damage, Math.max(1, x.left), x.max) * worth({ power: Math.max(x.power, 4) }) + (x.concentrating ? 0.25 * HELD : 0) + (x.down ? least : 0), 0);
 }
 
 /** How little a creature minds danger. Someone fearless minds none at all. */

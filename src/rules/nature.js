@@ -6,7 +6,7 @@ import * as engine from '../../engine/dist/index.js';
 import { placeArea } from '../core/area.js';
 import { key, parseSquare, spaceForSize, spaceSquares, squareName, standBlocked } from '../core/grid.js';
 import { effectOf } from './effects.js';
-import { BOIL_OVER, BOILS_WITHIN } from './cauldron.js';
+import { BOIL_OVER, BOILS_WITHIN, seesPlace } from './cauldron.js';
 import { around, context, introduce, isDead, memberOf, viewOf } from './fight.js';
 import { addTask, doNext } from './moments.js';
 import { feetBetween, spaceOf } from './movement.js';
@@ -70,7 +70,9 @@ export function arrivalRefusal(state, action) {
     const { to } = action;
     if (!to) return 'Say where the mephit appears, with "to".';
     if (!isFree(state, to, 1)) return `There is no room at ${squareName(to)} for a mephit.`;
-    return feetBetween(state, spaceOf(state, action.id), { position: { x: to.x, y: to.y }, size: 1, altitude: 0 }) > BOILS_WITHIN ? `${squareName(to)} is too far away for Boil Over.` : null;
+    if (feetBetween(state, spaceOf(state, action.id), { position: { x: to.x, y: to.y }, size: 1, altitude: 0 }) > BOILS_WITHIN) return `${squareName(to)} is too far away for Boil Over.`;
+    const witch = memberOf(state, action.id);
+    return seesPlace(state, witch, to) ? null : `${witch.name} can't see ${squareName(to)}, and Boil Over needs that.`;
   }
   const spell = around(state).catalog.spells[action.type === 'cast' ? action.spell : action.feature === COMPANION && 'find-familiar'];
   if (!spell?.mechanics?.summon || action.item || spell.item_power) return null;

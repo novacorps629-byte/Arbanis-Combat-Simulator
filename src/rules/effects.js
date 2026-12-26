@@ -903,7 +903,13 @@ function traitPart(state, c) {
     burns: has('entering') && average(has('entering').dice).dice,
   };
   const known = Object.fromEntries(Object.entries(minds).filter(([, value]) => value));
-  return { ...(Object.keys(known).length ? { minds: known } : {}), ...shieldCost(def) };
+  return { ...(Object.keys(known).length ? { minds: known } : {}), ...burstOf(def), ...shieldCost(def) };
+}
+
+/** What a creature does to whoever is beside it as it dies, on the average, such as a mephit's Death Burst. */
+function burstOf(def) {
+  const { save } = def?.traits.find(({ trigger, save: x }) => trigger === 'death' && x?.area && x.damage.length) ?? {};
+  return save ? { bursts: { feet: save.area.size, damage: 0.7 * save.damage.reduce((sum, part) => sum + part.average, 0) } } : {};
 }
 
 /** What Shield costs a stat block that casts it (Protective Magic): one of its uses, or nothing. */
@@ -973,8 +979,9 @@ function witchPart(state, c) {
   const line = viewOf(state, c.id).spellcasting.find(({ list }) => list === 'witch');
   if (!line) return {};
   const pet = state.encounter.combatants.find((x) => x.summon?.by === c.id && x.summon.source.endsWith(':familiar-bond'));
-  const { bites, ripens } = biteOf(sheetOf(state, c.character));
-  return { dc: line.save_dc, ...(bites || ripens ? { bites, ripens } : {}), ...(pet ? { familiar: pet.id } : {}) };
+  const sheet = sheetOf(state, c.character);
+  const { bites, ripens } = biteOf(sheet);
+  return { dc: line.save_dc, ...(bites || ripens ? { bites, ripens, festers: FESTERS.map((n) => n + sheet.proficiency_bonus) } : {}), ...(pet ? { familiar: pet.id } : {}) };
 }
 
 /** A Beast Master's companion, with what it has been told to do, or where a Cleric's illusion is (P53). */

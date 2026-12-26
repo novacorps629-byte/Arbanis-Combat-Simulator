@@ -4,12 +4,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as engine from '../../engine/dist/index.js';
-import { legalOptions, viewOf } from '../../src/rules/fight.js';
+import { legalOptions, viewOf, whyNot } from '../../src/rules/fight.js';
 import { content } from './arena.js';
 import { hero } from './heroes.js';
 import { at, FAIL, find, ids, later, lost, only, scene, take, tough, until } from './spell-scenes.js';
 
 const { catalog } = content;
+/** An open field with a wall from top to bottom, between columns E and F. */
+const FIELD = content.maps.get('open-field-20x12');
+content.maps.set('halved-field', { ...FIELD, id: 'halved-field', walls: [{ from: [5, 0], to: [5, 12], blocks: ['move', 'sight'] }] });
 const cauldron = (level, ...wanted) => hero('witch', level, { wanted: ['cauldron-witch', ...wanted], name: ['cauldron', level, ...wanted].join('-') });
 const sheetOf = (who) => {
   const build = content.characters.get(who);
@@ -146,6 +149,26 @@ test("a mephit's own death burst and breath work, and hurt whoever they reach", 
   assert.ok(only(dead.events, 'save').some((e) => e.who === 'tough' && e.ability === 'con'));
 });
 
+// Allen, 26 December 2026: "Boil Over needs sight".
+test('Boil Over: only in a space she can see', () => {
+  const who = cauldron(2);
+  const offers = (state) => legalOptions(state).filter(({ action }) => action.feature === 'witch:boil-over');
+  const start = brewing(who, ['smoke-pot']);
+  const [option] = offers(start);
+  assert.ok(option.choose.to.squares.length > 20);
+  const blind = brewing(who, ['smoke-pot'], (copy) => { copy.characters[who].state.conditions.push('blinded'); });
+  assert.deepEqual(offers(blind), []);
+  assert.match(whyNot(blind, option).join(), /can't see .* Boil Over needs that/);
+  const shut = scene([`${who} C3`, 'fighter D3'], ['tough H3'], who, (copy, get) => {
+    get('crann').position = { x: 0, y: 11 };
+    holding(who, ['smoke-pot'])(copy);
+  }, { map: 'halved-field' });
+  const [behind] = offers(shut);
+  assert.ok(behind.choose.to.squares.length > 0);
+  assert.ok(behind.choose.to.squares.every((name) => name.charCodeAt(0) < 'F'.charCodeAt(0)), behind.choose.to.squares.join());
+  assert.match(whyNot(shut, { ...behind, action: { ...behind.action, to: { x: 6, y: 2 } } }).join(), /can't see/);
+});
+
 // --- Potent Brewing -----------------------------------------------------------------------------
 
 test('Potent Brewing: "her brews come out as their strong versions from level 6 instead of 9"', () => {
@@ -156,6 +179,21 @@ test('Potent Brewing: "her brews come out as their strong versions from level 6 
   };
   assert.deepEqual([5, 6, 8, 9].map((level) => dice(cauldron(level))), ['2d6', '4d6', '4d6', '4d6']);
   assert.deepEqual([6, 8, 9].map((level) => dice(hero('witch', level))), ['2d6', '2d6', '4d6']);
+});
+
+test('Potent Brewing: her own brews are strong beside a witch of a higher level, and an ally gets the best', () => {
+  const [mine, seer] = [cauldron(6), hero('witch', 8)];
+  const dice = (user) => {
+    const state = scene([`${mine} C3`, `${seer} C5`, 'fighter D3'], ['tough H3'], user, (copy, get) => {
+      tough('tough')(copy, get);
+      for (const id of [mine, seer, 'fighter']) holding(id, ['witchfire-flask'])(copy);
+    });
+    const flask = legalOptions(state).find(({ action }) => action.item === 'witchfire-flask');
+    return only(take(state, flask, { dice: [FAIL] }).events, 'damage')[0].parts[0].formula;
+  };
+  assert.equal(dice(mine), '4d6');
+  assert.equal(dice(seer), '2d6', 'her own, and not the strong ones of the other');
+  assert.equal(dice('fighter'), '4d6');
 });
 
 // --- Master of the Cauldron ---------------------------------------------------------------------

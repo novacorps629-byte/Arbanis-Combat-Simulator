@@ -147,6 +147,8 @@ export interface CastOptions {
   maximized?: boolean;
   /** Damage that Radiant Soul adds to the Radiant or Fire damage to one target (P53). */
   radiance?: number;
+  /** Targets past the spell's own number (Share Spells, P53). */
+  more_targets?: number;
 }
 
 export interface SpellAttackRoll {
@@ -326,6 +328,7 @@ export function castSpell(
     seek,
     maximized = false,
     radiance = 0,
+    more_targets = 0,
   }: CastOptions = {},
 ): SpellCastResult {
   if (caster.no_spells)
@@ -358,7 +361,7 @@ export function castSpell(
     ? 2
     : m?.targets == null
       ? null
-      : m.targets + (m.upcast?.targets ?? 0) * above;
+      : m.targets + (m.upcast?.targets ?? 0) * above + more_targets;
   if (by_hand) {
     // No targets to check.
   } else if (beams > 1) {

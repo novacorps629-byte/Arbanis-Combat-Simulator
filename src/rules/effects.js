@@ -10,8 +10,9 @@ import { around, blockOf, context, goesWith, isDown, memberOf, monsterOf, plain,
 import { holdsWeapon, readyHands } from './hands.js';
 import { holyEffect, holyPart, isWorthAUse } from './holy.js';
 import { inventoryOf, itemPowers, listedPowers } from './item-options.js';
-import { GRIPPED, attackChoices, brewsToThrow, doseOf, recoverable } from './more-options.js';
+import { fromDouble } from './double.js';
 import { feetBetween, spaceOf } from './movement.js';
+import { GRIPPED, attackChoices, beastOf, brewsToThrow, doseOf, heeds, recoverable } from './more-options.js';
 import { formOf } from './shapes.js';
 import { isHighest } from './highest-options.js';
 import { wieldEffect, wieldsOf } from './arcane-options.js';
@@ -93,6 +94,16 @@ const sheetOf = (state, id) => {
  *   restores?: number, flies?: boolean, hastens?: boolean, reveals?: boolean, backfires?: number } | null}
  *   distances are in feet. The last line is what magic items do (item-options.js)
  */
+/** Psychic Spells (Great Old One, P53): whether this Warlock spell can deal Psychic damage instead. */
+export function turnsPsychic(state, me, spell) {
+  const m = spell?.mechanics;
+  if (me.character === null || !m?.damage?.length || m.damage_types?.includes('psychic') || m.damage.every(({ type }) => type === 'psychic')) return false;
+  const sheet = sheetOf(state, me.character);
+  return sheet.rules.includes('psychic_spells') && sheet.spells.some(({ id, source }) => id === spell.id && source === 'Warlock');
+}
+/** The damage types to choose from for a spell that has several. */
+export const typesOf = (state, me, spell) => [...spell.mechanics.damage_types, ...(turnsPsychic(state, me, spell) ? ['psychic'] : [])];
+
 export function effectOf(state, action) {
   const who = action.id;
   const me = memberOf(state, who);
@@ -277,7 +288,7 @@ function spellEffect(state, me, { spell: id, slot_level: slot, via, free, metama
     ...(heal ? { heal } : {}),
     ...(temporary ? { temporary } : {}),
     ...(m.half_on_miss ? { onMiss: splash } : {}),
-    ...(m.damage_types?.length ? { choices: [...m.damage_types] } : {}),
+    ...(m.damage_types?.length ? { choices: typesOf(state, me, spell) } : turnsPsychic(state, me, spell) ? { minds: true } : {}),
     ...(m.pushes ? { pushes: m.pushes } : {}),
     ...(m.drags ? { drags: m.drags } : {}),
     ...(m.grips ? { conditions: [GRIPPED] } : {}),
@@ -788,7 +799,7 @@ function martialPart(state, c) {
     aimsMoving: viewOf(state, c.id).rules.includes('roving_aim'),
     // Vex and Studied Attacks: Advantage on the next attack against these.
     // So has a Vow of Enmity, for a minute, and a Feinting Attack.
-    sureOf: [...marks('vex', 'studied'), ...state.encounter.marks.filter(({ kind, by }) => ['vowed', 'feinted'].includes(kind) && by === c.id).map(({ on }) => on)],
+    sureOf: [...marks('vex', 'studied'), ...state.encounter.marks.filter(({ kind, by }) => ['vowed', 'feinted', 'linked'].includes(kind) && by === c.id).map(({ on }) => on)],
     dice: superiority(sheetOf(state, c.character), c),
     sapped: marks('sap'),
     isHidden: c.hidden !== null,
@@ -964,6 +975,15 @@ function witchPart(state, c) {
   return { dc: line.save_dc, ...(bites || ripens ? { bites, ripens } : {}), ...(pet ? { familiar: pet.id } : {}) };
 }
 
+/** A Beast Master's companion, with what it has been told to do, or where a Cleric's illusion is (P53). */
+function companionPart(state, c) {
+  if (c.character === null) return {};
+  const there = fromDouble(state, c);
+  if (there) return { double: spaceOf(there, c.id) };
+  const beast = beastOf(state, c);
+  return beast ? { companion: { id: beast.id, told: heeds(state, beast) ?? null } } : {};
+}
+
 /** How many more Legendary Actions a creature can take before its next turn. */
 export function legendaryLeft(state, me) {
   const { uses = 0, in_lair: inLair = null } = blockOf(state, me)?.legendary_uses ?? {};
@@ -1014,6 +1034,8 @@ export function ownPart(state, id) {
     huntsFor: view.attacks.some((line) => line.hunts_cursed) ? c.summon?.by ?? null : null,
     // A witch's save DC, and her familiar (P35).
     ...witchPart(state, c),
+    ...companionPart(state, c),
+    rules: view.rules ?? [],
     // Who its Hunter's Mark or Hex is on, and the damage that adds to each hit.
     quarry: state.encounter.marks.filter(({ kind, by, damage }) => kind === 'quarry' && by === id && damage)
       .map(({ on, damage, item }) => ({ on, damage: average(damage.dice).dice, ...(item ? { attack: view.attacks.find((line) => line.item === item)?.name } : {}) })),

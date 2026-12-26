@@ -163,6 +163,9 @@ test('Cloud of Insects: Disadvantage on saves to keep Concentration, until the e
     };
     assert.equal(holds(state), 'disadvantage');
     assert.equal(holds(later(state, 'weak').after), 'normal');
+    // The save that its own damage calls for has it already: both come from the same failure.
+    const { events } = legendary(id, name, { more: (_, get) => { get('weak').concentration = 'bless'; } });
+    assert.equal(events.find((e) => e.type === 'save' && e.cause === 'Concentration').mode, 'disadvantage');
   });
 });
 
@@ -249,6 +252,8 @@ test('Psychic Drain takes a creature it has Charmed or Grappled, and gives it 1d
     const { state, events } = legendary(id, name, { more: (copy, get, me) => { hold(copy, id, 'weak'); me.hp = 50; } });
     const gained = find(state, id).hp - 50;
     assert.ok(gained >= 1 && gained <= 10, `${gained} Hit Points`);
+    assert.equal(roll(events, 'roll', id).total, gained, 'the log has the roll');
+    assert.equal(roll(events, 'unexplained-dice'), undefined);
     assert.ok(hurtBy(events) > 0);
   });
 });

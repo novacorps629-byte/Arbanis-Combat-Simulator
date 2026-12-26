@@ -765,6 +765,13 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
   return sum * wanted(scene, target) - freed + chance * (does.gains ?? 0);
 }
 
+/** What the best of its attacks is worth against whoever it would hurt most. */
+export function bestBlow(scene) {
+  const { me, standing } = scene;
+  scene.bestBlow ??= Math.max(0, ...standing.flatMap((x) => me.strikes.map((s) => worthOn(scene, { roll: 'attack', bonus: s.bonus, critical: 20, melee: s.melee, damage: { dice: s.damage, flat: 0, types: [] } }, x))));
+  return scene.bestBlow;
+}
+
 // --- places ---------------------------------------------------------------------------------------
 
 /** The damage a creature can expect in a round when it stands in a space. */

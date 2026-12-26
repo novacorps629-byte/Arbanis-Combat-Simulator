@@ -581,7 +581,8 @@ export function monsterEffects(tools: MonsterTools) {
       // "the target becomes Stable, and it has the Poisoned condition": it has it at 0 Hit Points.
       const stays = x.kills === "stable" && t.monster === null;
       if (x.regains) {
-        const amount = roll(x.regains, rng).total;
+        const { total: amount, rolls } = roll(x.regains, rng);
+        rng.note?.({ kind: "item", by: c.id, dice: rolls, total: amount, why: label });
         tools.mends(c, amount);
         notes.push(message("monster.feeds", { name: c.name, amount }));
       }

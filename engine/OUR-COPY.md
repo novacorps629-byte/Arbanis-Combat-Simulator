@@ -724,6 +724,7 @@ The engine had Legendary Resistance and Legendary Actions of one step. Now they 
 - **After a turn and before the next.** `next_turn` with `phase: "end"` only ends the turn, and the next `next_turn` goes on from there (`turn_over`). Without `phase` nothing changes.
 - **Step by step.** `legendary` with `begins` spends the use, and `legendary_owed` holds what it still may do. Its parts are the usual actions `attack`, `cast`, `save_action` and `deed` with `legendary: true`, in the order of the text and each only once, and its moves have `apart`. None of them takes an action, an attack or movement of its own turn. The old form in one step still works.
 - **Coffin Nail** (P35) is asked when a Legendary Action begins, so nothing of it happens.
+- **Cloud of Insects** gives its Disadvantage before its damage, so that the save this damage calls for has it already. The dice of `regains` are told to the log.
 - **The decision `puts_back`** asks the dragon where a banished creature comes back, within 120 feet of itself.
 
 The code is in `src/models` (`content.ts`, `encounter.ts`), `src/rules/combatant.ts`, `src/services` (`by-hand.ts`, `encounter.ts`, `monster-effects.ts`) and `src/messages/en.ts`. `schemas/` is regenerated. The tests are in `engine/tests/legendary.test.ts`, and in `test/rules/legendary.rules.js` and `test/ai/legendary.rules.js` outside the engine.

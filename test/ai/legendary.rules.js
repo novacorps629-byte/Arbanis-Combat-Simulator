@@ -118,3 +118,55 @@ test('the log tells a Legendary Action in plain words', () => {
   assert.match(text, /Adult Red Dragon takes a Legendary Action: (?:Pounce|Fiery Rays|Commanding Presence)/);
   assert.doesNotMatch(text, /undefined|\[object|legendary_goes_on|turn_over/);
 });
+
+/** A few rounds in its lair: every Legendary Action it took, with where it was then. */
+function rounds(use, foes, seed, { lair = true, until = 5 } = {}) {
+  const sides = [{ name: 'left', members: [{ use, at: 'C5', ...(lair ? { lair } : {}) }] }, { name: 'right', members: foes.map((one) => ({ use: one.split(' ')[0], at: one.split(' ')[1] })) }];
+  const made = scene([`${use} C5`], ['ogre K3']);
+  let state = fight([], [], { sides, seed });
+  const taken = [];
+  const events = [];
+  for (let i = 0; i < 600 && !isOver(state).over && state.encounter.round < until; i++) {
+    const isMoment = legalOptions(state, { moves: false })[0]?.moment?.kind === 'turn_over';
+    const option = decide(state, made.profiles, 'fast');
+    const done = applyOption(state, option);
+    if (isMoment && option.who === use) taken.push({ option, round: state.encounter.round, left: 4 - memberOf(state, use).legendary_used, events: done.events });
+    events.push(...done.events);
+    state = done.state;
+  }
+  return { taken, events };
+}
+const PARTY = ['strong K3', 'strong K6', 'strong K9', 'strong N6'];
+
+test('a white dragon never uses Pounce to hide under the ground, and doesn\'t let its uses go to waste', () => {
+  for (const seed of [1, 2, 3]) {
+    const { taken } = rounds('adult-white-dragon', PARTY, seed);
+    assert.ok(taken.length > 8);
+    assert.deepEqual(taken.filter(({ option }) => option.altitude < 0), []);
+    const passed = taken.filter(({ option }) => !option.line);
+    assert.ok(passed.length <= taken.length / 4, `${passed.length} of ${taken.length} passed`);
+  }
+});
+
+test('a solar teleports to where its light burns somebody', () => {
+  for (const seed of [1, 2, 3]) {
+    const { taken } = rounds('solar', PARTY, seed, { lair: false });
+    const teleports = taken.filter(({ option }) => option.line === 'Radiant Teleport');
+    assert.ok(teleports.length > 1, `${teleports.length} teleports`);
+    for (const { events } of teleports) assert.ok(events.some(({ type, cause }) => type === 'save' && /Radiant Teleport/.test(cause)), 'somebody has to save');
+  }
+});
+
+test('a sphinx teleports to strike, and a blue dragon doesn\'t throw its Invisibility away at once', () => {
+  for (const seed of [1, 2, 3]) {
+    const { taken } = rounds('sphinx-of-valor', PARTY, seed);
+    const prowls = taken.filter(({ option }) => option.line === 'Arcane Prowl');
+    const { events } = rounds('sphinx-of-valor', PARTY, seed);
+    assert.ok(prowls.length > 1);
+    assert.ok(events.filter(({ type, who }) => type === 'attack' && who === 'sphinx-of-valor').length >= prowls.length);
+    const blue = rounds('adult-blue-dragon', PARTY, seed).taken;
+    blue.forEach(({ option, round }, i) => {
+      if (option.line === 'Cloaked Flight' && blue[i + 1]?.round === round) assert.ok(!['Tail Swipe', 'Sonic Boom'].includes(blue[i + 1].option.line), `round ${round}`);
+    });
+  }
+});

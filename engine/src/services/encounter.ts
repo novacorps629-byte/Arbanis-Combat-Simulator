@@ -12136,26 +12136,32 @@ function run(
     );
     const told = own ? { ...hit, conditions: [], actions } : hit;
     notes.push(targetNote(t.name, instead.length ? { ...told, instances: [] } : told));
-    const { taken, dropped } = measured(t, () => applyTo(t, actions));
-    const cause = {
+    const known = {
       label,
       reach: line.range ?? 5,
-      taken,
-      dropped,
       save: hit.save,
       against: { ability: line.ability, dc: line.dc },
     };
+    // Cloud of Insects (p. 264): the same failure gives the damage and Disadvantage on saves to
+    // maintain Concentration, so the save that this damage calls for has it already.
+    const first = failed && !instead.length ? effects.filter(distracts) : [];
+    if (first.length) special.apply(c, t, first, { ...known, taken: {}, dropped: false });
+    const { taken, dropped } = measured(t, () => applyTo(t, actions));
+    const cause = { ...known, taken, dropped };
     if (instead.length) special.apply(c, t, instead, cause);
     else if (failed) {
       special.apply(
         c,
         t,
-        effects.filter((x) => x.hp_at_most === undefined),
+        effects.filter((x) => x.hp_at_most === undefined && !first.includes(x)),
         cause,
       );
     } else if (effects.some((x) => x.immune && !x.save)) special.immune(c, t, label);
     if (line.always?.length) special.apply(c, t, line.always, cause);
   };
+  /** An effect that does nothing but trouble Concentration. */
+  const distracts = ({ modifiers, conditions }: NonNullable<SaveActionLine["effects"]>[number]): boolean =>
+    !conditions.length && modifiers.length > 0 && modifiers.every((m) => m.concentration_saves);
   /** The damage a creature takes from something, by type, and whether that puts it at 0. */
   const measured = (t: EncounterCombatant, what: () => void) => {
     const was = { ...t.taken?.types };
@@ -15833,7 +15839,8 @@ function run(
       const regains =
         legend && monsterDef(ctx, c).legendary_actions.find((a) => a.name === legend.name)?.regains;
       if (regains && !outOfFight(ctx, c)) {
-        const amount = roll(regains, rng).total;
+        const { total: amount, rolls } = roll(regains, rng);
+        rng.note?.({ kind: "item", by: c.id, dice: rolls, total: amount, why: legend.name });
         mends(c, amount);
         notes.push(message("monster.feeds", { name: c.name, amount }));
       }

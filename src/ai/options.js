@@ -8,7 +8,7 @@ import { coverFrom, lineClear, look } from '../core/sight.js';
 import { sparing, transmuted, twins } from './arcane.js';
 import { auraWorth } from './holy.js';
 import { formsOf } from './martial.js';
-import { brokenWorth, bestWeapon, caution, dangerAt, feetLeft, feetTo, getsThrough, groundHarm, harm, looksImmune, modeOf, price, ruleWorth, seenAhead, suffers, typeFor, wanted, worth, worthOn } from './score.js';
+import { bestBlow, bestWeapon, brokenWorth, caution, dangerAt, feetLeft, feetTo, getsThrough, groundHarm, harm, looksImmune, modeOf, price, ruleWorth, seenAhead, suffers, typeFor, wanted, worth, worthOn } from './score.js';
 
 /** How many places are looked at closely. */
 const CLOSER = 8;
@@ -237,6 +237,8 @@ export function placeWorth(scene, space, goal, range = likedRange(scene), aid = 
     for (const x of burnt) sum += worthOn(scene, { roll: 'none', damage: { dice: me.minds.burns, flat: 0, types: ['fire'] } }, x);
   }
   if (!standing.length) return sum;
+  // Under the ground, a dragon can't use its Legendary Actions on anyone.
+  if (space.altitude < 0 && me.legendaryLeft) sum -= me.legendaryLeft * LOST_USE * bestBlow(scene);
   const unit = worth({ power: Math.max(me.power, 4) }) / TURNS_TO_MATTER;
   const nearest = Math.min(...standing.map((x) => distance(grid, space, x.space)));
   // Too close is judged by the nearest enemy, and too far by the one it wants to get at.
@@ -267,6 +269,8 @@ export function placeWorth(scene, space, goal, range = likedRange(scene), aid = 
   return sum;
 }
 const TURNS_TO_MATTER = 25;
+/** The part of its best attack that a Legendary Action is worth, on the average. */
+const LOST_USE = 0.6;
 
 const cover = ({ grid, profile }, { position: { x, y } }) => profile.cunning >= 0.3 && grid.cover.has(key(x, y));
 

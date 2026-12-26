@@ -35,7 +35,8 @@
     },
     "force": {
       "moves": 0,
-      "reach": 30
+      "reach": 30,
+      "unoccupied": true
     },
     "area": {
       "shape": "cube",

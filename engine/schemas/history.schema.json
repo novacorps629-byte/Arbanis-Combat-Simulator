@@ -1430,6 +1430,9 @@
                                     "speed_zero": {
                                       "type": "boolean"
                                     },
+                                    "lends_temp_hp": {
+                                      "type": "boolean"
+                                    },
                                     "extra_action": {
                                       "type": "array",
                                       "items": {
@@ -5068,6 +5071,9 @@
                           "speed_zero": {
                             "type": "boolean"
                           },
+                          "lends_temp_hp": {
+                            "type": "boolean"
+                          },
                           "extra_action": {
                             "type": "array",
                             "items": {
@@ -6675,6 +6681,9 @@
                                 "exclusiveMinimum": 0
                               },
                               "speed_zero": {
+                                "type": "boolean"
+                              },
+                              "lends_temp_hp": {
                                 "type": "boolean"
                               },
                               "extra_action": {
@@ -11719,6 +11728,9 @@
                     "exclusiveMinimum": 0
                   },
                   "speed_zero": {
+                    "type": "boolean"
+                  },
+                  "lends_temp_hp": {
                     "type": "boolean"
                   },
                   "extra_action": {

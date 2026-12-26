@@ -486,6 +486,9 @@
                     "speed_zero": {
                       "type": "boolean"
                     },
+                    "lends_temp_hp": {
+                      "type": "boolean"
+                    },
                     "extra_action": {
                       "type": "array",
                       "items": {
@@ -1676,6 +1679,9 @@
                           "exclusiveMinimum": 0
                         },
                         "speed_zero": {
+                          "type": "boolean"
+                        },
+                        "lends_temp_hp": {
                           "type": "boolean"
                         },
                         "extra_action": {
@@ -2941,6 +2947,9 @@
                       "speed_zero": {
                         "type": "boolean"
                       },
+                      "lends_temp_hp": {
+                        "type": "boolean"
+                      },
                       "extra_action": {
                         "type": "array",
                         "items": {
@@ -4131,6 +4140,9 @@
                             "exclusiveMinimum": 0
                           },
                           "speed_zero": {
+                            "type": "boolean"
+                          },
+                          "lends_temp_hp": {
                             "type": "boolean"
                           },
                           "extra_action": {
@@ -8652,6 +8664,9 @@
               "speed_zero": {
                 "type": "boolean"
               },
+              "lends_temp_hp": {
+                "type": "boolean"
+              },
               "extra_action": {
                 "type": "array",
                 "items": {
@@ -9502,6 +9517,9 @@
                   "exclusiveMinimum": 0
                 },
                 "speed_zero": {
+                  "type": "boolean"
+                },
+                "lends_temp_hp": {
                   "type": "boolean"
                 },
                 "extra_action": {
@@ -10813,6 +10831,9 @@
               "type": "integer",
               "minimum": 5,
               "maximum": 9007199254740991
+            },
+            "unoccupied": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -10850,6 +10871,9 @@
           "type": "integer",
           "minimum": 5,
           "maximum": 9007199254740991
+        },
+        "needs_melee_weapon": {
+          "type": "boolean"
         },
         "crowns": {
           "type": "boolean"
@@ -11724,6 +11748,9 @@
                           "exclusiveMinimum": 0
                         },
                         "speed_zero": {
+                          "type": "boolean"
+                        },
+                        "lends_temp_hp": {
                           "type": "boolean"
                         },
                         "extra_action": {

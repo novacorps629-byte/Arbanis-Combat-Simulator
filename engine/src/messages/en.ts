@@ -487,6 +487,7 @@ export const MESSAGES_EN = {
   "refusal.nothing_readied": "{name} has nothing readied",
   "refusal.already_used_reaction": "{name} has already used its reaction",
   "refusal.space": "{taken} is in that space",
+  "refusal.needs_melee_weapon": "{spell} needs a melee weapon, and {name} has none",
   "refusal.no_point_interest": "No point of interest '{id}'",
   "refusal.off_map": "{name} isn't on the map",
   "refusal.cant_thrown": "{attack} can't be thrown",
@@ -1255,6 +1256,7 @@ export const MESSAGES_EN = {
   "issue.background_for_bonuses": "Choose a background to apply its bonuses",
   "issue.apply_bonuses": "Apply your {background} bonuses",
   "issue.max_level": "Characters can't go past level {level}",
+  "issue.fixed_hit_points": "A {class} always takes the fixed Hit Points for a level, and never rolls them",
   "issue.hp_roll_too_high": "Hit Die roll {hp} is higher than a d{die}",
   "issue.multiclass": "Can't multiclass into {class}: {unmet, list, semicolon}",
   "issue.multiclass_needs":

@@ -19,6 +19,7 @@
         "type": "force"
       }
     ],
-    "arrives": 5
+    "arrives": 5,
+    "needs_melee_weapon": true
   }
 }

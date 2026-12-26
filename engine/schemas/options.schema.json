@@ -8371,6 +8371,9 @@
                   "speed_zero": {
                     "type": "boolean"
                   },
+                  "lends_temp_hp": {
+                    "type": "boolean"
+                  },
                   "extra_action": {
                     "type": "array",
                     "items": {

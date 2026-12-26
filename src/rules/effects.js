@@ -320,6 +320,8 @@ function spellEffect(state, me, { spell: id, slot_level: slot, pact, via, free, 
     ...(m.area && !m.force ? { area: { ...m.area, size: m.area.size + above * (m.upcast?.area ?? 0) } } : {}),
     ...(m.includes_self ? { onSelf: true } : {}),
     ...(m.zone ? { zone: true } : {}),
+    // Hunger of Hadar hurts whoever starts a turn in it, without a save.
+    ...(m.zone?.starts ? { starts: average(m.zone.starts.dice).dice } : {}),
     // A smite comes right after the hit it is for.
     ...(hit ? { smites: true, only: [hit.target] } : {}),
     // Command, Magic Weapon, and the conditions that Lesser Restoration ends.
@@ -877,7 +879,9 @@ export function abilitiesOf(state, who, listed, idOf) {
       if (casts?.shuns_light && isBright(state, who)) return [];
       if (m && (m.force || (kind === 'spell' && describesItself(m)))) return [];
       const spell = kind === 'spell' && around(state).catalog.spells[action.spell];
-      if (action.free && cost === 'action' && !levels.length && !isWorthAUse(spell, mostOf(entries, action.free))) return [];
+      // One use for many spells is kept for the strong ones. Sorcery Points pay for each by its level (P28).
+      const inPoints = action.free && me.character !== null && sheetOf(state, me.character).limited_uses.find(({ key }) => key === action.free)?.casts?.points;
+      if (action.free && !inPoints && cost === 'action' && !levels.length && !isWorthAUse(spell, mostOf(entries, action.free))) return [];
       // "On a turn, you can expend only one spell slot to cast a spell" (page 105).
       if (kind === 'spell' && action.slot_level && !action.free && memberOf(state, who).cast_this_turn?.slot) return [];
       // A spell with each slot that makes it stronger, the lowest first.

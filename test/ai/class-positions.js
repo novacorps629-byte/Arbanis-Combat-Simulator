@@ -51,6 +51,8 @@ const paladin = (level) => hero('paladin', level, { wanted: ['oath-of-devotion',
 const ranger = (level) => hero('ranger', level, { wanted: ['hunter', 'longbow', 'hunters-mark', 'entangle', 'magic-weapon', 'archery'], name: `p-ranger-${level}` });
 const rogue = (level) => hero('rogue', level, { wanted: ['thief', 'shortbow'], name: `p-rogue-${level}` });
 const sorcerer = (level) => hero('sorcerer', level, { wanted: ['draconic-sorcery', 'fireball', 'fire-bolt', 'shield', 'hold-person', 'banishment'], name: `p-sorcerer-${level}` });
+const aberrant = hero('sorcerer', 6, { wanted: ['aberrant-sorcery', 'fire-bolt'], name: 'p-aberrant-6' });
+const abjurer = hero('wizard', 6, { wanted: ['abjurer', 'mage-armor', 'shield', 'burning-hands', 'fire-bolt'], name: 'p-abjurer-6' });
 const warlock = (level, ...wanted) => hero('warlock', level, { wanted: ['fiend-patron', 'eldritch-blast', 'agonizing-blast', 'hex', 'poison-spray', 'fireball', 'ascendant-step', ...wanted], name: `p-warlock-${level}` });
 const wizard = (level) => hero('wizard', level, { wanted: ['evoker', 'fireball', 'hold-person', 'banishment'], name: `p-wizard-${level}` });
 const witch = (level) => hero('witch', level, { wanted: ['cauldron-witch', 'evil-eye', 'hideous-laughter', 'healing-word', 'hold-person'], name: `p-witch-${level}` });
@@ -204,6 +206,11 @@ export const classPositions = [
     best: ({ done }) => done.some(({ id, target }) => id.includes('fire-bolt') && target === 'troll-1'),
   },
   {
+    class: 'sorcerer', says: 'a level 6 Aberrant Sorcerer without slots pays for a spell with Sorcery Points, and doesn\'t fall back on Fire Bolt',
+    left: [`${aberrant} C5`], right: ['ogre H5'], as: 'careful-caster', change: (copy) => noSlots(copy, aberrant),
+    best: ({ done }) => done.some(({ action }) => action.free?.includes('psionic-sorcery')),
+  },
+  {
     class: 'warlock', says: 'four Ogres stand together before a level 5 Warlock: it uses a slot of Pact Magic on them all',
     left: [`${warlock(5)} B5`, `${fighter(5)} C8`], right: ['ogre I4', 'ogre I6', 'ogre K4', 'ogre K6'], as: {},
     best: both(({ state }) => sheet(state, warlock(5)).pact_slots_spent > 0, ({ done }) => done.some(({ action }) => action.area)),
@@ -237,6 +244,12 @@ export const classPositions = [
     class: 'wizard', says: 'a level 5 Wizard holds or blasts the Veteran in slots, and doesn\'t begin with a cantrip',
     left: [`${wizard(5)} B5`, `${fighter(5)} F5`], right: ['warrior-veteran H5', 'warrior-veteran H8'], as: {},
     best: ({ done }) => done.some(({ kind, action }) => kind === 'spell' && action.slot_level),
+  },
+  {
+    class: 'wizard', says: 'a level 6 Abjurer has Mage Armor and an Arcane Ward from before the fight, and keeps away from the Ogres',
+    left: [`${abjurer} C5`, `${fighter(6)} D5`], right: ['ogre H5', 'ogre H8'], as: 'careful-caster',
+    best: ({ state }) => sheet(state, abjurer).lasting.some(({ spell }) => spell === 'mage-armor') && sheet(state, abjurer).uses_spent['wizard:arcane-ward-made'] === 1
+      && state.encounter.combatants.filter(({ side }) => side === 'right').every(({ position: { x } }) => x - state.encounter.combatants[0].position.x > 1),
   },
   {
     class: 'witch', says: 'a level 5 Witch lays a hex with its Bonus Action beside a spell',

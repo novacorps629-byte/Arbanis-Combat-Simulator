@@ -299,6 +299,8 @@ A profile says how a creature likes to fight. Name one in a setup for a side or 
 
 A profile can leave settings out. The words that `target` and `rules` may use are in `src/ai/profile.js`, and `sim check` names any it doesn't know. `ruthless: true` lets a creature attack someone who is already down.
 
+`test/ai/class-positions.js` has positions with one clearly best move for each class, at levels 5 to 17, in the same form as `positions.js` (P28). What a side learns from a fight goes further since then: it counts which saves an enemy makes and fails with each ability, knows a creature that gets up again at 0 Hit Points unless fire or acid stops it, and applies what one creature has shown to others that are plainly of the same kind.
+
 `npm run tactics:speed` times 100 fights with each kind of tactics on both sides.
 
 ## The official comparison

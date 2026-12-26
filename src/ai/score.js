@@ -783,6 +783,7 @@ export function worthOn(scene, given, target, { mode = 0, cover = 0, attacks = 1
   expected *= attacks * (does.times ?? 1) * dulls * (does.waits ? 0.7 : 1);
   // A wound, a stomach or a fire goes on hurting (P31).
   if (does.later) expected += does.later * chance * dulls;
+  if (does.starts) expected += does.starts * dulls;
   // Festering Hex: again with each failed save, as long as they go on failing. Ripening needs another of her curses.
   if (does.festers) {
     const again = failChance(does.dc, save);

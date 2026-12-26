@@ -345,6 +345,9 @@
           "away": {
             "type": "boolean"
           },
+          "gnawed": {
+            "type": "boolean"
+          },
           "notes": {
             "default": "",
             "type": "string"

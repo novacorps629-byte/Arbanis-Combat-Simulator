@@ -104,6 +104,24 @@ function gone(scene, options) {
   return best;
 }
 
+/** One more of its brood (P38), as near to the enemies as it can come out. */
+function brought(scene, options) {
+  const near = ({ to }) => Math.min(...scene.standing.map((x) => distance(scene.grid, x.space, { position: parseSquare(to), size: 1, altitude: 0 })));
+  const option = options.reduce((a, b) => (near(b) < near(a) ? b : a));
+  return { value: worthOn(scene, option.does, scene.me), option };
+}
+
+/** Whoever comes when it calls (P38), if that brings it nearer to the enemies too. */
+function called(scene, options) {
+  const helps = options.filter(({ orders }) => {
+    const x = scene.friends.find(({ id }) => id === orders);
+    const apart = (space) => Math.min(...scene.standing.map((y) => distance(scene.grid, space, y.space)));
+    return x?.space && apart(x.space) > 5 && apart(scene.me.space) < apart(x.space);
+  });
+  const option = helps.sort((a, b) => b.nearer - a.nearer)[0];
+  return option ? { value: 0.004 * option.nearer, option } : null;
+}
+
 /** How many of these creatures have a turn before its own. */
 function comingFirst({ view, me }, those) {
   const { order, turn, creatures } = view;
@@ -119,7 +137,10 @@ export function legendaryAnswer(scene, ways) {
   if (!standing.length || !me.space) return null;
   const lines = new Map();
   for (const option of ways) lines.set(option.line, [...(lines.get(option.line) ?? []), option]);
-  const all = [...lines.values()].map((options) => (options[0].goes ? gone(scene, options) : aimed(scene, options))).filter(Boolean);
+  const all = [...lines.values()].map((options) => {
+    const [{ goes, does, orders }] = options;
+    return goes ? gone(scene, options) : does?.summons ? brought(scene, options) : orders ? called(scene, options) : aimed(scene, options);
+  }).filter(Boolean);
   // The next use that attacks or casts would end its Invisibility, so that is for when no such use is to come.
   const later = Math.min(me.legendaryLeft - 1, comingFirst(scene, view.creatures));
   const instead = Math.max(0, ...all.filter(({ hides }) => !hides).map(({ value }) => value));

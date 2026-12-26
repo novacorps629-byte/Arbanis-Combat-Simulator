@@ -55,6 +55,9 @@ const schema = (s: z.ZodType, title: string, list: boolean) => {
   const json = z.toJSONSchema(list ? z.union([s, z.array(s)]) : s, {
     io: "input",
     unrepresentable: "any",
+    // A shape used in many places is written once: the monsters' schema had grown to 11 MB, and the
+    // function a validator made of it no longer fit on the stack (our change, P38).
+    reused: "ref",
   });
   return `${JSON.stringify({ ...json, title }, null, 2)}\n`;
 };

@@ -5,6 +5,7 @@
 
 import * as engine from '../../engine/dist/index.js';
 import { isChoice, tooSlow } from '../rules/stat-block.js';
+import { beastsFor, madeFrom, marks } from '../rules/templates.js';
 import { NOT_ON_WINDOWS } from './builder.js';
 import { problemsIn } from './fight.js';
 import { importMonsterText } from './import-monster.js';
@@ -33,11 +34,12 @@ const UNTIL = {
 };
 
 /** One thing that happens to a target: "Grappled (escape DC 14), if it is Large or smaller". */
-function effectOf({ conditions = [], push, pull, save, until, repeats, second, escape_dc: escape, max_size: most, charge, ...more }) {
+function effectOf({ conditions = [], push, pull, lifts, save, until, repeats, second, escape_dc: escape, max_size: most, charge, ...more }) {
   const what = [
     ...conditions.map((x) => capital(plain(x))),
     push && `pushed ${push} feet`,
     pull && `pulled ${pull} feet`,
+    lifts && `floats ${lifts} feet up`,
     second?.conditions && `then ${second.conditions.map((x) => capital(plain(x))).join(' and ')}`,
   ].filter(Boolean);
   const how = [
@@ -58,8 +60,9 @@ const areaOf = ({ shape, size, width }) => (shape === 'emanation' ? `everyone wi
 const REACHES = { melee: 'Melee', ranged: 'Ranged', melee_or_ranged: 'Melee or ranged' };
 
 /** What the simulator does with an ability, as short sentences. Empty when its data says nothing to show. */
-function doesOf({ attack, save, casts, aura, attacks, parry, redirect, regeneration, deed, uses, regains }, spells, legendary = false) {
+function doesOf({ attack, save, casts, aura, attacks, parry, redirect, regeneration, deed, uses, regains, charged, flowers, startles, trigger }, spells, legendary = false) {
   const does = [];
+  if (charged) does.push(`${charged.dice} more ${capital(charged.type)} damage on its first hit of each turn.`);
   if (legendary && deed?.do === 'move') does.push(`Moves up to ${deed.share === 1 ? '' : 'half '}its ${deed.flies ? 'Fly ' : ''}Speed${deed.safe ? ' without provoking Opportunity Attacks' : ''}.`);
   if (legendary && deed?.do === 'teleport') does.push(`Teleports up to ${deed.feet} feet.`);
   if (attack) {
@@ -68,8 +71,9 @@ function doesOf({ attack, save, casts, aura, attacks, parry, redirect, regenerat
     for (const effect of attack.on_hit ?? []) does.push(`Then: ${effectOf(effect)}.`);
   }
   if (save) {
-    does.push(`${ABILITIES[save.ability]} save, DC ${save.dc}, for ${save.area ? areaOf(save.area) : 'one creature'}${save.range ? `${save.area ? ',' : ''} within ${save.range} feet` : ''}.`);
-    if (save.damage.length) does.push(`${damageOf(save.damage)} damage${save.on_success === 'half' ? ', half on a success' : ''}.`);
+    does.push(`${ABILITIES[save.ability]} save, DC ${save.dc}, for ${flowers ? 'the nearest enemy' : startles ? 'whoever hits it in melee' : save.area ? areaOf(save.area) : 'one creature'}${flowers ? ` within ${save.area.size} feet` : save.range ? `${save.area ? ',' : ''} within ${save.range} feet` : ''}${{ turn_start: ', as their turn starts', own_turn_end: ', at the end of its turn' }[trigger] ?? ''}.`);
+    if (flowers) does.push(`${save.damage[0].dice} ${listing(flowers.map(capital), 'or')} damage, at random.`);
+    else if (save.damage.length) does.push(`${damageOf(save.damage)} damage${save.on_success === 'half' ? ', half on a success' : ''}.`);
     for (const effect of save.effects ?? []) does.push(`On a failure: ${effectOf(effect)}.`);
   }
   if (aura) does.push(`${damageOf(aura.damage)} damage to everyone within ${aura.size} feet, on each of its turns.`);
@@ -206,15 +210,24 @@ function clashOf({ conflict, monster }) {
 
 const setupsWith = (id, { setups }) => [...setups.values()].filter(({ sides }) => sides.some(({ members }) => members.some(({ use }) => use === id)));
 
-async function read({ text, name }, content, root) {
+/** What the page offers under "Change a Beast": the two templates, the Beasts for each, and the ten marks. */
+export const templatesFor = ({ catalog }) => ({
+  templates: [{ id: 'changed', name: 'Changed Beast' }, { id: 'flower-marked', name: 'Flower-Marked Beast' }].map((x) => ({ ...x, beasts: beastsFor(x.id, catalog.monsters) })),
+  marks,
+});
+
+async function read({ text, name, make }, content, root) {
+  const how = { contentRoot: root, ...(tidy(name) ? { name: tidy(name) } : {}) };
+  if (make) return importMonsterText('', content, { ...how, made: madeFrom(Object(make), content.catalog.monsters) });
   if (typeof text !== 'string' || !text.trim()) refuse('Paste the text of a stat block first.');
   if (text.length > LONGEST_TEXT) refuse('That is too long for one stat block. Paste one creature at a time.');
-  return importMonsterText(text, content, { contentRoot: root, ...(tidy(name) ? { name: tidy(name) } : {}) });
+  return importMonsterText(text, content, how);
 }
 
 /**
  * Reads the text of a stat block. Nothing is saved.
- * @param {{ text: string, name?: string }} sent `name` instead of the one in the text
+ * @param {{ text?: string, make?: { template: string, beast: string, mark?: string }, name?: string }} sent `make`:
+ *   a template to put on a Beast, instead of a text; `name` instead of the creature's own
  */
 export async function readCreature(sent, content, root) {
   const found = await read(sent, content, root);
@@ -258,7 +271,7 @@ function spellsMissing(monster, content) {
 
 /**
  * Saves a creature for any fight.
- * @param {{ text: string, name?: string, replace?: boolean }} sent `replace` writes over one that was pasted before
+ * @param {{ text?: string, make?: object, name?: string, replace?: boolean }} sent `replace` writes over one that was pasted before
  * @returns {Promise<{ id: string, name: string }>}
  */
 export async function saveCreature(sent, content, root) {
@@ -277,6 +290,7 @@ export async function saveCreature(sent, content, root) {
       if (problem) refuse(`The saved fight "${setup.name ?? setup.id}" wouldn't work any more: ${problem} Take another name, or change that fight first.`);
     }
   }
-  await importMonsterText(sent.text, content, { contentRoot: root, save: true, replace: conflict === 'pasted', ...(tidy(sent.name) ? { name: tidy(sent.name) } : {}) });
+  const made = sent.make ? { made: madeFrom(Object(sent.make), content.catalog.monsters) } : {};
+  await importMonsterText(sent.text ?? '', content, { contentRoot: root, save: true, replace: conflict === 'pasted', ...made, ...(tidy(sent.name) ? { name: tidy(sent.name) } : {}) });
   return { id, name };
 }

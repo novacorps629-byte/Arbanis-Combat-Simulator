@@ -4888,6 +4888,9 @@
                   "away": {
                     "type": "boolean"
                   },
+                  "gnawed": {
+                    "type": "boolean"
+                  },
                   "notes": {
                     "default": "",
                     "type": "string"
@@ -6458,8 +6461,14 @@
             "ally": {
               "type": "string"
             },
+            "attack": {
+              "type": "string"
+            },
             "multiattack": {
               "type": "boolean"
+            },
+            "item": {
+              "type": "string"
             },
             "form": {
               "type": "string"
@@ -8309,6 +8318,21 @@
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991
+                  },
+                  "locks": {
+                    "type": "string"
+                  },
+                  "gnaws": {
+                    "type": "string"
+                  },
+                  "with_item": {
+                    "type": "string"
+                  },
+                  "overlooks": {
+                    "type": "boolean"
+                  },
+                  "forgotten": {
+                    "type": "boolean"
                   },
                   "speeds": {
                     "type": "object",
@@ -11597,6 +11621,27 @@
             "type",
             "id",
             "away"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "set_gnawed"
+            },
+            "id": {
+              "type": "string"
+            },
+            "gnawed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "gnawed"
           ],
           "additionalProperties": false
         },

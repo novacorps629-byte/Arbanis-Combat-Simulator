@@ -2,6 +2,17 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "anyOf": [
     {
+      "$ref": "#/$defs/__schema0"
+    },
+    {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/__schema0"
+      }
+    }
+  ],
+  "$defs": {
+    "__schema0": {
       "type": "object",
       "properties": {
         "id": {
@@ -38,11 +49,7 @@
           "default": null,
           "anyOf": [
             {
-              "type": "string",
-              "enum": [
-                "advantage",
-                "disadvantage"
-              ]
+              "$ref": "#/$defs/__schema1"
             },
             {
               "type": "null"
@@ -53,11 +60,7 @@
           "default": null,
           "anyOf": [
             {
-              "type": "string",
-              "enum": [
-                "advantage",
-                "disadvantage"
-              ]
+              "$ref": "#/$defs/__schema1"
             },
             {
               "type": "null"
@@ -68,11 +71,7 @@
           "default": null,
           "anyOf": [
             {
-              "type": "string",
-              "enum": [
-                "advantage",
-                "disadvantage"
-              ]
+              "$ref": "#/$defs/__schema1"
             },
             {
               "type": "null"
@@ -117,11 +116,7 @@
           "default": null,
           "anyOf": [
             {
-              "type": "string",
-              "enum": [
-                "advantage",
-                "disadvantage"
-              ]
+              "$ref": "#/$defs/__schema1"
             },
             {
               "type": "null"
@@ -132,11 +127,7 @@
           "default": null,
           "anyOf": [
             {
-              "type": "string",
-              "enum": [
-                "advantage",
-                "disadvantage"
-              ]
+              "$ref": "#/$defs/__schema1"
             },
             {
               "type": "null"
@@ -190,198 +181,13 @@
       ],
       "additionalProperties": false
     },
-    {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "pattern": "^[a-z0-9][a-z0-9-]*$"
-          },
-          "name": {
-            "type": "string"
-          },
-          "source": {
-            "default": "homebrew",
-            "type": "string"
-          },
-          "description": {
-            "default": "",
-            "type": "string"
-          },
-          "speed_zero": {
-            "default": false,
-            "type": "boolean"
-          },
-          "implies": {
-            "default": [],
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "levels": {
-            "default": false,
-            "type": "boolean"
-          },
-          "attack_rolls": {
-            "default": null,
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "advantage",
-                  "disadvantage"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "attacked": {
-            "default": null,
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "advantage",
-                  "disadvantage"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "attacked_beyond_5ft": {
-            "default": null,
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "advantage",
-                  "disadvantage"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "critical_within_5ft": {
-            "default": false,
-            "type": "boolean"
-          },
-          "fail_saves": {
-            "default": [],
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "str",
-                "dex",
-                "con",
-                "int",
-                "wis",
-                "cha"
-              ]
-            }
-          },
-          "save_disadvantage": {
-            "default": [],
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "str",
-                "dex",
-                "con",
-                "int",
-                "wis",
-                "cha"
-              ]
-            }
-          },
-          "initiative": {
-            "default": null,
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "advantage",
-                  "disadvantage"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "ability_checks": {
-            "default": null,
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "advantage",
-                  "disadvantage"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "except_against_source": {
-            "default": false,
-            "type": "boolean"
-          },
-          "first_attack_only": {
-            "type": "boolean"
-          },
-          "speed_halved": {
-            "type": "boolean"
-          },
-          "no_reactions": {
-            "type": "boolean"
-          },
-          "no_actions": {
-            "type": "boolean"
-          },
-          "no_verbal": {
-            "type": "boolean"
-          },
-          "no_teleport": {
-            "type": "boolean"
-          },
-          "curse": {
-            "type": "boolean"
-          },
-          "festers": {
-            "type": "boolean"
-          },
-          "branded": {
-            "type": "boolean"
-          },
-          "fewer_attacks": {
-            "type": "boolean"
-          },
-          "wastes": {
-            "type": "boolean"
-          },
-          "dooms": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "name"
-        ],
-        "additionalProperties": false
-      }
+    "__schema1": {
+      "type": "string",
+      "enum": [
+        "advantage",
+        "disadvantage"
+      ]
     }
-  ],
+  },
   "title": "conditions content"
 }

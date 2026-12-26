@@ -1,0 +1,119 @@
+{
+  "id": "glass-antlered-stag",
+  "name": "Glass-Antlered Stag",
+  "source": "arbanis",
+  "description": "A stag with antlers of glass that hold magic. From the sheets Allen approved on 25 December 2026 (D178).",
+  "size": "Large",
+  "creature_type": "Monstrosity",
+  "alignment": "Unaligned",
+  "armor_class": 12,
+  "initiative": 2,
+  "hit_points": 45,
+  "hit_dice": "6d10+12",
+  "speed": {
+    "walk": 50
+  },
+  "abilities": {
+    "str": 17,
+    "dex": 15,
+    "con": 14,
+    "int": 2,
+    "wis": 12,
+    "cha": 8
+  },
+  "saving_throws": {
+    "str": 3,
+    "dex": 2,
+    "con": 2,
+    "int": -4,
+    "wis": 1,
+    "cha": -1
+  },
+  "skills": {
+    "perception": 3
+  },
+  "senses": "Darkvision 60 ft., Passive Perception 13",
+  "passive_perception": 13,
+  "languages": "None",
+  "cr": "2",
+  "xp": 450,
+  "proficiency_bonus": 2,
+  "traits": [
+    {
+      "name": "Glass Antlers",
+      "text": "The first time the stag takes Bludgeoning or Thunder damage, its antlers shatter. _Dexterity Saving Throw:_ DC 12, each creature in a 10-foot Emanation originating from the stag. _Failure:_ 7 (2d6) Slashing damage. The stag's Ram then no longer deals Force damage.",
+      "shatters": {
+        "types": [
+          "bludgeoning",
+          "thunder"
+        ],
+        "attack": "Ram",
+        "loses": "force"
+      },
+      "save": {
+        "ability": "dex",
+        "dc": 12,
+        "damage": [
+          {
+            "average": 7,
+            "dice": "2d6",
+            "bonus": 0,
+            "type": "slashing"
+          }
+        ],
+        "area": {
+          "shape": "emanation",
+          "size": 10,
+          "width": 5
+        }
+      }
+    },
+    {
+      "name": "Weathered",
+      "text": "The stag has Advantage on saving throws against spells and other magical effects.",
+      "save_advantage": "magic"
+    }
+  ],
+  "actions": [
+    {
+      "name": "Ram",
+      "text": "_Melee Attack Roll:_ +5, reach 5 ft. _Hit:_ 10 (2d6 + 3) Piercing damage plus 3 (1d6) Force damage. If the target is a Large or smaller creature and the stag moved 20+ feet straight toward it immediately before the hit, the target takes an extra 7 (2d6) Piercing damage and has the Prone condition.",
+      "attack": {
+        "kind": "melee",
+        "bonus": 5,
+        "reach": 5,
+        "damage": [
+          {
+            "average": 10,
+            "dice": "2d6",
+            "bonus": 3,
+            "type": "piercing"
+          },
+          {
+            "average": 3,
+            "dice": "1d6",
+            "bonus": 0,
+            "type": "force"
+          },
+          {
+            "average": 7,
+            "dice": "2d6",
+            "bonus": 0,
+            "type": "piercing",
+            "when": "charge"
+          }
+        ],
+        "charge": 20,
+        "on_hit": [
+          {
+            "max_size": "large",
+            "charge": 20,
+            "conditions": [
+              "prone"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

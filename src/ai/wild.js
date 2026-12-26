@@ -53,6 +53,15 @@ export function wildSteps(scene, { options, elsewhere, acted }) {
       if (value > 0) steps.push({ first: true, value, option: again, why: 'to take another shape' });
     }
   }
+  // A Druid of the Moon casts with its action first, and has its Bonus Action left for a form (P53).
+  if (acted && !me.shape && me.circle?.moon) {
+    const cost = price(scene, { limited: true, share: 1 / Math.max(1, me.circle.uses.left) });
+    const ways = options.filter(({ id, does }) => id.startsWith('shape:') && does?.shape).map((option) => {
+      const { shape } = option.does;
+      return { option, value: 0.3 * TURNS * bestStrikeOf(scene, shape) + cushion(scene, shape.temporary, me) + ((shape.ac - me.ac) / 20) * 0.5 * me.power - cost };
+    }).sort((a, b) => b.value - a.value);
+    if (ways[0]?.value > 0) steps.push({ value: ways[0].value, option: ways[0].option, why: 'to fight in another shape' });
+  }
   if (me.shape?.source === 'wild-shape') {
     // Back to its own form with its Bonus Action, when a spell can then wake a friend with its action.
     const own = options.find(({ id }) => id === 'shape:own');

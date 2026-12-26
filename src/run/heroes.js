@@ -110,8 +110,9 @@ export function makeHero(recipe, catalog, marks, name = catalog.classes[recipe.c
 
   // Wild Shape (page 42): the forms asked for, and then the strongest.
   if (classId === 'druid' && level > 1) {
-    const asked = wants.filter((id) => engine.formProblem(catalog, id, level) === null);
-    build = { ...build, forms: [...new Set([...asked, ...bestForms(catalog, level)])].slice(0, engine.formsKnown(level)) };
+    const moon = engine.computeSheet(build, catalog).rules.includes('circle_forms');
+    const asked = wants.filter((id) => engine.formProblem(catalog, id, level, moon) === null);
+    build = { ...build, forms: [...new Set([...asked, ...bestForms(catalog, level, moon)])].slice(0, engine.formsKnown(level)) };
   }
 
   // Some spells come with a subclass, without a choice.

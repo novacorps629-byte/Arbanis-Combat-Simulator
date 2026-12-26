@@ -58,8 +58,8 @@ const powerOf = (form) => {
 };
 
 /** The forms a Druid of this level does best to know: those that fight well on land, the strongest first. */
-export const bestForms = (catalog, level) => Object.values(catalog.monsters)
-  .filter((form) => engine.formProblem(catalog, form.id, level) === null && (form.speed.walk ?? 0) >= 30)
+export const bestForms = (catalog, level, moon = false) => Object.values(catalog.monsters)
+  .filter((form) => engine.formProblem(catalog, form.id, level, moon) === null && (form.speed.walk ?? 0) >= 30)
   .sort((a, b) => powerOf(b) * (10 + b.armor_class) - powerOf(a) * (10 + a.armor_class) || (a.id < b.id ? -1 : 1))
   .slice(0, engine.formsKnown(level))
   .map(({ id }) => id);
@@ -107,7 +107,10 @@ export function addShapes(state, me, { add, canPay }) {
   // The form it has can be taken again: "until you use Wild Shape again" (page 42).
   for (const id of wild?.forms ?? []) {
     const form = catalog.monsters[id];
-    const shape = { ...numbersOf(form), temporary: wild.temp_hp, casts: rules.includes('beast_spells') };
+    const numbers = numbersOf(form);
+    // Circle Forms: 13 and the Wisdom modifier, if that is better (circle-of-the-moon.json).
+    const ac = rules.includes('circle_forms') ? Math.max(numbers.ac, 13 + viewOf(state, me.id).modifiers.wis) : numbers.ac;
+    const shape = { ...numbers, ac, temporary: wild.temp_hp, casts: rules.includes('beast_spells') };
     option(id, `Wild Shape: ${form.name}`, { roll: 'none', damage: nothing, range: 0, limited: true, shape });
   }
 }

@@ -1087,7 +1087,11 @@
                         "lunging",
                         "known",
                         "tree_life",
-                        "stepped"
+                        "stepped",
+                        "opened",
+                        "handed",
+                        "stolen",
+                        "omen"
                       ]
                     },
                     "kept": {
@@ -1583,6 +1587,23 @@
                             },
                             "unarmed": {
                               "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "dice",
+                            "type"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "melee_damage": {
+                          "type": "object",
+                          "properties": {
+                            "dice": {
+                              "type": "string",
+                              "pattern": "^\\d+d\\d+$"
+                            },
+                            "type": {
+                              "type": "string"
                             }
                           },
                           "required": [
@@ -4854,7 +4875,11 @@
               "lunging",
               "known",
               "tree_life",
-              "stepped"
+              "stepped",
+              "opened",
+              "handed",
+              "stolen",
+              "omen"
             ]
           },
           "kept": {
@@ -5350,6 +5375,23 @@
                   },
                   "unarmed": {
                     "type": "boolean"
+                  }
+                },
+                "required": [
+                  "dice",
+                  "type"
+                ],
+                "additionalProperties": false
+              },
+              "melee_damage": {
+                "type": "object",
+                "properties": {
+                  "dice": {
+                    "type": "string",
+                    "pattern": "^\\d+d\\d+$"
+                  },
+                  "type": {
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -6983,6 +7025,23 @@
                       },
                       "unarmed": {
                         "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "dice",
+                      "type"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "melee_damage": {
+                    "type": "object",
+                    "properties": {
+                      "dice": {
+                        "type": "string",
+                        "pattern": "^\\d+d\\d+$"
+                      },
+                      "type": {
+                        "type": "string"
                       }
                     },
                     "required": [
@@ -11633,6 +11692,23 @@
                       },
                       "unarmed": {
                         "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "dice",
+                      "type"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "melee_damage": {
+                    "type": "object",
+                    "properties": {
+                      "dice": {
+                        "type": "string",
+                        "pattern": "^\\d+d\\d+$"
+                      },
+                      "type": {
+                        "type": "string"
                       }
                     },
                     "required": [

@@ -223,7 +223,6 @@ import {
   placeOf,
   swallowedApart,
 } from "./monster-effects";
-import { brewDose, type SaveSource, witchcraft } from "./witchcraft";
 import {
   applyAction,
   carriedItems,
@@ -237,15 +236,17 @@ import {
 import { refusalCode } from "./refusals";
 import { afterCast, castTurnRefusals, dazeRefusal, planMetamagic, turnUses } from "./spell-turn";
 import {
+  ATTACK_ACTION,
   CANTRIP_ATTACK,
   CAST_ACTION,
+  isGranted,
   maneuverSkills,
   subclassFeatures,
-  ATTACK_ACTION,
-  isGranted,
   superiorityOf,
 } from "./subclasses";
 import { ELEMENTS, isRooted, SMITTEN } from "./subclasses-second";
+import { burnsOf } from "./subclasses-third";
+import { brewDose, type SaveSource, witchcraft } from "./witchcraft";
 import { wonderOf } from "./wonder";
 
 export class EncounterError extends Error {
@@ -397,7 +398,11 @@ function subclassRolls(
 ): Pick<Combatant, "fanatical_focus" | "living_legend" | "maneuver_checks"> {
   const skills = maneuverSkills(rules);
   const focus = rules.includes("fanatical_focus") && !c.refocused;
-  const legend = rules.includes("living_legend") && !c.used.reaction;
+  const legend =
+    rules.includes("living_legend") &&
+    !c.used.reaction &&
+    !conditionsOf(ctx, c).has("incapacitated") &&
+    !conditionSays(ctx, c, "no_reactions");
   if (!skills.length && !focus && !legend) return {};
   const sheet = computePlaySheet(ref.build, ref.state, ctx.catalog);
   const raging = sheet.toggles.some((t) => t.active && t.key.endsWith(":rage"));
@@ -1833,6 +1838,8 @@ function run(
     reroll?: HitReroll;
     reroll_advantage?: boolean;
     before?: boolean;
+    /** Whom the attack it changes is at (Improved Warding Flare). */
+    at?: string | undefined;
     /** It took no Reaction (Guided Strike on its user's own roll). */
     free?: boolean;
     /** The use it spends instead of the Reaction (Marked Fate). */
@@ -1909,6 +1916,7 @@ function run(
         if (!m.replaces && helps !== ally) return false;
         const use = a.uses ? sheet.play.uses.find((u) => u.key === a.uses) : null;
         if (a.uses && (!use || use.max - use.spent < a.cost)) return false;
+        if (!subclasses.foretold(x, a.key)) return false;
         const near = struck ?? roller;
         if (m.sees && !canSee(e, ctx, x, near)) return false;
         const d = a.range === null || near.id === x.id ? null : feetApart(ctx, x, near);
@@ -2064,7 +2072,15 @@ function run(
       bonus: m.bonus,
       d20: m.replaces ? m.bonus : null,
       used: () =>
-        reacted.push({ by: x.id, key: f.key, name: f.name, amount: 0, sign: 1, before: true }),
+        reacted.push({
+          by: x.id,
+          key: f.key,
+          name: f.name,
+          amount: 0,
+          sign: 1,
+          before: true,
+          at: roll.at?.id,
+        }),
     })),
     ...witch.before(roll),
     ...foretellings(roll),
@@ -2850,12 +2866,15 @@ function run(
         dealt = taken.dealt;
         hurt(c, before, instances, defenses);
         warded = t.hp > 0 && taken.hp === 0 ? wardOf(c, taken.died) : null;
-        if (!warded && t.hp > 0 && taken.hp === 0) rescued = subclasses.rescues(c);
+        if (!warded && t.hp > 0 && taken.hp === 0) rescued = subclasses.rescues(c, taken.died);
         if (warded || rescued) survives = true;
         else if (c.monster !== null && t.hp > 0 && taken.hp === 0) {
           survives = fortitude(c, t, instances, dealt, a.critical ?? false);
         }
-        if (dealt > 0 && damager && damager.id !== c.id) acted.add(damager.id);
+        if (dealt > 0 && damager && damager.id !== c.id) {
+          acted.add(damager.id);
+          subclasses.wounded(c, damager);
+        }
       }
       if (c.monster !== null) {
         const alive = !c.defeated;
@@ -3381,13 +3400,18 @@ function run(
             ? { by, what: "effect" }
             : spellSource(effect.source, effect.label);
       const save = against(source, () =>
-        rollSavingThrow(warded(effect.source, c, encounterCombatant(e, c.id, ctx)), ability, dc, {
-          rng,
-          decide,
-          modes,
-          why: effect.label,
-          against: same.map((x) => x.condition),
-        }),
+        rollSavingThrow(
+          basking(effect.label, warded(effect.source, c, encounterCombatant(e, c.id, ctx)), c),
+          ability,
+          dc,
+          {
+            rng,
+            decide,
+            modes,
+            why: effect.label,
+            against: same.map((x) => x.condition),
+          },
+        ),
       );
       spendLegendaryResistance(c, save);
       const told = { name: c.name, label: effect.label, save: saveText(save) };
@@ -3444,12 +3468,17 @@ function run(
       const { ability, dc } = mark.repeat_save;
       const { heightened } = mark.repeat_save;
       const save = against(spellSource(mark.by, mark.label), () =>
-        rollSavingThrow(warded(mark.by, c, encounterCombatant(e, c.id, ctx)), ability, dc, {
-          rng,
-          decide,
-          why: mark.label,
-          modes: heightened ? [modeReason("disadvantage", message("reason.heightened"))] : [],
-        }),
+        rollSavingThrow(
+          basking(mark.label, warded(mark.by, c, encounterCombatant(e, c.id, ctx)), c),
+          ability,
+          dc,
+          {
+            rng,
+            decide,
+            why: mark.label,
+            modes: heightened ? [modeReason("disadvantage", message("reason.heightened"))] : [],
+          },
+        ),
       );
       spendLegendaryResistance(c, save);
       const told = { name: c.name, label: mark.label, save: saveText(save) };
@@ -3570,6 +3599,11 @@ function run(
     const { label } = ward;
     const mode = { label, mode: "advantage" as const, rolls: ["save" as const], abilities: [] };
     return { ...view, roll_modes: [...(view.roll_modes ?? []), { ...mode, against: false }] };
+  };
+  /** Corona of Light, on a later save against a spell that burns. */
+  const basking = (label: string, view: Combatant, t: EncounterCombatant): Combatant => {
+    const spell = spellNamed(label);
+    return spell ? subclasses.dazzled(t, burnsOf(spell), view) : view;
   };
   /** The same for a spell: Freedom of Movement keeps magic from holding `t` (p. 134). */
   const guardedFromSpell = (
@@ -4356,6 +4390,7 @@ function run(
   const duplicateHit = (c: EncounterCombatant, t: EncounterCombatant): boolean => {
     // Mislead (p. 150): "an illusory double of you appears where you are standing". Our reading: the
     // first hit of each creature goes through it, while nobody sees the caster.
+    if (subclasses.majestic(c, t)) return true;
     const twin = e.marks.find((m) => m.on === t.id && m.modifier?.double);
     if (twin?.modifier && !canSee(e, ctx, c, t)) {
       const seen_by = twin.modifier.seen_by ?? [];
@@ -5123,7 +5158,11 @@ function run(
     if (!who.length) return;
     const views = evading(
       who,
-      who.map((t) => guardedFromSpell(caster, t, encounterCombatant(e, t.id, ctx))),
+      who.map((t) => {
+        const types = z.damage.map((x) => x.type);
+        const view = guardedFromSpell(caster, t, encounterCombatant(e, t.id, ctx));
+        return z.spell ? subclasses.dazzled(t, types, view) : view;
+      }),
     );
     const r = against(spellSource(z.by, z.label), () =>
       saveAgainst({ ...save, conditions: z.conditions }, z.damage, views, {
@@ -5716,11 +5755,16 @@ function run(
       if (outOfFight(ctx, c)) continue;
       const { ability, dc } = m.repeat_save;
       const save = against(spellSource(m.by, m.label), () =>
-        rollSavingThrow(warded(m.by, c, encounterCombatant(e, c.id, ctx)), ability, dc, {
-          rng,
-          decide,
-          why: m.label,
-        }),
+        rollSavingThrow(
+          basking(m.label, warded(m.by, c, encounterCombatant(e, c.id, ctx)), c),
+          ability,
+          dc,
+          {
+            rng,
+            decide,
+            why: m.label,
+          },
+        ),
       );
       spendLegendaryResistance(c, save);
       const saved = { name: c.name, label: m.label, save: saveText(save) };
@@ -7031,6 +7075,13 @@ function run(
       (ELEMENTS as readonly string[]).includes(options.damage_type)
     )
       attacker = withType(attacker, attackName, options.damage_type);
+    // Improved Circle Forms (Circle of the Moon; our addition): Radiant instead of its own type.
+    else if (
+      options.damage_type === "radiant" &&
+      attacker.rules.includes("improved_circle_forms") &&
+      shapeOf(c)?.source === "wild-shape"
+    )
+      attacker = withType(attacker, attackName, "radiant");
     let line = attacker.attacks.find((a) => a.name === attackName);
     // Tactical Master (Fighter, SRD p. 48; our addition): "When you attack with a weapon whose
     // mastery property you can use, you can replace that property with the Push, Sap, or Slow
@@ -7236,6 +7287,7 @@ function run(
           ? [{ dice: extra.dice, type: extra.type }]
           : [],
       ),
+      ...(melee ? modifiersOn(e, c.id).flatMap(({ modifier: m }) => m.melee_damage ?? []) : []),
       ...suffered(c, t),
       ...boosted(c, t, options.element),
     ];
@@ -7333,6 +7385,7 @@ function run(
           subclasses.guard(t),
         ].flat(),
         boost: own.boost,
+        certain: own.certain,
         on_hit: own.on_hit,
         holds,
         savage,
@@ -7732,6 +7785,7 @@ function run(
         notes.push(message("cunning.too_large", { name: t.name }));
         continue;
       }
+      if (effect === "trip") subclasses.tripsToo(c, t, dc);
       // Poison, Daze and Knock Out: a Constitution save; Trip and Obscure: Dexterity.
       const ability = ["poison", "daze", "knock_out"].includes(effect) ? "con" : "dex";
       const save = rollSavingThrow(warded(c.id, t, encounterCombatant(e, t.id, ctx)), ability, dc, {
@@ -9088,10 +9142,14 @@ function run(
     }
     for (const [i, t] of targets.entries()) {
       const type = creatureTypeOf(ctx, t);
+      const view = views[i] as Combatant;
+      if (casting && options.no_slot && subclasses.obeys(c, t, spell)) {
+        const fail_saves = { ...view.condition_rolls.fail_saves, [casting.ability]: "Charmed" };
+        views[i] = { ...view, condition_rolls: { ...view.condition_rolls, fail_saves } };
+      }
       if (casting?.succeed_types?.includes(type.toLowerCase())) succeed.set(i, type);
       // Blight: "A Plant creature automatically fails the save."
       if (casting?.fail_types?.includes(type.toLowerCase())) {
-        const view = views[i] as Combatant;
         const fail_saves = { ...view.condition_rolls.fail_saves, [casting.ability]: type };
         views[i] = { ...view, condition_rolls: { ...view.condition_rolls, fail_saves } };
       }
@@ -9110,6 +9168,7 @@ function run(
         ...(casting?.disadvantage_types?.some((x) => x.toLowerCase() === type.toLowerCase())
           ? [modeReason("disadvantage", message("reason.type", { name: t.name, type }))]
           : []),
+        ...(magic ? subclasses.saveModes(c, t, spell) : []),
       ];
     };
     const nearbyViews = nearby.map((t) =>
@@ -9365,6 +9424,12 @@ function run(
               ? [{ dice: x.damage.dice, bonus: 0, type: x.damage.type }]
               : [],
           ),
+          // Fount of Moonlight: "your melee attacks", so those with a spell too.
+          ...(spell.mechanics?.attack === "melee"
+            ? modifiersOn(e, c.id).flatMap(({ modifier: { melee_damage: more } }) =>
+                more ? [{ dice: more.dice, bonus: 0, type: more.type }] : [],
+              )
+            : []),
           ...boosted(c, targets[index] as EncounterCombatant, options.element).map((x) => ({
             ...x,
             bonus: 0,
@@ -10713,6 +10778,7 @@ function run(
     self_only: boolean;
     max_dice: boolean;
     in_shadow: boolean;
+    bonus_action: boolean;
     rests: number;
     uses: number;
     heard: boolean;
@@ -10754,6 +10820,7 @@ function run(
       self_only: !!casts.self_only,
       max_dice: !!casts.max_dice,
       in_shadow: !!casts.in_shadow,
+      bonus_action: !!casts.bonus_action,
       rests,
       uses: cost ?? 1,
       heard: !!casts.heard && (settings.raised !== "first" || !costOf(casts, spell)?.later),
@@ -13168,12 +13235,14 @@ function run(
       delete c.first_action;
     } else if (c.used.action && extraAction(e, c).includes("attack")) {
       c.extra_used = true; // Haste: "the Attack action (one attack only)"
+      newAttackAction(c);
       c.features_used.push(ATTACK_ACTION);
     } else if (c.used.action) refuse(message("refusal.no_attacks_left_turn", { name: c.name }));
     else {
       // The Attack action: Extra Attack, Multiattack, or Thirsting/Devouring Blade (SRD p. 74-75).
       c.used.action = true;
       c.first_action = "attack";
+      newAttackAction(c);
       c.features_used.push(ATTACK_ACTION);
       const base = encounterCombatant(e, c.id, ctx).attacks_per_action;
       const pact =
@@ -13187,6 +13256,10 @@ function run(
       else delete c.pact_extra;
     }
   };
+  /** War Magic and the cantrip of a College of Valor work once in each Attack action. */
+  const newAttackAction = (c: EncounterCombatant): void => {
+    c.features_used = c.features_used.filter((x) => x !== CANTRIP_ATTACK);
+  };
   /** "When you take the Attack action": what comes with it starts it, with every attack still to make. */
   const startAttacking = (c: EncounterCombatant): void => {
     if (e.round === 0) return;
@@ -13197,6 +13270,7 @@ function run(
     }
     c.used.action = true;
     c.first_action = "attack";
+    newAttackAction(c);
     c.features_used.push(ATTACK_ACTION);
     c.attacks_left = lastingSays(e, c.id, "one_attack")
       ? 1
@@ -14913,8 +14987,7 @@ function run(
         if (!whom.length) fail(message("refusal.not_concentrating", { name: c.name }));
         for (const t of whom) checkForm(t, spell, action.form);
         takeAction(c, "Magic", bonus);
-        for (const t of whom)
-          takeForm(t, action.form as string, sourceOf(spell), spell.name, true);
+        for (const t of whom) takeForm(t, action.form as string, sourceOf(spell), spell.name, true);
         break;
       }
       const aims = action.target === undefined ? undefined : find(action.target);
@@ -15769,6 +15842,8 @@ function run(
       const attacker = encounterCombatant(e, c.id, ctx);
       const line = attacker.attacks.find((a) => a.name === action.attack);
       const light = line?.properties.includes("light") ?? false;
+      if (line?.granted_only && !action.granted)
+        fail(message("refusal.no_granted_attacks_left", { name: c.name }));
       if (action.granted) {
         // An attack a feature granted this turn (Flurry of Blows), without spending an action.
         spendGranted(c, action.attack);
@@ -16413,7 +16488,10 @@ function run(
       );
       if (f.slot_restores !== undefined) {
         // Holy Nimbus: "You can also restore your use of it by expending a level 5 spell slot".
-        play(c, { type: "spend_slot", level: f.slot_restores });
+        const least = f.slot_restores;
+        const higher = f.slot_or_higher ? whole.play.spell_slots : [];
+        const lowest = higher.find((x) => x.level >= least && x.spent < x.total)?.level;
+        play(c, { type: "spend_slot", level: lowest ?? least });
         if (f.uses) play(c, { type: "restore_use", key: f.uses });
         break;
       }
@@ -16760,7 +16838,12 @@ function run(
             : undefined;
           const view = guarded(c, x, withCover(encounterCombatant(e, x.id, ctx), cover));
           const save = against({ by: c, what: fs.curse ? "curse" : "effect" }, () =>
-            rollSavingThrow(view, fs.ability, fs.dc, { rng, decide, against: fs.conditions }),
+            rollSavingThrow(view, fs.ability, fs.dc, {
+              rng,
+              decide,
+              against: fs.conditions,
+              modes: subclasses.dazzles(c, x, f),
+            }),
           );
           result = save;
           extendRage(c, x); // "Force an enemy to make a saving throw"
@@ -16863,12 +16946,19 @@ function run(
         fail(message("refusal.unknown_spell", { spell: action.spell }));
       if (lastingSays(e, c.id, "befuddled")) fail(message("refusal.befuddled", { name: c.name }));
       if (highest.deadened(c)) fail(message("refusal.antimagic", { name: c.name }));
+      if (subclasses.stolenFrom(c, action.spell))
+        fail(message("refusal.stolen", { name: c.name, spell: spell.name }));
       // Wish (p. 175): "duplicate any other spell of level 8 or lower. If you use it this way, you
       // don't need to meet any requirements to cast that spell, including costly components."
       const wish = action.wish ? (lookup(ctx.catalog.spells, "wish") as SpellDef) : null;
       if (wish && (spell === wish || spell.level > 8 || action.free || action.item))
         fail(message("refusal.wish", { spell: spell.name }));
-      if (/\bV\b/.test((wish ?? spell).components) && conditionSays(ctx, c, "no_verbal"))
+      const wordless = !!action.free?.endsWith(":shadow-arts");
+      if (
+        !wordless &&
+        /\bV\b/.test((wish ?? spell).components) &&
+        conditionSays(ctx, c, "no_verbal")
+      )
         refuse(message("refusal.no_verbal", { name: c.name, spell: spell.name }));
       // Through a magic item (our addition): no slot, no components, and the item pays.
       const through = action.item ? powerFor(c, action.item, action.power) : null;
@@ -16882,7 +16972,6 @@ function run(
       const swift =
         action.bonus_action === true &&
         !through &&
-        spell.lists.includes("paladin") &&
         encounterCombatant(e, c.id, ctx).rules.includes("swift_spells");
       if (action.bonus_action && !through && !swift)
         fail(message("refusal.not_an_action", { power: spell.name }));
@@ -16912,7 +17001,8 @@ function run(
         const ref = characterRef(ctx, c);
         const known = computePlaySheet(ref.build, ref.state, ctx.catalog).spells;
         const own = wish ?? spell;
-        if (!action.free && !known.some((x) => x.id === own.id))
+        const lent = subclasses.stolenBy(c, own.id);
+        if (!action.free && !lent && !known.some((x) => x.id === own.id))
           fail(message("refusal.cant_cast", { name: c.name, spell: own.name }));
         // Divine Intervention casts any of them with a Magic action (P22).
         what = outside || freeCastAs(c, action.free) ? "action" : castingEconomy(own);
@@ -16995,6 +17085,8 @@ function run(
       // Divine Intervention and the like cast it with a use of their own, not with a slot (P22).
       const free = action.free ? freeCast(c, spell, action.free, slot_level) : null;
       if (free?.magic_action) what = "action";
+      if (free?.bonus_action) what = "bonus_action";
+      if (free?.key.endsWith(":mantle-command")) subclasses.majesty(c);
       if (free?.in_shadow && !inShadow(ctx, c)) {
         refuse(message("refusal.not_in_shadow", { name: c.name, feature: free.name }));
       }
@@ -17042,10 +17134,20 @@ function run(
       const inAttack = action.in_attack === true;
       if (inAttack) {
         const { rules } = encounterCombatant(e, c.id, ctx);
-        const fits = spell.level === 0 && what === "action" && !quickened && !outside && !through;
-        if (!fits || !rules.includes("cantrip_attack") || releasing?.id === c.id)
+        // War Magic and Improved War Magic of the Eldritch Knight: a level 1 or 2 Wizard spell takes
+        // the place of two attacks.
+        const plain = what === "action" && !quickened && !outside && !through;
+        // Cast with a higher slot it is a spell of that level.
+        const wizardly = spell.lists.includes("wizard");
+        const larger = spell.level > 0 && (action.slot_level ?? spell.level) < 3 && wizardly;
+        const may =
+          spell.level === 0
+            ? rules.includes("cantrip_attack") || (wizardly && rules.includes("war_magic"))
+            : larger && rules.includes("spell_in_attacks");
+        if (!plain || !may || releasing?.id === c.id)
           fail(message("refusal.cant_cast", { name: c.name, spell: spell.name }));
-        if (c.features_used.includes(CANTRIP_ATTACK))
+        // Once in each Attack action, so again after an Action Surge.
+        if (c.attacks_left > 0 && c.features_used.includes(CANTRIP_ATTACK))
           refuse(message("refusal.already_used_turn", { name: c.name, again: "Extra Attack" }));
       }
       const recovery = action.recovery === true;
@@ -17095,6 +17197,10 @@ function run(
         if (what === "reaction" && !released) checkReaction(ctx, e, c, refuse);
         if (inAttack) {
           spendAttack(c, false);
+          if (spell.level > 0) {
+            if (!c.attacks_left) refuse(message("refusal.no_attacks_left_turn", { name: c.name }));
+            else spendAttack(c, false);
+          }
           c.features_used.push(CANTRIP_ATTACK);
         } else if (what === "action" && !part) freeAction(c);
         if (!released && !inAttack && !part && c.used[what]) {
@@ -17232,7 +17338,9 @@ function run(
         spendDaily(c, `${line.action}#${line.spell}`, line.per_day, spell.name);
         if (line.recharge) c.expended.push(line.action);
       };
-      const said = wish ? "V" : line ? lineComponents(c, line, cast) : cast.components;
+      // Shadow Arts: "without spell components".
+      const bare = !!free?.key.endsWith(":shadow-arts");
+      const said = wish ? "V" : line ? lineComponents(c, line, cast) : bare ? "" : cast.components;
       const silent = modifiersOn(e, c.id).find(({ modifier: m }) => m.no_verbal);
       if (silent && !through && /\bV\b/.test(said) && !(released && releasing?.held)) {
         fail(message("refusal.silenced", { name: c.name, label: silent.label }));
@@ -17343,6 +17451,7 @@ function run(
           break;
         }
       }
+      if (!through) aimed = subclasses.steals(c, cast, aimed);
       // The same spell again: what the first casting did ends, as with any other spell that needs
       // Concentration (p. 179). The sweep can't tell the two apart by name afterwards.
       const again = spell.concentration && concentrationOf(c) === spell.name;
@@ -17462,6 +17571,7 @@ function run(
       if (channel) overchannelHurts(c, channel, slot_level ?? spell.level);
       if (!outside && !through) c.cast_this_turn = afterCast(c.cast_this_turn, thisCast);
       afterCasting(c, spell, result as SpellCastResult, action.vitality);
+      if (slotted) subclasses.enchants(c, spell);
       if (spell.mechanics?.summon) {
         summonCreatures(c, cast, result as SpellCastResult, action.summon);
         const steed = e.combatants.find(
@@ -17617,6 +17727,7 @@ function run(
                 amount: r.sign * r.amount,
               }),
     );
+    if (r.before) subclasses.flares(x, r.key, r.at);
     // Shadowy Dodge (Gloom Stalker; our addition): "Whether the attack hits or misses, you can then
     // teleport up to 30 feet". The space it is in comes first, so it can stay.
     if (
@@ -18532,7 +18643,11 @@ function gridSpace(ctx: EncounterContext, c: EncounterCombatant): GridSpace {
 /** The senses a stat block or a sheet gives, in feet, and what a spell gives (Darkvision). */
 function sensesOf(e: Encounter, ctx: EncounterContext, c: EncounterCombatant): Senses {
   const own = ownSenses(ctx, c);
-  const through = e.zones.filter((z) => z.clear_to_caster && z.by === c.id).map((z) => z.id);
+  // Shadow Arts (Warrior of Shadow; our addition): it sees through the Darkness it has made.
+  const shaded = c.character !== null && rulesOf(ctx, c).includes("shadow_arts");
+  const through = e.zones
+    .filter((z) => z.by === c.id && (z.clear_to_caster || (shaded && z.spell === "darkness")))
+    .map((z) => z.id);
   if (through.length) return { ...lentSenses(e, ctx, c, own), sees_through: through };
   return lentSenses(e, ctx, c, own);
 }
@@ -18544,15 +18659,9 @@ function lentSenses(
   own: Senses,
 ): Senses {
   const lent = modifiersOn(e, c.id);
-  // Shadow Arts (Warrior of Shadow; our addition): it sees through the Darkness it has made.
-  const veiled =
-    c.character !== null &&
-    e.zones.some((z) => z.by === c.id && z.spell === "darkness") &&
-    rulesOf(ctx, c).includes("shadow_arts");
-  if (!lent.length) return veiled ? { ...own, devils_sight: 120 } : own;
+  if (!lent.length) return own;
   return {
     ...own,
-    ...(veiled ? { devils_sight: 120 } : {}),
     darkvision: Math.max(own.darkvision, ...lent.map(({ modifier: m }) => m.darkvision ?? 0)),
     // True Seeing (p. 171)
     truesight: Math.max(own.truesight, ...lent.map(({ modifier: m }) => m.truesight ?? 0)),

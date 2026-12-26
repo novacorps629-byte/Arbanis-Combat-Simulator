@@ -322,6 +322,8 @@ function holyWorth(target, m, danger) {
     const { bonus = 0 } = bestWeapon(target) ?? { bonus: -8 };
     sum += ((count * (sides + 1)) / 2) * clamp(0, (8 + bonus) / 20, 0.95) * target.attacksPerAction * TURNS * 0.6;
   }
+  // Fount of Moonlight: more with every melee attack. In test fights it was worth about the action it takes.
+  if (m.melee_damage) sum += diceOf(m.melee_damage.dice) * 0.65 * (target.strikes?.some(({ melee }) => melee) ? target.attacksPerAction ?? 1 : 0) * TURNS * 0.3;
   const hurt = target.left <= target.max / 2;
   // Whoever attacks loses Sanctuary, so it is for someone who should be left alone.
   if (m.sanctuary && target.left <= target.max / 3) sum += 0.5 * danger;

@@ -27,6 +27,7 @@ import type { AttackLine, FeatureActionLine } from "../rules/sheet";
 import type { HighestTools } from "./highest-spells";
 import type { computePlaySheet } from "./play";
 import { secondSubclasses } from "./subclasses-second";
+import { thirdSubclasses } from "./subclasses-third";
 
 type C = EncounterCombatant;
 type Sheet = ReturnType<typeof computePlaySheet>;
@@ -258,9 +259,11 @@ export function subclassFeatures(tools: SubclassTools) {
   const attacksAt = (c: C, t: C, melee: boolean): AttackLine[] =>
     tools
       .view(c.id)
-      .attacks.filter((x) => (!melee || x.kind === "melee") && tools.canStrike(c, t, x))
+      .attacks.filter(
+        (x) => !x.granted_only && (!melee || x.kind === "melee") && tools.canStrike(c, t, x),
+      )
       .sort((a, b) => worthOf(b) - worthOf(a));
-  const later = secondSubclasses(tools, {
+  const kit = {
     knows,
     apart,
     up,
@@ -275,7 +278,9 @@ export function subclassFeatures(tools: SubclassTools) {
     fails,
     immune,
     attacksAt,
-  });
+  };
+  const later = secondSubclasses(tools, kit);
+  const third = thirdSubclasses(tools, kit);
   const largeAtMost = (t: C): boolean => !["huge", "gargantuan"].includes(tools.sizeOf(t));
   const nameOf = ({ name }: AttackLine): Option => ({ id: name, label: name });
   /** A Reaction: one melee attack against `t`, if it wants to. `die`: it takes a Superiority Die. */
@@ -315,10 +320,11 @@ export function subclassFeatures(tools: SubclassTools) {
     let second: C | null = null;
     let dread: string | null = null;
     const also = later.attack(c, aim, line, facts);
+    const lunar = () => third.lunar(c, line);
 
     const boost = (total: number, ac: number): number => {
       const next = !spent && rolls && knows(c, "maneuver_precision_attack") ? superiority(c) : null;
-      if (!next) return also.boost(total, ac);
+      if (!next) return 0;
       // The free d8 of Relentless when that will likely do, and else a bigger die of its own.
       const big = next.free && (next.own ?? 0) > next.die && ac - total > next.die / 2;
       const die = big ? (next.own as number) : next.die;
@@ -414,7 +420,7 @@ export function subclassFeatures(tools: SubclassTools) {
           else parts.push({ dice, bonus: 0, type: own });
         }
       }
-      parts.push(...dreadful(t, critical), ...also.on_hit());
+      parts.push(...dreadful(t, critical), ...also.on_hit(expects(critical).expects), ...lunar());
       // Combat Inspiration, Offense: the die goes on the damage.
       const bard = inspirer(c);
       if (bard && c.inspiration && rolls) {
@@ -501,9 +507,10 @@ export function subclassFeatures(tools: SubclassTools) {
         }
       } else if (facts.melee && knows(t, "maneuver_riposte")) strikesBack(t, c, "Riposte", true);
       also.done(hit);
+      third.landed(c, aim(), line, hit);
       avenges(c);
     };
-    return { boost, on_hit, done };
+    return { boost, certain: also.certain, on_hit, done };
   };
 
   /** Allies who could move with their Reaction (Maneuvering Attack). */
@@ -604,9 +611,9 @@ export function subclassFeatures(tools: SubclassTools) {
     };
   };
   /** Rage of the Gods: the Hit Points of someone who would drop to 0, or `null`. */
-  const rescues = (t: C): number | null => {
+  const rescues = (t: C, died: boolean): number | null => {
     if (e.round === 0) return null;
-    const own = later.undying(t);
+    const own = later.undying(t, died);
     if (own !== null) return own;
     // The Zealot can save themselves too (Allen, 25 December 2026).
     for (const by of [t, ...friends(t)]) {
@@ -660,10 +667,12 @@ export function subclassFeatures(tools: SubclassTools) {
   const turnStarts = (c: C): void => {
     for (const { by, dc, inside } of angels()) if (inside.includes(c) && up(c)) awes(by, c, dc);
     later.turnStarts(c);
+    third.turnStarts(c);
   };
   /** After each action. True when something may have ended with it. */
   const settle = (): boolean => {
     const changed = later.settle();
+    third.settle();
     // "If the target drops to 0 Hit Points before the vow ends, you can transfer the vow".
     for (const m of e.marks.filter((x) => x.kind === "vowed")) {
       const on = e.combatants.find((x) => x.id === m.on);
@@ -731,7 +740,7 @@ export function subclassFeatures(tools: SubclassTools) {
     amount: number | undefined,
     more: { to?: AirPoint; targets: readonly C[] },
   ): void => {
-    if (later.feature(c, t, f, amount, more)) return;
+    if (later.feature(c, t, f, amount, more) || third.feature(c, t, f, more)) return;
     const sheet = tools.sheetOf(c) as Sheet;
     const level = (id: string) => sheet.classes.find((x) => x.class_id === id)?.level ?? 0;
     const dodges = (x: C, ac: number) => {
@@ -844,12 +853,14 @@ export function subclassFeatures(tools: SubclassTools) {
     }
   };
 
-  /** The wings of an Avenging Angel and of a Rage of the Gods: it can hover. */
+  /** The wings of an Avenging Angel and of a Rage of the Gods, or as a Dragon of the stars: it can hover. */
   const hovers = (c: C): boolean =>
     c.character !== null &&
     (tools
       .sheetOf(c)
-      ?.toggles.some((x) => x.active && /:(avenging-angel|rage-of-the-gods)$/.test(x.key)) ??
+      ?.toggles.some(
+        (x) => x.active && /:(avenging-angel|rage-of-the-gods|starry-dragon)$/.test(x.key),
+      ) ??
       false);
 
   /** Ambush on an Initiative roll: the die it adds. */
@@ -870,12 +881,29 @@ export function subclassFeatures(tools: SubclassTools) {
       rages: later.rages,
       roots: later.roots,
       strides: later.strides,
-      tandem: later.tandem,
       turnEnds: later.turnEnds,
+      dazzles: third.dazzles,
+      enchants: third.enchants,
+      flares: third.flares,
+      majestic: third.majestic,
+      majesty: third.majesty,
+      obeys: third.obeys,
+      dazzled: third.dazzled,
+      saveModes: third.saveModes,
+      stolenBy: third.stolenBy,
+      stolenFrom: third.stolenFrom,
+      steals: third.steals,
+      foretold: third.foretold,
+      wounded: third.wounded,
+      tripsToo: third.tripsToo,
     } as const),
     attack,
     avenges,
     ambush,
+    tandem: (ids: readonly string[]) => {
+      third.reads();
+      return later.tandem(ids);
+    },
     feature,
     guard,
     hovers,

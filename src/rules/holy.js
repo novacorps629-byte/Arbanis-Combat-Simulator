@@ -431,6 +431,8 @@ export function lightsOf(state) {
   for (const x of encounter.combatants) {
     const aura = auraOf(state, x);
     if (aura?.nimbus && x.position) shed(from(x), aura.feet, 0, true); // "The aura is filled with Bright Light that is sunlight"
+    // Corona of Light (light-domain.json): sunlight for 60 feet, and Dim Light for 30 more.
+    if (x.position && x.character !== null && state.characters[x.character].state.active.some((name) => name.endsWith(':corona-of-light'))) shed(from(x), 60, 30, true);
   }
   return lights.length ? { lights } : {};
 }

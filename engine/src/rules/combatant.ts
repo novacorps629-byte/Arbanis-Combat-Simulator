@@ -1213,6 +1213,8 @@ export interface AttackOptions {
   parry?: ParryReaction | readonly ParryReaction[] | null;
   /** What it adds to a roll that misses (Precision Attack; our addition). */
   boost?: (total: number, ac: number) => number;
+  /** Whether a miss hits after all, a natural 1 too (Unerring Strike; our addition). */
+  certain?: () => boolean;
   /** More damage, chosen once it is known to hit (maneuvers, Dreadful Strike; our addition). */
   on_hit?: (total: number, critical: boolean) => readonly DamagePart[];
   /** Asked once the attack is known to hit: a duplicate takes the hit instead (Mirror Image). */
@@ -1588,7 +1590,10 @@ export function makeAttack(
     hit = lands();
     tryLuck();
   }
-  const aimed_true = !hit && !thwarted && aimTrue(attacker, target, total, what, decide);
+  const aimed_true =
+    !hit &&
+    !thwarted &&
+    (aimTrue(attacker, target, total, what, decide) || options.certain?.() === true);
   if (aimed_true) {
     hit = true;
     critical_miss = false;
@@ -1883,6 +1888,17 @@ export function rollSavingThrow(
   const resolved = resolveMode(mode, reasons);
   let roll = d20Or(before.d20, resolved.mode, rng);
   const dice = [...roll.rolls];
+  // The Dragon of a Starry Form (Circle of the Stars; our addition).
+  if (
+    why === "Concentration" &&
+    combatant.rules.includes("dragon_constellation") &&
+    roll.d20 < 10
+  ) {
+    roll = { ...roll, d20: 10 };
+    const counts = message("reason.dragon_constellation");
+    resolved.reasons.push(counts.text);
+    resolved.reason_messages.push(counts);
+  }
   const lasting = lastingDice(combatant, "save", ability, before.dice, rng);
   let total = roll.d20 + bonus + lasting;
   // Indomitable: "If you fail a saving throw, you can reroll it with a bonus equal to your
@@ -2434,9 +2450,11 @@ export function rollAbilityCheck(
     skill !== null &&
     combatant.rules.includes("reliable_talent") &&
     combatant.proficient_skills.includes(skill);
-  if (reliable && roll.d20 < 10) {
+  const starry =
+    combatant.rules.includes("dragon_constellation") && (ability === "int" || ability === "wis");
+  if ((reliable || starry) && roll.d20 < 10) {
     roll = { ...roll, d20: 10 };
-    const why = message("reason.reliable_talent");
+    const why = message(reliable ? "reason.reliable_talent" : "reason.dragon_constellation");
     resolved.reasons.push(why.text);
     resolved.reason_messages.push(why);
   }

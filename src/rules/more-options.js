@@ -139,7 +139,7 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
 
   // Offered at its own moment, as an attack's follow-up or after a roll.
   if (feature.teleports || feature.modifies_roll || feature.after_damage_reduced || feature.spreads_mark || feature.protects) return;
-  if (feature.subclass) {
+  if (feature.subclass && !feature.many) {
     offerSubclass(state, me, feature, entry, { offer, canAimAt });
     return;
   }
@@ -254,6 +254,8 @@ export function addFeature(state, me, entry, { add, canAimAt }) {
     const gap = (x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id));
     const all = (feature.sees ? reached.filter((x) => engine.canSee(state.encounter, context(state), me, x)).sort((a, b) => gap(a) - gap(b)) : reached).map(({ id }) => id);
     const targets = all.slice(0, feature.most ?? all.length);
+    // Radiance of the Dawn ends magical Darkness with no enemy near, too.
+    if (!targets.length && feature.subclass === 'radiance_of_the_dawn' && state.encounter.zones.some(({ spell, point }) => spell === 'darkness' && point && feetBetween(state, spaceOf(state, me.id), { position: { x: Math.floor(point.x), y: Math.floor(point.y) }, size: 1, altitude: 0 }) <= 30 + 15)) offer({ targets: [] }, { label: `${entry.label}, to end the Darkness` });
     if (targets.length) offer({ targets }, all.length > 1 ? { choose: { targets: all, count: Math.min(all.length, feature.most ?? all.length) } } : {});
     return;
   }
@@ -331,7 +333,7 @@ const SECOND = {
   },
   move_darkness({ state, me, offer }) {
     const zone = state.encounter.zones.find(({ by, spell, point }) => by === me.id && spell === 'darkness' && point);
-    if (!zone) return;
+    if (!zone || me.features_used.some((id) => id.endsWith(':move-darkness'))) return;
     const near = (x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id));
     for (const x of others(state, me, { ally: false }).filter((y) => near(y) <= 60 && !isHiddenFrom(state, me.id, y.id))) {
       const { position, size } = spaceOf(state, x.id);
@@ -354,10 +356,59 @@ const SECOND = {
   elemental_attunement({ sheet, offer }) {
     if (!sheet.toggles.some(({ key: id, active }) => active && id.endsWith(':elemental-attunement'))) offer();
   },
+  mantle_of_inspiration({ state, me, entry, offer }) {
+    // Those with the fewest Hit Points left first, as far as the Charisma modifier goes.
+    const near = others(state, me, { ally: true }).filter((x) => feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) <= 60);
+    const part = ({ id }) => { const { hp, max_hp: most } = viewOf(state, id); return hp / most; };
+    const all = near.sort((a, b) => part(a) - part(b)).map(({ id }) => id);
+    const targets = all.slice(0, Math.max(1, viewOf(state, me.id).modifiers.cha));
+    if (targets.length) offer({ targets }, { label: `${entry.label} on ${targets.map((id) => byName(state, id)).join(', ')}`, ...(all.length > 1 ? { choose: { targets: all, count: targets.length } } : {}) });
+  },
+  moonlight_step({ state, me, entry, offer }) {
+    // Right beside an enemy, with a friend along from level 14.
+    const squares = toEnemies(state, me, squaresToAppear(state, me, 30));
+    if (!squares.length) return;
+    const go = { to: { feet: 30, squares: squares.map(squareName) } };
+    offer({ to: squares[0] }, { label: `${entry.label}, up to 30 feet`, choose: go });
+    if (!viewOf(state, me.id).rules.includes('lunar_form')) return;
+    const along = others(state, me, { ally: true }).filter((x) => !isDead(state, x) && feetBetween(state, spaceOf(state, me.id), spaceOf(state, x.id)) <= 10).map(({ id }) => id);
+    if (along.length) offer({ to: squares[0], targets: along.slice(0, 1) }, { label: `${entry.label}, up to 30 feet with ${byName(state, along[0])}`, choose: { ...go, targets: along, count: 1 } });
+  },
+  wrath_of_the_sea({ state, me, offer }) {
+    if (!seaOf(state, me).length) offer();
+  },
+  crashing_waves({ state, me, sheet, offer }) {
+    const feet = sheet.classes.find(({ class_id: id }) => id === 'druid').level >= 6 ? 10 : 5;
+    const around = seaOf(state, me).map(({ on }) => spaceOf(state, on));
+    if (others(state, me, { ally: false }).some(({ id }) => engine.canSee(state.encounter, context(state), me, memberOf(state, id)) && around.some((space) => feetBetween(state, space, spaceOf(state, id)) <= feet))) offer();
+  },
+  oceanic_gift({ state, me, on }) {
+    if (!seaOf(state, me).length) on(others(state, me, { ally: true }));
+  },
+  oceanic_gift_for_both(turn) {
+    const { max, spent } = turn.sheet.play.uses.find(({ key: id }) => id === 'druid:wild-shape');
+    if (max - spent >= 2) SECOND.oceanic_gift(turn);
+  },
+  starry_form({ sheet, feature, offer }) {
+    if (!sheet.toggles.some(({ key: id, active }) => active && id.split(':').at(-1) === feature.key.split(':').at(-1))) offer();
+  },
+  arcane_charge({ state, me, entry, offer }) {
+    if (!me.surged) return;
+    const squares = toEnemies(state, me, squaresToAppear(state, me, 30));
+    if (squares.length) offer({ to: squares[0] }, { label: `${entry.label}, up to 30 feet`, choose: { to: { feet: 30, squares: squares.map(squareName) } } });
+  },
+  mage_hand_legerdemain({ state, me, on }) {
+    // Only for Versatile Trickster does it matter whom the hand is beside.
+    if (!viewOf(state, me.id).rules.includes('versatile_trickster')) return;
+    const beside = state.encounter.marks.find(({ kind, by }) => kind === 'handed' && by === me.id)?.on;
+    on(others(state, me, { ally: false }).filter(({ id }) => id !== beside));
+  },
   cloak_of_shadows({ state, me, offer }) {
     if (engine.inShadow(context(state), me)) offer();
   },
 };
+/** Whom the Wrath of the Sea of a Druid is around. */
+const seaOf = (state, me) => state.encounter.marks.filter(({ label, by }) => label === 'Wrath of the Sea' && by === me.id);
 /** What Physician's Touch ends. */
 const TOUCHED = ['paralyzed', 'stunned', 'blinded', 'poisoned', 'deafened'];
 /** The places nearest to an enemy it knows of first: where someone who fights hand to hand wants to be. */
@@ -369,21 +420,29 @@ const toEnemies = (state, me, squares) => {
 };
 const MANEUVERS = ['evasive_footwork', 'feinting_attack', 'lunging_attack', 'rally', 'bait_and_switch', 'commanders_strike'];
 
-/** The College of Valor's cantrips in place of an attack, one in each Attack action (college-of-valor.json). */
+/**
+ * The cantrips of a College of Valor or an Eldritch Knight in place of an attack, one in each Attack
+ * action, and from level 18 the knight's level 1 and 2 Wizard spells in place of two
+ * (college-of-valor.json, eldritch-knight.json).
+ */
 export function inAttacks(state, me, spells) {
-  if (me.character === null || !viewOf(state, me.id).rules.includes('cantrip_attack') || me.features_used.includes('cantrip-attack')) return [];
+  const { rules } = viewOf(state, me.id);
+  if (me.character === null || !['cantrip_attack', 'war_magic'].some((id) => rules.includes(id))) return [];
+  // Once in each Attack action, so again after an Action Surge.
+  if (me.attacks_left > 0 && me.features_used.includes('cantrip-attack')) return [];
   const { catalog } = around(state);
+  const fits = ({ level: own, lists, mechanics }, level = own) => !mechanics?.no_combat_effect && (level === 0 ? rules.includes('cantrip_attack') || lists.includes('wizard') : level < 3 && lists.includes('wizard') && rules.includes('spell_in_attacks'));
   return spells
-    .filter(({ cost, action }) => cost === 'action' && catalog.spells[action.spell].level === 0 && !catalog.spells[action.spell].mechanics?.no_combat_effect)
-    .map((entry) => ({ ...entry, cost: 'attack', label: `${entry.label} (in place of an attack)`, action: { ...entry.action, in_attack: true } }));
+    .filter(({ cost, action }) => cost === 'action' && !action.metamagic && fits(catalog.spells[action.spell], action.slot_level))
+    .map((entry) => ({ ...entry, cost: 'attack', label: `${entry.label} (in place of ${catalog.spells[entry.action.spell].level ? 'two attacks' : 'an attack'})`, action: { ...entry.action, in_attack: true } }));
 }
 
-/** Elder Champion: the Paladin's spells that take an action, as a Bonus Action too (oath-of-the-ancients.json). */
+/** Elder Champion: its spells that take an action, as a Bonus Action too (oath-of-the-ancients.json). */
 export function swiftly(state, me, spells) {
   if (me.character === null || !viewOf(state, me.id).rules.includes('swift_spells')) return [];
   const { catalog } = around(state);
   return spells
-    .filter(({ cost, action }) => cost === 'action' && !action.metamagic && catalog.spells[action.spell].lists.includes('paladin'))
+    .filter(({ cost, action }) => cost === 'action' && !action.metamagic)
     .map((entry) => ({ ...entry, cost: 'bonus_action', label: `${entry.label} as a Bonus Action`, action: { ...entry.action, bonus_action: true } }));
 }
 
@@ -420,6 +479,7 @@ export function attackChoices(state, me, { attack, granted }) {
   const cunning = line.riders.some(({ id }) => id === 'sneak-attack') && unused('sneak-attack') ? from(CUNNING) : [];
   const brutal = line.ability === 'str' && unused('brutal-strike') && toggled('reckless-attack') ? from(BRUTAL) : [];
   const attuned = attack === 'Unarmed Strike' && knows('elemental_attunement');
+  const moonlit = knows('improved_circle_forms') && sheetOf(state, me).form;
   const choose = {
     ...(cunning.length ? { cunning, cunningCount: knows('improved_cunning_strike') ? 2 : 1 } : {}),
     ...(brutal.length ? { brutal, brutalCount: level >= 17 ? 2 : 1 } : {}),
@@ -427,6 +487,7 @@ export function attackChoices(state, me, { attack, granted }) {
     ...(knows('tactical_master') && line.mastery ? { mastery: ['push', 'sap', 'slow'] } : {}),
     ...(knows('empowered_strikes') && attack === 'Unarmed Strike' ? { force_damage: [true, false] } : {}),
     ...(attuned ? { damage_type: ELEMENTS } : {}),
+    ...(moonlit ? { damage_type: [...new Set([line.damage_type, 'radiant'])] } : {}),
     ...(line.pact_weapon ? { damage_type: [...new Set([line.damage_type, 'necrotic', 'psychic', 'radiant'])] } : {}),
     ...(canShine(state, me.id, attack) ? { radiant: [true, false] } : {}),
   };

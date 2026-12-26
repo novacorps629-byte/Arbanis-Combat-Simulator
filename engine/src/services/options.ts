@@ -378,13 +378,15 @@ export function combatantOptions(
   const seen = new Set<string>();
   for (const line of view.attacks) {
     if (seen.has(line.name)) continue;
+    if (line.granted_only && c.granted_attacks?.attack !== line.name) continue;
     seen.add(line.name);
     const base = { type: "attack", id: c.id, attack: line.name } as const;
     const label = attackLabel(line);
     const reach = line.kind === "melee" ? (line.reach ?? 5) : (line.range?.long ?? null);
     const ids = candidates(reach);
     const first = ids[0] ?? "";
-    attacks.push(entry({ ...base, target: first }, label, "attack", creature(reach, ids)));
+    if (!line.granted_only)
+      attacks.push(entry({ ...base, target: first }, label, "attack", creature(reach, ids)));
     if (line.kind === "melee" && line.properties.includes("thrown") && line.range) {
       const far = candidates(line.range.long);
       attacks.push(
@@ -625,8 +627,13 @@ export function combatantOptions(
     const ref = characterRef(ctx, c);
     const sheet = computePlaySheet(ref.build, ref.state, ctx.catalog);
     const play = sheet.play;
-    for (const known of sheet.spells) {
-      const spell = lookup(ctx.catalog.spells, known.id);
+    // Spell Thief (Arcane Trickster; our addition): a stolen spell goes to the thief.
+    const stolen = e.marks.filter((m) => m.kind === "stolen");
+    const lent = stolen.flatMap((m) => (m.by === c.id && m.word ? [m.word] : []));
+    const gone = stolen.flatMap((m) => (m.on === c.id && m.word ? [m.word] : []));
+    const ids = sheet.spells.map((x) => x.id).filter((id) => !gone.includes(id));
+    for (const id of new Set([...ids, ...lent])) {
+      const spell = lookup(ctx.catalog.spells, id);
       if (!spell) continue;
       const cantrip = spell.level === 0;
       const { slot_levels, pact_slot } = spellSlots(spell.level, play);
@@ -682,7 +689,7 @@ export function combatantOptions(
               free: use.key,
             },
             message("label.spell_via", { spell: spellLabel(spell), via: use.name }),
-            casts.magic_action ? "action" : spellCost(spell),
+            casts.magic_action ? "action" : casts.bonus_action ? "bonus_action" : spellCost(spell),
             targets,
             {
               uses: { left, max: use.max },
@@ -699,6 +706,8 @@ export function combatantOptions(
       if (line.section === "legendary_actions" || isDisguise(line)) continue;
       const spell = lookup(ctx.catalog.spells, line.spell);
       if (!spell) continue;
+      if (e.marks.some((m) => m.kind === "stolen" && m.on === c.id && m.word === spell.id))
+        continue;
       const fixed = spell.level === 0 ? null : (line.level ?? spell.level);
       const targets: TargetSpec = line.note.startsWith("self only")
         ? { kind: "self", count: null, range: null, ids: [c.id], area: null }

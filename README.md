@@ -106,6 +106,8 @@ Results are saved in `results`, which isn't part of the repository. Each has `su
 
 `src/run/tally.js` says exactly how a lost turn, an empty turn, a miss that someone caused and a changed result are counted. `src/rules/rest.js` says what happens in a rest. In a day the party stops at the first fight it doesn't win, and the dead stay behind. Between fights a familiar is called back unhurt, but what it has cast stays spent.
 
+The five playtest fights are easy by the SRD's budgets (page 202): the party wins nearly all of them. Each has a harder version with more enemies, within the High budget of 1,600 XP, which the party can lose: `the-crowd-harder`, `two-blades-harder`, `empty-armor-harder`, `they-want-the-witch-harder` and `the-forest-road-harder`. The official comparison and the long day use the first five only.
+
 The saved fights have Ailsa with 2 Healing Draughts and 1 Smoke Pot. The long day without Draughts is `sim day the-long-day --set ailsa-kit.carry.healing-draught=0 --set ailsa-kit.carry.sleep-dust=1 --set ailsa-kit.carry.vigor-broth=1`.
 
 ## Watching fights and marking turns

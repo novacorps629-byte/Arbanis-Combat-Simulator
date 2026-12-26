@@ -1,0 +1,42 @@
+{
+  "id": "they-want-the-witch-harder",
+  "name": "They want the witch, harder",
+  "type": "setup",
+  "source": "Playtest fights, harder",
+  "rulesVersion": "1.0",
+  "sayAs": ["harder they want the witch", "harder goblins", "fight four harder"],
+  "map": "light-woodland-16x12",
+  "sides": [
+    {
+      "name": "party",
+      "profile": "careful-party",
+      "members": [
+        { "use": "halvard", "at": "E6", "profile": "careful-halvard" },
+        { "use": "karzith", "at": "D8", "profile": "careful-karzith" },
+        { "use": "thalion", "at": "C4", "profile": "careful-thalion" },
+        { "use": "ailsa-kit", "at": "B6", "profile": "careful-ailsa", "carry": { "healing-draught": 2, "smoke-pot": 1 } }
+      ]
+    },
+    {
+      "name": "enemies",
+      "profile": "hit-and-run-goblins",
+      "members": [
+        { "use": "goblin-boss", "at": "M6" },
+        { "use": "goblin-warrior", "at": "K2" },
+        { "use": "goblin-warrior", "at": "L3" },
+        { "use": "goblin-warrior", "at": "M4" },
+        { "use": "goblin-warrior", "at": "M8" },
+        { "use": "goblin-warrior", "at": "L9" },
+        { "use": "goblin-warrior", "at": "K10" },
+        { "use": "goblin-boss", "at": "N5" },
+        { "use": "goblin-warrior", "at": "N3" },
+        { "use": "goblin-warrior", "at": "N9" },
+        { "use": "goblin-warrior", "at": "O4" },
+        { "use": "goblin-warrior", "at": "O8" },
+        { "use": "goblin-warrior", "at": "L11" }
+      ]
+    }
+  ],
+  "limits": { "maxRounds": 30 },
+  "options": { "attackDowned": false }
+}

@@ -55,6 +55,7 @@ import '../handlers/retaliation.js';
 import '../handlers/hellish-rebuke.js';
 import '../handlers/on-hit.js';
 import '../handlers/legendary.js';
+import '../handlers/take-them.js';
 import '../handlers/dissonant-whispers.js';
 import { atInitiative } from '../handlers/initiative.js';
 
@@ -507,6 +508,7 @@ export const context = (state, rng) => ({
     split_maximum: state.settings['split.maximum'],
     unrated: state.settings['polymorph.unrated'],
     suffocating: state.settings['suffocating.starts'],
+    banner: state.settings['company.banner'],
     images: state.settings['images.caster'] === 'knows' ? 'caster_knows' : 'caster_fooled',
     wind: state.settings['wind.turned'],
     raised: state.settings['weirdWords.covers'] === 'all' ? 'all' : 'first',
@@ -955,7 +957,10 @@ export function multiattackOf(state, me) {
   const attacks = ({ actions }) => actions.filter(({ attack }) => attack).map(({ name }) => plain(name));
   // In another form it reads the same sentence, and has only some of the attacks (P32).
   const whole = me.form && !me.shape ? monsters[me.monster] ?? def : def;
-  const ways = readMultiattack(text, attacks(whole), state.settings['multiattack.either'], def.multiattack, namedAbilities(def, spells));
+  let ways = readMultiattack(text, attacks(whole), state.settings['multiattack.either'], def.multiattack, namedAbilities(def, spells));
+  // Battle Surge (P38): "two more Longsword attacks with its Multiattack this turn".
+  const surge = me.hastened && def.bonus_actions.map((line) => / more ([A-Z][\w' -]*?) attacks with its Multiattack/.exec(line.text)?.[1]).find(Boolean);
+  if (ways && surge) ways = ways.map((way) => [...way, ...Array.from({ length: me.hastened }, () => [surge])]);
   const has = attacks(def);
   if (!ways || has.length === attacks(whole).length) return ways;
   return ways.map((way) => way.map((slot) => slot.filter((name) => name.startsWith('*') || has.includes(name)))).filter((way) => way.every((slot) => slot.length));

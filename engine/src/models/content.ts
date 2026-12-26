@@ -3479,8 +3479,10 @@ export const MonsterEffectSchema = z.strictObject({
   undo: z
     .strictObject({
       by: z.enum(["target", "others", "anyone"]),
-      skill: z.enum(["athletics", "medicine"]).optional(),
+      skill: z.enum(["athletics", "medicine", "sleight-of-hand"]).optional(),
       dc: z.int().optional(),
+      /** Another way to do it: whichever is the likelier for whoever tries (Manacles; P38). */
+      or: z.strictObject({ skill: z.enum(["athletics"]), dc: z.int() }).optional(),
       /** It also gives itself the Prone condition (burning). */
       prone: z.boolean().optional(),
     })
@@ -3525,6 +3527,8 @@ export const MonsterEffectSchema = z.strictObject({
   shares_damage: z.boolean().optional(),
   /** The grapple ends: it is thrown (Fling). */
   frees: z.boolean().optional(),
+  /** The monster's own movement provokes nothing for the rest of the turn (Ricochet; P38). */
+  slips_away: z.boolean().optional(),
   /** The monster can make this attack at once (the allosaurus's Claws). */
   grants: z.string().optional(),
   /** The monster regains these Hit Points (Consume Life). */
@@ -3641,7 +3645,7 @@ const MonsterDeedSchema = z.discriminatedUnion("do", [
   /** The plain actions it takes, all of them (Hasten). `dark`: only in Dim Light or Darkness. */
   z.strictObject({
     do: z.literal("actions"),
-    actions: z.array(z.enum(["dash", "disengage", "hide"])).min(1),
+    actions: z.array(z.enum(["dash", "disengage", "hide"])),
     /** Its Multiattack has so many attacks more this turn. */
     attacks: z.int().min(1).optional(),
     dark: z.boolean().optional(),
@@ -3720,6 +3724,18 @@ const MonsterDeedSchema = z.discriminatedUnion("do", [
   }),
   /** Magical Darkness around it while it concentrates (Darkness Aura). */
   z.strictObject({ do: z.literal("darkness"), size: z.int() }),
+  /**
+   * It binds a creature within 5 feet that has one of these conditions, with an ability check
+   * against `dc` (Manacles; P38).
+   */
+  z.strictObject({
+    do: z.literal("bind"),
+    skill: z.enum(["sleight-of-hand"]),
+    dc: z.int(),
+    conditions: z.array(z.string()).min(1),
+    sizes: z.array(z.string()).min(1),
+    effect: MonsterEffectSchema,
+  }),
   /** It swallows a creature it has Grappled, without a save. */
   z.strictObject({
     do: z.literal("swallow"),
@@ -3758,6 +3774,26 @@ const MonsterReactionSchema = z.discriminatedUnion("to", [
     bonus: z.int(),
     types: z.array(z.string()),
   }),
+  // P38, for the creatures of Arbanis.
+  /** An ally it sees within so many feet that misses with an attack roll makes it again. */
+  z.strictObject({ to: z.literal("ally_miss"), within: z.int() }),
+  /**
+   * An ally it sees within `within` feet is hit: it moves up to `share` of its Speed there without
+   * provoking anyone, and takes the hit instead when it gets within 5 feet (Into the Wind).
+   */
+  z.strictObject({ to: z.literal("ally_hit"), within: z.int(), share: z.number().positive() }),
+  /** Resistance to one of these types, and more damage on its next melee hit (Absorb Elements). */
+  z.strictObject({
+    to: z.literal("element"),
+    types: z.array(z.enum(DAMAGE_TYPES)).min(1),
+    dice: Dice,
+  }),
+  /**
+   * An enemy it sees within `within` feet misses: one of its side with the ability `uses`, as near
+   * to it, moves up to half its Speed toward that enemy and uses it, with a Reaction of its own.
+   * The caller makes the move.
+   */
+  z.strictObject({ to: z.literal("miss"), within: z.int(), uses: z.string() }),
   /** It adds to an ability check or a saving throw near it (Burst of Ingenuity). */
   z.strictObject({ to: z.literal("roll"), bonus: z.int(), within: z.int() }),
   /** Its own `save` against someone who starts a turn near it (Unnerving Gaze). */
@@ -3868,6 +3904,8 @@ export const MonsterActionSchema = z.strictObject({
   save: z
     .strictObject({
       ability: z.enum(ABILITIES),
+      /** Or this one, as the target chooses (Seize; P38). */
+      or: z.enum(ABILITIES).optional(),
       dc: z.int(),
       /** On a failed save. */
       damage: z.array(MonsterDamageSchema).default([]),
@@ -4012,10 +4050,11 @@ export const MonsterActionSchema = z.strictObject({
   pack_tactics: z.boolean().default(false),
   /**
    * Advantage on its attack rolls while it's Bloodied (Bloodied Fury; `bloodied_melee`: melee
-   * ones), or against a creature that doesn't have all its Hit Points (Blood Frenzy).
+   * ones), or against a creature that doesn't have all its Hit Points (Blood Frenzy), or one that
+   * has damaged it or an ally since the start of its last turn (`avenges`; P38).
    */
   attack_advantage: z
-    .enum(["bloodied", "bloodied_melee", "target_damaged"])
+    .enum(["bloodied", "bloodied_melee", "target_damaged", "avenges"])
     .nullable()
     .default(null),
   /** It doesn't provoke Opportunity Attacks when it moves (Agile) or flies (Flyby) out of reach. */
@@ -4126,6 +4165,24 @@ export const MonsterActionSchema = z.strictObject({
   rough_ground: z.int().min(5).optional(),
   /** Attack rolls against it have Disadvantage unless it's Incapacitated (Blurred Form). */
   blurred: z.boolean().optional(),
+  /**
+   * Advantage on saves against these conditions while an ally is within so many feet, or while it
+   * sees its company's `banner`, which the setting of that name says (P38).
+   */
+  save_against: z
+    .strictObject({
+      conditions: z.array(z.string()).min(1),
+      ally_within: z.int().min(5).optional(),
+      banner: z.boolean().optional(),
+    })
+    .optional(),
+  /**
+   * Once half of its kind on its side is out of the fight, it saves at the start of each of its
+   * turns, and flees for good on a failure (Desperate; P38).
+   */
+  breaks: z.strictObject({ ability: z.enum(ABILITIES), dc: z.int() }).optional(),
+  /** Difficult Terrain ends its charge, and standing up takes its action (Easily Stopped; P38). */
+  easily_stopped: z.boolean().optional(),
   /** A condition it always has (Invisibility). */
   always_has: z.string().optional(),
   /** It has a Reaction on every turn (Reactive). */

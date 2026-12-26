@@ -287,6 +287,11 @@ export const EncounterCombatantSchema = z.object({
       by: z.record(z.string(), z.int()),
     })
     .optional(),
+  // P38.
+  /** Who has damaged its side since the start of its turn, and in the round before that. */
+  wronged: z.object({ now: z.array(z.string()), before: z.array(z.string()) }).optional(),
+  /** Its nerve has broken: it flees for the rest of the fight. */
+  routed: z.boolean().optional(),
   /** Attacks more with its Multiattack this turn (Hasten: a third Slam). */
   hastened: z.int().optional(),
   /** Feet it can leap once this turn for 10 feet of movement (Leap). */
@@ -1249,6 +1254,8 @@ export const EncounterSettingsSchema = z
      * default), or the stat block's `whole` maximum (P31, our addition).
      */
     split_maximum: z.enum(["half", "whole"]).optional(),
+    /** Whether a company fights in sight of its banner (P38). */
+    banner: z.enum(["none", "flying"]).optional(),
     /**
      * What Polymorph goes by for a creature with neither a Challenge Rating nor a level (a Giant
      * Insect): a rating of `zero` (the default), or the level of the spell that called it.
@@ -2026,6 +2033,8 @@ export const EncounterActionSchema = z
       ability: z.string(),
       to: z.object({ x: n, y: n, altitude: n.min(0).optional() }).optional(),
       target: z.string().optional(),
+      /** Whom it calls to act with a Reaction of its own (Take Them!; P38). */
+      ally: z.string().optional(),
       /** Part of its Multiattack: it takes no action of its own. */
       multiattack: z.boolean().optional(),
       /** The form it takes (Shape-Shift; P32). */

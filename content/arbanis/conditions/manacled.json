@@ -1,0 +1,7 @@
+{
+  "id": "manacled",
+  "name": "bound in manacles",
+  "source": "arbanis",
+  "description": "What SRD Manacles do to a bound creature (page 98): it has Disadvantage on attack rolls.",
+  "attack_rolls": "disadvantage"
+}

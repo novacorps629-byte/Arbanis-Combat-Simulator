@@ -136,7 +136,7 @@ const hunts = (me, target) => Boolean(me.huntsFor) && target.cursedBy.includes(m
 const favored = ({ round }, favors, target) => (favors === 'grappled' ? has(target, 'grappled') : favors === 'damaged' ? target.damage > 0 : round === 1);
 
 /** Advantage or Disadvantage on an attack from `feet` away, as far as it can be seen. */
-export function modeOf(scene, target, feet, { melee, normal, threatened, ally, tooHeavy, ability, attack, favors }) {
+export function modeOf(scene, target, feet, { melee, normal, threatened, ally, tooHeavy, impeded, ability, attack, favors }) {
   const { me } = scene;
   let up = 0;
   let down = 0;
@@ -160,6 +160,7 @@ export function modeOf(scene, target, feet, { melee, normal, threatened, ally, t
   if ((target.dodging && !has(me, 'invisible')) || has(target, 'invisible') || target.seen === false) down++;
   if (!melee && (threatened || feet > normal)) down++;
   if (tooHeavy) down++;
+  if (impeded) down++;
   return up && down ? 0 : up ? 1 : down ? -1 : 0;
 }
 

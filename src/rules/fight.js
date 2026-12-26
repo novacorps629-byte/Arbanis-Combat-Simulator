@@ -497,6 +497,7 @@ export const context = (state, rng) => ({
     fear: state.settings['frightened.sight'],
     blindsight: state.settings['blindsight.blinded'],
     dash: state.settings['dash.special'],
+    swimming: state.settings['water.swimmers'],
     ...(state.settings['halfDragon.origin'] === 'as_written' ? {} : { origin: state.settings['halfDragon.origin'] }),
     insects: state.settings['insects.speed'],
     amulet: state.settings['guardian.amulet'],
@@ -1558,7 +1559,9 @@ function learn(state, events, action) {
     if (event.type === 'hp') {
       const lost = event.from - event.to;
       const { bloodied } = viewOf(state, event.who);
-      const shrugs = (event.parts ?? []).filter(({ amount, taken }) => taken < amount).map(({ type }) => type);
+      // Fire does less to anyone underwater, which says nothing about the creature itself.
+      const wet = engine.isUnderwater(context(state), memberOf(state, event.who));
+      const shrugs = (event.parts ?? []).filter(({ amount, taken, type }) => taken < amount && !(wet && type === 'fire')).map(({ type }) => type);
       for (const side of foes(event.who)) {
         update(side, event.who, (old) => {
           const damage = Math.max(0, old.damage + lost);
@@ -1693,6 +1696,8 @@ export function observe(state, side) {
       return { ...shared, own: true, hp: view.hp, max: view.max_hp, temporary: view.temp_hp, ac: view.armor_class, hurtBy: state.hurtBy[c.id] ?? null, ...ownPart(state, c.id), ...(shut && opensDoors(state, c.id) ? { opens: true } : {}) };
     }
     const known = { ...(state.learnt[side][c.id] ?? UNKNOWN), ...loreOf(state, side, c, state.learnt[side][c.id]) };
+    // Anyone can see who is in deep water, where Fire does half.
+    if (!lost && engine.isUnderwater(context(state), c)) known.shrugs = [...new Set([...known.shrugs, 'fire'])];
     // Being Invisible from hiding would say more than the side knows.
     if (lost) shared.conditions = [];
     return { ...shared, own: false, seen: sees(c), ...known };

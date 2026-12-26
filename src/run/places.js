@@ -1,7 +1,7 @@
 // Where everyone starts in a quick fight: the two sides face each other across the map, front line
 // first, with those who fight from a distance behind.
 
-import { createGrid, key, parseSquare, spaceForSize, spaceSquares, squareName, standBlocked, stepBlocked } from '../core/grid.js';
+import { createGrid, inWater, key, parseSquare, spaceForSize, spaceSquares, squareName, standBlocked, stepBlocked } from '../core/grid.js';
 
 /** How far in from its own edge a side's front stands, as a share of the open ground. */
 const FROM_EDGE = 0.25;
@@ -11,8 +11,8 @@ const BEHIND = 2;
 /**
  * Finds a place for everyone.
  * @param {object} map
- * @param {{ size: string, back: boolean, at?: string }[][]} sides the first starts in the west. Whoever has
- *   an "at" already stays there
+ * @param {{ size: string, back: boolean, swims?: boolean, at?: string }[][]} sides the first starts in the west. Whoever has
+ *   an "at" already stays there. Whoever doesn't swim starts out of deep water, if there is room
  * @returns {string[][]} each one's square, such as "C7": the top left one for something big
  */
 export function placesFor(map, sides) {
@@ -47,13 +47,13 @@ export function placesFor(map, sides) {
     const columns = [];
     for (let x = line; x >= west && x <= east; x += away) columns.push(x);
     for (let x = line - away; x >= west && x <= east; x -= away) columns.push(x);
-    for (const x of columns) {
+    for (const [isDry, x] of [true, false].flatMap((dry) => (dry || grid.water.size ? columns.map((x) => [dry, x]) : []))) {
       if (!left.length) break;
       // Everyone in a row counts their column from the side that faces the enemy.
       const at = (space) => (away === -1 ? x - space + 1 : x);
       let best = [];
       for (const gap of [1, 0]) {
-        const found = column(left, at, gap);
+        const found = column(left, at, gap, isDry);
         if (found.length > best.length) best = found;
       }
       for (const { who, place } of best) {
@@ -67,7 +67,7 @@ export function placesFor(map, sides) {
   }
 
   /** As many of these as fit in one column, around the middle of the open ground there. */
-  function column(row, at, gap) {
+  function column(row, at, gap, isDry) {
     for (let fit = row.length; fit > 0; fit--) {
       const some = row.slice(0, fit);
       const tall = some.reduce((sum, { space }) => sum + space, 0) + gap * (fit - 1);
@@ -80,7 +80,7 @@ export function placesFor(map, sides) {
           y += who.space + gap;
           return { who, place };
         });
-        if (places.every(({ who, place }) => isFree(place, who.space))) return places;
+        if (places.every(({ who, place }) => isFree(place, who.space) && !(isDry && !who.swims && inWater(grid, place, who.space)))) return places;
       }
     }
     return [];

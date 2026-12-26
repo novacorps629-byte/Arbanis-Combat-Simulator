@@ -15664,6 +15664,13 @@
             "own"
           ]
         },
+        "swimming": {
+          "type": "string",
+          "enum": [
+            "underwater",
+            "surface"
+          ]
+        },
         "split_maximum": {
           "type": "string",
           "enum": [

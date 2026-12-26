@@ -16,7 +16,8 @@
           "abilities": [
             "dex",
             "cha"
-          ]
+          ],
+          "shield": false
         }
       ],
       "traits": [

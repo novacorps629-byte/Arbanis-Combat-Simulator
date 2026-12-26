@@ -656,9 +656,9 @@ The rules of eight more subclasses that aren't in the SRD, from the sheets Allen
 - **New `subclass` values** on an action: `travel_along_the_tree`, `shadow_step`, `move_darkness`, `cloak_of_shadows`, `elemental_attunement`, `hand_of_healing`, `hand_of_healing_in_flurry`, `inspiring_smite`.
 - **`to` on a `feature` action:** where it takes someone, or where the Darkness goes.
 - **`damage_type` on an attack** can be one of the five elements, for a Warrior of the Elements.
-- **`bonus_action` on `cast`** works for a Paladin's spells while Elder Champion is on.
+- **`bonus_action` on `cast`** works for any spell that takes an action while Elder Champion is on.
 - **New marks:** `tree_life` (Temporary Hit Points that end with a Rage) and `stepped` (Shadow Step's Advantage).
-- **Simplified:** Destructive Stride deals the element that its target resists least. Inspiring Smite is shared out evenly. A friend who stays in an Aura of Alacrity always has its 10 feet. A Warrior of Shadow sees through its own Darkness as with Devil's Sight. Hand of Ultimate Mercy, Animal Speaker, Nature Speaker and the longer jumps of Peerless Athlete do nothing in a fight.
+- **Simplified:** Destructive Stride deals the element that its target resists least. Inspiring Smite is shared out evenly. A friend who stays in an Aura of Alacrity always has its 10 feet. Hand of Ultimate Mercy, Animal Speaker, Nature Speaker and the longer jumps of Peerless Athlete do nothing in a fight.
 - **Improved Shadow Step** gives its Unarmed Strike only for the Focus Point, which `amount` on the action spends in the shade too (Allen, 25 December 2026).
 - **Rage of the Gods** (group 1) can save the Zealot too, as Allen decided on the same day. It isn't checked against the book.
 - **Left out:** Beast Sense (Wild Heart) and Yolande's Regal Presence (Glory, level 17), which aren't in the SRD.
@@ -745,6 +745,21 @@ The rules of seven more subclasses that aren't in the SRD, from the sheets Allen
 - `schemas/`: regenerated with `npm run content`.
 
 The tests are in `test/rules` (one file for each subclass) and `test/ai/phb-third.rules.js`, outside the engine.
+
+### Corrections to the eight (P53, 2026-12-26)
+
+From Antigravity's review of group 2. The disputed points were checked against public summaries of the 2024 rules (Roll20, AideDD and dungeonsanddragonsfan.com), not against the book.
+
+- **World Tree.** Only the Temporary Hit Points given to others vanish with the Rage. Branches of the Tree works on friends, who don't save, and on whoever is beside the Barbarian already. With no free space beside it, the nearest one will do. A Speed of 0 is a choice.
+- **Ancients.** Elder Champion heals at 0 Hit Points too, and lets any spell with a casting time of an action be a Bonus Action. Undying Sentinel doesn't help against being killed outright (`rescues` and `undying` get `died`).
+- **Glory.** Inspiring Smite works once for each Divine Smite. Glorious Defense needs sight. Unerring Strike is `certain` in `AttackOptions`, so that a natural 1 hits too. The reroll of Living Legend needs a Reaction that can be used.
+- **Shadow.** Shadow Arts Darkness has no components, moves once a turn, and is the only Darkness its Monk sees through (`sees_through`).
+- **Elements.** Empowered Strikes counts only on the Monk's own turn, with the type of the strike.
+- **Dance.** Its AC doesn't work with a Shield.
+- **Tactics.** Hand of Harm knows what the hit does without it, Tandem Footwork may keep the last die, and Branches of the Tree is turned down when it gains nothing.
+- **Left as it was:** the computer doesn't cast the Shadow Monk's Darkness. In 24 test fights it won 10 with it and 14 without.
+
+The code is in `src/rules/combatant.ts`, `src/services/encounter.ts`, `subclasses.ts` and `subclasses-second.ts`, and `src/messages/en.ts`. The tests are in `test/rules/second-corrections.rules.js`.
 
 ### Celestial, Archfey, Aberrant, Clockwork, Wild Magic, Abjurer and Diviner (P53, group 4, 2026-12-26)
 

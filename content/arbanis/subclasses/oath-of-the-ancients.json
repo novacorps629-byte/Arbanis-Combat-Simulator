@@ -151,7 +151,7 @@
       "traits": [
         {
           "name": "Elder Champion",
-          "text": "As a Bonus Action, for 1 minute, you regain 10 Hit Points at the start of each of your turns, can cast your Paladin spells that take an action as a Bonus Action, and enemies in your Aura of Protection have Disadvantage on saves against your spells and Channel Divinity. Once per Long Rest, or again for a level 5 spell slot."
+          "text": "As a Bonus Action, for 1 minute, you regain 10 Hit Points at the start of each of your turns, can cast spells that take an action as a Bonus Action, and enemies in your Aura of Protection have Disadvantage on saves against your spells and Channel Divinity. Once per Long Rest, or again for a level 5 spell slot."
         }
       ]
     }

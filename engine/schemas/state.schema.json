@@ -165,7 +165,9 @@
               "enum": [
                 "wild-shape",
                 "polymorph",
-                "shapechange"
+                "shapechange",
+                "true-polymorph",
+                "animal-shapes"
               ]
             }
           },

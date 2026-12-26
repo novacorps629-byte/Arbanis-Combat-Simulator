@@ -690,3 +690,12 @@ What monsters do with spells, forms and other creatures, as data in `content/srd
 - **After Antigravity's review of pull request 68.** The deed `ethereal` can be a spell (`spell`, the ghost's), can't be done in an Antimagic Field (p. 109) or while befuddled, and needs a save in a Forcecage (p. 134). Moonbeam holds only whoever was shape-shifted when it failed the save, and a vampire that it holds is destroyed at 0 Hit Points. A cloud of mist can't be on a water square, only above it (p. 336). The dryad's Charm Monster ends when it casts the spell again (p. 282).
 
 The code is in `src/models` (`content.ts`, `encounter.ts`), `src/rules` (`shapes.ts`, `rng.ts`), `src/services` (`encounter.ts`, `monster-effects.ts`, `options.ts`), `src/index.ts` and `src/messages/en.ts`. `schemas/` and the bundled content are regenerated. The tests are in `test/rules/casters-shapes.rules.js` and `test/ai/casters-shapes.rules.js`, outside the engine.
+
+### Corrections to the spells of levels 6 to 9 (P27, 2026-12-25)
+
+Found by a review of P27 and checked against the SRD 5.2.1. Tests: `test/rules/p27-corrections.rules.js`.
+
+- `services/highest-spells.ts`: what a globe or an Antimagic Field keeps out is now also left out of the Power Words, Maze, Mass Heal, Heal's cure and Conjure Celestial. Disintegrate reaches 60 feet when aimed at a creation of force, and makes a hole in a caged Forcecage (`breached`) instead of ending it. Mass Heal cures only whom it heals (`restores.cures`). Whoever falls into a fissure of an Earthquake has to climb out (modifier `pit`). Tsunami lasts six rounds. Storm of Vengeance is a circle, and its wind disperses gas from the fifth turn on (`gusts`). Prismatic Wall blinds only who sees it, and sheds light. An Antimagic Field lets time go on for what it suppresses, and puts forms and lasting spells aside too (`suppressed.shape`, `suppressed.lasting`).
+- `services/encounter.ts`: an effect that becomes permanent as its time runs out stays (Flesh to Stone). A simulacrum shares its caster's Initiative and can't cast Simulacrum. The target of Animal Shapes can end it with a Bonus Action. Reverse Gravity asks a save only of whoever has something fixed beside it. True Polymorph gives the creature type of the new form.
+- `rules/shapes.ts`, `services/play.ts`: Animal Shapes keeps Intelligence, Wisdom and Charisma. A form knows which spell it came from (`shape_source`).
+- `services/options.ts`: more spells among those that Wish is offered for.

@@ -33,6 +33,11 @@ export const ItemInstanceSchema = z.object({
 });
 export type ItemInstance = z.infer<typeof ItemInstanceSchema>;
 
+/** The spells that give someone another form (our addition). */
+export const SPELL_SHAPES = z.enum(["polymorph", "shapechange", "true-polymorph", "animal-shapes"]);
+const SHAPE_SOURCES = z.enum(["wild-shape", ...SPELL_SHAPES.options]);
+export type ShapeSource = z.infer<typeof SHAPE_SOURCES>;
+
 export const CURRENCIES = ["cp", "sp", "ep", "gp", "pp"] as const;
 export type Currency = (typeof CURRENCIES)[number];
 
@@ -79,10 +84,7 @@ export const CharacterStateSchema = z.object({
     )
     .default([]),
   /** The Beast's form it has now, and what gave it (Wild Shape, Polymorph; our addition). */
-  shape: z
-    .object({ form: z.string(), source: z.enum(["wild-shape", "polymorph", "shapechange"]) })
-    .nullable()
-    .optional(),
+  shape: z.object({ form: z.string(), source: SHAPE_SOURCES }).nullable().optional(),
   /** Spent spell slots per spell level: `[1, 0, 2]`. */
   spell_slots_spent: z.array(z.int().min(0)).default([]),
   /**
@@ -253,6 +255,8 @@ export const PlayActionSchema = z
       spell: id,
       slot_level: n.min(1).max(9),
       rolled: n.min(1).optional(),
+      /** It works again after an Antimagic Field, and gives no Hit Points anew. */
+      back: z.boolean().optional(),
     }),
     z.object({ type: z.literal("remove_lasting"), spell: id }),
     /** Prayer of Healing: Hit Points and a Short Rest's benefits, once until a Long Rest (P22). */
@@ -265,7 +269,7 @@ export const PlayActionSchema = z
     z.object({
       type: z.literal("take_shape"),
       form: id,
-      source: z.enum(["wild-shape", "polymorph", "shapechange"]),
+      source: SHAPE_SOURCES,
       /** The second form of the same spell brings no new Temporary Hit Points (Shapechange; P27). */
       again: z.boolean().optional(),
     }),

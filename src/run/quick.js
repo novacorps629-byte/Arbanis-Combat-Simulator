@@ -223,7 +223,7 @@ export function arrange(setup, content) {
     const best = (kind) => Math.max(0, ...catalog.monsters[use].actions.filter(({ attack }) => attack?.kind === kind).map(({ attack }) => attack.damage.reduce((sum, { average = 0 }) => sum + average, 0)));
     return best('ranged') > best('melee');
   };
-  const sides = setup.sides.map(({ members }) => members.map((member) => ({ size: catalog.monsters[member.use]?.size ?? 'Medium', back: isBack(member), at: member.at })));
+  const sides = setup.sides.map(({ members }) => members.map((member) => ({ size: catalog.monsters[member.use]?.size ?? 'Medium', swims: Boolean(catalog.monsters[member.use]?.speed?.swim), back: isBack(member), at: member.at })));
   if (sides.flat().every(({ at }) => at)) return;
   const places = placesFor(content.maps.get(setup.map), sides);
   setup.sides.forEach(({ members }, i) => members.forEach((member, k) => {

@@ -867,7 +867,16 @@
                       "maximum": 9007199254740991
                     },
                     "sees_invisible": {
-                      "type": "boolean"
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "integer",
+                          "minimum": 5,
+                          "maximum": 9007199254740991
+                        }
+                      ]
                     },
                     "unless_senses": {
                       "type": "array",
@@ -2106,7 +2115,16 @@
                           "maximum": 9007199254740991
                         },
                         "sees_invisible": {
-                          "type": "boolean"
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "integer",
+                              "minimum": 5,
+                              "maximum": 9007199254740991
+                            }
+                          ]
                         },
                         "unless_senses": {
                           "type": "array",
@@ -3416,7 +3434,16 @@
                         "maximum": 9007199254740991
                       },
                       "sees_invisible": {
-                        "type": "boolean"
+                        "anyOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 5,
+                            "maximum": 9007199254740991
+                          }
+                        ]
                       },
                       "unless_senses": {
                         "type": "array",
@@ -4655,7 +4682,16 @@
                             "maximum": 9007199254740991
                           },
                           "sees_invisible": {
-                            "type": "boolean"
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "integer",
+                                "minimum": 5,
+                                "maximum": 9007199254740991
+                              }
+                            ]
                           },
                           "unless_senses": {
                             "type": "array",
@@ -6359,6 +6395,7 @@
               "thought_shield",
               "create_thrall",
               "improved_illusions",
+              "phantasmal_creatures",
               "illusory_self",
               "dreadful_strikes",
               "beguiling_twist",
@@ -7533,6 +7570,9 @@
                         }
                       },
                       "self_ok": {
+                        "type": "boolean"
+                      },
+                      "others_only": {
                         "type": "boolean"
                       }
                     },
@@ -9387,7 +9427,16 @@
                 "maximum": 9007199254740991
               },
               "sees_invisible": {
-                "type": "boolean"
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": 5,
+                    "maximum": 9007199254740991
+                  }
+                ]
               },
               "unless_senses": {
                 "type": "array",
@@ -10287,7 +10336,16 @@
                   "maximum": 9007199254740991
                 },
                 "sees_invisible": {
-                  "type": "boolean"
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "integer",
+                      "minimum": 5,
+                      "maximum": 9007199254740991
+                    }
+                  ]
                 },
                 "unless_senses": {
                   "type": "array",
@@ -12575,7 +12633,16 @@
                           "maximum": 9007199254740991
                         },
                         "sees_invisible": {
-                          "type": "boolean"
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "integer",
+                              "minimum": 5,
+                              "maximum": 9007199254740991
+                            }
+                          ]
                         },
                         "unless_senses": {
                           "type": "array",

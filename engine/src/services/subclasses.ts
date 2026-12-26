@@ -55,9 +55,13 @@ export interface SubclassTools extends HighestTools {
   fail(why: Message): never;
   /** Whether it can see a creature, and one that would stand somewhere else. */
   sees(c: C, t: C): boolean;
+  /** Whether `c` can see the space where `t` stands, whoever is in it. */
+  seesSpace(c: C, t: C): boolean;
   seesAt(c: C, t: C, at: GridPoint): boolean;
   inShadow(c: C): boolean;
   checkTeleport(c: C, label: string, feet: number, to: AirPoint | undefined): void;
+  /** The same for something that appears there, while `c` itself stays where it is. */
+  checkPlace(c: C, label: string, feet: number, to: AirPoint | undefined): void;
   teleport(c: C, to: AirPoint): void;
   /**
    * Where it picks to go with a teleport outside its own Bonus Action, such as Misty Step as a

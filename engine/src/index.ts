@@ -491,6 +491,7 @@ export {
   boundsOf,
   type CharacterRef,
   type Cover,
+  canMove,
   canReact,
   canSee,
   carrierOf,
@@ -498,7 +499,6 @@ export {
   coverBetween,
   createEncounter,
   creatureTypeOf,
-  canMove,
   currentCombatant,
   type DeclaredResult,
   type EncounterContext,
@@ -509,7 +509,10 @@ export {
   feetApart,
   formLimit,
   formOf,
+  hasSwimSpeed,
   inShadow,
+  isUnderwater,
+  isWeaponAttack,
   jumpLimit,
   keepsShape,
   type MapCover,
@@ -517,6 +520,7 @@ export {
   metalOn,
   monsterDef,
   moverOf,
+  namesWeapon,
   reachesFar,
   seesSpace,
   spaceTakenBy,
@@ -568,5 +572,6 @@ export {
 } from "./services/previews";
 export { refusalCode } from "./services/refusals";
 export { superiorityOf } from "./services/subclasses";
+export { isWarlocks } from "./services/subclasses-fifth";
 export { celestialResilience } from "./services/subclasses-fourth";
 export { brewDose } from "./services/witchcraft";

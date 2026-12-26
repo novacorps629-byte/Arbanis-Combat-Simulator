@@ -135,8 +135,8 @@ function doorNotes(map) {
     const where = stuck.map(({ from, to }) => `(${from.map((v) => +v.toFixed(2)).join(', ')}) to (${to.map((v) => +v.toFixed(2)).join(', ')})`);
     notes.push(`Nobody can walk through these doors even when they are open, because the wall beside them is in the way of every square: ${where.join('; ')}. A door has to leave the middle of a square clear, so widen or move it in the JSON, and the walls beside it.`);
   }
-  const shut = doors.filter(({ state }) => state === 'closed').length;
-  if (shut) notes.push(`${shut} ${shut === 1 ? 'door is' : 'doors are'} closed. Nobody opens doors during a fight yet, so ${shut === 1 ? 'it stays' : 'they stay'} shut.`);
+  const shut = doors.filter(({ state }) => state === 'locked').length;
+  if (shut) notes.push(`${shut} ${shut === 1 ? 'door is' : 'doors are'} locked. Nobody can open ${shut === 1 ? 'it' : 'them'} during a fight.`);
   return notes;
 }
 

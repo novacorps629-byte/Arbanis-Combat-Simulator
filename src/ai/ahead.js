@@ -86,7 +86,7 @@ export function boardOf(scene) {
     holds: [
       ...x.conditions.map((condition) => {
         const [by, kept] = keeps.find(([, k]) => k.on === x.id && k.condition === condition) ?? [];
-        return { condition, dc: kept?.dc ?? 13, repeats: !kept || kept.dc !== null, by: by ?? null, turns: 9 };
+        return { condition, dc: kept?.dc ?? 13, repeats: !kept || kept.dc !== null, by: by ?? null, turns: 9, onDamage: Boolean(x.rouses) && ['incapacitated', 'prone'].includes(condition) };
       }),
       // Charmed out of the fight, until someone hurts it.
       ...(x.tamed ? [{ condition: 'tamed', dc: 13, repeats: false, fragile: true, by: null, turns: 9 }] : []),
@@ -401,7 +401,7 @@ function carryOut(board, dice, me, { use, target, targets, caught }) {
         // What comes once a turn, such as a Sneak Attack, is only in the first.
         const { dice: dies, flat: fixed } = (i ? does.rest ?? does : does).damage;
         const whole = dies + fixed;
-        const hit = strike(board, dice, me, on, { bonus: does.bonus, damage: whole * dulls, dice: dies * dulls, melee: Boolean(does.melee), cover: target.cover ?? 0, critical: does.critical });
+        const hit = strike(board, dice, me, on, { bonus: does.bonus, damage: whole * dulls, dice: dies * dulls, melee: Boolean(does.melee), mode: target.impeded ? -1 : 0, cover: target.cover ?? 0, critical: does.critical });
         if (!hit && does.onMiss) hurt(board, dice, on, does.onMiss);
         if (hit && !i && on.left > 0) {
           for (const { dc, conditions } of does.also ?? []) {
@@ -565,9 +565,17 @@ export function inOrder({ main, bonus, free }) {
   const early = does && (does.mark || does.boost || does.cures || (does.modifiers && does.roll === 'none'));
   // A smite is for the hit just made, so nothing may come before it.
   if (does?.smites) return [bonus, free, main].filter(Boolean);
+  if (rousedBy(bonus, main)) return [free, bonus, main].filter(Boolean);
   if (undoes(main, free)) return [main, free, bonus].filter(Boolean);
   return [free, ...(early ? [bonus, main] : [main, bonus])].filter(Boolean);
 }
+
+/** Whether a Bonus Action would hurt whom the action holds, and give it a new save (Hideous Laughter): then it comes first. */
+export const rousedBy = (bonus, main) => {
+  const does = bonus?.target.does ?? bonus?.use.entry.does;
+  return Boolean(does && main?.target.x && !main.target.x.friend && main.target.x === bonus.target.x && does.damage.dice + does.damage.flat > 0
+    && main.use.entry.does.conditions?.some(({ repeat_on_damage: again, ends_on_damage: ends }) => again || ends));
+};
 
 /**
  * Whether an attack would end the charm that goes with it: on the same creature, as Charm Person ends when
